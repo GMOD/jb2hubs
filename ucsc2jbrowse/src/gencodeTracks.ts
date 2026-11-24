@@ -37,8 +37,8 @@ const GENCODE_TRACKS: GencodeTrack[] = [
     ['promoter_windows', 'Promoter Windows', 'Promoter'],
   ].map(([file, label, id]) => ({
     db: 'hg38',
-    url: `${HUMAN}/release_49/gencode.v49.${file}.gff3.gz`,
-    name: `GENCODE V49 - ${label}`,
+    url: `${HUMAN}/release_50/gencode.v50.${file}.gff3.gz`,
+    name: `GENCODE V50 - ${label}`,
     trackId: `hg38-gencode${id}`,
   })),
   ...[
@@ -47,8 +47,8 @@ const GENCODE_TRACKS: GencodeTrack[] = [
     ['long_noncoding_RNAs', 'lncRNA gene annotation', 'LncRNA'],
   ].map(([file, label, id]) => ({
     db: 'hg19',
-    url: `${HUMAN}/release_49/GRCh37_mapping/gencode.v49lift37.${file}.gff3.gz`,
-    name: `GENCODE V49 - ${label}`,
+    url: `${HUMAN}/release_50/GRCh37_mapping/gencode.v50lift37.${file}.gff3.gz`,
+    name: `GENCODE V50 - ${label}`,
     trackId: `hg19-gencode${id}`,
   })),
   ...[
@@ -64,8 +64,8 @@ const GENCODE_TRACKS: GencodeTrack[] = [
     ['tRNAs', 'Predicted tRNA genes', 'tRNA'],
   ].map(([file, label, id]) => ({
     db: 'mm39',
-    url: `${MOUSE}/release_M38/gencode.vM38.${file}.gff3.gz`,
-    name: `GENCODE VM38 - ${label}`,
+    url: `${MOUSE}/release_M39/gencode.vM39.${file}.gff3.gz`,
+    name: `GENCODE VM39 - ${label}`,
     trackId: `mm39-gencode${id}`,
   })),
 ]
