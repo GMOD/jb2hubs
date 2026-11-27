@@ -42,10 +42,12 @@ export function walkFile(url: string) {
   return file
 }
 
+// `haplotypes`, where given, are the only walks cut beside the reference's
 export async function cutWalks(
   walks: WalkFile,
   { chrom, start, end }: ParsedRegion,
   expand: string[] = [],
+  haplotypes?: string[],
   signal?: AbortSignal,
 ) {
   const { tables } = await walks.getGraphForRange(chrom, start, end, {
@@ -55,9 +57,43 @@ export async function cutWalks(
     placeholderLimit: PLACEHOLDER_LIMIT,
     contained: true,
     expand,
+    haplotypes,
     signal,
   })
   return tables
+}
+
+const haplotypeOf = (name: string) => panSNHaplotype(name) ?? name
+
+// The walk to light for each row of a folded graph whose haplotypes, every
+// one, take one thread that no other haplotype takes, so the lane lit for a
+// row is its haplotypes and its count is the row's. A row whose haplotypes
+// take several routes, or share theirs with others, is not lit.
+export function litThreads(
+  paths: readonly {
+    name: string
+    members?: readonly string[]
+    count?: number
+  }[],
+  rows: readonly { haplotype: string; members: readonly string[] }[],
+) {
+  const threads = paths
+    .filter(p => p.count !== undefined)
+    .map(p => {
+      const walks = p.members ?? [p.name]
+      return { walks, haplotypes: new Set(walks.map(haplotypeOf)) }
+    })
+  return rows.flatMap(({ haplotype, members }) => {
+    const on = threads.filter(t => t.haplotypes.has(haplotype))
+    const thread = on.length === 1 ? on[0] : undefined
+    const walk = thread?.walks.find(w => haplotypeOf(w) === haplotype)
+    return thread &&
+      walk &&
+      thread.haplotypes.size === new Set(members).size &&
+      members.every(m => thread.haplotypes.has(m))
+      ? [{ haplotype, walk }]
+      : []
+  })
 }
 
 export interface AbridgedWalk {

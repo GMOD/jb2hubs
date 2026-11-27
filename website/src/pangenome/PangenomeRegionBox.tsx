@@ -25,7 +25,7 @@ import type { RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { PangenomeExample } from './pangenomeExamples.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
-import type { StructuralPanel } from './pangenomePanels.ts'
+import type { PanelRow, StructuralPanel } from './pangenomePanels.ts'
 import type { GraphSequence } from './pangenomeRegion.ts'
 import type { CSSProperties } from 'react'
 
@@ -98,23 +98,22 @@ const SPOKEN_ONLY: CSSProperties = {
 // more, one per colour bandage-core has.
 const LIT_ROWS = 4
 
-// The haplotypes lit in the graph, the reference row's first: with it, the
-// picked row alone after a click, and before one the row a visit opens on and
-// the commonest others. With two lit, a rare branch was a faint grey line.
+// The rows lit in the graph, the reference row's first: with it, the picked
+// row alone after a click, and before one the row a visit opens on and the
+// commonest others. With two lit, a rare branch was a faint grey line.
 const litRows = (
   { rows }: Pick<StructuralPanel, 'rows'>,
-  picked: string,
+  picked: PanelRow,
   focused: boolean,
 ) =>
-  [
-    ...new Set(
-      [
-        rows[0]?.haplotype,
-        picked,
-        ...(focused ? [] : rows.slice(1).map(r => r.haplotype)),
-      ].filter(h => h !== undefined),
-    ),
-  ].slice(0, LIT_ROWS)
+  [rows[0], picked, ...(focused ? [] : rows.slice(1))]
+    .flatMap(r =>
+      r?.haplotype ? [{ haplotype: r.haplotype, members: r.members }] : [],
+    )
+    .filter(
+      (r, i, all) => all.findIndex(o => o.haplotype === r.haplotype) === i,
+    )
+    .slice(0, LIT_ROWS)
 
 // The genes the graph names: those the question names, as the map draws them
 // dark, else every gene of a window that names none. Naming them all put
@@ -163,7 +162,8 @@ function Answer({
           walksUrl,
           regions: [region, ...(litChange ? [litChange.region] : [])],
           haplotype: lit.haplotype,
-          lit: litRows(panel, lit.haplotype, focused !== undefined),
+          haplotypes: reading.matrixRows.order,
+          lit: litRows(panel, lit, focused !== undefined),
           expand,
           genes: graphGenes(answer),
         }
@@ -250,8 +250,6 @@ function Answer({
       {panel && graphed && (
         <PangenomeGraph
           region={region}
-          haplotype={graphed.haplotype}
-          lit={graphed.lit}
           drawing={drawing}
           asked={focused !== undefined}
           what={litChange ? nameChange(panel, litChange.mark) : ''}

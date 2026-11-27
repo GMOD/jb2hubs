@@ -598,6 +598,7 @@ test('a form told apart only by a rarer change has no lane', () => {
     ['4 kb deletion'],
   )
   assert.deepEqual(panel.rows[0], {
+    members: [],
     shares: 0,
     forms: 0,
     structure: 'ref',
@@ -695,6 +696,7 @@ test("a form's graph is cut around its largest placed change", () => {
 test('the row lit before a click carries a cited allele, else is the commonest with a change', () => {
   const row = (haplotype: string | undefined, marks: FormMark[]) => ({
     haplotype,
+    members: haplotype ? [haplotype] : [],
     shares: 1,
     forms: 1,
     structure: '',

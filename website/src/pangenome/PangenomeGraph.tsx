@@ -40,9 +40,10 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 }
 
 // The window as Bandage draws it once every difference under 1 kb is folded
-// into the reference: cut live from the graph's walks with every haplotype,
-// the ones that take one route drawn as one thread as wide as their count,
-// the lit row's thread highlighted. Where the whole window is too large or
+// into the reference: cut live from the graph's walks with every haplotype
+// the map places, the ones that take one route drawn as one thread as wide as
+// their count, a lit row's thread highlighted where that thread is the row's
+// haplotypes and no others. Where the whole window is too large or
 // too tangled, the lit row's own change and its flanks are drawn instead, and
 // the caption names it. A walk the file abridged draws a placeholder for each
 // of its runs off the reference: the lit haplotype's is read in full, and each
@@ -50,17 +51,12 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 // if it fails.
 export default function PangenomeGraph({
   region,
-  haplotype,
-  lit,
   drawing,
   what,
   asked,
   onExpand,
 }: {
   region: ParsedRegion
-  haplotype: string
-  // the rows lit, the reference's first
-  lit: string[]
   drawing: ReturnType<typeof useGraphDrawing>
   what: string
   asked: boolean
@@ -88,7 +84,7 @@ export default function PangenomeGraph({
       ) : data ? (
         <img
           src={data.image}
-          alt={`Graph of ${narrowed ? `${what}, ` : ''}${loc}, differences under 1 kb left out: a lit thread is as wide as its share of the haplotypes; lit: ${lit.join(', ')}`}
+          alt={`Graph of ${narrowed ? `${what}, ` : ''}${loc}, differences under 1 kb left out: a lit thread is as wide as its share of the haplotypes; lit: ${data.lit.length > 0 ? data.lit.map(l => l.haplotype).join(', ') : 'none'}`}
         />
       ) : (
         <p className="ui-hint">
@@ -97,7 +93,7 @@ export default function PangenomeGraph({
       )}
       {data && !failed && (isLoading || narrowed) && (
         <figcaption className="ui-hint">
-          {isLoading ? `Redrawing with ${haplotype} lit…` : `${what}, ${loc}`}
+          {isLoading ? 'Redrawing…' : `${what}, ${loc}`}
         </figcaption>
       )}
       {data && data.abridged.length > 0 && (

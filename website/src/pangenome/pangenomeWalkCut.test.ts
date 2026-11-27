@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
-import { abridgedWalks, cutWalks } from './pangenomeWalkCut.ts'
+import { abridgedWalks, cutWalks, litThreads } from './pangenomeWalkCut.ts'
 
 import type { GraphTables } from '@gmod/gfa-tabix'
 
@@ -68,6 +68,45 @@ test('a cut holds every walk through the window, with its nodes and links', asyn
         : ''
   }).toSorted()
   assert.deepEqual(edges, ['1>2', '2>3', '2>4', '2>5', '3>4', '5>4'])
+})
+
+test("a cut given haplotypes holds their walks and the reference's, and no others", async () => {
+  const tables = await cutWalks(
+    bubble(),
+    { chrom: 'chr1', start: 15, end: 25 },
+    [],
+    ['HG002#1', 'HG002#2'],
+  )
+  assert.deepEqual(Object.keys(walkSteps(tables)).toSorted(), [
+    'GRCh38#0#chr1',
+    'HG002#1#chr1',
+    'HG002#2#chr1',
+  ])
+})
+
+// AMY1's "94.2 kb deletion" row, 52 haplotypes, lit a thread of 364, most of
+// whom carry their own copy past the skip; the repeated walk names lit one
+// thread twice, "HG00128#1, HG00128#1 among them"
+test('a row is lit only where one thread is its haplotypes and no others', () => {
+  const threads = [
+    { name: 'GRCh38#0#chr1', members: ['GRCh38#0#chr1'], count: 1 },
+    {
+      name: 'A#1#c1',
+      members: ['A#1#c1', 'B#1#c2', 'B#1#c2'],
+      count: 2,
+    },
+    { name: 'C#1#c3', members: ['C#1#c3', 'D#2#c4'], count: 2 },
+    { name: 'E#1#c5 piece 1', members: ['E#1#c5'], count: 1 },
+    { name: 'E#1#c5 piece 2', members: ['E#1#c5', 'F#1#c6'], count: 2 },
+  ]
+  assert.deepEqual(
+    litThreads(threads, [
+      { haplotype: 'A#1', members: ['A#1', 'B#1'] },
+      { haplotype: 'C#1', members: ['C#1', 'D#2', 'G#1'] },
+      { haplotype: 'E#1', members: ['E#1', 'F#1'] },
+    ]),
+    [{ haplotype: 'A#1', walk: 'A#1#c1' }],
+  )
 })
 
 test('a contig the walk file lacks is an error, not an empty graph', async () => {

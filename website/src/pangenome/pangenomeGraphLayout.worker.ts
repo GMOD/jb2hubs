@@ -17,7 +17,12 @@ import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 import { walkLift } from '@jbrowse/bandage-core/walkHighlight'
 
 import { litSwatches, windowKey } from './pangenomeGraphLayout.ts'
-import { abridgedWalks, cutWalks, walkFile } from './pangenomeWalkCut.ts'
+import {
+  abridgedWalks,
+  cutWalks,
+  litThreads,
+  walkFile,
+} from './pangenomeWalkCut.ts'
 import { serve } from './pangenomeWorkerClient.ts'
 
 import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
@@ -33,13 +38,15 @@ const SPEC = {
   colorScheme: 'grey',
   // half bandage-core's 6: Colin found the thick paths distracting (2026-11-25)
   contigThickness: 3,
-  // A lit thread is as wide as its share of the haplotypes, and a node or
-  // loop some leave out carries its share. At the log of its count, CFH's
-  // deletion on 137 haplotypes drew 12.8 px and the 314 on the reference
-  // would have drawn 14.5: the arc took all the emphasis and nothing said how
-  // many follow the reference.
+  // A lit thread is as wide as its share of the haplotypes. At the log of its
+  // count, CFH's deletion on 137 haplotypes drew 12.8 px and the 314 on the
+  // reference would have drawn 14.5: the arc took all the emphasis and
+  // nothing said how many follow the reference. A node's share would be of
+  // the haplotypes drawn, GRCh38's walk among them, where the map's are of
+  // the haplotypes it places, so the graph states none.
   countLaneWidth: 'share',
-  nodeShares: true,
+  nodeShares: false,
+  compactKey: true,
   // twice bandage-core's 0.3, so a row past the four lit still shows at this
   // node width: Colin found the unlit branches "super dim grey" (2026-11-25)
   liftFade: 0.6,
@@ -88,12 +95,22 @@ function memo<T>() {
 const cuts = memo<Awaited<ReturnType<typeof cutWalks>>>()
 const layouts = memo<Awaited<ReturnType<typeof layOut>>>()
 
-const cutKey = (walksUrl: string, region: ParsedRegion, expand: string[]) =>
-  `${windowKey(walksUrl, region)} ${expand.join(' ')}`
+const cutKey = (
+  walksUrl: string,
+  region: ParsedRegion,
+  expand: string[],
+  haplotypes: string[],
+) =>
+  `${windowKey(walksUrl, region)} ${expand.join(' ')} of ${haplotypes.join(' ')}`
 
-const cutOf = (walksUrl: string, region: ParsedRegion, expand: string[]) =>
-  cuts(cutKey(walksUrl, region, expand), () =>
-    cutWalks(walkFile(walksUrl), region, expand),
+const cutOf = (
+  walksUrl: string,
+  region: ParsedRegion,
+  expand: string[],
+  haplotypes: string[],
+) =>
+  cuts(cutKey(walksUrl, region, expand, haplotypes), () =>
+    cutWalks(walkFile(walksUrl), region, expand, haplotypes),
   )
 
 // Every difference between the walks under this many bp is merged into the
@@ -120,8 +137,9 @@ async function layOut(
   walksUrl: string,
   region: ParsedRegion,
   expand: string[],
+  haplotypes: string[],
 ) {
-  const tables = await cutOf(walksUrl, region, expand)
+  const tables = await cutOf(walksUrl, region, expand, haplotypes)
   const { graph } = foldThreads(
     loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
     FOLD_BELOW_BP,
@@ -152,40 +170,39 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-const swatches = (graph: Graph, layers: WalkLayer[], lit: string[]) =>
+const swatches = (
+  graph: Graph,
+  layers: WalkLayer[],
+  lit: GraphRequest['lit'],
+) =>
   litSwatches(
     (walkLift(graph, layers)?.walks ?? []).map(w => ({
       picks: w.picked ?? [w.name],
       swatch: encodingSwatchCss(w.encoding),
     })),
-    lit,
+    lit.map(row => row.haplotype),
   )
 
 async function drawRegion(
-  { walksUrl, haplotype, lit, expand, genes }: GraphRequest,
+  { walksUrl, haplotype, haplotypes, lit, expand, genes }: GraphRequest,
   region: ParsedRegion,
 ): Promise<Drawn> {
-  const shown = abridgedWalks(await cutOf(walksUrl, region, []))
+  const shown = abridgedWalks(await cutOf(walksUrl, region, [], haplotypes))
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
     .filter(h => shown.some(w => w.haplotype === h))
     .toSorted()
   const { graph, layout, abridged } = await layouts(
-    cutKey(walksUrl, region, full),
-    () => layOut(walksUrl, region, full),
+    cutKey(walksUrl, region, full, haplotypes),
+    () => layOut(walksUrl, region, full, haplotypes),
   )
-  const walkNames = (graph.paths ?? []).flatMap(p => [
-    p.name,
-    ...(p.members ?? []),
-  ])
   const focused = threadLayers(
     graph,
-    lit
-      .slice(0, LIT_SCHEMES.length)
-      .flatMap((h, i) =>
-        walkNames
-          .filter(name => name.startsWith(`${h}#`))
-          .map(walk => ({ walk, color: { scheme: LIT_SCHEMES[i] } })),
-      ),
+    lit.slice(0, LIT_SCHEMES.length).flatMap((row, i) =>
+      litThreads(graph.paths ?? [], [row]).map(({ walk }) => ({
+        walk,
+        color: { scheme: LIT_SCHEMES[i] },
+      })),
+    ),
   )
   const svg = figureSvg(graph, layout, {
     ...SPEC,

@@ -225,6 +225,7 @@ export interface PanelRow {
   // The haplotype that stands for the row. A reference row no common form has
   // stands for none.
   haplotype?: string
+  members: string[]
   shares: number
   forms: number
   structure: string
@@ -468,7 +469,7 @@ function rowKey(f: StructuralForm, { cited, same }: RowNaming) {
 
 function panelRows(
   common: StructuralForm[],
-  reference: number,
+  reference: string[],
   {
     size,
     completeSize,
@@ -497,6 +498,7 @@ function panelRows(
         ? [
             {
               haplotype: representative(lead.members, withoutGenes),
+              members: forms.flatMap(f => f.members),
               shares: forms.reduce((n, f) => n + f.members.length, 0),
               forms: forms.length,
               structure: describeForm({ marks }, name, ' more', cited),
@@ -513,7 +515,8 @@ function panelRows(
   const named = (label: string) => shown.filter(r => r.label === label).length
   return [
     rows.find(r => r.marks.length === 0) ?? {
-      shares: reference,
+      members: reference,
+      shares: reference.length,
       forms: 0,
       structure: 'ref',
       label: '',
@@ -592,7 +595,7 @@ export function structuralPanel(
   const empty = new Set(common.filter(mayDrawEmpty).flatMap(f => f.members))
   const reference = result.forms
     .filter(f => !f.other && f.marks.length === 0)
-    .reduce((n, f) => n + f.members.length, 0)
+    .flatMap(f => f.members)
   return {
     forms: common.length,
     lanes,
@@ -616,7 +619,7 @@ export function structuralPanel(
     lanesMayDrawEmpty: laneHaplotypes.filter(h => empty.has(h)),
     unplaced: result.unplaced.length,
     placed: result.forms.reduce((n, f) => n + f.members.length, 0),
-    reference,
+    reference: reference.length,
     shiftedOnly: result.forms
       .filter(
         f =>

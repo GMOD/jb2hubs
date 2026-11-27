@@ -14,8 +14,12 @@ export interface GraphRequest {
   regions: ParsedRegion[]
   // the row whose walk is read in full where the file abridged it
   haplotype?: string
-  // the rows lit, the reference's first, each in the colour of its place
-  lit: string[]
+  // the haplotypes the map's shares are of, the only walks cut beside the
+  // reference's
+  haplotypes: string[]
+  // the rows to light, the reference's first, each by the haplotype that
+  // stands for it, in the colour of its place
+  lit: { haplotype: string; members: string[] }[]
   // abridged haplotypes to read in full, beside `haplotype`
   expand: string[]
   // the window's genes, outlined and named on the reference they lie on
