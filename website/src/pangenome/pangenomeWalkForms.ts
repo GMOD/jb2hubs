@@ -10,6 +10,7 @@ import {
   RARER_STATE,
   REFERENCE_STATE,
   RegionTooLargeError,
+  STRUCTURAL_BP,
   stateKey,
   structuralForms,
 } from '@gmod/gfa-tabix'
@@ -20,8 +21,17 @@ import { walkFile } from './pangenomeWalkCut.ts'
 
 import type { ChangeMark, FormMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
-import type { StructuralFormsResult } from './pangenomeSvStates.ts'
-import type { SiteMark, StructuralForms } from '@gmod/gfa-tabix'
+import type {
+  StructuralForm,
+  StructuralFormsResult,
+} from './pangenomeSvStates.ts'
+import type {
+  Departure,
+  HaplotypeDepartures,
+  Mark,
+  SiteMark,
+  StructuralForms,
+} from '@gmod/gfa-tabix'
 
 export class WalkFormsTooLarge extends Error {
   constructor(reason: string) {
@@ -125,6 +135,84 @@ export function pairWalkShifts(marks: ChangeMark[]) {
   return [...marks.filter(m => !used.has(m)), ...shifts]
 }
 
+interface Joined {
+  refStart: number
+  refEnd: number
+  refLength: number
+  altLength: number
+  invertedBp: number
+}
+
+// A haplotype's departures as gfa-tabix joins those that can make a mark:
+// each that changes the reference's length, turns it or walks it again, with
+// a side of 50 bp or more, joined to the one before it where it starts under
+// 50 bp past that one's end, their sides summed
+function joinedDepartures(departures: Departure[]) {
+  const joined: Joined[] = []
+  for (const d of departures) {
+    const refLength = d.refEnd - d.refStart
+    const last = joined.at(-1)
+    if (
+      (d.altLength !== refLength || d.invertedBp > 0 || d.repeatedBp > 0) &&
+      (refLength >= STRUCTURAL_BP || d.altLength >= STRUCTURAL_BP)
+    ) {
+      if (last && d.refStart - last.refEnd < STRUCTURAL_BP) {
+        last.refEnd = Math.max(last.refEnd, d.refEnd)
+        last.refLength += refLength
+        last.altLength += d.altLength
+        last.invertedBp += d.invertedBp
+      } else {
+        joined.push({
+          refStart: d.refStart,
+          refEnd: d.refEnd,
+          refLength,
+          altLength: d.altLength,
+          invertedBp: d.invertedBp,
+        })
+      }
+    }
+  }
+  return joined
+}
+
+// Each haplotype's shifts that gfa-tabix marks as nothing, since joined they
+// change the length by less than its floor: SHIFT_MIN_BP or more of the
+// reference left out for its own sequence within SHIFT_TOLERANCE of that
+// size, not turned. At GSTM1, 82 haplotypes skip GRCh38's 18.4 kb and run
+// 18.4 kb of their own 20 bp on, and read as GRCh38's structure.
+export function unmarkedShifts(
+  haplotypes: HaplotypeDepartures[],
+  floorBp: number,
+  window: { start: number; end: number },
+) {
+  return new Map(
+    haplotypes.flatMap(({ haplotype, departures }) => {
+      const shifts = joinedDepartures(departures).flatMap((j): Mark[] => {
+        const delta = j.altLength - j.refLength
+        return j.refEnd >= window.start &&
+          j.refStart <= window.end &&
+          j.refLength >= SHIFT_MIN_BP &&
+          Math.abs(delta) < floorBp &&
+          Math.abs(delta) <=
+            SHIFT_TOLERANCE * Math.max(j.refLength, j.altLength) &&
+          j.invertedBp < floorBp
+          ? [
+              {
+                kind: 'replacement',
+                refStart: j.refStart,
+                refEnd: j.refEnd,
+                refLength: j.refLength,
+                altLength: j.altLength,
+                delta,
+              },
+            ]
+          : []
+      })
+      return shifts.length > 0 ? [[haplotype, shifts] as const] : []
+    }),
+  )
+}
+
 // The sites a form's marks or states name, in reference order, numbered as
 // the page numbers informative sites
 function pageSites(result: StructuralForms) {
@@ -139,24 +227,73 @@ function pageSites(result: StructuralForms) {
   )
 }
 
+const pageForm = (
+  members: string[],
+  key: string,
+  marks: FormMark[],
+  stateMarks: FormMark[],
+) => ({
+  members,
+  key,
+  deltas: formDeltas(marks),
+  inversions: marks.filter(m => m.kind === 'inversion').length,
+  uncalled: stateMarks.filter(m => m.kind === 'uncalled').length,
+  rarer: stateMarks.filter(m => m.kind === 'rarer').length,
+  bypassed: 0,
+  marks,
+  onlyShifts:
+    stateMarks.length === 0 &&
+    marks.length > 0 &&
+    marks.every(m => m.kind === 'shift'),
+})
+
+const byStart = (a: FormMark, b: FormMark) => a.start - b.start
+
+// `unmarked` gives each haplotype's shifts gfa-tabix marks as nothing
+// (unmarkedShifts): a form's members that carry them are a form of their own,
+// each shift on the first site it overlaps, or on a site of its own
 export function walkFormsResult(
   result: StructuralForms,
+  unmarked: ReadonlyMap<string, Mark[]> = new Map(),
 ): StructuralFormsResult {
   const order = pageSites(result)
   const index = new Map(order.map((s, i) => [s, i]))
-  const forms = result.forms.map(f => {
+  const spans = order.map(s => {
+    const site = result.sites[s]!
+    return { start: site.refStart, end: site.refEnd, aligned: site.covered }
+  })
+  const siteOf = (m: Mark) => {
+    const at = spans.findIndex(s => s.start <= m.refEnd && m.refStart <= s.end)
+    if (at < 0) {
+      spans.push({ start: m.refStart, end: m.refEnd, aligned: 0 })
+    }
+    return at < 0 ? spans.length - 1 : at
+  }
+  const shiftsOf = (member: string) =>
+    (unmarked.get(member) ?? []).map((m): ChangeMark => ({
+      ...m,
+      kind: 'shift',
+      site: siteOf(m),
+      state: `s${stateKey({ ...m, kind: 'deletion', delta: -m.refLength })}`,
+      start: m.refStart,
+      end: m.refEnd,
+      shiftedBp: m.refLength,
+    }))
+  const forms = result.forms.flatMap((f): StructuralForm[] => {
     if (f.key === OTHER_STATE) {
-      return {
-        members: f.members,
-        key: f.key,
-        deltas: [],
-        inversions: 0,
-        uncalled: 0,
-        rarer: 0,
-        bypassed: 0,
-        marks: [],
-        other: true as const,
-      }
+      return [
+        {
+          members: f.members,
+          key: f.key,
+          deltas: [],
+          inversions: 0,
+          uncalled: 0,
+          rarer: 0,
+          bypassed: 0,
+          marks: [],
+          other: true as const,
+        },
+      ]
     }
     const stateMarks = result.informative.flatMap((s, k): FormMark[] => {
       const state = f.states[k]
@@ -175,30 +312,36 @@ export function walkFormsResult(
     const marks = [
       ...pairWalkShifts(f.marks.map(m => pageMark(m, index.get(m.site)!))),
       ...stateMarks,
-    ].toSorted((a, b) => a.start - b.start)
-    return {
-      members: f.members,
-      key: f.key,
-      deltas: formDeltas(marks),
-      inversions: marks.filter(m => m.kind === 'inversion').length,
-      uncalled: stateMarks.filter(m => m.kind === 'uncalled').length,
-      rarer: stateMarks.filter(m => m.kind === 'rarer').length,
-      bypassed: 0,
-      marks,
-      onlyShifts:
-        stateMarks.length === 0 &&
-        marks.length > 0 &&
-        marks.every(m => m.kind === 'shift'),
+    ]
+    const split = new Map<string, { members: string[]; shifts: ChangeMark[] }>()
+    for (const member of f.members) {
+      const shifts = shiftsOf(member)
+      const key = shifts.map(m => `${m.site}:${m.state}`).join(' ')
+      const group = split.get(key)
+      if (group) {
+        group.members.push(member)
+      } else {
+        split.set(key, { members: [member], shifts })
+      }
     }
+    return [...split].map(([key, { members, shifts }]) =>
+      pageForm(
+        members,
+        key ? `${f.key}|${key}` : f.key,
+        [...marks, ...shifts].toSorted(byStart),
+        stateMarks,
+      ),
+    )
   })
   return {
     sites: result.sites.filter(s => !s.edge).length,
     informative: result.informative.length,
-    informativeSites: order.map(s => {
-      const site = result.sites[s]!
-      return { start: site.refStart, end: site.refEnd, aligned: site.covered }
-    }),
-    forms,
+    informativeSites: spans,
+    forms: forms.toSorted(
+      (a, b) =>
+        Number(a.other ?? false) - Number(b.other ?? false) ||
+        b.members.length - a.members.length,
+    ),
     unplaced: result.unplaced,
     rareCarriers: result.rareCarriers,
     nonReferenceMajority: result.sites.filter(
@@ -211,6 +354,21 @@ export function walkFormsResult(
     ).length,
     minCarriers: result.minCarriers,
   }
+}
+
+// A window's forms as the page reads them off its haplotypes' departures
+export function formsOfWalks(
+  haplotypes: HaplotypeDepartures[],
+  window: { start: number; end: number },
+) {
+  const result = structuralForms(haplotypes, {
+    window,
+    exclude: EXCLUDED_SAMPLES,
+  })
+  return walkFormsResult(
+    result,
+    unmarkedShifts(haplotypes, result.floorBp, window),
+  )
 }
 
 export async function readWalkForms(
@@ -233,10 +391,5 @@ export async function readWalkForms(
         throw walkFormsError(e)
       }
     })
-  return walkFormsResult(
-    structuralForms(haplotypes, {
-      window: { start: region.start, end: region.end },
-      exclude: EXCLUDED_SAMPLES,
-    }),
-  )
+  return formsOfWalks(haplotypes, { start: region.start, end: region.end })
 }

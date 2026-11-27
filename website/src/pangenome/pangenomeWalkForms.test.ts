@@ -11,6 +11,7 @@ import { structuralPanel } from './pangenomePanels.ts'
 import { headline } from './pangenomeProse.ts'
 import {
   WalkFormsTooLarge,
+  formsOfWalks,
   walkFormsError,
   walkFormsResult,
 } from './pangenomeWalkForms.ts'
@@ -95,6 +96,54 @@ test('a shifted copy reads beside the reference in the headline', () => {
   assert.match(
     headline(panel, 'GRCh38'),
     /20% of haplotypes here have GRCh38's structure, and 50% have its length with a stretch aligned elsewhere\.$/,
+  )
+})
+
+// GSTM1: 82 haplotypes skip GRCh38's 18.4 kb and run 18.4 kb of their own 20
+// bp on, which gfa-tabix joins into one change of no net length
+test('a stretch skipped for as much of its own just past it is realigned, not the reference', () => {
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(8, 'REF'),
+        ...many(10, 'DEL', [change(1000, 7000, 0)]),
+        ...many(6, 'SHIFT', [change(1000, 7000, 0), change(7020, 7020, 6010)]),
+      ],
+      WINDOW,
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 8],
+      ['6 kb deletion', 10],
+      ['6 kb realigned', 6],
+    ],
+  )
+  assert.equal(panel.reference, 8)
+})
+
+test('a stretch turned in place stays an inversion and is not realigned', () => {
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(8, 'REF'),
+        ...many(6, 'INV', [
+          {
+            refStart: 1000,
+            refEnd: 7000,
+            altLength: 6000,
+            invertedBp: 6000,
+            repeatedBp: 0,
+          },
+        ]),
+      ],
+      WINDOW,
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => r.label),
+    ['', '6 kb inversion'],
   )
 })
 
