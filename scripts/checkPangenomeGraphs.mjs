@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /* global document -- page.evaluate() bodies run in the browser, not here */
 //
-// Opens each HPRC example on a site and clicks every row of its map. Run by
+// Opens each HPRC example on a site and clicks every row of its map, and
+// fails where a drawing and the map disagree: a lit lane's count against its
+// row's, shares of two totals, or a lane naming a haplotype twice. Run by
 // hand against a dev server or production; run.sh does not.
 //
 // Usage:
@@ -89,6 +91,67 @@ const saveSvg = (name, src) => {
   }
 }
 
+const svgTexts = src =>
+  src?.startsWith('data:image/svg+xml')
+    ? [
+        ...decodeURIComponent(src.slice(src.indexOf(',') + 1)).matchAll(
+          /<text[^>]*>(.*?)<\/text>/gs,
+        ),
+      ].map(m => m[1].replace(/<[^>]+>/g, '').trim())
+    : []
+
+const numberOf = text => Number(text.replaceAll(',', ''))
+
+const listed = xs =>
+  xs.length > 0 ? xs.toSorted((a, b) => a - b).join(', ') : 'none'
+
+// What the map and the graph say of one drawing, against each other: the
+// lanes lit for rows, each with the count its key states, are the rows with
+// a colour square and theirs; every share on the page is of one total; and
+// no lane names one haplotype twice.
+async function contradictions(page, src) {
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('.ui-lanes .ui-lane-btn')].map(b => ({
+      name: b.querySelector('.ui-lane-name')?.textContent ?? '',
+      about: b.getAttribute('aria-label') ?? '',
+      lit: !!b.querySelector('.ui-swatch'),
+    })),
+  )
+  const texts = svgTexts(src)
+  const lanes = texts.flatMap(t => {
+    const m = /^([\d,]+) haplotypes?(?:,|$)/.exec(t)
+    return m ? [numberOf(m[1])] : []
+  })
+  const litRows = rows.flatMap(r => {
+    const m = /, ([\d,]+) of [\d,]+ haplotypes/.exec(r.about)
+    return r.lit && m ? [numberOf(m[1])] : []
+  })
+  const totals = new Set([
+    ...rows.flatMap(r => {
+      const m = /, [\d,]+ of ([\d,]+) haplotypes/.exec(r.about)
+      return m ? [numberOf(m[1])] : []
+    }),
+    ...texts.flatMap(t => {
+      const m = /share of the ([\d,]+) haplotypes/.exec(t)
+      return m ? [numberOf(m[1])] : []
+    }),
+  ])
+  const repeated = texts.filter(t => {
+    const m = /^[\d,]+ haplotypes, (.*) among them$/.exec(t)
+    const names = m ? m[1].split(', ') : []
+    return new Set(names).size < names.length
+  })
+  return [
+    ...(listed(lanes) !== listed(litRows)
+      ? [
+          `lit lanes count ${listed(lanes)}, the rows lit for them ${listed(litRows)}`,
+        ]
+      : []),
+    ...(totals.size > 1 ? [`shares of ${[...totals].join(' and ')}`] : []),
+    ...repeated.map(t => `a lane names a haplotype twice: "${t}"`),
+  ]
+}
+
 const readRow = button =>
   button.evaluate(b => ({
     name: b.querySelector('.ui-lane-name')?.textContent ?? '',
@@ -158,6 +221,11 @@ async function checkExample({ id, label }) {
     )
   }
   saveSvg(`${id}__default`, opened?.src)
+  if (opened?.src && !opened.error) {
+    for (const c of await contradictions(page, opened.src)) {
+      problems.push(`opens with ${c}`)
+    }
+  }
 
   const count = mapped ? (await page.$$('.ui-lane-btn')).length : 0
   for (let i = 0; i < count; i++) {
@@ -185,6 +253,13 @@ async function checkExample({ id, label }) {
         problems.push(`row "${row.name}": ${s.error}`)
       } else if (!s.src) {
         problems.push(`row "${row.name}": no graph in ${TIMEOUT / 1000} s`)
+      } else {
+        for (const c of await contradictions(page, s.src)) {
+          problems.push(`row "${row.name}": ${c}`)
+        }
+        if (!(await button.evaluate(b => !!b.querySelector('.ui-swatch')))) {
+          notes.push(`row "${row.name}": drawn, not lit`)
+        }
       }
       await button.click()
       await sleep(300)
