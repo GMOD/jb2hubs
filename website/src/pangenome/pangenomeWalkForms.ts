@@ -11,6 +11,7 @@ import {
   REFERENCE_STATE,
   RegionTooLargeError,
   STRUCTURAL_BP,
+  changeKind,
   stateKey,
   structuralForms,
 } from '@gmod/gfa-tabix'
@@ -55,7 +56,7 @@ const LOPSIDED_RATIO = 0.05
 // insertion or a deletion to the page, as it was to graph-walks until 9.0.0,
 // which names it by both sides: PGA's commonest row split in two, one of them
 // "1 bp → 18.7 kb", and GSTT1's deletion read "37.2 kb → 6 bp".
-const pageKind = (m: SiteMark) => {
+const pageKind = (m: Mark) => {
   const least = Math.min(m.refLength, m.altLength)
   const most = Math.max(m.refLength, m.altLength)
   return m.kind === 'replacement' &&
@@ -85,130 +86,96 @@ function pageMark(m: SiteMark, site: number): ChangeMark {
   }
 }
 
-const SHIFT_MIN_BP = 1000
-const SHIFT_TOLERANCE = 0.1
-
-// A deletion of 1 kb or more and an insertion or duplication within 10% of
-// its size, no further from it than twice that size, are the reference's
-// length with the sequence placed elsewhere: at AMY1, 191 haplotypes pair a
-// 94,204 bp deletion with a 94,142 bp insertion 18 kb away. graph-walks paired
-// them until 9.0.0, by this rule, and the map's "realigned" rows are these.
-export function pairWalkShifts(marks: ChangeMark[]) {
-  const used = new Set<ChangeMark>()
-  const deletions = marks
-    .filter(m => m.kind === 'deletion' && -m.delta >= SHIFT_MIN_BP)
-    .toSorted((a, b) => a.delta - b.delta)
-  const shifts = deletions.flatMap((d): ChangeMark[] => {
-    const size = -d.delta
-    const gain = marks.find(
-      m =>
-        !used.has(m) &&
-        (m.kind === 'insertion' || m.kind === 'duplication') &&
-        Math.abs(m.delta - size) <= SHIFT_TOLERANCE * Math.max(m.delta, size) &&
-        Math.max(m.refStart - d.refEnd, d.refStart - m.refEnd) <= 2 * size,
-    )
-    if (gain) {
-      used.add(gain)
-      used.add(d)
-    }
-    const refStart = gain ? Math.min(d.refStart, gain.refStart) : 0
-    const refEnd = gain ? Math.max(d.refEnd, gain.refEnd) : 0
-    const delta = gain ? d.delta + gain.delta : 0
-    return gain
-      ? [
-          {
-            kind: 'shift',
-            site: d.site,
-            state: `s${d.state ?? ''}`,
-            start: refStart,
-            end: refEnd,
-            refStart,
-            refEnd,
-            refLength: refEnd - refStart,
-            altLength: refEnd - refStart + delta,
-            delta,
-            shiftedBp: size,
-          },
-        ]
-      : []
-  })
-  return [...marks.filter(m => !used.has(m)), ...shifts]
-}
-
-interface Joined {
+interface Run {
+  parts: Departure[]
   refStart: number
   refEnd: number
-  refLength: number
-  altLength: number
+  delta: number
   invertedBp: number
 }
 
 // A haplotype's departures as gfa-tabix joins those that can make a mark:
 // each that changes the reference's length, turns it or walks it again, with
-// a side of 50 bp or more, joined to the one before it where it starts under
-// 50 bp past that one's end, their sides summed
-function joinedDepartures(departures: Departure[]) {
-  const joined: Joined[] = []
+// a side of 50 bp or more, joined to the run before it where it starts under
+// 50 bp past that run's end
+function joinedRuns(departures: Departure[]) {
+  const runs: Run[] = []
   for (const d of departures) {
     const refLength = d.refEnd - d.refStart
-    const last = joined.at(-1)
+    const last = runs.at(-1)
     if (
       (d.altLength !== refLength || d.invertedBp > 0 || d.repeatedBp > 0) &&
       (refLength >= STRUCTURAL_BP || d.altLength >= STRUCTURAL_BP)
     ) {
       if (last && d.refStart - last.refEnd < STRUCTURAL_BP) {
+        last.parts.push(d)
         last.refEnd = Math.max(last.refEnd, d.refEnd)
-        last.refLength += refLength
-        last.altLength += d.altLength
+        last.delta += d.altLength - refLength
         last.invertedBp += d.invertedBp
       } else {
-        joined.push({
+        runs.push({
+          parts: [d],
           refStart: d.refStart,
           refEnd: d.refEnd,
-          refLength,
-          altLength: d.altLength,
+          delta: d.altLength - refLength,
           invertedBp: d.invertedBp,
         })
       }
     }
   }
-  return joined
+  return runs
 }
 
-// Each haplotype's shifts that gfa-tabix marks as nothing, since joined they
-// change the length by less than its floor: SHIFT_MIN_BP or more of the
-// reference left out for its own sequence within SHIFT_TOLERANCE of that
-// size, not turned. At GSTM1, 82 haplotypes skip GRCh38's 18.4 kb and run
-// 18.4 kb of their own 20 bp on, and read as GRCh38's structure.
-export function unmarkedShifts(
+// Under this, a side of a departure joined into a change gfa-tabix marks as
+// nothing is not stated either
+const UNMARKED_SIDE_BP = 1000
+
+// What a departure does, in gfa-tabix's kinds
+const departureMark = (d: Departure): Mark => {
+  const refLength = d.refEnd - d.refStart
+  const delta = d.altLength - refLength
+  return {
+    kind:
+      d.repeatedBp >= STRUCTURAL_BP && delta > 0
+        ? 'duplication'
+        : changeKind(refLength, d.altLength),
+    refStart: d.refStart,
+    refEnd: d.refEnd,
+    refLength,
+    altLength: d.altLength,
+    delta,
+  }
+}
+
+// Each haplotype's departures that gfa-tabix marks as nothing: it joins
+// departures under 50 bp apart into one change and marks it only where the
+// net length reaches its floor, so a stretch skipped and as much of the
+// haplotype's own run just past it state nothing. Each such departure with a
+// side of the floor or 1 kb, whichever is more, is stated as the walk makes
+// it, unless the change turns the reference. At GSTM1, 82 haplotypes skip
+// GRCh38's 18.4 kb and run 18.4 kb of their own 20 bp on, and read as
+// GRCh38's structure.
+export function unmarkedChanges(
   haplotypes: HaplotypeDepartures[],
   floorBp: number,
   window: { start: number; end: number },
 ) {
+  const sideBp = Math.max(floorBp, UNMARKED_SIDE_BP)
   return new Map(
     haplotypes.flatMap(({ haplotype, departures }) => {
-      const shifts = joinedDepartures(departures).flatMap((j): Mark[] => {
-        const delta = j.altLength - j.refLength
-        return j.refEnd >= window.start &&
-          j.refStart <= window.end &&
-          j.refLength >= SHIFT_MIN_BP &&
-          Math.abs(delta) < floorBp &&
-          Math.abs(delta) <=
-            SHIFT_TOLERANCE * Math.max(j.refLength, j.altLength) &&
-          j.invertedBp < floorBp
-          ? [
-              {
-                kind: 'replacement',
-                refStart: j.refStart,
-                refEnd: j.refEnd,
-                refLength: j.refLength,
-                altLength: j.altLength,
-                delta,
-              },
-            ]
-          : []
-      })
-      return shifts.length > 0 ? [[haplotype, shifts] as const] : []
+      const marks = joinedRuns(departures).flatMap(run =>
+        run.refEnd >= window.start &&
+        run.refStart <= window.end &&
+        Math.abs(run.delta) < floorBp &&
+        run.invertedBp < floorBp
+          ? run.parts
+              .filter(
+                d => Math.max(d.refEnd - d.refStart, d.altLength) >= sideBp,
+              )
+              .map(departureMark)
+          : [],
+      )
+      return marks.length > 0 ? [[haplotype, marks] as const] : []
     }),
   )
 }
@@ -241,17 +208,16 @@ const pageForm = (
   rarer: stateMarks.filter(m => m.kind === 'rarer').length,
   bypassed: 0,
   marks,
-  onlyShifts:
-    stateMarks.length === 0 &&
-    marks.length > 0 &&
-    marks.every(m => m.kind === 'shift'),
 })
 
 const byStart = (a: FormMark, b: FormMark) => a.start - b.start
 
-// `unmarked` gives each haplotype's shifts gfa-tabix marks as nothing
-// (unmarkedShifts): a form's members that carry them are a form of their own,
-// each shift on the first site it overlaps, or on a site of its own
+// `unmarked` gives each haplotype's departures gfa-tabix marks as nothing
+// (unmarkedChanges): a form's members that make them alike are a form of
+// their own, each change on the first site it lies within 50 bp of, or on a
+// site of its own, where at least minCarriers do; fewer stay in their form,
+// as gfa-tabix folds a state too rare to tell a form apart. HBA's −α3.7 row
+// keeps the one haplotype that also replaces 1,241 bp with 782.
 export function walkFormsResult(
   result: StructuralForms,
   unmarked: ReadonlyMap<string, Mark[]> = new Map(),
@@ -263,22 +229,28 @@ export function walkFormsResult(
     return { start: site.refStart, end: site.refEnd, aligned: site.covered }
   })
   const siteOf = (m: Mark) => {
-    const at = spans.findIndex(s => s.start <= m.refEnd && m.refStart <= s.end)
+    const at = spans.findIndex(
+      s =>
+        s.start <= m.refEnd + STRUCTURAL_BP &&
+        m.refStart <= s.end + STRUCTURAL_BP,
+    )
     if (at < 0) {
       spans.push({ start: m.refStart, end: m.refEnd, aligned: 0 })
     }
     return at < 0 ? spans.length - 1 : at
   }
-  const shiftsOf = (member: string) =>
-    (unmarked.get(member) ?? []).map((m): ChangeMark => ({
-      ...m,
-      kind: 'shift',
-      site: siteOf(m),
-      state: `s${stateKey({ ...m, kind: 'deletion', delta: -m.refLength })}`,
-      start: m.refStart,
-      end: m.refEnd,
-      shiftedBp: m.refLength,
-    }))
+  const unmarkedOf = (member: string) =>
+    (unmarked.get(member) ?? []).map(m => {
+      const kind = pageKind(m)
+      return {
+        ...m,
+        kind,
+        site: siteOf(m),
+        state: stateKey({ ...m, kind }),
+        start: m.refStart,
+        end: m.refEnd,
+      }
+    })
   const forms = result.forms.flatMap((f): StructuralForm[] => {
     if (f.key === OTHER_STATE) {
       return [
@@ -310,28 +282,36 @@ export function walkFormsResult(
           : []
     })
     const marks = [
-      ...pairWalkShifts(f.marks.map(m => pageMark(m, index.get(m.site)!))),
+      ...f.marks.map(m => pageMark(m, index.get(m.site)!)),
       ...stateMarks,
     ]
-    const split = new Map<string, { members: string[]; shifts: ChangeMark[] }>()
+    const split = new Map<string, { members: string[]; made: ChangeMark[] }>()
     for (const member of f.members) {
-      const shifts = shiftsOf(member)
-      const key = shifts.map(m => `${m.site}:${m.state}`).join(' ')
+      const made = unmarkedOf(member)
+      const key = made.map(m => `${m.site}:${m.state}`).join(' ')
       const group = split.get(key)
       if (group) {
         group.members.push(member)
       } else {
-        split.set(key, { members: [member], shifts })
+        split.set(key, { members: [member], made })
       }
     }
-    return [...split].map(([key, { members, shifts }]) =>
-      pageForm(
-        members,
-        key ? `${f.key}|${key}` : f.key,
-        [...marks, ...shifts].toSorted(byStart),
-        stateMarks,
-      ),
+    const apart = [...split].filter(
+      ([key, { members }]) => key && members.length >= result.minCarriers,
     )
+    const moved = new Set(apart.flatMap(([, { members }]) => members))
+    const kept = f.members.filter(m => !moved.has(m))
+    return [
+      ...(kept.length > 0 ? [pageForm(kept, f.key, marks, stateMarks)] : []),
+      ...apart.map(([key, { members, made }]) =>
+        pageForm(
+          members,
+          `${f.key}|${key}`,
+          [...marks, ...made].toSorted(byStart),
+          stateMarks,
+        ),
+      ),
+    ]
   })
   return {
     sites: result.sites.filter(s => !s.edge).length,
@@ -367,7 +347,7 @@ export function formsOfWalks(
   })
   return walkFormsResult(
     result,
-    unmarkedShifts(haplotypes, result.floorBp, window),
+    unmarkedChanges(haplotypes, result.floorBp, window),
   )
 }
 

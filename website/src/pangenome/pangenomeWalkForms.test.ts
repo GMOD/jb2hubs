@@ -8,7 +8,6 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { structuralPanel } from './pangenomePanels.ts'
-import { headline } from './pangenomeProse.ts'
 import {
   WalkFormsTooLarge,
   formsOfWalks,
@@ -78,8 +77,9 @@ test('walk forms read as the sidecar shape: a deletion and the reference', () =>
   assert.equal(result.unplaced.length, 0)
 })
 
-// AMY1: a copy deleted at one end and inserted at the other keeps the length
-test('a shifted copy reads beside the reference in the headline', () => {
+// AMY1 and C4: a copy deleted at one end and inserted at the other, which the
+// page called realigned on their lengths alone
+test('a stretch deleted at one place and inserted at another reads as both', () => {
   const panel = structuralPanel(
     windowOf([
       ...Array.from({ length: 10 }, (_, i) =>
@@ -91,23 +91,26 @@ test('a shifted copy reads beside the reference in the headline', () => {
       ...Array.from({ length: 4 }, (_, i) => haplotype(`R${i}#1`)),
     ]),
   )!
-  assert.equal(panel.shiftedOnly, 10)
-  assert.equal(panel.reference, 4)
-  assert.match(
-    headline(panel, 'GRCh38'),
-    /20% of haplotypes here have GRCh38's structure, and 50% have its length with a stretch aligned elsewhere\.$/,
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 4],
+      ['3 kb deletion, 3 kb insertion', 10],
+      ['3 kb deletion', 6],
+    ],
   )
+  assert.equal(panel.shiftedOnly, 0)
 })
 
 // GSTM1: 82 haplotypes skip GRCh38's 18.4 kb and run 18.4 kb of their own 20
 // bp on, which gfa-tabix joins into one change of no net length
-test('a stretch skipped for as much of its own just past it is realigned, not the reference', () => {
+test('a stretch skipped for as much of its own just past it reads as both, not as the reference', () => {
   const panel = structuralPanel(
     formsOfWalks(
       [
         ...many(8, 'REF'),
         ...many(10, 'DEL', [change(1000, 7000, 0)]),
-        ...many(6, 'SHIFT', [change(1000, 7000, 0), change(7020, 7020, 6010)]),
+        ...many(6, 'BOTH', [change(1000, 7000, 0), change(7020, 7020, 5990)]),
       ],
       WINDOW,
     ),
@@ -117,10 +120,71 @@ test('a stretch skipped for as much of its own just past it is realigned, not th
     [
       ['', 8],
       ['6 kb deletion', 10],
-      ['6 kb realigned', 6],
+      ['6 kb deletion, 5.99 kb insertion', 6],
     ],
   )
   assert.equal(panel.reference, 8)
+  assert.deepEqual(
+    panel.rows[2]!.marks.map(m => m.kind),
+    ['deletion', 'insertion'],
+  )
+})
+
+// HBA: one haplotype of the −α3.7 row also replaces 1,241 bp with 782, which
+// gfa-tabix states nothing of; alone it tells no form apart
+test('a change no common form makes stays folded into its form', () => {
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(200, 'REF'),
+        ...many(100, 'DEL', [change(1000, 7000, 0)]),
+        ...many(1, 'ODD', [
+          change(1000, 7000, 0),
+          change(9000, 11_000, 1600),
+          change(11_020, 11_020, 380),
+        ]),
+      ],
+      WINDOW,
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 200],
+      ['6 kb deletion', 101],
+    ],
+  )
+})
+
+// A 100 kb window's floor is 1 kb: 2 kb skipped and 2.9 kb of the
+// haplotype's own run 20 bp on join to 900 bp, which gfa-tabix marks as
+// nothing, and which is 45% of the larger side
+test('a joined change under the floor and far from its own length is stated, not the reference', () => {
+  const wide = { start: 0, end: 100_000 }
+  const placed = (n: number, prefix: string, departures: Departure[] = []) =>
+    Array.from({ length: n }, (_, i) => ({
+      haplotype: `${prefix}${i}#1`,
+      covered: [[wide.start, wide.end]] as [number, number][],
+      departures,
+    }))
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...placed(8, 'REF'),
+        ...placed(6, 'DEL', [change(50_000, 60_000, 0)]),
+        ...placed(6, 'REP', [change(1000, 3000, 0), change(3020, 3020, 2900)]),
+      ],
+      wide,
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 8],
+      ['2.9 kb insertion, 2 kb deletion', 6],
+      ['10 kb deletion', 6],
+    ],
+  )
 })
 
 test('a stretch turned in place stays an inversion and is not realigned', () => {
@@ -280,4 +344,32 @@ test("a read past gfa-tabix's budgets falls back to the callset, and nothing els
   }, /Zoom in/)
   const unreadable = new Error('HTTP 403')
   assert.equal(walkFormsError(unreadable), unreadable)
+})
+
+// KIR's "29.6 kb deletion" row held 6 haplotypes that skip 31.3 kb
+test('a row that merges one change at several sizes is named by their range', () => {
+  const wide = { start: 0, end: 100_000 }
+  const placed = (n: number, prefix: string, departures: Departure[] = []) =>
+    Array.from({ length: n }, (_, i) => ({
+      haplotype: `${prefix}${i}#1`,
+      covered: [[wide.start, wide.end]] as [number, number][],
+      departures,
+    }))
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...placed(20, 'REF'),
+        ...placed(28, 'SHORT', [change(1000, 30_600, 0)]),
+        ...placed(6, 'LONG', [change(1000, 32_300, 0)]),
+      ],
+      wide,
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 20],
+      ['29.6–31.3 kb deletion', 34],
+    ],
+  )
 })
