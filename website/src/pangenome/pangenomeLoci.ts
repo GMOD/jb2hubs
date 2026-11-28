@@ -31,12 +31,10 @@ export interface PangenomeLocus {
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
-  // The page's graph is of a row's own change and never the whole window. At
-  // HLA, KIR and LPA the whole window's cut is mostly placeholders for walks
-  // the file abridged (HLA's 90 kb, 97% of 1,222,487 nodes) and folds to a
-  // tangle no lane reads in, LPA's to 50 nodes and 85 links; graph-walks'
-  // runs reader is to draw them whole (gfa-to-tabix todo/fold-from-runs.md).
-  graphPerRow?: true
+  // Drawn as the walks of a fixed, named panel, with no rows of changes, no
+  // shares and no folded graph: the window fails the graph page's rule
+  // (PANGENOME_PAGES.md, "A graph page").
+  walkRows?: true
 }
 
 export const PANGENOME_LOCI: PangenomeLocus[] = [
@@ -62,7 +60,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 32_510_000,
     end: 32_600_000,
-    graphPerRow: true,
+    walkRows: true,
   },
   {
     id: 'amy1',
@@ -77,6 +75,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // 64 records of 50 bp or more, the longest 1,456 bp: the copy-number
     // bubble's parent has no record.
     callsetBlank: true,
+    walkRows: true,
   },
   {
     id: 'c4',
@@ -95,7 +94,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 160_525_000,
     end: 160_655_000,
-    graphPerRow: true,
+    walkRows: true,
   },
   {
     id: 'rhd',
@@ -128,7 +127,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr19',
     start: 54_750_000,
     end: 54_840_000,
-    graphPerRow: true,
+    walkRows: true,
   },
   {
     id: 'fcgr',
@@ -174,6 +173,9 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     end: 144_140_000,
     // 22 records of 50 bp or more, none visible at 150 kb.
     callsetBlank: true,
+    // Its whole window cuts too large to fold, and no walk-rows page was
+    // reviewed for it.
+    unlisted: true,
   },
   {
     id: 'prss',
@@ -249,6 +251,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chrX',
     start: 154_340_000,
     end: 154_440_000,
+    walkRows: true,
   },
   {
     id: 'srgap2',
@@ -327,6 +330,14 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     inPanel:
       'An 18 kb deletion in 390 of the 462 haplotypes, and an 18 kb insertion of a copy beside it in about 80',
     drawn: [],
+    told: [
+      { gain: false, bp: 18_445, label: 'an 18.4 kb deletion' },
+      {
+        gain: true,
+        bp: 18_447,
+        label: 'an 18.4 kb insertion of a copy beside it',
+      },
+    ],
     citations: [
       {
         label: 'Seidegård et al. 1988, PNAS',

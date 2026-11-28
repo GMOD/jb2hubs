@@ -211,39 +211,68 @@ test('a stretch turned in place stays an inversion and is not realigned', () => 
   )
 })
 
-// PGA: an 18.7 kb insertion before PGA5, placed at two points 300 bp apart,
-// which at one of them replaces 1 bp
-test('an insertion that replaces a base, placed a little apart, shares the row of the one that replaces none', () => {
+// PGA: an 18.7 kb insertion before PGA5 on 122 haplotypes, and on 28 the
+// same length in place of 1 bp
+test('a change that replaces a base is a replacement, never in the row of the insertion that replaces none', () => {
   const panel = structuralPanel(
     windowOf([
       ...many(10, 'REF'),
       ...many(10, 'INS', [change(5000, 5000, 18_700)]),
       ...many(5, 'ONE', [change(5300, 5301, 18_701)]),
     ]),
+    { exact: true },
   )!
   assert.deepEqual(
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 10],
-      ['18.7 kb insertion', 15],
+      ['18.7 kb insertion', 10],
+      ['1 bp replaced by 18.7 kb', 5],
     ],
   )
 })
 
-// a 30 kb stretch replaced by 600 bp is a deletion to the page, and one
-// replaced by 12 kb is not
-test('a replacement with one small side is named by its change, and one with two real sides by both', () => {
+// GSTT1: 37,159 bp that leave 6 bp
+test('a deletion or an insertion has 0 bp on its other side, and any change with bp on both is one replaced by the other', () => {
   const panel = structuralPanel(
     windowOf([
       ...many(10, 'REF'),
+      ...many(10, 'GONE', [change(1000, 6000, 0)]),
       ...many(10, 'DEL', [change(1000, 6000, 20)]),
       ...many(10, 'REP', [change(10_000, 16_000, 2000)]),
     ]),
+    { exact: true },
   )!
   assert.deepEqual(panel.rows.map(r => r.label).toSorted(), [
     '',
-    '4.98 kb deletion',
-    '6 kb → 2 kb',
+    '5 kb deletion',
+    '5 kb replaced by 20 bp',
+    '6 kb replaced by 2 kb',
+  ])
+})
+
+// GSTT1: 9 haplotypes with the gene and a 2.16 kb inversion
+test('rows read off walks hold exactly their changes, and a smaller change makes a row of its own', () => {
+  const rows = (exact: boolean) =>
+    structuralPanel(
+      windowOf([
+        ...many(10, 'REF'),
+        ...many(10, 'INS', [change(5000, 5000, 54_000)]),
+        ...many(5, 'BOTH', [
+          change(5000, 5000, 54_000),
+          { ...change(10_000, 12_160, 2160), invertedBp: 2160 },
+        ]),
+      ]),
+      { exact },
+    )!.rows.map(r => [r.label, r.shares])
+  assert.deepEqual(rows(true), [
+    ['', 10],
+    ['54 kb insertion', 10],
+    ['54 kb insertion, 2.16 kb inversion', 5],
+  ])
+  assert.deepEqual(rows(false), [
+    ['', 10],
+    ['54 kb insertion', 15],
   ])
 })
 

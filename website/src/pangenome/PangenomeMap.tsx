@@ -46,6 +46,7 @@ function Ruler({ region }: { region: ParsedRegion }) {
         ))}
         <span className="ui-tick ui-tick-end">{region.chrom} Mb</span>
       </div>
+      <span className="ui-lane-count" />
       <span className="ui-lane-share" />
     </div>
   )
@@ -96,6 +97,7 @@ function GeneLanes({
             </span>
           ))}
       </div>
+      <span className="ui-lane-count" />
       <span className="ui-lane-share" />
     </div>
   ))
@@ -197,7 +199,11 @@ function FormRow({
     `${row.shares} of ${panel.placed} haplotypes`,
     ...(row.haplotype ? [`${row.haplotype} among them`] : []),
     ...(row.forms > 1
-      ? [`${row.forms} forms that differ by smaller changes`]
+      ? [
+          panel.exact
+            ? `${row.forms} forms whose changes differ in size or place by under a tenth`
+            : `${row.forms} forms that differ by smaller changes`,
+        ]
       : []),
   ].join(', ')
   const body = (
@@ -242,13 +248,14 @@ function FormRow({
           )
         })}
       </span>
+      <span className="ui-lane-count">{row.shares}</span>
       <span className="ui-lane-share">{percent(row.shares, panel.placed)}</span>
     </>
   )
   return onFocus ? (
     <button
       type="button"
-      className="ui-lane ui-lane-btn"
+      className="ui-lane ui-lane-btn ui-form-row"
       aria-pressed={focused}
       aria-disabled={unaligned}
       aria-label={about}
@@ -257,16 +264,18 @@ function FormRow({
       {body}
     </button>
   ) : (
-    <div className="ui-lane">{body}</div>
+    <div className="ui-lane ui-form-row">{body}</div>
   )
 }
 
 function CountRow({
   name,
+  count,
   share,
   title,
 }: {
   name: string
+  count?: number
   share?: string
   title?: string
 }) {
@@ -277,17 +286,33 @@ function CountRow({
     >
       <span className="ui-lane-name">{name}</span>
       <span className="ui-track" />
+      <span className="ui-lane-count">{count}</span>
       <span className="ui-lane-share">{share}</span>
     </div>
   )
 }
 
+// What the count column counts, over it: on an exact panel the haplotypes
+// with exactly a row's changes, else those a row gathers
+function CountHead({ exact }: { exact: boolean }) {
+  return (
+    <div className="ui-lane ui-lane-head">
+      <span className="ui-lane-name" />
+      <span className="ui-track" />
+      <span className="ui-lane-count">
+        <span>{exact ? 'haplotypes with exactly these' : 'haplotypes'}</span>
+      </span>
+      <span className="ui-lane-share" />
+    </div>
+  )
+}
+
 // The reference's structure, then one row per group of structural forms, under
-// a ruler and the window's genes, each with its share of the haplotypes placed
-// here, and a row the graph lights in its thread's colour. Given `onFocus`, a
-// row with a haplotype is a button: the focused one is what the launch opens
-// on. Hovering a change lights it in every row that carries it, with how many
-// haplotypes do.
+// a ruler and the window's genes, each with its count and share of the
+// haplotypes placed here, and a row the graph lights in its thread's colour.
+// Given `onFocus`, a row `focusable` names is a button: the focused one is what
+// the launch opens on. Hovering a change lights it in every row that carries
+// it, with how many haplotypes do.
 export default function PangenomeMap({
   region,
   genes,
@@ -297,6 +322,7 @@ export default function PangenomeMap({
   focus,
   swatches,
   hint,
+  focusable,
   onFocus,
 }: {
   region: ParsedRegion
@@ -307,6 +333,7 @@ export default function PangenomeMap({
   focus?: string
   swatches: Drawn['lit']
   hint?: string
+  focusable: (row: PanelRow) => boolean
   onFocus?: (haplotype?: string) => void
 }) {
   const [lit, setLit] = useState<string>()
@@ -328,6 +355,7 @@ export default function PangenomeMap({
             named={namedSet}
           />
         )}
+        <CountHead exact={panel.exact} />
         {rows.map(row => {
           const { haplotype } = row
           return (
@@ -344,7 +372,7 @@ export default function PangenomeMap({
               focused={haplotype !== undefined && focus === haplotype}
               onHover={setLit}
               onFocus={
-                onFocus && haplotype
+                onFocus && haplotype && focusable(row)
                   ? () => {
                       onFocus(focus === haplotype ? undefined : haplotype)
                     }
@@ -355,8 +383,10 @@ export default function PangenomeMap({
         })}
         {aligned > shown && (
           <CountRow
-            name="other forms"
+            name="other combinations"
+            count={aligned - shown}
             share={percent(aligned - shown, aligned)}
+            title="Haplotypes whose changes here are a combination no row above has"
           />
         )}
         {unplaced * 100 >= aligned + unplaced && (

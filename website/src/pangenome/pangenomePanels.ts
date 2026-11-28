@@ -104,15 +104,17 @@ const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
     tag(m).includes(' net ')
       ? `${spaced(sizeOf(m))} realigned, ${shorterOrLonger(m.delta)}`
       : `${spaced(sizeOf(m))} realigned`,
-  replacement: m => replacedSides(m).join(' → '),
+  replacement: m => replacedSides(m).join(' replaced by '),
 }
 
 const wordKind = (m: ChangeMark) =>
   m.state === undefined && diffuse(m) ? 'net' : m.kind
 
 // A change in words for the page, where changeName's tags read as code: "18.4
-// kb deletion", "12 kb → 2.01 kb", "240 kb shorter", "94.2 kb realigned". The
-// JBrowse forms track keeps changeName's.
+// kb deletion", "12 kb replaced by 2.01 kb", "240 kb shorter", "94.2 kb
+// realigned". A deletion or insertion is one whose other side is 0 bp; GSTT1's
+// 37,159 bp that leave 6 bp read "37.2 kb replaced by 6 bp". The JBrowse forms
+// track keeps changeName's.
 export const plainName = (m: FormMark) =>
   isChange(m) ? CHANGE_WORDS[wordKind(m)](m) : STATE_WORDS[m.kind]
 
@@ -155,7 +157,7 @@ export function rangedName(m: FormMark, alike: FormMark[]) {
   return sides.length === 0
     ? plainName(m)
     : m.kind === 'replacement'
-      ? sides.join(' → ')
+      ? sides.join(' replaced by ')
       : `${sides[0]} ${m.kind}`
 }
 
@@ -315,6 +317,9 @@ export interface StructuralPanel {
   }[]
   // A known allele's name for each change that is one, by `changeKey`.
   alleleNames: Record<string, string>
+  // each row holds exactly its changes, told apart from another's by no
+  // smaller change (structuralPanel's `exact`)
+  exact: boolean
 }
 
 // What the page calls a change: a known allele's name where it is one.
@@ -500,12 +505,17 @@ interface RowNaming {
 }
 
 // What a form's row is told apart by: a cited allele, and each change at least
-// a tenth the size of its largest. Mouse Agouti's five forms carry one 15 kb
-// deletion and differ by insertions under 1 kb, and cattle KIT's eight drew
-// seven rows named "fewer KIT repeats".
-function rowKey(f: StructuralForm, { cited, same }: RowNaming) {
+// a tenth the size of its largest, or every change where the rows are exact.
+// Mouse Agouti's five forms carry one 15 kb deletion and differ by insertions
+// under 1 kb, and cattle KIT's eight drew seven rows named "fewer KIT
+// repeats". Walks size every change, so a row of theirs holds the haplotypes
+// with exactly its changes: GSTT1's 9 with its gene and a 2.16 kb inversion
+// are not in the row of the gene alone.
+function rowKey(f: StructuralForm, { cited, same }: RowNaming, exact: boolean) {
   const changes = f.marks.filter(isChange)
-  const floor = MAJOR_SHARE * Math.max(0, ...changes.map(extent))
+  const floor = exact
+    ? 0
+    : MAJOR_SHARE * changes.reduce((most, m) => Math.max(most, extent(m)), 0)
   return changes.length > 0
     ? changes
         .filter(m => cited(m) || extent(m) >= floor)
@@ -523,17 +533,19 @@ function panelRows(
     completeSize,
     withoutGenes,
     naming,
+    exact,
   }: {
     size: number
     completeSize: number
     withoutGenes: ReadonlySet<string>
     naming: RowNaming
+    exact: boolean
   },
 ): PanelRow[] {
   const { name, cited, same } = naming
   const groups = new Map<string, StructuralForm[]>()
   for (const f of common) {
-    const key = rowKey(f, naming)
+    const key = rowKey(f, naming, exact)
     groups.set(key, [...(groups.get(key) ?? []), f])
   }
   const rows = [...groups.values()]
@@ -607,12 +619,16 @@ export function structuralPanel(
     withoutGenes = new Set<string>(),
     windowBp = 0,
     alleles = [],
+    exact = false,
   }: {
     size?: number
     completeSize?: number
     withoutGenes?: ReadonlySet<string>
     windowBp?: number
     alleles?: readonly KnownAllele[]
+    // every change sized, as walks size them: a row holds only forms whose
+    // changes are the same changes, so its count is of exactly those
+    exact?: boolean
   } = {},
 ): StructuralPanel | undefined {
   if (result.informative === 0) {
@@ -667,6 +683,7 @@ export function structuralPanel(
       size,
       completeSize,
       withoutGenes,
+      exact,
       naming: {
         name,
         cited,
@@ -694,6 +711,7 @@ export function structuralPanel(
     siteSpans: result.informativeSites,
     changes: changesByCarriers(result.forms),
     alleleNames,
+    exact,
   }
 }
 

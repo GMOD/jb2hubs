@@ -144,6 +144,7 @@ async function readForms(
       withoutGenes: new Set(dataset.haplotypesWithoutGenes ?? []),
       windowBp: region.end - region.start,
       alleles,
+      exact: source === 'walks',
     }),
     rareCarriers: forms.rareCarriers.length,
     nonReferenceMajority: forms.nonReferenceMajority,

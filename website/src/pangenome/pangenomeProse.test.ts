@@ -35,7 +35,11 @@ test('a nonzero share under 1% reads <1%', () => {
   assert.equal(percent(55, 462), '12%')
 })
 
-const allele = (label: string, inPanel = 'none'): KnownAllele => ({
+const allele = (
+  label: string,
+  inPanel = 'none',
+  gain = false,
+): KnownAllele => ({
   id: 'x',
   name: 'X',
   chrom: 'chr1',
@@ -43,7 +47,7 @@ const allele = (label: string, inPanel = 'none'): KnownAllele => ({
   end: 180,
   about: '',
   inPanel,
-  drawn: [{ gain: false, bp: 1716, label }],
+  drawn: [{ gain, bp: 1716, label }],
   citations: [],
 })
 
@@ -117,7 +121,34 @@ test('a large panel counts the carriers among those aligned', () => {
       panelOf(haplotypes, 10),
       haplotypes,
     ),
-    'Here, no X: 10 of the 40 haplotypes aligned (25%).',
+    'Here, no X: 10 of the 40 haplotypes (25%).',
+  )
+})
+
+// GSTM1: the rows hold 305 and 82 with the deletion, where the sidecar said
+// 390, and other combinations hold the rest
+test("a cited allele's carriers are the members of the rows that carry it, and an exact panel with no such row states no count", () => {
+  const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
+  const panel = panelOf(haplotypes, 10)
+  const [reference, carrying] = panel.rows
+  const rows = [reference!, { ...carrying!, members: carrying!.members.slice(0, 7) }]
+  const told = (label: string) => ({
+    ...allele('unused'),
+    drawn: [],
+    told: [{ gain: false, bp: 1716, label }],
+  })
+  assert.equal(
+    carriersHere(HPRC_DATASET, told('a 1.7 kb deletion'), { ...panel, rows }, haplotypes),
+    'Here, a 1.7 kb deletion: 7 of the 40 haplotypes (18%).',
+  )
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      allele('an insertion', 'from the sidecar', true),
+      { ...panel, exact: true },
+      haplotypes,
+    ),
+    '',
   )
 })
 
@@ -126,7 +157,7 @@ test("an allele the map draws none of reads the allele's own count", () => {
   assert.equal(
     carriersHere(
       BOVINE_DATASET,
-      allele('something else', 'two of eleven'),
+      allele('an insertion', 'two of eleven', true),
       panelOf(haplotypes, 1),
       haplotypes,
     ),

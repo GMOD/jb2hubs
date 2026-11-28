@@ -2,7 +2,8 @@
 // sentence that says what a reading found, and who carries a known allele.
 
 import { sizeOf } from './pangenomeMarks.ts'
-import { alignedAt, changeKey, nameChange, similar } from './pangenomePanels.ts'
+import { countedChanges } from './pangenomeKnownAlleles.ts'
+import { alignedAt, nameChange, similar } from './pangenomePanels.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 
 import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
@@ -134,8 +135,11 @@ function nameList(names: string[]) {
     : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-// Who in the window carries each change an allele is drawn as, counted live
-// from the forms; the allele's own `inPanel` where the map draws none.
+// Who in the window carries each change an allele is counted by, read off the
+// map's rows, so the box and the rows count the same haplotypes: GSTM1's
+// deletion is in its rows of 305 and 82, not in 390 of the sidecar's. Where
+// no row carries it, a walk reading states no count, and a callset reading
+// the allele's own `inPanel`, read off that callset.
 export function carriersHere(
   dataset: PangenomeDataset,
   allele: KnownAllele,
@@ -143,35 +147,36 @@ export function carriersHere(
   panelHaplotypes: string[],
 ) {
   const said = panel
-    ? allele.drawn.flatMap(d =>
-        carriersOf(dataset, panel, d.label, panelHaplotypes),
+    ? countedChanges(allele).flatMap(change =>
+        carriersOf(dataset, panel, change, panelHaplotypes),
       )
     : []
   return said.length > 0
     ? `Here, ${said.join('; ')}.`
-    : `In this panel: ${allele.inPanel}.`
+    : panel?.exact
+      ? ''
+      : `In this panel: ${allele.inPanel}.`
 }
 
 function carriersOf(
   dataset: PangenomeDataset,
   panel: StructuralPanel,
-  label: string,
+  change: ReturnType<typeof countedChanges>[number],
   panelHaplotypes: string[],
 ) {
-  const changes = panel.changes.filter(
-    c => panel.alleleNames[changeKey(c.mark)] === label,
+  const members = new Set(
+    panel.rows
+      .filter(r => r.marks.some(change.is))
+      .flatMap(r => r.members),
   )
-  const first = changes[0]
-  const members = new Set(changes.flatMap(c => c.members))
   const others = panelHaplotypes.filter(h => !members.has(h))
   const named = (haplotypes: string[]) =>
     nameList(haplotypes.map(h => haplotypeName(dataset, h)))
-  const aligned = first ? alignedAt(panel, first.mark) : 0
-  return first && members.size > 0
+  return members.size > 0
     ? [
-        `${label}: ${
+        `${change.label}: ${
           panelHaplotypes.length > NAMED_PANEL_MAX
-            ? `${members.size} of the ${aligned} haplotypes aligned (${percent(members.size, aligned)})`
+            ? `${members.size} of the ${panel.placed} haplotypes (${percent(members.size, panel.placed)})`
             : others.length > 0 &&
                 others.length <= 3 &&
                 members.size > others.length
@@ -184,12 +189,18 @@ function carriersOf(
 
 // What the live region reads out when an answer arrives. It sits outside the
 // answer, which remounts per question, so a screen reader hears each one.
-export function spoken(answer: RegionAnswer, referenceLabel: string) {
+export function spoken(
+  answer: RegionAnswer,
+  referenceLabel: string,
+  walkRows = false,
+) {
   const { reading } = answer
-  const said = reading?.panel
-    ? headline(reading.panel, referenceLabel)
-    : reading
-      ? readingSentence(reading, referenceLabel)
-      : ''
+  const said = walkRows
+    ? `Drawn as the walks of a fixed panel of haplotypes beside ${referenceLabel}'s.`
+    : reading?.panel
+      ? headline(reading.panel, referenceLabel)
+      : reading
+        ? readingSentence(reading, referenceLabel)
+        : ''
   return `${answer.title ?? formatRegion(answer.region)}. ${said}`.trim()
 }

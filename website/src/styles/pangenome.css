@@ -68,6 +68,7 @@
 .ui-answer {
   --lane-name: 230px;
   --lane-share: 40px;
+  --lane-count: 32px;
   --lane-gap: 10px;
   margin-top: 1.5rem;
   font-size: var(--text-md);
@@ -132,12 +133,28 @@
   vertical-align: -1px;
   border-radius: 2px;
 }
-.ui-lane-share {
+.ui-lane-share,
+.ui-lane-count {
   flex: 0 0 var(--lane-share);
   font-size: var(--text-xs);
   color: var(--muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.ui-lane-count {
+  flex-basis: var(--lane-count);
+  color: var(--text);
+}
+/* The count column's name, set right to left from the column's edge over the
+   track, since it is wider than the column. */
+.ui-lane-head .ui-track {
+  background: none;
+}
+.ui-lane-head .ui-lane-count {
+  display: flex;
+  justify-content: flex-end;
+  color: var(--muted);
+  white-space: nowrap;
 }
 .ui-track {
   position: relative;
@@ -329,7 +346,8 @@
   gap: 0.25rem 1rem;
   max-width: none;
   margin: 0 0 0.75rem;
-  padding: 0 calc(var(--lane-share) + var(--lane-gap)) 0
+  padding: 0
+    calc(var(--lane-count) + var(--lane-share) + 2 * var(--lane-gap)) 0
     calc(var(--lane-name) + var(--lane-gap));
   font-size: var(--text-xs);
   color: var(--muted);

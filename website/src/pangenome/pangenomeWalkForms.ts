@@ -49,41 +49,12 @@ export function walkFormsError(e: unknown) {
     : e
 }
 
-const LOPSIDED_SIDE_BP = 50
-const LOPSIDED_RATIO = 0.05
-
-// A replacement with one side under 50 bp and a twentieth of the other is an
-// insertion or a deletion to the page, as it was to graph-walks until 9.0.0,
-// which names it by both sides: PGA's commonest row split in two, one of them
-// "1 bp → 18.7 kb", and GSTT1's deletion read "37.2 kb → 6 bp".
-const pageKind = (m: Mark) => {
-  const least = Math.min(m.refLength, m.altLength)
-  const most = Math.max(m.refLength, m.altLength)
-  return m.kind === 'replacement' &&
-    least < LOPSIDED_SIDE_BP &&
-    least < LOPSIDED_RATIO * most
-    ? m.delta > 0
-      ? 'insertion'
-      : 'deletion'
-    : m.kind
-}
-
 // A walk mark as the page numbers its site, placed over the stretch a
 // duplication copies.
 function pageMark(m: SiteMark, site: number): ChangeMark {
   const [start, end] =
     m.kind === 'duplication' && m.copied ? m.copied : [m.refStart, m.refEnd]
-  const kind = pageKind(m)
-  // a mark the page renames takes its new kind's state, so the insertion that
-  // replaces 1 bp at a site is one change with the one that replaces none
-  return {
-    ...m,
-    kind,
-    state: kind === m.kind ? m.state : stateKey({ ...m, kind }),
-    site,
-    start,
-    end,
-  }
+  return { ...m, site, start, end }
 }
 
 interface Run {
@@ -240,17 +211,13 @@ export function walkFormsResult(
     return at < 0 ? spans.length - 1 : at
   }
   const unmarkedOf = (member: string) =>
-    (unmarked.get(member) ?? []).map(m => {
-      const kind = pageKind(m)
-      return {
-        ...m,
-        kind,
-        site: siteOf(m),
-        state: stateKey({ ...m, kind }),
-        start: m.refStart,
-        end: m.refEnd,
-      }
-    })
+    (unmarked.get(member) ?? []).map(m => ({
+      ...m,
+      site: siteOf(m),
+      state: stateKey(m),
+      start: m.refStart,
+      end: m.refEnd,
+    }))
   const forms = result.forms.flatMap((f): StructuralForm[] => {
     if (f.key === OTHER_STATE) {
       return [

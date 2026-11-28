@@ -39,6 +39,9 @@ export interface KnownAllele {
   // Empty where the map draws the allele in pieces: GSTM1's 18 kb deletion
   // sits beside an 18 kb insertion of a copy on 40 haplotypes.
   drawn: DrawnChange[]
+  // Changes the box counts the rows' haplotypes with, named as here, which
+  // the map does not rename: GSTM1's deletion and the copy beside it
+  told?: DrawnChange[]
   citations: { label: string; url: string }[]
 }
 
@@ -63,30 +66,30 @@ const gainOf = (m: FormMark) =>
         ? gains(m)
         : undefined
 
+const isChangeOf = (m: FormMark, a: KnownAllele, d: DrawnChange) =>
+  a.start - PLACEMENT_SLACK_BP <= m.end &&
+  m.start <= a.end + PLACEMENT_SLACK_BP &&
+  d.gain === gainOf(m) &&
+  Math.abs(d.bp - sizeOf(m)) <= SIZE_TOLERANCE * Math.max(d.bp, sizeOf(m))
+
 // The drawn change a mark is, if it is one.
 export function drawnChangeOf(m: FormMark, alleles: readonly KnownAllele[]) {
-  const gain = gainOf(m)
-  if (gain === undefined) {
-    return undefined
-  }
-  for (const a of alleles) {
-    if (
-      a.start - PLACEMENT_SLACK_BP <= m.end &&
-      m.start <= a.end + PLACEMENT_SLACK_BP
-    ) {
-      const drawn = a.drawn.find(
-        d =>
-          d.gain === gain &&
-          Math.abs(d.bp - sizeOf(m)) <=
-            SIZE_TOLERANCE * Math.max(d.bp, sizeOf(m)),
-      )
-      if (drawn) {
-        return { allele: a, drawn }
-      }
-    }
-  }
-  return undefined
+  return alleles
+    .flatMap(allele =>
+      allele.drawn
+        .filter(drawn => isChangeOf(m, allele, drawn))
+        .map(drawn => ({ allele, drawn })),
+    )
+    .at(0)
 }
+
+// Each change the box counts an allele by, drawn or told, with whether a mark
+// is it
+export const countedChanges = (allele: KnownAllele) =>
+  [...allele.drawn, ...(allele.told ?? [])].map(change => ({
+    label: change.label,
+    is: (m: FormMark) => isChangeOf(m, allele, change),
+  }))
 
 const KNOWN_ALLELES_FILE = 'known-alleles.gff3'
 

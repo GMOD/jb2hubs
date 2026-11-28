@@ -12,10 +12,17 @@ import {
   forceLayout,
   loadGraph,
 } from '@jbrowse/bandage-core/pipeline'
+import {
+  filterSamples,
+  rowHaplotype,
+  walkRows,
+} from '@jbrowse/bandage-core/layout/walkRows'
+import { walkRowLayoutOf } from '@jbrowse/bandage-core/layout/walkRowLayout'
 import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
+import { panSNHaplotype } from '@gmod/gfa-tabix'
 
-import { windowKey } from './pangenomeGraphLayout.ts'
+import { FOLD_BELOW_BP, windowKey } from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
   cutWalks,
@@ -24,7 +31,12 @@ import {
 } from './pangenomeWalkCut.ts'
 import { serve } from './pangenomeWorkerClient.ts'
 
-import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
+import type {
+  DrawingRequest,
+  Drawn,
+  GraphRequest,
+  WalkRowsRequest,
+} from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 
 const SPEC = {
@@ -44,6 +56,9 @@ const SPEC = {
   countLaneWidth: 'share',
   nodeShares: false,
   compactKey: true,
+  // the map's rows are the only key to the lit lanes and give every count, so
+  // the graph's key counts no haplotypes and has no thickness scale
+  keyCounts: false,
   // twice bandage-core's 0.3, so a row past the four lit still shows at this
   // node width: Colin found the unlit branches "super dim grey" (2026-11-25)
   liftFade: 0.6,
@@ -121,13 +136,6 @@ const cutOf = (
     cutWalks(walkFile(walksUrl), region, expand, haplotypes),
   )
 
-// Every difference between the walks under this many bp is merged into the
-// reference, and the haplotypes that then take one route are drawn as one
-// thread, as wide as their count. Unfolded, CFH / CFHR's window is 7,416 nodes
-// and a comb of SNP bubbles; folded it is 12, the 85 kb deletion an arc over
-// them (measured 2026-11-25 over the 18 HPRC examples).
-const FOLD_BELOW_BP = 1000
-
 // The most nodes a folded cut may hold. AMY1's window folds to 158 nodes in
 // 172 threads, at 1 kb and at 10 kb alike, and draws a tangle; the largest
 // that reads, FCGR's, folds to 21.
@@ -178,10 +186,15 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-async function drawRegion(
-  { walksUrl, haplotype, haplotypes, lit, expand, genes }: GraphRequest,
-  region: ParsedRegion,
-): Promise<Drawn> {
+async function drawGraph({
+  walksUrl,
+  region,
+  haplotype,
+  haplotypes,
+  lit,
+  expand,
+  genes,
+}: GraphRequest): Promise<Drawn> {
   const shown = abridgedWalks(await cutOf(walksUrl, region, [], haplotypes))
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
     .filter(h => shown.some(w => w.haplotype === h))
@@ -213,6 +226,15 @@ async function drawRegion(
     image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
     region,
     abridged,
+    held: [
+      ...new Set(
+        (graph.paths ?? []).flatMap(p =>
+          p.count === undefined
+            ? []
+            : (p.members ?? [p.name]).map(w => panSNHaplotype(w) ?? w),
+        ),
+      ),
+    ],
     lit: rows.flatMap((row, i) => {
       const held = [
         ...new Set(
@@ -232,19 +254,47 @@ async function drawRegion(
   }
 }
 
-const tooLarge = (e: unknown) => e instanceof Error && 'regionTooLarge' in e
+// Walk rows have no fold to merge their nodes, so their cut may hold this
+// many: HLA's 90 kb with the panel read in full holds 37,307.
+const WALK_ROWS_NODE_LIMIT = 200_000
 
-// The first of the request's regions the page can draw: a window too large to
-// cut, or too tangled once folded, gives way to the next.
-async function drawGraph(request: GraphRequest): Promise<Drawn> {
-  const [region, ...narrower] = request.regions
-  return region
-    ? drawRegion(request, region).catch((e: unknown) =>
-        narrower.length > 0 && tooLarge(e)
-          ? drawGraph({ ...request, regions: narrower })
-          : Promise.reject(e instanceof Error ? e : new Error(String(e))),
-      )
-    : Promise.reject(new Error('no region to draw'))
+// The panel's walks, each read in full, as rows under the reference's, in the
+// panel's order
+async function drawWalkRows({
+  walksUrl,
+  region,
+  panel,
+}: WalkRowsRequest): Promise<Drawn> {
+  const tables = await cutWalks(walkFile(walksUrl), region, panel, panel, {
+    nodeLimit: WALK_ROWS_NODE_LIMIT,
+  })
+  const graph = loadGraph(
+    tables,
+    `${region.chrom}:${region.start}-${region.end}`,
+  )
+  const all = walkRows(graph, region)
+  const rows = all && { ...all, rows: filterSamples(all.rows, panel) }
+  const layout = rows && walkRowLayoutOf(graph, rows, region)
+  if (!rows || !layout) {
+    throw new Error('no reference walk in the window')
+  }
+  const svg = figureSvg(graph, layout, {
+    width: SPEC.width,
+    height: SPEC.height,
+    region: figureRegion(region),
+    walkRows: rows,
+    colorScheme: 'grey',
+  })
+  return {
+    image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    region,
+    abridged: [],
+    held: rows.rows.map(rowHaplotype),
+    lit: [],
+  }
 }
 
-serve(drawGraph)
+const draw = (request: DrawingRequest) =>
+  request.kind === 'walkRows' ? drawWalkRows(request) : drawGraph(request)
+
+serve(draw)

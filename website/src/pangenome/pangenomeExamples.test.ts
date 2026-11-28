@@ -18,9 +18,9 @@ test('a locus is an example under its own name, on its launch window', () => {
   const examples = pangenomeExamples(HPRC_DATASET)
   assert.deepEqual(
     HPRC_DATASET.loci.filter(l => l.unlisted).map(l => l.id),
-    ['smn', 'nphp1', 'srgap2', 'defb'],
+    ['smn', 'mns', 'nphp1', 'srgap2', 'defb'],
   )
-  assert.equal(examples.length, HPRC_DATASET.loci.length - 4)
+  assert.equal(examples.length, HPRC_DATASET.loci.length - 5)
   assert.ok(!examples.some(e => e.id === 'smn'))
   assert.deepEqual(
     examples.find(e => e.id === 'mhc-hla'),
