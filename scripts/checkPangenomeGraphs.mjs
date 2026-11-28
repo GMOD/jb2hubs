@@ -12,10 +12,10 @@
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off GRCh38's route
-// - prints each row's count, the haplotypes the walks put in it, under
-//   "haplotypes with exactly these", each of them with exactly the row's
-//   changes, and calls a change a deletion or an insertion only where its
-//   other side is 0 bp
+// - prints each row's count under "haplotypes with exactly these": the
+//   haplotypes whose own departures in the walk file make exactly the row's
+//   changes, and no others; and calls a change a deletion or an insertion
+//   only where its other side is 0 bp
 // - counts no haplotypes in the graph's key: no lane count, depth or links
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
@@ -74,7 +74,6 @@ const site = (file, of = '../website/src/pangenome') =>
 const { HPRC_DATASET } = await site('pangenomeDataset.ts')
 const { regionAnswer } = await site('pangenomeAnswer.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
-const { readWalkForms } = await site('pangenomeWalkForms.ts')
 const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
 const { parseRegion } = await site('pangenomeRegion.ts')
 const { FOLD_BELOW_BP, WALK_ROWS_PANEL, drawsWalkRows } = await site(
@@ -113,10 +112,6 @@ async function walkFacts(example) {
     members: r.members,
     marks: r.marks,
   }))
-  const forms = await readWalkForms(HPRC_DATASET.walksUrl, region)
-  const formOf = new Map(
-    forms.forms.flatMap(f => f.members.map(h => [h, f])),
-  )
   const departures = new Map(
     (
       await walkFile(HPRC_DATASET.walksUrl).getFormsForRange(
@@ -124,7 +119,9 @@ async function walkFacts(example) {
         region.start,
         region.end,
       )
-    ).map(h => [h.haplotype, h.departures]),
+    )
+      .filter(h => !/^(CHM13|GRCh38)#/.test(h.haplotype))
+      .map(h => [h.haplotype, h]),
   )
   const tables = await cutWalks(
     walkFile(HPRC_DATASET.walksUrl),
@@ -136,7 +133,7 @@ async function walkFacts(example) {
     loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
     FOLD_BELOW_BP,
   )
-  return { answer, region, panel, rows, formOf, departures, graph }
+  return { answer, region, panel, rows, departures, graph }
 }
 
 // The nodes and links, a link either way round, each haplotype's threads take
@@ -197,10 +194,13 @@ function graphRule({ panel, rows, graph }) {
   ]
 }
 
-// Each row's changes against its members' own forms: a deletion has 0 bp of
-// the haplotype's own, an insertion 0 bp of GRCh38's, and every member has
-// exactly the row's changes, of the same kinds and within a tenth in size
-function rowTruths({ rows, formOf }) {
+// Each row's changes against the walk file read raw: a deletion has 0 bp of
+// the haplotype's own, an insertion 0 bp of GRCh38's, and a row holds every
+// haplotype spanning the window whose own departures of 1 kb or more on a
+// side, joined as gfa-tabix joins them or not, pair one to one with its
+// changes, same kind, both sides within a tenth or 50 bp and within 1 kb of
+// it, and no other
+function rowTruths({ rows, departures, region }) {
   const changes = marks =>
     marks.filter(m => m.kind !== 'uncalled' && m.kind !== 'rarer')
   const refBp = m => m.refLength ?? m.refEnd - m.refStart
@@ -214,31 +214,102 @@ function rowTruths({ rows, formOf }) {
         : [],
     ),
   )
-  const near = (x, y) => Math.abs(x - y) <= 0.1 * Math.max(x, y)
-  const alike = (a, b) =>
-    a.kind === b.kind &&
-    near(sizeOf(a), sizeOf(b)) &&
-    (a.kind !== 'replacement' ||
-      ([
-        [refLengthOf(a), refLengthOf(b)],
-        [a.altLength, b.altLength],
-      ].every(([x, y]) => near(x, y) || Math.abs(x - y) <= 50)))
-  const inexact = rows.flatMap(r => {
-    const own = changes(r.marks)
-    const off = r.members.filter(h => {
-      const theirs = changes(formOf.get(h)?.marks ?? [])
-      return (
-        theirs.length !== own.length ||
-        !own.every(m => theirs.some(t => alike(m, t)))
-      )
-    })
-    return off.length > 0
-      ? [
-          `row "${r.name}" holds ${off.length} haplotypes without exactly its changes, ${off.slice(0, 3).join(', ')} among them`,
-        ]
-      : []
+  const near = (x, y) => Math.abs(x - y) <= Math.max(50, 0.1 * Math.max(x, y))
+  const piece = d => ({
+    refStart: d.refStart,
+    refEnd: d.refEnd,
+    ref: d.refEnd - d.refStart,
+    own: d.altLength,
+    turned: d.invertedBp > 0,
   })
-  return [...named, ...inexact]
+  const joined = ds =>
+    ds
+      .filter(
+        d =>
+          Math.max(d.refEnd - d.refStart, d.altLength) >= 50 &&
+          (d.refEnd - d.refStart !== d.altLength || d.invertedBp > 0),
+      )
+      .reduce((out, d) => {
+        const last = out.at(-1)
+        return last && d.refStart - last.refEnd < 50
+          ? [
+              ...out.slice(0, -1),
+              {
+                refStart: last.refStart,
+                refEnd: Math.max(last.refEnd, d.refEnd),
+                ref: last.ref + d.refEnd - d.refStart,
+                own: last.own + d.altLength,
+                turned: last.turned || d.invertedBp > 0,
+              },
+            ]
+          : [...out, piece(d)]
+      }, [])
+  const big = c => Math.max(c.ref, c.own) >= 1000 && (c.ref !== c.own || c.turned)
+  const kindOf = c =>
+    c.turned
+      ? 'inversion'
+      : c.own === 0
+        ? 'deletion'
+        : c.ref === 0
+          ? 'insertion'
+          : 'replacement'
+  const ways = new Map(
+    [...departures].flatMap(([h, { covered, departures: ds }]) => {
+      const spans = covered.some(
+        ([s, e]) => s <= region.start && e >= region.end,
+      )
+      const inWindow = ds.filter(
+        d => d.refEnd >= region.start && d.refStart <= region.end,
+      )
+      const together = joined(inWindow)
+      return spans
+        ? [
+            [
+              h,
+              [
+                inWindow.map(piece).filter(big),
+                ...(together.some(c => c.ref === c.own && !c.turned)
+                  ? []
+                  : [together.filter(big)]),
+              ],
+            ],
+          ]
+        : []
+    }),
+  )
+  const fits = (cs, marks) =>
+    cs.length === marks.length &&
+    marks.every(m =>
+      cs.some(
+        c =>
+          (m.kind === 'duplication' || kindOf(c) === m.kind) &&
+          near(c.ref, refBp(m)) &&
+          near(c.own, m.altLength) &&
+          c.refStart <= m.refEnd + 1000 &&
+          m.refStart <= c.refEnd + 1000,
+      ),
+    )
+  const counted = rows.flatMap(r => {
+    const own = changes(r.marks)
+    const fitting = new Set(
+      [...ways].filter(([, w]) => w.some(cs => fits(cs, own))).map(([h]) => h),
+    )
+    const off = r.members.filter(h => !fitting.has(h))
+    const outside = [...fitting].filter(h => !r.members.includes(h))
+    return [
+      ...(off.length > 0
+        ? [
+            `row "${r.name}" holds ${off.length} haplotypes whose walks do not make exactly its changes, ${off.slice(0, 3).join(', ')} among them`,
+          ]
+        : []),
+      ...(outside.length > 0
+        ? [
+            `${outside.length} haplotypes outside row "${r.name}" make exactly its changes, ${outside.slice(0, 3).join(', ')} among them`,
+          ]
+        : []),
+    ]
+  })
+  return [...named, ...counted]
 }
 
 // Who among the rows' members makes each change a cited allele is counted
@@ -249,7 +320,7 @@ function boxCounts({ answer, rows, departures }) {
     [...a.drawn, ...(a.told ?? [])].map(change => ({
       label: change.label,
       count: members.filter(h =>
-        (departures.get(h) ?? []).some(
+        (departures.get(h)?.departures ?? []).some(
           d =>
             gains(d) === change.gain &&
             Math.abs(sizeOf(d) - change.bp) <=

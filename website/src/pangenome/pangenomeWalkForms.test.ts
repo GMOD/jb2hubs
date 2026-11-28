@@ -130,9 +130,10 @@ test('a stretch skipped for as much of its own just past it reads as both, not a
   )
 })
 
-// HBA: one haplotype of the −α3.7 row also replaces 1,241 bp with 782, which
-// gfa-tabix states nothing of; alone it tells no form apart
-test('a change no common form makes stays folded into its form', () => {
+// HBA: one haplotype of the −α3.7 form also replaces 1,241 bp with 782, which
+// gfa-tabix states nothing of; alone it is no row, and not in the row of the
+// deletion alone
+test('a change too rare for a row of its own takes its haplotype out of its form', () => {
   const panel = structuralPanel(
     formsOfWalks(
       [
@@ -151,9 +152,41 @@ test('a change no common form makes stays folded into its form', () => {
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 200],
-      ['6 kb deletion', 101],
+      ['6 kb deletion', 100],
     ],
   )
+  assert.equal(panel.placed, 301)
+})
+
+// HBA: one haplotype of the 3.81 kb insertion's form inserts 4.27 kb, which
+// a 1 kb floor puts in the same state
+test("a haplotype whose own change is off its form's by over a tenth and 50 bp is not in the form's row", () => {
+  const wide = { start: 0, end: 100_000 }
+  const placed = (n: number, prefix: string, departures: Departure[] = []) =>
+    Array.from({ length: n }, (_, i) => ({
+      haplotype: `${prefix}${i}#1`,
+      covered: [[wide.start, wide.end]] as [number, number][],
+      departures,
+    }))
+  const rows = (big: number) =>
+    structuralPanel(
+      formsOfWalks(
+        [
+          ...placed(300, 'REF'),
+          ...placed(100, 'INS', [change(5000, 5000, 3805)]),
+          ...placed(1, 'BIG', [change(5000, 5000, big)]),
+        ],
+        wide,
+      ),
+    )!.rows.map(r => [r.label, r.shares])
+  assert.deepEqual(rows(4270), [
+    ['', 300],
+    ['3.81 kb insertion', 100],
+  ])
+  assert.deepEqual(rows(3830), [
+    ['', 300],
+    ['3.81 kb insertion', 101],
+  ])
 })
 
 // A 100 kb window's floor is 1 kb: 2 kb skipped and 2.9 kb of the
