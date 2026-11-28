@@ -2,9 +2,11 @@
 /* global document -- page.evaluate() bodies run in the browser, not here */
 //
 // Opens each HPRC example on a site and clicks every row of its map, and
-// fails where a drawing and the map disagree: a lit lane's count against its
-// row's, shares of two totals, or a lane naming a haplotype twice. Run by
-// hand against a dev server or production; run.sh does not.
+// fails where a drawing and the map disagree or say less than they should:
+// lanes lit for other rows' haplotypes or not all of their own, lane counts
+// against the lit rows, a drawn row or an opening graph that lights nothing,
+// shares of two totals, or a lane naming a haplotype twice. Run by hand
+// against a dev server or production; run.sh does not.
 //
 // Usage:
 //   pnpm check-pangenome-graphs https://genomes.jbrowse.org
@@ -37,7 +39,6 @@ if (!base) {
 }
 const SITE = base.replace(/\/+$/, '')
 const TIMEOUT = Number(values.timeout)
-const OPENS_WITHOUT_GRAPH = new Set(['amy1'])
 // what PangenomeGraph.tsx says where a cut passes FOLDED_NODE_LIMIT or the
 // walk cut's limits: a limit the page states, not an error
 const REFUSAL = 'This stretch of the graph is too large to draw.'
@@ -102,30 +103,41 @@ const svgTexts = src =>
 
 const numberOf = text => Number(text.replaceAll(',', ''))
 
-const listed = xs =>
-  xs.length > 0 ? xs.toSorted((a, b) => a - b).join(', ') : 'none'
+const sum = xs => xs.reduce((n, x) => n + x, 0)
 
-// What the map and the graph say of one drawing, against each other: the
-// lanes lit for rows, each with the count its key states, are the rows with
-// a colour square and theirs; every share on the page is of one total; and
-// no lane names one haplotype twice.
-async function contradictions(page, src) {
-  const rows = await page.evaluate(() =>
-    [...document.querySelectorAll('.ui-lanes .ui-lane-btn')].map(b => ({
-      name: b.querySelector('.ui-lane-name')?.textContent ?? '',
-      about: b.getAttribute('aria-label') ?? '',
-      lit: !!b.querySelector('.ui-swatch'),
-    })),
-  )
+// What the map and the graph say of one drawing, against each other and
+// against the rows this script reads off the walk file itself: the lanes lit
+// count, in all, at least the haplotypes the rows' colour squares say are
+// lit, more where a haplotype's walk takes two routes, as AMY1's do; a lit
+// row lights none of another row's haplotypes, and on a drawing of the whole
+// window all of its own; every share on the page is of one total; and no lane
+// names one haplotype twice.
+async function contradictions(page, src, walkRows) {
+  const { rows, narrowed } = await page.evaluate(() => {
+    const caption =
+      document.querySelector('figure.ui-graph figcaption')?.textContent ?? ''
+    return {
+      narrowed: caption !== '' && !caption.startsWith('Redrawing'),
+      rows: [...document.querySelectorAll('.ui-lanes .ui-lane-btn')].map(b => {
+        const square = b.querySelector('.ui-swatch')
+        return {
+          name: b.querySelector('.ui-lane-name')?.textContent ?? '',
+          about: b.getAttribute('aria-label') ?? '',
+          lit: square
+            ? (square.getAttribute('data-haplotypes') ?? '')
+                .split(' ')
+                .filter(Boolean)
+            : undefined,
+        }
+      }),
+    }
+  })
   const texts = svgTexts(src)
   const lanes = texts.flatMap(t => {
     const m = /^([\d,]+) haplotypes?(?:,|$)/.exec(t)
     return m ? [numberOf(m[1])] : []
   })
-  const litRows = rows.flatMap(r => {
-    const m = /, ([\d,]+) of [\d,]+ haplotypes/.exec(r.about)
-    return r.lit && m ? [numberOf(m[1])] : []
-  })
+  const litCount = sum(rows.map(r => r.lit?.length ?? 0))
   const totals = new Set([
     ...rows.flatMap(r => {
       const m = /, [\d,]+ of ([\d,]+) haplotypes/.exec(r.about)
@@ -141,15 +153,65 @@ async function contradictions(page, src) {
     const names = m ? m[1].split(', ') : []
     return new Set(names).size < names.length
   })
-  return [
-    ...(listed(lanes) !== listed(litRows)
-      ? [
-          `lit lanes count ${listed(lanes)}, the rows lit for them ${listed(litRows)}`,
+  const sameRows =
+    walkRows.length === rows.length &&
+    walkRows.every((w, i) => w.name === rows[i].name)
+  const members = rows.flatMap((r, i) => {
+    const own = new Set(sameRows ? walkRows[i].members : [])
+    const outside = (r.lit ?? []).filter(h => !own.has(h))
+    const lit = new Set(r.lit ?? [])
+    const unlit = [...own].filter(h => !lit.has(h))
+    return r.lit === undefined || !sameRows
+      ? []
+      : [
+          ...(outside.length > 0
+            ? [
+                `row "${r.name}" lights ${outside.length} haplotypes the walks place in other rows, ${outside.slice(0, 3).join(', ')} among them`,
+              ]
+            : []),
+          ...(unlit.length > 0 && !narrowed
+            ? [
+                `row "${r.name}" leaves ${unlit.length} of its ${own.size} haplotypes unlit on the whole window`,
+              ]
+            : []),
         ]
-      : []),
+  })
+  return [
+    ...(sum(lanes) >= litCount
+      ? []
+      : [
+          `lit lanes count ${sum(lanes)} haplotypes in all, fewer than the ${litCount} the rows' colour squares hold`,
+        ]),
+    ...(sameRows
+      ? []
+      : [
+          `the map's rows are not those the walks give: ${rows.map(r => r.name).join('; ')} against ${walkRows.map(r => r.name).join('; ')}`,
+        ]),
+    ...members,
     ...(totals.size > 1 ? [`shares of ${[...totals].join(' and ')}`] : []),
     ...repeated.map(t => `a lane names a haplotype twice: "${t}"`),
   ]
+}
+
+// Each example's rows as the page reads them off the walk file, read here in
+// node by the page's own reader
+const { HPRC_DATASET } =
+  await import('../website/src/pangenome/pangenomeDataset.ts')
+const { regionAnswer } =
+  await import('../website/src/pangenome/pangenomeAnswer.ts')
+const { pangenomeExamples } =
+  await import('../website/src/pangenome/pangenomeExamples.ts')
+const allExamples = pangenomeExamples(HPRC_DATASET)
+async function rowsOfWalks(id) {
+  const example = allExamples.find(e => e.id === id)
+  const answer =
+    example && (await regionAnswer(HPRC_DATASET, allExamples, example.region))
+  return (answer?.reading?.panel?.rows ?? [])
+    .filter(r => r.haplotype)
+    .map(r => ({
+      name: r.label || `${HPRC_DATASET.reference.label}'s structure`,
+      members: r.members,
+    }))
 }
 
 const readRow = button =>
@@ -213,17 +275,17 @@ async function checkExample({ id, label }) {
     problems.push(`no map in ${TIMEOUT / 1000} s`)
   } else if (opened.error) {
     problems.push(`opens with a graph error: ${opened.error}`)
-  } else if (!opened.src && !OPENS_WITHOUT_GRAPH.has(id)) {
+  } else if (!opened.src) {
     problems.push(`opens with no graph in ${TIMEOUT / 1000} s`)
-  } else if (opened.src && OPENS_WITHOUT_GRAPH.has(id)) {
-    problems.push(
-      'opens with a graph now; take it off OPENS_WITHOUT_GRAPH in this script',
-    )
   }
   saveSvg(`${id}__default`, opened?.src)
+  const walkRows = await rowsOfWalks(id)
   if (opened?.src && !opened.error) {
-    for (const c of await contradictions(page, opened.src)) {
+    for (const c of await contradictions(page, opened.src, walkRows)) {
       problems.push(`opens with ${c}`)
+    }
+    if ((await page.$$('.ui-lanes .ui-swatch')).length === 0) {
+      problems.push('opens on a graph that lights no row')
     }
   }
 
@@ -254,11 +316,11 @@ async function checkExample({ id, label }) {
       } else if (!s.src) {
         problems.push(`row "${row.name}": no graph in ${TIMEOUT / 1000} s`)
       } else {
-        for (const c of await contradictions(page, s.src)) {
+        for (const c of await contradictions(page, s.src, walkRows)) {
           problems.push(`row "${row.name}": ${c}`)
         }
         if (!(await button.evaluate(b => !!b.querySelector('.ui-swatch')))) {
-          notes.push(`row "${row.name}": drawn, not lit`)
+          problems.push(`row "${row.name}": drawn, lights nothing`)
         }
       }
       await button.click()
@@ -275,9 +337,6 @@ async function checkExample({ id, label }) {
   }
   for (const e of pageErrors) {
     problems.push(`page error: ${e}`)
-  }
-  if (opened && !opened.src) {
-    notes.push('opens with no graph, as listed')
   }
   await page.close()
   return {
