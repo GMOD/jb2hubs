@@ -198,7 +198,11 @@ function Answer({
             (!drawing.failed &&
               row.members.some(h => drawing.data?.held.includes(h)))
           }
-          hint={focusable ? 'Click a row to light it in the graph' : undefined}
+          hint={
+            focusable && drawing.data && !drawing.failed
+              ? 'Click a row to light it in the graph'
+              : undefined
+          }
           onFocus={focusable ? setFocus : undefined}
         />
       ) : (

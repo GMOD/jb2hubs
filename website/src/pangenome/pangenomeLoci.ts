@@ -342,12 +342,8 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
       'An 18 kb deletion in 390 of the 462 haplotypes, and an 18 kb insertion of a copy beside it in about 80',
     drawn: [],
     told: [
-      { gain: false, bp: 18_445, label: 'an 18.4 kb deletion' },
-      {
-        gain: true,
-        bp: 18_447,
-        label: 'an 18.4 kb insertion of a copy beside it',
-      },
+      { gain: false, bp: 18_445, label: 'the deletion' },
+      { gain: true, bp: 18_447, label: 'an insertion of a copy beside it' },
     ],
     citations: [
       {
