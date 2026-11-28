@@ -38,10 +38,15 @@ const SIZED_KINDS = new Set([
   'duplication',
 ])
 
+// A size as the page writes it, to three figures
+const written = (m: FormMark) => Number(sizeOf(m).toPrecision(3))
+
+// Largest first, and of sizes written alike the first on the reference:
+// GSTM1's 18,445 bp deletion before the 18,447 bp insertion 20 bp past it
 const sizedMarks = (marks: FormMark[]) =>
   marks
     .filter(m => SIZED_KINDS.has(m.kind))
-    .toSorted((a, b) => sizeOf(b) - sizeOf(a))
+    .toSorted((a, b) => written(b) - written(a) || a.start - b.start)
 
 const STATE_TAGS: Record<StateMark['kind'], string> = {
   uncalled: 'no call',
@@ -110,6 +115,49 @@ const wordKind = (m: ChangeMark) =>
 // JBrowse forms track keeps changeName's.
 export const plainName = (m: FormMark) =>
   isChange(m) ? CHANGE_WORDS[wordKind(m)](m) : STATE_WORDS[m.kind]
+
+// A size written once for both ends of a range: "29.6–31.3 kb", or "950 bp–1.2
+// kb" where the units differ
+const spacedRange = (least: number, most: number) => {
+  const [low, high] = [spaced(least), spaced(most)]
+  const [lowSize, lowUnit] = low.split(' ')
+  return low === high
+    ? low
+    : lowUnit === high.split(' ')[1]
+      ? `${lowSize}–${high}`
+      : `${low}–${high}`
+}
+
+const RANGED_SIDES: Partial<
+  Record<ChangeMark['kind'], (m: ChangeMark) => number[]>
+> = {
+  deletion: m => [-m.delta],
+  insertion: m => [m.delta],
+  duplication: m => [m.delta],
+  inversion: m => [m.refEnd - m.refStart],
+  replacement: m => [m.refEnd - m.refStart, m.altLength],
+}
+
+// A change named by every size the changes `alike` give it, where they differ
+// once written: KIR's "29.6 kb deletion" row holds 6 haplotypes that skip
+// 31.3 kb, and reads "29.6–31.3 kb deletion"
+export function rangedName(m: FormMark, alike: FormMark[]) {
+  const sidesOf = isChange(m) ? RANGED_SIDES[wordKind(m)] : undefined
+  const sizes = alike
+    .filter(isChange)
+    .flatMap(o => (sidesOf ? [sidesOf(o)] : []))
+  const sides = (sizes[0] ?? []).map((_, i) =>
+    spacedRange(
+      sizes.reduce((least, o) => Math.min(least, o[i]!), Infinity),
+      sizes.reduce((most, o) => Math.max(most, o[i]!), 0),
+    ),
+  )
+  return sides.length === 0
+    ? plainName(m)
+    : m.kind === 'replacement'
+      ? sides.join(' → ')
+      : `${sides[0]} ${m.kind}`
+}
 
 const GRAPH_FLANK_BP = 2000
 
@@ -494,6 +542,13 @@ function panelRows(
       const marks = (lead?.marks ?? []).filter(m =>
         rest.every(f => f.marks.some(o => same(o) === same(m))),
       )
+      const rowName = (m: FormMark) =>
+        cited(m)
+          ? name(m)
+          : rangedName(
+              m,
+              forms.flatMap(f => f.marks.filter(o => same(o) === same(m))),
+            )
       return lead
         ? [
             {
@@ -501,8 +556,17 @@ function panelRows(
               members: forms.flatMap(f => f.members),
               shares: forms.reduce((n, f) => n + f.members.length, 0),
               forms: forms.length,
-              structure: describeForm({ marks }, name, ' more', cited),
-              label: formLabel(marks, name, ' more', cited),
+              structure: describeForm({ marks }, rowName, ' more', cited),
+              // both of two changes named apart, where neither is a cited
+              // allele, whose names may hold a comma: GSTM1's "18.4 kb
+              // deletion, 18.4 kb insertion" is a row of its own beside "18.4
+              // kb deletion"
+              label:
+                new Set(tokens(marks, rowName)).size === LISTED_CHANGES &&
+                tokens(marks, rowName).length === LISTED_CHANGES &&
+                !marks.some(cited)
+                  ? describeForm({ marks }, rowName, ' more', cited)
+                  : formLabel(marks, rowName, ' more', cited),
               marks,
             },
           ]
