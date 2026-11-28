@@ -214,9 +214,15 @@ function rowTruths({ rows, formOf }) {
         : [],
     ),
   )
+  const near = (x, y) => Math.abs(x - y) <= 0.1 * Math.max(x, y)
   const alike = (a, b) =>
     a.kind === b.kind &&
-    Math.abs(sizeOf(a) - sizeOf(b)) <= 0.1 * Math.max(sizeOf(a), sizeOf(b))
+    near(sizeOf(a), sizeOf(b)) &&
+    (a.kind !== 'replacement' ||
+      ([
+        [refLengthOf(a), refLengthOf(b)],
+        [a.altLength, b.altLength],
+      ].every(([x, y]) => near(x, y) || Math.abs(x - y) <= 50)))
   const inexact = rows.flatMap(r => {
     const own = changes(r.marks)
     const off = r.members.filter(h => {

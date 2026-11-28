@@ -251,6 +251,26 @@ test('a deletion or an insertion has 0 bp on its other side, and any change with
   ])
 })
 
+// C4: 23 bp replaced by 26.4 kb on 8 haplotypes, 6.33 kb by 32.7 kb on 5
+test('replacements that gain alike are one row only where both their sides are alike', () => {
+  const panel = structuralPanel(
+    windowOf([
+      ...many(10, 'REF'),
+      ...many(8, 'SHORT', [change(5000, 5023, 26_394)]),
+      ...many(5, 'LONG', [change(5023, 11_352, 32_699)]),
+    ]),
+    { exact: true },
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 10],
+      ['23 bp replaced by 26.4 kb', 8],
+      ['6.33 kb replaced by 32.7 kb', 5],
+    ],
+  )
+})
+
 // GSTT1: 9 haplotypes with the gene and a 2.16 kb inversion
 test('rows read off walks hold exactly their changes, and a smaller change makes a row of its own', () => {
   const rows = (exact: boolean) =>

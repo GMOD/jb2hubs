@@ -453,6 +453,23 @@ function representative(members: string[], withoutGenes: ReadonlySet<string>) {
 // at two points a few hundred bp apart before PGA5, a tandem copy's alignment
 // placing it either way, and drew three rows of one name.
 const PLACED_SLACK = 0.1
+const SIDE_SLACK_BP = 50
+
+// Two replacements are alike only where each side is, within a tenth or 50
+// bp: C4's 23 bp replaced by 26.4 kb and 6.33 kb replaced by 32.7 kb gain
+// alike and are two changes, while PGA's 1 bp and 11 bp replaced by 18.7 kb
+// are one
+const sidesAlike = (a: FormMark, b: FormMark) =>
+  !isChange(a) ||
+  !isChange(b) ||
+  a.kind !== 'replacement' ||
+  ([
+    [a.refLength, b.refLength],
+    [a.altLength, b.altLength],
+  ] as const).every(
+    ([x, y]) =>
+      Math.abs(x - y) <= Math.max(SIDE_SLACK_BP, PLACED_SLACK * Math.max(x, y)),
+  )
 
 const placedAlike = (a: FormMark, b: FormMark) => {
   const slack = PLACED_SLACK * Math.max(sizeOf(a), sizeOf(b))
@@ -462,6 +479,7 @@ const placedAlike = (a: FormMark, b: FormMark) => {
     a.kind === b.kind &&
     a.kind !== 'inversion' &&
     (a.kind !== 'replacement' || gains(a) === gains(b)) &&
+    sidesAlike(a, b) &&
     Math.abs(sizeOf(a) - sizeOf(b)) <= slack &&
     a.start <= b.end + slack &&
     b.start <= a.end + slack

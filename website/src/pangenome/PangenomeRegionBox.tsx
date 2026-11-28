@@ -99,6 +99,9 @@ const SPOKEN_ONLY: CSSProperties = {
   whiteSpace: 'nowrap',
 }
 
+const samples = [...new Set(WALK_ROWS_PANEL.map(h => h.split('#')[0]))]
+const panelSamples = `${samples.slice(0, -1).join(', ')} and ${samples.at(-1)}`
+
 // How many rows the graph lights before a click: the reference's and three
 // more, one per colour bandage-core has.
 const LIT_ROWS = 4
@@ -228,9 +231,8 @@ function Answer({
       {walkRowsPage && (
         <p className="ui-hint">
           Each row is one haplotype's walk through the window, drawn at its own
-          length: {referenceLabel}'s, then both haplotypes of{' '}
-          {[...new Set(WALK_ROWS_PANEL.map(h => h.split('#')[0]))].join(', ')},
-          the same samples wherever a page draws walk rows.
+          length: {referenceLabel}'s, then those of {panelSamples}, the same
+          samples wherever a page draws walk rows.
         </p>
       )}
       {isWide(region) && (
