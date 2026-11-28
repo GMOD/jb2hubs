@@ -213,7 +213,9 @@ function sidesAt(
   const runs = joinedRuns(own).filter(
     r =>
       meets(r, m, STRUCTURAL_BP) &&
-      r.parts.some(d => Math.max(d.refEnd - d.refStart, d.altLength) >= floorBp),
+      r.parts.some(
+        d => Math.max(d.refEnd - d.refStart, d.altLength) >= floorBp,
+      ),
   )
   return site.refEnd - site.refStart <= SUMMED_SITE_BP
     ? sidesOf(

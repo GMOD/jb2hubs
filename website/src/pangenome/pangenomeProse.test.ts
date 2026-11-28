@@ -131,14 +131,22 @@ test("a cited allele's carriers are the members of the rows that carry it, and a
   const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
   const panel = panelOf(haplotypes, 10)
   const [reference, carrying] = panel.rows
-  const rows = [reference!, { ...carrying!, members: carrying!.members.slice(0, 7) }]
+  const rows = [
+    reference!,
+    { ...carrying!, members: carrying!.members.slice(0, 7) },
+  ]
   const told = (label: string) => ({
     ...allele('unused'),
     drawn: [],
     told: [{ gain: false, bp: 1716, label }],
   })
   assert.equal(
-    carriersHere(HPRC_DATASET, told('a 1.7 kb deletion'), { ...panel, rows }, haplotypes),
+    carriersHere(
+      HPRC_DATASET,
+      told('a 1.7 kb deletion'),
+      { ...panel, rows },
+      haplotypes,
+    ),
     'Here, a 1.7 kb deletion: 7 of the 40 haplotypes (18%).',
   )
   assert.equal(

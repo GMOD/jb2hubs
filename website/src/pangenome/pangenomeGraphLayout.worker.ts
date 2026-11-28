@@ -3,6 +3,7 @@
 // only PangenomeGraph.tsx starts it: the site as deployed is distributed under
 // GPL terms, and its source is public.
 
+import { panSNHaplotype } from '@gmod/gfa-tabix'
 import { figureSvg } from '@jbrowse/bandage-core/figure'
 import { walkLayers } from '@jbrowse/bandage-core/figureData'
 import { layoutEngine } from '@jbrowse/bandage-core/layoutEngines'
@@ -14,7 +15,6 @@ import {
 } from '@jbrowse/bandage-core/pipeline'
 import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
-import { panSNHaplotype } from '@gmod/gfa-tabix'
 
 import { FOLD_BELOW_BP, windowKey } from './pangenomeGraphLayout.ts'
 import {

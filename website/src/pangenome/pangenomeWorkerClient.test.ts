@@ -93,10 +93,7 @@ test('a reply resolves the request it answers', async () => {
   const b = draw(req(lpa, 'HG00097#2'), live())
   const [w] = workers
   assert.equal(workers.length, 1)
-  assert.deepEqual(
-    w!.requests.map(asked),
-    ['HG00140#1', 'HG00097#2'],
-  )
+  assert.deepEqual(w!.requests.map(asked), ['HG00140#1', 'HG00097#2'])
   w!.reply({ id: w!.requests[1]!.id, result: drawn('b') })
   w!.reply({ id: w!.requests[0]!.id, result: drawn('a') })
   assert.deepEqual(await Promise.all([a, b]), [drawn('a'), drawn('b')])
@@ -152,10 +149,7 @@ test('an abort reposts the requests still owed to a fresh worker', async () => {
   abort.abort(new DOMException('slow', 'TimeoutError'))
   await assert.rejects(a, { name: 'TimeoutError' })
   assert.equal(workers[0]!.terminated, true)
-  assert.deepEqual(
-    workers[1]!.requests.map(asked),
-    ['HG00097#2'],
-  )
+  assert.deepEqual(workers[1]!.requests.map(asked), ['HG00097#2'])
   workers[0]!.reply({ id: workers[0]!.requests[0]!.id, result: drawn('a') })
   workers[1]!.reply({ id: workers[1]!.requests[0]!.id, result: drawn('b') })
   assert.deepEqual(await b, drawn('b'))

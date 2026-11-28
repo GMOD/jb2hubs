@@ -82,9 +82,7 @@ const core = file =>
   import(fromWebsite.resolve(`@jbrowse/bandage-core/${file}`))
 const { loadGraph } = await core('pipeline')
 const { foldThreads } = await core('threadFold')
-const { panSNHaplotype } = await import(
-  fromWebsite.resolve('@gmod/gfa-tabix')
-)
+const { panSNHaplotype } = await import(fromWebsite.resolve('@gmod/gfa-tabix'))
 
 const allExamples = pangenomeExamples(HPRC_DATASET)
 const haplotypeOf = name => panSNHaplotype(name) ?? name
@@ -240,7 +238,8 @@ function rowTruths({ rows, departures, region }) {
             ]
           : [...out, piece(d)]
       }, [])
-  const big = c => Math.max(c.ref, c.own) >= 1000 && (c.ref !== c.own || c.turned)
+  const big = c =>
+    Math.max(c.ref, c.own) >= 1000 && (c.ref !== c.own || c.turned)
   const kindOf = c =>
     c.turned
       ? 'inversion'
@@ -304,7 +303,9 @@ function rowTruths({ rows, departures, region }) {
       return cs.some(
         c =>
           placed(c, m) &&
-          (t ? fitsToken(c, t) : near(c.ref, refBp(m)) && near(c.own, m.altLength)),
+          (t
+            ? fitsToken(c, t)
+            : near(c.ref, refBp(m)) && near(c.own, m.altLength)),
       )
     })
   const counted = rows.flatMap(r => {
@@ -452,24 +453,22 @@ const readMap = page =>
   page.evaluate(() => {
     const text = el => el?.textContent ?? ''
     return {
-      rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(
-        b => {
-          const square = b.querySelector('.ui-swatch')
-          return {
-            name: text(b.querySelector('.ui-lane-name')),
-            count: text(b.querySelector('.ui-lane-count')),
-            share: text(b.querySelector('.ui-lane-share')),
-            about: b.getAttribute('aria-label') ?? '',
-            button: b.matches('button'),
-            disabled: b.getAttribute('aria-disabled') === 'true',
-            lit: square
-              ? (square.getAttribute('data-haplotypes') ?? '')
-                  .split(' ')
-                  .filter(Boolean)
-              : undefined,
-          }
-        },
-      ),
+      rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(b => {
+        const square = b.querySelector('.ui-swatch')
+        return {
+          name: text(b.querySelector('.ui-lane-name')),
+          count: text(b.querySelector('.ui-lane-count')),
+          share: text(b.querySelector('.ui-lane-share')),
+          about: b.getAttribute('aria-label') ?? '',
+          button: b.matches('button'),
+          disabled: b.getAttribute('aria-disabled') === 'true',
+          lit: square
+            ? (square.getAttribute('data-haplotypes') ?? '')
+                .split(' ')
+                .filter(Boolean)
+            : undefined,
+        }
+      }),
       rest: [...document.querySelectorAll('.ui-lanes .ui-lane-rest')].map(
         r => ({
           name: text(r.querySelector('.ui-lane-name')),
@@ -511,7 +510,9 @@ function viewProblems(map, state, facts, window) {
               ]
             : []),
           ...(unlit.length > 0
-            ? [`row "${r.name}" leaves ${unlit.length} of its ${own.size} haplotypes unlit`]
+            ? [
+                `row "${r.name}" leaves ${unlit.length} of its ${own.size} haplotypes unlit`,
+              ]
             : []),
         ]
   })
@@ -646,7 +647,9 @@ async function checkGraph(page, example, opened, facts) {
     const s = await settle(page, before.src)
     saveSvg(`${example.id}__row${i}`, s.src)
     if (s.error || !s.src) {
-      problems.push(`row "${name}": ${s.error ?? `no graph in ${TIMEOUT / 1000} s`}`)
+      problems.push(
+        `row "${name}": ${s.error ?? `no graph in ${TIMEOUT / 1000} s`}`,
+      )
     } else {
       const clicked = await readMap(page)
       problems.push(
@@ -680,7 +683,9 @@ async function checkExample(example) {
   const problems = [
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
-    ...(shown && !opened?.src ? [`opens with no drawing in ${TIMEOUT / 1000} s`] : []),
+    ...(shown && !opened?.src
+      ? [`opens with no drawing in ${TIMEOUT / 1000} s`]
+      : []),
     ...(opened?.src
       ? await checkGraph(page, example, opened, await walkFacts(example))
       : []),

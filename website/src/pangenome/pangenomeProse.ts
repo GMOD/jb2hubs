@@ -1,8 +1,8 @@
 // The page's wording of an answer: its sizes and shares, the headline, the
 // sentence that says what a reading found, and who carries a known allele.
 
-import { sizeOf } from './pangenomeMarks.ts'
 import { countedChanges } from './pangenomeKnownAlleles.ts'
+import { sizeOf } from './pangenomeMarks.ts'
 import { alignedAt, nameChange, similar } from './pangenomePanels.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 
@@ -165,9 +165,7 @@ function carriersOf(
   panelHaplotypes: string[],
 ) {
   const members = new Set(
-    panel.rows
-      .filter(r => r.marks.some(change.is))
-      .flatMap(r => r.members),
+    panel.rows.filter(r => r.marks.some(change.is)).flatMap(r => r.members),
   )
   const others = panelHaplotypes.filter(h => !members.has(h))
   const named = (haplotypes: string[]) =>
