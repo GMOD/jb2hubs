@@ -61,7 +61,8 @@ export default function PangenomeGraph({
   onExpand: (haplotype: string) => void
 }) {
   const { data, error, isLoading, failed } = drawing
-  const loc = `${region.chrom}:${region.start + 1}-${region.end}`
+  const drawn = data?.region ?? region
+  const loc = `${drawn.chrom}:${drawn.start + 1}-${drawn.end}`
   const alt =
     kind === 'walkRows'
       ? `Walk rows of ${loc}: GRCh38's walk and those of ${data?.held.join(', ') ?? 'the panel'}, each as long as its own sequence, off GRCh38's path where coloured apart`

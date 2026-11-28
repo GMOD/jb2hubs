@@ -225,6 +225,14 @@ function Answer({
           <p className="ui-hint">{readingSentence(reading, referenceLabel)}</p>
         )
       )}
+      {walkRowsPage && (
+        <p className="ui-hint">
+          Each row is one haplotype's walk through the window, drawn at its own
+          length: {referenceLabel}'s, then both haplotypes of{' '}
+          {[...new Set(WALK_ROWS_PANEL.map(h => h.split('#')[0]))].join(', ')},
+          the same samples wherever a page draws walk rows.
+        </p>
+      )}
       {isWide(region) && (
         <p className="ui-hint">
           A window over {MAX_DETAIL_WINDOW_BP / 1000} kb opens in JBrowse only.
