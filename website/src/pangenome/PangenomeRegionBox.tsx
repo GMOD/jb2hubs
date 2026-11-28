@@ -151,7 +151,7 @@ function Answer({
   const lit = focused?.haplotype ? focused : opening
   const genes = graphGenes(answer)
   const graphed: GraphRequest | undefined =
-    panel && lit?.haplotype && walksUrl && reading
+    reading && panel && lit?.haplotype && walksUrl
       ? {
           walksUrl,
           region,

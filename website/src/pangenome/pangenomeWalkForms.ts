@@ -194,6 +194,12 @@ const sidesOf = (parts: Departure[]) => ({
   altLength: parts.reduce((n, d) => n + d.altLength, 0),
 })
 
+const meets = (
+  d: { refStart: number; refEnd: number },
+  at: { refStart: number; refEnd: number },
+  slack = 0,
+) => d.refEnd >= at.refStart - slack && d.refStart <= at.refEnd + slack
+
 // A haplotype's own bp of the reference and of its own for a change at a
 // site, as gfa-tabix finds them: at a site up to 1 kb wide every departure
 // there that changes something, summed; at a wider one its one joined run
@@ -205,11 +211,6 @@ function sidesAt(
   m: { refStart: number; refEnd: number },
   floorBp: number,
 ) {
-  const meets = (
-    d: { refStart: number; refEnd: number },
-    at: { refStart: number; refEnd: number },
-    slack = 0,
-  ) => d.refEnd >= at.refStart - slack && d.refStart <= at.refEnd + slack
   const runs = joinedRuns(own).filter(
     r =>
       meets(r, m, STRUCTURAL_BP) &&

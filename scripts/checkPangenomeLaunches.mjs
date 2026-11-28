@@ -476,7 +476,7 @@ for (const {
         )
       }
     }
-    for (const expected of expectDisplays ?? []) {
+    for (const expected of expectDisplays) {
       const track = state.views
         .flatMap(v => v.tracks)
         .find(t => t.trackId === expected.trackId)

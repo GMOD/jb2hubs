@@ -102,7 +102,7 @@ async function walkFacts(example) {
   const { region, reading } = answer
   const panel = reading?.panel
   const rows = (panel?.rows ?? []).map(r => ({
-    name: r.label || REFERENCE_ROW,
+    name: r.label === '' ? REFERENCE_ROW : r.label,
     members: r.members,
     marks: r.marks,
   }))
@@ -131,15 +131,17 @@ async function walkFacts(example) {
 }
 
 // The nodes and links, a link either way round, each haplotype's threads take
+const bare = id => id.replace(/[+-]$/, '')
+const byName = (a, b) => (a < b ? -1 : 1)
+const marksOf = thread => {
+  const ids = thread.nodeIds.map(bare)
+  return [
+    ...ids,
+    ...ids.slice(1).map((id, k) => [ids[k], id].toSorted(byName).join('|')),
+  ]
+}
+
 function routes(graph) {
-  const bare = id => id.replace(/[+-]$/, '')
-  const marksOf = path => {
-    const ids = path.nodeIds.map(bare)
-    return [
-      ...ids,
-      ...ids.slice(1).map((id, k) => [ids[k], id].toSorted().join('|')),
-    ]
-  }
   const reference = graph.paths.find(
     p =>
       p.name === graph.referencePath ||
@@ -188,6 +190,87 @@ function graphRule({ panel, rows, graph }) {
   ]
 }
 
+const changes = marks =>
+  marks.filter(m => m.kind !== 'uncalled' && m.kind !== 'rarer')
+const refBp = m => m.refLength ?? m.refEnd - m.refStart
+const near = (x, y) => Math.abs(x - y) <= Math.max(50, 0.1 * Math.max(x, y))
+const piece = d => ({
+  refStart: d.refStart,
+  refEnd: d.refEnd,
+  ref: d.refEnd - d.refStart,
+  own: d.altLength,
+  turned: d.invertedBp > 0,
+})
+const joined = ds =>
+  ds
+    .filter(
+      d =>
+        Math.max(d.refEnd - d.refStart, d.altLength) >= 50 &&
+        (d.refEnd - d.refStart !== d.altLength || d.invertedBp > 0),
+    )
+    .reduce((out, d) => {
+      const last = out.at(-1)
+      return last && d.refStart - last.refEnd < 50
+        ? [
+            ...out.slice(0, -1),
+            {
+              refStart: last.refStart,
+              refEnd: Math.max(last.refEnd, d.refEnd),
+              ref: last.ref + d.refEnd - d.refStart,
+              own: last.own + d.altLength,
+              turned: last.turned ? true : d.invertedBp > 0,
+            },
+          ]
+        : [...out, piece(d)]
+    }, [])
+const big = c => Math.max(c.ref, c.own) >= 1000 && (c.ref !== c.own || c.turned)
+const kindOf = c =>
+  c.turned
+    ? 'inversion'
+    : c.own === 0
+      ? 'deletion'
+      : c.ref === 0
+        ? 'insertion'
+        : 'replacement'
+
+const placedAt = (c, m) =>
+  (m.kind === 'duplication' || kindOf(c) === m.kind) &&
+  c.refStart <= m.refEnd + 1000 &&
+  m.refStart <= c.refEnd + 1000
+// where the row's name states every change's sizes, a haplotype's change
+// fits a mark only within the sizes the name gives that mark
+const fitsToken = (c, t) =>
+  t.kind === 'replacement'
+    ? kindOf(c) === 'replacement' &&
+      within(c.ref, t.sides[0]) &&
+      within(c.own, t.sides[1])
+    : kindOf(c) === t.kind &&
+      within(t.kind === 'insertion' ? c.own : c.ref, t.sides[0])
+const tokenOf = (m, tokens) =>
+  tokens.find(t =>
+    fitsToken(
+      {
+        ref: refBp(m),
+        own: m.altLength,
+        turned: m.kind === 'inversion',
+      },
+      t,
+    ),
+  )
+
+const fits = (cs, marks, tokens) =>
+  cs.length === marks.length &&
+  marks.every(m => {
+    const t = tokens && tokenOf(m, tokens)
+    return cs.some(
+      c =>
+        placedAt(c, m) &&
+        (t
+          ? fitsToken(c, t)
+          : near(c.ref, refBp(m)) && near(c.own, m.altLength)),
+    )
+  })
+
 // Each row's changes against the walk file read raw: a deletion has 0 bp of
 // the haplotype's own, an insertion 0 bp of GRCh38's, and a row holds every
 // haplotype spanning the window whose own departures of 1 kb or more on a
@@ -195,9 +278,6 @@ function graphRule({ panel, rows, graph }) {
 // changes, same kind, both sides within a tenth or 50 bp and within 1 kb of
 // it, and no other
 function rowTruths({ rows, departures, region }) {
-  const changes = marks =>
-    marks.filter(m => m.kind !== 'uncalled' && m.kind !== 'rarer')
-  const refBp = m => m.refLength ?? m.refEnd - m.refStart
   const named = rows.flatMap(r =>
     changes(r.marks).flatMap(m =>
       (m.kind === 'deletion' && m.altLength !== 0) ||
@@ -208,46 +288,6 @@ function rowTruths({ rows, departures, region }) {
         : [],
     ),
   )
-  const near = (x, y) => Math.abs(x - y) <= Math.max(50, 0.1 * Math.max(x, y))
-  const piece = d => ({
-    refStart: d.refStart,
-    refEnd: d.refEnd,
-    ref: d.refEnd - d.refStart,
-    own: d.altLength,
-    turned: d.invertedBp > 0,
-  })
-  const joined = ds =>
-    ds
-      .filter(
-        d =>
-          Math.max(d.refEnd - d.refStart, d.altLength) >= 50 &&
-          (d.refEnd - d.refStart !== d.altLength || d.invertedBp > 0),
-      )
-      .reduce((out, d) => {
-        const last = out.at(-1)
-        return last && d.refStart - last.refEnd < 50
-          ? [
-              ...out.slice(0, -1),
-              {
-                refStart: last.refStart,
-                refEnd: Math.max(last.refEnd, d.refEnd),
-                ref: last.ref + d.refEnd - d.refStart,
-                own: last.own + d.altLength,
-                turned: last.turned || d.invertedBp > 0,
-              },
-            ]
-          : [...out, piece(d)]
-      }, [])
-  const big = c =>
-    Math.max(c.ref, c.own) >= 1000 && (c.ref !== c.own || c.turned)
-  const kindOf = c =>
-    c.turned
-      ? 'inversion'
-      : c.own === 0
-        ? 'deletion'
-        : c.ref === 0
-          ? 'insertion'
-          : 'replacement'
   const ways = new Map(
     [...departures].flatMap(([h, { covered, departures: ds }]) => {
       const spans = covered.some(
@@ -272,42 +312,6 @@ function rowTruths({ rows, departures, region }) {
         : []
     }),
   )
-  const placed = (c, m) =>
-    (m.kind === 'duplication' || kindOf(c) === m.kind) &&
-    c.refStart <= m.refEnd + 1000 &&
-    m.refStart <= c.refEnd + 1000
-  // where the row's name states every change's sizes, a haplotype's change
-  // fits a mark only within the sizes the name gives that mark
-  const fitsToken = (c, t) =>
-    t.kind === 'replacement'
-      ? kindOf(c) === 'replacement' &&
-        within(c.ref, t.sides[0]) &&
-        within(c.own, t.sides[1])
-      : kindOf(c) === t.kind &&
-        within(t.kind === 'insertion' ? c.own : c.ref, t.sides[0])
-  const tokenOf = (m, tokens) =>
-    tokens.find(t =>
-      fitsToken(
-        {
-          ref: refBp(m),
-          own: m.altLength,
-          turned: m.kind === 'inversion',
-        },
-        t,
-      ),
-    )
-  const fits = (cs, marks, tokens) =>
-    cs.length === marks.length &&
-    marks.every(m => {
-      const t = tokens && tokenOf(m, tokens)
-      return cs.some(
-        c =>
-          placed(c, m) &&
-          (t
-            ? fitsToken(c, t)
-            : near(c.ref, refBp(m)) && near(c.own, m.altLength)),
-      )
-    })
   const counted = rows.flatMap(r => {
     const own = changes(r.marks)
     const parsed = r.name.split(', ').map(sizesOfName)
@@ -338,20 +342,31 @@ function rowTruths({ rows, departures, region }) {
 
 const BP = { bp: 1, kb: 1000, Mb: 1_000_000 }
 
+const UNIT = '(bp|kb|Mb)'
+const ONE = new RegExp(`^([\\d.]+) ${UNIT}$`)
+const SAME_UNIT = new RegExp(`^([\\d.]+)–([\\d.]+) ${UNIT}$`)
+const TWO_UNITS = new RegExp(`^([\\d.]+) ${UNIT}–([\\d.]+) ${UNIT}$`)
+const inBp = (n, unit) => Math.round(Number(n) * BP[unit])
+
+// One side of a name, "3.81 kb", "3.81–4.27 kb" or "950 bp–1.2 kb", as
+// [least, most] in bp
+function range(side) {
+  const one = ONE.exec(side)
+  const same = SAME_UNIT.exec(side)
+  const two = TWO_UNITS.exec(side)
+  return one
+    ? [inBp(one[1], one[2]), inBp(one[1], one[2])]
+    : same
+      ? [inBp(same[1], same[3]), inBp(same[2], same[3])]
+      : two
+        ? [inBp(two[1], two[2]), inBp(two[3], two[4])]
+        : undefined
+}
+
 // A change's sizes as a row names it, "3.81–4.27 kb insertion", "950 bp–1.2
 // kb deletion" or "1–11 bp replaced by 18.7 kb", each side [least, most] in
 // bp; undefined for a name with no sizes, a cited allele's or "+2 more"
 function sizesOfName(text) {
-  const range = side => {
-    const m = /^([\d.]+)(?: (bp|kb|Mb))?(?:–([\d.]+) (bp|kb|Mb))?$/.exec(side)
-    const high = m && (m[4] ?? m[2])
-    return m && high
-      ? [
-          Math.round(Number(m[1]) * BP[m[2] ?? high]),
-          Math.round(Number(m[3] ?? m[1]) * BP[high]),
-        ]
-      : undefined
-  }
   const replaced = /^(.+) replaced by (.+)$/.exec(text)
   const named = /^(.+) (deletion|insertion|inversion|duplication)$/.exec(text)
   const sides = replaced
@@ -451,14 +466,13 @@ const lengthLabels = src =>
 
 const readMap = page =>
   page.evaluate(() => {
-    const text = el => el?.textContent ?? ''
     return {
       rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(b => {
         const square = b.querySelector('.ui-swatch')
         return {
-          name: text(b.querySelector('.ui-lane-name')),
-          count: text(b.querySelector('.ui-lane-count')),
-          share: text(b.querySelector('.ui-lane-share')),
+          name: b.querySelector('.ui-lane-name')?.textContent ?? '',
+          count: b.querySelector('.ui-lane-count')?.textContent ?? '',
+          share: b.querySelector('.ui-lane-share')?.textContent ?? '',
           about: b.getAttribute('aria-label') ?? '',
           button: b.matches('button'),
           disabled: b.getAttribute('aria-disabled') === 'true',
@@ -471,14 +485,17 @@ const readMap = page =>
       }),
       rest: [...document.querySelectorAll('.ui-lanes .ui-lane-rest')].map(
         r => ({
-          name: text(r.querySelector('.ui-lane-name')),
-          count: text(r.querySelector('.ui-lane-count')),
+          name: r.querySelector('.ui-lane-name')?.textContent ?? '',
+          count: r.querySelector('.ui-lane-count')?.textContent ?? '',
         }),
       ),
-      head: text(document.querySelector('.ui-lanes .ui-lane-head')),
+      head:
+        document.querySelector('.ui-lanes .ui-lane-head')?.textContent ?? '',
       lanes: !!document.querySelector('.ui-lanes'),
-      allele: [...document.querySelectorAll('.ui-allele')].map(text),
-      body: text(document.querySelector('.ui-answer')),
+      allele: [...document.querySelectorAll('.ui-allele')].map(
+        p => p.textContent,
+      ),
+      body: document.querySelector('.ui-answer')?.textContent ?? '',
     }
   })
 
@@ -492,7 +509,7 @@ function viewProblems(map, state, facts, window) {
   const counted = map.rows.flatMap((r, i) =>
     sameRows && numberOf(r.count) !== rows[i].members.length
       ? [
-          `row "${r.name}" prints ${r.count || 'no count'} where the walks put ${rows[i].members.length} in it`,
+          `row "${r.name}" prints ${r.count === '' ? 'no count' : r.count} where the walks put ${rows[i].members.length} in it`,
         ]
       : [],
   )
@@ -569,7 +586,7 @@ function mapProblems(map, facts) {
     ...(/other forms/.test(map.body) ? ['the page says "other forms"'] : []),
     ...(placed > expected && numberOf(other?.count ?? '0') !== placed - expected
       ? [
-          `"${OTHER_ROW}" prints ${other?.count || 'nothing'} where the walks leave ${placed - expected}`,
+          `"${OTHER_ROW}" prints ${other === undefined || other.count === '' ? 'nothing' : other.count} where the walks leave ${placed - expected}`,
         ]
       : []),
     ...box,
