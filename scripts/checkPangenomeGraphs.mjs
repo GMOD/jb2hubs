@@ -1,21 +1,40 @@
 #!/usr/bin/env node
 /* global document -- page.evaluate() bodies run in the browser, not here */
 //
-// Opens each HPRC example on a site and clicks every row of its map, and
-// fails where a drawing and the map disagree or say less than they should:
-// lanes lit for other rows' haplotypes or not all of their own, lane counts
-// against the lit rows, a drawn row or an opening graph that lights nothing,
-// shares of two totals, or a lane naming a haplotype twice. Run by hand
-// against a dev server or production; run.sh does not.
+// Opens each HPRC example on a site, clicks every row of its map, and fails
+// where a page breaks the rules of PANGENOME_PAGES.md "A graph page" and "A
+// walk-rows page", checked against the walk file read here in node.
+//
+// A graph page:
+// - opens on its whole window as one folded graph, and draws it whole on
+//   every click
+// - holds 10% or less of its placed haplotypes in "other combinations"
+// - has a row besides the reference's whose haplotypes take a node or link of
+//   the fold the reference row's do not, and no reference-row haplotype takes
+//   one off GRCh38's route
+// - prints each row's count, the haplotypes the walks put in it, under
+//   "haplotypes with exactly these", each of them with exactly the row's
+//   changes, and calls a change a deletion or an insertion only where its
+//   other side is 0 bp
+// - counts no haplotypes in the graph's key: no lane count, depth or links
+// - lights a row's own haplotypes on every route and none of another row's,
+//   and makes a row a button only where its haplotypes are in the drawing
+// - counts a cited allele's carriers in the box as the rows' members whose
+//   walks make its change
+//
+// A walk-rows page draws the fixed panel's walks as rows under GRCh38's, with
+// no map of changes, no share and no folded graph.
+//
+// Run by hand against a dev server or production; run.sh does not.
 //
 // Usage:
 //   pnpm check-pangenome-graphs https://genomes.jbrowse.org
-//   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfh,c4
+//   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfhr,c4
 //
-// With --out, results.json and every graph's SVG land in <dir>, and the row
-// names are compared with the results.json a previous run left there.
+// With --out, results.json and every drawing's SVG land in <dir>.
 
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -39,20 +58,203 @@ if (!base) {
 }
 const SITE = base.replace(/\/+$/, '')
 const TIMEOUT = Number(values.timeout)
-// what PangenomeGraph.tsx says where a cut passes FOLDED_NODE_LIMIT or the
-// walk cut's limits: a limit the page states, not an error
-const REFUSAL = 'This stretch of the graph is too large to draw.'
+const OTHER_MOST = 0.1
+const REFERENCE_ROW = "GRCh38's structure"
+const COUNT_HEAD = 'haplotypes with exactly these'
+const OTHER_ROW = 'other combinations'
 
-const resultsFile = values.out && path.join(values.out, 'results.json')
-const previous =
-  resultsFile && fs.existsSync(resultsFile)
-    ? JSON.parse(fs.readFileSync(resultsFile, 'utf8'))
-    : undefined
 if (values.out) {
   fs.mkdirSync(values.out, { recursive: true })
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+const site = (file, of = '../website/src/pangenome') =>
+  import(new URL(`${of}/${file}`, import.meta.url).href)
+const { HPRC_DATASET } = await site('pangenomeDataset.ts')
+const { regionAnswer } = await site('pangenomeAnswer.ts')
+const { pangenomeExamples } = await site('pangenomeExamples.ts')
+const { readWalkForms } = await site('pangenomeWalkForms.ts')
+const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
+const { parseRegion } = await site('pangenomeRegion.ts')
+const { FOLD_BELOW_BP, WALK_ROWS_PANEL, drawsWalkRows } = await site(
+  'pangenomeGraphLayout.ts',
+)
+const fromWebsite = createRequire(
+  new URL('../website/package.json', import.meta.url),
+)
+const core = file =>
+  import(fromWebsite.resolve(`@jbrowse/bandage-core/${file}`))
+const { loadGraph } = await core('pipeline')
+const { foldThreads } = await core('threadFold')
+const { panSNHaplotype } = await import(
+  fromWebsite.resolve('@gmod/gfa-tabix')
+)
+
+const allExamples = pangenomeExamples(HPRC_DATASET)
+const haplotypeOf = name => panSNHaplotype(name) ?? name
+const sum = xs => xs.reduce((n, x) => n + x, 0)
+const numberOf = text => Number(text.replaceAll(',', ''))
+
+// A mark's change against GRCh38: gain or loss and its size
+const refLengthOf = d => d.refLength ?? d.refEnd - d.refStart
+const sizeOf = d => Math.abs(d.altLength - refLengthOf(d))
+const gains = d => d.altLength > refLengthOf(d)
+
+// What the walk file says of an example, read here: its rows as the page's
+// reader gives them, each member's form, the whole window cut and folded as
+// the worker folds it, and each haplotype's departures
+async function walkFacts(example) {
+  const answer = await regionAnswer(HPRC_DATASET, allExamples, example.region)
+  const { region, reading } = answer
+  const panel = reading?.panel
+  const rows = (panel?.rows ?? []).map(r => ({
+    name: r.label || REFERENCE_ROW,
+    members: r.members,
+    marks: r.marks,
+  }))
+  const forms = await readWalkForms(HPRC_DATASET.walksUrl, region)
+  const formOf = new Map(
+    forms.forms.flatMap(f => f.members.map(h => [h, f])),
+  )
+  const departures = new Map(
+    (
+      await walkFile(HPRC_DATASET.walksUrl).getFormsForRange(
+        region.chrom,
+        region.start,
+        region.end,
+      )
+    ).map(h => [h.haplotype, h.departures]),
+  )
+  const tables = await cutWalks(
+    walkFile(HPRC_DATASET.walksUrl),
+    region,
+    [],
+    reading?.matrixRows.order ?? [],
+  )
+  const { graph } = foldThreads(
+    loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
+    FOLD_BELOW_BP,
+  )
+  return { answer, region, panel, rows, formOf, departures, graph }
+}
+
+// The nodes and links, a link either way round, each haplotype's threads take
+function routes(graph) {
+  const bare = id => id.replace(/[+-]$/, '')
+  const marksOf = path => {
+    const ids = path.nodeIds.map(bare)
+    return [
+      ...ids,
+      ...ids.slice(1).map((id, k) => [ids[k], id].toSorted().join('|')),
+    ]
+  }
+  const reference = graph.paths.find(
+    p =>
+      p.name === graph.referencePath ||
+      (p.members ?? []).includes(graph.referencePath),
+  )
+  const of = new Map()
+  for (const p of graph.paths) {
+    for (const walk of p.members ?? [p.name]) {
+      const h = haplotypeOf(walk)
+      of.set(h, new Set([...(of.get(h) ?? []), ...marksOf(p)]))
+    }
+  }
+  return { reference: new Set(reference ? marksOf(reference) : []), of }
+}
+
+// The rule a graph page meets, read off the walks alone
+function graphRule({ panel, rows, graph }) {
+  const placed = panel?.placed ?? 0
+  const other = placed - sum(rows.map(r => r.members.length))
+  const { reference, of } = routes(graph)
+  const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
+  const referenceRow = rows[0]
+  const referenceTakes = taken(referenceRow?.members ?? [])
+  const offRoute = (referenceRow?.members ?? []).filter(h =>
+    [...(of.get(h) ?? [])].some(m => !reference.has(m)),
+  )
+  const beyond = rows
+    .slice(1)
+    .filter(r => [...taken(r.members)].some(m => !referenceTakes.has(m)))
+  return [
+    ...(other > OTHER_MOST * placed
+      ? [
+          `"${OTHER_ROW}" holds ${other} of ${placed} placed haplotypes, over ${OTHER_MOST * 100}%`,
+        ]
+      : []),
+    ...(beyond.length === 0
+      ? [
+          'no row besides the reference row lights a node or link the reference row does not',
+        ]
+      : []),
+    ...(offRoute.length > 0
+      ? [
+          `the reference row lights ${offRoute.length} haplotypes off GRCh38's route, ${offRoute.slice(0, 3).join(', ')} among them`,
+        ]
+      : []),
+  ]
+}
+
+// Each row's changes against its members' own forms: a deletion has 0 bp of
+// the haplotype's own, an insertion 0 bp of GRCh38's, and every member has
+// exactly the row's changes, of the same kinds and within a tenth in size
+function rowTruths({ rows, formOf }) {
+  const changes = marks =>
+    marks.filter(m => m.kind !== 'uncalled' && m.kind !== 'rarer')
+  const refBp = m => m.refLength ?? m.refEnd - m.refStart
+  const named = rows.flatMap(r =>
+    changes(r.marks).flatMap(m =>
+      (m.kind === 'deletion' && m.altLength !== 0) ||
+      (m.kind === 'insertion' && refBp(m) !== 0)
+        ? [
+            `row "${r.name}" calls a change a ${m.kind} that has ${m.kind === 'deletion' ? `${m.altLength} bp of its own` : `${refBp(m)} bp of GRCh38's`}`,
+          ]
+        : [],
+    ),
+  )
+  const alike = (a, b) =>
+    a.kind === b.kind &&
+    Math.abs(sizeOf(a) - sizeOf(b)) <= 0.1 * Math.max(sizeOf(a), sizeOf(b))
+  const inexact = rows.flatMap(r => {
+    const own = changes(r.marks)
+    const off = r.members.filter(h => {
+      const theirs = changes(formOf.get(h)?.marks ?? [])
+      return (
+        theirs.length !== own.length ||
+        !own.every(m => theirs.some(t => alike(m, t)))
+      )
+    })
+    return off.length > 0
+      ? [
+          `row "${r.name}" holds ${off.length} haplotypes without exactly its changes, ${off.slice(0, 3).join(', ')} among them`,
+        ]
+      : []
+  })
+  return [...named, ...inexact]
+}
+
+// Who among the rows' members makes each change a cited allele is counted
+// by, read off their departures
+function boxCounts({ answer, rows, departures }) {
+  const members = rows.flatMap(r => r.members)
+  return answer.alleles.flatMap(a =>
+    [...a.drawn, ...(a.told ?? [])].map(change => ({
+      label: change.label,
+      count: members.filter(h =>
+        (departures.get(h) ?? []).some(
+          d =>
+            gains(d) === change.gain &&
+            Math.abs(sizeOf(d) - change.bp) <=
+              0.1 * Math.max(sizeOf(d), change.bp) &&
+            a.start - 1000 <= d.refEnd &&
+            d.refStart <= a.end + 1000,
+        ),
+      ).length,
+    })),
+  )
+}
 
 const graphState = page =>
   page.evaluate(() => {
@@ -60,6 +262,7 @@ const graphState = page =>
     return {
       busy: fig?.getAttribute('aria-busy') === 'true',
       src: fig?.querySelector('img')?.getAttribute('src') ?? undefined,
+      alt: fig?.querySelector('img')?.getAttribute('alt') ?? undefined,
       error: fig?.querySelector('.ui-error')?.textContent ?? undefined,
     }
   })
@@ -101,65 +304,65 @@ const svgTexts = src =>
       ].map(m => m[1].replace(/<[^>]+>/g, '').trim())
     : []
 
-const numberOf = text => Number(text.replaceAll(',', ''))
+// The graph's key and labels state no count of haplotypes
+const keyCounts = src =>
+  svgTexts(src).filter(
+    t => /\b[\d,]+ haplotypes?\b/.test(t) || /^(depth|links) /.test(t),
+  )
 
-const sum = xs => xs.reduce((n, x) => n + x, 0)
-
-// What the map and the graph say of one drawing, against each other and
-// against the rows this script reads off the walk file itself: the lanes lit
-// count, in all, at least the haplotypes the rows' colour squares say are
-// lit, more where a haplotype's walk takes two routes, as AMY1's do; a lit
-// row lights none of another row's haplotypes, and on a drawing of the whole
-// window all of its own; every share on the page is of one total; and no lane
-// names one haplotype twice.
-async function contradictions(page, src, walkRows) {
-  const { rows, narrowed } = await page.evaluate(() => {
-    const caption =
-      document.querySelector('figure.ui-graph figcaption')?.textContent ?? ''
+const readMap = page =>
+  page.evaluate(() => {
+    const text = el => el?.textContent ?? ''
     return {
-      narrowed: caption !== '' && !caption.startsWith('Redrawing'),
-      rows: [...document.querySelectorAll('.ui-lanes .ui-lane-btn')].map(b => {
-        const square = b.querySelector('.ui-swatch')
-        return {
-          name: b.querySelector('.ui-lane-name')?.textContent ?? '',
-          about: b.getAttribute('aria-label') ?? '',
-          lit: square
-            ? (square.getAttribute('data-haplotypes') ?? '')
-                .split(' ')
-                .filter(Boolean)
-            : undefined,
-        }
-      }),
+      rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(
+        b => {
+          const square = b.querySelector('.ui-swatch')
+          return {
+            name: text(b.querySelector('.ui-lane-name')),
+            count: text(b.querySelector('.ui-lane-count')),
+            share: text(b.querySelector('.ui-lane-share')),
+            about: b.getAttribute('aria-label') ?? '',
+            button: b.matches('button'),
+            disabled: b.getAttribute('aria-disabled') === 'true',
+            lit: square
+              ? (square.getAttribute('data-haplotypes') ?? '')
+                  .split(' ')
+                  .filter(Boolean)
+              : undefined,
+          }
+        },
+      ),
+      rest: [...document.querySelectorAll('.ui-lanes .ui-lane-rest')].map(
+        r => ({
+          name: text(r.querySelector('.ui-lane-name')),
+          count: text(r.querySelector('.ui-lane-count')),
+        }),
+      ),
+      head: text(document.querySelector('.ui-lanes .ui-lane-head')),
+      lanes: !!document.querySelector('.ui-lanes'),
+      allele: [...document.querySelectorAll('.ui-allele')].map(text),
+      body: text(document.querySelector('.ui-answer')),
     }
   })
-  const texts = svgTexts(src)
-  const lanes = texts.flatMap(t => {
-    const m = /^([\d,]+) haplotypes?(?:,|$)/.exec(t)
-    return m ? [numberOf(m[1])] : []
-  })
-  const litCount = sum(rows.map(r => r.lit?.length ?? 0))
-  const totals = new Set([
-    ...rows.flatMap(r => {
-      const m = /, [\d,]+ of ([\d,]+) haplotypes/.exec(r.about)
-      return m ? [numberOf(m[1])] : []
-    }),
-    ...texts.flatMap(t => {
-      const m = /share of the ([\d,]+) haplotypes/.exec(t)
-      return m ? [numberOf(m[1])] : []
-    }),
-  ])
-  const repeated = texts.filter(t => {
-    const m = /^[\d,]+ haplotypes, (.*) among them$/.exec(t)
-    const names = m ? m[1].split(', ') : []
-    return new Set(names).size < names.length
-  })
+
+// What the map and the drawing say of one view, against the walks
+function viewProblems(map, state, facts, window) {
+  const loc = `${window.chrom}:${window.start + 1}-${window.end}`
+  const { rows } = facts
   const sameRows =
-    walkRows.length === rows.length &&
-    walkRows.every((w, i) => w.name === rows[i].name)
-  const members = rows.flatMap((r, i) => {
-    const own = new Set(sameRows ? walkRows[i].members : [])
-    const outside = (r.lit ?? []).filter(h => !own.has(h))
+    rows.length === map.rows.length &&
+    rows.every((w, i) => w.name === map.rows[i].name)
+  const counted = map.rows.flatMap((r, i) =>
+    sameRows && numberOf(r.count) !== rows[i].members.length
+      ? [
+          `row "${r.name}" prints ${r.count || 'no count'} where the walks put ${rows[i].members.length} in it`,
+        ]
+      : [],
+  )
+  const lighting = map.rows.flatMap((r, i) => {
+    const own = new Set(sameRows ? rows[i].members : [])
     const lit = new Set(r.lit ?? [])
+    const outside = [...lit].filter(h => !own.has(h))
     const unlit = [...own].filter(h => !lit.has(h))
     return r.lit === undefined || !sameRows
       ? []
@@ -169,57 +372,69 @@ async function contradictions(page, src, walkRows) {
                 `row "${r.name}" lights ${outside.length} haplotypes the walks place in other rows, ${outside.slice(0, 3).join(', ')} among them`,
               ]
             : []),
-          ...(unlit.length > 0 && !narrowed
-            ? [
-                `row "${r.name}" leaves ${unlit.length} of its ${own.size} haplotypes unlit on the whole window`,
-              ]
+          ...(unlit.length > 0
+            ? [`row "${r.name}" leaves ${unlit.length} of its ${own.size} haplotypes unlit`]
             : []),
         ]
   })
+  const totals = new Set(
+    map.rows.flatMap(r => {
+      const m = /, [\d,]+ of ([\d,]+) haplotypes/.exec(r.about)
+      return m ? [numberOf(m[1])] : []
+    }),
+  )
   return [
-    ...(sum(lanes) >= litCount
+    ...(state.alt?.startsWith(`Graph of ${loc},`)
       ? []
-      : [
-          `lit lanes count ${sum(lanes)} haplotypes in all, fewer than the ${litCount} the rows' colour squares hold`,
-        ]),
+      : [`draws "${state.alt?.slice(0, 60)}", not the whole window ${loc}`]),
+    ...keyCounts(state.src).map(t => `the graph counts haplotypes: "${t}"`),
     ...(sameRows
       ? []
       : [
-          `the map's rows are not those the walks give: ${rows.map(r => r.name).join('; ')} against ${walkRows.map(r => r.name).join('; ')}`,
+          `the map's rows are not those the walks give: ${map.rows.map(r => r.name).join('; ')} against ${rows.map(r => r.name).join('; ')}`,
         ]),
-    ...members,
+    ...counted,
+    ...lighting,
     ...(totals.size > 1 ? [`shares of ${[...totals].join(' and ')}`] : []),
-    ...repeated.map(t => `a lane names a haplotype twice: "${t}"`),
   ]
 }
 
-// Each example's rows as the page reads them off the walk file, read here in
-// node by the page's own reader
-const { HPRC_DATASET } =
-  await import('../website/src/pangenome/pangenomeDataset.ts')
-const { regionAnswer } =
-  await import('../website/src/pangenome/pangenomeAnswer.ts')
-const { pangenomeExamples } =
-  await import('../website/src/pangenome/pangenomeExamples.ts')
-const allExamples = pangenomeExamples(HPRC_DATASET)
-async function rowsOfWalks(id) {
-  const example = allExamples.find(e => e.id === id)
-  const answer =
-    example && (await regionAnswer(HPRC_DATASET, allExamples, example.region))
-  return (answer?.reading?.panel?.rows ?? [])
-    .filter(r => r.haplotype)
-    .map(r => ({
-      name: r.label || `${HPRC_DATASET.reference.label}'s structure`,
-      members: r.members,
-    }))
+// The map's own text: the count column's name, the rest's row, and the box
+function mapProblems(map, facts) {
+  const other = map.rest.find(r => r.name === OTHER_ROW)
+  const expected = sum(facts.rows.map(r => r.members.length))
+  const placed = facts.panel?.placed ?? 0
+  const said = map.allele.flatMap(text =>
+    [
+      ...text
+        .slice(Math.max(0, text.lastIndexOf('Here, ')))
+        .matchAll(/(?:Here, |; )([^:;]+): ([\d,]+) of the/g),
+    ].map(m => ({
+      label: m[1],
+      count: numberOf(m[2]),
+    })),
+  )
+  const box = boxCounts(facts).flatMap(({ label, count }) => {
+    const shown = said.find(s => s.label === label)
+    return count > 0 && shown?.count !== count
+      ? [
+          `the box says ${shown ? shown.count : 'nothing'} for ${label}, where ${count} of the rows' haplotypes make it`,
+        ]
+      : []
+  })
+  return [
+    ...(map.head.includes(COUNT_HEAD)
+      ? []
+      : [`the count column is not named "${COUNT_HEAD}"`]),
+    ...(/other forms/.test(map.body) ? ['the page says "other forms"'] : []),
+    ...(placed > expected && numberOf(other?.count ?? '0') !== placed - expected
+      ? [
+          `"${OTHER_ROW}" prints ${other?.count || 'nothing'} where the walks leave ${placed - expected}`,
+        ]
+      : []),
+    ...box,
+  ]
 }
-
-const readRow = button =>
-  button.evaluate(b => ({
-    name: b.querySelector('.ui-lane-name')?.textContent ?? '',
-    share: b.querySelector('.ui-lane-share')?.textContent ?? '',
-    unaligned: b.getAttribute('aria-disabled') === 'true',
-  }))
 
 const pangenomePage = `${SITE}/pangenomes/hprc/`
 const browser = await launch({
@@ -231,23 +446,22 @@ const browser = await launch({
 const listing = await browser.newPage()
 await listing.goto(pangenomePage, { waitUntil: 'networkidle2' })
 const wanted = values.examples?.split(',')
-const examples = (
-  await listing.evaluate(() =>
-    [...document.querySelectorAll('select[aria-label="Examples"] option')]
-      .map(o => ({ id: o.value, label: o.textContent }))
-      .filter(o => o.id),
-  )
-).filter(e => !wanted || wanted.includes(e.id))
+const listed = await listing.evaluate(() =>
+  [...document.querySelectorAll('select[aria-label="Examples"] option')]
+    .map(o => o.value)
+    .filter(Boolean),
+)
 await listing.close()
+const examples = allExamples.filter(e => !wanted || wanted.includes(e.id))
 if (examples.length === 0) {
-  throw new Error(
-    `no examples found on ${pangenomePage}${wanted ? ` named ${values.examples}` : ''}`,
-  )
+  throw new Error(`no examples named ${values.examples}`)
 }
 
 async function mapShown(page) {
   try {
-    await page.waitForSelector('.ui-lanes', { timeout: TIMEOUT })
+    await page.waitForSelector('.ui-lanes, figure.ui-graph', {
+      timeout: TIMEOUT,
+    })
     return true
   } catch (e) {
     if (!(e instanceof TimeoutError)) {
@@ -257,149 +471,141 @@ async function mapShown(page) {
   }
 }
 
-async function checkExample({ id, label }) {
+async function checkWalkRows(page, example, opened) {
+  const map = await readMap(page)
+  const rowNames = svgTexts(opened.src).filter(t =>
+    /^(GRCh38#0|[A-Z]{2}\d+#[12])$/.test(t),
+  )
+  const panelNames = rowNames.filter(t => t !== 'GRCh38#0')
+  return [
+    ...(map.lanes ? ['a walk-rows page draws a map of changes'] : []),
+    ...(/\d%/.test(map.body) ? ['a walk-rows page states a share'] : []),
+    ...(opened.alt?.startsWith('Walk rows of')
+      ? []
+      : [`a walk-rows page draws "${opened.alt?.slice(0, 40)}"`]),
+    ...(rowNames[0] === 'GRCh38#0' ? [] : ["no GRCh38 row leads the walk rows"]),
+    ...(panelNames.length > 0 &&
+    panelNames.every(
+      (n, i) =>
+        WALK_ROWS_PANEL.includes(n) &&
+        (i === 0 ||
+          WALK_ROWS_PANEL.indexOf(n) >
+            WALK_ROWS_PANEL.indexOf(panelNames[i - 1])),
+    )
+      ? []
+      : [`walk rows ${panelNames.join(', ')} are not the fixed panel, in order`]),
+    ...keyCounts(opened.src).map(t => `the walk rows count haplotypes: "${t}"`),
+    ...(listed.includes(example.id) ? [] : ['not on the example list']),
+  ]
+}
+
+async function checkGraph(page, example, opened, facts) {
+  const problems = [...graphRule(facts), ...rowTruths(facts)]
+  if (!opened.src || opened.error) {
+    return problems
+  }
+  const map = await readMap(page)
+  problems.push(
+    ...mapProblems(map, facts),
+    ...viewProblems(map, opened, facts, facts.region).map(c => `opens: ${c}`),
+  )
+  const held = new Set(routes(facts.graph).of.keys())
+  map.rows.forEach((r, i) => {
+    const inDrawing = (facts.rows[i]?.members ?? []).some(h => held.has(h))
+    if (!r.disabled && r.button !== inDrawing) {
+      problems.push(
+        r.button
+          ? `row "${r.name}" is a button with none of its haplotypes in the drawing`
+          : `row "${r.name}" is not a button, though its haplotypes are in the drawing`,
+      )
+    }
+  })
+  if (map.rows.every(r => r.lit === undefined)) {
+    problems.push('opens on a graph that lights no row')
+  }
+  const count = (await page.$$('.ui-lanes .ui-lane-btn')).length
+  for (let i = 0; i < count; i++) {
+    const button = (await page.$$('.ui-lanes .ui-lane-btn'))[i]
+    const name = await button.evaluate(
+      b => b.querySelector('.ui-lane-name')?.textContent ?? '',
+    )
+    const before = await graphState(page)
+    await button.click()
+    await sleep(400)
+    const s = await settle(page, before.src)
+    saveSvg(`${example.id}__row${i}`, s.src)
+    if (s.error || !s.src) {
+      problems.push(`row "${name}": ${s.error ?? `no graph in ${TIMEOUT / 1000} s`}`)
+    } else {
+      const clicked = await readMap(page)
+      problems.push(
+        ...viewProblems(clicked, s, facts, facts.region).map(
+          c => `row "${name}": ${c}`,
+        ),
+      )
+      if (!(await button.evaluate(b => !!b.querySelector('.ui-swatch')))) {
+        problems.push(`row "${name}": drawn, lights nothing`)
+      }
+    }
+    await button.click()
+    await sleep(300)
+  }
+  return problems
+}
+
+async function checkExample(example) {
   const page = await browser.newPage()
   const pageErrors = []
   page.on('pageerror', e => {
     pageErrors.push(String(e).split('\n')[0])
   })
-  const problems = []
-  const rows = []
-  const notes = []
-  await page.goto(`${pangenomePage}?region=${encodeURIComponent(label)}`, {
-    waitUntil: 'domcontentloaded',
-  })
-  const mapped = await mapShown(page)
-  const opened = mapped ? await settle(page) : undefined
-  if (!mapped) {
-    problems.push(`no map in ${TIMEOUT / 1000} s`)
-  } else if (opened.error) {
-    problems.push(`opens with a graph error: ${opened.error}`)
-  } else if (!opened.src) {
-    problems.push(`opens with no graph in ${TIMEOUT / 1000} s`)
-  }
-  saveSvg(`${id}__default`, opened?.src)
-  const walkRows = await rowsOfWalks(id)
-  if (opened?.src && !opened.error) {
-    for (const c of await contradictions(page, opened.src, walkRows)) {
-      problems.push(`opens with ${c}`)
-    }
-    if ((await page.$$('.ui-lanes .ui-swatch')).length === 0) {
-      problems.push('opens on a graph that lights no row')
-    }
-  }
-
-  const count = mapped ? (await page.$$('.ui-lane-btn')).length : 0
-  for (let i = 0; i < count; i++) {
-    const button = (await page.$$('.ui-lane-btn'))[i]
-    const row = await readRow(button)
-    if (row.unaligned) {
-      rows.push({ ...row, drawn: false })
-    } else {
-      const before = await graphState(page)
-      await button.click()
-      await sleep(400)
-      const s = await settle(page, before.src)
-      saveSvg(`${id}__row${i}`, s.src)
-      const refused = s.error === REFUSAL
-      rows.push({
-        ...row,
-        drawn: !!s.src && !s.error,
-        refused,
-        error: refused ? undefined : s.error,
-        ms: s.ms,
-      })
-      if (refused) {
-        notes.push(`row "${row.name}": too large to draw`)
-      } else if (s.error) {
-        problems.push(`row "${row.name}": ${s.error}`)
-      } else if (!s.src) {
-        problems.push(`row "${row.name}": no graph in ${TIMEOUT / 1000} s`)
-      } else {
-        for (const c of await contradictions(page, s.src, walkRows)) {
-          problems.push(`row "${row.name}": ${c}`)
-        }
-        if (!(await button.evaluate(b => !!b.querySelector('.ui-swatch')))) {
-          problems.push(`row "${row.name}": drawn, lights nothing`)
-        }
-      }
-      await button.click()
-      await sleep(300)
-    }
-  }
-
-  const names = rows.map(r => r.name)
-  const repeated = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))]
-  for (const name of repeated) {
-    problems.push(
-      `${names.filter(n => n === name).length} rows named "${name}"`,
-    )
-  }
-  for (const e of pageErrors) {
-    problems.push(`page error: ${e}`)
-  }
+  await page.goto(
+    `${pangenomePage}?region=${encodeURIComponent(example.label)}`,
+    { waitUntil: 'domcontentloaded' },
+  )
+  const shown = await mapShown(page)
+  const opened = shown ? await settle(page) : undefined
+  saveSvg(`${example.id}__default`, opened?.src)
+  const walkRows = drawsWalkRows(HPRC_DATASET.loci, parseRegion(example.region))
+  const problems = [
+    ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
+    ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
+    ...(shown && !opened?.src ? [`opens with no drawing in ${TIMEOUT / 1000} s`] : []),
+    ...(opened?.src
+      ? walkRows
+        ? await checkWalkRows(page, example, opened)
+        : await checkGraph(page, example, opened, await walkFacts(example))
+      : []),
+    ...pageErrors.map(e => `page error: ${e}`),
+  ]
   await page.close()
-  return {
-    id,
-    label,
-    opened: opened && {
-      drawn: !!opened.src,
-      error: opened.error,
-      ms: opened.ms,
-    },
-    rows,
-    problems,
-    notes,
-  }
+  return { id: example.id, kind: walkRows ? 'walk-rows' : 'graph', problems }
 }
 
 const results = []
 for (const example of examples) {
   const result = await checkExample(example)
   results.push(result)
-  const drawn = result.rows.filter(r => r.drawn).length
-  const refused = result.rows.filter(r => r.refused).length
   console.log(
-    `${result.problems.length ? 'FAIL' : 'ok  '} ${result.id}: ${result.opened?.drawn ? 'opens with a graph' : 'opens with none'}, ${drawn} of ${result.rows.length} rows drawn${refused ? `, ${refused} too large` : ''}`,
+    `${result.problems.length ? 'FAIL' : 'ok  '} ${result.id} (${result.kind})`,
   )
-  for (const line of [...result.problems, ...result.notes]) {
+  for (const line of result.problems) {
     console.log(`       ${line}`)
   }
 }
 await browser.close()
 
-if (resultsFile) {
-  fs.writeFileSync(resultsFile, `${JSON.stringify(results, null, 1)}\n`)
-}
-
-const rowList = rows =>
-  rows.map(r => `"${r.name}" ${r.share}`.trim()).join(', ')
-const changed = (previous ?? []).flatMap(before => {
-  const now = results.find(r => r.id === before.id)
-  const was = new Set(before.rows.map(r => r.name))
-  const is = new Set(now?.rows.map(r => r.name) ?? [])
-  const gone = before.rows.filter(r => !is.has(r.name))
-  const added = now?.rows.filter(r => !was.has(r.name)) ?? []
-  return now && (gone.length || added.length)
-    ? [
-        `  ${before.id}: was ${gone.length ? rowList(gone) : 'none'}; now ${added.length ? rowList(added) : 'none'}`,
-      ]
-    : []
-})
-if (previous) {
-  console.log(
-    changed.length
-      ? `\nrows renamed or split since the previous ${resultsFile}:\n${changed.join('\n')}`
-      : `\nthe same row names as the previous ${resultsFile}`,
+if (values.out) {
+  fs.writeFileSync(
+    path.join(values.out, 'results.json'),
+    `${JSON.stringify(results, null, 1)}\n`,
   )
 }
 
 const failed = results.filter(r => r.problems.length).length
-const allRows = results.flatMap(r => r.rows)
-const tally = `${allRows.filter(r => r.drawn).length} of ${allRows.length} rows drawn, ${allRows.filter(r => r.refused).length} too large`
 console.log(
   failed
-    ? `\n${failed}/${results.length} examples failed on ${SITE}; ${tally}`
-    : `\nall ${results.length} examples draw on ${SITE}; ${tally}`,
+    ? `\n${failed}/${results.length} examples failed on ${SITE}`
+    : `\nall ${results.length} examples keep the rules on ${SITE}`,
 )
 process.exit(failed ? 1 : 0)
