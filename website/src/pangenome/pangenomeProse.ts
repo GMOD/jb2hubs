@@ -189,18 +189,12 @@ function carriersOf(
 
 // What the live region reads out when an answer arrives. It sits outside the
 // answer, which remounts per question, so a screen reader hears each one.
-export function spoken(
-  answer: RegionAnswer,
-  referenceLabel: string,
-  walkRows = false,
-) {
+export function spoken(answer: RegionAnswer, referenceLabel: string) {
   const { reading } = answer
-  const said = walkRows
-    ? `Drawn as the walks of a fixed panel of haplotypes beside ${referenceLabel}'s.`
-    : reading?.panel
-      ? headline(reading.panel, referenceLabel)
-      : reading
-        ? readingSentence(reading, referenceLabel)
-        : ''
+  const said = reading?.panel
+    ? headline(reading.panel, referenceLabel)
+    : reading
+      ? readingSentence(reading, referenceLabel)
+      : ''
   return `${answer.title ?? formatRegion(answer.region)}. ${said}`.trim()
 }

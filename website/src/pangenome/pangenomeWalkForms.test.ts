@@ -160,7 +160,7 @@ test('a change too rare for a row of its own takes its haplotype out of its form
 
 // HBA: one haplotype of the 3.81 kb insertion's form inserts 4.27 kb, which
 // a 1 kb floor puts in the same state
-test("a haplotype whose own change is off its form's by over a tenth and 50 bp is not in the form's row", () => {
+test("a row is named by the least and most its haplotypes' own walks change", () => {
   const wide = { start: 0, end: 100_000 }
   const placed = (n: number, prefix: string, departures: Departure[] = []) =>
     Array.from({ length: n }, (_, i) => ({
@@ -181,9 +181,9 @@ test("a haplotype whose own change is off its form's by over a tenth and 50 bp i
     )!.rows.map(r => [r.label, r.shares])
   assert.deepEqual(rows(4270), [
     ['', 300],
-    ['3.81 kb insertion', 100],
+    ['3.81–4.27 kb insertion', 101],
   ])
-  assert.deepEqual(rows(3830), [
+  assert.deepEqual(rows(3810), [
     ['', 300],
     ['3.81 kb insertion', 101],
   ])

@@ -51,10 +51,14 @@ export function walkFormsError(e: unknown) {
 
 // A walk mark as the page numbers its site, placed over the stretch a
 // duplication copies.
-function pageMark(m: SiteMark, site: number): ChangeMark {
+function pageMark(
+  m: SiteMark,
+  site: number,
+  spread?: ChangeMark['spread'],
+): ChangeMark {
   const [start, end] =
     m.kind === 'duplication' && m.copied ? m.copied : [m.refStart, m.refEnd]
-  return { ...m, site, start, end }
+  return { ...m, site, start, end, ...(spread ? { spread } : {}) }
 }
 
 interface Run {
@@ -190,27 +194,32 @@ const sidesOf = (parts: Departure[]) => ({
   altLength: parts.reduce((n, d) => n + d.altLength, 0),
 })
 
-// A haplotype's own bp of the reference and of its own at a site, as
-// gfa-tabix finds them: at a site up to 1 kb wide every departure there that
-// changes something, summed; at a wider one its one joined run there with a
-// side of the floor, undefined where it has none or several
+// A haplotype's own bp of the reference and of its own for a change at a
+// site, as gfa-tabix finds them: at a site up to 1 kb wide every departure
+// there that changes something, summed; at a wider one its one joined run
+// with a side of the floor at the change's place, undefined where it has
+// none or several
 function sidesAt(
   own: Departure[],
   site: { refStart: number; refEnd: number },
+  m: { refStart: number; refEnd: number },
   floorBp: number,
 ) {
-  const at = (d: { refStart: number; refEnd: number }) =>
-    d.refEnd >= site.refStart && d.refStart <= site.refEnd
+  const meets = (
+    d: { refStart: number; refEnd: number },
+    at: { refStart: number; refEnd: number },
+    slack = 0,
+  ) => d.refEnd >= at.refStart - slack && d.refStart <= at.refEnd + slack
   const runs = joinedRuns(own).filter(
     r =>
-      at(r) &&
+      meets(r, m, STRUCTURAL_BP) &&
       r.parts.some(d => Math.max(d.refEnd - d.refStart, d.altLength) >= floorBp),
   )
   return site.refEnd - site.refStart <= SUMMED_SITE_BP
     ? sidesOf(
         own.filter(
           d =>
-            at(d) &&
+            meets(d, site) &&
             (d.altLength !== d.refEnd - d.refStart ||
               d.invertedBp > 0 ||
               d.repeatedBp > 0),
@@ -221,34 +230,36 @@ function sidesAt(
       : undefined
 }
 
-const SIDE_SLACK = 0.1
-const SIDE_SLACK_BP = 50
+interface Sides {
+  refLength: number
+  altLength: number
+}
 
-const sidesAgree = (
-  own: { refLength: number; altLength: number } | undefined,
-  m: Mark,
-) =>
-  own === undefined ||
-  (
-    [
-      [own.refLength, m.refLength],
-      [own.altLength, m.altLength],
-    ] as const
-  ).every(
-    ([x, y]) =>
-      Math.abs(x - y) <= Math.max(SIDE_SLACK_BP, SIDE_SLACK * Math.max(x, y)),
-  )
+// The least and most of each side over some haplotypes' own changes
+const spreadOf = (sides: Sides[]): ChangeMark['spread'] =>
+  sides.length > 0
+    ? {
+        refLength: [
+          sides.reduce((n, x) => Math.min(n, x.refLength), Infinity),
+          sides.reduce((n, x) => Math.max(n, x.refLength), 0),
+        ],
+        altLength: [
+          sides.reduce((n, x) => Math.min(n, x.altLength), Infinity),
+          sides.reduce((n, x) => Math.max(n, x.altLength), 0),
+        ],
+      }
+    : undefined
 
 // `unmarked` gives each haplotype's departures gfa-tabix marks as nothing
 // (unmarkedChanges): a form's members that make them alike are a form of
 // their own, each change on the first site it lies within 50 bp of, or on a
-// site of its own. `departures`, where given, are each member's own: one
-// whose sides at a site its form states one change at differ from that
-// change's by more than a tenth and 50 bp is a form of its own. A form of
-// fewer than minCarriers is no row, so a row holds only haplotypes with
-// exactly its changes: HBA's −α3.7 row leaves out the one haplotype that
-// also replaces 1,241 bp with 782, and its 3.81 kb insertion the one whose
-// insertion is 4.27 kb.
+// site of its own, however few: a form of fewer than minCarriers is no row,
+// so a row holds only haplotypes with exactly its changes, and HBA's −α3.7
+// row leaves out the one haplotype that also replaces 1,241 bp with 782.
+// `departures`, where given, are each member's own, and each change a form
+// states alone at its site carries the least and most its members' own sides
+// are there (`spread`), which the page names it by: HBA's 3.81 kb insertion
+// holds one of 4.27 kb and reads "3.81–4.27 kb insertion".
 export function walkFormsResult(
   result: StructuralForms,
   unmarked: ReadonlyMap<string, Mark[]> = new Map(),
@@ -309,28 +320,30 @@ export function walkFormsResult(
           ? [{ ...common, kind: 'rarer' }]
           : []
     })
-    const marks = [
-      ...f.marks.map(m => pageMark(m, index.get(m.site)!)),
+    const marksOf = (members: string[]) => [
+      ...f.marks.map(m => {
+        const site = result.sites[m.site]
+        const alone = f.marks.filter(o => o.site === m.site).length === 1
+        const sides = members.map(h => {
+          const own = departures.get(h)
+          return own &&
+            site &&
+            (alone || site.refEnd - site.refStart > SUMMED_SITE_BP)
+            ? sidesAt(own, site, m, result.floorBp)
+            : undefined
+        })
+        return pageMark(
+          m,
+          index.get(m.site)!,
+          sides.every(x => x !== undefined) ? spreadOf(sides) : undefined,
+        )
+      }),
       ...stateMarks,
     ]
-    const told = f.marks.filter(
-      m => f.marks.filter(o => o.site === m.site).length === 1,
-    )
-    const offSize = (member: string) =>
-      told.some(m => {
-        const own = departures.get(member)
-        const site = result.sites[m.site]
-        return own !== undefined && site !== undefined
-          ? !sidesAgree(sidesAt(own, site, result.floorBp), m)
-          : false
-      })
     const split = new Map<string, { members: string[]; made: ChangeMark[] }>()
     for (const member of f.members) {
       const made = unmarkedOf(member)
-      const key = [
-        ...made.map(m => `${m.site}:${m.state}`),
-        ...(offSize(member) ? [`size of ${member}`] : []),
-      ].join(' ')
+      const key = made.map(m => `${m.site}:${m.state}`).join(' ')
       const group = split.get(key)
       if (group) {
         group.members.push(member)
@@ -342,12 +355,25 @@ export function walkFormsResult(
     const moved = new Set(apart.flatMap(([, { members }]) => members))
     const kept = f.members.filter(m => !moved.has(m))
     return [
-      ...(kept.length > 0 ? [pageForm(kept, f.key, marks, stateMarks)] : []),
+      ...(kept.length > 0
+        ? [pageForm(kept, f.key, marksOf(kept), stateMarks)]
+        : []),
       ...apart.map(([key, { members, made }]) =>
         pageForm(
           members,
           `${f.key}|${key}`,
-          [...marks, ...made].toSorted(byStart),
+          [
+            ...marksOf(members),
+            ...made.map((m, i) => ({
+              ...m,
+              spread: spreadOf(
+                members.flatMap(h => {
+                  const own = unmarkedOf(h)[i]
+                  return own ? [own] : []
+                }),
+              ),
+            })),
+          ].toSorted(byStart),
           stateMarks,
         ),
       ),

@@ -103,7 +103,7 @@ window in the /protein-browser's shape:
 
 - **On screen:** a ruler, the window's genes, then the reference's structure and
   one row per group of structural forms, each with its share of the placed
-  haplotypes, an "other forms" row so the shares add up, and a count of the
+  haplotypes, an "other combinations" row so the shares add up, and a count of the
   haplotypes not aligned in the window. Under it, a key names each kind of mark
   the window draws, and only those.
 - **One button:** "Open in JBrowse" opens the first launch, and the others are
@@ -508,6 +508,68 @@ On the sidecar, HBA drew no lane for −α3.7 (17 forms of 50–580 bp insertion
 took the panel) and AMY1 read "GRCh38's structure: none"; walk forms gave HBA
 its four forms and AMY1 its 42% at GRCh38's length.
 
+## A graph page and a walk-rows page
+
+Decided 2026-11-27 by a Fable decider over the reworked lighting; built
+2026-11-28. Rows stay groups of haplotypes read from the walks, each lit on
+every route its haplotypes take (`splitByRows`), and the row is the graph's
+only key, its only count and its only size: the graph states no haplotype
+count and no length (bandage-core's `keyCounts: false` drops the lane
+counts, depth and links from its key, `nodeLengths: false` and
+`loopLengths: false` every length but a placeholder's, and node shares stay
+off), since the fold groups lengths its own way and HBA drew "3.8-4.3 kb"
+beside a row named −α3.7. `pnpm check-pangenome-graphs` holds every example
+to these rules.
+
+### A graph page
+
+A window is a graph page where all three hold, else a walk-rows page:
+
+- its whole window draws as one folded graph, the only window the worker cuts
+  (no per-row cut, no narrower fallback);
+- "other combinations" holds 10% or less of the placed haplotypes;
+- a row besides the reference's lights a node or link of the fold the
+  reference row does not.
+
+What its map and graph say:
+
+- **A row prints its count beside its share**, under "haplotypes with exactly
+  these". Read off walks, a row holds only haplotypes whose own walks make
+  exactly its changes (`exact`): no merging of forms that differ by a smaller
+  change, a haplotype with a change too rare for a row of its own leaves its
+  form, and two replacements share a row only where both sides are alike,
+  within a tenth or 50 bp. A row names each change by the least and most its
+  haplotypes' own walks give it (`spread`), so a form gfa-tabix's floor
+  gathers reads as its true range: HBA's "3.81–4.27 kb insertion". The rest
+  are "other combinations". A sidecar reading keeps the older merging and its
+  column reads "haplotypes".
+- **A deletion or an insertion has 0 bp on its other side**; anything else is
+  "A replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced
+  by 6 bp"), and no row merges across that line.
+- **The cited-allele box counts the rows' members** whose row carries the
+  allele's change (`countedChanges`, a `told` change for one the map does not
+  rename, as at GSTM1), of the same placed haplotypes as the shares. A walk
+  reading with no such row states no count.
+- **A row is a button only where its haplotypes are in the drawing** (the
+  worker's `held`).
+- **The reference row lights nothing off GRCh38's route.** HP's reference row
+  lights two threads, 242 and 3: the three haplotypes' assemblies run against
+  GRCh38 there, so the fold keeps their walk, over the same nodes and links, a
+  thread of its own.
+
+### Off the example list
+
+AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's
+rule (AMY1 and LPA put a quarter or more in other combinations, HLA, KIR and
+GYPA / GYPB cut too large to fold whole, and FLNA's inversion lights no node
+the reference row does not), so they are `unlisted` for now. A walk-rows page
+of a fixed panel was built for them on 2026-11-28 and dropped the same day:
+the owner keeps individual walks to a multiway synteny view of their own, so
+no page draws walk rows and none opens the walk lanes (`hprc_v2_1_walk_lanes`)
+either: the Haplotypes launch and a row's own lanes launch are gone, and a row
+click only lights the graph. A typed window over one of these loci still gets
+a map and, where it folds, a graph.
+
 **The window is drawn as Bandage does, folded, before any click**
 (`PangenomeGraph.tsx`). The page opens with the graph of the whole window, every
 difference under 1 kb merged into the reference (`foldThreads`, bandage-core
@@ -561,11 +623,8 @@ with a change the graph can place. Clicking a row relights the same drawing.
 - **Why the cited allele's row opens:** CFH / CFHR, the first page a visit sees,
   opened on a 164 bp → 2.29 kb change 1% carry under a card about the deletion
   30% carry, and CYP2D6 on an unnamed insertion with *5 one row down.
-- **A window too large or too tangled gives way to the lit row's own change**
-  with its flanks (`changeWindow`), folded the same way and captioned with the
-  change and its place: HLA / MHC, KIR, LPA, AMY1 and GYPA / GYPB. A row with no
-  change of its own, the reference's, keeps the opening row's cut. The worker
-  tries the request's regions in order.
+- **A window too large or too tangled draws nothing** and, after a click,
+  says so; until 2026-11-28 it gave way to the lit row's own change.
 - **`FOLDED_NODE_LIMIT` (60) refuses a tangle.** AMY1's window folds to 158
   nodes in 172 threads, at 1 kb and at 10 kb alike; the largest that reads,
   FCGR's, folds to 21. A cut past it, or past the walk cut's `NODE_LIMIT`, draws
@@ -578,10 +637,8 @@ with a change the graph can place. Clicking a row relights the same drawing.
     10% of its size no further off than twice that size are the map's
     "realigned" rows, by the rule graph-walks used until 9.0.0. Without it
     AMY1's commonest row read "94.2 kb deletion +1 more".
-  - **A lopsided replacement is an insertion or a deletion** (`pageKind`): one
-    side under 50 bp and a twentieth of the other. graph-walks 9 names a change
-    by both sides unless one is 0, which read "1 bp → 18.7 kb" at PGA and "37.2
-    kb → 6 bp" at GSTT1. The mark takes its new kind's `stateKey`.
+  - Until 2026-11-28 a lopsided replacement was an insertion or a deletion
+    (`pageKind`); "A graph page" above has the rule now.
   - **Changes placed and sized alike share a row** (`alikeKeys`): one kind,
     sizes within 10%, no further apart than 10% of their size, each joining the
     commonest and never another joiner. PGA's 18.7 kb insertion sits at two

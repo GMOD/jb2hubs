@@ -6,7 +6,7 @@ import { structuralForms } from './pangenomeSvStates.ts'
 import { walkFormsClient } from './pangenomeWalkFormsClient.ts'
 import { Superseded, errorOf, replyError } from './pangenomeWorkerClient.ts'
 
-import type { DrawingRequest, Drawn } from './pangenomeGraphLayout.ts'
+import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { StructuralFormsResult } from './pangenomeSvStates.ts'
 import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
 import type { PangenomeWorker, Posted, Reply } from './pangenomeWorkerClient.ts'
@@ -56,7 +56,7 @@ function fakes<Request, Result>() {
 }
 
 function layout() {
-  const { workers, spawn } = fakes<DrawingRequest, Drawn>()
+  const { workers, spawn } = fakes<GraphRequest, Drawn>()
   return { workers, draw: layoutClient(spawn) }
 }
 
@@ -70,7 +70,6 @@ const amy1 = { chrom: 'chr1', start: 103_619_117, end: 103_623_197 }
 
 const live = () => new AbortController().signal
 const req = (region: typeof lpa, haplotype?: string) => ({
-  kind: 'graph' as const,
   walksUrl: 'w',
   region,
   haplotype,
@@ -79,8 +78,7 @@ const req = (region: typeof lpa, haplotype?: string) => ({
   expand: [],
   genes: [],
 })
-const asked = (r: DrawingRequest) =>
-  r.kind === 'graph' ? r.haplotype : undefined
+const asked = (r: GraphRequest) => r.haplotype
 const drawn = (image: string) => ({
   image,
   region: lpa,
@@ -109,8 +107,7 @@ test('a request names the walks to read in full, and its reply those left abridg
   const { workers, draw } = layout()
   const a = draw({ ...req(lpa, 'HG00140#1'), expand: ['HG00133#1'] }, live())
   const [w] = workers
-  const [first] = w!.requests
-  assert.deepEqual(first?.kind === 'graph' && first.expand, ['HG00133#1'])
+  assert.deepEqual(w!.requests[0]!.expand, ['HG00133#1'])
   const abridged = [{ haplotype: 'HG00097#1', steps: 140_000, bp: 2_100_000 }]
   w!.reply({ id: w!.requests[0]!.id, result: { ...drawn('a'), abridged } })
   assert.deepEqual(await a, { ...drawn('a'), abridged })

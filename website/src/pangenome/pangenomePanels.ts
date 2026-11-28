@@ -131,18 +131,27 @@ const spacedRange = (least: number, most: number) => {
 }
 
 const RANGED_SIDES: Partial<
-  Record<ChangeMark['kind'], (m: ChangeMark) => number[]>
+  Record<ChangeMark['kind'], (m: ChangeMark) => (readonly [number, number])[]>
 > = {
-  deletion: m => [-m.delta],
-  insertion: m => [m.delta],
-  duplication: m => [m.delta],
-  inversion: m => [m.refEnd - m.refStart],
-  replacement: m => [m.refEnd - m.refStart, m.altLength],
+  deletion: m => [m.spread?.refLength ?? [-m.delta, -m.delta]],
+  insertion: m => [m.spread?.altLength ?? [m.delta, m.delta]],
+  duplication: m => [[m.delta, m.delta]],
+  inversion: m => [
+    m.spread?.refLength ?? [m.refEnd - m.refStart, m.refEnd - m.refStart],
+  ],
+  replacement: m =>
+    m.spread
+      ? [m.spread.refLength, m.spread.altLength]
+      : [
+          [m.refEnd - m.refStart, m.refEnd - m.refStart],
+          [m.altLength, m.altLength],
+        ],
 }
 
-// A change named by every size the changes `alike` give it, where they differ
-// once written: KIR's "29.6 kb deletion" row holds 6 haplotypes that skip
-// 31.3 kb, and reads "29.6–31.3 kb deletion"
+// A change named by every size the changes `alike` give it, and the sizes its
+// carriers' own walks give it where they are read, where they differ once
+// written: HBA's 3.81 kb insertion holds one haplotype whose insertion is
+// 4.27 kb and reads "3.81–4.27 kb insertion"
 export function rangedName(m: FormMark, alike: FormMark[]) {
   const sidesOf = isChange(m) ? RANGED_SIDES[wordKind(m)] : undefined
   const sizes = alike
@@ -150,8 +159,8 @@ export function rangedName(m: FormMark, alike: FormMark[]) {
     .flatMap(o => (sidesOf ? [sidesOf(o)] : []))
   const sides = (sizes[0] ?? []).map((_, i) =>
     spacedRange(
-      sizes.reduce((least, o) => Math.min(least, o[i]!), Infinity),
-      sizes.reduce((most, o) => Math.max(most, o[i]!), 0),
+      sizes.reduce((least, o) => Math.min(least, o[i]![0]), Infinity),
+      sizes.reduce((most, o) => Math.max(most, o[i]![1]), 0),
     ),
   )
   return sides.length === 0
@@ -463,10 +472,12 @@ const sidesAlike = (a: FormMark, b: FormMark) =>
   !isChange(a) ||
   !isChange(b) ||
   a.kind !== 'replacement' ||
-  ([
-    [a.refLength, b.refLength],
-    [a.altLength, b.altLength],
-  ] as const).every(
+  (
+    [
+      [a.refLength, b.refLength],
+      [a.altLength, b.altLength],
+    ] as const
+  ).every(
     ([x, y]) =>
       Math.abs(x - y) <= Math.max(SIDE_SLACK_BP, PLACED_SLACK * Math.max(x, y)),
   )

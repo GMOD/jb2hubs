@@ -48,12 +48,12 @@ export async function cutWalks(
   { chrom, start, end }: ParsedRegion,
   expand: string[] = [],
   haplotypes?: string[],
-  { nodeLimit = NODE_LIMIT, signal }: { nodeLimit?: number; signal?: AbortSignal } = {},
+  signal?: AbortSignal,
 ) {
   const { tables } = await walks.getGraphForRange(chrom, start, end, {
     context: CONTEXT_BP,
     byteBudget: WALK_BUDGETS.byteBudget,
-    nodeLimit,
+    nodeLimit: NODE_LIMIT,
     placeholderLimit: PLACEHOLDER_LIMIT,
     contained: true,
     expand,

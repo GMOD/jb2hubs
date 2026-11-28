@@ -251,19 +251,20 @@ test('and over a span the fine lanes cannot draw, it is the tier', () => {
   ])
 })
 
-test('and with a callset it is the reference view, with the haplotypes as lanes', () => {
+test('and with a callset it is the reference view, and no launch opens walk lanes', () => {
   const launches = regionLaunches(HPRC_DATASET, cfhr, HAPLOTYPES)
   assert.deepEqual(
     launches.map(l => l.kind),
-    ['graph', 'variants', 'haplotypes', 'bandage'],
+    ['graph', 'variants', 'bandage'],
   )
   assert.equal(
     launchOf(launches, 'variants'),
     referenceRegionUrl(HPRC_DATASET, cfhr),
   )
-  assert.equal(
-    launchOf(launches, 'haplotypes'),
-    haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES),
+  assert.ok(
+    !launches.some(l =>
+      l.url.includes(HPRC_DATASET.graphBrowser.haplotypeLanesTrackId!),
+    ),
   )
   assert.deepEqual(
     regionLaunches(HPRC_DATASET, cfhr).map(l => l.kind),
@@ -318,7 +319,7 @@ test('a locus whose callset matrix is blank offers no variants launch', () => {
   const ugt2b17 = HPRC_DATASET.loci.find(l => l.id === 'ugt2b17')!
   assert.deepEqual(
     regionLaunches(HPRC_DATASET, ugt2b17, HAPLOTYPES).map(l => l.kind),
-    ['graph', 'haplotypes', 'bandage'],
+    ['graph', 'bandage'],
   )
 })
 
@@ -600,7 +601,7 @@ test('a lane standing for its form says how many haplotypes share it', () => {
 test('a window read as one structure says so on the graph and variants launches', () => {
   const about = (oneStructure: boolean) =>
     Object.fromEntries(
-      regionLaunches(HPRC_DATASET, cfhr, [], undefined, [], {
+      regionLaunches(HPRC_DATASET, cfhr, [], undefined, {
         oneStructure,
       }).map(l => [l.kind, l.about]),
     )

@@ -31,10 +31,6 @@ export interface PangenomeLocus {
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
-  // Drawn as the walks of a fixed, named panel, with no rows of changes, no
-  // shares and no folded graph: the window fails the graph page's rule
-  // (PANGENOME_PAGES.md, "A graph page").
-  walkRows?: true
 }
 
 export const PANGENOME_LOCI: PangenomeLocus[] = [
@@ -60,7 +56,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 32_510_000,
     end: 32_600_000,
-    walkRows: true,
+    // Off the example list: the window fails a graph page's rule
+    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
+    // multiway synteny view, not this page (2026-11-28).
+    unlisted: true,
   },
   {
     id: 'amy1',
@@ -75,7 +74,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // 64 records of 50 bp or more, the longest 1,456 bp: the copy-number
     // bubble's parent has no record.
     callsetBlank: true,
-    walkRows: true,
+    // Off the example list: the window fails a graph page's rule
+    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
+    // multiway synteny view, not this page (2026-11-28).
+    unlisted: true,
   },
   {
     id: 'c4',
@@ -94,7 +96,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 160_525_000,
     end: 160_655_000,
-    walkRows: true,
+    // Off the example list: the window fails a graph page's rule
+    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
+    // multiway synteny view, not this page (2026-11-28).
+    unlisted: true,
   },
   {
     id: 'rhd',
@@ -127,7 +132,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr19',
     start: 54_750_000,
     end: 54_840_000,
-    walkRows: true,
+    // Off the example list: the window fails a graph page's rule
+    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
+    // multiway synteny view, not this page (2026-11-28).
+    unlisted: true,
   },
   {
     id: 'fcgr',
@@ -251,7 +259,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chrX',
     start: 154_340_000,
     end: 154_440_000,
-    walkRows: true,
+    // Off the example list: the window fails a graph page's rule
+    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
+    // multiway synteny view, not this page (2026-11-28).
+    unlisted: true,
   },
   {
     id: 'srgap2',

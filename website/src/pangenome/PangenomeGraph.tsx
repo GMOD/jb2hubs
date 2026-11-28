@@ -10,7 +10,7 @@ import { layoutClient } from './pangenomeGraphLayout.ts'
 import { bp, steps } from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
 
-import type { DrawingRequest } from './pangenomeGraphLayout.ts'
+import type { GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type { AbridgedWalk } from './pangenomeWalkCut.ts'
 
@@ -29,7 +29,7 @@ const blockLabel = (w: AbridgedWalk) =>
 
 // A drawing of the window, kept on screen while the next one draws; `failed`
 // is an error the page shows, not one a newer request superseded.
-export function useGraphDrawing(request: DrawingRequest | undefined) {
+export function useGraphDrawing(request: GraphRequest | undefined) {
   const { data, error, isLoading } = useSWRImmutable(
     request ? ['pangenome-graph', request] : null,
     ([, r]) => draw(r, AbortSignal.timeout(DEADLINE_MS)),
@@ -42,31 +42,25 @@ export function useGraphDrawing(request: DrawingRequest | undefined) {
 // The window as Bandage draws it once every difference under 1 kb is folded
 // into the reference: cut live from the graph's walks with every haplotype
 // the map places, the ones that take one route drawn as one thread, and each
-// lit row's haplotypes highlighted in its colour on every route they take. Or,
-// over a locus drawn as walk rows, the walks of a fixed panel as rows. A walk
-// the file abridged draws a placeholder for each of its runs off the
+// lit row's haplotypes highlighted in its colour on every route they take. A
+// walk the file abridged draws a placeholder for each of its runs off the
 // reference: the lit haplotype's is read in full, and each other's on a
 // click. Until a row is clicked it says nothing while it loads or if it fails.
 export default function PangenomeGraph({
   region,
   drawing,
-  kind,
   asked,
   onExpand,
 }: {
   region: ParsedRegion
   drawing: ReturnType<typeof useGraphDrawing>
-  kind: DrawingRequest['kind']
   asked: boolean
   onExpand: (haplotype: string) => void
 }) {
   const { data, error, isLoading, failed } = drawing
   const drawn = data?.region ?? region
   const loc = `${drawn.chrom}:${drawn.start + 1}-${drawn.end}`
-  const alt =
-    kind === 'walkRows'
-      ? `Walk rows of ${loc}: GRCh38's walk and those of ${data?.held.join(', ') ?? 'the panel'}, each as long as its own sequence, off GRCh38's path where coloured apart`
-      : `Graph of ${loc}, differences under 1 kb left out; ${data && data.lit.length > 0 ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}` : 'no row lit'}`
+  const alt = `Graph of ${loc}, differences under 1 kb left out; ${data && data.lit.length > 0 ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}` : 'no row lit'}`
   return !asked && (failed || !data) ? null : (
     <figure
       className="ui-graph"

@@ -12,12 +12,6 @@ import {
   forceLayout,
   loadGraph,
 } from '@jbrowse/bandage-core/pipeline'
-import {
-  filterSamples,
-  rowHaplotype,
-  walkRows,
-} from '@jbrowse/bandage-core/layout/walkRows'
-import { walkRowLayoutOf } from '@jbrowse/bandage-core/layout/walkRowLayout'
 import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 import { panSNHaplotype } from '@gmod/gfa-tabix'
@@ -31,12 +25,7 @@ import {
 } from './pangenomeWalkCut.ts'
 import { serve } from './pangenomeWorkerClient.ts'
 
-import type {
-  DrawingRequest,
-  Drawn,
-  GraphRequest,
-  WalkRowsRequest,
-} from './pangenomeGraphLayout.ts'
+import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 
 const SPEC = {
@@ -56,9 +45,13 @@ const SPEC = {
   countLaneWidth: 'share',
   nodeShares: false,
   compactKey: true,
-  // the map's rows are the only key to the lit lanes and give every count, so
-  // the graph's key counts no haplotypes and has no thickness scale
+  // the map's rows are the only key to the lit lanes and give every count and
+  // size, so the graph's key counts no haplotypes and has no thickness scale,
+  // and no node states its length: a fold groups lengths its own way, and HBA
+  // drew "3.8-4.3 kb" beside a row named −α3.7
   keyCounts: false,
+  nodeLengths: false,
+  loopLengths: false,
   // twice bandage-core's 0.3, so a row past the four lit still shows at this
   // node width: Colin found the unlit branches "super dim grey" (2026-11-25)
   liftFade: 0.6,
@@ -254,47 +247,4 @@ async function drawGraph({
   }
 }
 
-// Walk rows have no fold to merge their nodes, so their cut may hold this
-// many: HLA's 90 kb with the panel read in full holds 37,307.
-const WALK_ROWS_NODE_LIMIT = 200_000
-
-// The panel's walks, each read in full, as rows under the reference's, in the
-// panel's order
-async function drawWalkRows({
-  walksUrl,
-  region,
-  panel,
-}: WalkRowsRequest): Promise<Drawn> {
-  const tables = await cutWalks(walkFile(walksUrl), region, panel, panel, {
-    nodeLimit: WALK_ROWS_NODE_LIMIT,
-  })
-  const graph = loadGraph(
-    tables,
-    `${region.chrom}:${region.start}-${region.end}`,
-  )
-  const all = walkRows(graph, region)
-  const rows = all && { ...all, rows: filterSamples(all.rows, panel) }
-  const layout = rows && walkRowLayoutOf(graph, rows, region)
-  if (!rows || !layout) {
-    throw new Error('no reference walk in the window')
-  }
-  const svg = figureSvg(graph, layout, {
-    width: SPEC.width,
-    height: SPEC.height,
-    region: figureRegion(region),
-    walkRows: rows,
-    colorScheme: 'grey',
-  })
-  return {
-    image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-    region,
-    abridged: [],
-    held: rows.rows.map(rowHaplotype),
-    lit: [],
-  }
-}
-
-const draw = (request: DrawingRequest) =>
-  request.kind === 'walkRows' ? drawWalkRows(request) : drawGraph(request)
-
-serve(draw)
+serve(drawGraph)

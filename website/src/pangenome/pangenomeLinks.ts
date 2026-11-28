@@ -407,9 +407,10 @@ export const drawsCallset = (dataset: PangenomeDataset, region: GraphRegion) =>
 
 // What a region opens as, in one order.
 //
-// `haplotypes` stand one per form for the graph cuts, `laneHaplotypes` are the
-// Haplotypes launch's lanes, and `matrixRows` every haplotype grouped by form,
-// which orders the matrix.
+// `haplotypes` stand one per form for the graph cuts, and `matrixRows` every
+// haplotype grouped by form, which orders the matrix. No page launch opens the
+// haplotypes as walk lanes: the owner keeps individual walks to a multiway
+// synteny view of their own (2026-11-28).
 //
 // `oneStructure` is a window the box read and found no form in, so each launch
 // that would otherwise promise structural variation says what it will draw.
@@ -418,14 +419,7 @@ export function regionLaunches(
   region: GraphRegion,
   haplotypes: string[] = [],
   matrixRows?: MatrixRows,
-  laneHaplotypes: string[] = haplotypes,
-  {
-    laneAlike = {},
-    oneStructure = false,
-  }: {
-    laneAlike?: Readonly<Record<string, number>>
-    oneStructure?: boolean
-  } = {},
+  { oneStructure = false }: { oneStructure?: boolean } = {},
 ): LaunchLink[] {
   const grouped =
     matrixRows && haplotypes.length > 0 && dataset.graphVcf?.phased
@@ -464,19 +458,6 @@ export function regionLaunches(
           about: 'Where the graph branches, as tracks on the reference.',
           url: graphLanesUrl(dataset, region),
         },
-    {
-      kind: 'haplotypes',
-      label: 'Haplotypes',
-      about:
-        'Haplotypes in proportion to how many carry each structural form, alike ones stacked together, each drawn as its own sequence.',
-      url: haplotypeLanesForRegion(
-        dataset,
-        region,
-        laneHaplotypes,
-        undefined,
-        laneAlike,
-      ),
-    },
     {
       kind: 'bandage',
       label: 'BandageJS',

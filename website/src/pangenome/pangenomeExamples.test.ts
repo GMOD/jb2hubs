@@ -18,18 +18,29 @@ test('a locus is an example under its own name, on its launch window', () => {
   const examples = pangenomeExamples(HPRC_DATASET)
   assert.deepEqual(
     HPRC_DATASET.loci.filter(l => l.unlisted).map(l => l.id),
-    ['smn', 'mns', 'nphp1', 'srgap2', 'defb'],
+    [
+      'mhc-hla',
+      'amy1',
+      'lpa',
+      'smn',
+      'kir',
+      'mns',
+      'nphp1',
+      'flna',
+      'srgap2',
+      'defb',
+    ],
   )
-  assert.equal(examples.length, HPRC_DATASET.loci.length - 5)
+  assert.equal(examples.length, 12)
   assert.ok(!examples.some(e => e.id === 'smn'))
   assert.deepEqual(
-    examples.find(e => e.id === 'mhc-hla'),
+    examples.find(e => e.id === 'c4'),
     {
-      id: 'mhc-hla',
-      label: 'HLA / MHC',
-      names: ['HLA', 'MHC'],
-      description: 'Major histocompatibility complex',
-      region: 'chr6:32,510,001-32,600,000',
+      id: 'c4',
+      label: 'C4A / C4B',
+      names: ['C4A', 'C4B'],
+      description: 'Complement component 4',
+      region: 'chr6:31,980,001-32,050,000',
     },
   )
   assert.deepEqual(pangenomeExamples(ARABIDOPSIS_DATASET).at(-1), {
@@ -59,12 +70,12 @@ test('a bare visit opens a clear map, not the noisiest', () => {
   )
 })
 
-test('every known allele sits whole inside an example', () => {
+// FLNA / EMD is off the example list and keeps its allele for a typed window
+test('every known allele sits whole inside a locus', () => {
   for (const d of PANGENOME_DATASETS) {
-    const listed = d.loci.filter(l => !l.unlisted)
     for (const a of d.knownAlleles) {
       assert.ok(
-        listed.some(
+        d.loci.some(
           l => l.chrom === a.chrom && l.start <= a.start && a.end <= l.end,
         ),
         `${d.id}: ${a.id}`,

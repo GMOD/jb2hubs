@@ -2,8 +2,8 @@
 /* global document -- page.evaluate() bodies run in the browser, not here */
 //
 // Opens each HPRC example on a site, clicks every row of its map, and fails
-// where a page breaks the rules of PANGENOME_PAGES.md "A graph page" and "A
-// walk-rows page", checked against the walk file read here in node.
+// where a page breaks the rules of PANGENOME_PAGES.md "A graph page", checked
+// against the walk file read here in node.
 //
 // A graph page:
 // - opens on its whole window as one folded graph, and draws it whole on
@@ -14,16 +14,15 @@
 //   one off GRCh38's route
 // - prints each row's count under "haplotypes with exactly these": the
 //   haplotypes whose own departures in the walk file make exactly the row's
-//   changes, and no others; and calls a change a deletion or an insertion
-//   only where its other side is 0 bp
-// - counts no haplotypes in the graph's key: no lane count, depth or links
+//   changes, at the sizes its name states where it states them all, and no
+//   others; and calls a change a deletion or an insertion only where its
+//   other side is 0 bp
+// - counts no haplotypes in the graph's key, no lane count, depth or links,
+//   and writes no length on it, so the rows give every count and size
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
 // - counts a cited allele's carriers in the box as the rows' members whose
 //   walks make its change
-//
-// A walk-rows page draws the fixed panel's walks as rows under GRCh38's, with
-// no map of changes, no share and no folded graph.
 //
 // Run by hand against a dev server or production; run.sh does not.
 //
@@ -75,10 +74,7 @@ const { HPRC_DATASET } = await site('pangenomeDataset.ts')
 const { regionAnswer } = await site('pangenomeAnswer.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
 const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
-const { parseRegion } = await site('pangenomeRegion.ts')
-const { FOLD_BELOW_BP, WALK_ROWS_PANEL, drawsWalkRows } = await site(
-  'pangenomeGraphLayout.ts',
-)
+const { FOLD_BELOW_BP } = await site('pangenomeGraphLayout.ts')
 const fromWebsite = createRequire(
   new URL('../website/package.json', import.meta.url),
 )
@@ -277,22 +273,49 @@ function rowTruths({ rows, departures, region }) {
         : []
     }),
   )
-  const fits = (cs, marks) =>
-    cs.length === marks.length &&
-    marks.every(m =>
-      cs.some(
-        c =>
-          (m.kind === 'duplication' || kindOf(c) === m.kind) &&
-          near(c.ref, refBp(m)) &&
-          near(c.own, m.altLength) &&
-          c.refStart <= m.refEnd + 1000 &&
-          m.refStart <= c.refEnd + 1000,
+  const placed = (c, m) =>
+    (m.kind === 'duplication' || kindOf(c) === m.kind) &&
+    c.refStart <= m.refEnd + 1000 &&
+    m.refStart <= c.refEnd + 1000
+  // where the row's name states every change's sizes, a haplotype's change
+  // fits a mark only within the sizes the name gives that mark
+  const fitsToken = (c, t) =>
+    t.kind === 'replacement'
+      ? kindOf(c) === 'replacement' &&
+        within(c.ref, t.sides[0]) &&
+        within(c.own, t.sides[1])
+      : kindOf(c) === t.kind &&
+        within(t.kind === 'insertion' ? c.own : c.ref, t.sides[0])
+  const tokenOf = (m, tokens) =>
+    tokens.find(t =>
+      fitsToken(
+        {
+          ref: refBp(m),
+          own: m.altLength,
+          turned: m.kind === 'inversion',
+        },
+        t,
       ),
     )
+  const fits = (cs, marks, tokens) =>
+    cs.length === marks.length &&
+    marks.every(m => {
+      const t = tokens && tokenOf(m, tokens)
+      return cs.some(
+        c =>
+          placed(c, m) &&
+          (t ? fitsToken(c, t) : near(c.ref, refBp(m)) && near(c.own, m.altLength)),
+      )
+    })
   const counted = rows.flatMap(r => {
     const own = changes(r.marks)
+    const parsed = r.name.split(', ').map(sizesOfName)
+    const tokens =
+      parsed.length === own.length && parsed.every(Boolean) ? parsed : undefined
     const fitting = new Set(
-      [...ways].filter(([, w]) => w.some(cs => fits(cs, own))).map(([h]) => h),
+      [...ways]
+        .filter(([, w]) => w.some(cs => fits(cs, own, tokens)))
+        .map(([h]) => h),
     )
     const off = r.members.filter(h => !fitting.has(h))
     const outside = [...fitting].filter(h => !r.members.includes(h))
@@ -310,6 +333,40 @@ function rowTruths({ rows, departures, region }) {
     ]
   })
   return [...named, ...counted]
+}
+
+const BP = { bp: 1, kb: 1000, Mb: 1_000_000 }
+
+// A change's sizes as a row names it, "3.81–4.27 kb insertion", "950 bp–1.2
+// kb deletion" or "1–11 bp replaced by 18.7 kb", each side [least, most] in
+// bp; undefined for a name with no sizes, a cited allele's or "+2 more"
+function sizesOfName(text) {
+  const range = side => {
+    const m = /^([\d.]+)(?: (bp|kb|Mb))?(?:–([\d.]+) (bp|kb|Mb))?$/.exec(side)
+    const high = m && (m[4] ?? m[2])
+    return m && high
+      ? [
+          Math.round(Number(m[1]) * BP[m[2] ?? high]),
+          Math.round(Number(m[3] ?? m[1]) * BP[high]),
+        ]
+      : undefined
+  }
+  const replaced = /^(.+) replaced by (.+)$/.exec(text)
+  const named = /^(.+) (deletion|insertion|inversion|duplication)$/.exec(text)
+  const sides = replaced
+    ? [range(replaced[1]), range(replaced[2])]
+    : named
+      ? [range(named[1])]
+      : []
+  return sides.length > 0 && sides.every(Boolean)
+    ? { kind: replaced ? 'replacement' : named[2], sides }
+    : undefined
+}
+
+// A size within a named range, as the page writes it to three figures
+const within = (bp, [least, most]) => {
+  const written = Number(bp.toPrecision(3))
+  return written >= least && written <= most
 }
 
 // Who among the rows' members makes each change a cited allele is counted
@@ -386,6 +443,10 @@ const keyCounts = src =>
   svgTexts(src).filter(
     t => /\b[\d,]+ haplotypes?\b/.test(t) || /^(depth|links) /.test(t),
   )
+
+// Nor any length, which only the rows give
+const lengthLabels = src =>
+  svgTexts(src).filter(t => /^[\d.,]+(?:[–-][\d.,]+)? ?(?:bp|kb|Mb)$/.test(t))
 
 const readMap = page =>
   page.evaluate(() => {
@@ -465,6 +526,7 @@ function viewProblems(map, state, facts, window) {
       ? []
       : [`draws "${state.alt?.slice(0, 60)}", not the whole window ${loc}`]),
     ...keyCounts(state.src).map(t => `the graph counts haplotypes: "${t}"`),
+    ...lengthLabels(state.src).map(t => `the graph states a length: "${t}"`),
     ...(sameRows
       ? []
       : [
@@ -536,7 +598,7 @@ if (examples.length === 0) {
 
 async function mapShown(page) {
   try {
-    await page.waitForSelector('.ui-lanes, figure.ui-graph', {
+    await page.waitForSelector('.ui-lanes', {
       timeout: TIMEOUT,
     })
     return true
@@ -546,34 +608,6 @@ async function mapShown(page) {
     }
     return false
   }
-}
-
-async function checkWalkRows(page, example, opened) {
-  const map = await readMap(page)
-  const rowNames = svgTexts(opened.src).filter(t =>
-    /^(GRCh38#0|[A-Z]{2}\d+#[12])$/.test(t),
-  )
-  const panelNames = rowNames.filter(t => t !== 'GRCh38#0')
-  return [
-    ...(map.lanes ? ['a walk-rows page draws a map of changes'] : []),
-    ...(/\d%/.test(map.body) ? ['a walk-rows page states a share'] : []),
-    ...(opened.alt?.startsWith('Walk rows of')
-      ? []
-      : [`a walk-rows page draws "${opened.alt?.slice(0, 40)}"`]),
-    ...(rowNames[0] === 'GRCh38#0' ? [] : ["no GRCh38 row leads the walk rows"]),
-    ...(panelNames.length > 0 &&
-    panelNames.every(
-      (n, i) =>
-        WALK_ROWS_PANEL.includes(n) &&
-        (i === 0 ||
-          WALK_ROWS_PANEL.indexOf(n) >
-            WALK_ROWS_PANEL.indexOf(panelNames[i - 1])),
-    )
-      ? []
-      : [`walk rows ${panelNames.join(', ')} are not the fixed panel, in order`]),
-    ...keyCounts(opened.src).map(t => `the walk rows count haplotypes: "${t}"`),
-    ...(listed.includes(example.id) ? [] : ['not on the example list']),
-  ]
 }
 
 async function checkGraph(page, example, opened, facts) {
@@ -643,29 +677,25 @@ async function checkExample(example) {
   const shown = await mapShown(page)
   const opened = shown ? await settle(page) : undefined
   saveSvg(`${example.id}__default`, opened?.src)
-  const walkRows = drawsWalkRows(HPRC_DATASET.loci, parseRegion(example.region))
   const problems = [
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
     ...(shown && !opened?.src ? [`opens with no drawing in ${TIMEOUT / 1000} s`] : []),
     ...(opened?.src
-      ? walkRows
-        ? await checkWalkRows(page, example, opened)
-        : await checkGraph(page, example, opened, await walkFacts(example))
+      ? await checkGraph(page, example, opened, await walkFacts(example))
       : []),
+    ...(listed.includes(example.id) ? [] : ['not on the example list']),
     ...pageErrors.map(e => `page error: ${e}`),
   ]
   await page.close()
-  return { id: example.id, kind: walkRows ? 'walk-rows' : 'graph', problems }
+  return { id: example.id, problems }
 }
 
 const results = []
 for (const example of examples) {
   const result = await checkExample(example)
   results.push(result)
-  console.log(
-    `${result.problems.length ? 'FAIL' : 'ok  '} ${result.id} (${result.kind})`,
-  )
+  console.log(`${result.problems.length ? 'FAIL' : 'ok  '} ${result.id}`)
   for (const line of result.problems) {
     console.log(`       ${line}`)
   }

@@ -10,20 +10,18 @@ import PangenomeMap from './PangenomeMap.tsx'
 import {
   cancelled,
   exampleFor,
-  focusedLaunch,
   regionAnswer,
   rowsFocusable,
 } from './pangenomeAnswer.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
-import { WALK_ROWS_PANEL, drawsWalkRows } from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
 import { carriersHere, readingSentence, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP, isWide } from './pangenomeWindow.ts'
 
 import type { RegionAnswer } from './pangenomeAnswer.ts'
-import type { DrawingRequest } from './pangenomeGraphLayout.ts'
+import type { GraphRequest } from './pangenomeGraphLayout.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { PangenomeExample } from './pangenomeExamples.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
@@ -51,19 +49,16 @@ function deadlineMessage(e: unknown) {
       : String(e)
 }
 
-// A walk-rows page draws no rows, so its box counts no carriers
 function KnownAlleles({
   dataset,
   alleles,
   panel,
   panelHaplotypes,
-  counted,
 }: {
   dataset: PangenomeDataset
   alleles: KnownAllele[]
   panel?: StructuralPanel
   panelHaplotypes: string[]
-  counted: boolean
 }) {
   return alleles.map(a => (
     <p
@@ -71,7 +66,7 @@ function KnownAlleles({
       className="ui-allele"
     >
       <strong>{a.name}.</strong> {a.about}{' '}
-      {counted ? `${carriersHere(dataset, a, panel, panelHaplotypes)} ` : ''}
+      {carriersHere(dataset, a, panel, panelHaplotypes)}{' '}
       <span className="ui-cite">
         {a.citations.map((c, i) => (
           <span key={c.url}>
@@ -98,9 +93,6 @@ const SPOKEN_ONLY: CSSProperties = {
   clipPath: 'inset(50%)',
   whiteSpace: 'nowrap',
 }
-
-const samples = [...new Set(WALK_ROWS_PANEL.map(h => h.split('#')[0]))]
-const panelSamples = `${samples.slice(0, -1).join(', ')} and ${samples.at(-1)}`
 
 // How many rows the graph lights before a click: the reference's and three
 // more, one per colour bandage-core has.
@@ -145,38 +137,31 @@ function Answer({
   const [expand, setExpand] = useState<string[]>([])
   const { region, reading, launches } = answer
   const { walksUrl } = dataset
-  const walkRowsPage =
-    !!walksUrl && !isWide(region) && drawsWalkRows(dataset.loci, region)
-  const panel = walkRowsPage ? undefined : reading?.panel
+  const panel = reading?.panel
   const located = formatRegion(region)
   const referenceLabel = dataset.reference.label
   const focusable = rowsFocusable(dataset)
   const focused = focus
     ? panel?.rows.find(r => r.haplotype === focus)
     : undefined
-  const focusedUrl =
-    focus && focused ? focusedLaunch(dataset, answer, focus) : undefined
-  const open = focusedUrl ?? launches[0]?.url
+  const open = launches[0]?.url
   // The window folded with the focused row lit, else the row a visit opens
   // on, so the page shows a graph before any click
   const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
   const lit = focused?.haplotype ? focused : opening
   const genes = graphGenes(answer)
-  const graphed: DrawingRequest | undefined =
-    walksUrl && walkRowsPage
-      ? { kind: 'walkRows', walksUrl, region, panel: WALK_ROWS_PANEL, genes }
-      : panel && lit?.haplotype && walksUrl && reading
-        ? {
-            kind: 'graph',
-            walksUrl,
-            region,
-            haplotype: lit.haplotype,
-            haplotypes: reading.matrixRows.order,
-            lit: litRows(panel, lit, focused !== undefined),
-            expand,
-            genes,
-          }
-        : undefined
+  const graphed: GraphRequest | undefined =
+    panel && lit?.haplotype && walksUrl && reading
+      ? {
+          walksUrl,
+          region,
+          haplotype: lit.haplotype,
+          haplotypes: reading.matrixRows.order,
+          lit: litRows(panel, lit, focused !== undefined),
+          expand,
+          genes,
+        }
+      : undefined
   const drawing = useGraphDrawing(graphed)
   return (
     <section className="ui-answer">
@@ -198,9 +183,8 @@ function Answer({
         alleles={answer.alleles}
         panel={panel}
         panelHaplotypes={reading?.matrixRows.order ?? []}
-        counted={!walkRowsPage}
       />
-      {walkRowsPage ? null : panel ? (
+      {panel ? (
         <PangenomeMap
           region={region}
           genes={graphGenes(answer)}
@@ -214,26 +198,13 @@ function Answer({
             (!drawing.failed &&
               row.members.some(h => drawing.data?.held.includes(h)))
           }
-          hint={
-            focusable
-              ? walksUrl
-                ? 'Click a row to pick its haplotype'
-                : 'Click a row to open its haplotype'
-              : undefined
-          }
+          hint={focusable ? 'Click a row to light it in the graph' : undefined}
           onFocus={focusable ? setFocus : undefined}
         />
       ) : (
         reading && (
           <p className="ui-hint">{readingSentence(reading, referenceLabel)}</p>
         )
-      )}
-      {walkRowsPage && (
-        <p className="ui-hint">
-          Each row is one haplotype's walk through the window, drawn at its own
-          length: {referenceLabel}'s, then those of {panelSamples}, the same
-          samples wherever a page draws walk rows.
-        </p>
       )}
       {isWide(region) && (
         <p className="ui-hint">
@@ -252,9 +223,9 @@ function Answer({
             target="_blank"
             rel="noreferrer"
           >
-            {focusedUrl ? `Open ${focus} in JBrowse ↗` : 'Open in JBrowse ↗'}
+            Open in JBrowse ↗
           </a>
-          {(focusedUrl ? launches : launches.slice(1)).map(l => (
+          {launches.slice(1).map(l => (
             <a
               key={l.kind}
               href={l.url}
@@ -273,8 +244,7 @@ function Answer({
         <PangenomeGraph
           region={region}
           drawing={drawing}
-          kind={graphed.kind}
-          asked={focused !== undefined || graphed.kind === 'walkRows'}
+          asked={focused !== undefined}
           onExpand={haplotype => {
             setExpand([...expand, haplotype])
           }}
@@ -454,14 +424,7 @@ export default function PangenomeRegionBox({
         aria-live="polite"
         style={SPOKEN_ONLY}
       >
-        {answer &&
-          spoken(
-            answer,
-            dataset.reference.label,
-            !!dataset.walksUrl &&
-              !isWide(answer.region) &&
-              drawsWalkRows(dataset.loci, answer.region),
-          )}
+        {answer && spoken(answer, dataset.reference.label)}
       </p>
 
       {answer && (

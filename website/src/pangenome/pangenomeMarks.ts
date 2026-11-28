@@ -16,6 +16,12 @@ import type { Mark } from '@gmod/gfa-tabix'
 export interface ChangeMark extends Omit<Mark, 'kind'> {
   kind: Mark['kind'] | 'net' | 'shift'
   shiftedBp?: number
+  // the least and most of each side over the haplotypes that carry it, where
+  // their own walks give them
+  spread?: {
+    refLength: readonly [number, number]
+    altLength: readonly [number, number]
+  }
   site: number
   start: number
   end: number

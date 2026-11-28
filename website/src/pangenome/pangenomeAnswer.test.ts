@@ -26,10 +26,11 @@ test('a featured gene typed by name opens its example', () => {
   const examples = pangenomeExamples(HPRC_DATASET)
   const label = (text: string) => exampleFor(examples, text)?.label
   assert.equal(label('GSTT1'), 'GSTT1')
-  assert.equal(label('lpa'), 'LPA')
+  assert.equal(label('pga'), 'PGA3/4/5')
   assert.equal(label('C4B'), 'C4A / C4B')
   assert.equal(label('CFHR'), 'CFH / CFHR')
-  assert.equal(label('HLA'), 'HLA / MHC')
+  // HLA is off the example list, so its name opens the gene lookup
+  assert.equal(label('HLA'), undefined)
   assert.equal(label('ERBB2'), undefined)
 })
 
