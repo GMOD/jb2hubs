@@ -65,35 +65,81 @@ export async function cutWalks(
 
 const haplotypeOf = (name: string) => panSNHaplotype(name) ?? name
 
-// The walk to light for each row of a folded graph whose haplotypes, every
-// one, take one thread that no other haplotype takes, so the lane lit for a
-// row is its haplotypes and its count is the row's. A row whose haplotypes
-// take several routes, or share theirs with others, is not lit.
-export function litThreads(
-  paths: readonly {
-    name: string
-    members?: readonly string[]
-    count?: number
-  }[],
-  rows: readonly { haplotype: string; members: readonly string[] }[],
+interface FoldedPath {
+  name: string
+  members?: string[]
+  count?: number
+}
+
+// Each thread of a folded graph split by the rows to light: a path per
+// thread and row whose haplotypes take it, holding that row's walks on it and
+// counting its haplotypes, and one for the rest of the thread. A row then
+// lights its own haplotypes on every route they take, each lane counting
+// those on it, and no others: HBA's deletion row of 30 lights a lane of 29
+// and one of 1. The links name the paths that take them.
+export function splitByRows<
+  P extends FoldedPath,
+  E extends { pathIds?: string[] },
+>(
+  paths: readonly P[],
+  edges: readonly E[],
+  rows: readonly { members: readonly string[] }[],
 ) {
-  const threads = paths
-    .filter(p => p.count !== undefined)
-    .map(p => {
-      const walks = p.members ?? [p.name]
-      return { walks, haplotypes: new Set(walks.map(haplotypeOf)) }
+  const rowOf = new Map(
+    rows.flatMap((row, i) => row.members.map(h => [h, i] as const)),
+  )
+  const parted = paths.map(path => {
+    const byRow = new Map<number, string[]>()
+    for (const walk of path.count === undefined
+      ? []
+      : (path.members ?? [path.name])) {
+      const row = rowOf.get(haplotypeOf(walk)) ?? -1
+      const held = byRow.get(row)
+      if (held) {
+        held.push(walk)
+      } else {
+        byRow.set(row, [walk])
+      }
+    }
+    const parts = [...byRow].map(([row, walks]) => {
+      const haplotypes = [...new Set(walks.map(haplotypeOf))]
+      return {
+        row,
+        haplotypes,
+        path: {
+          ...path,
+          name: row < 0 ? `${path.name} · other` : `${path.name} · ${row}`,
+          members: walks,
+          count: haplotypes.length,
+        },
+      }
     })
-  return rows.flatMap(({ haplotype, members }) => {
-    const on = threads.filter(t => t.haplotypes.has(haplotype))
-    const thread = on.length === 1 ? on[0] : undefined
-    const walk = thread?.walks.find(w => haplotypeOf(w) === haplotype)
-    return thread &&
-      walk &&
-      thread.haplotypes.size === new Set(members).size &&
-      members.every(m => thread.haplotypes.has(m))
-      ? [{ haplotype, walk }]
-      : []
+    return { path, parts: parts.some(p => p.row >= 0) ? parts : [] }
   })
+  const namesOf = new Map(
+    parted.map(({ path, parts }) => [
+      path.name,
+      parts.length > 0 ? parts.map(p => p.path.name) : [path.name],
+    ]),
+  )
+  return {
+    paths: parted.flatMap(({ path, parts }) =>
+      parts.length > 0 ? parts.map(p => p.path) : [path],
+    ),
+    edges: edges.map(edge =>
+      edge.pathIds
+        ? {
+            ...edge,
+            pathIds: edge.pathIds.flatMap(name => namesOf.get(name) ?? [name]),
+          }
+        : edge,
+    ),
+    lanes: parted.flatMap(({ parts }) =>
+      parts.flatMap(({ row, haplotypes, path }) =>
+        row >= 0 ? [{ row, name: path.name, haplotypes }] : [],
+      ),
+    ),
+  }
 }
 
 export interface AbridgedWalk {

@@ -184,7 +184,7 @@ function FormRow({
   panel: StructuralPanel
   carriers: ReadonlyMap<string, number>
   lit?: string
-  swatch?: string
+  swatch?: Drawn['lit'][number]
   focused: boolean
   onHover: (key?: string) => void
   onFocus?: () => void
@@ -209,7 +209,8 @@ function FormRow({
         {swatch && (
           <span
             className="ui-swatch"
-            style={{ background: swatch }}
+            style={{ background: swatch.swatch }}
+            data-haplotypes={swatch.haplotypes.join(' ')}
           />
         )}
         {label}
@@ -339,7 +340,7 @@ export default function PangenomeMap({
               panel={panel}
               carriers={carriers}
               lit={lit}
-              swatch={swatches.find(s => s.haplotype === haplotype)?.swatch}
+              swatch={swatches.find(s => s.haplotype === haplotype)}
               focused={haplotype !== undefined && focus === haplotype}
               onHover={setLit}
               onFocus={

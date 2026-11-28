@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
-import { abridgedWalks, cutWalks, litThreads } from './pangenomeWalkCut.ts'
+import { abridgedWalks, cutWalks, splitByRows } from './pangenomeWalkCut.ts'
 
 import type { GraphTables } from '@gmod/gfa-tabix'
 
@@ -85,27 +85,55 @@ test("a cut given haplotypes holds their walks and the reference's, and no other
 })
 
 // AMY1's "94.2 kb deletion" row, 52 haplotypes, lit a thread of 364, most of
-// whom carry their own copy past the skip; the repeated walk names lit one
-// thread twice, "HG00128#1, HG00128#1 among them"
-test('a row is lit only where one thread is its haplotypes and no others', () => {
-  const threads = [
-    { name: 'GRCh38#0#chr1', members: ['GRCh38#0#chr1'], count: 1 },
+// whom carry their own copy past the skip; HBA's deletion row of 30 takes two
+// routes, 29 on one and 1 on another
+test('a row lights its own haplotypes on each route they take, and no others', () => {
+  const paths = [
+    {
+      name: 'GRCh38#0#chr1',
+      nodeIds: ['1', '2'],
+      members: ['GRCh38#0#chr1'],
+      count: 1,
+    },
     {
       name: 'A#1#c1',
-      members: ['A#1#c1', 'B#1#c2', 'B#1#c2'],
-      count: 2,
+      nodeIds: ['1', '3'],
+      members: ['A#1#c1', 'B#1#c2', 'X#1#c9'],
+      count: 3,
     },
-    { name: 'C#1#c3', members: ['C#1#c3', 'D#2#c4'], count: 2 },
-    { name: 'E#1#c5 piece 1', members: ['E#1#c5'], count: 1 },
-    { name: 'E#1#c5 piece 2', members: ['E#1#c5', 'F#1#c6'], count: 2 },
+    { name: 'C#1#c3', nodeIds: ['1', '4'], members: ['C#1#c3'], count: 1 },
+    { name: 'Y#1#c8', nodeIds: ['1', '2'], members: ['Y#1#c8'], count: 1 },
   ]
+  const edges = [
+    { pathIds: ['GRCh38#0#chr1', 'Y#1#c8'] },
+    { pathIds: ['A#1#c1'] },
+    {},
+  ]
+  const {
+    paths: split,
+    edges: links,
+    lanes,
+  } = splitByRows(paths, edges, [
+    { members: ['A#1', 'B#1', 'C#1'] },
+    { members: ['Z#1'] },
+  ])
   assert.deepEqual(
-    litThreads(threads, [
-      { haplotype: 'A#1', members: ['A#1', 'B#1'] },
-      { haplotype: 'C#1', members: ['C#1', 'D#2', 'G#1'] },
-      { haplotype: 'E#1', members: ['E#1', 'F#1'] },
-    ]),
-    [{ haplotype: 'A#1', walk: 'A#1#c1' }],
+    split.map(p => [p.name, p.members, p.count, p.nodeIds.join()]),
+    [
+      ['GRCh38#0#chr1', ['GRCh38#0#chr1'], 1, '1,2'],
+      ['A#1#c1 · 0', ['A#1#c1', 'B#1#c2'], 2, '1,3'],
+      ['A#1#c1 · other', ['X#1#c9'], 1, '1,3'],
+      ['C#1#c3 · 0', ['C#1#c3'], 1, '1,4'],
+      ['Y#1#c8', ['Y#1#c8'], 1, '1,2'],
+    ],
+  )
+  assert.deepEqual(lanes, [
+    { row: 0, name: 'A#1#c1 · 0', haplotypes: ['A#1', 'B#1'] },
+    { row: 0, name: 'C#1#c3 · 0', haplotypes: ['C#1'] },
+  ])
+  assert.deepEqual(
+    links.map(e => e.pathIds),
+    [['GRCh38#0#chr1', 'Y#1#c8'], ['A#1#c1 · 0', 'A#1#c1 · other'], undefined],
   )
 })
 

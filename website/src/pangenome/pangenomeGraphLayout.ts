@@ -3,6 +3,7 @@
 
 import { workerClient } from './pangenomeWorkerClient.ts'
 
+import type { PangenomeLocus } from './pangenomeLoci.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 import type { AbridgedWalk } from './pangenomeWalkCut.ts'
 import type { PangenomeWorker } from './pangenomeWorkerClient.ts'
@@ -27,25 +28,37 @@ export interface GraphRequest {
 }
 
 // the graph's SVG, which of the regions it is of, the walks it draws
-// abridged, and the CSS colour each lit row's thread is drawn in
+// abridged, and each lit row by the haplotype that stands for it: the CSS
+// colour its lanes are drawn in and the haplotypes they hold
 export interface Drawn {
   image: string
   region: ParsedRegion
   abridged: AbridgedWalk[]
-  lit: { haplotype: string; swatch: string }[]
+  lit: { haplotype: string; swatch: string; haplotypes: string[] }[]
 }
 
-// The lit rows a drawn thread was lifted for, each in its thread's colour: a
-// thread several lit rows share is lifted once, in its first pick's colour, so
-// the later rows on it get none.
-export const litSwatches = (
-  threads: { picks: readonly string[]; swatch: string }[],
-  lit: string[],
+// The windows a row's graph may be drawn over, widest first: the whole
+// window, then the row's own change, or that change alone where the window
+// lies over a locus drawn per row
+export const graphRegions = (
+  loci: readonly Pick<
+    PangenomeLocus,
+    'chrom' | 'start' | 'end' | 'graphPerRow'
+  >[],
+  region: ParsedRegion,
+  change: ParsedRegion | undefined,
 ) =>
-  lit.flatMap(haplotype => {
-    const thread = threads.find(t => t.picks[0]?.startsWith(`${haplotype}#`))
-    return thread ? [{ haplotype, swatch: thread.swatch }] : []
-  })
+  loci.some(
+    l =>
+      l.graphPerRow &&
+      l.chrom === region.chrom &&
+      l.start < region.end &&
+      region.start < l.end,
+  )
+    ? change
+      ? [change]
+      : []
+    : [region, ...(change ? [change] : [])]
 
 export const windowKey = (
   walksUrl: string,

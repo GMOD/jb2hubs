@@ -42,9 +42,10 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 // The window as Bandage draws it once every difference under 1 kb is folded
 // into the reference: cut live from the graph's walks with every haplotype
 // the map places, the ones that take one route drawn as one thread as wide as
-// their count, a lit row's thread highlighted where that thread is the row's
-// haplotypes and no others. Where the whole window is too large or
-// too tangled, the lit row's own change and its flanks are drawn instead, and
+// their count, and each lit row's haplotypes highlighted in its colour on
+// every route they take, a lane as wide as those on it. Where the whole
+// window is too large, too tangled or over a locus drawn per row, the lit
+// row's own change and its flanks are drawn instead, and
 // the caption names it. A walk the file abridged draws a placeholder for each
 // of its runs off the reference: the lit haplotype's is read in full, and each
 // other's on a click. Until a row is clicked it says nothing while it loads or
@@ -84,7 +85,7 @@ export default function PangenomeGraph({
       ) : data ? (
         <img
           src={data.image}
-          alt={`Graph of ${narrowed ? `${what}, ` : ''}${loc}, differences under 1 kb left out: a lit thread is as wide as its share of the haplotypes; lit: ${data.lit.length > 0 ? data.lit.map(l => l.haplotype).join(', ') : 'none'}`}
+          alt={`Graph of ${narrowed ? `${what}, ` : ''}${loc}, differences under 1 kb left out${data.lit.length > 0 ? `; lit in the colours of their rows, each lane as wide as its share of the haplotypes: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}` : ''}`}
         />
       ) : (
         <p className="ui-hint">

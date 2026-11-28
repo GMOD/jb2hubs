@@ -16,6 +16,7 @@ import {
 } from './pangenomeAnswer.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
+import { graphRegions } from './pangenomeGraphLayout.ts'
 import { changeWindow, graphRow, nameChange } from './pangenomePanels.ts'
 import { carriersHere, readingSentence, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
@@ -149,18 +150,19 @@ function Answer({
   const open = focusedUrl ?? launches[0]?.url
   // The window's graph with the focused row lit, else the row a visit opens
   // on, so the page shows a graph before any click. Where the window cannot be
-  // drawn, the lit row's own change is, or the opening row's for a row with
-  // none, such as the reference's.
+  // drawn, or lies over a locus drawn per row, the lit row's own change is,
+  // or the opening row's for a row with none, such as the reference's.
   const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
   const lit = focused?.haplotype ? focused : opening
   const litChange =
     (lit && changeWindow(lit.marks, region.chrom)) ??
     (opening && changeWindow(opening.marks, region.chrom))
+  const regions = graphRegions(dataset.loci, region, litChange?.region)
   const graphed =
-    panel && lit?.haplotype && walksUrl
+    panel && lit?.haplotype && walksUrl && regions.length > 0
       ? {
           walksUrl,
-          regions: [region, ...(litChange ? [litChange.region] : [])],
+          regions,
           haplotype: lit.haplotype,
           haplotypes: reading.matrixRows.order,
           lit: litRows(panel, lit, focused !== undefined),

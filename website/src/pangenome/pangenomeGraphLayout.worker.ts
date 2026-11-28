@@ -12,23 +12,20 @@ import {
   forceLayout,
   loadGraph,
 } from '@jbrowse/bandage-core/pipeline'
-import { foldThreads, threadLayers } from '@jbrowse/bandage-core/threadFold'
+import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
-import { walkLift } from '@jbrowse/bandage-core/walkHighlight'
 
-import { litSwatches, windowKey } from './pangenomeGraphLayout.ts'
+import { windowKey } from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
   cutWalks,
-  litThreads,
+  splitByRows,
   walkFile,
 } from './pangenomeWalkCut.ts'
 import { serve } from './pangenomeWorkerClient.ts'
 
 import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
-import type { Graph } from '@jbrowse/bandage-core/types'
-import type { WalkLayer } from '@jbrowse/bandage-core/walkEncoding'
 
 const SPEC = {
   // Plain JS: the reference drawn straight, an allele as a lens and a deletion
@@ -56,9 +53,20 @@ const SPEC = {
 } as const
 
 // A lit row's colour, by its place: the reference's blue, the row a visit
-// opens on or a click picks orange, then the next two commonest. bandage-core
+// opens on or a click picks orange, then the next two commonest, each the
+// middle of a bandage-core family. Every lane of a row takes its row's colour
+// as a value, which a fifth lane lifted would otherwise shade; bandage-core
 // has four families, so a fifth row is seen by clicking it.
-const LIT_SCHEMES = ['blue', 'red', 'purple', 'green'] as const
+const LIT_COLOURS = (['blue', 'red', 'purple', 'green'] as const).map(
+  scheme => {
+    const css = encodingSwatchCss({ field: 'walk', scheme })
+    const hex = `#${(css.match(/\d+/g) ?? [])
+      .slice(0, 3)
+      .map(n => Number(n).toString(16).padStart(2, '0'))
+      .join('')}`
+    return { css, hex }
+  },
+)
 
 const figureRegion = ({ chrom, start, end }: ParsedRegion) => ({
   refName: chrom,
@@ -170,19 +178,6 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-const swatches = (
-  graph: Graph,
-  layers: WalkLayer[],
-  lit: GraphRequest['lit'],
-) =>
-  litSwatches(
-    (walkLift(graph, layers)?.walks ?? []).map(w => ({
-      picks: w.picked ?? [w.name],
-      swatch: encodingSwatchCss(w.encoding),
-    })),
-    lit.map(row => row.haplotype),
-  )
-
 async function drawRegion(
   { walksUrl, haplotype, haplotypes, lit, expand, genes }: GraphRequest,
   region: ParsedRegion,
@@ -195,26 +190,45 @@ async function drawRegion(
     cutKey(walksUrl, region, full, haplotypes),
     () => layOut(walksUrl, region, full, haplotypes),
   )
-  const focused = threadLayers(
-    graph,
-    lit.slice(0, LIT_SCHEMES.length).flatMap((row, i) =>
-      litThreads(graph.paths ?? [], [row]).map(({ walk }) => ({
-        walk,
-        color: { scheme: LIT_SCHEMES[i] },
-      })),
-    ),
+  const rows = lit.slice(0, LIT_COLOURS.length)
+  const { paths, edges, lanes } = splitByRows(
+    graph.paths ?? [],
+    graph.edges,
+    rows,
   )
-  const svg = figureSvg(graph, layout, {
+  const svg = figureSvg({ ...graph, paths, edges }, layout, {
     ...SPEC,
     region: figureRegion(region),
     genes: pinned(genes, graph.referencePath),
-    walks: walkLayers(focused.length > 0 ? focused : undefined),
+    walks: walkLayers(
+      lanes.length > 0
+        ? lanes.map(({ row, name }) => ({
+            walk: name,
+            color: { value: LIT_COLOURS[row]!.hex },
+          }))
+        : undefined,
+    ),
   })
   return {
     image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
     region,
     abridged,
-    lit: swatches(graph, focused, lit),
+    lit: rows.flatMap((row, i) => {
+      const held = [
+        ...new Set(
+          lanes.filter(lane => lane.row === i).flatMap(lane => lane.haplotypes),
+        ),
+      ]
+      return held.length > 0
+        ? [
+            {
+              haplotype: row.haplotype,
+              swatch: LIT_COLOURS[i]!.css,
+              haplotypes: held,
+            },
+          ]
+        : []
+    }),
   }
 }
 

@@ -31,6 +31,12 @@ export interface PangenomeLocus {
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
+  // The page's graph is of a row's own change and never the whole window. At
+  // HLA, KIR and LPA the whole window's cut is mostly placeholders for walks
+  // the file abridged (HLA's 90 kb, 97% of 1,222,487 nodes) and folds to a
+  // tangle no lane reads in, LPA's to 50 nodes and 85 links; graph-walks'
+  // runs reader is to draw them whole (gfa-to-tabix todo/fold-from-runs.md).
+  graphPerRow?: true
 }
 
 export const PANGENOME_LOCI: PangenomeLocus[] = [
@@ -56,6 +62,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 32_510_000,
     end: 32_600_000,
+    graphPerRow: true,
   },
   {
     id: 'amy1',
@@ -88,6 +95,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 160_525_000,
     end: 160_655_000,
+    graphPerRow: true,
   },
   {
     id: 'rhd',
@@ -120,6 +128,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr19',
     start: 54_750_000,
     end: 54_840_000,
+    graphPerRow: true,
   },
   {
     id: 'fcgr',
