@@ -500,7 +500,7 @@ test('every rGFA track a launch opens names a display its track has', () => {
         }
         const track = byId.get(trackId)
         assert.ok(track, `${trackId} is in ${base}.json`)
-        if (track.adapter.type === 'RgfaTabixAdapter') {
+        if (track.adapter.type === 'GfaTabixAdapter') {
           assert.ok(type, `${base}: ${trackId} opens without naming a display`)
           const displays =
             track.type === 'GraphTrack'

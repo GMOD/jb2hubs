@@ -1094,7 +1094,7 @@ None of these is worth rebuilding as it was:
 ### A locus's haplotypes are lanes, and the callset picks which
 
 The Haplotypes launch (`haplotypeLanesForRegion`) opens the
-`hprc_v2_1_walk_lanes` track (`WalkTabixSyntenyAdapter` over the walk files at
+`hprc_v2_1_walk_lanes` track (`GfaWalksSyntenyAdapter` over the walk files at
 `walksUri`), one lane per haplotype walk, narrowed to the window's panel. The
 panel is one haplotype per structural **form** in the window, commonest first:
 every form where there are at most 10, and the commonest 8 otherwise. The spec

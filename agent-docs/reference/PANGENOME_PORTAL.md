@@ -28,12 +28,12 @@ show:
 
 rGFA and a P/W-line GFA differ only in how they encode coordinates: rGFA states
 `SN`/`SO`/`SR` per segment, and a path GFA states the same thing in path order.
-One normalized BED pair therefore serves both, and `RgfaTabixAdapter`
+One normalized BED pair therefore serves both, and `GfaTabixAdapter`
 reconstructs a synthetic rGFA from it. jbrowse-components'
 `agent-docs/reference/PANGENOME_GRAPHS.md` is the authority for the graph half.
 
 **Every adapter in this stack is defined in the graphgenomeviewer plugin**:
-`RgfaTabixAdapter`, `MinigraphBubbleAdapter` and `WalkTabixSyntenyAdapter`, none
+`GfaTabixAdapter`, `MinigraphBubbleAdapter` and `GfaWalksSyntenyAdapter`, none
 in core. The plugin boots only on jbrowse-web `main`, so every launch targets
 `JBROWSE_BASE` (`main`), and pointing that at a release turns every graph launch
 into an error page. Run `pnpm check-pangenome-launches --host latest` before
@@ -215,7 +215,7 @@ callset comes from mapping each assembly back onto the graph with
 
 ## The walk route
 
-The Haplotypes launch (`hprc_v2_1_walk_lanes`, `WalkTabixSyntenyAdapter`) has
+The Haplotypes launch (`hprc_v2_1_walk_lanes`, `GfaWalksSyntenyAdapter`) has
 read the walk file since 9b7c06e, at 5 requests a window where a gbz-base track
 took 23 to 57, and the focused row's graph has cut it since 2026-10-19. The
 config's gbz-base track went the same day. gfa-to-tabix's
