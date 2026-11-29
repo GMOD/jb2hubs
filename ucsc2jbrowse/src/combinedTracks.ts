@@ -28,6 +28,7 @@ import {
 import type { TrackDbEntry, UcscTrack } from './types.ts'
 import type { FinalizeStep } from './utils/finalizeStep.ts'
 import type { Guard } from 'hubtools'
+import type { Writable } from 'node:stream'
 
 /**
  * A UCSC composite (or supertrack) whose bigBed descendants of one type become
@@ -815,7 +816,7 @@ export function combinedLine(
 async function writeCombinedBed(
   sources: CombinedSource[],
   gbdbDir: string,
-  out: NodeJS.WritableStream,
+  out: Writable,
 ) {
   const write = async (text: string) => {
     if (!out.write(text)) {
