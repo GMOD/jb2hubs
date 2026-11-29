@@ -53,32 +53,32 @@ The gene half aims at annotation a person can review, not only lanes of genes.
 
 - **Curating gene by gene doesn't scale.** Pipelines now annotate a genome
   without a curator, and genomes come in sets of 30 to 400. What still needs a
-  person is each call across haplotypes: lost or a failed projection,
-  transposon or real gene, duplication or assembly artifact.
-- **The status table is the review surface.** Every reference gene gets a
-  status per haplotype, with the graph beside it showing why. The pipeline
-  produces this anyway. A reviewer accepts or overrides the uncertain calls,
-  starting with the known-allele loci.
-- **No editing application before the data.** Build the data and the view
-  first, then watch what a review needs. That is probably a status override
-  and a note per gene per haplotype, far less than a full annotation editor.
-  Colin's view (2026-11-22) is that the Apollo project is stuck on software
-  engineering; this direction aims to avoid that.
+  person is each call across haplotypes: lost or a failed projection, transposon
+  or real gene, duplication or assembly artifact.
+- **The status table is the review surface.** Every reference gene gets a status
+  per haplotype, with the graph beside it showing why. The pipeline produces
+  this anyway. A reviewer accepts or overrides the uncertain calls, starting
+  with the known-allele loci.
+- **No editing application before the data.** Build the data and the view first,
+  then watch what a review needs. That is probably a status override and a note
+  per gene per haplotype, far less than a full annotation editor. Colin's view
+  (2026-11-22) is that the Apollo project is stuck on software engineering; this
+  direction aims to avoid that.
 
 ## Open: where this lives
 
 The product is data and a method:
 
-- uniform Minigraph-Cactus graphs, walk files, and per-haplotype gene calls
-  with statuses for eight species
+- uniform Minigraph-Cactus graphs, walk files, and per-haplotype gene calls with
+  statuses for eight species
 - the checks that show they are right
 
 That data is citable as a data paper or preprint, whatever pages display it.
 genomes.jbrowse.org's job is every assembly one click away. A pangenome
-annotation effort may need its own home and release pace. None of the
-builds depend on the answer: the files sit under `jbrowse.org/demos/` and any
-page can read them. Hold new /pangenomes page work, beyond what is needed to
-look at results, until the deliverable and its audience are decided.
+annotation effort may need its own home and release pace. None of the builds
+depend on the answer: the files sit under `jbrowse.org/demos/` and any page can
+read them. Hold new /pangenomes page work, beyond what is needed to look at
+results, until the deliverable and its audience are decided.
 
 ## Why rebuild every graph
 
@@ -149,13 +149,13 @@ answers at Mx1, Nnt, RPP5 and the fly TE alleles. The method below is the
 reviewed one.
 
 - **One projection for every panel:** LiftOn 1.0.14 from the reference
-  annotation onto every member, mouse and Arabidopsis included, run on the
-  same `.pansn.fa` files as the graph. Flags: `-copies -sc 0.95 -polish
-  --no-adaptive-rescue-floor --no-rescue-second-locus`, so thresholds are the
-  same for every haplotype. Cache `liftoff.gff3` and `miniprot.gff3` for
-  reruns.
-- **Status comes from LiftOn plus the walks**, since LiftOn alone doesn't
-  give a reason for an unmapped gene:
+  annotation onto every member, mouse and Arabidopsis included, run on the same
+  `.pansn.fa` files as the graph. Flags:
+  `-copies -sc 0.95 -polish --no-adaptive-rescue-floor --no-rescue-second-locus`,
+  so thresholds are the same for every haplotype. Cache `liftoff.gff3` and
+  `miniprot.gff3` for reruns.
+- **Status comes from LiftOn plus the walks**, since LiftOn alone doesn't give a
+  reason for an unmapped gene:
   - **intact**
   - **altered:** LiftOn's `mutation` field
   - **deleted:** the walk crosses both flanks and skips the CDS
@@ -166,30 +166,30 @@ reviewed one.
 
 - **Genes the reference lacks:**
   - Take them from published sets first: 1001G+ pan-genes, PanOryza's
-    non-reference pan-genes for rice, and the RefSeq genes of the annotated
-    dogs and cattle.
+    non-reference pan-genes for rice, and the RefSeq genes of the annotated dogs
+    and cattle.
   - Add Tiberius 2.0.9, with unmasked models (`insecta`, `angiosperms`,
     `mammalia_nosofttmasking_v2`), labelled as predicted.
   - Filter at gene level: drop models overlapping a lifted CDS and drop TE
-    protein hits; a match to a reference protein counts as an extra copy of
-    that gene; require non-TE homology.
-  - Cluster the union once, then align it to every haplotype with miniprot,
-    as pangene does, so presence comes from alignment.
+    protein hits; a match to a reference protein counts as an extra copy of that
+    gene; require non-TE homology.
+  - Cluster the union once, then align it to every haplotype with miniprot, as
+    pangene does, so presence comes from alignment.
 - **A reference with the derived allele** (C57BL/6J's Nnt, mouse Mx1, CHKov1)
-  needs its own rule, written and tested before the run. Projection alone
-  shows these genes the wrong way round.
-- **Stable IDs:** the reference gene ID for projected genes, position rank
-  for copies, and a committed registry of representative proteins for novel
-  genes, so IDs survive a graph rebuild.
+  needs its own rule, written and tested before the run. Projection alone shows
+  these genes the wrong way round.
+- **Stable IDs:** the reference gene ID for projected genes, position rank for
+  copies, and a committed registry of representative proteins for novel genes,
+  so IDs survive a graph rebuild.
 - **Ensembl, 1001G+ and the partial RefSeq sets are truth sets, not lanes.**
   Mixing pipelines in one panel turns pipeline differences into false losses:
   2,497 AGI-named genes have no 1001G+ model even in Col-0.
 - **Validation:**
-  - before any run, the per-locus pass/fail table for the featured known
-    alleles (in the review's report)
+  - before any run, the per-locus pass/fail table for the featured known alleles
+    (in the review's report)
   - null lifts: GRCm39 onto the B6J T2T assembly, TAIR10 onto Col-0 6909
-  - every "deleted" call matched to a graph deletion, and every frameshift
-    to a VCF indel
+  - every "deleted" call matched to a graph deletion, and every frameshift to a
+    VCF indel
   - a ceiling on the TE share of the novel set
   - OMArk per proteome
 
@@ -200,12 +200,12 @@ reviewed one.
   are ONT-only, so "altered" needs that context before anyone reads it as
   biology.
 - **Cost and order:**
-  - LiftOn about 6 days at 24 threads; Tiberius about 180 GPU-hours, roughly
-    3 days on the two A6000s for the mammals
-  - first, a Tiberius container test (`--nv` under ada's apptainer is
-    untested) and one LiftOn run on a fly member
-  - then fly as the full pilot, gated on its rows of the table; then
-    Arabidopsis and mouse, then the rest
+  - LiftOn about 6 days at 24 threads; Tiberius about 180 GPU-hours, roughly 3
+    days on the two A6000s for the mammals
+  - first, a Tiberius container test (`--nv` under ada's apptainer is untested)
+    and one LiftOn run on a fly member
+  - then fly as the full pilot, gated on its rows of the table; then Arabidopsis
+    and mouse, then the rest
   - status waits for each panel's graph; LiftOn and Tiberius don't
 - **Not CAT:** its de novo genes are unnamed, its other modes need RNA-seq or
   IsoSeq, and its last release was 2020.
@@ -213,8 +213,8 @@ reviewed one.
 ## The known-allele gate
 
 Each featured locus's expected gene lane, from the review. A panel's genes ship
-only when its rows pass. The last column is what the survey's first method
-would have shown.
+only when its rows pass. The last column is what the survey's first method would
+have shown.
 
 | page        | locus                            | expected in a gene lane                    | first method would show                                                                 |
 | ----------- | -------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- |

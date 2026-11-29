@@ -68,17 +68,17 @@ and the map on graph-walks 9.2. The reasons are in
   - The colour square on each lit row and GSTT1's window
     (chr22:23,900,001-24,050,000, the widest the page maps that holds the whole
     37.2 kb deletion) landed as `af9919490251`. A square takes the colour the
-    worker reports it lit, since a thread two picked rows share is lit once.
-    Its map gains a 2.79 kb deletion row, and GRCh38's structure falls from 22%
-    to 10%.
-  - The two-line legend (bandage-core `compactKey`, core main `dafea72`) and
-    the share on a deletion's arc (`db2b38f`): yes, both in bandage-core
-    14.9.0 (on npm 2026-11-26). Bump, re-sweep the 18 examples and show Colin.
-  - Keep HLA, KIR and LPA per row when graph-walks' runs reader first ships:
-    the whole-window HLA fold says "walk starts inside the window" for 388 of
-    464 haplotypes, and only HG01109 and HG02055 are VCF-confirmed departures
-    from outside it. The gfa-to-tabix session says when the release with
-    "open ends" lets them draw whole (its `agent-docs/todo/fold-from-runs.md`).
+    worker reports it lit, since a thread two picked rows share is lit once. Its
+    map gains a 2.79 kb deletion row, and GRCh38's structure falls from 22% to
+    10%.
+  - The two-line legend (bandage-core `compactKey`, core main `dafea72`) and the
+    share on a deletion's arc (`db2b38f`): yes, both in bandage-core 14.9.0 (on
+    npm 2026-11-26). Bump, re-sweep the 18 examples and show Colin.
+  - Keep HLA, KIR and LPA per row when graph-walks' runs reader first ships: the
+    whole-window HLA fold says "walk starts inside the window" for 388 of 464
+    haplotypes, and only HG01109 and HG02055 are VCF-confirmed departures from
+    outside it. The gfa-to-tabix session says when the release with "open ends"
+    lets them draw whole (its `agent-docs/todo/fold-from-runs.md`).
   - `pnpm check-pangenome-graphs`: landed. Run it after any bandage-core or
     graph-walks bump.
   - CFH's 70% and 68%: left as they are.
