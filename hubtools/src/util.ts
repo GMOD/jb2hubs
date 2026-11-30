@@ -46,6 +46,15 @@ function isDefinitive(error: unknown) {
   return error instanceof HttpError && isDefinitiveStatus(error.status)
 }
 
+// Nobody answered: the connection was refused, reset or stalled past its
+// deadline, or the status means ask again. It says nothing about the file.
+export function isUnanswered(error: unknown) {
+  return error instanceof HttpError
+    ? !isDefinitiveStatus(error.status)
+    : (error instanceof TypeError && error.message === 'fetch failed') ||
+        (error instanceof DOMException && error.name === 'TimeoutError')
+}
+
 export async function myfetch(url: string, timeoutMs = FETCH_TIMEOUT_MS) {
   await waitForHgdownloadSlot(url)
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })

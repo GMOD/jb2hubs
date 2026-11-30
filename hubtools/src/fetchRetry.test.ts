@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 
-import { HttpError, myfetch, myfetchtextWithRetry } from './util.ts'
+import {
+  HttpError,
+  isUnanswered,
+  myfetch,
+  myfetchtextWithRetry,
+} from './util.ts'
 
 const realFetch = globalThis.fetch
 
@@ -140,5 +145,31 @@ describe('myfetchtextWithRetry', () => {
     stubFetch(asked, () => 'list')
     await myfetchtextWithRetry('https://api.genome.ucsc.edu/list/ucscGenomes')
     assert.deepEqual(asked, ['https://api.genome.ucsc.edu/list/ucscGenomes'])
+  })
+})
+
+// A refused connection is what UCSC answers a client it is throttling.
+describe('isUnanswered', () => {
+  it('is a refusal, a stall or a status that means ask again', () => {
+    const refused = new TypeError('fetch failed', {
+      cause: Object.assign(new Error('connect ECONNREFUSED'), {
+        code: 'ECONNREFUSED',
+      }),
+    })
+    assert.ok(isUnanswered(refused))
+    assert.ok(
+      isUnanswered(new DOMException('The operation timed out', 'TimeoutError')),
+    )
+    assert.ok(isUnanswered(new HttpError(503, 'https://example.org/a')))
+    assert.ok(isUnanswered(new HttpError(429, 'https://example.org/a')))
+  })
+
+  it('is not an answer, or an error of our own', () => {
+    assert.ok(!isUnanswered(new HttpError(404, 'https://example.org/a')))
+    assert.ok(!isUnanswered(new HttpError(403, 'https://example.org/a')))
+    assert.ok(!isUnanswered(new Error('hub.txt includes x, which 404s')))
+    assert.ok(
+      !isUnanswered(new TypeError('Cannot read properties of undefined')),
+    )
   })
 })

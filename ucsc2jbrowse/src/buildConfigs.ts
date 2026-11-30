@@ -41,6 +41,7 @@ import {
   generateJBrowseConfigForAssemblyHub,
   groupRanker,
   includeNames,
+  isUnanswered,
   mapWithConcurrency,
   multiwayStarTrack,
   myfetchtextWithRetry,
@@ -265,6 +266,9 @@ async function baseConfig(
 
 const totals = new Map<string, Map<string, number>>()
 const failures: string[] = []
+// UCSC throttles bursts by refusing connections for a while. An assembly it
+// would not serve keeps the config the last run built and published.
+const kept: string[] = []
 let written = 0
 const needsIndex: string[] = []
 
@@ -338,8 +342,15 @@ await mapWithConcurrency(names, 4, async assemblyName => {
       )
     }
   } catch (e) {
-    failures.push(assemblyName)
-    console.error(`Error building ${assemblyName}:`, e)
+    if (isUnanswered(e) && fs.existsSync(path.join(dir, 'config.json'))) {
+      kept.push(assemblyName)
+      console.error(
+        `Kept ${assemblyName}'s last config, upstream did not answer: ${String(e)}`,
+      )
+    } else {
+      failures.push(assemblyName)
+      console.error(`Error building ${assemblyName}:`, e)
+    }
   }
 })
 
@@ -348,7 +359,7 @@ for (const line of needsIndex) {
 }
 
 console.warn(
-  `\nBuilt ${names.length - failures.length} of ${names.length} configs, ${written} file(s) written, ${needsIndex.length} to text-index`,
+  `\nBuilt ${names.length - failures.length - kept.length} of ${names.length} configs, ${kept.length} kept from the last run, ${written} file(s) written, ${needsIndex.length} to text-index`,
 )
 for (const s of [...GOLDEN_PATH_STEPS, ...STEPS]) {
   const perStep = [...(totals.get(s.name) ?? new Map<string, number>())]
@@ -361,5 +372,9 @@ for (const s of [...GOLDEN_PATH_STEPS, ...STEPS]) {
 
 if (failures.length > 0) {
   console.error(`\nFailed to build: ${failures.join(', ')}`)
+  process.exit(1)
+}
+if (kept.length === names.length) {
+  console.error('\nUpstream answered for no assembly, so no config was built')
   process.exit(1)
 }
