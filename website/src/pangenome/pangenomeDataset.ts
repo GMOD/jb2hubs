@@ -140,6 +140,9 @@ export interface PangenomeDataset {
   // graph that records no haplotype paths (`minigraph -cxggs`), so it cannot
   // say which strain carries an allele.
   graphVcf?: PangenomeGraphVcf
+  // Other callsets' structural variants in `graphBrowser.configUrl`, opened
+  // under the matrix as a cross-check by another method or on other genomes.
+  svTrackIds?: string[]
   graphBrowser: PangenomeGraphBrowser
   // The graph's haplotype walks on the reference (`gfa-to-tabix --walks`, its
   // `.idx` directory beside it), which the page's graph cuts from. Only a
@@ -244,6 +247,15 @@ export const HPRC_DATASET: PangenomeDataset = {
     phased: true,
     fetchSizeLimit: 20_000_000,
   },
+  // Short reads on the 1000 Genomes samples, then 65 other people's
+  // assemblies: both call RHD's and UGT2B17's deletions, which the callset
+  // dropped (`agent-docs/reference/PANGENOME_PAGES.md`).
+  svTrackIds: [
+    'hg38-1KGP_3202.Illumina_ensemble_callset.freeze_V1',
+    'hg38-HGSVC3-sv-insdel',
+    'hg38-hprcArrInvBedV1',
+    'hg38-hprcArrDupBedV1',
+  ],
   graphBrowser: HPRC_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz',

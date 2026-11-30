@@ -1060,6 +1060,39 @@ Screenshotting launches in parallel needs one browser per worker, since a
 background tab does not paint. A display's `isLoading` shows whether a track is
 still fetching.
 
+### Other callsets under the HPRC matrix
+
+The HPRC graph launch opens four tracks under the matrix in a window up to 150
+kb (`svTrackIds`): 1000 Genomes' Illumina SV callset (3,202 samples), HGSVC3's
+insertions and deletions (65 phased assemblies, PAV), and UCSC's HPRC inversion
+and duplication BEDs. They open with `genotypes.show` off, one band of records
+each: 3,202 genotype rows in a track's height read as a stripe. The graph config
+carries them under the hg38 config's trackIds and adapters, which
+`pangenomeLinks.test.ts` holds equal; HGSVC3's two VCFs are ours, in
+`ucsc2jbrowse/ucscExtensions/hg38.json`.
+
+Measured 2026-11-30 over the known alleles' windows (size in bp, allele
+frequency):
+
+| Allele      | HPRC callset  | 1000 Genomes Illumina | HGSVC3        | 1000 Genomes ONT |
+| ----------- | ------------- | --------------------- | ------------- | ---------------- |
+| CFHR3–CFHR1 | 84,684 · 0.30 | 91,000 · 0.27         | 84,683 · 0.31 | none             |
+| RHD         | none          | 70,082 · 0.18         | 70,323 · 0.21 | none             |
+| GSTM1       | 18,445 · 0.84 | 16,665 · 0.42         | 18,445 · 0.59 | 13,627           |
+| UGT2B17     | none          | 117,298 · 0.46        | 95,573 · 0.34 | none             |
+| HBA α-3.7   | 3,804 · 0.065 | 3,813 · 0.005         | 3,804 · 0.14  | none             |
+
+UGT2B17's deletion is over the 100 kb vcfbub drops
+(`agent-docs/ideas/ready/host-the-vcf-parents-vcfbub-dropped.md`); RHD's 70 kb
+deletion has no callset record either, and the graph holds both as skipped
+paths. Short reads undercount inside segmental duplications (HBA, GSTM1). HGSVC3
+shares 4 of its 65 samples with HPRC release 2. The 1KG ONT callset
+(`1KG_ONT_VIENNA` v1.1, 1,019 samples) is not offered: it called none of the
+large alleles, its sites were genotyped on a graph seeded from HPRC release 1,
+and its track opens with a warning icon. HGSVC3's inversion VCF is in the hg38
+config only: the HPRC inversion BED covers the same events and it was empty in
+four of five example windows.
+
 ### Removed from the pangenome pages
 
 The page was 15,286 px rendered, and ~10,000 px of that was a static 232-row

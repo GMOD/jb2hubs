@@ -59,7 +59,8 @@ const HPRC_VCF = HPRC_DATASET.graphVcf!
 
 test('the graph launch carries the callset as a session track', () => {
   const { spec } = parseLaunch(matrixUrl(HPRC_DATASET, locus))
-  assert.ok(spec.views[0]!.tracks.includes(HPRC_VCF.trackId))
+  const { tracks } = spec.views[0]!
+  assert.ok(Array.isArray(tracks) && tracks.includes(HPRC_VCF.trackId))
 
   // The graph VCF isn't in the hosted config, so it must ride along as a session
   // track pointing at the real data URL.
@@ -366,11 +367,53 @@ test('a locus opens as one linear view with the graph over its lanes', () => {
     GWAS_ROW,
     graphTrackOverMatrix,
     HPRC_VCF.trackId,
+    ...HPRC_DATASET.svTrackIds!,
   ])
   assert.deepEqual(
     spec.sessionTracks?.map(t => t.trackId),
     [GWAS_ROW.trackId, HPRC_VCF.trackId],
   )
+})
+
+// The hg38 config publishes the same tracks, from the UCSC trackDb or our
+// extension, so a reader finds one definition of each.
+test('the other callsets are in the graph config as hg38 serves them', () => {
+  const tracksOf = (url: URL) =>
+    (
+      JSON.parse(readFileSync(url, 'utf8')) as {
+        tracks: { trackId: string; adapter: unknown }[]
+      }
+    ).tracks
+  const graphTracks = tracksOf(
+    new URL('../../pangenome-config/hprc-grch38.json', import.meta.url),
+  )
+  const hg38Tracks = [
+    ...tracksOf(
+      new URL(
+        '../../../ucsc2jbrowse/ucscExtensions/hg38.json',
+        import.meta.url,
+      ),
+    ),
+    ...tracksOf(
+      new URL('../../../ucsc2jbrowse/configs/hg38.json', import.meta.url),
+    ),
+  ]
+  for (const id of HPRC_DATASET.svTrackIds!) {
+    const graph = graphTracks.find(t => t.trackId === id)
+    const hg38 = hg38Tracks.find(t => t.trackId === id)
+    assert.ok(graph && hg38, `${id} is in both configs`)
+    assert.deepEqual(graph.adapter, hg38.adapter, id)
+  }
+})
+
+test('a wide window opens no other callsets', () => {
+  const { spec } = parseLaunch(
+    graphRegionUrl(HPRC_DATASET, { chrom: 'chr6', start: 0, end: 1_000_000 }),
+  )
+  const tracks = JSON.stringify(spec.views[0]!.tracks)
+  for (const id of HPRC_DATASET.svTrackIds!) {
+    assert.ok(!tracks.includes(id), id)
+  }
 })
 
 test('the graph carries no matrix where the callset cannot draw', () => {

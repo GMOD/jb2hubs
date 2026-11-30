@@ -70,15 +70,22 @@ const { annotatedHaplotypes } =
 // The haplotypes the working-tree config gives gene models. Against the served
 // config (no --local) a lane in this set that draws bare is a config that has
 // not been published yet, which is worth failing on.
-const annotated = annotatedHaplotypes(
-  JSON.parse(
-    fs.readFileSync(
-      new URL('../website/pangenome-config/hprc-grch38.json', import.meta.url),
-      'utf8',
-    ),
+const hprcConfig = JSON.parse(
+  fs.readFileSync(
+    new URL('../website/pangenome-config/hprc-grch38.json', import.meta.url),
+    'utf8',
   ),
+)
+const annotated = annotatedHaplotypes(
+  hprcConfig,
   HPRC_GRAPH_BROWSER.haplotypeLanesTrackId,
 )
+
+// The other callsets under the matrix, as the display their track type opens.
+const displayOf = trackId =>
+  hprcConfig.tracks.find(t => t.trackId === trackId)?.type === 'VariantTrack'
+    ? 'LinearVariantDisplay'
+    : 'LinearBasicDisplay'
 
 const retarget = url =>
   url.replace(/\/code\/jb2\/[^/]+/, `/code/jb2/${values.host}`)
@@ -126,13 +133,20 @@ for (const dataset of datasets) {
             },
           ],
         })
-      } else if (kind === 'graph') {
+      } else {
         // The graph picks its tier by zoom, and only a curated window is known
         // to sit under every graph's handover.
         launches.push({
           name,
           url: retarget(url),
-          expectDisplays: [graphDisplay, ...matrix],
+          expectDisplays: [
+            graphDisplay,
+            ...matrix,
+            ...(wide ? [] : (dataset.svTrackIds ?? [])).map(trackId => ({
+              trackId,
+              type: displayOf(trackId),
+            })),
+          ],
           expectTier: wide || dataset !== HPRC_DATASET ? 'any' : 'fine',
         })
       }

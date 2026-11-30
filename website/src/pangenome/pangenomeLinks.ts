@@ -248,6 +248,7 @@ export function graphRegionUrl(
             height: vcfTrack ? GRAPH_OVER_MATRIX_HEIGHT_PX : GRAPH_HEIGHT_PX,
           },
           ...(vcfTrack ? [vcfTrack.trackId] : detail),
+          ...(isWide(region) ? [] : (dataset.svTrackIds ?? [])),
           ...rearrangements,
         ],
       },

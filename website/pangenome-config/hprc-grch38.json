@@ -12233,6 +12233,82 @@
       ]
     },
     {
+      "type": "VariantTrack",
+      "trackId": "hg38-1KGP_3202.Illumina_ensemble_callset.freeze_V1",
+      "name": "1000 Genomes SVs, Illumina high coverage (3,202 samples)",
+      "assemblyNames": ["hg38"],
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20210124.SV_Illumina_Integration/1KGP_3202.Illumina_ensemble_callset.freeze_V1.vcf.gz"
+      },
+      "displays": [
+        {
+          "type": "LinearVariantDisplay",
+          "displayId": "hg38-1KGP_3202.Illumina_ensemble_callset.freeze_V1-LinearVariantDisplay",
+          "genotypes": { "show": false }
+        }
+      ]
+    },
+    {
+      "type": "VariantTrack",
+      "trackId": "hg38-HGSVC3-sv-insdel",
+      "name": "HGSVC3 SVs, 65 phased assemblies",
+      "assemblyNames": ["hg38"],
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/HGSVC3/release/Variant_Calls/1.0/GRCh38/variants_GRCh38_sv_insdel_sym_HGSVC2024v1.0.vcf.gz"
+      },
+      "displays": [
+        {
+          "type": "LinearVariantDisplay",
+          "displayId": "hg38-HGSVC3-sv-insdel-LinearVariantDisplay",
+          "genotypes": { "show": false }
+        }
+      ]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg38-hprcArrInvBedV1",
+      "name": "HPRC inversions (UCSC)",
+      "assemblyNames": ["hg38"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/hprcArrV1/hprcArrInvV1.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hg38-hprcArrInvBedV1-LinearBasicDisplay",
+          "labels": { "name": "jexl:get(feature,'label')" },
+          "tooltip": "jexl:get(feature,'_mouseover')"
+        }
+      ],
+      "displayDefaults": {
+        "encoding": { "color": { "scale": { "type": "identity" } } }
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg38-hprcArrDupBedV1",
+      "name": "HPRC duplications (UCSC)",
+      "assemblyNames": ["hg38"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/hprcArrV1/hprcArrDupV1.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hg38-hprcArrDupBedV1-LinearBasicDisplay",
+          "labels": { "name": "jexl:get(feature,'label')" },
+          "tooltip": "jexl:`# genomes in HPRC with duplication: ${get(feature,'label')}`"
+        }
+      ],
+      "displayDefaults": {
+        "encoding": { "color": { "scale": { "type": "identity" } } }
+      }
+    },
+    {
       "type": "GraphTrack",
       "trackId": "hprc_v2_1_walk_lanes",
       "name": "HPRC release 2 haplotypes vs GRCh38, read from the haplotype walk files",
