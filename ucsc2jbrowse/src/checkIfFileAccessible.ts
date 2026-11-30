@@ -158,7 +158,8 @@ async function probe(key: string, retryDelayMs: number): Promise<ProbeResult> {
 
 // HEADs a url and remembers the answer for 90 to 135 days, so a file upstream
 // does not publish becomes a dropped track rather than a 404. Only a 404 or 410
-// counts as blocked; anything else keeps the track and caches nothing.
+// counts as blocked; anything else caches nothing and keeps the last answer, so a
+// file known gone stays dropped while upstream throttles us.
 export async function checkIfFileAccessible({
   url,
   assembly,
@@ -201,14 +202,15 @@ export async function checkIfFileAccessible({
         return false
       } else {
         console.error(
-          `Inconclusive (${response.status}), keeping the track and not caching: ${url}`,
+          `Inconclusive (${response.status}), keeping the last answer and not caching: ${url}`,
         )
       }
     } else {
       console.error(
-        `Could not reach upstream in ${PROBE_ATTEMPTS} attempts, keeping the track and not caching: ${url} (${String(result.unreachable)})`,
+        `Could not reach upstream in ${PROBE_ATTEMPTS} attempts, keeping the last answer and not caching: ${url} (${String(result.unreachable)})`,
       )
     }
+    return !cachedEntry?.blocked
   }
   return true
 }

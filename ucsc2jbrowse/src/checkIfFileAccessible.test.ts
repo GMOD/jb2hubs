@@ -239,6 +239,24 @@ describe('checkIfFileAccessible', () => {
       assert.equal(calls.length, 1)
     })
 
+    it('keeps an expired gone entry gone while upstream does not answer', async () => {
+      seed({ [url]: Date.now() - 136 * DAY }, true)
+      stubFetch(throws('connect ETIMEDOUT'))
+      assert.equal(
+        await checkIfFileAccessible({ url, assembly, retryDelayMs: 0 }),
+        false,
+      )
+    })
+
+    it('keeps an expired gone entry gone on a 5xx', async () => {
+      seed({ [url]: Date.now() - 136 * DAY }, true)
+      stubFetch(responds(503))
+      assert.equal(
+        await checkIfFileAccessible({ url, assembly, retryDelayMs: 0 }),
+        false,
+      )
+    })
+
     it('spreads expiry across 90 to 135 days by url', async () => {
       const urls = Array.from(
         { length: 200 },
