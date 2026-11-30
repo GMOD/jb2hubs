@@ -10120,6 +10120,38 @@
     },
     {
       "type": "VariantTrack",
+      "trackId": "hg38-HGSVC3-sv-insdel",
+      "name": "HGSVC3 SVs - insertions and deletions, 65 phased assemblies",
+      "assemblyNames": ["hg38"],
+      "category": ["Variation and Repeats", "HGSVC"],
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/HGSVC3/release/Variant_Calls/1.0/GRCh38/variants_GRCh38_sv_insdel_sym_HGSVC2024v1.0.vcf.gz"
+      },
+      "metadata": {
+        "source": "Human Genome Structural Variation Consortium",
+        "description": "Structural insertions and deletions of 50 bp or more called by PAV from the 65 phased assemblies of HGSVC release 3 (Logsdon et al. 2025), one genotype per haplotype.",
+        "addedByJBrowseTeam": true
+      }
+    },
+    {
+      "type": "VariantTrack",
+      "trackId": "hg38-HGSVC3-sv-inv",
+      "name": "HGSVC3 SVs - inversions, 65 phased assemblies",
+      "assemblyNames": ["hg38"],
+      "category": ["Variation and Repeats", "HGSVC"],
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/HGSVC3/release/Variant_Calls/1.0/GRCh38/variants_GRCh38_sv_inv_sym_HGSVC2024v1.0.vcf.gz"
+      },
+      "metadata": {
+        "source": "Human Genome Structural Variation Consortium",
+        "description": "Inversions called by PAV from the 65 phased assemblies of HGSVC release 3 (Logsdon et al. 2025), one genotype per haplotype.",
+        "addedByJBrowseTeam": true
+      }
+    },
+    {
+      "type": "VariantTrack",
       "trackId": "hg38-hprc-v2.0-pangenome-vcf",
       "name": "HPRC pangenome variants (minigraph-cactus v2.1, GRCh38)",
       "assemblyNames": ["hg38"],
@@ -23514,10 +23546,6 @@
         "bigBedLocation": {
           "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/cactus447way/hg38.cactus447way.bb"
         },
-        "nhLocation": {
-          "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/cactus447way/hg38.447way.nh.txt",
-          "locationType": "UriLocation"
-        },
         "summaryAdapter": {
           "type": "BigBedAdapter",
           "bigBedLocation": {
@@ -23529,6 +23557,10 @@
           "bigBedLocation": {
             "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/cactus447way/cactus447wayFrames.bb"
           }
+        },
+        "nhLocation": {
+          "locationType": "UriLocation",
+          "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/cactus447way/hg38.447way.nh.txt"
         }
       },
       "metadata": {
@@ -25088,10 +25120,6 @@
         "bigBedLocation": {
           "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/multiz470way/multiz470way.bigMaf"
         },
-        "nhLocation": {
-          "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/multiz470way/hg38.470way.nh",
-          "locationType": "UriLocation"
-        },
         "summaryAdapter": {
           "type": "BigBedAdapter",
           "bigBedLocation": {
@@ -25103,6 +25131,10 @@
           "bigBedLocation": {
             "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/multiz470way/multiz470wayFrames.bb"
           }
+        },
+        "nhLocation": {
+          "locationType": "UriLocation",
+          "uri": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/multiz470way/hg38.470way.nh"
         }
       },
       "metadata": {
