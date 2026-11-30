@@ -1030,13 +1030,13 @@ lanes 4.7 s and BandageJS 5.3 s; the slowest link that drew took 7.0 s. The
 problems were in what the links showed, and each finding below is a rule in
 `pangenomeLinks.ts` or a flag on a locus:
 
-- **`callsetBlank` on a locus drops its variants launch**, for the example and
-  for a typed window that overlaps it, the way `graphCollapsed` drops the graph.
-  The matrix was a flat grey block at AMY1, MNS, PRSS, UGT2B17 and NPHP1, whose
-  records of 50 bp or more are absent or too small to draw at the window's zoom.
-  At SMN the callset had no record at all and the track never left "Loading…";
-  after three minutes the browser crashed. A window nobody curated can still
-  land on such a hole.
+- **`callsetBlank` on a locus drops the matrix from its launch**, for the
+  example and for a typed window that overlaps it, the way `graphCollapsed`
+  drops the graph. The matrix was a flat grey block at AMY1, MNS, PRSS, UGT2B17
+  and NPHP1, whose records of 50 bp or more are absent or too small to draw at
+  the window's zoom. At SMN the callset had no record at all and the track never
+  left "Loading…"; after three minutes the browser crashed. A window nobody
+  curated can still land on such a hole.
 - **SRGAP2, DEFB (8p23.1) and SMN1 / SMN2 are not HPRC examples.** Every launch
   of SRGAP2 and DEFB showed nothing: a 5-node and a 7-node graph, a blank or
   hung matrix, and no panel or one lane. The callset has no record between
@@ -1045,9 +1045,6 @@ problems were in what the links showed, and each finding below is a rule in
 - **A dropped example stays in `PANGENOME_LOCI` as `unlisted`.** A typed window
   reads `graphCollapsed` and `callsetBlank` off the loci, so deleting a locus
   gives a typed window back the launch that hangs. HPRC offers 19 examples.
-- **The BandageJS link names `maxNodes=40000`.** MHC class II (33,010 nodes) and
-  KIR (23,021) stopped on BandageJS's "over the 20,000 this page draws by
-  default" question, and draw in 14 s and 7 s once past it. LPA is 19,465.
 - **A window over 10 Mb opens no gene lane** (`MAX_GENE_LANE_BP`). The lane was
   a "Too many features" banner on 58 of 78 whole-chromosome launches, and the
   graph labels its own genes at that zoom.
@@ -1055,9 +1052,6 @@ problems were in what the links showed, and each finding below is a rule in
   has no bubble for the inversion and drew a straight line; the Bubbles launch
   shows the inversion in SyRI's rows. The flag applies to a wide window only
   when the locus covers all of it, so Chr4 still opens as a graph.
-- **The variants launch opens two UCSC tracks under the matrix, not four.** The
-  insertion and deletion tracks were mostly 1 bp records and their labels, and
-  pushed the inversion and duplication tracks off a 900 px window.
 
 Arabidopsis RPP5 (1,207 nodes) and RPP1 (1,130) and cattle DEFB (1,114) draw as
 dense knots; the audit left them as they are.
@@ -1086,6 +1080,11 @@ None of these is worth rebuilding as it was:
   `PangeneMatrix`) drew 100 haplotypes from lh3's `human100` graph under charts
   computed over HPRC's 232 samples. It mixed two cohorts at one locus, and only
   the caption said so.
+- **The Variants and BandageJS links** beside Open in JBrowse (dropped
+  2026-11-30). Variants opened the same callset matrix over the hg38 config
+  without the graph, plus the HPRC array inversion and duplication BEDs.
+  BandageJS opened the window's walk cut in another app; the owner would rather
+  not send readers there, and the page draws the cut itself.
 - **`/pangenomes/explorer`**, a card grid of loci with class filters and a
   per-locus dashboard of four bar charts over the callset, with the per-locus
   `*.vcfsummary.json` summaries, the `notes[]` caveats, the per-locus

@@ -12,11 +12,9 @@ import {
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
 import {
-  bandageRegionUrl,
   graphLanesUrl,
   graphRegionUrl,
   haplotypeLanesForRegion,
-  referenceRegionUrl,
   regionLaunches,
 } from './pangenomeLinks.ts'
 import { PANGENOME_LOCI } from './pangenomeLoci.ts'
@@ -49,33 +47,19 @@ const spanOf = (r: GraphRegion) => r.end - r.start
 // unit test reads no sidecar, and the builders take any haplotypes.
 const HAPLOTYPES = ['HG00097#1', 'HG00253#2', 'HG00133#1', 'HG00235#2']
 
-const variantsUrl = (
-  dataset: Parameters<typeof referenceRegionUrl>[0],
+const matrixUrl = (
+  dataset: Parameters<typeof graphRegionUrl>[0],
   region: GraphRegion,
   matrixRows?: MatrixRows,
-) => referenceRegionUrl(dataset, region, matrixRows)!
+) => graphRegionUrl(dataset, region, matrixRows, true)
 
 // HPRC is the one dataset here with a callset; `graphVcf` is optional on the
 // type because mouse's graph records no haplotype paths to project.
 const HPRC_VCF = HPRC_DATASET.graphVcf!
 
-test('the variants launch opens the reference LGV at the locus with graph + SV tracks', () => {
-  const { config, spec } = parseLaunch(variantsUrl(HPRC_DATASET, locus))
-  assert.equal(config, HPRC_DATASET.reference.configUrl)
-
-  const view = spec.views[0]!
-  assert.equal(view.type, 'LinearGenomeView')
-  assert.equal(view.assembly, HPRC_DATASET.reference.assembly)
-  assert.equal(view.loc, `${locus.chrom}:${locus.start + 1}-${locus.end}`)
-
-  // Reference genes, the GWAS Catalog, the graph VCF, then every SV track — in
-  // that order.
-  assert.deepEqual(view.tracks, [
-    HPRC_DATASET.reference.geneTrackId,
-    GWAS_ROW,
-    HPRC_VCF.trackId,
-    ...HPRC_DATASET.svTrackIds!,
-  ])
+test('the graph launch carries the callset as a session track', () => {
+  const { spec } = parseLaunch(matrixUrl(HPRC_DATASET, locus))
+  assert.ok(spec.views[0]!.tracks.includes(HPRC_VCF.trackId))
 
   // The graph VCF isn't in the hosted config, so it must ride along as a session
   // track pointing at the real data URL.
@@ -102,7 +86,7 @@ function matrixDisplay(url: string) {
 test('the callset declares the matrix display exactly where the host has it', () => {
   // A VariantTrack's default display is the single-row LinearVariantDisplay,
   // which is not what a 231-sample / 462-haplotype callset should open as.
-  const display = matrixDisplay(variantsUrl(HPRC_DATASET, locus))
+  const display = matrixDisplay(matrixUrl(HPRC_DATASET, locus))
   assert.equal(display.type, 'LinearVariantDisplay')
   assert.equal(display.rows?.field, 'haplotype')
   assert.deepEqual(display.filter, ['jexl:alleleLength(feature)>=50'])
@@ -114,18 +98,13 @@ test('the callset declares the matrix display exactly where the host has it', ()
 
 test('the matrix rows lead in the order given, as phased row names', () => {
   const rows = { order: ['HG00099#1', 'HG00097#2', 'HG00097#1'], omitted: [] }
-  for (const url of [
-    variantsUrl(HPRC_DATASET, locus, rows),
-    graphRegionUrl(HPRC_DATASET, locus, rows),
-  ]) {
-    const display = matrixDisplay(url)
-    assert.deepEqual(display.rows?.sort, [
-      'HG00099 HP1',
-      'HG00097 HP2',
-      'HG00097 HP1',
-    ])
-    assert.equal(display.rows?.kept, undefined)
-  }
+  const display = matrixDisplay(graphRegionUrl(HPRC_DATASET, locus, rows))
+  assert.deepEqual(display.rows?.sort, [
+    'HG00099 HP1',
+    'HG00097 HP2',
+    'HG00097 HP1',
+  ])
+  assert.equal(display.rows?.kept, undefined)
 })
 
 // On chrX the sidecar calls nothing on a male's first haplotype.
@@ -153,7 +132,7 @@ test('a whole panel in order still opens, through the hash', () => {
 test('bovine keeps its breed rows', () => {
   const region = { chrom: 'chr6', start: 70_000_000, end: 70_100_000 }
   const display = matrixDisplay(
-    variantsUrl(BOVINE_DATASET, region, {
+    matrixUrl(BOVINE_DATASET, region, {
       order: ['ANG#1'],
       omitted: [],
     }),
@@ -163,7 +142,7 @@ test('bovine keeps its breed rows', () => {
 
 test('bovine colors its rows by lineage under rows.color', () => {
   const region = { chrom: 'chr6', start: 70_000_000, end: 70_100_000 }
-  const display = matrixDisplay(variantsUrl(BOVINE_DATASET, region))
+  const display = matrixDisplay(matrixUrl(BOVINE_DATASET, region))
   assert.deepEqual(display.rows?.color, {
     field: 'lineage',
     scale: {
@@ -204,7 +183,7 @@ test('a rearrangement track opens under the lanes at either tier', () => {
 
 test('an unphased callset does not ask for haplotype rows', () => {
   const display = matrixDisplay(
-    variantsUrl(
+    matrixUrl(
       BOVINE_DATASET,
       BOVINE_DATASET.loci.find(l => l.id === 'kit')!,
     ),
@@ -251,26 +230,17 @@ test('and over a span the fine lanes cannot draw, it is the tier', () => {
   ])
 })
 
-test('and with a callset it is the reference view, and no launch opens walk lanes', () => {
+test('and with a callset it is the graph alone, and no launch opens walk lanes', () => {
   const launches = regionLaunches(HPRC_DATASET, cfhr, HAPLOTYPES)
   assert.deepEqual(
     launches.map(l => l.kind),
-    ['graph', 'variants', 'bandage'],
-  )
-  assert.equal(
-    launchOf(launches, 'variants'),
-    referenceRegionUrl(HPRC_DATASET, cfhr),
+    ['graph'],
   )
   assert.ok(
     !launches.some(l =>
       l.url.includes(HPRC_DATASET.graphBrowser.haplotypeLanesTrackId!),
     ),
   )
-  assert.deepEqual(
-    regionLaunches(HPRC_DATASET, cfhr).map(l => l.kind),
-    ['graph', 'variants'],
-  )
-  assert.equal(referenceRegionUrl(MOUSE_DATASET, cfhr), undefined)
 })
 
 // The callset has no coarse tier, and a collapsed locus no graph worth opening.
@@ -315,24 +285,25 @@ test('RHD and CYP2D6 offer a graph launch', () => {
 })
 
 // UGT2B17's deletion is a path the haplotypes skip, with no record to draw.
-test('a locus whose callset matrix is blank offers no variants launch', () => {
+test('a locus whose callset matrix is blank opens the graph without it', () => {
   const ugt2b17 = HPRC_DATASET.loci.find(l => l.id === 'ugt2b17')!
+  const launches = regionLaunches(HPRC_DATASET, ugt2b17, HAPLOTYPES)
   assert.deepEqual(
-    regionLaunches(HPRC_DATASET, ugt2b17, HAPLOTYPES).map(l => l.kind),
-    ['graph', 'bandage'],
+    launches.map(l => l.kind),
+    ['graph'],
   )
+  assert.ok(!launchOf(launches, 'graph')!.includes(HPRC_VCF.trackId))
 })
 
-// SMN's variants launch never left "Loading…", example or not.
+// SMN's matrix never left "Loading…", example or not.
 test('a typed window over an unlisted locus keeps the locus flags', () => {
-  const kinds = regionLaunches(
-    HPRC_DATASET,
-    { chrom: 'chr5', start: 70_920_000, end: 70_950_000, label: 'SMN1' },
-    HAPLOTYPES,
-  ).map(l => l.kind)
-  assert.ok(
-    !kinds.includes('graph') && !kinds.includes('variants'),
-    kinds.join(','),
+  assert.deepEqual(
+    regionLaunches(
+      HPRC_DATASET,
+      { chrom: 'chr5', start: 70_920_000, end: 70_950_000, label: 'SMN1' },
+      HAPLOTYPES,
+    ).map(l => l.kind),
+    [],
   )
 })
 
@@ -598,7 +569,7 @@ test('a lane standing for its form says how many haplotypes share it', () => {
   assert.equal(labels[HAPLOTYPES[1]!], HAPLOTYPES[1])
 })
 
-test('a window read as one structure says so on the graph and variants launches', () => {
+test('a window read as one structure says so on the graph launch', () => {
   const about = (oneStructure: boolean) =>
     Object.fromEntries(
       regionLaunches(HPRC_DATASET, cfhr, [], undefined, {
@@ -609,7 +580,6 @@ test('a window read as one structure says so on the graph and variants launches'
   const read = about(true)
   assert.ok(!plain.graph!.includes('share one structure'))
   assert.match(read.graph!, /share one structure/)
-  assert.match(read.variants!, /share one structure/)
 })
 
 test('a focused haplotypes launch pins only the focused lane on top', () => {
@@ -636,34 +606,6 @@ test('the haplotypes launch is undefined without the lane track or haplotypes', 
     ),
     undefined,
   )
-})
-
-test('bandageRegionUrl cuts the window around the haplotypes given, laid out by force', () => {
-  const url = new URL(bandageRegionUrl(HPRC_DATASET, cfhr, HAPLOTYPES)!)
-  assert.equal(
-    url.origin + url.pathname,
-    'https://jbrowse.org/demos/bandagejs/',
-  )
-  assert.deepEqual(Object.fromEntries(url.searchParams), {
-    walks: HPRC_DATASET.walksUrl,
-    loc: `${cfhr.chrom}:${cfhr.start + 1}-${cfhr.end}`,
-    haps: HAPLOTYPES.join(','),
-    layout: 'force',
-    maxNodes: '40000',
-  })
-})
-
-test('bandageRegionUrl is undefined without a walk file or haplotypes', () => {
-  assert.equal(bandageRegionUrl(HPRC_DATASET, cfhr, []), undefined)
-  assert.equal(
-    bandageRegionUrl(
-      { ...HPRC_DATASET, walksUrl: undefined },
-      cfhr,
-      HAPLOTYPES,
-    ),
-    undefined,
-  )
-  assert.equal(bandageRegionUrl(MOUSE_DATASET, cfhr, HAPLOTYPES), undefined)
 })
 
 // The adapter names a lane after the assembly `assemblyNameToPanSN` maps its
@@ -725,13 +667,9 @@ test('every launched region is bare digits, in every locale', () => {
   // no view can navigate to. These builders run in the visitor's browser.
   const region = /^[A-Za-z0-9_.]+:\d+-\d+$/
   for (const l of PANGENOME_LOCI) {
-    for (const url of [
-      variantsUrl(HPRC_DATASET, l),
-      graphRegionUrl(HPRC_DATASET, l),
-    ]) {
-      for (const view of parseLaunch(url).spec.views) {
-        assert.match(String(view.loc), region, `${l.id}: "${String(view.loc)}"`)
-      }
+    for (const view of parseLaunch(graphRegionUrl(HPRC_DATASET, l)).spec
+      .views) {
+      assert.match(String(view.loc), region, `${l.id}: "${String(view.loc)}"`)
     }
   }
 })

@@ -83,8 +83,7 @@ const annotated = annotatedHaplotypes(
 const retarget = url =>
   url.replace(/\/code\/jb2\/[^/]+/, `/code/jb2/${values.host}`)
 
-// What each page answers when a reader clicks each example. BandageJS is not a
-// JBrowse host, so its link is the one launch not booted.
+// What each page answers when a reader clicks each example.
 const wanted = values.loci?.split(',')
 const datasets = PANGENOME_DATASETS.filter(
   d => !values.dataset || values.dataset.split(',').includes(d.id),
@@ -116,13 +115,7 @@ for (const dataset of datasets) {
       : []
     for (const { kind, url } of answer.launches) {
       const name = `${dataset.id}/${example.id}: ${kind}`
-      if (kind === 'variants') {
-        launches.push({
-          name,
-          url: retarget(url),
-          expectDisplays: matrix,
-        })
-      } else if (kind === 'bubbles') {
+      if (kind === 'bubbles') {
         launches.push({
           name,
           url: retarget(url),

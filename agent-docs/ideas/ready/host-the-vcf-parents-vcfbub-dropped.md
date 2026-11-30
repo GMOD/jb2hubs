@@ -1,7 +1,7 @@
 ---
 name: host-the-vcf-parents-vcfbub-dropped
 description:
-  The HPRC Variants launch cannot show the UGT2B17 deletion, because the
+  The HPRC callset matrix cannot show the UGT2B17 deletion, because the
   release's callset dropped every site with an allele over 100 kb. Its
   raw.vcf.gz still has them; extracting them as symbolic alleles would host them
   as a second callset row.

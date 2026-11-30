@@ -163,36 +163,6 @@ export function graphLanesUrl(dataset: PangenomeDataset, region: GraphRegion) {
   )
 }
 
-// Reference genes, the callset as a haplotype matrix, and the dataset's
-// structural-variation tracks. Undefined where the dataset has no callset.
-export function referenceRegionUrl(
-  dataset: PangenomeDataset,
-  region: GraphRegion,
-  matrixRows?: MatrixRows,
-) {
-  const vcfTrack = graphVcfTrack(dataset, matrixRows)
-  const annotations = annotationRows(dataset, region)
-  return vcfTrack
-    ? specUrl(
-        dataset.reference.configUrl,
-        [
-          {
-            type: 'LinearGenomeView',
-            assembly: dataset.reference.assembly,
-            loc: locOf(region),
-            tracks: [
-              dataset.reference.geneTrackId,
-              ...annotations.tracks,
-              vcfTrack.trackId,
-              ...(dataset.svTrackIds ?? []),
-            ],
-          },
-        ],
-        [...annotations.sessionTracks, vcfTrack],
-      )
-    : undefined
-}
-
 // One compact row of gene models, so what a launch is about starts near the
 // top of the window.
 const GENE_ROW_HEIGHT_PX = 60
@@ -343,38 +313,8 @@ export function haplotypeLanesForRegion(
   )
 }
 
-const BANDAGE_URL = 'https://jbrowse.org/demos/bandagejs/'
-
-// The same haplotypes cut out of the graph's walk file in BandageJS. The
-// layout is always named, since BandageJS otherwise opens in whichever one the
-// visitor last picked, and so are the haplotypes, since without them it cuts
-// all 464.
-//
-// `maxNodes` is the count past which BandageJS asks before drawing, 20,000
-// unless named. Two examples pass that and opened on the question: MHC class II
-// cuts 33,010 nodes and draws in 14 s, KIR 23,021 in 7 s (measured 2026-10-08).
-//
-// Undefined without a walk file or without haplotypes to draw.
-export function bandageRegionUrl(
-  dataset: PangenomeDataset,
-  region: GraphRegion,
-  haplotypes: string[],
-) {
-  if (!dataset.walksUrl || haplotypes.length === 0) {
-    return undefined
-  }
-  const query = new URLSearchParams({
-    walks: dataset.walksUrl,
-    loc: locOf(region),
-    haps: haplotypes.join(','),
-    layout: 'force',
-    maxNodes: '40000',
-  })
-  return `${BANDAGE_URL}?${query}`
-}
-
 export interface LaunchLink {
-  kind: 'graph' | 'variants' | 'bubbles' | 'haplotypes' | 'bandage'
+  kind: 'graph' | 'bubbles'
   label: string
   about: string
   url: string
@@ -407,13 +347,14 @@ export const drawsCallset = (dataset: PangenomeDataset, region: GraphRegion) =>
 
 // What a region opens as, in one order.
 //
-// `haplotypes` stand one per form for the graph cuts, and `matrixRows` every
-// haplotype grouped by form, which orders the matrix. No page launch opens the
-// haplotypes as walk lanes: the owner keeps individual walks to a multiway
-// synteny view of their own (2026-11-28).
+// `haplotypes` stand one per form, and `matrixRows` every haplotype grouped by
+// form, which orders the graph launch's matrix. A dataset with a callset opens
+// the graph alone, its matrix underneath. No page launch opens the haplotypes
+// as walk lanes: the owner keeps individual walks to a multiway synteny view
+// of their own (2026-11-28).
 //
-// `oneStructure` is a window the box read and found no form in, so each launch
-// that would otherwise promise structural variation says what it will draw.
+// `oneStructure` is a window the box read and found no form in, so the graph
+// launch says what it will draw.
 export function regionLaunches(
   dataset: PangenomeDataset,
   region: GraphRegion,
@@ -428,9 +369,6 @@ export function regionLaunches(
   const graphNote = oneStructure
     ? ' Here the haplotypes share one structure, so the graph branches only for rarer changes.'
     : ''
-  const variantsNote = oneStructure
-    ? ' Here the haplotypes share one structure, so the rows differ only by rarer changes.'
-    : ''
   const callset = drawsCallset(dataset, region)
   const links: (Omit<LaunchLink, 'url'> & { url: string | undefined })[] = [
     {
@@ -443,27 +381,11 @@ export function regionLaunches(
         ? undefined
         : graphRegionUrl(dataset, region, matrixRows, callset),
     },
-    dataset.graphVcf
-      ? {
-          kind: 'variants',
-          label: 'Variants',
-          about: `The structural variants each haplotype carries${grouped}, over the reference's genes.${variantsNote}`,
-          url: callset
-            ? referenceRegionUrl(dataset, region, matrixRows)
-            : undefined,
-        }
-      : {
-          kind: 'bubbles',
-          label: 'Bubbles',
-          about: 'Where the graph branches, as tracks on the reference.',
-          url: graphLanesUrl(dataset, region),
-        },
     {
-      kind: 'bandage',
-      label: 'BandageJS',
-      about:
-        'The same haplotypes cut out of the graph, laid out as Bandage draws them.',
-      url: bandageRegionUrl(dataset, region, haplotypes),
+      kind: 'bubbles',
+      label: 'Bubbles',
+      about: 'Where the graph branches, as tracks on the reference.',
+      url: dataset.graphVcf ? undefined : graphLanesUrl(dataset, region),
     },
   ]
   return links.flatMap(l => (l.url ? [{ ...l, url: l.url }] : []))

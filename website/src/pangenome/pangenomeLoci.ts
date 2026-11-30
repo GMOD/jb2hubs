@@ -22,8 +22,8 @@ export interface PangenomeLocus {
   // duplications onto one path (SMN1/SMN2), and it has no bubble for an
   // inversion (Arabidopsis's chromosome 4 knob).
   graphCollapsed?: boolean
-  // The callset's matrix is blank over the window, so no variants launch is
-  // offered: either the callset has no record there, where the launch never
+  // The callset's matrix is blank over the window, so the graph launch opens
+  // without it: either the callset has no record there, where the matrix never
   // leaves "Loading…", or none of 50 bp or more that draws at the window's
   // zoom. Measured 2026-10-08 on the release 2 `pgbi.vcf.gz`; each locus says
   // which.
