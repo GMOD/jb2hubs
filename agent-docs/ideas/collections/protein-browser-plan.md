@@ -35,8 +35,8 @@ which gene.
 Overlay cannot show several PDB entries of one protein with different ligands or
 conformations (BRAF 1UWH against an active-state entry). Tile ProteinViews
 through the workspace tree, which already nests branches: same `feature`, same
-`connectedViewId`, same `colorScheme`, `showAlignment` and `showProteinTracks`
-off per cell, two cells beside the genome column at 1400 px. Each cell draws the
+`connectedViewId`, same `encoding`, `showAlignment` and `showProteinTracks` off
+per cell, two cells beside the genome column at 1400 px. Each cell draws the
 same legend; hide the key when `showAlignment` is off, or ask the plugin to.
 Genome and MSA hovers already reach every tiled view; structure → other
 ProteinView does not. Plugin change: `connectedHoverTranscriptPos`

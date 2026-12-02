@@ -57,6 +57,7 @@ interface SessionView {
   loc?: string
   tracks?: string[]
   connectedFeature?: { refName: string }
+  encoding?: { color?: { field?: string } }
   structures?: {
     url?: string
     uniprotId?: string
@@ -293,24 +294,24 @@ test('chooseStructure: the precedence of what a launch opens', () => {
 
 // AlphaMissense numbers the UniProt entry: grey on an isoform model, painted
 // on the canonical model and, through SIFTS, on a PDB entry. pLDDT is a
-// prediction's own. Both variant schemes are human-only.
-test('colorsFor: the schemes a structure can take', () => {
+// prediction's own. Both variant fields are human-only.
+test('colorsFor: the fields a structure can be colored by', () => {
   const human = { taxId: 9606 }
   assert.deepEqual(
     colorsFor({ predicted: true, isoformModel: false, ...human }),
-    ['default', 'plddt-confidence', 'alphamissense', 'clinvar'],
+    ['default', 'plddt', 'alphaMissense', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
     colorsFor({ predicted: true, isoformModel: true, ...human }),
-    ['default', 'plddt-confidence', 'clinvar'],
+    ['default', 'plddt', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
     colorsFor({ predicted: false, isoformModel: false, ...human }),
-    ['default', 'alphamissense', 'clinvar'],
+    ['default', 'alphaMissense', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
     colorsFor({ predicted: true, isoformModel: false, taxId: 10090 }),
-    ['default', 'plddt-confidence'],
+    ['default', 'plddt'],
   )
 })
 
@@ -446,16 +447,12 @@ test('buildSessionUrl: the pairwise panel is hidden only when asked, and a focus
   assert.equal('initialTranscriptResidues' in protein.structures![0]!, false)
 })
 
-test('buildSessionUrl: the structure takes the color scheme asked for, and none by default', () => {
-  const schemeOf = (colorScheme?: StructureColor) =>
-    (
-      viewsOf(
-        buildSessionUrl({ structure, primary: alphafold, colorScheme }).session,
-      ).find(v => v.type === 'ProteinView') as unknown as {
-        colorScheme?: string
-      }
-    ).colorScheme
-  assert.equal(schemeOf('plddt-confidence'), 'plddt-confidence')
-  assert.equal(schemeOf('clinvar'), 'clinvar')
-  assert.equal(schemeOf(), undefined)
+test('buildSessionUrl: the structure takes the color field asked for, and none by default', () => {
+  const fieldOf = (colorField?: StructureColor) =>
+    viewsOf(
+      buildSessionUrl({ structure, primary: alphafold, colorField }).session,
+    ).find(v => v.type === 'ProteinView')?.encoding?.color?.field
+  assert.equal(fieldOf('plddt'), 'plddt')
+  assert.equal(fieldOf('clinvarPathogenicCount'), 'clinvarPathogenicCount')
+  assert.equal(fieldOf(), undefined)
 })

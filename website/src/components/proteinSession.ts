@@ -104,18 +104,17 @@ interface SessionOptions {
   // The structure view's pairwise alignment panel. Off when the structure was
   // folded from the translation, since an identity alignment has nothing to read
   showAlignment?: boolean
-  // The structure's color, unset for the plugin's own chain and element
-  // colors. See `STRUCTURE_COLORS`.
-  colorScheme?: StructureColor
+  // The field the structure is colored by, unset for the plugin's own chain
+  // and element colors. See `STRUCTURE_COLORS`.
+  colorField?: StructureColor
 }
 
-// The protein3d color schemes a session can name, as the plugin names them.
-// `alphamissense` and `clinvar` need protein3d 1.6.0 (ClinVar from NCBI,
-// 1.6.1); a session naming one fails on an older plugin.
+// The protein3d fields a session colors a structure by, as its
+// `encoding.color.field` names them, a spelling protein3d 2.0 introduced.
 const STRUCTURE_COLORS = [
-  'plddt-confidence',
-  'alphamissense',
-  'clinvar',
+  'plddt',
+  'alphaMissense',
+  'clinvarPathogenicCount',
 ] as const
 
 export type StructureColor = (typeof STRUCTURE_COLORS)[number]
@@ -126,9 +125,9 @@ export type ColorChoice = StructureColor | 'default'
 
 export const COLOR_LABELS: Record<ColorChoice, string> = {
   default: 'Chain and element',
-  'plddt-confidence': 'AlphaFold confidence (pLDDT)',
-  alphamissense: 'AlphaMissense pathogenicity',
-  clinvar: 'ClinVar pathogenic variants',
+  plddt: 'AlphaFold confidence (pLDDT)',
+  alphaMissense: 'AlphaMissense pathogenicity',
+  clinvarPathogenicCount: 'ClinVar pathogenic variants',
 }
 
 // pLDDT is a predicted model's own; AlphaMissense and ClinVar cover the human
@@ -147,9 +146,9 @@ export function colorsFor({
   return [
     'default',
     ...STRUCTURE_COLORS.filter(c =>
-      c === 'plddt-confidence'
+      c === 'plddt'
         ? predicted
-        : c === 'alphamissense'
+        : c === 'alphaMissense'
           ? taxId === HUMAN && !(predicted && isoformModel)
           : taxId === HUMAN,
     ),
@@ -309,8 +308,8 @@ function proteinView(
   structures: MappedStructure[],
   {
     showAlignment,
-    colorScheme,
-  }: Pick<SessionOptions, 'showAlignment' | 'colorScheme'>,
+    colorField,
+  }: Pick<SessionOptions, 'showAlignment' | 'colorField'>,
 ) {
   return {
     id: `protein-${geneName}-${structures.map(s => structureKey(s.source)).join('-')}`,
@@ -318,7 +317,7 @@ function proteinView(
     height: 500,
     zoomToBaseLevel: false,
     ...(showAlignment === false ? { showAlignment: false } : {}),
-    ...(colorScheme ? { colorScheme } : {}),
+    ...(colorField ? { encoding: { color: { field: colorField } } } : {}),
     structures: structures.map(s => ({
       ...s.source,
       feature: s.feature,
@@ -369,7 +368,7 @@ export function buildSessionUrl({
   superposed,
   msa,
   showAlignment = true,
-  colorScheme,
+  colorField,
 }: SessionOptions) {
   const { target, uniprotId, proteinSequence } = structure
   // The config's own name for the sequence, not NCBI's. Displayed-region
@@ -421,7 +420,7 @@ export function buildSessionUrl({
                 ]
               : []),
           ],
-          { showAlignment, colorScheme },
+          { showAlignment, colorField },
         )
       : undefined
 

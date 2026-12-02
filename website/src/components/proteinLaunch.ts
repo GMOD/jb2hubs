@@ -183,8 +183,7 @@ export function launchPlan(inputs: LaunchInputs) {
     taxId,
   })
   const color =
-    colors.find(c => c === colorChoice) ??
-    (predicted ? 'plddt-confidence' : 'default')
+    colors.find(c => c === colorChoice) ?? (predicted ? 'plddt' : 'default')
 
   const residueSelection = focus
     ? toTranslation(structure, focusRanges(focus))
@@ -201,7 +200,7 @@ export function launchPlan(inputs: LaunchInputs) {
     superposed,
     msa: markFocus(alignment?.source, focus, residueSelection),
     showAlignment: !identical,
-    colorScheme: color === 'default' ? undefined : color,
+    colorField: color === 'default' ? undefined : color,
   })
   return {
     model,

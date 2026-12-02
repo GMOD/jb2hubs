@@ -116,10 +116,10 @@ isoform model is named by its own accession (`P26367-2`, `modelSource` in
 `proteinLaunch.ts`): protein3d 1.33.0 picks among an entry's models by the
 translation, but from its next release (`01f9e2f`) the entry's accession opens
 the canonical model whatever the transcript. An AlphaFold model opens coloured
-by its pLDDT (the ProteinView's `plddt-confidence` scheme), so a residue
-AlphaFold could not place shows as low confidence: BRAF V600 is at 49.
-Advanced's **Colour** row also offers protein3d's `alphamissense` and `clinvar`
-schemes for a human protein (`STRUCTURE_COLORS`).
+by its pLDDT (the ProteinView's `encoding: { color: { field: 'plddt' } }`), so a
+residue AlphaFold could not place shows as low confidence: BRAF V600 is at 49.
+Advanced's **Colour** row also offers protein3d's `alphaMissense` and
+`clinvarPathogenicCount` fields for a human protein (`STRUCTURE_COLORS`).
 
 A PDB entry covers a fragment of the protein. The plugin's pairwise alignment
 maps that fragment onto the right codons, by the same mechanism that handles an
