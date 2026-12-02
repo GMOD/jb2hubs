@@ -5,7 +5,8 @@
 #
 # Downloads the source NCBI RefSeq GFF3 for each NCBI-derived UCSC assembly;
 # src/addNcbiRefSeqGffTrack.ts adds it as a <db>-ncbiRefSeqGff FeatureTrack
-# when the config is built.
+# when the config is built. Also fetches each one's NCBI sequence report, whose
+# roles src/sequenceRoles.ts gives the assembly's aliases.
 #
 # This is the full-resolution NCBI annotation (rich GFF3 gene -> mRNA -> CDS/exon
 # structure), complementary to UCSC's own genePred-derived ncbiRefSeq tracks. The
@@ -72,7 +73,8 @@ for a in "$@"; do
 done
 
 # Downloads, sorts, bgzips and indexes one assembly's NCBI RefSeq GFF into
-# gff/<db>.gff.gz. Whether its seqids reach the assembly, and the track itself,
+# gff/<db>.gff.gz, and fetches its sequence report into
+# gff/<db>.sequence_report.jsonl. Whether its seqids reach the assembly, and the track itself,
 # are src/addNcbiRefSeqGffTrack.ts's business, in the config build.
 process_db() {
   local db="$1"
@@ -93,6 +95,21 @@ process_db() {
     rm -rf "$zip" "$extract"
     if [ -n "${NCBI_GFF_FETCHED:-}" ]; then
       echo "$db" >>"$NCBI_GFF_FETCHED"
+    fi
+  fi
+
+  # Each sequence's NCBI role and molecule type, which src/sequenceRoles.ts
+  # joins onto the assembly's chromAlias. A failed fetch costs only the roles.
+  local report="$GFF_DIR/$db.sequence_report.jsonl"
+  if needs_gff_fetch "$report"; then
+    log "Downloading $db NCBI sequence report ($acc)..."
+    local tmp="$GFF_DIR/.tmp.$db.sequence_report.jsonl"
+    if datasets summary genome accession "$acc" --report sequence \
+      --as-json-lines >"$tmp"; then
+      mv "$tmp" "$report"
+    else
+      log "WARN: no NCBI sequence report for $db ($acc)"
+      rm -f "$tmp"
     fi
   fi
 }

@@ -91,6 +91,12 @@ export function pickVariantTracks(assembly: string, trackIds: string[]) {
 // the golden-path file and the only sane guess for anything else. Every cell in
 // a row maps to that row's canonical name, the canonical name included, which
 // makes the lookup idempotent — a name that is already canonical stays put.
+//
+// An assembly with NCBI roles names the same aliases through a sequence report
+// (ucsc2jbrowse/src/sequenceRoles.ts) whose first column is the UCSC name and
+// whose Role and Molecule type columns are not names.
+const NOT_NAMES = new Set(['Role', 'Molecule type'])
+
 export function parseChromAlias(
   text: string,
   canonicalColumn?: string,
@@ -104,11 +110,11 @@ export function parseChromAlias(
     const cells = row.split('\t')
     const canonical = cells[canonicalIdx]
     if (canonical) {
-      for (const cell of cells) {
-        if (cell) {
+      cells.forEach((cell, idx) => {
+        if (cell && !NOT_NAMES.has(columns[idx] ?? '')) {
           map.set(cell, canonical)
         }
-      }
+      })
     }
   }
   return map

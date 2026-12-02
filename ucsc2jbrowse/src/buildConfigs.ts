@@ -16,6 +16,8 @@
 // - enhance before dropGlobTracks and the finalize tail, as before
 // - ensureAssemblyAliasesAndCytobands MUST precede mirrorAssemblySidecars,
 //   which mirrors the refNameAliases and cytobands urls the first one adds
+// - addSequenceRoles MUST follow mirrorAssemblySidecars: it reads the mirrored
+//   chromAlias and chrom.sizes
 // - generateDefaultSessions MUST precede minimalConfig: the minimal config
 //   keeps whatever gene track the defaultSession opens, and derives that
 //   exception from the session rather than restating the priority list
@@ -89,6 +91,7 @@ import { applyUcscExtension, readUcscExtension } from './makeUcscExtensions.ts'
 import { addBigDataTracks } from './mergeBigFileTracks.ts'
 import { mirrorAssemblySidecars } from './mirrorAssemblySidecars.ts'
 import { rewriteUcscTrackNames } from './rewriteUcscTrackNames.ts'
+import { addSequenceRoles } from './sequenceRoles.ts'
 import { writeTrackDescriptions } from './trackDescriptions.ts'
 import { readChecked, requireArg } from './util.ts'
 import { parseTrackDbSettings } from './utils/trackDbSettings.ts'
@@ -211,6 +214,7 @@ const STEPS: FinalizeStep[] = [
   dropGlobTracks,
   ensureAssemblyAliasesAndCytobands,
   mirrorAssemblySidecars,
+  addSequenceRoles(outRoot),
   ensureUcscAssemblyNames,
   generateDefaultSessions,
   step('ALFA populations', ({ config, assemblyName }) => {

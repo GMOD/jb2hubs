@@ -39,6 +39,18 @@ test('parseChromAlias: a canonical name maps to itself', () => {
   assert.equal(parseChromAlias(goldenPath).get('chr17'), 'chr17')
 })
 
+test('parseChromAlias: a sequence report maps its names, not its roles', () => {
+  const map = parseChromAlias(
+    [
+      'UCSC style name\tSequence name\tGenBank seq accession\tRefSeq seq accession\tRole\tMolecule type',
+      'chr1\t1\tCM000663.2\tNC_000001.11\tassembled-molecule\tChromosome',
+    ].join('\n'),
+  )
+  assert.equal(map.get('NC_000001.11'), 'chr1')
+  assert.equal(map.get('Chromosome'), undefined)
+  assert.equal(map.get('assembled-molecule'), undefined)
+})
+
 test('parseChromAlias: no named column means the first one, as golden path does', () => {
   const map = parseChromAlias(goldenPath)
   assert.equal(map.get('NC_000017.11'), 'chr17')
