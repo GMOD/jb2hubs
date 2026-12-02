@@ -28,7 +28,8 @@
 //                      <dir>/<db>/ instead of in place, and touch nothing else
 //                      (no hard links, no report files, no probes, no cache
 //                      writes): for comparing a build against the tree. Url
-//                      checks answer from fileAccessCache/ as it is.
+//                      checks answer from fileAccessCache/ as it is, and
+//                      upstream text from .textCache/.
 //
 // Prints "<dir>\t<trackIds>\t<attributes>\t<index name>\t<stamp>" for each
 // assembly whose text index needs (re)building; textIndex.sh consumes that.
@@ -40,13 +41,15 @@ import {
   alignmentSettings,
   enhanceConfigObject,
   fetchIncludes,
+  fetchTextCached,
   generateJBrowseConfigForAssemblyHub,
   groupRanker,
   includeNames,
   isUnanswered,
   mapWithConcurrency,
   multiwayStarTrack,
-  myfetchtextWithRetry,
+  setTextCacheDir,
+  setTextCacheReadOnly,
   stagingEnhanceOptions,
   textIndexerVersion,
   tracksInTreeOrder,
@@ -93,7 +96,7 @@ import { mirrorAssemblySidecars } from './mirrorAssemblySidecars.ts'
 import { rewriteUcscTrackNames } from './rewriteUcscTrackNames.ts'
 import { addSequenceRoles } from './sequenceRoles.ts'
 import { writeTrackDescriptions } from './trackDescriptions.ts'
-import { readChecked, requireArg } from './util.ts'
+import { UCSC_ROOT, readChecked, requireArg } from './util.ts'
 import { parseTrackDbSettings } from './utils/trackDbSettings.ts'
 
 import type { JBrowseConfig, UcscGenome } from './types.ts'
@@ -109,8 +112,10 @@ if (outRootIndex !== -1) {
   }
   args.splice(outRootIndex, 2)
 }
+setTextCacheDir(path.join(UCSC_ROOT, '.textCache'))
 if (outRoot) {
   setFileAccessCachesReadOnly(true)
+  setTextCacheReadOnly(true)
 } else {
   enableUrlChecks()
 }
@@ -251,7 +256,7 @@ async function baseConfig(
 ): Promise<JBrowseConfig> {
   const hub = hubUrl(genome)
   if (hub) {
-    const hubFileText = await myfetchtextWithRetry(hub)
+    const hubFileText = await fetchTextCached(hub)
     const includes = await fetchIncludes(hubFileText, hub)
     const gone = [hubFileText, ...Object.values(includes)]
       .flatMap(includeNames)

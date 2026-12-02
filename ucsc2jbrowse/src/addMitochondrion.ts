@@ -1,6 +1,6 @@
 import fs from 'fs'
 
-import { FETCH_TIMEOUT_MS, isGone, myfetchtextWithRetry } from 'hubtools'
+import { FETCH_TIMEOUT_MS, fetchTextCached, isGone } from 'hubtools'
 
 import {
   localChromSizesPath,
@@ -111,7 +111,8 @@ function mitoContigsFromChromSizes(text: string) {
 // The mito contig names actually present in the assembly (chrM/chrMT), read
 // from its chrom.sizes. `undefined` means upstream has no chrom.sizes, which
 // the caller treats as "assume the conventional chrM" rather than "no mito"; a
-// transient failure throws, failing the assembly instead of guessing.
+// transient failure with no stored copy throws, failing the assembly instead of
+// guessing.
 // The sidecar mirrored beside the config on a previous run is read first, so
 // a steady-state build fetches nothing; `fetched` is counted so a silent
 // regression to fetching does not look identical.
@@ -132,9 +133,7 @@ async function fetchMitoContigs(
   }
   try {
     return {
-      contigs: mitoContigsFromChromSizes(
-        await myfetchtextWithRetry(chromSizes),
-      ),
+      contigs: mitoContigsFromChromSizes(await fetchTextCached(chromSizes)),
       fetched: true,
     }
   } catch (error) {

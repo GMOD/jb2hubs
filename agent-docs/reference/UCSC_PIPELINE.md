@@ -149,10 +149,10 @@ rules, never the config.
 `config-staging.json` in memory for every assembly the genome list names. It
 reads the files the earlier phases leave beside each config (`tracks.json`, the
 derived `*.bed.gz`/`*.gff.gz`, `gff/<db>.gff.gz`, the GENCODE files,
-`liftOver/*.pif.gz`) and fetches `hub.txt` live for the 17 hub-backed entries.
-It writes each file only when its text changed, in the format `pnpm format`
-produces. The walk takes under two minutes for 238 assemblies, most of it spent
-on hg38's 32 MB `tracks.json`.
+`liftOver/*.pif.gz`) and fetches `hub.txt` for the 17 hub-backed entries through
+the text cache (`TRACK_URL_CHECKS.md`). It writes each file only when its text
+changed, in the format `pnpm format` produces. The walk takes under two minutes
+for 238 assemblies, most of it spent on hg38's 32 MB `tracks.json`.
 
 Before 2026-09-01, ~14 read-modify-write passes across three `make.sh` phases
 assembled the config, and most of them ran only for "changed" assemblies, which

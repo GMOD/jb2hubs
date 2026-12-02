@@ -2,13 +2,9 @@ import { GenomesFile, HubFile, TrackDbFile } from '@gmod/ucsc-hub'
 
 import { generateHubTracks } from './generateHubTracks.ts'
 import { fetchIncludes, spliceIncludes } from './hubIncludes.ts'
+import { fetchTextCached } from './textCache.ts'
 import { createHtmlLink } from './trackUtils.ts'
-import {
-  isGone,
-  makeDefaultSession,
-  myfetchtextWithRetry,
-  resolve,
-} from './util.ts'
+import { isGone, makeDefaultSession, resolve } from './util.ts'
 
 import type { SampleAssemblyResolver } from './mafSamples.ts'
 
@@ -26,7 +22,7 @@ export async function generateJBrowseConfigsForMultiGenomeHub(
     resolveSampleAssembly?: SampleAssemblyResolver
   } = {},
 ) {
-  const hubFileText = await myfetchtextWithRetry(hubUrl)
+  const hubFileText = await fetchTextCached(hubUrl)
   const hub = new HubFile(hubFileText)
 
   const genomesFileRelUrl = hub.data.genomesFile
@@ -35,7 +31,7 @@ export async function generateJBrowseConfigsForMultiGenomeHub(
   }
 
   const genomesFileUrl = resolve(genomesFileRelUrl, hubUrl)
-  const genomesFileText = await myfetchtextWithRetry(genomesFileUrl)
+  const genomesFileText = await fetchTextCached(genomesFileUrl)
   const genomesFile = new GenomesFile(genomesFileText)
 
   const configs = []
@@ -56,7 +52,7 @@ export async function generateJBrowseConfigsForMultiGenomeHub(
 
     let trackDbFile: TrackDbFile
     try {
-      const text = await myfetchtextWithRetry(trackDbUrl)
+      const text = await fetchTextCached(trackDbUrl)
       trackDbFile = new TrackDbFile(
         spliceIncludes(text, await fetchIncludes(text, trackDbUrl)),
       )

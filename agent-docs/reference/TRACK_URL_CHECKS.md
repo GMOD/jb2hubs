@@ -147,6 +147,28 @@ a url both hosts stopped answering is skipped and keeps its last verdict; a url
 last seen gone that got no answer exits 2, which leaves the canary's issue open.
 `check-pangenome-assets` (19 hgdownload urls) keeps its own pacing and no stop.
 
+Keeping the last build was all a config got from that stop, so a converter
+change reached neither hg38, whose species-tree listings come from hgdownload,
+nor any hub-backed assembly until a run where hgdownload answered throughout.
+`buildConfigs.ts` therefore reads its upstream text (hub.txt, trackDb includes,
+alignment-directory listings, chrom.sizes) through `fetchTextCached`
+(`hubtools/src/textCache.ts`), which keeps the last answer for each url in
+`ucsc2jbrowse/.textCache/`. That directory is gitignored and outside the built
+dir, so no sync or commit carries it. A copy younger than its TTL answers with
+no request. An older one is refetched through `myfetchtextWithRetry` and
+replaced, and when that fetch gets no answer (`isUnanswered`) the old copy
+answers instead, whatever its age, so the config rebuilds from the last known
+text. A definitive answer throws as it did uncached, and a 404 or 410 also
+deletes the copy, so a file upstream says is gone is never served. The TTL is 7
+to 10.5 days, fixed by a hash of the url so one run's copies do not all expire
+in one later run. A week cuts each url from a request every run to one a week or
+so, while an upstream trackDb change still reaches our configs within a week and
+a half. That lag is small beside the one for a file removed upstream, which
+`checkIfFileAccessible` notices only when its 90-to-135-day answer expires. A
+`--out-root` scratch build answers from the stored copies whatever their age,
+and for a url with none it fetches without storing; it writes and deletes
+nothing.
+
 ### The converter's probe skips tracks the drop rules remove
 
 `mergeBigFileTracks.ts` asks `isDroppedBeforeProbe` before it HEADs a track's

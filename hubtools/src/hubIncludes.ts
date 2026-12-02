@@ -1,4 +1,5 @@
-import { isGone, myfetchtextWithRetry, resolve } from './util.ts'
+import { fetchTextCached } from './textCache.ts'
+import { isGone, resolve } from './util.ts'
 
 const INCLUDE_LINE = /^include[ \t]+(\S+)[^\n]*$/gm
 
@@ -40,7 +41,7 @@ export async function fetchIncludes(
       .map(async name => {
         const url = resolve(name, baseUrl)
         try {
-          includes[name] = await myfetchtextWithRetry(url)
+          includes[name] = await fetchTextCached(url)
         } catch (e) {
           if (!isGone(e)) {
             throw e
