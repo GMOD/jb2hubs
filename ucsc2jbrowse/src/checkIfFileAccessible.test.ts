@@ -159,6 +159,38 @@ describe('checkIfFileAccessible', () => {
     assert.deepEqual(readCache(), {})
   })
 
+  it('logs only the urls that were really asked when the host stops answering under load', async () => {
+    setHgdownloadIntervalMs(2)
+    stubFetch(throws('fetch failed'))
+    const logged: string[] = []
+    const realError = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(' '))
+    }
+    try {
+      await Promise.all(
+        Array.from({ length: 20 }, (_, i) =>
+          checkIfFileAccessible({
+            url: `https://hgdownload.soe.ucsc.edu/gbdb/hg38/z${i}.bb`,
+            assembly,
+            retryDelayMs: 0,
+          }),
+        ),
+      )
+    } finally {
+      console.error = realError
+    }
+    const unreachable = logged.filter(line =>
+      line.startsWith('Could not reach upstream'),
+    )
+    assert.equal(calls.length, 10)
+    assert.ok(unreachable.length <= 10)
+    assert.deepEqual(
+      unreachable.filter(line => line.includes('HgdownloadNotAnswering')),
+      [],
+    )
+  })
+
   // hg38's alphaGenome composite: `a.bw` lost one `TypeError: fetch failed`
   // while c/g/t beside it answered 404 in the same second, so the only one of
   // the four that shipped was the one nothing had managed to ask about. A blip

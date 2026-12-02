@@ -3,6 +3,7 @@ import path from 'path'
 
 import {
   FETCH_TIMEOUT_MS,
+  HgdownloadNotAnswering,
   checked,
   hgdownloadFetch,
   hgdownloadRefuses,
@@ -208,9 +209,9 @@ export async function checkIfFileAccessible({
           `Inconclusive (${response.status}), keeping the last answer and not caching: ${url}`,
         )
       }
-    } else {
+    } else if (!(result.unreachable instanceof HgdownloadNotAnswering)) {
       console.error(
-        `Could not reach upstream in ${PROBE_ATTEMPTS} attempts, keeping the last answer and not caching: ${url} (${String(result.unreachable)})`,
+        `Could not reach upstream, keeping the last answer and not caching: ${url} (${String(result.unreachable)})`,
       )
     }
     return !cachedEntry?.blocked
