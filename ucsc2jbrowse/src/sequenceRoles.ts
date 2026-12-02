@@ -3,7 +3,7 @@ import path from 'path'
 
 import {
   checked,
-  isOptional,
+  isAbsentOr,
   isShape,
   isString,
   writeIfChanged,
@@ -13,7 +13,7 @@ import { GFF_DIR } from './addNcbiRefSeqGffTrack.ts'
 
 import type { FinalizeStep } from './utils/finalizeStep.ts'
 
-const optString = isOptional(isString)
+const optString = isAbsentOr(isString)
 
 const isNcbiSequence = isShape({
   genbank_accession: optString,
@@ -50,8 +50,14 @@ const HEADER = [
 const sequenceReportFile = (assemblyName: string) =>
   `${assemblyName}.sequence_report.tsv`
 
-const ncbiSequenceReportFile = (assemblyName: string) =>
-  path.join(GFF_DIR, `${assemblyName}.sequence_report.jsonl`)
+// The RefSeq assembly's report, then its paired GenBank assembly's, which can
+// list a sequence the RefSeq one leaves out (hs1's chrM). A sequence takes its
+// match from the first report that has one.
+const ncbiSequenceReportFiles = (assemblyName: string) =>
+  [
+    `${assemblyName}.sequence_report.jsonl`,
+    `${assemblyName}.genbank_sequence_report.jsonl`,
+  ].map(file => path.join(GFF_DIR, file))
 
 function dataLines(text: string) {
   return text
@@ -91,44 +97,62 @@ function ncbiSequenceIndex(reportJsonl: string) {
  * molecule type of the NCBI sequence sharing one of its names. Aliases past the
  * report's three name columns go on extra rows for the same sequence. Undefined
  * when no nuclear sequence joins as an assembled molecule, since a whole genome
- * of the mitochondrion alone is worse than every region.
+ * of the mitochondrion alone is worse than every region, or when the chromAlias
+ * header lacks the canonical column it is said to name.
  */
 export function deriveSequenceReport({
   chromAlias,
-  ncbiReport,
+  canonicalColumn,
+  ncbiReports,
 }: {
   chromAlias: string
-  ncbiReport: string
+  canonicalColumn?: string
+  ncbiReports: string[]
 }) {
-  const ncbi = ncbiSequenceIndex(ncbiReport)
-  const sequences = dataLines(chromAlias).map(([ucsc = '', ...cells]) => {
-    const aliases = [...new Set(cells.filter(c => c !== '' && c !== ucsc))]
-    const match = [ucsc, ...aliases]
-      .map(name => ncbi.get(name))
-      .find(s => s !== undefined)
-    const genbank = aliases.find(a => a === match?.genbank_accession)
-    const refseq = aliases.find(a => a === match?.refseq_accession)
-    const slots = [undefined, genbank, refseq]
-    const overflow: string[] = []
-    for (const alias of aliases.filter(a => a !== genbank && a !== refseq)) {
-      const free = slots.indexOf(undefined)
-      if (free === -1) {
-        overflow.push(alias)
-      } else {
-        slots[free] = alias
+  const header =
+    chromAlias
+      .split('\n')
+      .findLast(line => line.startsWith('#'))
+      ?.replace(/^#\s*/, '')
+      .split('\t')
+      .map(column => column.trim()) ?? []
+  const canonicalIdx = canonicalColumn ? header.indexOf(canonicalColumn) : 0
+  const indexes = ncbiReports.map(ncbiSequenceIndex)
+  const sequences = dataLines(chromAlias)
+    .filter(row => row[canonicalIdx])
+    .map(row => {
+      const ucsc = row[canonicalIdx] ?? ''
+      const aliases = [...new Set(row.filter(c => c !== '' && c !== ucsc))]
+      const match = indexes
+        .map(ncbi =>
+          [ucsc, ...aliases]
+            .map(name => ncbi.get(name))
+            .find(s => s !== undefined),
+        )
+        .find(s => s !== undefined)
+      const genbank = aliases.find(a => a === match?.genbank_accession)
+      const refseq = aliases.find(a => a === match?.refseq_accession)
+      const slots = [undefined, genbank, refseq]
+      const overflow: string[] = []
+      for (const alias of aliases.filter(a => a !== genbank && a !== refseq)) {
+        const free = slots.indexOf(undefined)
+        if (free === -1) {
+          overflow.push(alias)
+        } else {
+          slots[free] = alias
+        }
       }
-    }
-    const molecule = match?.assigned_molecule_location_type ?? ''
-    return {
-      lines: [
-        [ucsc, ...slots.map(s => s ?? ''), match?.role ?? '', molecule],
-        ...overflow.map(alias => [ucsc, alias, '', '', '', '']),
-      ],
-      nuclear:
-        match?.role === 'assembled-molecule' && !ORGANELLES.has(molecule),
-    }
-  })
-  return sequences.some(s => s.nuclear)
+      const molecule = match?.assigned_molecule_location_type ?? ''
+      return {
+        lines: [
+          [ucsc, ...slots.map(s => s ?? ''), match?.role ?? '', molecule],
+          ...overflow.map(alias => [ucsc, alias, '', '', '', '']),
+        ],
+        nuclear:
+          match?.role === 'assembled-molecule' && !ORGANELLES.has(molecule),
+      }
+    })
+  return canonicalIdx !== -1 && sequences.some(s => s.nuclear)
     ? [HEADER, ...sequences.flatMap(s => s.lines)]
         .map(line => line.join('\t'))
         .join('\n') + '\n'
@@ -144,8 +168,8 @@ function readLocal(dir: string, uri: unknown) {
 }
 
 /**
- * Points an assembly whose RefSeq accession downloadNcbiGff.sh fetched a
- * sequence report for at that report joined onto its mirrored chromAlias, so
+ * Points an assembly whose RefSeq accession downloadNcbiGff.sh fetched sequence
+ * reports for at those reports joined onto its mirrored chromAlias, so
  * the app knows which sequences are assembled molecules. Runs after
  * mirrorAssemblySidecars, whose local chromAlias it reads.
  */
@@ -154,17 +178,24 @@ export const addSequenceRoles = (outRoot?: string): FinalizeStep => ({
   run: ({ assemblyName, config, dir }) => {
     const assembly = config.assemblies[0]
     const aliasAdapter = assembly?.refNameAliases?.adapter
-    const reportPath = ncbiSequenceReportFile(assemblyName)
+    const reports = ncbiSequenceReportFiles(assemblyName).filter(
+      file => fs.existsSync(file) && fs.statSync(file).size > 0,
+    )
+    const columnName = aliasAdapter?.refNameColumnHeaderName
+    const canonicalColumn =
+      typeof columnName === 'string' ? columnName : undefined
     const chromAlias =
       aliasAdapter?.type === 'RefNameAliasAdapter' &&
-      aliasAdapter.refNameColumnHeaderName === undefined
+      aliasAdapter.refNameColumn === undefined &&
+      (columnName === undefined || typeof columnName === 'string')
         ? readLocal(dir, aliasAdapter.uri)
         : undefined
     const derived =
-      assembly && chromAlias && fs.existsSync(reportPath)
+      assembly && chromAlias && reports.length > 0
         ? deriveSequenceReport({
             chromAlias,
-            ncbiReport: fs.readFileSync(reportPath, 'utf8'),
+            canonicalColumn,
+            ncbiReports: reports.map(file => fs.readFileSync(file, 'utf8')),
           })
         : undefined
     const file = sequenceReportFile(assemblyName)
@@ -179,7 +210,7 @@ export const addSequenceRoles = (outRoot?: string): FinalizeStep => ({
     }
     const outcome = derived
       ? 'sequence roles'
-      : fs.existsSync(reportPath)
+      : reports.length > 0
         ? 'sequence report not joined'
         : undefined
     return outcome ? { [outcome]: 1 } : {}

@@ -72,10 +72,29 @@ for a in "$@"; do
   WANT["$a"]=1
 done
 
+# Writes one accession's NCBI sequence report to $2 unless it is already there.
+fetch_sequence_report() {
+  local acc="$1"
+  local report="$2"
+  if needs_gff_fetch "$report"; then
+    log "Downloading $(basename "$report") ($acc)..."
+    local tmp
+    tmp="$(dirname "$report")/.tmp.$(basename "$report")"
+    if datasets summary genome accession "$acc" --report sequence \
+      --as-json-lines >"$tmp"; then
+      mv "$tmp" "$report"
+    else
+      log "WARN: no NCBI sequence report for $acc"
+      rm -f "$tmp"
+    fi
+  fi
+}
+
 # Downloads, sorts, bgzips and indexes one assembly's NCBI RefSeq GFF into
-# gff/<db>.gff.gz, and fetches its sequence report into
-# gff/<db>.sequence_report.jsonl. Whether its seqids reach the assembly, and the track itself,
-# are src/addNcbiRefSeqGffTrack.ts's business, in the config build.
+# gff/<db>.gff.gz, and fetches its sequence reports into
+# gff/<db>.sequence_report.jsonl and gff/<db>.genbank_sequence_report.jsonl.
+# Whether its seqids reach the assembly, and the track itself, are
+# src/addNcbiRefSeqGffTrack.ts's business, in the config build.
 process_db() {
   local db="$1"
   local acc="$2"
@@ -99,17 +118,23 @@ process_db() {
   fi
 
   # Each sequence's NCBI role and molecule type, which src/sequenceRoles.ts
-  # joins onto the assembly's chromAlias. A failed fetch costs only the roles.
-  local report="$GFF_DIR/$db.sequence_report.jsonl"
-  if needs_gff_fetch "$report"; then
-    log "Downloading $db NCBI sequence report ($acc)..."
-    local tmp="$GFF_DIR/.tmp.$db.sequence_report.jsonl"
-    if datasets summary genome accession "$acc" --report sequence \
-      --as-json-lines >"$tmp"; then
-      mv "$tmp" "$report"
+  # joins onto the assembly's chromAlias: the RefSeq assembly's report, then
+  # its paired GenBank assembly's, which can list a sequence the RefSeq one
+  # leaves out (hs1's chrM). An empty file records that there is no pair, and
+  # a failed fetch costs only the roles.
+  fetch_sequence_report "$acc" "$GFF_DIR/$db.sequence_report.jsonl"
+  local genbank="$GFF_DIR/$db.genbank_sequence_report.jsonl"
+  if needs_gff_fetch "$genbank"; then
+    local paired
+    if paired=$(datasets summary genome accession "$acc" |
+      jq -r '.reports[0].paired_accession // empty'); then
+      if [ -n "$paired" ]; then
+        fetch_sequence_report "$paired" "$genbank"
+      else
+        : >"$genbank"
+      fi
     else
-      log "WARN: no NCBI sequence report for $db ($acc)"
-      rm -f "$tmp"
+      log "WARN: no NCBI summary for $db ($acc)"
     fi
   fi
 }
