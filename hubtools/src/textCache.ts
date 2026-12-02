@@ -2,8 +2,13 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 
-import { checked, isNumber, isShape, isString } from './guards.ts'
-import { isGone, isUnanswered, myfetchtextWithRetry } from './util.ts'
+import { isNumber, isShape, isString } from './guards.ts'
+import {
+  isGone,
+  isUnanswered,
+  jitteredTtlMs,
+  myfetchtextWithRetryAndSource,
+} from './util.ts'
 import { writeAtomic } from './writeIfChanged.ts'
 
 // Upstream text a build reads (hub.txt, trackDb includes, autoindex listings,
@@ -12,19 +17,17 @@ import { writeAtomic } from './writeIfChanged.ts'
 // (agent-docs/reference/TRACK_URL_CHECKS.md).
 const MIN_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
-// 7 to 10.5 days, fixed by the url's hash, so the copies one run stored do not
-// all expire in one later run.
-function ttlMs(digest: string) {
-  return (
-    MIN_TTL_MS * (1 + (Number.parseInt(digest.slice(0, 8), 16) % 1000) / 2000)
-  )
-}
-
 const isStoredText = isShape({
   url: isString,
   fetchedAt: isNumber,
   text: isString,
 })
+
+interface StoredText {
+  url: string
+  fetchedAt: number
+  text: string
+}
 
 // Off until a build names a directory: every other caller fetches as before.
 let cacheDir: string | undefined
@@ -41,54 +44,102 @@ export function setTextCacheReadOnly(value: boolean) {
   readOnly = value
 }
 
-type StoredText = { url: string; fetchedAt: number; text: string }
+// A copy that does not parse is refetched rather than failing every run.
+function readStored(file: string) {
+  try {
+    const parsed: unknown = fs.existsSync(file)
+      ? JSON.parse(fs.readFileSync(file, 'utf8'))
+      : undefined
+    return isStoredText(parsed) ? parsed : undefined
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error
+    }
+    console.error(`Refetching the unreadable copy ${file}`)
+    return undefined
+  }
+}
 
 async function refetch(
   file: string,
   url: string,
-  stored: StoredText | undefined,
+  standIn: StoredText | undefined,
   attempts?: number,
 ) {
   try {
-    const text = await myfetchtextWithRetry(url, attempts)
-    if (!readOnly) {
+    const { text, primaryDeclined } = await myfetchtextWithRetryAndSource(
+      url,
+      attempts,
+    )
+    const entry = { url, fetchedAt: Date.now(), text }
+    if (primaryDeclined) {
+      fs.rmSync(file, { force: true })
+    } else if (!readOnly) {
       fs.mkdirSync(path.dirname(file), { recursive: true })
-      writeAtomic(file, JSON.stringify({ url, fetchedAt: Date.now(), text }))
+      writeAtomic(file, JSON.stringify(entry))
     }
-    return text
+    return entry
   } catch (error) {
-    if (stored === undefined || !isUnanswered(error)) {
-      if (isGone(error) && !readOnly) {
+    if (standIn === undefined || !isUnanswered(error)) {
+      if (isGone(error)) {
         fs.rmSync(file, { force: true })
       }
       throw error
     }
-    console.error(
-      `No answer for ${url}, building from the copy fetched ${new Date(stored.fetchedAt).toISOString()}`,
-    )
-    return stored.text
+    const since = new Date(standIn.fetchedAt).toISOString()
+    console.error(`No answer for ${url}, building from its copy of ${since}`)
+    return standIn
   }
 }
 
-async function fetchThroughCache(dir: string, url: string, attempts?: number) {
+async function fetchThroughCache(
+  dir: string,
+  url: string,
+  attempts: number | undefined,
+  fetchedSince: number | undefined,
+) {
   const digest = createHash('sha256').update(url).digest('hex')
   const file = path.join(dir, `${digest}.json`)
-  const stored = fs.existsSync(file)
-    ? checked(JSON.parse(fs.readFileSync(file, 'utf8')), isStoredText, file)
-    : undefined
+  const stored = readStored(file)
   const current =
     stored !== undefined &&
-    (readOnly || Date.now() - stored.fetchedAt < ttlMs(digest))
-  return current ? stored.text : refetch(file, url, stored, attempts)
+    (readOnly ||
+      (fetchedSince === undefined
+        ? Date.now() - stored.fetchedAt < jitteredTtlMs(url, MIN_TTL_MS)
+        : stored.fetchedAt >= fetchedSince))
+  return current
+    ? stored
+    : refetch(
+        file,
+        url,
+        fetchedSince === undefined ? stored : undefined,
+        attempts,
+      )
 }
 
 /**
  * myfetchtextWithRetry through the text cache, once setTextCacheDir has named
- * one. A 404 or 410 deletes the stored copy, and every definitive answer
- * throws as it would uncached.
+ * one, with the time the text was fetched. A copy is current while younger
+ * than its TTL, or with `fetchedSince`, while fetched no earlier than that: a
+ * hub's includes pass their hub.txt's time, so they are refetched with it and
+ * never spliced into a hub.txt of another day. A copy older than `fetchedSince`
+ * does not stand in for an unanswered fetch. A 404 or 410 deletes the stored
+ * copy, every definitive answer throws as it would uncached, and text only the
+ * mirror served after the primary declined is returned but not kept.
  */
-export async function fetchTextCached(url: string, attempts?: number) {
+export async function fetchTextEntry(
+  url: string,
+  { attempts, fetchedSince }: { attempts?: number; fetchedSince?: number } = {},
+) {
   return cacheDir === undefined
-    ? myfetchtextWithRetry(url, attempts)
-    : fetchThroughCache(cacheDir, url, attempts)
+    ? {
+        text: (await myfetchtextWithRetryAndSource(url, attempts)).text,
+        fetchedAt: Date.now(),
+      }
+    : fetchThroughCache(cacheDir, url, attempts, fetchedSince)
+}
+
+export async function fetchTextCached(url: string, attempts?: number) {
+  const { text } = await fetchTextEntry(url, { attempts })
+  return text
 }

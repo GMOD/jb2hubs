@@ -166,7 +166,7 @@ export const addMitochondrion: FinalizeStep = {
         ? await fetchMitoContigs(chromSizes, dir, assembly.name)
         : { contigs: undefined, fetched: false }
     if (fetched) {
-      counts['chrom.sizes fetched remotely'] = 1
+      counts['chrom.sizes read upstream or from the text cache'] = 1
     }
     // undefined = chrom.sizes unavailable, so fall back to the UCSC convention
     // where the taxon has a mitochondrial code to say it has one; [] = the

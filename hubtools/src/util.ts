@@ -159,7 +159,11 @@ function fetchHosts(url: string) {
 // The backoff sits BEFORE each retry, not after each round: sleeping after the
 // last round spent 6s of the 12s deciding nothing, on the path a whole config
 // build exits from when one hub.txt loses all three attempts.
-export async function myfetchtextWithRetry(url: string, attempts = 3) {
+//
+// `primaryDeclined` says the text came from the mirror in a round where the
+// primary answered definitively without it, such as a 404 for a file the
+// mirror still serves.
+export async function myfetchtextWithRetryAndSource(url: string, attempts = 3) {
   const urls = fetchHosts(url)
   let lastError: unknown
   let transientError: unknown
@@ -172,15 +176,18 @@ export async function myfetchtextWithRetry(url: string, attempts = 3) {
     // backoff -- but a mirror 404 while the primary is unreachable is not
     // evidence the file is gone, so both have to agree before we stop asking.
     let answered = true
+    let primaryDeclined = false
     transientError = undefined
     for (const candidate of urls) {
       try {
-        return await myfetchtext(candidate)
+        return { text: await myfetchtext(candidate), primaryDeclined }
       } catch (e) {
         lastError = e
         if (!isDefinitive(e)) {
           transientError = e
           answered = false
+        } else if (candidate === url) {
+          primaryDeclined = true
         }
       }
     }
@@ -189,6 +196,21 @@ export async function myfetchtextWithRetry(url: string, attempts = 3) {
     }
   }
   throw transientError ?? lastError
+}
+
+export async function myfetchtextWithRetry(url: string, attempts = 3) {
+  const { text } = await myfetchtextWithRetryAndSource(url, attempts)
+  return text
+}
+
+// `minMs` to 1.5 times it, fixed by an FNV-1a hash of `key`, so entries cached
+// in one run do not all expire in one later run.
+export function jitteredTtlMs(key: string, minMs: number) {
+  let hash = 2166136261
+  for (let i = 0; i < key.length; i++) {
+    hash = Math.imul(hash ^ key.charCodeAt(i), 16777619) >>> 0
+  }
+  return minMs * (1 + (hash % 1000) / 2000)
 }
 
 // Builds the JBrowse defaultSession that opens a LinearGenomeView at the

@@ -88,12 +88,12 @@ function parseAutoindex(html: string) {
 // rounds and the hgdownload2 mirror on each, and it matters because a
 // transient failure here is not neutral: the config is rebuilt from scratch
 // every run and written whenever its text changed, so one unanswered listing
-// DELETES the track's nhLocation from the published config. On 2026-09-09 exactly that happened --
-// `TypeError: fetch failed` on hg38/multiz470way -- and the only reason no
-// config moved is that hg38's two trees are also pinned by hand in
-// ucscMixins/hg38.json, which is a backstop for two of the seven bigMaf tracks
-// in the corpus and none of the rest. A stored listing now stands in for one
-// that gets no answer.
+// DELETES the track's nhLocation from the published config. On 2026-09-09
+// exactly that happened -- `TypeError: fetch failed` on hg38/multiz470way --
+// and the only reason no config moved is that hg38's two trees are also pinned
+// by hand in ucscMixins/hg38.json, which is a backstop for two of the seven
+// bigMaf tracks in the corpus and none of the rest. A stored listing now stands
+// in for one that gets no answer.
 //
 // The 404-vs-transient split stays, and is now also what stops the retry: a
 // directory upstream does not publish answers the same way three times.

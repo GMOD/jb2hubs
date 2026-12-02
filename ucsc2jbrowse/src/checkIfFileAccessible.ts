@@ -8,6 +8,7 @@ import {
   hgdownloadFetch,
   hgdownloadRefuses,
   isDefinitiveStatus,
+  jitteredTtlMs,
   writeAtomic,
 } from 'hubtools'
 
@@ -22,11 +23,7 @@ const MIN_TTL_MS = 90 * 24 * 60 * 60 * 1000
 // in one run would otherwise all expire in one run: 47,208 entries share a
 // lastChecked, and hg38's 21,779 alone are 35-100 minutes of HEADs.
 function ttlMs(url: string) {
-  let hash = 2166136261
-  for (let i = 0; i < url.length; i++) {
-    hash = Math.imul(hash ^ url.charCodeAt(i), 16777619) >>> 0
-  }
-  return MIN_TTL_MS * (1 + (hash % 1000) / 2000)
+  return jitteredTtlMs(url, MIN_TTL_MS)
 }
 
 const cacheByAssembly = new Map<string, FileAccessCache>()

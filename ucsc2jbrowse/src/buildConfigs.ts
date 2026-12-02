@@ -41,7 +41,7 @@ import {
   alignmentSettings,
   enhanceConfigObject,
   fetchIncludes,
-  fetchTextCached,
+  fetchTextEntry,
   generateJBrowseConfigForAssemblyHub,
   groupRanker,
   includeNames,
@@ -256,8 +256,10 @@ async function baseConfig(
 ): Promise<JBrowseConfig> {
   const hub = hubUrl(genome)
   if (hub) {
-    const hubFileText = await fetchTextCached(hub)
-    const includes = await fetchIncludes(hubFileText, hub)
+    const { text: hubFileText, fetchedAt } = await fetchTextEntry(hub)
+    const includes = await fetchIncludes(hubFileText, hub, {
+      fetchedSince: fetchedAt,
+    })
     const gone = [hubFileText, ...Object.values(includes)]
       .flatMap(includeNames)
       .filter(name => !(name in includes))

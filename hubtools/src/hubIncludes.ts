@@ -1,4 +1,4 @@
-import { fetchTextCached } from './textCache.ts'
+import { fetchTextEntry } from './textCache.ts'
 import { isGone, resolve } from './util.ts'
 
 const INCLUDE_LINE = /^include[ \t]+(\S+)[^\n]*$/gm
@@ -28,11 +28,13 @@ export function spliceIncludes(
 /**
  * Fetches every file `text` includes, nested ones too, each relative to the file
  * that names it. A 404 or 410 leaves the name out of the result; any other
- * failure throws.
+ * failure throws. `fetchedSince` is the hub.txt's fetch time, which a cached
+ * include must not predate (fetchTextEntry).
  */
 export async function fetchIncludes(
   text: string,
   baseUrl: string,
+  { fetchedSince }: { fetchedSince?: number } = {},
   includes: Record<string, string> = {},
 ) {
   await Promise.all(
@@ -41,7 +43,7 @@ export async function fetchIncludes(
       .map(async name => {
         const url = resolve(name, baseUrl)
         try {
-          includes[name] = await fetchTextCached(url)
+          includes[name] = (await fetchTextEntry(url, { fetchedSince })).text
         } catch (e) {
           if (!isGone(e)) {
             throw e
@@ -49,7 +51,7 @@ export async function fetchIncludes(
           console.warn(`Included trackDb ${name} is gone: ${e.message}`)
           return
         }
-        await fetchIncludes(includes[name], url, includes)
+        await fetchIncludes(includes[name], url, { fetchedSince }, includes)
       }),
   )
   return includes
