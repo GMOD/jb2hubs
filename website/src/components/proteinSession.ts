@@ -224,8 +224,10 @@ function msaView(
     connectedViewId: `lgv-${transcript.geneName}`,
     connectedFeature: feature,
     uniprotId,
-    colorSchemeName: 'percent_identity_dynamic',
-    labelsAlignRight: true,
+    residues: {
+      encoding: { fill: { scale: { scheme: 'percent_identity_dynamic' } } },
+    },
+    labels: { align: 'right' },
     treeAreaWidth: 200,
   }
   switch (source.kind) {
