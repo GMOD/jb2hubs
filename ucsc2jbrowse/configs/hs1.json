@@ -33,9 +33,8 @@
       },
       "refNameAliases": {
         "adapter": {
-          "type": "RefNameAliasAdapter",
-          "refNameColumnHeaderName": "ucsc",
-          "uri": "hs1.chromAlias.txt"
+          "type": "NcbiSequenceReportAliasAdapter",
+          "uri": "hs1.sequence_report.tsv"
         }
       },
       "cytobands": {
@@ -35226,6 +35225,54 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hs1/hgUnique/hgUnique.hg38.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "hprcPclai",
+          "type": "bigBed 9 +",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/gbdb/hs1/hubs/public/hprcPclai.html\">hprcPclai.html</a>",
+          "mouseOver": "Window ${window}<br>Window PC1,PC2: ${pca}<br>Ancestry centroid: ${centroid}<br>Confidence: ${score}",
+          "visibility": "dense",
+          "shortLabel": "PCLAI Ancestry",
+          "group": "compGeno",
+          "onlyVisibility": "dense",
+          "detailsScript.scatterPlot.pca": "{\"dataUrl\":\"pclaiRefPanel.json\",\"exportFields\":[\"pca\",\"centroid\"],\"title\":\"Position in ancestry space\",\"xLabel\":\"PC1\",\"yLabel\":\"PC2\"}",
+          "priority": "30",
+          "itemRgb": "on",
+          "bigDataUrl": "/gbdb/hs1/hprcPclai/pclai.bb",
+          "metaDataUrl": "/gbdb/hs1/hprcPclai/pclaiRefPanel.json",
+          "denseClick": "on",
+          "longLabel": "Point cloud local ancestry inference (PCLAI)",
+          "dataVersion": "PCLAI v1.1"
+        }
+      },
+      "category": ["Comparative Genomics"],
+      "trackId": "hs1-hprcPclai",
+      "description": "Point cloud local ancestry inference (PCLAI)",
+      "assemblyNames": ["hs1"],
+      "name": "PCLAI Ancestry",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hs1/hprcPclai/pclai.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hs1-hprcPclai-LinearBasicDisplay",
+          "tooltip": "jexl:`Window ${get(feature,'window')}<br>Window PC1,PC2: ${get(feature,'pca')}<br>Ancestry centroid: ${get(feature,'centroid')}<br>Confidence: ${get(feature,'score')}`"
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
       }
     },
     {
