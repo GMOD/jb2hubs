@@ -142,8 +142,10 @@ nothing more but one request every five minutes, to see whether it is back:
 `myfetchtextWithRetry` and the sidecar download stop their retries, and a config
 that needed an answer keeps its last build. The count is per host, so
 hgdownload2 still serves the text fetches that fall back to it.
-`check-track-urls` (the GitHub canary, 300 urls at one a second) and
-`check-pangenome-assets` (19 hgdownload urls) keep their own pacing and no stop.
+`check-track-urls` (the GitHub canary) sends its HEADs through the same stop, so
+a url both hosts stopped answering is skipped and keeps its last verdict; a url
+last seen gone that got no answer exits 2, which leaves the canary's issue open.
+`check-pangenome-assets` (19 hgdownload urls) keeps its own pacing and no stop.
 
 ### The converter's probe skips tracks the drop rules remove
 

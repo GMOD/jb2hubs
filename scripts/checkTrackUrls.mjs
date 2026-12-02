@@ -120,6 +120,12 @@
 // because deleting the track would be the wrong fix. Only failures reach the
 // mirror, so it adds no load in the normal case.
 //
+// Once a host leaves ten requests in a row unanswered the run asks it nothing
+// more (hubtools/src/hgdownloadPace.ts), so a stalled hgdownload costs ten
+// requests rather than three per queued url. A url neither host was asked
+// about keeps its last verdict, and one last seen gone that got no answer
+// exits 2, which keeps the canary's issue open.
+//
 // Usage:
 //   node scripts/checkTrackUrls.mjs                       # budgeted, incremental
 //   node scripts/checkTrackUrls.mjs --db hg38,hg19        # everything for these
@@ -133,6 +139,14 @@ import { parseArgs } from 'node:util'
 
 import { linkedDescription } from '../ucsc2jbrowse/src/descriptionLink.ts'
 import { resolveBuiltDir } from './builtDir.mjs'
+import {
+  MIRROR,
+  conclusion,
+  createProber,
+  probeAll,
+  recordAnswers,
+  tally,
+} from './trackUrlProbe.ts'
 
 const { values } = parseArgs({
   options: {
@@ -172,9 +186,6 @@ const BUDGET = values.offline
     ? Infinity
     : Number(values.budget ?? 300)
 
-const PRIMARY = 'hgdownload.soe.ucsc.edu'
-const MIRROR = 'hgdownload2.soe.ucsc.edu'
-
 const STATE_FILE =
   values.state ?? path.join('ucsc2jbrowse', '.trackUrlCheck.json')
 
@@ -202,7 +213,6 @@ const only = values.db
   : undefined
 
 const isRemote = v => /^https?:\/\//.test(v)
-const canMirror = url => url.includes(PRIMARY)
 
 const LOCATION_KEYS = new Set(['uri', 'chromSizes'])
 
@@ -441,61 +451,6 @@ const probing =
 const queue = BUDGET === 0 ? [] : [...carried, ...probing]
 const deferred = stale.length - queue.length
 
-const GONE = new Set([404, 410])
-
-// A token-bucket gate every request passes through, so --concurrency controls
-// how many can be in flight and --rps controls how fast they are issued. The
-// second is the one that matters to the far end.
-let nextSlot = now
-async function throttle() {
-  const wait = Math.max(0, nextSlot - Date.now())
-  nextSlot = Math.max(nextSlot, Date.now()) + 1000 / RPS
-  if (wait > 0) {
-    await new Promise(resolve => setTimeout(resolve, wait))
-  }
-}
-
-async function head(url) {
-  await throttle()
-  try {
-    const res = await fetch(url, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    return { status: res.status, ok: res.ok }
-  } catch (e) {
-    return { status: 0, ok: false, error: e.message ?? String(e) }
-  }
-}
-
-// A 404 is believed on the first answer -- upstream is unambiguous about a file
-// it does not have, and re-asking to confirm just doubles the load. Everything
-// else gets a second chance, then the mirror.
-async function probe(url) {
-  const first = await head(url)
-  if (first.ok || GONE.has(first.status)) {
-    return { ...first, verdict: first.ok ? 'ok' : 'gone' }
-  }
-  const retry = await head(url)
-  if (retry.ok) {
-    return { ...retry, verdict: 'ok' }
-  }
-  if (GONE.has(retry.status)) {
-    return { ...retry, verdict: 'gone' }
-  }
-  if (!canMirror(url)) {
-    return { ...retry, verdict: 'transient' }
-  }
-  const mirror = await head(url.replace(PRIMARY, MIRROR))
-  if (mirror.ok) {
-    return { ...retry, verdict: 'primary-only', mirrorStatus: mirror.status }
-  }
-  if (GONE.has(mirror.status)) {
-    return { ...retry, verdict: 'gone', mirrorStatus: mirror.status }
-  }
-  return { ...retry, verdict: 'transient', mirrorStatus: mirror.status }
-}
-
 console.log(
   `${refs.length} data refs across ${configs.length} configs: ` +
     `${byUrl.size} distinct remote urls, ${relative.length} relative`,
@@ -522,26 +477,17 @@ if (values.offline) {
   )
 }
 
-const results = new Map()
-let done = 0
-let cursor = 0
-async function worker() {
-  while (cursor < queue.length) {
-    const { url } = queue[cursor++]
-    results.set(url, await probe(url))
-    done++
-    if (done % 100 === 0 || done === queue.length) {
-      process.stderr.write(`  probed ${done}/${queue.length}\n`)
-    }
-  }
-}
-await Promise.all(
-  Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker),
+const { probe } = createProber({ rps: RPS, timeoutMs: TIMEOUT_MS })
+const results = await probeAll(
+  queue.map(entry => entry.url),
+  probe,
+  CONCURRENCY,
+  line => process.stderr.write(`${line}\n`),
 )
 
-for (const [url, result] of results) {
-  state.urls[url] = { verdict: result.verdict, status: result.status, at: now }
-}
+const { probed, notAsked, gone, primaryOnly, transient, unconfirmedGone } =
+  tally(results, state.urls)
+recordAnswers(state.urls, results, now)
 // Urls no longer named by any config would otherwise accumulate forever.
 for (const url of Object.keys(state.urls)) {
   if (!byUrl.has(url)) {
@@ -550,26 +496,15 @@ for (const url of Object.keys(state.urls)) {
 }
 fs.writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`)
 
-const gone = []
-const primaryOnly = []
-const transient = []
-for (const [url, result] of results) {
-  const entry = { url, ...result, refs: byUrl.get(url) }
-  if (result.verdict === 'gone') {
-    gone.push(entry)
-  } else if (result.verdict === 'primary-only') {
-    primaryOnly.push(entry)
-  } else if (result.verdict === 'transient') {
-    transient.push(entry)
-  }
+const describe = ({ url }) => {
+  const named = byUrl.get(url)
+  return (
+    named
+      .map(r => `${r.db}/${r.label}`)
+      .slice(0, 4)
+      .join(', ') + (named.length > 4 ? ` +${named.length - 4} more` : '')
+  )
 }
-
-const describe = entry =>
-  entry.refs
-    .map(r => `${r.db}/${r.label}`)
-    .slice(0, 4)
-    .join(', ') +
-  (entry.refs.length > 4 ? ` +${entry.refs.length - 4} more` : '')
 
 console.log()
 for (const entry of unparseable) {
@@ -589,6 +524,14 @@ for (const entry of cachedGone) {
 for (const entry of gone) {
   console.log(
     `  GONE  HTTP ${entry.status > 0 ? entry.status : 'unreachable'}  ${entry.url}`,
+  )
+  console.log(`        named by ${describe(entry)}`)
+}
+for (const entry of unconfirmedGone) {
+  const last = state.urls[entry.url]
+  console.log(
+    `  GONE? HTTP ${last.status} on ${new Date(last.at).toISOString().slice(0, 10)}, ` +
+      `${entry.verdict === 'not-asked' ? 'not re-asked this run' : 'no answer this run'}  ${entry.url}`,
   )
   console.log(`        named by ${describe(entry)}`)
 }
@@ -624,16 +567,22 @@ if (values.json) {
         configs: configs.length,
         refs: refs.length,
         distinctUrls: byUrl.size,
-        probed: queue.length,
+        probed,
+        notAsked,
         skippedFresh: fresh.length,
         deferredByBudget: deferred,
-        gone: gone.map(e => ({ url: e.url, status: e.status, refs: e.refs })),
+        gone: gone.map(e => ({
+          url: e.url,
+          status: e.status,
+          refs: byUrl.get(e.url),
+        })),
         primaryOnly: primaryOnly.map(e => ({ url: e.url, status: e.status })),
         transient: transient.map(e => ({
           url: e.url,
           status: e.status,
           error: e.error,
         })),
+        unconfirmedGone: unconfirmedGone.map(e => e.url),
       },
       null,
       2,
@@ -646,35 +595,24 @@ const fatal =
   missingLocal.length +
   cachedGone.length +
   gone.length +
-  (values['fail-on-transient'] ? transient.length : 0)
+  (values['fail-on-transient'] ? transient.length + notAsked : 0)
 
+const ending = conclusion({
+  offline: Boolean(values.offline),
+  fatal,
+  deferred,
+  budget: BUDGET,
+  probed,
+  notAsked,
+  unconfirmedGone: unconfirmedGone.length,
+  primaryOnly: primaryOnly.length,
+  transient: transient.length,
+})
 console.log()
-if (deferred > 0 && !values.offline) {
-  console.log(
-    `${deferred} url(s) were NOT checked this run. This is a partial pass: ` +
-      `"no findings" means none among the ${queue.length} probed.`,
-  )
+for (const line of ending.log) {
+  console.log(line)
 }
-if (fatal > 0) {
-  console.error(
-    `${fatal} reference(s) are broken. Each one is a track that cannot open ` +
-      `in production; a config naming a 404 is invisible to every other gate.`,
-  )
-  process.exit(1)
+for (const line of ending.error) {
+  console.error(line)
 }
-if (values.offline) {
-  console.log(
-    `Every relative ref resolves on disk, and no config names a url the ` +
-      `build's cache records as gone. Upstream urls are not fetched by design ` +
-      `-- that is the daily track-url canary's job.`,
-  )
-} else {
-  console.log(
-    `No broken references among the ${queue.length} probed` +
-      (primaryOnly.length > 0
-        ? `, though ${primaryOnly.length} needed the mirror to prove it`
-        : '') +
-      (transient.length > 0 ? ` (${transient.length} inconclusive)` : '') +
-      '.',
-  )
-}
+process.exitCode = ending.code
