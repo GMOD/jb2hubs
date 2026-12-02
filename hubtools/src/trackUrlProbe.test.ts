@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import {
   resetHgdownloadAnswers,
   setHgdownloadIntervalMs,
-} from '../hubtools/src/hgdownloadPace.ts'
+} from './hgdownloadPace.ts'
 import {
   type ProbeResult,
   type StateEntry,
@@ -59,6 +59,41 @@ const verdicts = (results: Map<string, ProbeResult>) =>
 
 const count = (list: string[], verdict: string) =>
   list.filter(v => v === verdict).length
+
+describe('the canary asks a healthy host as it always has', () => {
+  const cases: [
+    string,
+    ((url: string) => Promise<Response>)[],
+    number,
+    string,
+  ][] = [
+    ['a 200 is believed at once', [answered(200)], 1, 'ok'],
+    ['a 404 is believed at once', [answered(404)], 1, 'gone'],
+    ['a 503 is asked again', [answered(503), answered(404)], 2, 'gone'],
+    [
+      'two failures go to the mirror',
+      [answered(503), answered(503), answered(200)],
+      3,
+      'primary-only',
+    ],
+  ]
+  for (const [name, replies, requests, verdict] of cases) {
+    it(name, async () => {
+      let i = 0
+      const calls = stubFetch(url => replies[i++]!(url))
+      const { results } = await run([primaryUrl(0)])
+      assert.equal(calls.length, requests)
+      assert.deepEqual(verdicts(results), [verdict])
+    })
+  }
+
+  it('never asks a mirror for a url off hgdownload', async () => {
+    const calls = stubFetch(answered(503))
+    const { results } = await run(['https://example.org/track.bb'])
+    assert.equal(calls.length, 2)
+    assert.deepEqual(verdicts(results), ['transient'])
+  })
+})
 
 describe('the canary stops asking a host that stopped answering', () => {
   it('asks nothing more once primary and mirror each leave ten unanswered', async () => {

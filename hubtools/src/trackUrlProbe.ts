@@ -2,15 +2,15 @@ import {
   HgdownloadNotAnswering,
   hgdownloadFetch,
   hgdownloadRefuses,
-} from '../hubtools/src/hgdownloadPace.ts'
-import { isUnanswered } from '../hubtools/src/util.ts'
+} from './hgdownloadPace.ts'
+import { isUnanswered } from './util.ts'
 
-export const PRIMARY = 'hgdownload.soe.ucsc.edu'
+const PRIMARY = 'hgdownload.soe.ucsc.edu'
 export const MIRROR = 'hgdownload2.soe.ucsc.edu'
 
 const GONE = new Set([404, 410])
 
-export const canMirror = (url: string) => url.includes(PRIMARY)
+const canMirror = (url: string) => url.includes(PRIMARY)
 
 export type Verdict = 'ok' | 'gone' | 'primary-only' | 'transient' | 'not-asked'
 
@@ -70,7 +70,11 @@ export function createProber({
       }
       return e instanceof HgdownloadNotAnswering
         ? undefined
-        : { status: 0, ok: false, error: String(e) }
+        : {
+            status: 0,
+            ok: false,
+            error: e instanceof Error ? e.message : String(e),
+          }
     }
   }
 

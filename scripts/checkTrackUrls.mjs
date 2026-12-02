@@ -137,8 +137,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { linkedDescription } from '../ucsc2jbrowse/src/descriptionLink.ts'
-import { resolveBuiltDir } from './builtDir.mjs'
 import {
   MIRROR,
   conclusion,
@@ -146,7 +144,9 @@ import {
   probeAll,
   recordAnswers,
   tally,
-} from './trackUrlProbe.ts'
+} from '../hubtools/src/trackUrlProbe.ts'
+import { linkedDescription } from '../ucsc2jbrowse/src/descriptionLink.ts'
+import { resolveBuiltDir } from './builtDir.mjs'
 
 const { values } = parseArgs({
   options: {
@@ -488,10 +488,14 @@ const results = await probeAll(
 const { probed, notAsked, gone, primaryOnly, transient, unconfirmedGone } =
   tally(results, state.urls)
 recordAnswers(state.urls, results, now)
-// Urls no longer named by any config would otherwise accumulate forever.
-for (const url of Object.keys(state.urls)) {
-  if (!byUrl.has(url)) {
-    delete state.urls[url]
+// Urls no longer named by any config would otherwise accumulate forever. A
+// --db run sees only its own configs, so pruning there would forget every other
+// db's urls, last-seen-gone ones included, and let the canary close its issue.
+if (!only) {
+  for (const url of Object.keys(state.urls)) {
+    if (!byUrl.has(url)) {
+      delete state.urls[url]
+    }
   }
 }
 fs.writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`)
