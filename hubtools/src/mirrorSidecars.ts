@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
+import { HgdownloadNotAnswering } from './hgdownloadPace.ts'
 import { FETCH_TIMEOUT_MS, isGone, myfetch } from './util.ts'
 import { writeAtomic } from './writeIfChanged.ts'
 
@@ -169,9 +170,13 @@ export async function downloadToFile(
       writeAtomic(dest, buf)
       return
     } catch (e) {
-      // a definitive answer, so retrying it is only a way to be slower about
-      // reaching the same conclusion
-      if (e instanceof SidecarGoneError) {
+      // a definitive answer, or a host this run has stopped asking, so
+      // retrying it is only a way to be slower about reaching the same
+      // conclusion
+      if (
+        e instanceof SidecarGoneError ||
+        e instanceof HgdownloadNotAnswering
+      ) {
         throw e
       }
       lastError = e

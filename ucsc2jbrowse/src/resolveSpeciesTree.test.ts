@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 
+import { resetHgdownloadAnswers } from 'hubtools'
+
 import {
   pickSpeciesTreeFile,
   resolveSpeciesTreeUri,
@@ -136,6 +138,7 @@ const throws = (message: string) => () => Promise.reject(new Error(message))
 beforeEach(() => {
   realFetch = globalThis.fetch
   process.env.CHECK_404 = 'true'
+  resetHgdownloadAnswers()
 })
 
 afterEach(() => {
@@ -197,6 +200,15 @@ describe('resolveSpeciesTreeUri', () => {
         alignmentUri: `${base}/hg38/multiz470way/multiz470way.bigMaf`,
       }),
       undefined,
+    )
+  })
+
+  it('rethrows when neither host answers, so the config keeps its last build', async () => {
+    stubFetch(responds(503))
+    await assert.rejects(
+      resolveSpeciesTreeUri({
+        alignmentUri: `${base}/hg38/multiz470way/multiz470way.bigMaf`,
+      }),
     )
   })
 

@@ -4,8 +4,9 @@ import path from 'path'
 import {
   FETCH_TIMEOUT_MS,
   checked,
+  hgdownloadFetch,
+  hgdownloadRefuses,
   isDefinitiveStatus,
-  waitForHgdownloadSlot,
   writeAtomic,
 } from 'hubtools'
 
@@ -135,13 +136,12 @@ type ProbeResult = { response: Response } | { unreachable: unknown }
 // request would otherwise keep a track whose file 404s.
 async function probe(key: string, retryDelayMs: number): Promise<ProbeResult> {
   let unreachable: unknown
-  for (let i = 0; i < PROBE_ATTEMPTS; i++) {
+  for (let i = 0; i < PROBE_ATTEMPTS && !hgdownloadRefuses(key); i++) {
     if (i > 0) {
       await new Promise(resolve => setTimeout(resolve, retryDelayMs * i))
     }
-    await waitForHgdownloadSlot(key)
     try {
-      const response = await fetch(key, {
+      const response = await hgdownloadFetch(key, {
         method: 'HEAD',
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
@@ -188,6 +188,9 @@ export async function checkIfFileAccessible({
     }
     if (readOnly) {
       return true
+    }
+    if (hgdownloadRefuses(key)) {
+      return !cachedEntry?.blocked
     }
 
     const result = await probe(key, retryDelayMs)

@@ -2,7 +2,12 @@ import fs from 'fs'
 
 import { isGenArkHubList, isJBrowseConfig } from './configGuards.ts'
 import { checked } from './guards.ts'
-import { waitForHgdownloadSlot } from './hgdownloadPace.ts'
+import {
+  HgdownloadNotAnswering,
+  hgdownloadFetch,
+  hgdownloadRefuses,
+  isDefinitiveStatus,
+} from './hgdownloadPace.ts'
 
 export function isErrnoCode(error: unknown, code: string) {
   return error instanceof Error && 'code' in error && error.code === code
@@ -36,28 +41,25 @@ export function isGone(error: unknown): error is HttpError {
   )
 }
 
-// Whether asking again would only get the same answer: 408 and 429 are the
-// 4xx that mean "ask again", and a 5xx is no answer at all.
-export function isDefinitiveStatus(status: number) {
-  return status < 500 && status !== 408 && status !== 429
-}
-
 function isDefinitive(error: unknown) {
   return error instanceof HttpError && isDefinitiveStatus(error.status)
 }
 
 // Nobody answered: the connection was refused, reset or stalled past its
-// deadline, or the status means ask again. It says nothing about the file.
+// deadline, the status means ask again, or hgdownload had stopped answering so
+// nobody was asked. It says nothing about the file.
 export function isUnanswered(error: unknown) {
   return error instanceof HttpError
     ? !isDefinitiveStatus(error.status)
     : (error instanceof TypeError && error.message === 'fetch failed') ||
-        (error instanceof DOMException && error.name === 'TimeoutError')
+        (error instanceof DOMException && error.name === 'TimeoutError') ||
+        error instanceof HgdownloadNotAnswering
 }
 
 export async function myfetch(url: string, timeoutMs = FETCH_TIMEOUT_MS) {
-  await waitForHgdownloadSlot(url)
-  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+  const res = await hgdownloadFetch(url, {
+    signal: AbortSignal.timeout(timeoutMs),
+  })
   if (!res.ok) {
     await res.body?.cancel()
     throw new HttpError(res.status, url)
@@ -161,7 +163,7 @@ export async function myfetchtextWithRetry(url: string, attempts = 3) {
   const urls = fetchHosts(url)
   let lastError: unknown
   let transientError: unknown
-  for (let i = 0; i < attempts; i++) {
+  for (let i = 0; i < attempts && (i === 0 || !hgdownloadRefuses(url)); i++) {
     if (i > 0) {
       await new Promise(r => setTimeout(r, 2000 * i))
     }

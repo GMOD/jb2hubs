@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 
-import { setHgdownloadIntervalMs } from 'hubtools'
+import { resetHgdownloadAnswers, setHgdownloadIntervalMs } from 'hubtools'
 
 import {
   checkIfFileAccessible,
@@ -66,6 +66,7 @@ beforeEach(() => {
   realFetch = globalThis.fetch
   process.env.CHECK_404 = 'true'
   setHgdownloadIntervalMs(0)
+  resetHgdownloadAnswers()
 })
 
 afterEach(() => {
@@ -136,6 +137,26 @@ describe('checkIfFileAccessible', () => {
     )
     assert.deepEqual(readCache(), {})
     assert.equal(calls.length, 3, 'it asked again before giving up')
+  })
+
+  it('asks a host that left ten requests unanswered nothing more, and keeps every last answer', async () => {
+    stubFetch(throws('fetch failed'))
+    const others = Array.from(
+      { length: 5 },
+      (_, i) => `https://hgdownload.soe.ucsc.edu/gbdb/hg38/x${i}.bb`,
+    )
+    for (const other of others) {
+      assert.equal(
+        await checkIfFileAccessible({ url: other, assembly, retryDelayMs: 0 }),
+        true,
+      )
+    }
+    assert.equal(
+      calls.length,
+      10,
+      'four urls of three tries, the fourth cut short',
+    )
+    assert.deepEqual(readCache(), {})
   })
 
   // hg38's alphaGenome composite: `a.bw` lost one `TypeError: fetch failed`
@@ -246,6 +267,24 @@ describe('checkIfFileAccessible', () => {
         await checkIfFileAccessible({ url, assembly, retryDelayMs: 0 }),
         false,
       )
+    })
+
+    it('keeps an expired gone entry gone, unasked, once hgdownload stopped answering', async () => {
+      seed({ [url]: Date.now() - 136 * DAY }, true)
+      stubFetch(throws('fetch failed'))
+      for (let i = 0; i < 4; i++) {
+        await checkIfFileAccessible({
+          url: `https://hgdownload.soe.ucsc.edu/gbdb/hg38/y${i}.bb`,
+          assembly,
+          retryDelayMs: 0,
+        })
+      }
+      const before = calls.length
+      assert.equal(
+        await checkIfFileAccessible({ url, assembly, retryDelayMs: 0 }),
+        false,
+      )
+      assert.equal(calls.length, before, 'nothing was asked')
     })
 
     it('keeps an expired gone entry gone on a 5xx', async () => {

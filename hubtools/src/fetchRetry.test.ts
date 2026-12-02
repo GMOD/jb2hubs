@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 
+import { resetHgdownloadAnswers } from './hgdownloadPace.ts'
 import {
   HttpError,
   isUnanswered,
@@ -19,6 +20,7 @@ const urlOf = (input: string | URL | Request) =>
 
 afterEach(() => {
   globalThis.fetch = realFetch
+  resetHgdownloadAnswers()
 })
 
 // Records every url asked for, answering each through `respond`, which throws

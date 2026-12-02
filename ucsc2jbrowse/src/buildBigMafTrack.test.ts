@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 
+import { resetHgdownloadAnswers } from 'hubtools'
+
 import { buildBigMafTrack } from './buildBigMafTrack.ts'
 
 const baseUrl = 'https://hgdownload.soe.ucsc.edu'
@@ -141,6 +143,7 @@ describe('buildBigMafTrack species tree', () => {
   afterEach(() => {
     globalThis.fetch = realFetch
     delete process.env.CHECK_404
+    resetHgdownloadAnswers()
   })
 
   it('wires the tree hgdownload ships beside the alignment', async () => {

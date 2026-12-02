@@ -128,6 +128,23 @@ gate) were already serial or capped.
 Whether these bursts caused the refusals is unproven, but neither sender needs
 the rate.
 
+### A build stops asking a host that stopped answering
+
+On 2026-12-02 hgdownload refused ada through a `run.sh --configs-only`: an hour
+in, 302 expired cache entries had each been asked three times, about 900
+requests, and every one had kept its last answer anyway. Pacing spreads requests
+out; it does not stop them. `hgdownloadFetch` (`hubtools/src/hgdownloadPace.ts`)
+counts each request to an hgdownload host as unanswered from the moment it is
+sent until an answer arrives (a 2xx, or any 4xx but 408 and 429), so requests
+stalled in flight count too. After ten in a row the process asks that host
+nothing more but one request every five minutes, to see whether it is back:
+`checkIfFileAccessible` keeps the cached answer without a request or a log line,
+`myfetchtextWithRetry` and the sidecar download stop their retries, and a config
+that needed an answer keeps its last build. The count is per host, so
+hgdownload2 still serves the text fetches that fall back to it.
+`check-track-urls` (the GitHub canary, 300 urls at one a second) and
+`check-pangenome-assets` (19 hgdownload urls) keep their own pacing and no stop.
+
 ### The converter's probe skips tracks the drop rules remove
 
 `mergeBigFileTracks.ts` asks `isDroppedBeforeProbe` before it HEADs a track's

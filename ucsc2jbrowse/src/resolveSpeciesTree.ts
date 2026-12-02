@@ -53,7 +53,7 @@
  * from. The gate is what keeps the cost at one small request per real
  * alignment.
  */
-import { isGone, myfetchtextWithRetry } from 'hubtools'
+import { isGone, isUnanswered, myfetchtextWithRetry } from 'hubtools'
 
 import { urlChecksEnabled } from './checkIfFileAccessible.ts'
 
@@ -111,8 +111,11 @@ async function listUcscDirectory(dirUrl: string) {
       await myfetchtextWithRetry(`${dirUrl}/`, LISTING_ATTEMPTS),
     )
   } catch (error) {
-    // "UCSC publishes no tree for this alignment" and "hgdownload was down"
-    // look identical in the config, so say which happened.
+    // Unanswered, the whole config keeps its last build (buildConfigs.ts)
+    // rather than publishing this track without the tree it had.
+    if (isUnanswered(error)) {
+      throw error
+    }
     if (isGone(error)) {
       console.error(
         `No alignment directory listing (${error.status}): ${dirUrl}`,
