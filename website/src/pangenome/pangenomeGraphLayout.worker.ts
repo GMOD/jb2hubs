@@ -26,6 +26,9 @@ import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 import type { GraphSpec } from '@jbrowse/bandage-core/grammar/spec'
 
+// half bandage-core's: Colin found the thick paths distracting (2026-11-25)
+const PATH_PX = NODE_PX / 2
+
 const SPEC = {
   // Plain JS: the reference drawn straight, an allele as a lens and a deletion
   // as an arch. FMMM is 434 KB of wasm and draws a tangle at this size.
@@ -33,16 +36,22 @@ const SPEC = {
   nodes: {
     encoding: {
       color: { value: MISSING_COLOR },
-      // half bandage-core's: Colin found the thick paths distracting
-      // (2026-11-25)
       strokeWidth: widthAt(
         { field: 'depth', scale: { type: 'sqrt' } },
-        NODE_PX / 2,
+        PATH_PX,
       ),
       // twice bandage-core's 0.3, so a row past the four lit still shows at
       // this node width: Colin found the unlit branches "super dim grey"
       // (2026-11-25)
       opacity: { field: 'lifted', scale: { range: [0.6, 1] } },
+    },
+  },
+  links: {
+    encoding: {
+      strokeWidth: widthAt(
+        { field: 'depth', scale: { type: 'linear' } },
+        PATH_PX,
+      ),
     },
   },
   // A lit thread is as wide as its share of the haplotypes. At the log of its
