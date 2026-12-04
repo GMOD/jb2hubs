@@ -5,14 +5,11 @@
 
 import { panSNHaplotype } from '@gmod/gfa-tabix'
 import { figureSvg } from '@jbrowse/bandage-core/figure'
-import { walkLayers } from '@jbrowse/bandage-core/figureData'
+import { NODE_PX, widthAt } from '@jbrowse/bandage-core/grammar/channels'
+import { MISSING_COLOR } from '@jbrowse/bandage-core/grammar/scale'
 import { layoutEngine } from '@jbrowse/bandage-core/layoutEngines'
 import { pathOrigin } from '@jbrowse/bandage-core/pathAnchoring'
-import {
-  engineSettingsOf,
-  forceLayout,
-  loadGraph,
-} from '@jbrowse/bandage-core/pipeline'
+import { forceLayout, loadGraph } from '@jbrowse/bandage-core/pipeline'
 import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 
@@ -27,38 +24,50 @@ import { serve } from './pangenomeWorkerClient.ts'
 
 import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
+import type { GraphSpec } from '@jbrowse/bandage-core/grammar/spec'
 
 const SPEC = {
   // Plain JS: the reference drawn straight, an allele as a lens and a deletion
   // as an arch. FMMM is 434 KB of wasm and draws a tangle at this size.
-  engine: 'stress',
-  nodeWidth: 'depth',
-  colorScheme: 'grey',
-  // half bandage-core's 6: Colin found the thick paths distracting (2026-11-25)
-  contigThickness: 3,
+  layout: { engine: 'stress' },
+  nodes: {
+    encoding: {
+      color: { value: MISSING_COLOR },
+      // half bandage-core's: Colin found the thick paths distracting
+      // (2026-11-25)
+      strokeWidth: widthAt(
+        { field: 'depth', scale: { type: 'sqrt' } },
+        NODE_PX / 2,
+      ),
+      // twice bandage-core's 0.3, so a row past the four lit still shows at
+      // this node width: Colin found the unlit branches "super dim grey"
+      // (2026-11-25)
+      opacity: { field: 'lifted', scale: { range: [0.6, 1] } },
+    },
+  },
   // A lit thread is as wide as its share of the haplotypes. At the log of its
   // count, CFH's deletion on 137 haplotypes drew 12.8 px and the 314 on the
   // reference would have drawn 14.5: the arc took all the emphasis and
-  // nothing said how many follow the reference. A node's share would be of
-  // the haplotypes drawn, GRCh38's walk among them, where the map's are of
-  // the haplotypes it places, so the graph states none.
-  countLaneWidth: 'share',
-  nodeShares: false,
-  compactKey: true,
+  // nothing said how many follow the reference.
+  threads: {
+    encoding: { strokeWidth: { field: 'count', scale: { type: 'linear' } } },
+  },
   // the map's rows are the only key to the lit lanes and give every count and
   // size, so the graph's key counts no haplotypes and has no thickness scale,
-  // and no node states its length: a fold groups lengths its own way, and HBA
-  // drew "3.8-4.3 kb" beside a row named −α3.7
-  keyCounts: false,
-  nodeLengths: false,
-  loopLengths: false,
-  // twice bandage-core's 0.3, so a row past the four lit still shows at this
-  // node width: Colin found the unlit branches "super dim grey" (2026-11-25)
-  liftFade: 0.6,
+  // and no node states its length or share: a fold groups lengths its own
+  // way, HBA drew "3.8-4.3 kb" beside a row named −α3.7, and a node's share
+  // would be of the haplotypes drawn, GRCh38's walk among them, where the
+  // map's are of the haplotypes it places
+  labels: {
+    lengths: { show: false },
+    loops: { show: false },
+    shares: { show: false },
+  },
+  legend: { compact: true, counts: false },
   width: 900,
   // room for a loop to draw across the width; a flat cut still draws 160 px
   height: 400,
-} as const
+} as const satisfies GraphSpec
 
 // A lit row's colour, by its place: the reference's blue, the row a visit
 // opens on or a click picks orange, then the next two commonest, each the
@@ -76,11 +85,8 @@ const LIT_COLOURS = (['blue', 'red', 'purple', 'green'] as const).map(
   },
 )
 
-const figureRegion = ({ chrom, start, end }: ParsedRegion) => ({
-  refName: chrom,
-  start,
-  end,
-})
+const dataRegion = ({ chrom, start, end }: ParsedRegion) =>
+  `${chrom}:${start}-${end}`
 
 // The latest cuts and layouts, each of a window with some haplotypes read in
 // full, so another row's highlight redraws without fetching. The worker drops
@@ -156,11 +162,7 @@ async function layOut(
   if (graph.nodes.length > FOLDED_NODE_LIMIT) {
     throw new TooTangled(graph.nodes.length)
   }
-  const { result } = await forceLayout(
-    graph,
-    engineSettingsOf(SPEC),
-    layoutEngine,
-  )
+  const { result } = await forceLayout(graph, SPEC, layoutEngine)
   return { graph, layout: result, abridged: abridgedWalks(tables) }
 }
 
@@ -203,17 +205,15 @@ async function drawGraph({
     rows,
   )
   const svg = figureSvg({ ...graph, paths, edges }, layout, {
-    ...SPEC,
-    region: figureRegion(region),
+    spec: {
+      ...SPEC,
+      data: { region: dataRegion(region) },
+      walks: lanes.map(({ row, name }) => ({
+        name,
+        encoding: { color: { value: LIT_COLOURS[row]!.hex } },
+      })),
+    },
     genes: pinned(genes, graph.referencePath),
-    walks: walkLayers(
-      lanes.length > 0
-        ? lanes.map(({ row, name }) => ({
-            walk: name,
-            color: { value: LIT_COLOURS[row]!.hex },
-          }))
-        : undefined,
-    ),
   })
   return {
     image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,

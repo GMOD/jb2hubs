@@ -171,8 +171,8 @@ importers:
         specifier: ^3.2.3
         version: 3.2.3
       '@jbrowse/bandage-core':
-        specifier: ^19.2.0
-        version: 19.2.0
+        specifier: ^21.0.0
+        version: 21.0.0
       '@leeoniya/ufuzzy':
         specifier: ^1.0.19
         version: 1.0.19
@@ -821,6 +821,10 @@ packages:
     resolution: {integrity: sha512-nRwa6MCvnHEYsA4o59PHAZOADcB8BLMQ72d1+TByoOHz0PYnoZPvzWBrQ2jloBbhEV7hcnjFvWNpIlcR7B7Elw==}
     engines: {node: '>=20'}
 
+  '@gmod/gfa-tabix@10.2.0':
+    resolution: {integrity: sha512-mmnb17gNXmYG2Cb9sg8rjBgFFFpAOot6jE6hG4bJx9X+E6oFOERUZXxTs9aXGpsYkiH2eYRslh7D3gsxPIgn9Q==}
+    engines: {node: '>=20'}
+
   '@gmod/range-cache-filehandle@2.0.0':
     resolution: {integrity: sha512-7sa2T4yeI4JNAQfzwrZedmpFtd3hLlH1/3xsSOxRNJWULtdKC++u0I1WRv+GLNqgHMdSTF/qZjIfawXK1QBt4w==}
 
@@ -1007,8 +1011,8 @@ packages:
   '@jbrowse/add-track-core@5.0.0-beta.22':
     resolution: {integrity: sha512-S5nWtTG2bb/aQHyEwjisGD6zRfnsXcyx+w4bLZnaaio+xTqQwiCZTl1cZ0/OcYBp8lzM4demTjgp6N8NpXgm3w==}
 
-  '@jbrowse/bandage-core@19.2.0':
-    resolution: {integrity: sha512-QFV5PekayASw9g5LMF9EN4j/5rhheaDI9U+z2UvRjSxsAr+hjoJyFoviGsyC77krxZpY2BGYnLqcdEZbqBfM/Q==}
+  '@jbrowse/bandage-core@21.0.0':
+    resolution: {integrity: sha512-4NXSOEb5y4MS5wzGDvhhr6/wFzfaMxePo8YHuwpKo5J+V1z+qFA2VfoLO/w+yz9lBwWlwJDb3qViKrqrtGOHoQ==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -1061,8 +1065,8 @@ packages:
   '@jbrowse/text-indexing-core@5.0.0-beta.22':
     resolution: {integrity: sha512-WVjENbZi+bDzJi+dTnKVc9QvcVMiZ+L7ez2KJkwOK8O9BE+uoKSfFFGZbF9IeA+srgLCasN+M0wbcS4nsa4JzA==}
 
-  '@jbrowse/tubemap-core@2.2.0':
-    resolution: {integrity: sha512-rzryd+LA7ZY0JU4EjEgGyPGUsstRm3fIFD9E1QF2uAH9+LwDnJM1nMEP/xXSdLfAbYDjom3kh/VxyD9oxJ5Eag==}
+  '@jbrowse/tubemap-core@4.0.0':
+    resolution: {integrity: sha512-gnxJgki6HTA9AEBaDRhuLT205mzMhNhlEAZIARbsj8IEen7bgLKIywR4T14po9qZC0L9kLJMMMi1wb5i4k48/Q==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -4816,6 +4820,11 @@ snapshots:
       '@gmod/bgzf-filehandle': 6.8.5
       generic-filehandle2: 2.5.1
 
+  '@gmod/gfa-tabix@10.2.0':
+    dependencies:
+      '@gmod/bgzf-filehandle': 6.8.5
+      generic-filehandle2: 2.5.1
+
   '@gmod/range-cache-filehandle@2.0.0':
     dependencies:
       generic-filehandle2: 2.5.1
@@ -4946,14 +4955,15 @@ snapshots:
 
   '@jbrowse/add-track-core@5.0.0-beta.22': {}
 
-  '@jbrowse/bandage-core@19.2.0':
+  '@jbrowse/bandage-core@21.0.0':
     dependencies:
       '@gmod/gbz-base': 7.4.1
+      '@gmod/gfa-tabix': 10.2.0
       '@gmod/tabix': 3.13.1
       '@jbrowse/graph-fmmm-layout': 1.0.2
       '@jbrowse/graph-fold': 2.0.0
       '@jbrowse/graph-stress-layout': 1.1.0
-      '@jbrowse/tubemap-core': 2.2.0
+      '@jbrowse/tubemap-core': 4.0.0
 
   '@jbrowse/cigar-utils@5.0.0-beta.22': {}
 
@@ -5038,7 +5048,7 @@ snapshots:
       '@jbrowse/add-track-core': 5.0.0-beta.22
       ixixx: 3.1.1
 
-  '@jbrowse/tubemap-core@2.2.0': {}
+  '@jbrowse/tubemap-core@4.0.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
