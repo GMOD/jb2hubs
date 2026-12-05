@@ -136,17 +136,24 @@ function gfaTabixUrls({ uri, format, csi }) {
   ])
 }
 
-// GfaWalksSyntenyAdapter's `walksUri` is a prefix of the same kind: the graph
-// plugin reads `<walksUri>.walks.gz` and its directory `.idx`.
+// A `walksUri` (GfaWalksSyntenyAdapter, or a GfaTabixAdapter reading walks) is
+// a prefix of the same kind: the graph plugin reads `<walksUri>.walks.gz` and
+// its directory `.idx`.
 const walksUrls = walksUri => [
   `${walksUri}.walks.gz`,
   `${walksUri}.walks.gz.idx`,
 ]
 
 function urlsForAdapter(adapter) {
-  return typeof adapter.walksUri === 'string'
-    ? walksUrls(adapter.walksUri)
-    : urlsForUri(adapter)
+  const { coarse } = adapter
+  return [
+    ...(typeof adapter.walksUri === 'string'
+      ? walksUrls(adapter.walksUri)
+      : urlsForUri(adapter)),
+    ...(typeof coarse?.uri === 'string'
+      ? gfaTabixUrls({ csi: adapter.csi, ...coarse })
+      : []),
+  ]
 }
 
 function urlsForUri(adapter) {
@@ -155,13 +162,7 @@ function urlsForUri(adapter) {
     return []
   }
   if (adapter.type === 'GfaTabixAdapter') {
-    const { coarse } = adapter
-    return [
-      ...gfaTabixUrls(adapter),
-      ...(typeof coarse?.uri === 'string'
-        ? gfaTabixUrls({ csi: adapter.csi, ...coarse })
-        : []),
-    ]
+    return gfaTabixUrls(adapter)
   }
   const indexed = ['.bed.gz', '.vcf.gz', '.gff.gz', '.gff3.gz'].some(e =>
     uri.endsWith(e),

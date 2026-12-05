@@ -59,26 +59,18 @@
     {
       "type": "GraphTrack",
       "trackId": "mouse_minigraph_segments",
-      "name": "Mouse strain pangenome (rGFA segments)",
+      "name": "Mouse strain pangenome, read from the walk file",
       "assemblyNames": ["mm39"],
       "adapter": {
         "type": "GfaTabixAdapter",
-        "uri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph",
-        "format": 2,
-        "assemblyNameToPanSN": {
-          "mm39": "mm39"
-        },
+        "walksUri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.mm39",
         "coarse": {
           "uri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.fold10000",
           "format": 2,
           "aboveBpPerPx": 1000
-        }
-      },
-      "displayDefaults": {
-        "encoding": {
-          "color": {
-            "value": "jexl:get(feature,'rank')==0?'rgb(52,152,219)':'rgb(237,137,44)'"
-          }
+        },
+        "assemblyNameToPanSN": {
+          "mm39": "mm39#0"
         }
       },
       "displays": [
@@ -121,7 +113,11 @@
         }
       },
       "displayDefaults": {
-        "encoding": { "color": { "value": "rgb(130,130,130)" } }
+        "encoding": {
+          "color": {
+            "value": "rgb(130,130,130)"
+          }
+        }
       }
     },
     {

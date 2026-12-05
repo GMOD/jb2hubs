@@ -72,7 +72,8 @@ interface PangenomeGraphVcf {
 // alone.
 export interface PangenomeGraphBrowser extends InBucket {
   configUrl: string
-  // rGFA segments track, which a graph launch opens as the graph
+  // The graph track a graph launch opens: the walk file where the graph has
+  // one, else the segment index
   segmentsTrackId: string
   bubblesTrackId: string
   geneTrackId: string
