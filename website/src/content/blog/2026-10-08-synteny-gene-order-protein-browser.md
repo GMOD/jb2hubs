@@ -55,7 +55,7 @@ bubbles on the others.
 On the human graph the page also reads which structural forms the haplotypes
 carry in the window and how many share each one. A **Haplotypes** launch then
 opens one lane per form, commonest first, each drawn in its own assembly's
-coordinates with its own gene models, and a **BandageJS** link lays the same
+coordinates with its own gene models, and a **panbandage** link lays the same
 haplotypes out as a graph.
 
 A whole chromosome opens from its name, drawn from a coarse tier of the graph

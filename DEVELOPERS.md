@@ -111,7 +111,7 @@ them and resolves the path per request — the swap takes effect immediately.
 Every genomes.jbrowse.org response says `Access-Control-Allow-Origin: *` and
 exposes `Accept-Ranges`, `Content-Range`, `Content-Encoding` and
 `Content-Length`, as jbrowse.org's S3 CORS does. Other pages can therefore read
-the site: BandageJS searches `searchIndex.json` for genomes by name, and a
+the site: panbandage searches `searchIndex.json` for genomes by name, and a
 browser can range-read any file here.
 
 CloudFront sets these headers, not nginx. The response headers policy

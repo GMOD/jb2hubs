@@ -1026,7 +1026,7 @@ single-event window at most 50 times its event's length.
 An audit opened all 202 links the four pages then offered on `main`, at 1400 by
 900, and timed each until its screenshot stopped changing. Medians to drawn were
 variants 1.7 s, graph 2.5 s, bubbles 2.5 s, a whole chromosome 3.2 s, haplotype
-lanes 4.7 s and BandageJS 5.3 s; the slowest link that drew took 7.0 s. The
+lanes 4.7 s and panbandage 5.3 s; the slowest link that drew took 7.0 s. The
 problems were in what the links showed, and each finding below is a rule in
 `pangenomeLinks.ts` or a flag on a locus:
 
@@ -1113,10 +1113,10 @@ None of these is worth rebuilding as it was:
   `PangeneMatrix`) drew 100 haplotypes from lh3's `human100` graph under charts
   computed over HPRC's 232 samples. It mixed two cohorts at one locus, and only
   the caption said so.
-- **The Variants and BandageJS links** beside Open in JBrowse (dropped
+- **The Variants and panbandage links** beside Open in JBrowse (dropped
   2026-11-30). Variants opened the same callset matrix over the hg38 config
   without the graph, plus the HPRC array inversion and duplication BEDs.
-  BandageJS opened the window's walk cut in another app; the owner would rather
+  panbandage opened the window's walk cut in another app; the owner would rather
   not send readers there, and the page draws the cut itself.
 - **`/pangenomes/explorer`**, a card grid of loci with class filters and a
   per-locus dashboard of four bar charts over the callset, with the per-locus
