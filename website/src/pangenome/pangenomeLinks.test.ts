@@ -14,7 +14,6 @@ import {
 import {
   graphLanesUrl,
   graphRegionUrl,
-  haplotypeLanesForRegion,
   regionLaunches,
 } from './pangenomeLinks.ts'
 import { PANGENOME_LOCI } from './pangenomeLoci.ts'
@@ -551,68 +550,6 @@ test('the owned graph config names every track the launches open', () => {
   }
 })
 
-test('the haplotypes launch narrows the lane track to the haplotypes given, named by PanSN', () => {
-  const { config, spec } = parseLaunch(
-    haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES)!,
-  )
-  assert.equal(config, HPRC_GRAPH_BROWSER.configUrl)
-  // the CFHR3-CFHR1 deletion is a known allele, so its track rides along,
-  // and so does the GWAS Catalog
-  assert.deepEqual(
-    spec.sessionTracks?.map(t => [t.trackId, t.adapter]),
-    [
-      [
-        'hprc-known-alleles',
-        {
-          type: 'Gff3Adapter',
-          uri: 'https://jbrowse.org/pangenome/hprc-grch38/known-alleles.gff3',
-        },
-      ],
-      [GWAS_ROW.trackId, GWAS_CATALOG.adapter],
-    ],
-  )
-  const view = spec.views[0]!
-  assert.equal(view.loc, `${cfhr.chrom}:${cfhr.start + 1}-${cfhr.end}`)
-  const [genes, alleles, gwas, lanes] = view.tracks as Record<string, unknown>[]
-  assert.deepEqual(gwas, GWAS_ROW)
-  assert.deepEqual(alleles, {
-    trackId: 'hprc-known-alleles',
-    type: 'LinearBasicDisplay',
-    height: 50,
-  })
-  assert.deepEqual(genes, {
-    trackId: HPRC_GRAPH_BROWSER.geneTrackId,
-    type: 'LinearBasicDisplay',
-    geneGlyphMode: 'longestCoding',
-    displayMode: 'compact',
-    height: 60,
-  })
-  const { height, ...display } = lanes!
-  assert.deepEqual(display, {
-    trackId: HPRC_GRAPH_BROWSER.haplotypeLanesTrackId,
-    type: 'MultiWaySyntenyDisplay',
-    laneGeneTracks: [HPRC_GRAPH_BROWSER.geneTrackId],
-    rows: {
-      kept: HAPLOTYPES,
-      labels: Object.fromEntries(HAPLOTYPES.map(h => [h, h])),
-    },
-  })
-  assert.equal(typeof height, 'number')
-})
-
-test('a lane standing for its form says how many haplotypes share it', () => {
-  const { spec } = parseLaunch(
-    haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES, undefined, {
-      [HAPLOTYPES[0]!]: 140,
-      [HAPLOTYPES[1]!]: 1,
-    })!,
-  )
-  const [, , , lanes] = spec.views[0]!.tracks as Record<string, unknown>[]
-  const { labels } = lanes!.rows as { labels: Record<string, string> }
-  assert.equal(labels[HAPLOTYPES[0]!], `${HAPLOTYPES[0]} · 1 of 140 alike`)
-  assert.equal(labels[HAPLOTYPES[1]!], HAPLOTYPES[1])
-})
-
 test('a window read as one structure says so on the graph launch', () => {
   const about = (oneStructure: boolean) =>
     Object.fromEntries(
@@ -624,32 +561,6 @@ test('a window read as one structure says so on the graph launch', () => {
   const read = about(true)
   assert.ok(!plain.graph!.includes('share one structure'))
   assert.match(read.graph!, /share one structure/)
-})
-
-test('a focused haplotypes launch pins only the focused lane on top', () => {
-  const { spec } = parseLaunch(
-    haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES, HAPLOTYPES[1])!,
-  )
-  const [, , , lanes] = spec.views[0]!.tracks as Record<string, unknown>[]
-  assert.deepEqual((lanes!.rows as { sort: string[] }).sort, [HAPLOTYPES[1]])
-})
-
-test('the haplotypes launch is undefined without the lane track or haplotypes', () => {
-  assert.equal(haplotypeLanesForRegion(HPRC_DATASET, cfhr, []), undefined)
-  assert.equal(
-    haplotypeLanesForRegion(
-      {
-        ...HPRC_DATASET,
-        graphBrowser: {
-          ...HPRC_GRAPH_BROWSER,
-          haplotypeLanesTrackId: undefined,
-        },
-      },
-      cfhr,
-      HAPLOTYPES,
-    ),
-    undefined,
-  )
 })
 
 // The adapter names a lane after the assembly `assemblyNameToPanSN` maps its

@@ -1123,16 +1123,15 @@ None of these is worth rebuilding as it was:
   `*.vcfsummary.json` summaries, the `notes[]` caveats, the per-locus
   `significance` sentences and the PangyPlot fallback (`externalGraphBrowser`).
 
-### A locus's haplotypes are lanes, and the callset picks which
+### A locus's haplotypes group by structure, and the callset picks which
 
-The Haplotypes launch (`haplotypeLanesForRegion`) opens the
-`hprc_v2_1_walk_lanes` track (`GfaWalksSyntenyAdapter` over the walk files at
-`walksUri`), one lane per haplotype walk, narrowed to the window's panel. The
-panel is one haplotype per structural **form** in the window, commonest first:
-every form where there are at most 10, and the commonest 8 otherwise. The spec
-holds the panel as `rows.kept` and `rows.sort`, so one track in the config
-serves every window. The walk files take 5 requests a window where a gbz-base
-track took 23 to 57.
+The panel is one haplotype per structural **form** in the window, commonest
+first: every form where there are at most 10, and the commonest 8 otherwise. No
+page launch opens the `hprc_v2_1_walk_lanes` track (`GfaWalksSyntenyAdapter`
+over the walk files at `walksUri`); the tutorial figures' saved sessions do, so
+its lanes display names the RefSeq track in `laneGeneTracks`. Unnamed, the
+reference lane would take the first GFF3 on hg38, and a session's own tracks,
+such as the known alleles, are listed before the config's.
 
 **The forms come from a genome-wide sidecar, not from a per-locus read of the
 callset**, so the box can answer the same question for a window nobody curated.

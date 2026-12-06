@@ -257,66 +257,6 @@ export function graphRegionUrl(
   )
 }
 
-// A lane, its name line and the gene names under it.
-const LANE_HEIGHT_PX = 40
-
-const laneLabel = (haplotype: string, alike = 1) =>
-  alike > 1 ? `${haplotype} · 1 of ${alike} alike` : haplotype
-
-// A window's haplotypes as lanes read from the graph. `rows.kept` decides which
-// walks are fetched and drawn, so the config's one lane track serves every
-// window, and the display stacks them by structure, below `first` where one is
-// named. `rows.labels` names each by its PanSN prefix, since every lane is HPRC
-// release 2, and says how many haplotypes share the lane's structure where
-// `alike` counts more than the lane itself, since one lane stands for its form.
-//
-// Undefined without the lane track or without haplotypes to draw.
-export function haplotypeLanesForRegion(
-  dataset: PangenomeDataset,
-  region: GraphRegion,
-  haplotypes: string[],
-  first?: string,
-  alike: Readonly<Record<string, number>> = {},
-) {
-  const graph = dataset.graphBrowser
-  const trackId = graph.haplotypeLanesTrackId
-  if (!trackId || haplotypes.length === 0) {
-    return undefined
-  }
-  const annotations = annotationRows(dataset, region)
-  return specUrl(
-    graph.configUrl,
-    [
-      {
-        type: 'LinearGenomeView',
-        assembly: dataset.reference.assembly,
-        loc: locOf(region),
-        tracks: [
-          geneRow(graph),
-          ...annotations.tracks,
-          {
-            trackId,
-            type: 'MultiWaySyntenyDisplay',
-            // Unnamed, the reference lane takes the first GFF3 on its
-            // assembly, and a session track is listed before the config's, so
-            // the known alleles would draw as its genes.
-            laneGeneTracks: [graph.geneTrackId],
-            rows: {
-              kept: haplotypes,
-              labels: Object.fromEntries(
-                haplotypes.map(h => [h, laneLabel(h, alike[h])]),
-              ),
-              ...(first ? { sort: [first] } : {}),
-            },
-            height: LANE_HEIGHT_PX * (haplotypes.length + 1),
-          },
-        ],
-      },
-    ],
-    annotations.sessionTracks,
-  )
-}
-
 export interface LaunchLink {
   kind: 'graph' | 'bubbles'
   label: string
