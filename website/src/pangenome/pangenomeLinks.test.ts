@@ -591,6 +591,7 @@ test('the haplotypes launch narrows the lane track to the haplotypes given, name
   assert.deepEqual(display, {
     trackId: HPRC_GRAPH_BROWSER.haplotypeLanesTrackId,
     type: 'MultiWaySyntenyDisplay',
+    laneGeneTracks: [HPRC_GRAPH_BROWSER.geneTrackId],
     rows: {
       kept: HAPLOTYPES,
       labels: Object.fromEntries(HAPLOTYPES.map(h => [h, h])),

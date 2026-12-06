@@ -292,12 +292,15 @@ export function haplotypeLanesForRegion(
         assembly: dataset.reference.assembly,
         loc: locOf(region),
         tracks: [
-          // The reference lane draws these genes too, but unnamed.
           geneRow(graph),
           ...annotations.tracks,
           {
             trackId,
             type: 'MultiWaySyntenyDisplay',
+            // Unnamed, the reference lane takes the first GFF3 on its
+            // assembly, and a session track is listed before the config's, so
+            // the known alleles would draw as its genes.
+            laneGeneTracks: [graph.geneTrackId],
             rows: {
               kept: haplotypes,
               labels: Object.fromEntries(
