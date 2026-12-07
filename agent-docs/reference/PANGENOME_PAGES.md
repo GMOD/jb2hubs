@@ -523,12 +523,14 @@ compares the 222 samples both sets hold (measured 2026-10-21):
 
 **The page headlines these alleles.** At UGT2B17, CFHR, RHD, HP, GSTM1, GSTT1,
 FLNA, CYP2D6 and HBA, the allele's card or the first lane names the allele above
-at the share above, from walk forms. The live region says the headline, the
-largest common change and the reference's share; the page shows neither since
+at the share above, from walk forms. The live region says the reference's
+share and the share the rows leave out; the page shows neither since
 2026-11-21, when the reference's row took its place at the top of every map. A
 window no haplotype keeps the reference's structure in draws that row empty, at
-0%. GSTT1 headlined a 55 kb insertion in 5% until the headline counted a change
-sized twice once (54.2 kb on most carriers, 54.6 kb on the rest); it reads 46%.
+0%. Until 2026-12-07 the live region also named the largest common change with
+a share counted over every haplotype whose sides came within 50 bp of it, and
+said "5 bp replaced by 87 bp, in 100%" at chr8:40,885,235 where 45 of 462 carry
+it; it names no change until a count matches the rows'.
 On the sidecar, HBA drew no lane for −α3.7 (17 forms of 50–580 bp insertions
 took the panel) and AMY1 read "GRCh38's structure: none"; walk forms gave HBA
 its four forms and AMY1 its 42% at GRCh38's length.
@@ -985,7 +987,7 @@ three places:
 - **The page** names each allele in a window under 150 kb, with what it does,
   what the reference carries, its carriers counted live from the forms, and its
   papers.
-- **The map and the live region** call a change by the allele's drawn name
+- **The map** calls a change by the allele's drawn name
   ("Celtic polled" for "ins 209bp", "Hp1" for HP's 1.7 kb deletion).
   `drawnChangeOf` matches a mark within 1 kb of the allele, in the same
   direction, within 10% of the size.
