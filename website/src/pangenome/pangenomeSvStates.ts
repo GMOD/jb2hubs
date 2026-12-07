@@ -326,6 +326,11 @@ export interface StructuralFormsResult {
   nonReferenceMajority: number
   // the fewest carriers a state needs to tell a form apart
   minCarriers: number
+  // walks only: the reference form's haplotypes with a change of floorBp or
+  // more no form states, and each change's carriers by changeKey
+  floorBp?: number
+  leftOut?: string[]
+  stateCarriers?: Record<string, string[]>
 }
 
 const ranking = (genotypes: string) => {

@@ -12,7 +12,8 @@
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off GRCh38's route
-// - prints each row's count under "haplotypes with exactly these": the
+// - prints each row's count under "haplotypes with exactly these", or
+//   "haplotypes" where the rows leave out changes under 1 kb or more: the
 //   haplotypes whose own departures in the walk file make exactly the row's
 //   changes, at the sizes its name states where it states them all, and no
 //   others; and calls a change a deletion or an insertion only where its
@@ -58,8 +59,6 @@ if (!base) {
 const SITE = base.replace(/\/+$/, '')
 const TIMEOUT = Number(values.timeout)
 const OTHER_MOST = 0.1
-const REFERENCE_ROW = "GRCh38's structure"
-const COUNT_HEAD = 'haplotypes with exactly these'
 const OTHER_ROW = 'other combinations'
 
 if (values.out) {
@@ -73,6 +72,7 @@ const site = (file, of = '../website/src/pangenome') =>
 const { HPRC_DATASET } = await site('pangenomeDataset.ts')
 const { regionAnswer } = await site('pangenomeAnswer.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
+const { countHeading, referenceRowLabel } = await site('pangenomeProse.ts')
 const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
 const { FOLD_BELOW_BP } = await site('pangenomeGraphLayout.ts')
 const fromWebsite = createRequire(
@@ -102,7 +102,7 @@ async function walkFacts(example) {
   const { region, reading } = answer
   const panel = reading?.panel
   const rows = (panel?.rows ?? []).map(r => ({
-    name: r.label === '' ? REFERENCE_ROW : r.label,
+    name: r.label === '' ? referenceRowLabel(panel, 'GRCh38') : r.label,
     members: r.members,
     marks: r.marks,
   }))
@@ -160,7 +160,8 @@ function routes(graph) {
 // The rule a graph page meets, read off the walks alone
 function graphRule({ panel, rows, graph }) {
   const placed = panel?.placed ?? 0
-  const other = placed - sum(rows.map(r => r.members.length))
+  const other =
+    placed - (panel?.leftOut ?? 0) - sum(rows.map(r => r.members.length))
   const { reference, of } = routes(graph)
   const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
   const referenceRow = rows[0]
@@ -559,8 +560,10 @@ function viewProblems(map, state, facts, window) {
 // The map's own text: the count column's name, the rest's row, and the box
 function mapProblems(map, facts) {
   const other = map.rest.find(r => r.name === OTHER_ROW)
-  const expected = sum(facts.rows.map(r => r.members.length))
+  const expected =
+    sum(facts.rows.map(r => r.members.length)) + (facts.panel?.leftOut ?? 0)
   const placed = facts.panel?.placed ?? 0
+  const countHead = facts.panel ? countHeading(facts.panel) : 'haplotypes'
   const said = map.allele.flatMap(text =>
     [
       ...text
@@ -580,9 +583,9 @@ function mapProblems(map, facts) {
       : []
   })
   return [
-    ...(map.head.includes(COUNT_HEAD)
+    ...(map.head.includes(countHead)
       ? []
-      : [`the count column is not named "${COUNT_HEAD}"`]),
+      : [`the count column is not named "${countHead}"`]),
     ...(/other forms/.test(map.body) ? ['the page says "other forms"'] : []),
     ...(placed > expected && numberOf(other?.count ?? '0') !== placed - expected
       ? [

@@ -522,3 +522,117 @@ test('a duplication that replaces a stretch is named by both sides and shares no
     ],
   )
 })
+
+const across = (
+  n: number,
+  prefix: string,
+  departures: Departure[] = [],
+  covered: [number, number][] = [[WINDOW.start, WINDOW.end]],
+) =>
+  Array.from({ length: n }, (_, i) => ({
+    haplotype: `${prefix}${i}#1`,
+    covered,
+    departures,
+  }))
+
+test("a haplotype whose change runs past the window's edge is not counted as the reference's structure, nor as another combination", () => {
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...across(20, 'REF'),
+        ...across(10, 'DEL', [change(1000, 7000, 0)]),
+        ...across(10, 'PAST', [change(19_000, 25_000, 0)]),
+      ],
+      WINDOW,
+    ),
+    { exact: true },
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 20],
+      ['6 kb deletion', 10],
+    ],
+  )
+  assert.equal(panel.reference, 20)
+  assert.equal(panel.leftOut, 10)
+  assert.equal(panel.placed, 40)
+})
+
+test('a change past the edge is judged by its sides, not its net length', () => {
+  const result = formsOfWalks(
+    [
+      ...across(20, 'REF'),
+      ...across(10, 'DEL', [change(1000, 7000, 0)]),
+      ...across(10, 'SWAP', [change(19_900, 20_100, 180)]),
+    ],
+    WINDOW,
+  )
+  assert.equal(result.leftOut.length, 10)
+  assert.ok(result.leftOut.every(h => h.startsWith('SWAP')))
+})
+
+test('a stretch most haplotypes walk and one leaves out is a change; one none walk is not', () => {
+  const hole: [number, number][] = [
+    [WINDOW.start, 9000],
+    [11_000, WINDOW.end],
+  ]
+  const someWalk = formsOfWalks(
+    [
+      ...across(20, 'REF'),
+      ...across(10, 'DEL', [change(1000, 7000, 0)]),
+      ...across(5, 'HOLE', [], hole),
+    ],
+    WINDOW,
+  )
+  assert.deepEqual(
+    someWalk.leftOut,
+    across(5, 'HOLE').map(h => h.haplotype),
+  )
+  const noneWalk = formsOfWalks(
+    [
+      ...across(20, 'REF', [], hole),
+      ...across(10, 'DEL', [change(1000, 7000, 0)], hole),
+    ],
+    WINDOW,
+  )
+  assert.deepEqual(noneWalk.leftOut, [])
+})
+
+test("a change's carriers are those whose own walks make it, whichever row or combination holds them", () => {
+  const result = formsOfWalks(
+    [
+      ...across(200, 'D', [change(1000, 7000, 0)]),
+      ...across(150, 'I', [change(12_000, 12_000, 3000)]),
+      ...across(100, 'R'),
+      ...across(2, 'X', [change(1000, 7000, 0), change(12_000, 12_000, 3000)]),
+    ],
+    WINDOW,
+  )
+  assert.deepEqual(result.forms.find(f => f.other)?.members, ['X0#1', 'X1#1'])
+  const panel = structuralPanel(result, { exact: true })!
+  assert.deepEqual(
+    panel.changes.map(c => [c.mark.kind, c.carriers, c.similarCarriers]),
+    [
+      ['deletion', 202, 202],
+      ['insertion', 152, 152],
+    ],
+  )
+})
+
+test("a change's hover names it in its row's own words", () => {
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...across(20, 'REF'),
+        ...across(9, 'SHORT', [change(1000, 3000, 0)]),
+        ...across(3, 'LONG', [change(1000, 3200, 0)]),
+      ],
+      WINDOW,
+    ),
+    { exact: true },
+  )!
+  const row = panel.rows[1]!
+  assert.equal(row.label, '2–2.2 kb deletion')
+  assert.deepEqual(row.titles, ['2–2.2 kb deletion'])
+})

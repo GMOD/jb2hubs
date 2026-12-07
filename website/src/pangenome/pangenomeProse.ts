@@ -42,6 +42,30 @@ export const steps = (n: number) =>
 export const percent = (n: number, of: number) =>
   n > 0 && n < of / 100 ? '<1%' : `${Math.round((100 * n) / of)}%`
 
+const LEAST_FLOOR_BP = 50
+
+const stated = (floorBp?: number) => (floorBp ?? 0) > LEAST_FLOOR_BP
+
+export const referenceRowLabel = (
+  panel: Pick<StructuralPanel, 'floorBp'>,
+  referenceLabel: string,
+) =>
+  stated(panel.floorBp)
+    ? `No change gains or loses ${bp(panel.floorBp ?? 0)} or more`
+    : `${referenceLabel}'s structure`
+
+const referenceShared = (floorBp: number | undefined, referenceLabel: string) =>
+  stated(floorBp)
+    ? `no change that gains or loses ${bp(floorBp ?? 0)} or more`
+    : `${referenceLabel}'s structure`
+
+export const countHeading = (
+  panel: Pick<StructuralPanel, 'exact' | 'floorBp'>,
+) =>
+  panel.exact && !stated(panel.floorBp)
+    ? 'haplotypes with exactly these'
+    : 'haplotypes'
+
 // A change at least this share of the haplotypes aligned at its site carry is
 // common enough to lead the headline.
 const COMMON_SHARE = 0.05
@@ -54,11 +78,9 @@ const COMMON_SHARE = 0.05
 export function headline(panel: StructuralPanel, referenceLabel: string) {
   const named = panel.changes.filter(c => c.mark.kind !== 'shift')
   const alignedAtAny = (m: FormMark) =>
-    Math.max(
-      ...named
-        .filter(c => similar(c.mark, m))
-        .map(c => alignedAt(panel, c.mark)),
-    )
+    named
+      .filter(c => similar(c.mark, m))
+      .reduce((most, c) => Math.max(most, alignedAt(panel, c.mark)), 0)
   const largest = named
     .filter(c => c.similarCarriers >= COMMON_SHARE * alignedAtAny(c.mark))
     .toSorted((a, b) => sizeOf(b.mark) - sizeOf(a.mark))[0]
@@ -86,7 +108,7 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
       : []),
     panel.reference === 0
       ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
-      : `${share} of haplotypes here have ${referenceLabel}'s structure${shifted ? `, and ${shifted}` : ''}.`,
+      : `${share} of haplotypes here have ${referenceShared(panel.floorBp, referenceLabel)}${shifted ? `, and ${shifted}` : ''}.`,
   ].join(' ')
 }
 
@@ -98,24 +120,31 @@ const count = (n: number, noun: string) =>
 // runs past the window: at chr9:40.25 Mb the graph calls 22 of its 462.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
-  const unaligned = reading.matrixRows.omitted.length
-  const uncalled = unaligned - reading.pastEdge
+  const uncalled = reading.matrixRows.omitted.length - reading.pastEdge
+  const pastEdge = reading.pastEdge + reading.leftOut
+  const unaligned = uncalled + pastEdge
   const aligned = reading.haplotypes - unaligned
+  const verb =
+    aligned === 1
+      ? 'has'
+      : reading.nonReferenceMajority === 0 && stated(reading.floorBp)
+        ? 'have'
+        : 'share'
   const who =
     unaligned > 0
-      ? `The ${count(aligned, 'haplotype')} the ${whose} calls here ${aligned === 1 ? 'has' : 'share'}`
-      : `The ${whose}'s ${reading.haplotypes} haplotypes share`
+      ? `The ${count(aligned, 'haplotype')} the ${whose} calls here ${verb}`
+      : `The ${whose}'s ${reading.haplotypes} haplotypes ${verb}`
   const what =
     reading.nonReferenceMajority > 0
       ? `one structure${unaligned > 0 ? '' : ' here'}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
-      : `${referenceLabel}'s structure${unaligned > 0 ? '' : ' here'}`
+      : `${referenceShared(reading.floorBp, referenceLabel)}${unaligned > 0 ? '' : ' here'}`
   const apart = [
     ...(uncalled > 0
       ? [`The ${whose} has no call for ${uncalled.toLocaleString('en-US')}.`]
       : []),
-    ...(reading.pastEdge > 0
+    ...(pastEdge > 0
       ? [
-          `${reading.pastEdge.toLocaleString('en-US')} ${reading.pastEdge === 1 ? 'has' : 'have'} a change running past this window.`,
+          `${pastEdge.toLocaleString('en-US')} ${pastEdge === 1 ? 'has' : 'have'} a change running past this window.`,
         ]
       : []),
   ]

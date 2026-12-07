@@ -14,14 +14,13 @@ import {
   spanStyle,
 } from './pangenomeMapLayout.ts'
 import { gains } from './pangenomeMarks.ts'
+import { changeKey, notAligned } from './pangenomePanels.ts'
 import {
-  alignedAt,
-  changeKey,
-  nameChange,
-  notAligned,
-  plainName,
-} from './pangenomePanels.ts'
-import { bp, percent } from './pangenomeProse.ts'
+  bp,
+  countHeading,
+  percent,
+  referenceRowLabel,
+} from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -143,28 +142,10 @@ const STATE_TITLES = {
   rarer: 'A change fewer than 1% carry',
 }
 
-function changeTitle(
-  m: FormMark,
-  carriers: number | undefined,
-  panel: StructuralPanel,
-) {
-  const plain = plainName(m)
-  const named = nameChange(panel, m)
-  const what = named === plain ? plain : `${named} (${plain})`
-  const aligned = alignedAt(panel, m)
-  return carriers === undefined
-    ? what
-    : `${what}: ${carriers} of ${aligned} haplotypes aligned here (${percent(carriers, aligned)})`
-}
-
-const markTitle = (
-  m: FormMark,
-  carriers: number | undefined,
-  panel: StructuralPanel,
-) =>
+const markTitle = (m: FormMark, title: string | undefined) =>
   m.kind === 'uncalled' || m.kind === 'bypassed' || m.kind === 'rarer'
     ? STATE_TITLES[m.kind]
-    : changeTitle(m, carriers, panel)
+    : title
 
 function FormRow({
   row,
@@ -172,7 +153,7 @@ function FormRow({
   region,
   shade,
   panel,
-  carriers,
+  carried,
   lit,
   swatch,
   focused,
@@ -184,7 +165,7 @@ function FormRow({
   region: ParsedRegion
   shade: WindowGene[]
   panel: StructuralPanel
-  carriers: ReadonlyMap<string, number>
+  carried: ReadonlySet<string>
   lit?: string
   swatch?: Drawn['lit'][number]
   focused: boolean
@@ -237,9 +218,9 @@ function FormRow({
               key={i}
               className={`ui-mark ${look(m)}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
               style={spanStyle(p)}
-              title={markTitle(m, carriers.get(key), panel)}
+              title={markTitle(m, row.titles[i])}
               onMouseEnter={() => {
-                onHover(carriers.has(key) ? key : undefined)
+                onHover(carried.has(key) ? key : undefined)
               }}
               onMouseLeave={() => {
                 onHover(undefined)
@@ -294,13 +275,13 @@ function CountRow({
 
 // What the count column counts, over it: on an exact panel the haplotypes
 // with exactly a row's changes, else those a row gathers
-function CountHead({ exact }: { exact: boolean }) {
+function CountHead({ panel }: { panel: StructuralPanel }) {
   return (
     <div className="ui-lane ui-lane-head">
       <span className="ui-lane-name" />
       <span className="ui-track" />
       <span className="ui-lane-count">
-        <span>{exact ? 'haplotypes with exactly these' : 'haplotypes'}</span>
+        <span>{countHeading(panel)}</span>
       </span>
       <span className="ui-lane-share" />
     </div>
@@ -339,13 +320,12 @@ export default function PangenomeMap({
   const [lit, setLit] = useState<string>()
   const namedSet = new Set(named)
   const shade = genes.filter(g => namedSet.has(g.symbol))
-  const carriers = new Map(
-    panel.changes.map(c => [changeKey(c.mark), c.carriers]),
-  )
-  const { rows, placed: aligned, unplaced, pastEdge } = panel
-  const uncalled = unplaced - pastEdge
+  const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
+  const { rows, placed: aligned, unplaced, leftOut } = panel
+  const uncalled = unplaced - panel.pastEdge
+  const pastEdge = panel.pastEdge + leftOut
   const total = aligned + unplaced
-  const shown = rows.reduce((n, r) => n + r.shares, 0)
+  const shown = rows.reduce((n, r) => n + r.shares, 0) + leftOut
   return (
     <>
       <div className={`ui-lanes${lit ? ' has-lit' : ''}`}>
@@ -357,18 +337,18 @@ export default function PangenomeMap({
             named={namedSet}
           />
         )}
-        <CountHead exact={panel.exact} />
+        <CountHead panel={panel} />
         {rows.map(row => {
           const { haplotype } = row
           return (
             <FormRow
               key={haplotype ?? ''}
               row={row}
-              label={row.label || `${referenceLabel}'s structure`}
+              label={row.label || referenceRowLabel(panel, referenceLabel)}
               region={region}
               shade={shade}
               panel={panel}
-              carriers={carriers}
+              carried={carried}
               lit={lit}
               swatch={swatches.find(s => s.haplotype === haplotype)}
               focused={haplotype !== undefined && focus === haplotype}
@@ -397,10 +377,14 @@ export default function PangenomeMap({
             title={`No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${aligned}`}
           />
         )}
-        {unplaced * 100 >= total && pastEdge > 0 && (
+        {(leftOut > 0 || (unplaced * 100 >= total && pastEdge > 0)) && (
           <CountRow
             name={`${pastEdge} with a change past this window`}
-            title={`${pastEdge} of ${total} haplotypes carry a change that runs past this window and was not read whole; shares are of the other ${aligned}`}
+            title={
+              leftOut > 0
+                ? `${pastEdge} of ${total} haplotypes carry a change that runs past this window or that no row above compares; shares are of the ${aligned} with a call here, ${leftOut} of this row among them`
+                : `${pastEdge} of ${total} haplotypes carry a change that runs past this window and was not read whole; shares are of the other ${aligned}`
+            }
           />
         )}
       </div>

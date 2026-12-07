@@ -12,11 +12,13 @@ import {
   RegionTooLargeError,
   STRUCTURAL_BP,
   changeKind,
+  formStateAt,
   stateKey,
   structuralForms,
 } from '@gmod/gfa-tabix'
 
 import { formDeltas } from './pangenomeMarks.ts'
+import { changeKey } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
@@ -158,6 +160,94 @@ export function unmarkedChanges(
   )
 }
 
+interface Span {
+  start: number
+  end: number
+}
+
+function walkedByMost(haplotypes: HaplotypeDepartures[], window: Span) {
+  const steps = new Map<number, number>()
+  for (const { covered } of haplotypes) {
+    let at = window.start
+    for (const [a, b] of covered.toSorted((x, y) => x[0] - y[0])) {
+      const [start, end] = [Math.max(a, at), Math.min(b, window.end)]
+      if (start < end) {
+        steps.set(start, (steps.get(start) ?? 0) + 1)
+        steps.set(end, (steps.get(end) ?? 0) - 1)
+      }
+      at = Math.max(at, end)
+    }
+  }
+  const most: Span[] = []
+  let depth = 0
+  const at = [...steps].toSorted((a, b) => a[0] - b[0])
+  for (const [i, [pos, step]] of at.entries()) {
+    depth += step
+    const next = at[i + 1]?.[0]
+    if (next !== undefined && 2 * depth > haplotypes.length) {
+      most.push({ start: pos, end: next })
+    }
+  }
+  return most
+}
+
+function holes(covered: [number, number][], window: Span) {
+  const gaps: Span[] = []
+  let at = window.start
+  for (const [a, b] of covered.toSorted((x, y) => x[0] - y[0])) {
+    if (a > at && at < window.end) {
+      gaps.push({ start: at, end: Math.min(a, window.end) })
+    }
+    at = Math.max(at, b)
+  }
+  return at < window.end ? [...gaps, { start: at, end: window.end }] : gaps
+}
+
+const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end
+
+// A joined change inside the window is judged by its net length, one crossing
+// its edge by its sides, as the rest of it is unread
+function changesAtFloor(
+  { departures, covered }: HaplotypeDepartures,
+  floorBp: number,
+  window: Span,
+  walked: Span[],
+) {
+  return (
+    joinedRuns(departures).some(run => {
+      const sides = sidesOf(run.parts)
+      return run.refEnd >= window.start && run.refStart <= window.end
+        ? run.refStart >= window.start && run.refEnd <= window.end
+          ? Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
+          : sides.refLength >= floorBp || sides.altLength >= floorBp
+        : false
+    }) || holes(covered, window).some(h => walked.some(w => overlaps(h, w)))
+  )
+}
+
+export function referenceLeftOut(
+  haplotypes: HaplotypeDepartures[],
+  forms: StructuralForm[],
+  floorBp: number,
+  window: Span,
+) {
+  const reference = new Set(
+    forms.filter(f => !f.other && f.marks.length === 0).flatMap(f => f.members),
+  )
+  const placed = new Set(forms.flatMap(f => f.members))
+  const walked = walkedByMost(
+    haplotypes.filter(h => placed.has(h.haplotype)),
+    window,
+  )
+  return haplotypes
+    .filter(
+      h =>
+        reference.has(h.haplotype) &&
+        changesAtFloor(h, floorBp, window, walked),
+    )
+    .map(h => h.haplotype)
+}
+
 // The sites a form's marks or states name, in reference order, numbered as
 // the page numbers informative sites
 function pageSites(result: StructuralForms) {
@@ -277,12 +367,14 @@ export function walkFormsResult(
     const site = result.sites[s]!
     return { start: site.refStart, end: site.refEnd, aligned: site.covered }
   })
-  const siteOf = (m: Mark) => {
-    const at = spans.findIndex(
+  const siteAt = (m: Mark) =>
+    spans.findIndex(
       s =>
         s.start <= m.refEnd + STRUCTURAL_BP &&
         m.refStart <= s.end + STRUCTURAL_BP,
     )
+  const siteOf = (m: Mark) => {
+    const at = siteAt(m)
     if (at < 0) {
       spans.push({ start: m.refStart, end: m.refEnd, aligned: 0 })
     }
@@ -385,7 +477,40 @@ export function walkFormsResult(
       ),
     ]
   })
+  const carriers = new Map<string, Set<string>>()
+  const carry = (m: FormMark, haplotypes: readonly string[]) => {
+    const held = carriers.get(changeKey(m)) ?? new Set<string>()
+    for (const h of haplotypes) {
+      held.add(h)
+    }
+    carriers.set(changeKey(m), held)
+  }
+  for (const f of result.forms.filter(form => form.key !== OTHER_STATE)) {
+    for (const m of f.marks) {
+      const state = formStateAt(result, f, m.site)
+      carry(
+        pageMark(m, index.get(m.site)!),
+        result.sites[m.site]?.states.find(s => s.key === state)?.carriers ??
+          f.members,
+      )
+    }
+  }
+  const placed = new Set(result.forms.flatMap(f => f.members))
+  for (const [member, made] of unmarked) {
+    for (const m of placed.has(member) ? made : []) {
+      const site = siteAt(m)
+      if (site >= 0) {
+        carry(
+          { ...m, site, state: stateKey(m), start: m.refStart, end: m.refEnd },
+          [member],
+        )
+      }
+    }
+  }
   return {
+    stateCarriers: Object.fromEntries(
+      [...carriers].map(([key, held]) => [key, [...held]]),
+    ),
     sites: result.sites.filter(s => !s.edge).length,
     informative: result.informative.length,
     informativeSites: spans,
@@ -418,11 +543,16 @@ export function formsOfWalks(
     window,
     exclude: EXCLUDED_SAMPLES,
   })
-  return walkFormsResult(
+  const forms = walkFormsResult(
     result,
     unmarkedChanges(haplotypes, result.floorBp, window),
     new Map(haplotypes.map(h => [h.haplotype, h.departures])),
   )
+  return {
+    ...forms,
+    floorBp: result.floorBp,
+    leftOut: referenceLeftOut(haplotypes, forms.forms, result.floorBp, window),
+  }
 }
 
 export async function walkFileForms(

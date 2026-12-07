@@ -33,6 +33,8 @@ export interface Reading {
   // Undefined where nothing in the window tells the haplotypes apart.
   panel?: StructuralPanel
   pastEdge: number
+  leftOut: number
+  floorBp?: number
   rareCarriers: number
   nonReferenceMajority: number
   matrixRows: MatrixRows
@@ -155,6 +157,8 @@ async function readForms(
       exact: source === 'walks',
     }),
     pastEdge: forms.pastEdge.length,
+    leftOut: forms.leftOut?.length ?? 0,
+    floorBp: forms.floorBp,
     rareCarriers: forms.rareCarriers.length,
     nonReferenceMajority: forms.nonReferenceMajority,
     matrixRows: {

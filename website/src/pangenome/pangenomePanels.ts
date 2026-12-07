@@ -107,7 +107,12 @@ const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
     tag(m).includes(' net ')
       ? `${spaced(sizeOf(m))} realigned, ${shorterOrLonger(m.delta)}`
       : `${spaced(sizeOf(m))} realigned`,
-  replacement: m => replacedSides(m).join(' replaced by '),
+  replacement: m =>
+    m.refEnd === m.refStart
+      ? `${spaced(m.altLength)} insertion`
+      : m.altLength === 0
+        ? `${spaced(m.refEnd - m.refStart)} deletion`
+        : replacedSides(m).join(' replaced by '),
 }
 
 const wordKind = (m: ChangeMark) =>
@@ -166,16 +171,20 @@ export function rangedName(m: FormMark, alike: FormMark[]) {
   const sizes = alike
     .filter(isChange)
     .flatMap(o => (sidesOf ? [sidesOf(o)] : []))
-  const sides = (sizes[0] ?? []).map((_, i) =>
-    spacedRange(
-      sizes.reduce((least, o) => Math.min(least, o[i]![0]), Infinity),
-      sizes.reduce((most, o) => Math.max(most, o[i]![1]), 0),
-    ),
-  )
+  const ranges = (sizes[0] ?? []).map((_, i): [number, number] => [
+    sizes.reduce((least, o) => Math.min(least, o[i]![0]), Infinity),
+    sizes.reduce((most, o) => Math.max(most, o[i]![1]), 0),
+  ])
+  const sides = ranges.map(([least, most]) => spacedRange(least, most))
+  const [refSide, altSide] = ranges
   return sides.length === 0
     ? plainName(m)
     : sides.length === 2
-      ? sides.join(' replaced by ')
+      ? refSide?.[1] === 0
+        ? `${sides[1]} insertion`
+        : altSide?.[1] === 0
+          ? `${sides[0]} deletion`
+          : sides.join(' replaced by ')
       : `${sides[0]} ${m.kind}`
 }
 
@@ -299,6 +308,7 @@ export interface PanelRow {
   structure: string
   label: string
   marks: FormMark[]
+  titles: string[]
 }
 
 export interface StructuralPanel {
@@ -325,6 +335,9 @@ export interface StructuralPanel {
   // whose only change is a stretch shifted at the same length
   placed: number
   reference: number
+  // placed, in no row: StructuralFormsResult's leftOut
+  leftOut: number
+  floorBp?: number
   shiftedOnly: number
   siteSpans: StructuralFormsResult['informativeSites']
   // every change a form carries, with the haplotypes that carry it over all
@@ -390,7 +403,10 @@ export const similar = (a: FormMark, b: FormMark) =>
     a.start <= b.end &&
     b.start <= a.end)
 
-function changesByCarriers(forms: StructuralForm[]) {
+function changesByCarriers(
+  forms: StructuralForm[],
+  stateCarriers?: Record<string, string[]>,
+) {
   const changes = new Map<string, { mark: FormMark; members: Set<string> }>()
   for (const f of forms) {
     for (const mark of f.marks.filter(m => COUNTED_KINDS.has(m.kind))) {
@@ -398,20 +414,21 @@ function changesByCarriers(forms: StructuralForm[]) {
         mark,
         members: new Set<string>(),
       }
-      for (const member of f.members) {
+      for (const member of stateCarriers?.[changeKey(mark)] ?? f.members) {
         change.members.add(member)
       }
       changes.set(changeKey(mark), change)
     }
   }
-  return [...changes.values()]
+  const all = [...changes.values()]
+  return all
     .map(c => ({
       mark: c.mark,
       members: [...c.members],
       carriers: c.members.size,
-      similarCarriers: forms
-        .filter(f => f.marks.some(m => similar(m, c.mark)))
-        .reduce((n, f) => n + f.members.length, 0),
+      similarCarriers: new Set(
+        all.filter(o => similar(o.mark, c.mark)).flatMap(o => [...o.members]),
+      ).size,
     }))
     .toSorted((a, b) => b.carriers - a.carriers)
 }
@@ -595,13 +612,12 @@ function panelRows(
       const marks = (lead?.marks ?? []).filter(m =>
         rest.every(f => f.marks.some(o => same(o) === same(m))),
       )
-      const rowName = (m: FormMark) =>
-        cited(m)
-          ? name(m)
-          : rangedName(
-              m,
-              forms.flatMap(f => f.marks.filter(o => same(o) === same(m))),
-            )
+      const sizes = (m: FormMark) =>
+        rangedName(
+          m,
+          forms.flatMap(f => f.marks.filter(o => same(o) === same(m))),
+        )
+      const rowName = (m: FormMark) => (cited(m) ? name(m) : sizes(m))
       return lead
         ? [
             {
@@ -621,6 +637,9 @@ function panelRows(
                   ? describeForm({ marks }, rowName, ' more', cited)
                   : formLabel(marks, rowName, ' more', cited),
               marks,
+              titles: marks.map(m =>
+                cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
+              ),
             },
           ]
         : []
@@ -638,6 +657,7 @@ function panelRows(
       structure: 'ref',
       label: '',
       marks: [],
+      titles: [],
     },
     // two rows of one name are told apart by their second change
     ...shown.map(r => (named(r.label) > 1 ? { ...r, label: r.structure } : r)),
@@ -675,10 +695,18 @@ export function structuralPanel(
   if (result.informative === 0) {
     return undefined
   }
+  const leftOut = new Set(result.leftOut)
+  const forms = result.forms.flatMap(f =>
+    f.other || f.marks.length > 0
+      ? [f]
+      : f.members.some(m => !leftOut.has(m))
+        ? [{ ...f, members: f.members.filter(m => !leftOut.has(m)) }]
+        : [],
+  )
   // A form told apart only by changes under 1% is not a lane of its own, and
   // the walks' `other` form has no structure to draw; their haplotypes are
   // among the rest.
-  const common = result.forms.filter(
+  const common = forms.filter(
     f =>
       !f.other &&
       f.members.length >= result.minCarriers &&
@@ -714,7 +742,7 @@ export function structuralPanel(
   const laneHaplotypes = allotLanes(common, LANE_COUNT, withoutGenes)
   const seated = new Set(laneHaplotypes)
   const empty = new Set(common.filter(mayDrawEmpty).flatMap(f => f.members))
-  const reference = result.forms
+  const reference = forms
     .filter(f => !f.other && f.marks.length === 0)
     .flatMap(f => f.members)
   return {
@@ -743,6 +771,8 @@ export function structuralPanel(
     pastEdge: result.pastEdge.length,
     placed: result.forms.reduce((n, f) => n + f.members.length, 0),
     reference: reference.length,
+    leftOut: leftOut.size,
+    floorBp: result.floorBp,
     shiftedOnly: result.forms
       .filter(
         f =>
@@ -751,7 +781,7 @@ export function structuralPanel(
       )
       .reduce((n, f) => n + f.members.length, 0),
     siteSpans: result.informativeSites,
-    changes: changesByCarriers(result.forms),
+    changes: changesByCarriers(result.forms, result.stateCarriers),
     alleleNames,
     exact,
   }

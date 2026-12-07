@@ -624,6 +624,7 @@ test('a form told apart only by a rarer change has no lane', () => {
     structure: 'ref',
     label: '',
     marks: [],
+    titles: [],
   })
   assert.deepEqual(
     panel.rows.slice(1).map(r => r.label),
@@ -722,6 +723,7 @@ test('the row lit before a click carries a cited allele, else is the commonest w
     structure: '',
     label: '',
     marks,
+    titles: [],
   })
   const cited = mark('deletion', 6400)
   const rows = [

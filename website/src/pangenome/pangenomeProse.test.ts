@@ -12,9 +12,12 @@ import { structuralPanel } from './pangenomePanels.ts'
 import {
   bp,
   carriersHere,
+  countHeading,
   foldCaption,
+  headline,
   percent,
   readingSentence,
+  referenceRowLabel,
   spoken,
   steps,
 } from './pangenomeProse.ts'
@@ -183,6 +186,7 @@ const reading = (r: Partial<Reading>): Reading => ({
   source: 'walks',
   haplotypes: 462,
   pastEdge: 0,
+  leftOut: 0,
   rareCarriers: 0,
   nonReferenceMajority: 0,
   matrixRows: { order: [], omitted: [] },
@@ -254,6 +258,42 @@ test('the live region reads the title and the headline, or the reading', () => {
   assert.match(
     spoken(answer({ title: 'X', reading: reading({ panel }) }), 'GRCh38'),
     /^X\. Largest common change: 1\.7 kb deletion, in 50% of haplotypes aligned there\./,
+  )
+})
+
+test('where the rows leave out changes under 1 kb, the reference row and headline say so, not the reference structure', () => {
+  const panel = (floorBp: number) => ({
+    ...structuralPanel(
+      structuralForms(
+        [parseSvStateRow(`chr1\t100\t200\tid\t1:-1700\t1100`)],
+        ['A#1', 'A#2', 'B#1', 'B#2'],
+        1,
+      ),
+    )!,
+    floorBp,
+    exact: true,
+  })
+  assert.equal(
+    referenceRowLabel(panel(1000), 'GRCh38'),
+    'No change gains or loses 1 kb or more',
+  )
+  assert.equal(countHeading(panel(1000)), 'haplotypes')
+  assert.match(
+    headline(panel(1000), 'GRCh38'),
+    / 50% of haplotypes here have no change that gains or loses 1 kb or more\.$/,
+  )
+  assert.equal(referenceRowLabel(panel(50), 'GRCh38'), "GRCh38's structure")
+  assert.equal(countHeading(panel(50)), 'haplotypes with exactly these')
+  assert.match(
+    headline(panel(50), 'GRCh38'),
+    / 50% of haplotypes here have GRCh38's structure\.$/,
+  )
+})
+
+test('a reading with no panel counts apart those of the reference form with a change past the floor', () => {
+  assert.equal(
+    readingSentence(reading({ leftOut: 62, floorBp: 1000 }), 'GRCh38'),
+    'The 400 haplotypes the graph calls here have no change that gains or loses 1 kb or more. 62 have a change running past this window.',
   )
 })
 
