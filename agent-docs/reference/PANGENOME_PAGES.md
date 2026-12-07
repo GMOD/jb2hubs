@@ -104,8 +104,8 @@ window in the /protein-browser's shape:
 - **On screen:** a ruler, the window's genes, then the reference's structure and
   one row per group of structural forms, each with its share of the placed
   haplotypes, an "other combinations" row so the shares add up, and a count of
-  the haplotypes it cannot place in the window. Under it, a key names each kind of
-  mark the window draws, and only those.
+  the haplotypes it cannot place in the window. Under it, a key names each kind
+  of mark the window draws, and only those.
 - **One button:** "Open in JBrowse" opens the first launch, and the others are
   plain links beside it, each with what it draws as its tooltip. Clicking a row
   focuses it: the button then names and opens that row's haplotype as a lane,
@@ -149,11 +149,12 @@ window in the /protein-browser's shape:
   (`getWholeFormsForRange`): the read widens to its far ends, up to
   `MAX_DETAIL_WINDOW_BP`, and the map is of the window read, with a line naming
   the window asked. Read alone, such a change makes no mark, and its haplotype
-  has no call under it. At AMY1A the read widens to 124 kb and gives the rows
-  of the 150 kb AMY1 window, each matching the raw VCF's 176 kb record there. FLNA / EMD's card counts 190 of 462 inverted (41%) beside a row at 55%,
-  because 116 haplotypes have no call there. A window with no map counts them
-  apart too (`readingSentence`): chr9:40.25 Mb read "The graph's 462 haplotypes
-  share GRCh38's structure here" where the graph aligns 22.
+  has no call under it. At AMY1A the read widens to 124 kb and gives the rows of
+  the 150 kb AMY1 window, each matching the raw VCF's 176 kb record there. FLNA
+  / EMD's card counts 190 of 462 inverted (41%) beside a row at 55%, because 116
+  haplotypes have no call there. A window with no map counts them apart too
+  (`readingSentence`): chr9:40.25 Mb read "The graph's 462 haplotypes share
+  GRCh38's structure here" where the graph aligns 22.
 - **The key says "Click a row to pick its haplotype"** where the dataset has a
   walk file: the click lights the row in the graph where one is drawn and names
   its haplotype on the button either way. "Click a row to draw its graph" sat
@@ -568,14 +569,14 @@ What its map and graph say:
 
 AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule
 (AMY1 and LPA put a quarter or more in other combinations, HLA, KIR and GYPA /
-GYPB cut too large to fold whole, and FLNA's inversion lights no node the
-reference row does not), so they are `unlisted` for now. A walk-rows page of a
-fixed panel was built for them on 2026-11-28 and dropped the same day: the owner
-keeps individual walks to a multiway synteny view of their own, so no page draws
-walk rows and none opens the walk lanes (`hprc_v2_1_walk_lanes`) either: the
-Haplotypes launch and a row's own lanes launch are gone, and a row click only
-lights the graph. A typed window over one of these loci still gets a map and,
-where it folds, a graph.
+GYPB were cut too large to fold whole until they folded from runs on 2026-12-06,
+and FLNA's inversion lights no node the reference row does not), so they are
+`unlisted` for now. A walk-rows page of a fixed panel was built for them on
+2026-11-28 and dropped the same day: the owner keeps individual walks to a
+multiway synteny view of their own, so no page draws walk rows and none opens
+the walk lanes (`hprc_v2_1_walk_lanes`) either: the Haplotypes launch and a
+row's own lanes launch are gone, and a row click only lights the graph. A typed
+window over one of these loci still gets a map and, where it folds, a graph.
 
 **The window is drawn as Bandage does, folded, before any click**
 (`PangenomeGraph.tsx`). The page opens with the graph of the whole window, every
@@ -632,11 +633,24 @@ with a change the graph can place. Clicking a row relights the same drawing.
   30% carry, and CYP2D6 on an unnamed insertion with *5 one row down.
 - **A window too large or too tangled draws nothing** and, after a click, says
   so; until 2026-11-28 it gave way to the lit row's own change.
-- **`FOLDED_NODE_LIMIT` (60) refuses a tangle.** AMY1's window folds to 158
-  nodes in 172 threads, at 1 kb and at 10 kb alike; the largest that reads,
-  FCGR's, folds to 21. A cut past it, or past the walk cut's `NODE_LIMIT`, draws
-  nothing before a click and "too large to draw" after one, within 5 s where the
-  unfolded layout ran to the 30 s deadline.
+- **A window the cut refuses folds from runs.** Where the walk cut's limits
+  refuse a window (`readWindow`), the worker reads the window's runs with
+  gfa-tabix's `getRunsForRange` and folds them with bandage-core's
+  `foldThreadRuns`. HLA class II's window (read on to
+  chr6:32,485,358-32,600,000) folds to 66 nodes, KIR's to 43 and GYPA / GYPB's
+  to 13, the nodes, links, threads, node lengths and thread counts their cuts
+  fold to with every limit off, and each draws in 1-3 s in headless Chrome. A
+  window folded from runs lists no abridged haplotypes, since its runs are read
+  whole. The 12 listed examples draw byte for byte as before (measured
+  2026-12-06).
+- **`FOLDED_NODE_LIMIT` (100) refuses a tangle.** It was 60 from 2026-11-25, set
+  between FCGR's 21, the largest that read then, and AMY1's 158, with nothing
+  measured between. Measured 2026-12-06: the 12 listed examples fold to 3-18
+  nodes, KIR to 43 and HLA class II to 66, which read; AMY1 to 130 in 158
+  threads, 122-143 at any threshold from 1 to 50 kb, which draws a tangle in
+  half a second. Past the limit the figure says how many nodes the window folds
+  to and points to the map. A window inside AMY1 reads on to the whole change,
+  so zooming in draws the same 130 nodes and the page does not suggest it.
 - **The page keeps three readings graph-walks 9 gave up** (9.2.0 since
   2026-11-25, for its `placeholderLimit`), in `pangenomeWalkForms.ts` and
   `pangenomePanels.ts`:

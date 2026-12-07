@@ -90,16 +90,14 @@ and the map on graph-walks 9.2. The reasons are in
   production, and deploy.
 - **Owed in jbrowse-components:** the tutorial figure `hprc_gstt1_lanes.png`
   comes from GSTT1's Haplotypes launch, whose window moved.
-- **HLA, KIR and LPA draw per row, not whole.** HLA's 90 kb cut is 97%
-  placeholders (1,189,936 of 1,222,487 nodes). The format stays; the fix is
-  gfa-to-tabix's `agent-docs/todo/fold-from-runs.md` (graph-walks returns runs,
-  graph-fold folds them, about 1.2 s for HLA against 28 s). When it ships, try
-  the whole window again for those three. Measurements:
-  `~/src/walks8-evidence/sessions-20261125/hla-cut/`.
+- **HLA class II and KIR draw whole, folded from runs** where the cut refuses
+  them (2026-12-06, PANGENOME_PAGES.md). Evidence:
+  `~/src/walks8-evidence/hubs-graph-cap-20261206/`.
 - **Re-sweep all 18 examples on any bandage-core bump**, HLA first: an
   unreleased build once drew it with every node one width.
-- **AMY1 opens with no graph** and LPA's KIV-2 rows are a lit loop over a
-  tangle. bandage-core's walk rows layout is untried here.
+- **AMY1 opens with no graph**, saying it folds to 130 nodes, and LPA's KIV-2
+  rows are a lit loop over a tangle. bandage-core's walk rows layout is untried
+  here.
 - **The legend is five or six lines**, the library's text.
 - The tutorials' figures of the HPRC page show the old graph.
 - The sweep that found all this is not in the repo: a puppeteer script that

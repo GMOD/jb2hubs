@@ -6,7 +6,12 @@
 // Where the file abridged a walk, a placeholder node stands in for each of its
 // runs off the reference, unless `expand` names its haplotype.
 
-import { WALK_BUDGETS, WalkFile, panSNHaplotype } from '@gmod/gfa-tabix'
+import {
+  RegionTooLargeError,
+  WALK_BUDGETS,
+  WalkFile,
+  panSNHaplotype,
+} from '@gmod/gfa-tabix'
 
 import { PageFile } from './pangenomeTabix.ts'
 
@@ -49,11 +54,12 @@ export async function cutWalks(
   expand: string[] = [],
   haplotypes?: string[],
   signal?: AbortSignal,
+  nodeLimit = NODE_LIMIT,
 ) {
   const { tables } = await walks.getGraphForRange(chrom, start, end, {
     context: CONTEXT_BP,
     byteBudget: WALK_BUDGETS.byteBudget,
-    nodeLimit: NODE_LIMIT,
+    nodeLimit,
     placeholderLimit: PLACEHOLDER_LIMIT,
     contained: true,
     unabridged: expand.length > 0 ? { only: expand } : 'none',
@@ -62,6 +68,43 @@ export async function cutWalks(
   })
   return tables
 }
+
+// The window's walks as runs off the reference, which fold without a step or
+// a placeholder for each of them: HLA class II's and KIR's windows, which the
+// cut refuses, read in about a second and fold to 66 and 43 nodes, the nodes,
+// links and threads their cuts fold to with no limits.
+export const runsOfWindow = (
+  walks: WalkFile,
+  { chrom, start, end }: ParsedRegion,
+  haplotypes?: string[],
+) =>
+  walks.getRunsForRange(chrom, start, end, {
+    context: CONTEXT_BP,
+    byteBudget: WALK_BUDGETS.byteBudget,
+    contained: true,
+    haplotypes,
+  })
+
+// The window cut, or, where the cut's limits refuse it, read as runs
+export const readWindow = (
+  walks: WalkFile,
+  region: ParsedRegion,
+  expand: string[] = [],
+  haplotypes?: string[],
+  nodeLimit = NODE_LIMIT,
+) =>
+  cutWalks(walks, region, expand, haplotypes, undefined, nodeLimit).then(
+    tables => ({ tables, runs: undefined }),
+    async (e: unknown) => {
+      if (e instanceof RegionTooLargeError) {
+        return {
+          tables: undefined,
+          runs: await runsOfWindow(walks, region, haplotypes),
+        }
+      }
+      throw e
+    },
+  )
 
 const haplotypeOf = (name: string) => panSNHaplotype(name) ?? name
 

@@ -11,12 +11,13 @@ import { layoutEngine } from '@jbrowse/bandage-core/layoutEngines'
 import { pathOrigin } from '@jbrowse/bandage-core/pathAnchoring'
 import { forceLayout, loadGraph } from '@jbrowse/bandage-core/pipeline'
 import { foldThreads } from '@jbrowse/bandage-core/threadFold'
+import { foldThreadRuns } from '@jbrowse/bandage-core/threadFoldRuns'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 
 import { FOLD_BELOW_BP, windowKey } from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
-  cutWalks,
+  readWindow,
   splitByRows,
   walkFile,
 } from './pangenomeWalkCut.ts'
@@ -123,7 +124,7 @@ function memo<T>() {
   }
 }
 
-const cuts = memo<Awaited<ReturnType<typeof cutWalks>>>()
+const cuts = memo<Awaited<ReturnType<typeof readWindow>>>()
 const layouts = memo<Awaited<ReturnType<typeof layOut>>>()
 
 const cutKey = (
@@ -141,19 +142,29 @@ const cutOf = (
   haplotypes: string[],
 ) =>
   cuts(cutKey(walksUrl, region, expand, haplotypes), () =>
-    cutWalks(walkFile(walksUrl), region, expand, haplotypes),
+    readWindow(walkFile(walksUrl), region, expand, haplotypes),
   )
 
-// The most nodes a folded cut may hold. AMY1's window folds to 158 nodes in
-// 172 threads, at 1 kb and at 10 kb alike, and draws a tangle; the largest
-// that reads, FCGR's, folds to 21.
-const FOLDED_NODE_LIMIT = 60
+// The most nodes a folded window may hold. HLA class II's folds to 66 and
+// KIR's to 43, and both read; AMY1's folds to 130 in 158 threads, from 122 to
+// 143 at any threshold from 1 to 50 kb, and draws a tangle.
+const FOLDED_NODE_LIMIT = 100
 
 class TooTangled extends Error {
   readonly regionTooLarge = true
   constructor(nodes: number) {
-    super(`the window folds to ${nodes} nodes, over ${FOLDED_NODE_LIMIT}`)
+    super(
+      `Even with differences under 1 kb left out, this window's graph has ${nodes} nodes, too tangled to read; the page draws at most ${FOLDED_NODE_LIMIT}. The map above lists its haplotypes' changes.`,
+    )
     this.name = 'TooTangled'
+  }
+}
+
+class NotFolded extends Error {
+  readonly regionTooLarge = true
+  constructor(reason: string) {
+    super(reason)
+    this.name = 'NotFolded'
   }
 }
 
@@ -163,16 +174,28 @@ async function layOut(
   expand: string[],
   haplotypes: string[],
 ) {
-  const tables = await cutOf(walksUrl, region, expand, haplotypes)
-  const { graph } = foldThreads(
-    loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
-    FOLD_BELOW_BP,
-  )
+  const { tables, runs } = await cutOf(walksUrl, region, expand, haplotypes)
+  const name = `${region.chrom}:${region.start}-${region.end}`
+  const graph = tables
+    ? foldThreads(loadGraph(tables, name), FOLD_BELOW_BP).graph
+    : foldedRuns(runs, name)
   if (graph.nodes.length > FOLDED_NODE_LIMIT) {
     throw new TooTangled(graph.nodes.length)
   }
   const { result } = await forceLayout(graph, SPEC, layoutEngine)
-  return { graph, layout: result, abridged: abridgedWalks(tables) }
+  return {
+    graph,
+    layout: result,
+    abridged: tables ? abridgedWalks(tables) : [],
+  }
+}
+
+function foldedRuns(runs: Parameters<typeof foldThreadRuns>[0], name: string) {
+  const fold = foldThreadRuns(runs, FOLD_BELOW_BP, { name })
+  if (!fold.folded) {
+    throw new NotFolded(fold.reason)
+  }
+  return fold.graph
 }
 
 // The window's genes as the figure pins them: on the reference as the graph
@@ -199,7 +222,8 @@ async function drawGraph({
   expand,
   genes,
 }: GraphRequest): Promise<Drawn> {
-  const shown = abridgedWalks(await cutOf(walksUrl, region, [], haplotypes))
+  const { tables } = await cutOf(walksUrl, region, [], haplotypes)
+  const shown = tables ? abridgedWalks(tables) : []
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
     .filter(h => shown.some(w => w.haplotype === h))
     .toSorted()

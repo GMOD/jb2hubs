@@ -4,7 +4,12 @@ import { fileURLToPath } from 'node:url'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
-import { abridgedWalks, cutWalks, splitByRows } from './pangenomeWalkCut.ts'
+import {
+  abridgedWalks,
+  cutWalks,
+  readWindow,
+  splitByRows,
+} from './pangenomeWalkCut.ts'
 
 import type { GraphTables } from '@gmod/gfa-tabix'
 
@@ -141,6 +146,59 @@ test('a contig the walk file lacks is an error, not an empty graph', async () =>
   await assert.rejects(
     cutWalks(bubble(), { chrom: 'chr2', start: 0, end: 10 }),
     /The walk file has no sequence chr2 on GRCh38; it holds GRCh38#0#chr1/,
+  )
+})
+
+test('a window the cut holds is read as its cut', async () => {
+  const { tables, runs } = await readWindow(bubble(), {
+    chrom: 'chr1',
+    start: 15,
+    end: 25,
+  })
+  assert.equal(runs, undefined)
+  assert.deepEqual(tables?.nodes.names, ['1', '2', '3', '4', '5'])
+})
+
+test('a window over the node limit of a cut is read as runs, every walk in it', async () => {
+  const region = { chrom: 'chr1', start: 15, end: 25 }
+  await assert.rejects(
+    cutWalks(bubble(), region, [], undefined, undefined, 1),
+    { regionTooLarge: true },
+  )
+  const { tables, runs } = await readWindow(bubble(), region, [], undefined, 1)
+  assert.equal(tables, undefined)
+  assert.deepEqual(runs?.walks.names.toSorted(), [
+    'CHM13#0#chr1',
+    'GRCh38#0#chr1',
+    'HG002#1#chr1',
+    'HG002#2#chr1',
+  ])
+})
+
+test('runs read for a refused window keep only the haplotypes asked for', async () => {
+  const { runs } = await readWindow(
+    bubble(),
+    { chrom: 'chr1', start: 15, end: 25 },
+    [],
+    ['HG002#1'],
+    1,
+  )
+  assert.deepEqual(runs?.walks.names.toSorted(), [
+    'GRCh38#0#chr1',
+    'HG002#1#chr1',
+  ])
+})
+
+test('a contig the walk file lacks is no cause to read runs', async () => {
+  await assert.rejects(
+    readWindow(
+      bubble(),
+      { chrom: 'chr2', start: 0, end: 10 },
+      [],
+      undefined,
+      1,
+    ),
+    /The walk file has no sequence chr2 on GRCh38/,
   )
 })
 
