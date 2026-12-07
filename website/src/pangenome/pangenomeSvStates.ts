@@ -315,6 +315,10 @@ export interface StructuralFormsResult {
   // haplotypes with no call at any site: the graph does not carry them through
   // one, so no form holds them
   unplaced: string[]
+  // those of `unplaced` with a change running past the window's edge
+  pastEdge: string[]
+  // the window read, where changes ran past the asked one's edges
+  widened?: { start: number; end: number }
   // haplotypes carrying a state too rare to define a form of its own
   rareCarriers: string[]
   // sites whose commonest state is not the reference's structure: a deletion
@@ -467,6 +471,7 @@ export function structuralForms(
           b.members.length - a.members.length || (a.key < b.key ? -1 : 1),
       ),
     unplaced: [...unplaced],
+    pastEdge: [],
     rareCarriers: haplotypes.filter(h => carriesRare.has(h)),
     nonReferenceMajority,
     minCarriers,

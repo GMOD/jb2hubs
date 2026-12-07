@@ -104,7 +104,7 @@ window in the /protein-browser's shape:
 - **On screen:** a ruler, the window's genes, then the reference's structure and
   one row per group of structural forms, each with its share of the placed
   haplotypes, an "other combinations" row so the shares add up, and a count of
-  the haplotypes not aligned in the window. Under it, a key names each kind of
+  the haplotypes it cannot place in the window. Under it, a key names each kind of
   mark the window draws, and only those.
 - **One button:** "Open in JBrowse" opens the first launch, and the others are
   plain links beside it, each with what it draws as its tooltip. Clicking a row
@@ -140,9 +140,17 @@ window in the /protein-browser's shape:
   insertion on 190 haplotypes and 55 kb on 20. Two rows left with one name take
   their second change into it ("fewer KIT repeats, KIT long (ancestral)"). The
   launches still take the unmerged forms (`lanes`, `laneHaplotypes`).
-- **"N not aligned here" is a row, without a share**, since shares are of the
-  placed haplotypes, where they are 1% or more of the panel: AMY1's 2 of 462 get
-  none. FLNA / EMD's card counts 190 of 462 inverted (41%) beside a row at 55%,
+- **"N with no call here" and "N with a change past this window" are rows,
+  without a share**, since shares are of the placed haplotypes, where together
+  they are 1% or more of the panel. They were one row, "N not aligned here",
+  which at AMY1A's gene window counted 382 haplotypes whose walks are aligned
+  but whose 94 kb copy-number changes run past both its edges.
+- **A change running past the window's edge is read whole**
+  (`getWholeFormsForRange`): the read widens to its far ends, up to
+  `MAX_DETAIL_WINDOW_BP`, and the map is of the window read, with a line naming
+  the window asked. Read alone, such a change makes no mark, and its haplotype
+  has no call under it. At AMY1A the read widens to 124 kb and gives the rows
+  of the 150 kb AMY1 window, each matching the raw VCF's 176 kb record there. FLNA / EMD's card counts 190 of 462 inverted (41%) beside a row at 55%,
   because 116 haplotypes have no call there. A window with no map counts them
   apart too (`readingSentence`): chr9:40.25 Mb read "The graph's 462 haplotypes
   share GRCh38's structure here" where the graph aligns 22.

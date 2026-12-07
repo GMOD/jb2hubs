@@ -310,6 +310,8 @@ export interface StructuralPanel {
   lanesMayDrawEmpty: string[]
   // haplotypes with no call at any site, which get no lane
   unplaced: number
+  // those of them with a change running past the window
+  pastEdge: number
   // the rest, whom the shares are of, those with GRCh38's structure, and those
   // whose only change is a stretch shifted at the same length
   placed: number
@@ -728,6 +730,7 @@ export function structuralPanel(
     ),
     lanesMayDrawEmpty: laneHaplotypes.filter(h => empty.has(h)),
     unplaced: result.unplaced.length,
+    pastEdge: result.pastEdge.length,
     placed: result.forms.reduce((n, f) => n + f.members.length, 0),
     reference: reference.length,
     shiftedOnly: result.forms

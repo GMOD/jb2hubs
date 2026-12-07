@@ -180,6 +180,7 @@ test("an allele the map draws none of reads the allele's own count", () => {
 const reading = (r: Partial<Reading>): Reading => ({
   source: 'walks',
   haplotypes: 462,
+  pastEdge: 0,
   rareCarriers: 0,
   nonReferenceMajority: 0,
   matrixRows: { order: [], omitted: [] },
@@ -200,11 +201,18 @@ test('a reading with no panel says the haplotypes share one structure', () => {
   )
 })
 
-test('a reading with no panel counts the haplotypes not aligned apart', () => {
+test('a reading with no panel counts apart the haplotypes with no call and those whose change runs past the window', () => {
   const omitted = Array.from({ length: 440 }, (_, i) => `HG${i}#1`)
   assert.equal(
     readingSentence(reading({ matrixRows: { order: [], omitted } }), 'GRCh38'),
-    "The 22 haplotypes the graph aligns here share GRCh38's structure. 440 are not aligned.",
+    "The 22 haplotypes the graph calls here share GRCh38's structure. The graph has no call for 440.",
+  )
+  assert.equal(
+    readingSentence(
+      reading({ pastEdge: 439, matrixRows: { order: [], omitted } }),
+      'GRCh38',
+    ),
+    "The 22 haplotypes the graph calls here share GRCh38's structure. The graph has no call for 1. 439 have a change running past this window.",
   )
   assert.equal(
     readingSentence(
@@ -215,7 +223,7 @@ test('a reading with no panel counts the haplotypes not aligned apart', () => {
       }),
       'GRCh38',
     ),
-    'The 1 haplotype the graph aligns here has one structure, which differs from GRCh38 at 1 site. 2 are not aligned.',
+    'The 1 haplotype the graph calls here has one structure, which differs from GRCh38 at 1 site. The graph has no call for 2.',
   )
 })
 

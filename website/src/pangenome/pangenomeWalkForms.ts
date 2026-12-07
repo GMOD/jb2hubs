@@ -19,6 +19,7 @@ import {
 import { formDeltas } from './pangenomeMarks.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
+import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
 import type { ChangeMark, FormMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
@@ -32,6 +33,7 @@ import type {
   Mark,
   SiteMark,
   StructuralForms,
+  WalkFile,
 } from '@gmod/gfa-tabix'
 
 export class WalkFormsTooLarge extends Error {
@@ -393,6 +395,7 @@ export function walkFormsResult(
         b.members.length - a.members.length,
     ),
     unplaced: result.unplaced,
+    pastEdge: result.pastEdge,
     rareCarriers: result.rareCarriers,
     nonReferenceMajority: result.sites.filter(
       s =>
@@ -422,25 +425,42 @@ export function formsOfWalks(
   )
 }
 
-export async function readWalkForms(
-  walksUrl: string,
+export async function walkFileForms(
+  walks: WalkFile,
   region: ParsedRegion,
   signal?: AbortSignal,
 ) {
-  const walks = walkFile(walksUrl)
-  const haplotypes = await walks
-    .getFormsForRange(region.chrom, region.start, region.end, { signal })
+  const asked = { start: region.start, end: region.end }
+  const read = await walks
+    .getWholeFormsForRange(region.chrom, region.start, region.end, {
+      signal,
+      maxBp: MAX_DETAIL_WINDOW_BP,
+      exclude: EXCLUDED_SAMPLES,
+    })
     .catch(async (e: unknown) => {
       if (e instanceof MissingSequenceError) {
         const header = await walks.getHeader({ signal })
-        return header.haplotypes.map(haplotype => ({
-          haplotype,
-          covered: [],
-          departures: [],
-        }))
+        return {
+          ...asked,
+          haplotypes: header.haplotypes.map(haplotype => ({
+            haplotype,
+            covered: [],
+            departures: [],
+          })),
+        }
       } else {
         throw walkFormsError(e)
       }
     })
-  return formsOfWalks(haplotypes, { start: region.start, end: region.end })
+  const window = { start: read.start, end: read.end }
+  const forms = formsOfWalks(read.haplotypes, window)
+  return window.start < asked.start || window.end > asked.end
+    ? { ...forms, widened: window }
+    : forms
 }
+
+export const readWalkForms = (
+  walksUrl: string,
+  region: ParsedRegion,
+  signal?: AbortSignal,
+) => walkFileForms(walkFile(walksUrl), region, signal)

@@ -342,7 +342,9 @@ export default function PangenomeMap({
   const carriers = new Map(
     panel.changes.map(c => [changeKey(c.mark), c.carriers]),
   )
-  const { rows, placed: aligned, unplaced } = panel
+  const { rows, placed: aligned, unplaced, pastEdge } = panel
+  const uncalled = unplaced - pastEdge
+  const total = aligned + unplaced
   const shown = rows.reduce((n, r) => n + r.shares, 0)
   return (
     <>
@@ -389,10 +391,16 @@ export default function PangenomeMap({
             title="Haplotypes whose changes here are a combination no row above has"
           />
         )}
-        {unplaced * 100 >= aligned + unplaced && (
+        {unplaced * 100 >= total && uncalled > 0 && (
           <CountRow
-            name={`${unplaced} not aligned here`}
-            title={`${unplaced} of ${aligned + unplaced} haplotypes are not aligned in this window; shares are of the other ${aligned}`}
+            name={`${uncalled} with no call here`}
+            title={`No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${aligned}`}
+          />
+        )}
+        {unplaced * 100 >= total && pastEdge > 0 && (
+          <CountRow
+            name={`${pastEdge} with a change past this window`}
+            title={`${pastEdge} of ${total} haplotypes carry a change that runs past this window and was not read whole; shares are of the other ${aligned}`}
           />
         )}
       </div>

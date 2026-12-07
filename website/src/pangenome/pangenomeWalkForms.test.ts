@@ -1,9 +1,11 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
   DepartureReadError,
   RegionTooLargeError,
+  WalkFile,
   structuralForms,
 } from '@gmod/gfa-tabix'
 
@@ -11,6 +13,7 @@ import { structuralPanel } from './pangenomePanels.ts'
 import {
   WalkFormsTooLarge,
   formsOfWalks,
+  walkFileForms,
   walkFormsError,
   walkFormsResult,
 } from './pangenomeWalkForms.ts'
@@ -452,6 +455,41 @@ test('a row that merges one change at several sizes is named by their range', ()
     [
       ['', 20],
       ['29.6–31.3 kb deletion', 34],
+    ],
+  )
+})
+
+// reach.R.gfa, from gfa-tabix's test data: R over 24 nodes of 500 bp. DEL#1
+// skips R's 2000-5000, SWAP#1 skips it too and runs 3000 bp of its own at
+// 5500, and REF#1 follows R
+test("a window inside a change reads on to the change's far ends, and its rows state it whole", async () => {
+  const walks = new WalkFile({
+    walksPath: fileURLToPath(
+      new URL('fixtures/reach.R.walks.gz', import.meta.url),
+    ),
+  })
+  const result = await walkFileForms(walks, {
+    chrom: 'c',
+    start: 3000,
+    end: 4000,
+  })
+  assert.deepEqual(result.widened, { start: 1000, end: 6000 })
+  assert.deepEqual(result.unplaced, [])
+  assert.deepEqual(
+    result.forms.map(f => [
+      f.members,
+      f.marks.map(m => [m.kind, m.start, m.end]),
+    ]),
+    [
+      [
+        ['SWAP#1'],
+        [
+          ['deletion', 2000, 5000],
+          ['insertion', 5500, 5500],
+        ],
+      ],
+      [['REF#1'], []],
+      [['DEL#1'], [['deletion', 2000, 5000]]],
     ],
   )
 })

@@ -178,6 +178,13 @@ function Answer({
           </span>
         )}
       </h2>
+      {answer.widenedFrom && (
+        <p className="ui-hint">
+          Haplotypes' changes {answer.title ? `at ${answer.title} ` : ''}run
+          past {formatRegion(answer.widenedFrom)}, so the map reads on to where
+          they end.
+        </p>
+      )}
       <KnownAlleles
         dataset={dataset}
         alleles={answer.alleles}

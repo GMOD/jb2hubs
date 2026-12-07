@@ -90,25 +90,34 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`
 
-// What a window with no map says: the haplotypes aligned in it share one
-// structure. Those not aligned are counted apart: at chr9:40.25 Mb the graph
-// aligns 22 of its 462.
+// What a window with no map says: the haplotypes called in it share one
+// structure. Those with no call are counted apart, as are those whose change
+// runs past the window: at chr9:40.25 Mb the graph calls 22 of its 462.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
   const unaligned = reading.matrixRows.omitted.length
+  const uncalled = unaligned - reading.pastEdge
   const aligned = reading.haplotypes - unaligned
   const who =
     unaligned > 0
-      ? `The ${count(aligned, 'haplotype')} the ${whose} aligns here ${aligned === 1 ? 'has' : 'share'}`
+      ? `The ${count(aligned, 'haplotype')} the ${whose} calls here ${aligned === 1 ? 'has' : 'share'}`
       : `The ${whose}'s ${reading.haplotypes} haplotypes share`
   const what =
     reading.nonReferenceMajority > 0
       ? `one structure${unaligned > 0 ? '' : ' here'}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
       : `${referenceLabel}'s structure${unaligned > 0 ? '' : ' here'}`
-  const apart =
-    unaligned > 0
-      ? ` ${unaligned.toLocaleString('en-US')} ${unaligned === 1 ? 'is' : 'are'} not aligned.`
-      : ''
+  const apart = [
+    ...(uncalled > 0
+      ? [`The ${whose} has no call for ${uncalled.toLocaleString('en-US')}.`]
+      : []),
+    ...(reading.pastEdge > 0
+      ? [
+          `${reading.pastEdge.toLocaleString('en-US')} ${reading.pastEdge === 1 ? 'has' : 'have'} a change running past this window.`,
+        ]
+      : []),
+  ]
+    .map(s => ` ${s}`)
+    .join('')
   const rare =
     reading.rareCarriers > 0
       ? ` ${count(reading.rareCarriers, 'haplotype')} also ${reading.rareCarriers === 1 ? 'carries' : 'carry'} something rarer.`

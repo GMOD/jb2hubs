@@ -31,6 +31,7 @@ export interface Reading {
   haplotypes: number
   // Undefined where nothing in the window tells the haplotypes apart.
   panel?: StructuralPanel
+  pastEdge: number
   rareCarriers: number
   nonReferenceMajority: number
   matrixRows: MatrixRows
@@ -38,6 +39,9 @@ export interface Reading {
 
 export interface RegionAnswer {
   region: ParsedRegion
+  // The window asked, where the walks' changes ran past it and the answer is
+  // of `region`, the window that holds them whole.
+  widenedFrom?: ParsedRegion
   // The example's name or the gene's symbol; a bare region has none.
   title?: string
   // Drawn where there is a reading; `named` are those the question names.
@@ -123,21 +127,24 @@ function readStructuralForms(
     : fromCallset()
 }
 
+const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
+  isWide(region)
+    ? []
+    : dataset.knownAlleles.filter(a => overlapsAllele(a, region))
+
 async function readForms(
   dataset: PangenomeDataset,
-  region: ParsedRegion,
-  alleles: KnownAllele[],
+  asked: ParsedRegion,
   signal?: AbortSignal,
-): Promise<Reading | undefined> {
-  if (isWide(region)) {
-    return undefined
-  }
+) {
   const { source, haplotypes, forms } = await readStructuralForms(
     dataset,
-    region,
+    asked,
     signal,
   )
-  return {
+  const region = forms.widened ? { ...asked, ...forms.widened } : asked
+  const alleles = allelesIn(dataset, region)
+  const reading: Reading = {
     source,
     haplotypes,
     panel: structuralPanel(forms, {
@@ -146,6 +153,7 @@ async function readForms(
       alleles,
       exact: source === 'walks',
     }),
+    pastEdge: forms.pastEdge.length,
     rareCarriers: forms.rareCarriers.length,
     nonReferenceMajority: forms.nonReferenceMajority,
     matrixRows: {
@@ -153,6 +161,7 @@ async function readForms(
       omitted: forms.unplaced,
     },
   }
+  return { reading, region, alleles }
 }
 
 // The box gave up, or the next question dropped this one.
@@ -240,22 +249,28 @@ export async function regionAnswer(
     )
   }
   const { symbol, gene, ...placed } = asked
-  const region = placeRegion(placed, sequences)
-  if (!region) {
+  const placedRegion = placeRegion(placed, sequences)
+  if (!placedRegion) {
     throw new Error(`${formatRegion(asked)} is not in the graph`)
   }
   const title = example?.label ?? symbol
-  const alleles = isWide(region)
-    ? []
-    : dataset.knownAlleles.filter(a => overlapsAllele(a, region))
-  const [forms, listed] = await Promise.all([
-    readForms(dataset, region, alleles, signal).then(
-      reading => ({ reading, formsError: undefined }),
-      ifUnreadable({ reading: undefined, formsError: true as const }),
-    ),
-    readGenes(dataset, region, signal),
-  ])
-  const { reading, formsError } = forms
+  const unread = {
+    reading: undefined,
+    region: placedRegion,
+    alleles: allelesIn(dataset, placedRegion),
+  }
+  const [{ reading, region, alleles, formsError }, askedGenes] =
+    await Promise.all([
+      isWide(placedRegion)
+        ? { ...unread, formsError: undefined }
+        : readForms(dataset, placedRegion, signal).then(
+            read => ({ ...read, formsError: undefined }),
+            ifUnreadable({ ...unread, formsError: true as const }),
+          ),
+      readGenes(dataset, placedRegion, signal),
+    ])
+  const widened = region !== placedRegion
+  const listed = widened ? await readGenes(dataset, region, signal) : askedGenes
   const genes =
     symbol && gene && !listed.some(g => g.symbol === symbol)
       ? [...listed, { symbol, ...gene }]
@@ -276,6 +291,7 @@ export async function regionAnswer(
     )
   return {
     region,
+    ...(widened ? { widenedFrom: placedRegion } : {}),
     title,
     genes,
     named: genes
