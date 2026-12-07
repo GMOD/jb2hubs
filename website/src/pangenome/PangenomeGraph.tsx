@@ -7,7 +7,7 @@ import '../styles/pangenome.css'
 
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import { layoutClient } from './pangenomeGraphLayout.ts'
-import { bp, steps } from './pangenomeProse.ts'
+import { bp, foldCaption, steps } from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
 
 import type { GraphRequest } from './pangenomeGraphLayout.ts'
@@ -39,13 +39,13 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
   return { data, error, isLoading, failed }
 }
 
-// The window as Bandage draws it once every difference under 1 kb is folded
-// into the reference: cut live from the graph's walks with every haplotype
-// the map places, the ones that take one route drawn as one thread, and each
-// lit row's haplotypes highlighted in its colour on every route they take. A
-// walk the file abridged draws a placeholder for each of its runs off the
-// reference: the lit haplotype's is read in full, and each other's on a
-// click. Until a row is clicked it says nothing while it loads; a drawing that
+// The window as Bandage draws it once every difference under the worker's
+// threshold is folded into the reference, which the caption states: cut live
+// from the graph's walks with every haplotype the map places, the ones that
+// take one route drawn as one thread, and each lit row's haplotypes
+// highlighted in its colour on every route they take. A walk the file abridged
+// draws a placeholder for each of its runs off the reference: the lit
+// haplotype's is read in full, and each other's on a click. Until a row is clicked it says nothing while it loads; a drawing that
 // fails always says why.
 export default function PangenomeGraph({
   region,
@@ -61,7 +61,15 @@ export default function PangenomeGraph({
   const { data, error, isLoading, failed } = drawing
   const drawn = data?.region ?? region
   const loc = `${drawn.chrom}:${drawn.start + 1}-${drawn.end}`
-  const alt = `Graph of ${loc}, differences under 1 kb left out; ${data && data.lit.length > 0 ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}` : 'no row lit'}`
+  const caption = data && foldCaption(data.foldedBelowBp)
+  const lit =
+    data && data.lit.length > 0
+      ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}`
+      : 'no row lit'
+  const alt = [`Graph of ${loc}, ${lit}.`, caption].filter(Boolean).join(' ')
+  const notes = [caption, data && !failed && isLoading && 'Redrawing…']
+    .filter(Boolean)
+    .join(' ')
   return !asked && !failed && !data ? null : (
     <figure
       className="ui-graph"
@@ -87,8 +95,8 @@ export default function PangenomeGraph({
           Cutting {bp(region.end - region.start)} of the graph…
         </p>
       )}
-      {data && !failed && isLoading && (
-        <figcaption className="ui-hint">Redrawing…</figcaption>
+      {data && !failed && notes && (
+        <figcaption className="ui-hint">{notes}</figcaption>
       )}
       {data && data.abridged.length > 0 && (
         <details className="ui-fold">

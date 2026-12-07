@@ -31,11 +31,13 @@ export interface GraphRequest {
   expand: string[]
 }
 
-// the drawing's SVG, the walks it draws abridged, the haplotypes in its cut,
-// and each lit row by the haplotype that stands for it: the CSS colour its
-// lanes are drawn in and the haplotypes they hold
+// the drawing's SVG, the differences under how many bp it leaves out (0 where
+// it is unfolded), the walks it draws abridged, the haplotypes in its cut, and
+// each lit row by the haplotype that stands for it: the CSS colour its lanes
+// are drawn in and the haplotypes they hold
 export interface Drawn {
   image: string
+  foldedBelowBp: number
   region: ParsedRegion
   abridged: AbridgedWalk[]
   held: string[]

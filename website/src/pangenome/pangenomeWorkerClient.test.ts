@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { layoutClient } from './pangenomeGraphLayout.ts'
+import { FOLD_BELOW_BP, layoutClient } from './pangenomeGraphLayout.ts'
 import { structuralForms } from './pangenomeSvStates.ts'
 import { walkFormsClient } from './pangenomeWalkFormsClient.ts'
 import { Superseded, errorOf, replyError } from './pangenomeWorkerClient.ts'
@@ -81,6 +81,7 @@ const req = (region: typeof lpa, haplotype?: string) => ({
 const asked = (r: GraphRequest) => r.haplotype
 const drawn = (image: string) => ({
   image,
+  foldedBelowBp: FOLD_BELOW_BP,
   region: lpa,
   abridged: [],
   held: [],

@@ -8,7 +8,7 @@ import {
   HPRC_DATASET,
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
-import { pangenomeExamples } from './pangenomeExamples.ts'
+import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 
@@ -29,9 +29,14 @@ test('a featured gene typed by name opens its example', () => {
   assert.equal(label('pga'), 'PGA3/4/5')
   assert.equal(label('C4B'), 'C4A / C4B')
   assert.equal(label('CFHR'), 'CFH / CFHR')
-  // HLA is off the example list, so its name opens the gene lookup
   assert.equal(label('HLA'), undefined)
   assert.equal(label('ERBB2'), undefined)
+})
+
+test('a name off the example list opens its window once no gene has it', () => {
+  const opened = exampleFor(unlistedExamples(HPRC_DATASET), 'hla')
+  assert.equal(opened?.region, 'chr6:32,510,001-32,600,000')
+  assert.equal(exampleFor(unlistedExamples(HPRC_DATASET), 'ERBB2'), undefined)
 })
 
 test('a word of a label that is not one of its names opens no example', () => {

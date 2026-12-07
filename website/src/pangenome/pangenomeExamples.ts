@@ -15,16 +15,19 @@ export interface PangenomeExample {
   region: string
 }
 
-export function pangenomeExamples(
-  dataset: PangenomeDataset,
-): PangenomeExample[] {
-  return dataset.loci
-    .filter(l => !l.unlisted)
-    .map(l => ({
-      id: l.id,
-      label: l.gene,
-      names: l.names ?? [],
-      description: l.fullName,
-      region: formatRegion(l),
-    }))
-}
+const examplesOf = (loci: PangenomeDataset['loci']): PangenomeExample[] =>
+  loci.map(l => ({
+    id: l.id,
+    label: l.gene,
+    names: l.names ?? [],
+    description: l.fullName,
+    region: formatRegion(l),
+  }))
+
+export const pangenomeExamples = (dataset: PangenomeDataset) =>
+  examplesOf(dataset.loci.filter(l => !l.unlisted))
+
+// The loci off the example list, which a typed name no gene has still opens:
+// HLA its class II window, where the gene lookup knows no HLA.
+export const unlistedExamples = (dataset: PangenomeDataset) =>
+  examplesOf(dataset.loci.filter(l => l.unlisted))

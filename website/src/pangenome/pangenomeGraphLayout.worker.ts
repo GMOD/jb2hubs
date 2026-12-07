@@ -176,8 +176,8 @@ async function layOut(
 ) {
   const { tables, runs } = await cutOf(walksUrl, region, expand, haplotypes)
   const name = `${region.chrom}:${region.start}-${region.end}`
-  const graph = tables
-    ? foldThreads(loadGraph(tables, name), FOLD_BELOW_BP).graph
+  const { graph, folded } = tables
+    ? foldThreads(loadGraph(tables, name), FOLD_BELOW_BP)
     : foldedRuns(runs, name)
   if (graph.nodes.length > FOLDED_NODE_LIMIT) {
     throw new TooTangled(graph.nodes.length)
@@ -185,6 +185,7 @@ async function layOut(
   const { result } = await forceLayout(graph, SPEC, layoutEngine)
   return {
     graph,
+    foldedBelowBp: folded ? FOLD_BELOW_BP : 0,
     layout: result,
     abridged: tables ? abridgedWalks(tables) : [],
   }
@@ -195,7 +196,7 @@ function foldedRuns(runs: Parameters<typeof foldThreadRuns>[0], name: string) {
   if (!fold.folded) {
     throw new NotFolded(fold.reason)
   }
-  return fold.graph
+  return fold
 }
 
 // The window's genes as the figure pins them: on the reference as the graph
@@ -227,7 +228,7 @@ async function drawGraph({
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
     .filter(h => shown.some(w => w.haplotype === h))
     .toSorted()
-  const { graph, layout, abridged } = await layouts(
+  const { graph, foldedBelowBp, layout, abridged } = await layouts(
     cutKey(walksUrl, region, full, haplotypes),
     () => layOut(walksUrl, region, full, haplotypes),
   )
@@ -250,6 +251,7 @@ async function drawGraph({
   })
   return {
     image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    foldedBelowBp,
     region,
     abridged,
     held: [

@@ -4,6 +4,7 @@
 // asks the same function, so it boots what the page offers; a focused row opens
 // the Haplotypes launch's lanes in another order.
 
+import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import { regionLaunches } from './pangenomeLinks.ts'
 import { structuralPanel } from './pangenomePanels.ts'
@@ -231,17 +232,25 @@ export async function regionAnswer(
   signal?: AbortSignal,
 ): Promise<RegionAnswer> {
   // A sequence name as the file writes it first, so no example's name can
-  // stand in front of one; in any other case only after no gene has the name.
+  // stand in front of one; in any other case only after no gene has the name,
+  // and no locus off the example list.
   const sequences = dataset.graphBrowser.chromosomes
-  const whole = wholeSequence(text, sequences, typedRefName)
-  const example = whole ? undefined : exampleFor(examples, text)
-  const asked =
-    whole ??
-    (await resolveRegion(example?.region ?? text, symbol =>
+  const resolve = (typed: string) =>
+    resolveRegion(typed, symbol =>
       import('./pangenomeGeneIndex.ts').then(({ geneLookup }) =>
         geneLookup(dataset.reference.geneIndexUrl, sequences, signal)(symbol),
       ),
-    )) ??
+    )
+  const whole = wholeSequence(text, sequences, typedRefName)
+  const featured = whole ? undefined : exampleFor(examples, text)
+  const named = whole ?? (await resolve(featured?.region ?? text))
+  const unlisted = named
+    ? undefined
+    : exampleFor(unlistedExamples(dataset), text)
+  const example = featured ?? unlisted
+  const asked =
+    named ??
+    (unlisted && (await resolve(unlisted.region))) ??
     wholeSequence(text, sequences)
   if (!asked) {
     throw new Error(

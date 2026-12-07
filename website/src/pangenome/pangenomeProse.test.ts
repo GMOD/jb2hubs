@@ -7,10 +7,12 @@ import {
   HPRC_DATASET,
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
+import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { structuralPanel } from './pangenomePanels.ts'
 import {
   bp,
   carriersHere,
+  foldCaption,
   percent,
   readingSentence,
   spoken,
@@ -253,4 +255,16 @@ test('the live region reads the title and the headline, or the reading', () => {
     spoken(answer({ title: 'X', reading: reading({ panel }) }), 'GRCh38'),
     /^X\. Largest common change: 1\.7 kb deletion, in 50% of haplotypes aligned there\./,
   )
+})
+
+test("the graph's caption states the threshold the worker folded under", () => {
+  assert.equal(
+    foldCaption(FOLD_BELOW_BP),
+    'Differences under 1 kb are left out.',
+  )
+  assert.equal(foldCaption(500), 'Differences under 500 bp are left out.')
+})
+
+test('a graph nothing was folded in has no fold caption', () => {
+  assert.equal(foldCaption(0), undefined)
 })

@@ -32,6 +32,9 @@ export function humanBytes(bytes: number) {
     : `${bytes} B`
 }
 
+export const foldCaption = (belowBp: number) =>
+  belowBp > 0 ? `Differences under ${bp(belowBp)} are left out.` : undefined
+
 export const steps = (n: number) =>
   n >= 1000 ? `${Number((n / 1000).toPrecision(2))} k` : `${n}`
 
