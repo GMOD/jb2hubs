@@ -2,14 +2,11 @@
 // sentence that says what a reading found, and who carries a known allele.
 
 import { countedChanges } from './pangenomeKnownAlleles.ts'
-import { sizeOf } from './pangenomeMarks.ts'
-import { alignedAt, nameChange, similar } from './pangenomePanels.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 
 import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
-import type { FormMark } from './pangenomeMarks.ts'
 import type { StructuralPanel } from './pangenomePanels.ts'
 
 export const bp = (n: number) =>
@@ -61,35 +58,9 @@ export const countHeading = (
     ? 'haplotypes with exactly these'
     : 'haplotypes'
 
-// A change at least this share of the haplotypes aligned at its site carry is
-// common enough to lead the headline.
-const COMMON_SHARE = 0.05
-
-// The window in one line, for the live region: its largest common change, as a
-// share of the haplotypes aligned at its site, and the reference's form as a
-// share of those placed. The largest leads because AMY1's commonest was a 79 bp
-// deletion beside a 94 kb one, and a shifted pair leads only when nothing else
-// does.
+// The window in one line, for the live region: the reference's form as a
+// share of the haplotypes placed, and the share left out of the rows.
 export function headline(panel: StructuralPanel, referenceLabel: string) {
-  const named = panel.changes.filter(c => c.mark.kind !== 'shift')
-  const alignedAtAny = (m: FormMark) =>
-    named
-      .filter(c => similar(c.mark, m))
-      .reduce((most, c) => Math.max(most, alignedAt(panel, c.mark)), 0)
-  const largest = named
-    .filter(c => c.similarCarriers >= COMMON_SHARE * alignedAtAny(c.mark))
-    .toSorted((a, b) => sizeOf(b.mark) - sizeOf(a.mark))[0]
-  const lead =
-    largest &&
-    named
-      .filter(c => similar(c.mark, largest.mark))
-      .toSorted((a, b) => b.carriers - a.carriers)[0]
-  const top = lead ?? named[0] ?? panel.changes[0]
-  const [carriers, aligned] = lead
-    ? [lead.similarCarriers, alignedAtAny(lead.mark)]
-    : top
-      ? [top.carriers, alignedAt(panel, top.mark)]
-      : [0, 1]
   const floorBp = panel.floorBp ?? 0
   const shifted =
     panel.shiftedOnly > 0
@@ -107,11 +78,6 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
       ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
       : `${share} of haplotypes here have ${referenceLabel}'s structure${shifted ? `, and ${shifted}` : ''}.`
   return [
-    ...(top && carriers >= COMMON_SHARE * aligned
-      ? [
-          `${lead ? 'Largest common' : 'Commonest'} change: ${nameChange(panel, top.mark)}, in ${percent(carriers, aligned)} of haplotypes aligned there.`,
-        ]
-      : []),
     reference,
     ...(panel.leftOut > 0
       ? [

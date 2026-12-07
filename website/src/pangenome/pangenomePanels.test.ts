@@ -135,7 +135,6 @@ test('a change that is a known allele takes its name', () => {
     panel.lanes.map(l => l.label),
     ['', 'no X'],
   )
-  assert.match(headline(panel, 'GRCh38'), /no X, in 50%/)
 })
 
 test('a known allele names its row before a larger change beside it', () => {
@@ -382,7 +381,7 @@ test("a lane's name is its largest change, and a count of the rest", () => {
   assert.equal(formLabel([mark('uncalled')]), 'no call')
 })
 
-test('the headline names the largest common change and the reference share', () => {
+test('the headline gives the reference share and names no change', () => {
   const haplotypes = Array.from({ length: 20 }, (_, i) => `HG${i}#1`)
   const panel = structuralPanel(
     structuralForms(
@@ -397,51 +396,7 @@ test('the headline names the largest common change and the reference share', () 
   )!
   assert.equal(
     headline(panel, 'GRCh38'),
-    "Largest common change: 18 kb deletion, in 70% of haplotypes aligned there. 30% of haplotypes here have GRCh38's structure.",
-  )
-})
-
-// AMY1: a 79 bp deletion everyone carries said nothing beside the 94 kb one.
-test('the headline leads with the largest change enough haplotypes carry', () => {
-  const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
-  const panel = structuralPanel(
-    structuralForms(
-      [
-        parseSvStateRow(`chr1\t100\t180\tsmall\t1:-79\t${'1'.repeat(40)}`),
-        parseSvStateRow(
-          `chr1\t1000\t95000\tlarge\t1:-94000\t${'1'.repeat(6)}${'0'.repeat(34)}`,
-        ),
-        parseSvStateRow(
-          `chr1\t200000\t400000\trare\t1:-190000\t1${'0'.repeat(39)}`,
-        ),
-      ],
-      haplotypes,
-      HPRC_MIN_CARRIERS,
-    ),
-  )!
-  assert.match(
-    headline(panel, 'GRCh38'),
-    /^Largest common change: 94 kb deletion, in 15% of haplotypes aligned there\./,
-  )
-})
-
-// GSTT1: the gene's insertion is 54 kb on most carriers and 55 kb on a few.
-test('the headline counts a change sized twice once, by its commonest size', () => {
-  const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
-  const panel = structuralPanel(
-    structuralForms(
-      [
-        parseSvStateRow(
-          `chr1\t1000\t1001\tins\t1:+54000,2:+55000\t${'1'.repeat(16)}${'2'.repeat(2)}${'0'.repeat(22)}`,
-        ),
-      ],
-      haplotypes,
-      2,
-    ),
-  )!
-  assert.match(
-    headline(panel, 'GRCh38'),
-    /^Largest common change: 54 kb insertion, in 45% of haplotypes aligned there\./,
+    "30% of haplotypes here have GRCh38's structure.",
   )
 })
 

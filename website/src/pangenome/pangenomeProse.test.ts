@@ -257,9 +257,9 @@ test('the live region reads the title and the headline, or the reading', () => {
       1,
     ),
   )!
-  assert.match(
+  assert.equal(
     spoken(answer({ title: 'X', reading: reading({ panel }) }), 'GRCh38'),
-    /^X\. Largest common change: 1\.7 kb deletion, in 50% of haplotypes aligned there\./,
+    "X. 50% of haplotypes here have GRCh38's structure.",
   )
 })
 
@@ -282,21 +282,21 @@ test('where the rows leave out changes under 1 kb, the reference row and headlin
   assert.equal(countHeading(panel(1000)), 'haplotypes')
   assert.match(
     headline(panel(1000), 'GRCh38'),
-    / In 50% of haplotypes here, each change gains or loses under 1 kb\.$/,
+    /^In 50% of haplotypes here, each change gains or loses under 1 kb\.$/,
   )
   assert.equal(
     headline({ ...panel(1000), reference: 0 }, 'GRCh38'),
-    'Largest common change: 1.7 kb deletion, in 50% of haplotypes aligned there. In no haplotype here does each change gain or lose under 1 kb.',
+    'In no haplotype here does each change gain or lose under 1 kb.',
   )
   assert.equal(referenceRowLabel(panel(50), 'GRCh38'), "GRCh38's structure")
   assert.equal(countHeading(panel(50)), 'haplotypes with exactly these')
   assert.match(
     headline(panel(50), 'GRCh38'),
-    / 50% of haplotypes here have GRCh38's structure\.$/,
+    /^50% of haplotypes here have GRCh38's structure\.$/,
   )
 })
 
-test('the headline names no change fewer than 5% of the haplotypes aligned there carry', () => {
+test('the headline names no change, however many carry it', () => {
   const haplotypes = Array.from({ length: 40 }, (_, i) => `H${i}#1`)
   const panel = structuralPanel(
     structuralForms(
@@ -331,7 +331,7 @@ test('haplotypes the rows leave out are counted apart, each with words true of i
   }
   assert.match(
     headline(panel, 'GRCh38'),
-    / In no haplotype here does each change gain or lose under 1 kb\. 50% have a change of 1 kb or more that no row splits out\.$/,
+    /^In no haplotype here does each change gain or lose under 1 kb\. 50% have a change of 1 kb or more that no row splits out\.$/,
   )
   assert.equal(
     leftOutTitle(panel),
