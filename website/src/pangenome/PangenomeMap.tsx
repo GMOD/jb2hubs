@@ -184,8 +184,8 @@ function FormRow({
     ...(row.forms > 1
       ? [
           panel.exact
-            ? `${row.forms} forms whose changes differ in size or place by under a tenth`
-            : `${row.forms} forms that differ by smaller changes`,
+            ? `${row.forms} versions grouped here, not identical in structure`
+            : `${row.forms} versions grouped here, differing by smaller changes`,
         ]
       : []),
   ].join(', ')
