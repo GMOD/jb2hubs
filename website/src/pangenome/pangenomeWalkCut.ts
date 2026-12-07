@@ -56,7 +56,7 @@ export async function cutWalks(
     nodeLimit: NODE_LIMIT,
     placeholderLimit: PLACEHOLDER_LIMIT,
     contained: true,
-    expand,
+    unabridged: expand.length > 0 ? { only: expand } : 'none',
     haplotypes,
     signal,
   })

@@ -45,7 +45,8 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 // lit row's haplotypes highlighted in its colour on every route they take. A
 // walk the file abridged draws a placeholder for each of its runs off the
 // reference: the lit haplotype's is read in full, and each other's on a
-// click. Until a row is clicked it says nothing while it loads or if it fails.
+// click. Until a row is clicked it says nothing while it loads; a drawing that
+// fails always says why.
 export default function PangenomeGraph({
   region,
   drawing,
@@ -61,7 +62,7 @@ export default function PangenomeGraph({
   const drawn = data?.region ?? region
   const loc = `${drawn.chrom}:${drawn.start + 1}-${drawn.end}`
   const alt = `Graph of ${loc}, differences under 1 kb left out; ${data && data.lit.length > 0 ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}` : 'no row lit'}`
-  return !asked && (failed || !data) ? null : (
+  return !asked && !failed && !data ? null : (
     <figure
       className="ui-graph"
       aria-busy={isLoading}

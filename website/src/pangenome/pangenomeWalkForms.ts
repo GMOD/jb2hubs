@@ -129,7 +129,8 @@ const departureMark = (d: Departure): Mark => {
 // side of the floor or 1 kb, whichever is more, is stated as the walk makes
 // it, unless the change turns the reference. At GSTM1, 82 haplotypes skip
 // GRCh38's 18.4 kb and run 18.4 kb of their own 20 bp on, and read as
-// GRCh38's structure.
+// GRCh38's structure. A run past a window edge states nothing, as in
+// gfa-tabix: what the haplotype does beyond the edge is unread.
 export function unmarkedChanges(
   haplotypes: HaplotypeDepartures[],
   floorBp: number,
@@ -139,8 +140,8 @@ export function unmarkedChanges(
   return new Map(
     haplotypes.flatMap(({ haplotype, departures }) => {
       const marks = joinedRuns(departures).flatMap(run =>
-        run.refEnd >= window.start &&
-        run.refStart <= window.end &&
+        run.refStart >= window.start &&
+        run.refEnd <= window.end &&
         Math.abs(run.delta) < floorBp &&
         run.invertedBp < floorBp
           ? run.parts

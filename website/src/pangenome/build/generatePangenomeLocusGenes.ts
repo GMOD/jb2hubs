@@ -159,7 +159,7 @@ for (const locus of GENE_LOCI) {
   const { fragments } = await walks.getCutForRange(refName, start, end, {
     context: 0,
     links: 'none',
-    expand: () => true,
+    unabridged: 'all',
     // MHC class II's abridged walks run to 11 M steps in full
     stepBudget: Infinity,
     byteBudget: Infinity,

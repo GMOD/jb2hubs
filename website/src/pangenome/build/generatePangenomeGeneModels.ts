@@ -95,7 +95,7 @@ async function place(
           keep: walksKept([haplotype], refName),
           context: 0,
           links: 'none',
-          expand: () => true,
+          unabridged: 'all',
           // a placement reads no departures
           departureByteBudget: Infinity,
         },
