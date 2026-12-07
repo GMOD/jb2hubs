@@ -114,12 +114,32 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
       : []),
     reference,
     ...(panel.leftOut > 0
-      ? [`${percent(panel.leftOut, panel.placed)} are not compared here.`]
+      ? [
+          `${percent(panel.leftOut, panel.placed)} ${leftOutSaid(panel.leftOutWhy, floorBp)}.`,
+        ]
       : []),
   ].join(' ')
 }
 
-export const LEFT_OUT_ROW = 'not compared here'
+const leftOutSaid = (
+  { past, inside, partly }: Reading['leftOut'],
+  floorBp: number,
+) =>
+  partly === 0
+    ? `have a change of ${bp(floorBp)} or more that no row splits out`
+    : past + inside === 0
+      ? 'are aligned to only part of this window'
+      : 'are not split into rows'
+
+export const leftOutRowName = (
+  { past, inside, partly }: Reading['leftOut'],
+  floorBp: number,
+) =>
+  partly === 0
+    ? `change of ${bp(floorBp)} or more, not split out`
+    : past + inside === 0
+      ? 'aligned to only part of this window'
+      : 'not split into rows'
 
 const has = (n: number, verb: 'has' | 'is') =>
   n === 1 ? verb : verb === 'has' ? 'have' : 'are'
@@ -140,9 +160,7 @@ export function leftOutReasons(
         ]
       : []),
     ...(partly > 0
-      ? [
-          `${partly} ${has(partly, 'is')} aligned once over only part of this window`,
-        ]
+      ? [`${partly} ${has(partly, 'is')} aligned to only part of this window`]
       : []),
   ])
 }
@@ -150,15 +168,19 @@ export function leftOutReasons(
 export const leftOutTitle = (
   panel: Pick<StructuralPanel, 'leftOutWhy' | 'floorBp'>,
 ) =>
-  `Not compared with the rows above: ${leftOutReasons(panel.leftOutWhy, panel.floorBp ?? 0)}`
+  `Not split into rows: ${leftOutReasons(panel.leftOutWhy, panel.floorBp ?? 0)}${
+    panel.leftOutWhy.past > 0
+      ? '. A change running past this window gets no row here, since its far end lies outside it'
+      : ''
+  }`
 
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`
 
 // What a window with no map says: the haplotypes called in it share one
-// structure. Those with no call are counted apart, as are those whose change
-// runs past the window, at chr9:40.25 Mb the graph calls 22 of its 462, and
-// those the rows would leave out.
+// structure. Those with no call are counted apart, as are those with no call
+// but a change reaching past the window, not read whole (at chr9:40.25 Mb the
+// graph calls 22 of its 462), and those the rows would leave out.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
   const floorBp = reading.floorBp ?? 0
@@ -186,7 +208,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   const apart = [
     ...(leftOut > 0
       ? [
-          `The other ${leftOut.toLocaleString('en-US')} ${has(leftOut, 'is')} not compared here: ${leftOutReasons(reading.leftOut, floorBp)}.`,
+          `The other ${leftOut.toLocaleString('en-US')} ${has(leftOut, 'is')} set apart: ${leftOutReasons(reading.leftOut, floorBp)}.`,
         ]
       : []),
     ...(uncalled > 0
@@ -194,7 +216,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
       : []),
     ...(reading.pastEdge > 0
       ? [
-          `${reading.pastEdge.toLocaleString('en-US')} ${has(reading.pastEdge, 'has')} a change running past this window.`,
+          `${reading.pastEdge.toLocaleString('en-US')} ${has(reading.pastEdge, 'is')} not read whole here.`,
         ]
       : []),
   ]

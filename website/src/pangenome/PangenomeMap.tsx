@@ -16,9 +16,9 @@ import {
 import { gains } from './pangenomeMarks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
 import {
-  LEFT_OUT_ROW,
   bp,
   countHeading,
+  leftOutRowName,
   leftOutTitle,
   percent,
   referenceRowLabel,
@@ -374,7 +374,7 @@ export default function PangenomeMap({
         )}
         {leftOut > 0 && (
           <CountRow
-            name={LEFT_OUT_ROW}
+            name={leftOutRowName(panel.leftOutWhy, panel.floorBp ?? 0)}
             count={leftOut}
             share={percent(leftOut, aligned)}
             title={leftOutTitle(panel)}
@@ -388,8 +388,8 @@ export default function PangenomeMap({
         )}
         {unplaced * 100 >= total && pastEdge > 0 && (
           <CountRow
-            name={`${pastEdge} with a change past this window`}
-            title={`${pastEdge} of ${total} haplotypes carry a change that runs past this window and was not read whole; shares are of the other ${aligned}`}
+            name={`${pastEdge} not read whole here`}
+            title={`${pastEdge} of ${total} haplotypes have no call in this window and a change reaching beyond its edge that was not read whole; shares are of the other ${aligned}`}
           />
         )}
       </div>
