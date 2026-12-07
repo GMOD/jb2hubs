@@ -314,8 +314,28 @@ test("the page names a change in words where changeName's tags read as code", ()
     '37.6 kb inversion',
   )
   assert.equal(
-    plainName(mark('duplication', 94_100, 100, 94_200)),
+    plainName({
+      ...sizedChange(
+        'duplication',
+        { site: 0, start: 100, end: 94_200 },
+        94_100,
+      ),
+      refLength: 0,
+      altLength: 94_100,
+    }),
     '94.1 kb duplication',
+  )
+  assert.equal(
+    plainName({
+      ...sizedChange(
+        'duplication',
+        { site: 0, start: 100, end: 94_200 },
+        94_100,
+      ),
+      refLength: 113_369,
+      altLength: 207_423,
+    }),
+    '113 kb replaced by 207 kb',
   )
   // a walk's mark has a state and names its route, however wide its site
   const walkWide = { ...shorter(20_000, 0, 100_000), state: '-20000' }

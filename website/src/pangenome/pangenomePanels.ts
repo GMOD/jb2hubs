@@ -97,7 +97,10 @@ const shorterOrLonger = (delta: number) =>
 const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
   deletion: m => `${spaced(-m.delta)} deletion`,
   insertion: m => `${spaced(m.delta)} insertion`,
-  duplication: m => `${spaced(m.delta)} duplication`,
+  duplication: m =>
+    m.refLength > 0
+      ? `${spaced(m.refLength)} replaced by ${spaced(m.altLength)}`
+      : `${spaced(m.delta)} duplication`,
   inversion: m => `${spaced(m.refEnd - m.refStart)} inversion`,
   net: m => shorterOrLonger(m.delta),
   shift: m =>
@@ -135,7 +138,13 @@ const RANGED_SIDES: Partial<
 > = {
   deletion: m => [m.spread?.refLength ?? [-m.delta, -m.delta]],
   insertion: m => [m.spread?.altLength ?? [m.delta, m.delta]],
-  duplication: m => [[m.delta, m.delta]],
+  duplication: m =>
+    m.refLength > 0
+      ? [
+          m.spread?.refLength ?? [m.refLength, m.refLength],
+          m.spread?.altLength ?? [m.altLength, m.altLength],
+        ]
+      : [[m.delta, m.delta]],
   inversion: m => [
     m.spread?.refLength ?? [m.refEnd - m.refStart, m.refEnd - m.refStart],
   ],
@@ -165,7 +174,7 @@ export function rangedName(m: FormMark, alike: FormMark[]) {
   )
   return sides.length === 0
     ? plainName(m)
-    : m.kind === 'replacement'
+    : sides.length === 2
       ? sides.join(' replaced by ')
       : `${sides[0]} ${m.kind}`
 }
@@ -466,14 +475,15 @@ function representative(members: string[], withoutGenes: ReadonlySet<string>) {
 const PLACED_SLACK = 0.1
 const SIDE_SLACK_BP = 50
 
-// Two replacements are alike only where each side is, within a tenth or 50
-// bp: C4's 23 bp replaced by 26.4 kb and 6.33 kb replaced by 32.7 kb gain
-// alike and are two changes, while PGA's 1 bp and 11 bp replaced by 18.7 kb
-// are one
+// Two replacements or duplications are alike only where each side is, within
+// a tenth or 50 bp: C4's 23 bp replaced by 26.4 kb and 6.33 kb replaced by
+// 32.7 kb gain alike and are two changes, as are AMY1's 94.1 kb duplicated at
+// a point and 113 kb replaced by 207 kb, while PGA's 1 bp and 11 bp replaced
+// by 18.7 kb are one
 const sidesAlike = (a: FormMark, b: FormMark) =>
   !isChange(a) ||
   !isChange(b) ||
-  a.kind !== 'replacement' ||
+  (a.kind !== 'replacement' && a.kind !== 'duplication') ||
   (
     [
       [a.refLength, b.refLength],

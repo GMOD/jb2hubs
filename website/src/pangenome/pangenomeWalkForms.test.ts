@@ -493,3 +493,32 @@ test("a window inside a change reads on to the change's far ends, and its rows s
     ],
   )
 })
+
+// AMY1's 29 haplotypes that replace 113 kb with 207 kb, walking a stretch
+// again, gained as much as the 16 that duplicate 94.1 kb at a point, and
+// shared their row and its name, which named one side
+test('a duplication that replaces a stretch is named by both sides and shares no row with one at a point, however alike their gains', () => {
+  const duplication = (
+    refStart: number,
+    refEnd: number,
+    altLength: number,
+  ): Departure => ({
+    ...change(refStart, refEnd, altLength),
+    repeatedBp: 9000,
+  })
+  const panel = structuralPanel(
+    windowOf([
+      ...many(10, 'A', [duplication(1000, 5000, 13_000)]),
+      ...many(10, 'B', [duplication(5000, 5000, 9000)]),
+      ...many(10, 'R'),
+    ]),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.members.length, r.label]),
+    [
+      [10, ''],
+      [10, '4 kb replaced by 13 kb'],
+      [10, '9 kb duplication'],
+    ],
+  )
+})
