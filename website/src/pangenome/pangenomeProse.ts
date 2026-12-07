@@ -33,7 +33,7 @@ export function humanBytes(bytes: number) {
 }
 
 export const foldCaption = (belowBp: number) =>
-  belowBp > 0 ? `Differences under ${bp(belowBp)} are left out.` : undefined
+  belowBp > 0 ? `Changes under ${bp(belowBp)} are left out.` : undefined
 
 export const steps = (n: number) =>
   n >= 1000 ? `${Number((n / 1000).toPrecision(2))} k` : `${n}`
@@ -51,12 +51,7 @@ export const referenceRowLabel = (
   referenceLabel: string,
 ) =>
   stated(panel.floorBp)
-    ? `No change gains or loses ${bp(panel.floorBp ?? 0)} or more`
-    : `${referenceLabel}'s structure`
-
-const referenceShared = (floorBp: number | undefined, referenceLabel: string) =>
-  stated(floorBp)
-    ? `no change that gains or loses ${bp(floorBp ?? 0)} or more`
+    ? `Each change gains or loses under ${bp(panel.floorBp ?? 0)}`
     : `${referenceLabel}'s structure`
 
 export const countHeading = (
@@ -90,61 +85,116 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
       .filter(c => similar(c.mark, largest.mark))
       .toSorted((a, b) => b.carriers - a.carriers)[0]
   const top = lead ?? named[0] ?? panel.changes[0]
+  const [carriers, aligned] = lead
+    ? [lead.similarCarriers, alignedAtAny(lead.mark)]
+    : top
+      ? [top.carriers, alignedAt(panel, top.mark)]
+      : [0, 1]
+  const floorBp = panel.floorBp ?? 0
   const shifted =
     panel.shiftedOnly > 0
-      ? `${percent(panel.shiftedOnly, panel.placed)} have its length with a stretch aligned elsewhere`
+      ? `${percent(panel.shiftedOnly, panel.placed)} have ${stated(floorBp) ? `${referenceLabel}'s` : 'its'} length with a stretch aligned elsewhere`
       : ''
   const share =
     panel.reference < panel.placed / 100
       ? 'Under 1%'
       : percent(panel.reference, panel.placed)
+  const reference = stated(floorBp)
+    ? panel.reference === 0
+      ? `In no haplotype here does each change gain or lose under ${bp(floorBp)}${shifted ? `; ${shifted}` : ''}.`
+      : `In ${share.toLowerCase()} of haplotypes here, each change gains or loses under ${bp(floorBp)}${shifted ? `, and ${shifted}` : ''}.`
+    : panel.reference === 0
+      ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
+      : `${share} of haplotypes here have ${referenceLabel}'s structure${shifted ? `, and ${shifted}` : ''}.`
   return [
-    ...(top
+    ...(top && carriers >= COMMON_SHARE * aligned
       ? [
-          lead
-            ? `Largest common change: ${nameChange(panel, lead.mark)}, in ${percent(lead.similarCarriers, alignedAtAny(lead.mark))} of haplotypes aligned there.`
-            : `Commonest change: ${nameChange(panel, top.mark)}, in ${percent(top.carriers, alignedAt(panel, top.mark))} of haplotypes aligned there.`,
+          `${lead ? 'Largest common' : 'Commonest'} change: ${nameChange(panel, top.mark)}, in ${percent(carriers, aligned)} of haplotypes aligned there.`,
         ]
       : []),
-    panel.reference === 0
-      ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
-      : `${share} of haplotypes here have ${referenceShared(panel.floorBp, referenceLabel)}${shifted ? `, and ${shifted}` : ''}.`,
+    reference,
+    ...(panel.leftOut > 0
+      ? [`${percent(panel.leftOut, panel.placed)} are not compared here.`]
+      : []),
   ].join(' ')
 }
+
+export const LEFT_OUT_ROW = 'not compared here'
+
+const has = (n: number, verb: 'has' | 'is') =>
+  n === 1 ? verb : verb === 'has' ? 'have' : 'are'
+
+export function leftOutReasons(
+  { past, inside, partly }: Reading['leftOut'],
+  floorBp: number,
+) {
+  return nameList([
+    ...(past > 0
+      ? [
+          `${past} ${has(past, 'has')} a change of ${bp(floorBp)} or more running past this window`,
+        ]
+      : []),
+    ...(inside > 0
+      ? [
+          `${inside} ${has(inside, 'has')} a change of ${bp(floorBp)} or more inside this window`,
+        ]
+      : []),
+    ...(partly > 0
+      ? [
+          `${partly} ${has(partly, 'is')} aligned once over only part of this window`,
+        ]
+      : []),
+  ])
+}
+
+export const leftOutTitle = (
+  panel: Pick<StructuralPanel, 'leftOutWhy' | 'floorBp'>,
+) =>
+  `Not compared with the rows above: ${leftOutReasons(panel.leftOutWhy, panel.floorBp ?? 0)}`
 
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`
 
 // What a window with no map says: the haplotypes called in it share one
 // structure. Those with no call are counted apart, as are those whose change
-// runs past the window: at chr9:40.25 Mb the graph calls 22 of its 462.
+// runs past the window, at chr9:40.25 Mb the graph calls 22 of its 462, and
+// those the rows would leave out.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
-  const uncalled = reading.matrixRows.omitted.length - reading.pastEdge
-  const pastEdge = reading.pastEdge + reading.leftOut
-  const unaligned = uncalled + pastEdge
-  const aligned = reading.haplotypes - unaligned
-  const verb =
-    aligned === 1
-      ? 'has'
-      : reading.nonReferenceMajority === 0 && stated(reading.floorBp)
-        ? 'have'
-        : 'share'
-  const who =
-    unaligned > 0
-      ? `The ${count(aligned, 'haplotype')} the ${whose} calls here ${verb}`
-      : `The ${whose}'s ${reading.haplotypes} haplotypes ${verb}`
-  const what =
-    reading.nonReferenceMajority > 0
-      ? `one structure${unaligned > 0 ? '' : ' here'}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
-      : `${referenceShared(reading.floorBp, referenceLabel)}${unaligned > 0 ? '' : ' here'}`
+  const floorBp = reading.floorBp ?? 0
+  const { past, inside, partly } = reading.leftOut
+  const leftOut = past + inside + partly
+  const unaligned = reading.matrixRows.omitted.length
+  const uncalled = unaligned - reading.pastEdge
+  const called = reading.haplotypes - unaligned
+  const compared = called - leftOut
+  const among =
+    leftOut > 0
+      ? `${compared.toLocaleString('en-US')} of the ${count(called, 'haplotype')} the ${whose} calls here`
+      : unaligned > 0
+        ? `the ${count(called, 'haplotype')} the ${whose} calls here`
+        : `the ${whose}'s ${reading.haplotypes} haplotypes`
+  const here = leftOut === 0 && unaligned === 0 ? ' here' : ''
+  const whole =
+    reading.nonReferenceMajority === 0 && stated(floorBp)
+      ? `In ${among}${here}, each change gains or loses under ${bp(floorBp)}.`
+      : `${among.charAt(0).toUpperCase()}${among.slice(1)} ${compared === 1 ? 'has' : 'share'} ${
+          reading.nonReferenceMajority > 0
+            ? `one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
+            : `${referenceLabel}'s structure${here}`
+        }.`
   const apart = [
+    ...(leftOut > 0
+      ? [
+          `The other ${leftOut.toLocaleString('en-US')} ${has(leftOut, 'is')} not compared here: ${leftOutReasons(reading.leftOut, floorBp)}.`,
+        ]
+      : []),
     ...(uncalled > 0
       ? [`The ${whose} has no call for ${uncalled.toLocaleString('en-US')}.`]
       : []),
-    ...(pastEdge > 0
+    ...(reading.pastEdge > 0
       ? [
-          `${pastEdge.toLocaleString('en-US')} ${pastEdge === 1 ? 'has' : 'have'} a change running past this window.`,
+          `${reading.pastEdge.toLocaleString('en-US')} ${has(reading.pastEdge, 'has')} a change running past this window.`,
         ]
       : []),
   ]
@@ -154,7 +204,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
     reading.rareCarriers > 0
       ? ` ${count(reading.rareCarriers, 'haplotype')} also ${reading.rareCarriers === 1 ? 'carries' : 'carry'} something rarer.`
       : ''
-  return `${who} ${what}.${apart}${rare}`
+  return `${whole}${apart}${rare}`
 }
 
 // A panel this small names its carriers; a larger one counts them.

@@ -329,8 +329,13 @@ export interface StructuralFormsResult {
   // walks only: the reference form's haplotypes with a change of floorBp or
   // more no form states, and each change's carriers by changeKey
   floorBp?: number
-  leftOut?: string[]
+  leftOut?: LeftOut[]
   stateCarriers?: Record<string, string[]>
+}
+
+export interface LeftOut {
+  haplotype: string
+  why: 'inside' | 'past' | 'partly'
 }
 
 const ranking = (genotypes: string) => {

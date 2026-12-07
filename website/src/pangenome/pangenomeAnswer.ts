@@ -7,7 +7,7 @@
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import { regionLaunches } from './pangenomeLinks.ts'
-import { structuralPanel } from './pangenomePanels.ts'
+import { leftOutCounts, structuralPanel } from './pangenomePanels.ts'
 import {
   formatRegion,
   placeRegion,
@@ -33,7 +33,7 @@ export interface Reading {
   // Undefined where nothing in the window tells the haplotypes apart.
   panel?: StructuralPanel
   pastEdge: number
-  leftOut: number
+  leftOut: ReturnType<typeof leftOutCounts>
   floorBp?: number
   rareCarriers: number
   nonReferenceMajority: number
@@ -157,7 +157,7 @@ async function readForms(
       exact: source === 'walks',
     }),
     pastEdge: forms.pastEdge.length,
-    leftOut: forms.leftOut?.length ?? 0,
+    leftOut: leftOutCounts(forms.leftOut ?? []),
     floorBp: forms.floorBp,
     rareCarriers: forms.rareCarriers.length,
     nonReferenceMajority: forms.nonReferenceMajority,

@@ -15,6 +15,7 @@ import {
   countHeading,
   foldCaption,
   headline,
+  leftOutTitle,
   percent,
   readingSentence,
   referenceRowLabel,
@@ -186,7 +187,7 @@ const reading = (r: Partial<Reading>): Reading => ({
   source: 'walks',
   haplotypes: 462,
   pastEdge: 0,
-  leftOut: 0,
+  leftOut: { inside: 0, past: 0, partly: 0 },
   rareCarriers: 0,
   nonReferenceMajority: 0,
   matrixRows: { order: [], omitted: [] },
@@ -261,7 +262,7 @@ test('the live region reads the title and the headline, or the reading', () => {
   )
 })
 
-test('where the rows leave out changes under 1 kb, the reference row and headline say so, not the reference structure', () => {
+test('where the rows leave out changes under 1 kb, the reference row and headline say each change gains or loses under it', () => {
   const panel = (floorBp: number) => ({
     ...structuralPanel(
       structuralForms(
@@ -275,12 +276,16 @@ test('where the rows leave out changes under 1 kb, the reference row and headlin
   })
   assert.equal(
     referenceRowLabel(panel(1000), 'GRCh38'),
-    'No change gains or loses 1 kb or more',
+    'Each change gains or loses under 1 kb',
   )
   assert.equal(countHeading(panel(1000)), 'haplotypes')
   assert.match(
     headline(panel(1000), 'GRCh38'),
-    / 50% of haplotypes here have no change that gains or loses 1 kb or more\.$/,
+    / In 50% of haplotypes here, each change gains or loses under 1 kb\.$/,
+  )
+  assert.equal(
+    headline({ ...panel(1000), reference: 0 }, 'GRCh38'),
+    'Largest common change: 1.7 kb deletion, in 50% of haplotypes aligned there. In no haplotype here does each change gain or lose under 1 kb.',
   )
   assert.equal(referenceRowLabel(panel(50), 'GRCh38'), "GRCh38's structure")
   assert.equal(countHeading(panel(50)), 'haplotypes with exactly these')
@@ -290,19 +295,77 @@ test('where the rows leave out changes under 1 kb, the reference row and headlin
   )
 })
 
-test('a reading with no panel counts apart those of the reference form with a change past the floor', () => {
+test('the headline names no change fewer than 5% of the haplotypes aligned there carry', () => {
+  const haplotypes = Array.from({ length: 40 }, (_, i) => `H${i}#1`)
+  const panel = structuralPanel(
+    structuralForms(
+      [
+        parseSvStateRow(
+          `chr1\t100\t200\tid\t1:-1700\t1${'0'.repeat(haplotypes.length - 1)}`,
+        ),
+      ],
+      haplotypes,
+      1,
+    ),
+  )!
   assert.equal(
-    readingSentence(reading({ leftOut: 62, floorBp: 1000 }), 'GRCh38'),
-    'The 400 haplotypes the graph calls here have no change that gains or loses 1 kb or more. 62 have a change running past this window.',
+    headline(panel, 'GRCh38'),
+    "98% of haplotypes here have GRCh38's structure.",
+  )
+})
+
+test('haplotypes the rows leave out are counted apart, each with words true of it', () => {
+  const panel = {
+    ...structuralPanel(
+      structuralForms(
+        [parseSvStateRow(`chr1\t100\t200\tid\t1:-1700\t1100`)],
+        ['A#1', 'A#2', 'B#1', 'B#2'],
+        1,
+      ),
+    )!,
+    reference: 0,
+    leftOut: 2,
+    leftOutWhy: { inside: 1, past: 1, partly: 0 },
+    floorBp: 1000,
+  }
+  assert.match(
+    headline(panel, 'GRCh38'),
+    / In no haplotype here does each change gain or lose under 1 kb\. 50% are not compared here\.$/,
+  )
+  assert.equal(
+    leftOutTitle(panel),
+    'Not compared with the rows above: 1 has a change of 1 kb or more running past this window and 1 has a change of 1 kb or more inside this window',
+  )
+})
+
+test('a reading with no panel counts apart, in their own words, the haplotypes the rows would leave out', () => {
+  assert.equal(
+    readingSentence(
+      reading({ leftOut: { inside: 0, past: 0, partly: 200 }, floorBp: 1000 }),
+      'GRCh38',
+    ),
+    'In 262 of the 462 haplotypes the graph calls here, each change gains or loses under 1 kb. The other 200 are not compared here: 200 are aligned once over only part of this window.',
+  )
+  assert.equal(
+    readingSentence(
+      reading({
+        leftOut: { inside: 37, past: 2, partly: 1 },
+        floorBp: 1000,
+        matrixRows: { order: [], omitted: ['A#1', 'A#2'] },
+      }),
+      'GRCh38',
+    ),
+    'In 420 of the 460 haplotypes the graph calls here, each change gains or loses under 1 kb. The other 40 are not compared here: 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 is aligned once over only part of this window. The graph has no call for 2.',
+  )
+  assert.equal(
+    readingSentence(reading({ floorBp: 1000 }), 'GRCh38'),
+    "In the graph's 462 haplotypes here, each change gains or loses under 1 kb.",
   )
 })
 
 test("the graph's caption states the threshold the worker folded under", () => {
-  assert.equal(
-    foldCaption(FOLD_BELOW_BP),
-    'Differences under 1 kb are left out.',
-  )
-  assert.equal(foldCaption(500), 'Differences under 500 bp are left out.')
+  assert.equal(foldCaption(FOLD_BELOW_BP), 'Changes under 1 kb are left out.')
+  assert.equal(foldCaption(500), 'Changes under 500 bp are left out.')
 })
 
 test('a graph nothing was folded in has no fold caption', () => {

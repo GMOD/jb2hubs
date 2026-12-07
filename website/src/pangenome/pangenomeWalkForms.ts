@@ -18,7 +18,7 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { formDeltas } from './pangenomeMarks.ts'
-import { changeKey } from './pangenomePanels.ts'
+import { placedKey } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
@@ -26,6 +26,7 @@ import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 import type { ChangeMark, FormMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
+  LeftOut,
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
@@ -205,24 +206,34 @@ function holes(covered: [number, number][], window: Span) {
 
 const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end
 
-// A joined change inside the window is judged by its net length, one crossing
-// its edge by its sides, as the rest of it is unread
-function changesAtFloor(
+function leftOutWhy(
   { departures, covered }: HaplotypeDepartures,
   floorBp: number,
   window: Span,
   walked: Span[],
-) {
-  return (
-    joinedRuns(departures).some(run => {
-      const sides = sidesOf(run.parts)
-      return run.refEnd >= window.start && run.refStart <= window.end
-        ? run.refStart >= window.start && run.refEnd <= window.end
-          ? Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
-          : sides.refLength >= floorBp || sides.altLength >= floorBp
-        : false
-    }) || holes(covered, window).some(h => walked.some(w => overlaps(h, w)))
+): LeftOut['why'] | undefined {
+  const touching = joinedRuns(departures).filter(
+    run => run.refEnd >= window.start && run.refStart <= window.end,
   )
+  const within = (run: Run) =>
+    run.refStart >= window.start && run.refEnd <= window.end
+  return touching.some(
+    run =>
+      within(run) &&
+      (Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp),
+  )
+    ? 'inside'
+    : touching.some(run => {
+          const sides = sidesOf(run.parts)
+          return (
+            !within(run) &&
+            (sides.refLength >= floorBp || sides.altLength >= floorBp)
+          )
+        })
+      ? 'past'
+      : holes(covered, window).some(h => walked.some(w => overlaps(h, w)))
+        ? 'partly'
+        : undefined
 }
 
 export function referenceLeftOut(
@@ -239,13 +250,12 @@ export function referenceLeftOut(
     haplotypes.filter(h => placed.has(h.haplotype)),
     window,
   )
-  return haplotypes
-    .filter(
-      h =>
-        reference.has(h.haplotype) &&
-        changesAtFloor(h, floorBp, window, walked),
-    )
-    .map(h => h.haplotype)
+  return haplotypes.flatMap((h): LeftOut[] => {
+    const why = reference.has(h.haplotype)
+      ? leftOutWhy(h, floorBp, window, walked)
+      : undefined
+    return why ? [{ haplotype: h.haplotype, why }] : []
+  })
 }
 
 // The sites a form's marks or states name, in reference order, numbered as
@@ -330,6 +340,27 @@ interface Sides {
   refLength: number
   altLength: number
 }
+
+const SIDED_KINDS = new Set<string>([
+  'deletion',
+  'insertion',
+  'replacement',
+  'duplication',
+])
+
+const SIDE_SLACK_BP = 50
+const SIDE_SLACK = 0.1
+
+const sidesNear = (own: Sides, m: Sides) =>
+  (
+    [
+      [own.refLength, m.refLength],
+      [own.altLength, m.altLength],
+    ] as const
+  ).every(
+    ([a, b]) =>
+      Math.abs(a - b) <= Math.max(SIDE_SLACK_BP, SIDE_SLACK * Math.max(a, b)),
+  )
 
 // The least and most of each side over some haplotypes' own changes
 const spreadOf = (sides: Sides[]): ChangeMark['spread'] =>
@@ -479,23 +510,32 @@ export function walkFormsResult(
   })
   const carriers = new Map<string, Set<string>>()
   const carry = (m: FormMark, haplotypes: readonly string[]) => {
-    const held = carriers.get(changeKey(m)) ?? new Set<string>()
+    const held = carriers.get(placedKey(m)) ?? new Set<string>()
     for (const h of haplotypes) {
       held.add(h)
     }
-    carriers.set(changeKey(m), held)
+    carriers.set(placedKey(m), held)
+  }
+  const placed = new Set(result.forms.flatMap(f => f.members))
+  const makes = (h: string, m: SiteMark) => {
+    const own = departures.get(h)
+    const site = result.sites[m.site]
+    const sides =
+      own && site ? sidesAt(own, site, m, result.floorBp) : undefined
+    return sides !== undefined && sidesNear(sides, m)
   }
   for (const f of result.forms.filter(form => form.key !== OTHER_STATE)) {
     for (const m of f.marks) {
       const state = formStateAt(result, f, m.site)
       carry(
         pageMark(m, index.get(m.site)!),
-        result.sites[m.site]?.states.find(s => s.key === state)?.carriers ??
-          f.members,
+        SIDED_KINDS.has(m.kind) && departures.size > 0
+          ? [...placed].filter(h => makes(h, m))
+          : (result.sites[m.site]?.states.find(s => s.key === state)
+              ?.carriers ?? f.members),
       )
     }
   }
-  const placed = new Set(result.forms.flatMap(f => f.members))
   for (const [member, made] of unmarked) {
     for (const m of placed.has(member) ? made : []) {
       const site = siteAt(m)

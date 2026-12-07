@@ -11,6 +11,7 @@ import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { ChangeMark, FormMark, StateMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
+  LeftOut,
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
@@ -335,8 +336,9 @@ export interface StructuralPanel {
   // whose only change is a stretch shifted at the same length
   placed: number
   reference: number
-  // placed, in no row: StructuralFormsResult's leftOut
+  // placed, in no row: StructuralFormsResult's leftOut, by why
   leftOut: number
+  leftOutWhy: Record<LeftOut['why'], number>
   floorBp?: number
   shiftedOnly: number
   siteSpans: StructuralFormsResult['informativeSites']
@@ -372,6 +374,8 @@ export const changeKey = (m: FormMark) =>
     `${gains(m) ? '+' : ''}${extent(m)}`,
     isChange(m) ? m.state : undefined,
   ].join(':')
+
+export const placedKey = (m: FormMark) => `${changeKey(m)}@${m.start}-${m.end}`
 
 // The haplotypes aligned at a change's site, whom its carriers are a share of
 export const alignedAt = (panel: StructuralPanel, m: FormMark) =>
@@ -410,14 +414,14 @@ function changesByCarriers(
   const changes = new Map<string, { mark: FormMark; members: Set<string> }>()
   for (const f of forms) {
     for (const mark of f.marks.filter(m => COUNTED_KINDS.has(m.kind))) {
-      const change = changes.get(changeKey(mark)) ?? {
+      const change = changes.get(placedKey(mark)) ?? {
         mark,
         members: new Set<string>(),
       }
-      for (const member of stateCarriers?.[changeKey(mark)] ?? f.members) {
+      for (const member of stateCarriers?.[placedKey(mark)] ?? f.members) {
         change.members.add(member)
       }
-      changes.set(changeKey(mark), change)
+      changes.set(placedKey(mark), change)
     }
   }
   const all = [...changes.values()]
@@ -664,6 +668,12 @@ function panelRows(
   ]
 }
 
+export const leftOutCounts = (leftOut: readonly LeftOut[]) => ({
+  inside: leftOut.filter(l => l.why === 'inside').length,
+  past: leftOut.filter(l => l.why === 'past').length,
+  partly: leftOut.filter(l => l.why === 'partly').length,
+})
+
 // One lane per form a meaningful share of haplotypes carry, largest first: all
 // of them where a window has few, else the largest `size`. Undefined where
 // nothing in the window tells the haplotypes apart, which is what a locus with
@@ -695,7 +705,7 @@ export function structuralPanel(
   if (result.informative === 0) {
     return undefined
   }
-  const leftOut = new Set(result.leftOut)
+  const leftOut = new Set((result.leftOut ?? []).map(l => l.haplotype))
   const forms = result.forms.flatMap(f =>
     f.other || f.marks.length > 0
       ? [f]
@@ -772,6 +782,7 @@ export function structuralPanel(
     placed: result.forms.reduce((n, f) => n + f.members.length, 0),
     reference: reference.length,
     leftOut: leftOut.size,
+    leftOutWhy: leftOutCounts(result.leftOut ?? []),
     floorBp: result.floorBp,
     shiftedOnly: result.forms
       .filter(

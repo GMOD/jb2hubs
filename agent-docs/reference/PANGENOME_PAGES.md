@@ -145,6 +145,16 @@ window in the /protein-browser's shape:
   they are 1% or more of the panel. They were one row, "N not aligned here",
   which at AMY1A's gene window counted 382 haplotypes whose walks are aligned
   but whose 94 kb copy-number changes run past both its edges.
+- **"not compared here" counts the haplotypes the rows leave out**, with a
+  share, since they are placed: those gfa-tabix puts in the reference's form
+  with a change of the floor or more it states nothing of, inside the window
+  or running past its edge, or aligned once over only part of it. Its hover
+  counts each reason, and the headline gives their share. At
+  chr7:73,076,774-73,126,774 read over 50 kb they are 414 of 450, which the row
+  "with a change past this window" counted as 414 with a change past the window
+  where 37 carry a 28 kb insertion wholly inside it, and the reference row as
+  98%. `pnpm sync` runs gfa-to-tabix's claims gate on the page first
+  (`scripts/claimsGate.sh`).
 - **A change running past the window's edge is read whole**
   (`getWholeFormsForRange`): the read widens to its far ends, up to
   `MAX_DETAIL_WINDOW_BP`, and the map is of the window read, with a line naming

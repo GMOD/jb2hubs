@@ -16,8 +16,10 @@ import {
 import { gains } from './pangenomeMarks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
 import {
+  LEFT_OUT_ROW,
   bp,
   countHeading,
+  leftOutTitle,
   percent,
   referenceRowLabel,
 } from './pangenomeProse.ts'
@@ -321,9 +323,8 @@ export default function PangenomeMap({
   const namedSet = new Set(named)
   const shade = genes.filter(g => namedSet.has(g.symbol))
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
-  const { rows, placed: aligned, unplaced, leftOut } = panel
-  const uncalled = unplaced - panel.pastEdge
-  const pastEdge = panel.pastEdge + leftOut
+  const { rows, placed: aligned, unplaced, pastEdge, leftOut } = panel
+  const uncalled = unplaced - pastEdge
   const total = aligned + unplaced
   const shown = rows.reduce((n, r) => n + r.shares, 0) + leftOut
   return (
@@ -371,20 +372,24 @@ export default function PangenomeMap({
             title="Haplotypes whose changes here are a combination no row above has"
           />
         )}
+        {leftOut > 0 && (
+          <CountRow
+            name={LEFT_OUT_ROW}
+            count={leftOut}
+            share={percent(leftOut, aligned)}
+            title={leftOutTitle(panel)}
+          />
+        )}
         {unplaced * 100 >= total && uncalled > 0 && (
           <CountRow
             name={`${uncalled} with no call here`}
             title={`No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${aligned}`}
           />
         )}
-        {(leftOut > 0 || (unplaced * 100 >= total && pastEdge > 0)) && (
+        {unplaced * 100 >= total && pastEdge > 0 && (
           <CountRow
             name={`${pastEdge} with a change past this window`}
-            title={
-              leftOut > 0
-                ? `${pastEdge} of ${total} haplotypes carry a change that runs past this window or that no row above compares; shares are of the ${aligned} with a call here, ${leftOut} of this row among them`
-                : `${pastEdge} of ${total} haplotypes carry a change that runs past this window and was not read whole; shares are of the other ${aligned}`
-            }
+            title={`${pastEdge} of ${total} haplotypes carry a change that runs past this window and was not read whole; shares are of the other ${aligned}`}
           />
         )}
       </div>

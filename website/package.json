@@ -26,11 +26,13 @@
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'src/**/*.test.ts'",
     "deploy": "pnpm sync",
     "predeploy": "pnpm build",
+    "presync": "../scripts/claimsGate.sh",
     "sync": "./deploy.sh",
     "deploy:staging": "pnpm sync:staging",
     "rollback": "./deploy.sh --rollback",
     "rollback:staging": "./deploy.sh --staging --rollback",
     "predeploy:staging": "pnpm build:staging",
+    "presync:staging": "../scripts/claimsGate.sh",
     "sync:staging": "./deploy.sh --staging",
     "format": "oxfmt . && prettier --write --log-level warn \"**/*.astro\""
   },

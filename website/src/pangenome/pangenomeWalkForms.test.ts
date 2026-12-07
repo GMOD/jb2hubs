@@ -9,10 +9,11 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
-import { structuralPanel } from './pangenomePanels.ts'
+import { placedKey, structuralPanel } from './pangenomePanels.ts'
 import {
   WalkFormsTooLarge,
   formsOfWalks,
+  referenceLeftOut,
   walkFileForms,
   walkFormsError,
   walkFormsResult,
@@ -556,7 +557,26 @@ test("a haplotype whose change runs past the window's edge is not counted as the
   )
   assert.equal(panel.reference, 20)
   assert.equal(panel.leftOut, 10)
+  assert.deepEqual(panel.leftOutWhy, { inside: 0, past: 10, partly: 0 })
   assert.equal(panel.placed, 40)
+})
+
+test('a change wholly inside the window that no form states is told apart from one past its edge', () => {
+  const result = formsOfWalks(
+    [
+      ...across(20, 'REF'),
+      ...across(10, 'DEL', [change(1000, 7000, 0)]),
+      ...across(10, 'PAST', [change(19_000, 25_000, 0)]),
+    ],
+    WINDOW,
+  )
+  const inside = referenceLeftOut(
+    across(1, 'IN', [change(12_000, 12_000, 3000)]),
+    [{ ...result.forms[0]!, members: ['IN0#1'] }],
+    1000,
+    WINDOW,
+  )
+  assert.deepEqual(inside, [{ haplotype: 'IN0#1', why: 'inside' }])
 })
 
 test('a change past the edge is judged by its sides, not its net length', () => {
@@ -568,8 +588,10 @@ test('a change past the edge is judged by its sides, not its net length', () => 
     ],
     WINDOW,
   )
-  assert.equal(result.leftOut.length, 10)
-  assert.ok(result.leftOut.every(h => h.startsWith('SWAP')))
+  assert.deepEqual(
+    result.leftOut,
+    across(10, 'SWAP').map(h => ({ haplotype: h.haplotype, why: 'past' })),
+  )
 })
 
 test('a stretch most haplotypes walk and one leaves out is a change; one none walk is not', () => {
@@ -587,7 +609,7 @@ test('a stretch most haplotypes walk and one leaves out is a change; one none wa
   )
   assert.deepEqual(
     someWalk.leftOut,
-    across(5, 'HOLE').map(h => h.haplotype),
+    across(5, 'HOLE').map(h => ({ haplotype: h.haplotype, why: 'partly' })),
   )
   const noneWalk = formsOfWalks(
     [
@@ -618,6 +640,79 @@ test("a change's carriers are those whose own walks make it, whichever row or co
       ['insertion', 152, 152],
     ],
   )
+})
+
+test("a site state's carriers count for the change it is named by only where their own sides make it", () => {
+  const mark = (refStart: number, refEnd: number, altLength: number) => ({
+    kind: 'replacement' as const,
+    refStart,
+    refEnd,
+    refLength: refEnd - refStart,
+    altLength,
+    delta: altLength - (refEnd - refStart),
+    site: 0,
+    state: 'r+670',
+  })
+  const named = mark(1000, 2229, 1900)
+  const elsewhere = mark(500, 962, 1134)
+  const result = walkFormsResult(
+    {
+      sites: [
+        {
+          refStart: 0,
+          refEnd: 4000,
+          edge: false,
+          shared: false,
+          covered: 3,
+          states: [
+            {
+              key: 'r+670',
+              delta: 671,
+              marks: [named],
+              carriers: ['A#1', 'B#1'],
+            },
+            { key: '0', delta: 0, marks: [], carriers: ['R#1'] },
+          ],
+        },
+      ],
+      informative: [0],
+      forms: [
+        {
+          members: ['A#1'],
+          key: 'r+670',
+          states: ['r+670'],
+          marks: [named],
+          net: 671,
+        },
+        {
+          members: ['B#1'],
+          key: 'r+670',
+          states: ['r+670'],
+          marks: [elsewhere],
+          net: 671,
+        },
+        { members: ['R#1'], key: '0', states: ['0'], marks: [], net: 0 },
+      ],
+      placed: 3,
+      unplaced: [],
+      pastEdge: [],
+      rareCarriers: [],
+      minCarriers: 1,
+      floorBp: 1000,
+    },
+    new Map(),
+    new Map([
+      ['A#1', [change(1000, 2229, 1900)]],
+      ['B#1', [change(500, 962, 1134)]],
+      ['R#1', []],
+    ]),
+  )
+  const key = (m: typeof named) =>
+    placedKey({ ...m, start: m.refStart, end: m.refEnd })
+  assert.deepEqual(result.stateCarriers, {
+    [key(named)]: ['A#1'],
+    [key(elsewhere)]: ['B#1'],
+  })
 })
 
 test("a change's hover names it in its row's own words", () => {
