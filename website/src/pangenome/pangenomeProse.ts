@@ -158,6 +158,11 @@ export const leftOutTitle = (
 const article = (words: string) =>
   /^(?:8|1[18](?!\d))/.test(words) ? 'an' : 'a'
 
+const hasChange = (change: string) =>
+  change.includes(' replaced by ')
+    ? `has ${change}`
+    : `has ${article(change)} ${change}`
+
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`
 
@@ -212,7 +217,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
       : reasons.length === 1
         ? [
             leftOut === 1 && setApart.length === 1 && one
-              ? `The other, ${one.haplotype}, ${one.change ? `has ${article(one.change)} ${one.change}` : reasons[0]!.says}.`
+              ? `The other, ${one.haplotype}, ${one.change ? hasChange(one.change) : reasons[0]!.says}.`
               : leftOut === 1
                 ? `The other haplotype ${reasons[0]!.says}.`
                 : `The other ${leftOut.toLocaleString('en-US')} ${reasons[0]!.says}.`,

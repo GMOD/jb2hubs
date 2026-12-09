@@ -497,21 +497,12 @@ const spanOfAll = (values: number[]): readonly [number, number] => [
 ]
 
 // Why a haplotype in no row is set apart, where the reading sentence says so:
-// a change inside the window that gains, loses or turns the floor, else one
-// running past it, else a place it is not aligned at; one with none of these
-// has a structure here too few share
-const apartWhy = (
-  items: Item[],
-  floorBp: number,
-): Omit<LeftOut, 'haplotype'> | undefined => {
+// a change inside the window, each of the floor or more as the first row
+// counts them, else one running past it, else a place it is not aligned at;
+// one with none of these has a structure here too few share
+const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
   const inside = items.flatMap(i =>
-    i.change &&
-    !i.change.before &&
-    !i.change.after &&
-    (i.change.inverted ||
-      Math.abs(i.change.altLength - i.change.refLength) >= floorBp)
-      ? [i.change]
-      : [],
+    i.change && !i.change.before && !i.change.after ? [i.change] : [],
   )
   const [only] = inside
   return only
@@ -659,12 +650,10 @@ export function writtenForms(
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
     notWhole: own.filter(h => !h.whole).map(h => h.haplotype),
     otherLeftOut: changed.flatMap(l => {
-      const why = apartWhy(l.items, floorBp)
+      const why = apartWhy(l.items)
       return why ? [{ haplotype: l.haplotype, ...why }] : []
     }),
-    rare: changed.flatMap(l =>
-      apartWhy(l.items, floorBp) ? [] : [l.haplotype],
-    ),
+    rare: changed.flatMap(l => (apartWhy(l.items) ? [] : [l.haplotype])),
   }
 }
 

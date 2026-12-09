@@ -270,6 +270,17 @@ test('a reading that states its floor says how many have no change of it or more
       reading({
         floorBp: 1000,
         leftOut: { inside: 1, past: 0, partly: 0 },
+        setApart: [{ haplotype: 'C0#1', change: '2 kb replaced by 500 bp' }],
+      }),
+      'GRCh38',
+    ),
+    "461 of the graph's 462 haplotypes here have no change of 1 kb or more. The other, C0#1, has 2 kb replaced by 500 bp.",
+  )
+  assert.equal(
+    readingSentence(
+      reading({
+        floorBp: 1000,
+        leftOut: { inside: 1, past: 0, partly: 0 },
         setApart: [{ haplotype: 'HG01#1' }],
       }),
       'GRCh38',
