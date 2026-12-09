@@ -16,7 +16,6 @@ import {
 import { gains } from './pangenomeMarks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
 import {
-  countHeading,
   leftOutRowName,
   leftOutTitle,
   percent,
@@ -270,15 +269,13 @@ function CountRow({
   )
 }
 
-// What the count column counts, over it: on an exact panel the haplotypes
-// with exactly a row's changes, else those a row gathers
-function CountHead({ panel }: { panel: StructuralPanel }) {
+function CountHead() {
   return (
     <div className="ui-lane ui-lane-head">
       <span className="ui-lane-name" />
       <span className="ui-track" />
       <span className="ui-lane-count">
-        <span>{countHeading(panel)}</span>
+        <span>haplotypes</span>
       </span>
       <span className="ui-lane-share" />
     </div>
@@ -333,7 +330,7 @@ export default function PangenomeMap({
             named={namedSet}
           />
         )}
-        <CountHead panel={panel} />
+        <CountHead />
         {rows.map(row => {
           const { haplotype } = row
           return (

@@ -37,49 +37,39 @@ export const foldCaption = (belowBp: number) =>
 export const percent = (n: number, of: number) =>
   n > 0 && n < of / 100 ? '<1%' : `${Math.round((100 * n) / of)}%`
 
-const LEAST_FLOOR_BP = 50
-
-const stated = (floorBp?: number) => (floorBp ?? 0) > LEAST_FLOOR_BP
-
 export const referenceRowLabel = (
   panel: Pick<StructuralPanel, 'floorBp'>,
   referenceLabel: string,
 ) =>
-  stated(panel.floorBp)
-    ? `Each change gains or loses under ${bp(panel.floorBp ?? 0)}`
-    : `${referenceLabel}'s structure`
-
-export const countHeading = (
-  panel: Pick<StructuralPanel, 'exact' | 'floorBp'>,
-) =>
-  panel.exact && !stated(panel.floorBp)
-    ? 'haplotypes with exactly these'
-    : 'haplotypes'
+  panel.floorBp === undefined
+    ? `${referenceLabel}'s structure`
+    : `No change of ${bp(panel.floorBp)} or more`
 
 // The window in one line, for the live region: the reference's form as a
 // share of the haplotypes placed, and the share left out of the rows.
 export function headline(panel: StructuralPanel, referenceLabel: string) {
-  const floorBp = panel.floorBp ?? 0
+  const { floorBp } = panel
   const shifted =
     panel.shiftedOnly > 0
-      ? `${percent(panel.shiftedOnly, panel.placed)} have ${stated(floorBp) ? `${referenceLabel}'s` : 'its'} length with a stretch aligned elsewhere`
+      ? `${percent(panel.shiftedOnly, panel.placed)} have ${floorBp === undefined ? 'its' : `${referenceLabel}'s`} length with a stretch aligned elsewhere`
       : ''
   const share =
     panel.reference < panel.placed / 100
       ? 'Under 1%'
       : percent(panel.reference, panel.placed)
-  const reference = stated(floorBp)
-    ? panel.reference === 0
-      ? `In no haplotype here does each change gain or lose under ${bp(floorBp)}${shifted ? `; ${shifted}` : ''}.`
-      : `In ${share.toLowerCase()} of haplotypes here, each change gains or loses under ${bp(floorBp)}${shifted ? `, and ${shifted}` : ''}.`
-    : panel.reference === 0
-      ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
-      : `${share} of haplotypes here have ${referenceLabel}'s structure${shifted ? `, and ${shifted}` : ''}.`
+  const reference =
+    floorBp === undefined
+      ? panel.reference === 0
+        ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
+        : `${share} of haplotypes here have ${referenceLabel}'s structure${shifted ? `, and ${shifted}` : ''}.`
+      : panel.reference === 0
+        ? `Every haplotype read in full here has a change of ${bp(floorBp)} or more${shifted ? `; ${shifted}` : ''}.`
+        : `${share} of haplotypes here have no change of ${bp(floorBp)} or more${shifted ? `, and ${shifted}` : ''}.`
   return [
     reference,
     ...(panel.leftOut > 0
       ? [
-          `${percent(panel.leftOut, panel.placed)} ${leftOutSaid(panel.leftOutWhy, floorBp)}.`,
+          `${percent(panel.leftOut, panel.placed)} ${leftOutSaid(panel.leftOutWhy, floorBp ?? 0)}.`,
         ]
       : []),
   ].join(' ')
@@ -175,20 +165,23 @@ const count = (n: number, noun: string) =>
 // structure. Those with no call are counted apart, as are those with no call
 // but a change reaching past the window, not read whole (at chr9:40.25 Mb the
 // graph calls 22 of its 462), those the rows would leave out, and those with
-// a structure fewer than 1% share where the sentence states no floor: at
-// chr5:117.45 Mb, HG04115#2's 2.88 kb deletion inside the window. One set
-// apart is named, with its change where one change sets it apart.
+// a structure fewer than 1% share. One set apart is named, with its change
+// where one change sets it apart: at chr5:117.45 Mb, HG04115#2's 2.88 kb
+// deletion inside the window.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
-  const floorBp = reading.floorBp ?? 0
-  const underFloor = reading.nonReferenceMajority === 0 && stated(floorBp)
-  const rare = underFloor ? [] : reading.rareCarriers
+  const { floorBp, rareCarriers } = reading
   const setApart = reading.setApart.concat(
-    rare.map(haplotype => ({ haplotype })),
+    rareCarriers.map(haplotype => ({ haplotype })),
   )
   // a walk reading compares those not read whole too, set apart as such
   const unread = reading.source === 'walks' ? reading.pastEdge : 0
-  const reasons = apartReasons(reading.leftOut, floorBp, rare.length, unread)
+  const reasons = apartReasons(
+    reading.leftOut,
+    floorBp ?? 0,
+    rareCarriers.length,
+    unread,
+  )
   const leftOut = reasons.reduce((n, r) => n + r.n, 0)
   const unaligned = reading.matrixRows.omitted.length - unread
   const uncalled = unaligned - (reading.pastEdge - unread)
@@ -202,13 +195,15 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
     leftOut > 0 ? `${compared.toLocaleString('en-US')} of ${whom}` : whom
   const here = unaligned === 0 ? ' here' : ''
   const [one] = setApart
-  const whole = underFloor
-    ? `In ${among}${here}, each change gains or loses under ${bp(floorBp)}.`
-    : `${among.charAt(0).toUpperCase()}${among.slice(1)} ${compared === 1 ? 'has' : 'share'} ${
-        reading.nonReferenceMajority > 0
-          ? `one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
-          : `${referenceLabel}'s structure${here}`
-      }.`
+  const subject = `${among.charAt(0).toUpperCase()}${among.slice(1)}`
+  const whole =
+    reading.nonReferenceMajority === 0 && floorBp !== undefined
+      ? `${subject}${here} ${compared === 1 ? 'has' : 'have'} no change of ${bp(floorBp)} or more.`
+      : `${subject} ${compared === 1 ? 'has' : 'share'} ${
+          reading.nonReferenceMajority > 0
+            ? `one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
+            : `${referenceLabel}'s structure${here}`
+        }.`
   const apart = [
     ...(reasons.length > 1
       ? [

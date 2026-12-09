@@ -10,7 +10,7 @@ import {
 
 import { HPRC_DATASET } from './pangenomeDataset.ts'
 import { structuralPanel } from './pangenomePanels.ts'
-import { carriersHere } from './pangenomeProse.ts'
+import { carriersHere, headline, referenceRowLabel } from './pangenomeProse.ts'
 import {
   EDGE_READ_BP,
   WalkFormsTooLarge,
@@ -505,6 +505,147 @@ test('changes split into small pieces add up', () => {
     [
       [140, []],
       [60, ['1.2 kb insertion']],
+    ],
+  )
+})
+
+const HUNDRED_KB = { start: 0, end: 100_000 }
+
+// The review's case: 40,400 bp replaced by 39,600 nets 800 bp
+test('the first row is the haplotypes with no change of the floor or more, and the headline counts them', () => {
+  const panel = panelOf(
+    [
+      ...many(83, 'REF', [], LONG),
+      ...many(6, 'NEAR', [change(5000, 45_400, 39_600)], LONG),
+      ...many(11, 'DEL', [change(50_000, 52_000, 0)], LONG),
+    ],
+    [],
+    undefined,
+    HUNDRED_KB,
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 83],
+      ['2 kb deletion', 11],
+      ['40 kb replaced by 40 kb', 6],
+    ],
+  )
+  assert.equal(referenceRowLabel(panel, 'GRCh38'), 'No change of 1 kb or more')
+  assert.equal(
+    headline(panel, 'GRCh38'),
+    '83% of haplotypes here have no change of 1 kb or more.',
+  )
+})
+
+// chr2:242.03 Mb: 1 kb replaced by 58 bp in two pieces
+test('a change whose pieces each stay under the floor, but whose side reaches it, is a change of the floor', () => {
+  assert.deepEqual(
+    named(
+      [
+        ...many(100, 'REF', [], LONG),
+        ...many(
+          8,
+          'PIECES',
+          [change(5000, 5600, 30), change(5620, 6040, 28)],
+          LONG,
+        ),
+      ],
+      [],
+      undefined,
+      HUNDRED_KB,
+    ),
+    [
+      ['', 100],
+      ['1 kb replaced by 58 bp', 8],
+    ],
+  )
+})
+
+test('a stretch replaced by one as long is a change of the floor where its sides reach it', () => {
+  assert.deepEqual(
+    named(
+      [
+        ...many(100, 'REF', [], LONG),
+        ...many(6, 'SWAP', [change(5000, 6200, 1200)], LONG),
+        ...many(5, 'SNPS', [change(7000, 7900, 900)], LONG),
+      ],
+      [],
+      undefined,
+      HUNDRED_KB,
+    ),
+    [
+      ['', 105],
+      ['1.2 kb replaced by 1.2 kb', 6],
+    ],
+  )
+})
+
+test('at a 50 bp floor, 60 bp replaced by 55 bp is a change of the floor', () => {
+  assert.deepEqual(
+    named([
+      ...many(100, 'REF'),
+      ...many(6, 'SHORT', [change(1000, 1060, 55)]),
+      ...many(5, 'SMALL', [change(3000, 3040, 30)]),
+    ]),
+    [
+      ['', 105],
+      ['60 bp replaced by 55 bp', 6],
+    ],
+  )
+})
+
+test('a run past the edge read whole, netting under the floor with no piece of it stated inside the window, is listed whole where its side reaches the floor', () => {
+  const before: [number, number][] = [[-5000, 100_000]]
+  assert.deepEqual(
+    named(
+      [
+        ...many(100, 'REF', [], before),
+        ...many(
+          8,
+          'PIECES',
+          [change(-500, 100, 300), change(120, 600, 250)],
+          before,
+        ),
+        ...many(
+          6,
+          'OUTSIDE',
+          [change(-2000, -20, 1900), change(0, 300, 250)],
+          before,
+        ),
+      ],
+      [],
+      undefined,
+      HUNDRED_KB,
+    ),
+    [
+      ['', 100],
+      ['1.1 kb replaced by ~550 bp, starting before this window', 8],
+      ['2.3 kb replaced by 2.2 kb, starting before this window', 6],
+    ],
+  )
+})
+
+// GSTM1: an 18 kb deletion and a copy of it inserted beside it net nothing
+test('a change that nets under the floor is still written as the pieces the page states', () => {
+  assert.deepEqual(
+    named(
+      [
+        ...many(100, 'REF', [], LONG),
+        ...many(
+          6,
+          'MOVED',
+          [change(5000, 23_000, 0), change(23_000, 23_000, 18_000)],
+          LONG,
+        ),
+      ],
+      [],
+      undefined,
+      HUNDRED_KB,
+    ),
+    [
+      ['', 100],
+      ['18 kb deletion, 18 kb insertion', 6],
     ],
   )
 })

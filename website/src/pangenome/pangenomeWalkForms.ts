@@ -237,24 +237,46 @@ const ownChange = (
   after: refEnd > window.end,
 })
 
-// A haplotype's changes at the floor: each joined run touching the window
-// that nets or turns the floor, and else each of its departures touching the
-// window with a side of the floor or 1 kb, whichever is more, so a run reads
-// the same wherever the window cuts it, its edge words on what crosses
+const keepsLength = (d: Departure) =>
+  d.altLength === d.refEnd - d.refStart &&
+  d.invertedBp === 0 &&
+  d.repeatedBp === 0
+
+// A departure of the reference's length is no part of a joined run, so it is
+// a run of its own
+const sameLengthRuns = (departures: Departure[]): Run[] =>
+  departures.filter(keepsLength).map(d => ({
+    parts: [d],
+    refStart: d.refStart,
+    refEnd: d.refEnd,
+    delta: 0,
+    invertedBp: 0,
+  }))
+
+// A haplotype's changes at the floor: each run touching the window with a side
+// at the floor, so a haplotype with none has no change of the floor or more.
+// One that nets and turns under the floor is written as its departures
+// touching the window with a side of the floor or 1 kb, whichever is more,
+// where it has any, so a run reads the same wherever the window cuts it, its
+// edge words on what crosses
 function ownChanges(runs: Run[], floorBp: number, window: Span) {
   return runs
     .filter(run => touches(run, window))
-    .flatMap((run): OwnChange[] =>
-      Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
-        ? [ownChange(run, floorBp, window)]
-        : run.parts
-            .filter(
-              d =>
-                touches(d, window) &&
-                Math.max(d.refEnd - d.refStart, d.altLength) >=
-                  Math.max(floorBp, UNMARKED_SIDE_BP),
-            )
-            .map(d => ({
+    .flatMap((run): OwnChange[] => {
+      const sides = sidesOf(run.parts)
+      const stated = run.parts.filter(
+        d =>
+          touches(d, window) &&
+          Math.max(d.refEnd - d.refStart, d.altLength) >=
+            Math.max(floorBp, UNMARKED_SIDE_BP),
+      )
+      return Math.max(sides.refLength, sides.altLength) < floorBp
+        ? []
+        : Math.abs(run.delta) >= floorBp ||
+            run.invertedBp >= floorBp ||
+            stated.length === 0
+          ? [ownChange(run, floorBp, window)]
+          : stated.map(d => ({
               refStart: d.refStart,
               refEnd: d.refEnd,
               refLength: d.refEnd - d.refStart,
@@ -262,8 +284,8 @@ function ownChanges(runs: Run[], floorBp: number, window: Span) {
               inverted: false,
               before: d.refStart < window.start,
               after: d.refEnd > window.end,
-            })),
-    )
+            }))
+    })
 }
 
 // A change running past the window is read whole where the haplotype's walk
@@ -530,7 +552,11 @@ export function writtenForms(
       const { runs, whole } = edgeRead(h, window, edgeReads)
       return {
         haplotype: h.haplotype,
-        changes: ownChanges(runs, floorBp, window),
+        changes: ownChanges(
+          runs.concat(sameLengthRuns(h.departures)),
+          floorBp,
+          window,
+        ),
         covered: h.covered,
         whole,
       }

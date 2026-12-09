@@ -12,7 +12,6 @@ import { structuralPanel } from './pangenomePanels.ts'
 import {
   bp,
   carriersHere,
-  countHeading,
   foldCaption,
   headline,
   leftOutRowName,
@@ -236,13 +235,13 @@ test('a reading with no panel says the haplotypes share one structure', () => {
   )
 })
 
-test('a reading that states its floor counts in those whose rarer structure gains or loses under it, and names the one it sets apart', () => {
+test('a reading that states its floor says how many have no change of it or more, sets apart those with a rarer structure, and names the one it sets apart', () => {
   assert.equal(
     readingSentence(
       reading({ floorBp: 1000, rareCarriers: ['A#1', 'B#1'] }),
       'GRCh38',
     ),
-    "In the graph's 462 haplotypes here, each change gains or loses under 1 kb.",
+    "460 of the graph's 462 haplotypes here have no change of 1 kb or more. The other 2 have a structure here that fewer than 1% share.",
   )
   assert.equal(
     readingSentence(
@@ -253,7 +252,7 @@ test('a reading that states its floor counts in those whose rarer structure gain
       }),
       'GRCh38',
     ),
-    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other, HG04115#2, has a 2.88 kb deletion.",
+    "461 of the graph's 462 haplotypes here have no change of 1 kb or more. The other, HG04115#2, has a 2.88 kb deletion.",
   )
   assert.equal(
     readingSentence(
@@ -264,7 +263,7 @@ test('a reading that states its floor counts in those whose rarer structure gain
       }),
       'GRCh38',
     ),
-    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other, HG01#1, has an 18.4 kb insertion.",
+    "461 of the graph's 462 haplotypes here have no change of 1 kb or more. The other, HG01#1, has an 18.4 kb insertion.",
   )
   assert.equal(
     readingSentence(
@@ -275,7 +274,7 @@ test('a reading that states its floor counts in those whose rarer structure gain
       }),
       'GRCh38',
     ),
-    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other, HG01#1, has a change of 1 kb or more inside this window.",
+    "461 of the graph's 462 haplotypes here have no change of 1 kb or more. The other, HG01#1, has a change of 1 kb or more inside this window.",
   )
 })
 
@@ -333,7 +332,7 @@ test('the live region reads the title and the headline, or the reading', () => {
   )
 })
 
-test('where the rows leave out changes under 1 kb, the reference row and headline say each change gains or loses under it', () => {
+test('where the rows state a floor, the reference row and headline say no change of it or more, at 50 bp too', () => {
   const panel = (floorBp: number) => ({
     ...structuralPanel(
       structuralForms(
@@ -347,22 +346,31 @@ test('where the rows leave out changes under 1 kb, the reference row and headlin
   })
   assert.equal(
     referenceRowLabel(panel(1000), 'GRCh38'),
-    'Each change gains or loses under 1 kb',
+    'No change of 1 kb or more',
   )
-  assert.equal(countHeading(panel(1000)), 'haplotypes')
-  assert.match(
+  assert.equal(
     headline(panel(1000), 'GRCh38'),
-    /^In 50% of haplotypes here, each change gains or loses under 1 kb\.$/,
+    '50% of haplotypes here have no change of 1 kb or more.',
   )
   assert.equal(
     headline({ ...panel(1000), reference: 0 }, 'GRCh38'),
-    'In no haplotype here does each change gain or lose under 1 kb.',
+    'Every haplotype read in full here has a change of 1 kb or more.',
   )
-  assert.equal(referenceRowLabel(panel(50), 'GRCh38'), "GRCh38's structure")
-  assert.equal(countHeading(panel(50)), 'haplotypes with exactly these')
-  assert.match(
+  assert.equal(
+    headline({ ...panel(1000), reference: 1, placed: 462 }, 'GRCh38'),
+    'Under 1% of haplotypes here have no change of 1 kb or more.',
+  )
+  assert.equal(
+    referenceRowLabel(panel(50), 'GRCh38'),
+    'No change of 50 bp or more',
+  )
+  assert.equal(
     headline(panel(50), 'GRCh38'),
-    /^50% of haplotypes here have GRCh38's structure\.$/,
+    '50% of haplotypes here have no change of 50 bp or more.',
+  )
+  assert.equal(
+    referenceRowLabel({ floorBp: undefined }, 'GRCh38'),
+    "GRCh38's structure",
   )
 })
 
@@ -401,7 +409,7 @@ test('haplotypes the rows leave out are counted apart, each with words true of i
   }
   assert.match(
     headline(panel, 'GRCh38'),
-    /^In no haplotype here does each change gain or lose under 1 kb\. 50% have a change of 1 kb or more that no row splits out\.$/,
+    /^Every haplotype read in full here has a change of 1 kb or more\. 50% have a change of 1 kb or more that no row splits out\.$/,
   )
   assert.equal(
     leftOutTitle(panel),
@@ -430,7 +438,7 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
       reading({ leftOut: { inside: 0, past: 0, partly: 200 }, floorBp: 1000 }),
       'GRCh38',
     ),
-    "In 262 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other 200 are aligned to only part of this window.",
+    "262 of the graph's 462 haplotypes here have no change of 1 kb or more. The other 200 are aligned to only part of this window.",
   )
   assert.equal(
     readingSentence(
@@ -441,11 +449,11 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
       }),
       'GRCh38',
     ),
-    'In 420 of the 460 haplotypes the graph calls here, each change gains or loses under 1 kb. Of the other 40, 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 is aligned to only part of this window. The graph has no call for 2.',
+    '420 of the 460 haplotypes the graph calls here have no change of 1 kb or more. Of the other 40, 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 is aligned to only part of this window. The graph has no call for 2.',
   )
   assert.equal(
     readingSentence(reading({ floorBp: 1000 }), 'GRCh38'),
-    "In the graph's 462 haplotypes here, each change gains or loses under 1 kb.",
+    "The graph's 462 haplotypes here have no change of 1 kb or more.",
   )
 })
 
