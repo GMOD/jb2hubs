@@ -14,7 +14,7 @@ import {
   spanStyle,
 } from './pangenomeMapLayout.ts'
 import { gains } from './pangenomeMarks.ts'
-import { changeKey, notAligned } from './pangenomePanels.ts'
+import { asMuchReplaced, changeKey, notAligned } from './pangenomePanels.ts'
 import {
   leftOutRowName,
   leftOutTitle,
@@ -103,11 +103,13 @@ function GeneLanes({
 }
 
 const look = (m: FormMark) =>
-  m.kind === 'replacement' || m.kind === 'net'
-    ? `replacement ${gains(m) ? 'gain' : 'loss'}`
-    : m.kind === 'bypassed'
-      ? 'uncalled'
-      : m.kind
+  asMuchReplaced(m)
+    ? 'replacement even'
+    : m.kind === 'replacement' || m.kind === 'net'
+      ? `replacement ${gains(m) ? 'gain' : 'loss'}`
+      : m.kind === 'bypassed'
+        ? 'uncalled'
+        : m.kind
 
 const LEGEND = [
   { look: 'deletion', says: 'deletion' },
@@ -116,6 +118,7 @@ const LEGEND = [
   { look: 'inversion', says: 'inversion' },
   { look: 'replacement loss', says: 'shorter sequence here' },
   { look: 'replacement gain', says: 'longer sequence here' },
+  { look: 'replacement even', says: 'replaced by about as much sequence' },
   { look: 'shift', says: 'realigned: the sequence aligns elsewhere' },
   { look: 'rarer', says: 'another change, not named' },
   { look: 'uncalled', says: 'not aligned, or another route' },

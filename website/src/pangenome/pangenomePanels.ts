@@ -125,6 +125,16 @@ export const sidedName = (
       ? `${size(refLength)} deletion`
       : `${size(refLength)} replaced by ${size(altLength)}`
 
+// A replacement whose two sides the page writes alike, a walk's to two figures
+// and a sidecar's to three: chr1:146.95 Mb's 2,605 bp replaced by 2,611 reads
+// "2.6 kb replaced by 2.6 kb"
+export const asMuchReplaced = (m: FormMark) =>
+  isChange(m) &&
+  m.kind === 'replacement' &&
+  (m.state === undefined
+    ? !diffuse(m) && spaced(m.refEnd - m.refStart) === spaced(m.altLength)
+    : twoFigures(m.refLength) === twoFigures(m.altLength))
+
 const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
   deletion: m => `${spaced(-m.delta)} deletion`,
   insertion: m => `${spaced(m.delta)} insertion`,
@@ -782,6 +792,58 @@ const unionSpread = (marks: FormMark[]) => {
     : undefined
 }
 
+const leastMost = (values: readonly number[]) =>
+  bounds(values.map(v => [v, v])).map(basePairs)
+
+const basePairsOf = (values: readonly number[]) => {
+  const [least, most] = leastMost(values)
+  return least === most ? `${least} bp` : `${least}–${most} bp`
+}
+
+const atOrBetween = (one: string, many: string, values: number[]) => {
+  const [least, most] = leastMost(values)
+  return least === most
+    ? `${one} at ${least}`
+    : `${many} between ${least} and ${most}`
+}
+
+// Where each side of a written pair lies over its haplotypes, as GSTM1's
+// hover ends ": a deletion at 109,683,912–109,702,357, an insertion at
+// 109,702,377"
+const pairWords = (marks: FormMark[]) => {
+  const pairs = marks.flatMap(m =>
+    isChange(m) ? (m.owners ?? []).flatMap(o => (o.pair ? [o.pair] : [])) : [],
+  )
+  const deletions = pairs.map(p => p.deletion)
+  const [start] = deletions
+  const deletion =
+    start &&
+    deletions.every(d => d.start === start.start && d.end === start.end)
+      ? `a deletion at ${basePairs(start.start)}–${basePairs(start.end)}`
+      : atOrBetween(
+          'a deletion starting',
+          'deletions starting',
+          deletions.map(d => d.start),
+        )
+  return pairs.length > 0
+    ? `: ${deletion}, ${atOrBetween(
+        'an insertion',
+        'insertions',
+        pairs.map(p => p.insertion),
+      )}`
+    : ''
+}
+
+const asMuchTitle = (
+  spread: {
+    refLength: readonly [number, number]
+    altLength: readonly [number, number]
+  },
+  edge: string,
+  over: FormMark[],
+) =>
+  `${basePairsOf(spread.refLength)} replaced by ${basePairsOf(spread.altLength)}${edge}${pairWords(over)}`
+
 const repeated = (names: string[]) => (name: string) =>
   names.filter(n => n === name).length > 1
 
@@ -901,10 +963,14 @@ function writtenRows(
       label,
       marks: r.marks,
       titles: r.marks.map((m, k) => {
-        const spread = unionSpread(r.over[k] ?? [])
+        const over = r.over[k] ?? []
+        const spread = unionSpread(over)
+        const edge = isChange(m) ? (m.state ?? '').replace(/^[^,]*/, '') : ''
         const sizes =
           isChange(m) && spread
-            ? `${rangedName({ ...m, spread }, [{ ...m, spread }])}${(m.state ?? '').replace(/^[^,]*/, '')}`
+            ? asMuchReplaced(m)
+              ? asMuchTitle(spread, edge, over)
+              : `${rangedName({ ...m, spread }, [{ ...m, spread }])}${edge}`
             : writtenWordsOf(m)
         return cited(r)(m) ? `${wordOf(r)(m)} (${sizes})` : sizes
       }),

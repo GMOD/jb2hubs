@@ -9,7 +9,7 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { HPRC_DATASET } from './pangenomeDataset.ts'
-import { structuralPanel } from './pangenomePanels.ts'
+import { asMuchReplaced, structuralPanel } from './pangenomePanels.ts'
 import { carriersHere, headline, referenceRowLabel } from './pangenomeProse.ts'
 import {
   EDGE_READ_BP,
@@ -124,7 +124,7 @@ test("a window inside a change reads on to the change's far ends, and its rows s
 })
 
 // chr1:146.95 Mb: 2,605 bp replaced by 2,610, by 2,606 and 2,604 by 2,610
-test('a row is the haplotypes whose own changes read alike to two figures, and its hover states their own sizes', () => {
+test('a row is the haplotypes whose own changes read alike to two figures, and its hover states their own sizes to the bp', () => {
   assert.deepEqual(
     rowsOf([
       ...many(100, 'REF'),
@@ -134,7 +134,11 @@ test('a row is the haplotypes whose own changes read alike to two figures, and i
     ]),
     [
       ['', 100, []],
-      ['2.6 kb replaced by 2.6 kb', 15, ['2.6–2.61 kb replaced by 2.61 kb']],
+      [
+        '2.6 kb replaced by 2.6 kb',
+        15,
+        ['2,604–2,605 bp replaced by 2,606–2,610 bp'],
+      ],
     ],
   )
 })
@@ -626,7 +630,7 @@ test('a run past the edge read whole, netting under the floor with no piece of i
   )
 })
 
-// GSTM1: an 18 kb deletion and a copy of it inserted beside it net nothing
+// An 18 kb deletion and a 17 kb insertion beside it net under the floor
 test('a change that nets under the floor is still written as the pieces the page states', () => {
   assert.deepEqual(
     named(
@@ -635,7 +639,7 @@ test('a change that nets under the floor is still written as the pieces the page
         ...many(
           6,
           'MOVED',
-          [change(5000, 23_000, 0), change(23_000, 23_000, 18_000)],
+          [change(5000, 23_000, 0), change(23_000, 23_000, 17_400)],
           LONG,
         ),
       ],
@@ -645,7 +649,7 @@ test('a change that nets under the floor is still written as the pieces the page
     ),
     [
       ['', 100],
-      ['18 kb deletion, 18 kb insertion', 6],
+      ['18 kb deletion, 17 kb insertion', 6],
     ],
   )
 })
@@ -755,23 +759,35 @@ const NULL: KnownAllele = {
 }
 
 // GSTM1: the card said "the deletion: 387 of the 461 haplotypes (84%)",
-// counting 82 that also insert a copy beside it, whose row says so
-test("the allele card counts each haplotype once, by the set of the allele's changes it makes", () => {
+// counting 82 that also insert a copy beside it; their row reads the two as one
+// change, and the card still counts each of them
+test("the allele card counts each haplotype once, by the set of the allele's changes it makes, a pair's parts apart", () => {
   const deletion = change(30_000, 48_445, 0)
   const haplotypes = [
     ...many(150, 'REF', [], LONG),
     ...many(30, 'NULL', [deletion], LONG),
-    ...many(20, 'COPY', [deletion, change(48_505, 48_505, 18_447)], LONG),
+    ...many(20, 'COPY', [deletion, change(48_465, 48_465, 18_447)], LONG),
+    ...many(6, 'ONLY', [change(48_465, 48_465, 18_447)], LONG),
   ]
   const forms = formsOfWalks(haplotypes, { start: 0, end: 100_000 })
+  const panel = structuralPanel(forms, { alleles: [NULL] })
+  assert.deepEqual(
+    panel?.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 150],
+      ['18 kb deletion', 30],
+      ['18 kb replaced by 18 kb', 20],
+      ['18 kb insertion', 6],
+    ],
+  )
   assert.equal(
     carriersHere(
       HPRC_DATASET,
       NULL,
-      structuralPanel(forms, { alleles: [NULL] }),
+      panel,
       forms.forms.flatMap(f => f.members),
     ),
-    'Here, the deletion alone: 30 of the 200 haplotypes (15%); the deletion with an insertion of a copy beside it: 20 of the 200 haplotypes (10%).',
+    'Here, the deletion alone: 30 of the 206 haplotypes (15%); the deletion with an insertion of a copy beside it: 20 of the 206 haplotypes (10%); an insertion of a copy beside it alone: 6 of the 206 haplotypes (3%).',
   )
 })
 
@@ -815,10 +831,9 @@ test('the allele card counts a carrier whose change starts before the window and
   )
 })
 
-// GSTM1 at chr1:109.69 Mb: 82 haplotypes whose deletion and copy beside it,
-// joined, read "18 kb replaced by 18 kb, starting before this window", where
-// their own window reads "18 kb deletion, 18 kb insertion", and the card
-// dropped them
+// GSTM1 at chr1:109.69 Mb: 82 haplotypes whose deletion and copy beside it
+// read as one change, as in their own window, with the edge it crosses, and
+// the card counts each of them
 test('a run past the edge netting under the floor reads as its parts, as inside the window, and the card counts them', () => {
   const deletion = change(30_000, 48_445, 0)
   const copy = change(48_465, 48_465, 18_447)
@@ -837,7 +852,7 @@ test('a run past the edge netting under the floor reads as its parts, as inside 
     [
       ['', 150],
       ['18 kb deletion, starting before this window', 30],
-      ['18 kb deletion, starting before this window, 18 kb insertion', 20],
+      ['18 kb replaced by 18 kb, starting before this window', 20],
     ],
   )
   assert.equal(
@@ -989,5 +1004,154 @@ test('a stretch most haplotypes walk and one leaves out sets it apart; one none 
       WINDOW,
     ).leftOut,
     [],
+  )
+})
+
+const drawnRows = (...args: Parameters<typeof panelOf>) =>
+  panelOf(...args)!.rows.map(r => [
+    r.label,
+    r.shares,
+    r.marks.map(m => `${m.kind}${asMuchReplaced(m) ? ' alike' : ''}`),
+    r.titles,
+  ])
+
+// GSTM1: 82 haplotypes delete 18,445 bp and insert 18,447 bp 20 bp past it
+test('a deletion and an insertion written alike and under 50 bp apart are one change', () => {
+  const deletion = change(30_000, 48_445, 0)
+  assert.deepEqual(
+    drawnRows(
+      [
+        ...many(150, 'REF', [], LONG),
+        ...many(30, 'NULL', [deletion], LONG),
+        ...many(20, 'COPY', [deletion, change(48_465, 48_465, 18_447)], LONG),
+      ],
+      [],
+      undefined,
+      { start: 0, end: 100_000 },
+    ),
+    [
+      ['', 150, [], []],
+      ['18 kb deletion', 30, ['deletion'], ['18.4 kb deletion']],
+      [
+        '18 kb replaced by 18 kb',
+        20,
+        ['replacement alike'],
+        [
+          '18,445 bp replaced by 18,447 bp: a deletion at 30,000–48,445, an insertion at 48,465',
+        ],
+      ],
+    ],
+  )
+})
+
+// C4: 95 haplotypes delete a 33 kb module and insert one 12 kb before it, which
+// one mark would draw as 45 kb replaced, 12 kb of it kept
+test('a deletion and an insertion written alike 50 bp or more apart stay two changes', () => {
+  const deletion = change(22_700, 55_400, 0)
+  assert.deepEqual(
+    drawnRows(
+      [
+        ...many(150, 'REF', [], LONG),
+        ...many(30, 'APART', [change(10_800, 10_800, 32_710), deletion], LONG),
+        ...many(20, 'NEAR', [change(22_680, 22_680, 32_710), deletion], LONG),
+      ],
+      [],
+      undefined,
+      { start: 0, end: 100_000 },
+    ).map(([label, shares, kinds]) => [label, shares, kinds]),
+    [
+      ['', 150, []],
+      ['33 kb insertion, 33 kb deletion', 30, ['insertion', 'deletion']],
+      ['33 kb replaced by 33 kb', 20, ['replacement alike']],
+    ],
+  )
+})
+
+// FCGR: a 1.6 kb insertion beside a 1.5 kb deletion
+test('a deletion and an insertion not written alike stay two changes', () => {
+  assert.deepEqual(
+    drawnRows([
+      ...many(100, 'REF'),
+      ...many(30, 'TWO', [change(5000, 6500, 0), change(7000, 7000, 1600)]),
+    ]).map(([label, shares, kinds]) => [label, shares, kinds]),
+    [
+      ['', 100, []],
+      ['1.6 kb insertion, 1.5 kb deletion', 30, ['deletion', 'insertion']],
+    ],
+  )
+})
+
+// Pieces under 50 bp apart join into one run; where it nets under the floor
+// its pieces are stated, and pair
+test('of two insertions written alike the nearer pairs, and each change is in one pair at most', () => {
+  const panel = panelOf([
+    ...many(100, 'REF'),
+    ...many(30, 'TWO', [
+      change(4000, 6000, 0),
+      change(6010, 6010, 2000),
+      change(6030, 6030, 2000),
+      change(6050, 8050, 0),
+    ]),
+  ])!
+  assert.deepEqual(
+    panel.rows.map(r => [
+      r.shares,
+      r.marks.map(m => [m.kind, m.start, m.end, asMuchReplaced(m)]),
+    ]),
+    [
+      [100, []],
+      [
+        30,
+        [
+          ['replacement', 4000, 6010, true],
+          ['replacement', 6030, 8050, true],
+        ],
+      ],
+    ],
+  )
+})
+
+// The window lists a run's parts that touch it, so an insertion 30 bp past its
+// end is not there to pair
+test("a deletion and an insertion the window's end falls between are no pair", () => {
+  assert.deepEqual(
+    drawnRows([
+      ...many(100, 'REF', [], WIDE),
+      ...many(
+        30,
+        'PAST',
+        [change(17_000, 19_980, 0), change(20_010, 20_010, 2980)],
+        WIDE,
+      ),
+    ]).map(([label, shares, kinds]) => [label, shares, kinds]),
+    [
+      ['', 100, []],
+      ['3 kb deletion', 30, ['deletion']],
+    ],
+  )
+})
+
+test('a stretch of the reference replaced by one of its length takes the outline, its hover to the bp', () => {
+  assert.deepEqual(
+    drawnRows([
+      ...many(100, 'REF'),
+      ...many(20, 'SAME', [change(5000, 7000, 2000)]),
+      ...many(10, 'LONGER', [change(9000, 11_000, 2400)]),
+    ]),
+    [
+      ['', 100, [], []],
+      [
+        '2 kb replaced by 2 kb',
+        20,
+        ['replacement alike'],
+        ['2,000 bp replaced by 2,000 bp'],
+      ],
+      [
+        '2 kb replaced by 2.4 kb',
+        10,
+        ['replacement'],
+        ['2 kb replaced by 2.4 kb'],
+      ],
+    ],
   )
 })

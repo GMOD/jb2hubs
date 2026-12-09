@@ -17,7 +17,7 @@ import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
-import type { FormMark } from './pangenomeMarks.ts'
+import type { FormMark, Pair } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
   LeftOut,
@@ -212,6 +212,7 @@ interface OwnChange {
   // the window's edges the change runs past
   before: boolean
   after: boolean
+  pair?: Pair
 }
 
 const isPoint = (r: { refStart: number; refEnd: number }) =>
@@ -286,6 +287,67 @@ function ownChanges(runs: Run[], floorBp: number, window: Span) {
               after: d.refEnd > window.end,
             }))
     })
+}
+
+const pairable = (c: OwnChange) => !c.inverted
+
+const gapOf = (deletion: OwnChange, insertion: OwnChange) =>
+  insertion.refStart < deletion.refStart
+    ? deletion.refStart - insertion.refStart
+    : Math.max(0, insertion.refStart - deletion.refEnd)
+
+// A deletion and an insertion the window lists, written alike and under 50 bp
+// apart as the page joins pieces, are one change at the place spanning both,
+// "18 kb replaced by 18 kb", nearest first and each change in one at most:
+// GSTM1's 18,445 bp deletion and the 18,447 bp insertion 20 bp past it, not
+// C4's 33 kb module deleted 12 kb from where one is inserted. A pair one of
+// whose changes the window cuts is written with its edge words, as a run is;
+// one whose other change lies past the window is none
+function withPairs(changes: OwnChange[]) {
+  const deletions = changes.filter(c => pairable(c) && c.altLength === 0)
+  const insertions = changes.filter(c => pairable(c) && c.refLength === 0)
+  const candidates = deletions
+    .flatMap(deletion =>
+      insertions
+        .filter(
+          insertion =>
+            twoFigures(insertion.altLength) ===
+              twoFigures(deletion.refLength) &&
+            gapOf(deletion, insertion) < STRUCTURAL_BP,
+        )
+        .map(insertion => ({ deletion, insertion })),
+    )
+    .toSorted(
+      (a, b) =>
+        gapOf(a.deletion, a.insertion) - gapOf(b.deletion, b.insertion) ||
+        a.deletion.refStart - b.deletion.refStart ||
+        a.insertion.refStart - b.insertion.refStart,
+    )
+  const used = new Set<OwnChange>()
+  const pairs: OwnChange[] = []
+  for (const { deletion, insertion } of candidates) {
+    if (!used.has(deletion) && !used.has(insertion)) {
+      used.add(deletion)
+      used.add(insertion)
+      pairs.push({
+        refStart: Math.min(deletion.refStart, insertion.refStart),
+        refEnd: Math.max(deletion.refEnd, insertion.refStart),
+        refLength: deletion.refLength,
+        altLength: insertion.altLength,
+        inverted: false,
+        before: deletion.before || insertion.before,
+        after: deletion.after || insertion.after,
+        pair: {
+          deletion: { start: deletion.refStart, end: deletion.refEnd },
+          insertion: insertion.refStart,
+        },
+      })
+    }
+  }
+  return changes
+    .filter(c => !used.has(c))
+    .concat(pairs)
+    .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
 }
 
 // A change running past the window is read whole where the haplotype's walk
@@ -456,7 +518,7 @@ const markKind = (c: OwnChange) =>
         : 'replacement'
 
 // A change's stretch within the window, a point taking 1 bp
-const pointed = (c: OwnChange, window: Span) => {
+const pointed = (c: { refStart: number; refEnd: number }, window: Span) => {
   const start = Math.min(Math.max(c.refStart, window.start), window.end - 1)
   return {
     start,
@@ -466,6 +528,16 @@ const pointed = (c: OwnChange, window: Span) => {
     ),
   }
 }
+
+// A pair's parts, leftmost first, each a stretch places are made of: a pair
+// lies at the place of its first, where its mark starts, and joins no two
+const partsOf = (c: OwnChange) =>
+  c.pair
+    ? [
+        { refStart: c.pair.deletion.start, refEnd: c.pair.deletion.end },
+        { refStart: c.pair.insertion, refEnd: c.pair.insertion },
+      ].toSorted((a, b) => a.refStart - b.refStart)
+    : [c]
 
 // Overlapping changes of any placed haplotypes, merged, are one place
 function placesOf(spans: Span[]) {
@@ -543,10 +615,12 @@ export function writtenForms(
       const { runs, whole } = edgeRead(h, window, edgeReads)
       return {
         haplotype: h.haplotype,
-        changes: ownChanges(
-          runs.concat(sameLengthRuns(h.departures)),
-          floorBp,
-          window,
+        changes: withPairs(
+          ownChanges(
+            runs.concat(sameLengthRuns(h.departures)),
+            floorBp,
+            window,
+          ),
         ),
         covered: h.covered,
         whole,
@@ -554,10 +628,12 @@ export function writtenForms(
     })
   const read = own.filter(h => h.whole)
   const places = placesOf(
-    read.flatMap(h => h.changes.map(c => pointed(c, window))),
+    read.flatMap(h =>
+      h.changes.flatMap(c => partsOf(c).map(part => pointed(part, window))),
+    ),
   )
   const placeOf = (c: OwnChange) =>
-    places.findIndex(p => overlaps(p, pointed(c, window)))
+    places.findIndex(p => overlaps(p, pointed(partsOf(c)[0] ?? c, window)))
   const lists = read.map(h => {
     const items = places.flatMap((p, site): Item[] => {
       const walks = h.covered.some(([a, b]) => a <= p.start && b >= p.end)
@@ -609,6 +685,7 @@ export function writtenForms(
               altLength: o.c.altLength,
               delta: o.c.altLength - o.c.refLength,
               past: o.c.before || o.c.after,
+              ...(o.c.pair ? { pair: o.c.pair } : {}),
             })),
             spread: {
               refLength: spanOfAll(

@@ -2,6 +2,7 @@
 // sentence that says what a reading found, and who carries a known allele.
 
 import { countedChanges } from './pangenomeKnownAlleles.ts'
+import { ownParts } from './pangenomeMarks.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 
 import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
@@ -308,7 +309,7 @@ function ownCarriers(
   owned: readonly Owner[],
 ) {
   const carried = new Map<string, number[]>()
-  for (const o of owned) {
+  for (const o of owned.flatMap(ownParts)) {
     counted.forEach((change, i) => {
       const held = carried.get(o.haplotype) ?? []
       if (change.isOwn(o) && !held.includes(i)) {
