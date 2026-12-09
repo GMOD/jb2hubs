@@ -211,18 +211,22 @@ function leftOutWhy(
   floorBp: number,
   window: Span,
   walked: Span[],
-): LeftOut['why'] | undefined {
+): Omit<LeftOut, 'haplotype'> | undefined {
   const touching = joinedRuns(departures).filter(
     run => run.refEnd >= window.start && run.refStart <= window.end,
   )
   const within = (run: Run) =>
     run.refStart >= window.start && run.refEnd <= window.end
-  return touching.some(
+  const inside = touching.filter(
     run =>
       within(run) &&
       (Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp),
   )
-    ? 'inside'
+  const [only] = inside
+  return only
+    ? inside.length === 1 && only.invertedBp === 0
+      ? { why: 'inside', change: sidesOf(only.parts) }
+      : { why: 'inside' }
     : touching.some(run => {
           const sides = sidesOf(run.parts)
           return (
@@ -230,9 +234,9 @@ function leftOutWhy(
             (sides.refLength >= floorBp || sides.altLength >= floorBp)
           )
         })
-      ? 'past'
+      ? { why: 'past' }
       : holes(covered, window).some(h => walked.some(w => overlaps(h, w)))
-        ? 'partly'
+        ? { why: 'partly' }
         : undefined
 }
 
@@ -255,7 +259,7 @@ export function referenceLeftOut(
     const why = reference.has(h.haplotype)
       ? leftOutWhy(h, floorBp, window, walked)
       : undefined
-    return why ? [{ haplotype: h.haplotype, why }] : []
+    return why ? [{ haplotype: h.haplotype, ...why }] : []
   })
 }
 

@@ -338,6 +338,9 @@ export interface StructuralFormsResult {
 export interface LeftOut {
   haplotype: string
   why: 'inside' | 'past' | 'partly'
+  // where one change inside the window sets it apart and turns nothing, that
+  // change's two sides
+  change?: { refLength: number; altLength: number }
 }
 
 const ranking = (genotypes: string) => {

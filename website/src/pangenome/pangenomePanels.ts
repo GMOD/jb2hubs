@@ -81,19 +81,23 @@ export const changeName = (m: FormMark) =>
 
 const STATE_WORDS: Record<StateMark['kind'], string> = {
   uncalled: 'not aligned',
-  rarer: 'other change',
+  rarer: 'another change',
   bypassed: 'another route',
 }
 
 const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
 
-const replacedSides = (m: ChangeMark) => [
-  spaced(m.refEnd - m.refStart),
-  spaced(m.altLength),
-]
-
 const shorterOrLonger = (delta: number) =>
   `${spaced(Math.abs(delta))} ${delta < 0 ? 'shorter' : 'longer'}`
+
+// A change by its two sides: a deletion or insertion only where the other
+// side is 0 bp, else one replaced by the other
+export const sidedName = (refLength: number, altLength: number) =>
+  refLength === 0
+    ? `${spaced(altLength)} insertion`
+    : altLength === 0
+      ? `${spaced(refLength)} deletion`
+      : `${spaced(refLength)} replaced by ${spaced(altLength)}`
 
 const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
   deletion: m => `${spaced(-m.delta)} deletion`,
@@ -108,12 +112,7 @@ const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
     tag(m).includes(' net ')
       ? `${spaced(sizeOf(m))} realigned, ${shorterOrLonger(m.delta)}`
       : `${spaced(sizeOf(m))} realigned`,
-  replacement: m =>
-    m.refEnd === m.refStart
-      ? `${spaced(m.altLength)} insertion`
-      : m.altLength === 0
-        ? `${spaced(m.refEnd - m.refStart)} deletion`
-        : replacedSides(m).join(' replaced by '),
+  replacement: m => sidedName(m.refEnd - m.refStart, m.altLength),
 }
 
 const wordKind = (m: ChangeMark) =>
@@ -310,9 +309,6 @@ export interface PanelRow {
   label: string
   marks: FormMark[]
   titles: string[]
-  // the marks drawn for replacements longer in some of the row's haplotypes
-  // and shorter in others, by index
-  mixed: number[]
 }
 
 export interface StructuralPanel {
@@ -592,7 +588,8 @@ function rowKey(f: StructuralForm, { cited, same }: RowNaming, exact: boolean) {
 
 // Rows that read alike are one row: each mark at the same site and written the
 // same. At chr1:146.95 Mb 2,605 bp replaced by 2,610 and by 2,611 both read
-// "2.61 kb replaced by 2.61 kb", and drew rows of 42 and 15 by that name.
+// "2.61 kb replaced by 2.61 kb", and drew rows of 42 and 15 by that name. The
+// row draws the marks of its commonest part.
 const writtenKey = (r: PanelRow) =>
   r.marks.map((m, i) => `${m.site}:${m.kind}:${r.titles[i]}`).join('|')
 
@@ -609,13 +606,6 @@ function mergeWritten(rows: PanelRow[]) {
             members: held.members.concat(r.members),
             shares: held.shares + r.shares,
             forms: held.forms + r.forms,
-            mixed: held.marks.flatMap((m, i) =>
-              held.mixed.includes(i) ||
-              r.mixed.includes(i) ||
-              gains(m) !== gains(r.marks[i]!)
-                ? [i]
-                : [],
-            ),
           }
         : r,
     )
@@ -685,7 +675,6 @@ function panelRows(
             titles: marks.map(m =>
               cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
             ),
-            mixed: [],
           },
         ]
       : []
@@ -704,7 +693,6 @@ function panelRows(
       label: '',
       marks: [],
       titles: [],
-      mixed: [],
     },
     // two rows of one name are told apart by their second change
     ...shown.map(r => (named(r.label) > 1 ? { ...r, label: r.structure } : r)),

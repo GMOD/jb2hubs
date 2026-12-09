@@ -9,6 +9,7 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
+import { gains } from './pangenomeMarks.ts'
 import { placedKey, structuralPanel } from './pangenomePanels.ts'
 import {
   WalkFormsTooLarge,
@@ -347,21 +348,25 @@ const rowsOf = (haplotypes: HaplotypeDepartures[], end = WINDOW.end) =>
       { start: 0, end },
     ),
     { exact: true },
-  )!.rows.map(r => ({ label: r.label, shares: r.shares, mixed: r.mixed }))
+  )!.rows.map(r => ({
+    label: r.label,
+    shares: r.shares,
+    gains: r.marks.map(gains),
+  }))
 
-test('replacements written alike are one row whichever way their net length goes, drawn as both', () => {
+test('replacements written alike are one row whichever way their net length goes, drawn as its commonest', () => {
   assert.deepEqual(
     rowsOf([
       ...many(100, 'REF'),
-      ...many(20, 'LONGER', [change(1000, 3607, 2610), DELETED]),
-      ...many(20, 'SHORTER', [change(1000, 3607, 2606), DELETED]),
+      ...many(15, 'LONGER', [change(1000, 3607, 2610), DELETED]),
+      ...many(25, 'SHORTER', [change(1000, 3607, 2606), DELETED]),
     ]),
     [
-      { label: '', shares: 100, mixed: [] },
+      { label: '', shares: 100, gains: [] },
       {
         label: '6 kb deletion, 2.61 kb replaced by 2.61 kb',
         shares: 40,
-        mixed: [0],
+        gains: [false, false],
       },
     ],
   )
@@ -378,11 +383,11 @@ test('replacements written alike are one row however far apart their nets', () =
       120_000,
     ),
     [
-      { label: '', shares: 100, mixed: [] },
+      { label: '', shares: 100, gains: [] },
       {
         label: '6 kb deletion, 101 kb replaced by 101 kb',
         shares: 40,
-        mixed: [],
+        gains: [true, false],
       },
     ],
   )
@@ -400,7 +405,13 @@ test("a haplotype of the walks' other form is set apart with the reason true of 
     [['ODD0#1']],
   )
   assert.deepEqual(forms.leftOut, [])
-  assert.deepEqual(forms.otherLeftOut, [{ haplotype: 'ODD0#1', why: 'inside' }])
+  assert.deepEqual(forms.otherLeftOut, [
+    {
+      haplotype: 'ODD0#1',
+      why: 'inside',
+      change: { refLength: 2877, altLength: 0 },
+    },
+  ])
 })
 
 // GSTT1: 9 haplotypes with the gene and a 2.16 kb inversion
@@ -671,7 +682,13 @@ test('a change wholly inside the window that no form states is told apart from o
     1000,
     WINDOW,
   )
-  assert.deepEqual(inside, [{ haplotype: 'IN0#1', why: 'inside' }])
+  assert.deepEqual(inside, [
+    {
+      haplotype: 'IN0#1',
+      why: 'inside',
+      change: { refLength: 0, altLength: 3000 },
+    },
+  ])
 })
 
 test('a change past the edge is judged by its sides, not its net length', () => {

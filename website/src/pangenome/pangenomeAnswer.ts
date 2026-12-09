@@ -7,7 +7,7 @@
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import { regionLaunches } from './pangenomeLinks.ts'
-import { leftOutCounts, structuralPanel } from './pangenomePanels.ts'
+import { leftOutCounts, sidedName, structuralPanel } from './pangenomePanels.ts'
 import {
   formatRegion,
   placeRegion,
@@ -36,7 +36,9 @@ export interface Reading {
   // the reasons the haplotypes no row could hold are set apart, and those with
   // a structure fewer than 1% share and no such reason
   leftOut: ReturnType<typeof leftOutCounts>
-  setApart: string[]
+  // those the rows would leave out, each with its one change inside the
+  // window in words where that is what sets it apart
+  setApart: { haplotype: string; change?: string }[]
   floorBp?: number
   rareCarriers: string[]
   nonReferenceMajority: number
@@ -163,7 +165,14 @@ async function readForms(
     }),
     pastEdge: forms.pastEdge.length,
     leftOut: leftOutCounts(leftOut),
-    setApart: [...said],
+    setApart: leftOut.map(l =>
+      l.change
+        ? {
+            haplotype: l.haplotype,
+            change: sidedName(l.change.refLength, l.change.altLength),
+          }
+        : { haplotype: l.haplotype },
+    ),
     floorBp: forms.floorBp,
     rareCarriers: forms.rareCarriers.filter(h => !said.has(h)),
     nonReferenceMajority: forms.nonReferenceMajority,

@@ -156,6 +156,11 @@ export const leftOutTitle = (
       : ''
   }`
 
+// "an" before a size read aloud from a vowel: 8, 11, 18 and 80 to 89 of any
+// unit, "an 18.4 kb deletion"
+const article = (words: string) =>
+  /^(?:8|1[18](?!\d))/.test(words) ? 'an' : 'a'
+
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`
 
@@ -165,13 +170,15 @@ const count = (n: number, noun: string) =>
 // graph calls 22 of its 462), those the rows would leave out, and those with
 // a structure fewer than 1% share where the sentence states no floor: at
 // chr5:117.45 Mb, HG04115#2's 2.88 kb deletion inside the window. One set
-// apart is named.
+// apart is named, with its change where one change sets it apart.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
   const floorBp = reading.floorBp ?? 0
   const underFloor = reading.nonReferenceMajority === 0 && stated(floorBp)
   const rare = underFloor ? [] : reading.rareCarriers
-  const apartNames = reading.setApart.concat(rare)
+  const setApart = reading.setApart.concat(
+    rare.map(haplotype => ({ haplotype })),
+  )
   const reasons = apartReasons(reading.leftOut, floorBp, rare.length)
   const leftOut = reasons.reduce((n, r) => n + r.n, 0)
   const unaligned = reading.matrixRows.omitted.length
@@ -185,7 +192,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   const among =
     leftOut > 0 ? `${compared.toLocaleString('en-US')} of ${whom}` : whom
   const here = unaligned === 0 ? ' here' : ''
-  const other = `The other ${leftOut.toLocaleString('en-US')}`
+  const [one] = setApart
   const whole = underFloor
     ? `In ${among}${here}, each change gains or loses under ${bp(floorBp)}.`
     : `${among.charAt(0).toUpperCase()}${among.slice(1)} ${compared === 1 ? 'has' : 'share'} ${
@@ -200,9 +207,11 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
         ]
       : reasons.length === 1
         ? [
-            leftOut === 1 && apartNames.length === 1
-              ? `${other}, ${apartNames[0]}, ${reasons[0]!.says}.`
-              : `${other} ${reasons[0]!.says}.`,
+            leftOut === 1 && setApart.length === 1 && one
+              ? `The other, ${one.haplotype}, ${one.change ? `has ${article(one.change)} ${one.change}` : reasons[0]!.says}.`
+              : leftOut === 1
+                ? `The other haplotype ${reasons[0]!.says}.`
+                : `The other ${leftOut.toLocaleString('en-US')} ${reasons[0]!.says}.`,
           ]
         : []),
     ...(uncalled > 0

@@ -103,9 +103,9 @@ function GeneLanes({
   ))
 }
 
-const look = (m: FormMark, mixed = false) =>
+const look = (m: FormMark) =>
   m.kind === 'replacement' || m.kind === 'net'
-    ? `replacement ${mixed ? 'mixed' : gains(m) ? 'gain' : 'loss'}`
+    ? `replacement ${gains(m) ? 'gain' : 'loss'}`
     : m.kind === 'bypassed'
       ? 'uncalled'
       : m.kind
@@ -117,21 +117,13 @@ const LEGEND = [
   { look: 'inversion', says: 'inversion' },
   { look: 'replacement loss', says: 'shorter sequence here' },
   { look: 'replacement gain', says: 'longer sequence here' },
-  {
-    look: 'replacement mixed',
-    says: 'longer sequence here in some, shorter in others',
-  },
   { look: 'shift', says: 'realigned: the sequence aligns elsewhere' },
   { look: 'rarer', says: 'another change, not named' },
   { look: 'uncalled', says: 'not aligned, or another route' },
 ]
 
 function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
-  const drawn = new Set(
-    panel.rows.flatMap(r =>
-      r.marks.map((m, i) => look(m, r.mixed.includes(i))),
-    ),
-  )
+  const drawn = new Set(panel.rows.flatMap(r => r.marks.map(look)))
   return (
     <ul className="ui-legend">
       {LEGEND.filter(l => drawn.has(l.look)).map(l => (
@@ -148,7 +140,7 @@ function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
 const STATE_TITLES = {
   uncalled: 'Not aligned here',
   bypassed: 'On another route through a larger variant',
-  rarer: 'A further change here, not named in this row',
+  rarer: 'Another change here that this row does not name',
 }
 
 const markTitle = (m: FormMark, title: string | undefined) =>
@@ -225,7 +217,7 @@ function FormRow({
           return (
             <span
               key={i}
-              className={`ui-mark ${look(m, row.mixed.includes(i))}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
+              className={`ui-mark ${look(m)}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
               style={spanStyle(p)}
               title={markTitle(m, row.titles[i])}
               onMouseEnter={() => {

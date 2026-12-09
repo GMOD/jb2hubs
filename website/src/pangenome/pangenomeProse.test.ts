@@ -203,7 +203,7 @@ test('a reading with no panel says the haplotypes share one structure', () => {
       reading({ nonReferenceMajority: 2, rareCarriers: ['HG01#1'] }),
       'GRCh38',
     ),
-    "461 of the graph's 462 haplotypes share one structure here, which differs from GRCh38 at 2 sites. The other 1, HG01#1, has a structure here that fewer than 1% share.",
+    "461 of the graph's 462 haplotypes share one structure here, which differs from GRCh38 at 2 sites. The other, HG01#1, has a structure here that fewer than 1% share.",
   )
   assert.equal(
     readingSentence(
@@ -227,11 +227,33 @@ test('a reading that states its floor counts in those whose rarer structure gain
       reading({
         floorBp: 1000,
         leftOut: { inside: 1, past: 0, partly: 0 },
-        setApart: ['HG04115#2'],
+        setApart: [{ haplotype: 'HG04115#2', change: '2.88 kb deletion' }],
       }),
       'GRCh38',
     ),
-    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other 1, HG04115#2, has a change of 1 kb or more inside this window.",
+    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other, HG04115#2, has a 2.88 kb deletion.",
+  )
+  assert.equal(
+    readingSentence(
+      reading({
+        floorBp: 1000,
+        leftOut: { inside: 1, past: 0, partly: 0 },
+        setApart: [{ haplotype: 'HG01#1', change: '18.4 kb insertion' }],
+      }),
+      'GRCh38',
+    ),
+    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other, HG01#1, has an 18.4 kb insertion.",
+  )
+  assert.equal(
+    readingSentence(
+      reading({
+        floorBp: 1000,
+        leftOut: { inside: 1, past: 0, partly: 0 },
+        setApart: [{ haplotype: 'HG01#1' }],
+      }),
+      'GRCh38',
+    ),
+    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other, HG01#1, has a change of 1 kb or more inside this window.",
   )
 })
 

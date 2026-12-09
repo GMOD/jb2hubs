@@ -98,17 +98,19 @@ export default function PangenomeGraph({
         <details className="ui-fold">
           <summary>
             {data.abridged.length === 1
-              ? '1 haplotype is drawn here with some of its off-reference sequence as a length alone'
-              : `${data.abridged.length} haplotypes are drawn here with some of their off-reference sequence as lengths alone`}
+              ? '1 haplotype is only partly loaded here: some stretches that leave the reference are drawn by their length alone'
+              : `${data.abridged.length} haplotypes are only partly loaded here: some stretches that leave the reference are drawn by their length alone`}
           </summary>
-          <p className="ui-hint">Click one to load its walk in full.</p>
+          <p className="ui-hint">
+            Click a name to load that haplotype in full.
+          </p>
           <p className="ui-actions">
             {data.abridged.map(w => (
               <button
                 key={w.haplotype}
                 type="button"
                 className="ui-chip-btn"
-                title="Load this walk in full"
+                title="Load this haplotype in full"
                 onClick={() => {
                   onExpand(w.haplotype)
                 }}
