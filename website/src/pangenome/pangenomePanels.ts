@@ -90,6 +90,8 @@ const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
 const shorterOrLonger = (delta: number) =>
   `${spaced(Math.abs(delta))} ${delta < 0 ? 'shorter' : 'longer'}`
 
+export const inversionName = (bp: number) => `${spaced(bp)} inversion`
+
 // A change by its two sides: a deletion or insertion only where the other
 // side is 0 bp, else one replaced by the other
 export const sidedName = (refLength: number, altLength: number) =>
@@ -699,6 +701,62 @@ function panelRows(
   ]
 }
 
+// ROWS_AS_WRITTEN: each form is a row, named by its list as written
+function writtenRows(
+  told: StructuralForm[],
+  reference: string[],
+  {
+    size,
+    completeSize,
+    withoutGenes,
+    minCarriers,
+  }: {
+    size: number
+    completeSize: number
+    withoutGenes: ReadonlySet<string>
+    minCarriers: number
+  },
+): PanelRow[] {
+  const rows = told.map(f => {
+    const titles = f.marks.map(m =>
+      isChange(m) && m.state !== undefined ? m.state : plainName(m),
+    )
+    const name = (m: FormMark) => titles[f.marks.indexOf(m)] ?? plainName(m)
+    return {
+      haplotype: representative(f.members, withoutGenes),
+      members: f.members,
+      shares: f.members.length,
+      forms: 1,
+      structure: describeForm(f, name, ' more'),
+      label:
+        new Set(tokens(f.marks, name)).size === LISTED_CHANGES &&
+        tokens(f.marks, name).length === LISTED_CHANGES
+          ? describeForm(f, name, ' more')
+          : formLabel(f.marks, name, ' more'),
+      marks: f.marks,
+      titles,
+    }
+  })
+  const others = rows
+    .filter(r => r.marks.length > 0 && r.shares >= minCarriers)
+    .toSorted((a, b) => b.shares - a.shares)
+  const shown =
+    others.length < completeSize ? others : others.slice(0, size - 1)
+  const named = (label: string) => shown.filter(r => r.label === label).length
+  return [
+    rows.find(r => r.marks.length === 0) ?? {
+      members: reference,
+      shares: reference.length,
+      forms: 0,
+      structure: 'ref',
+      label: '',
+      marks: [],
+      titles: [],
+    },
+    ...shown.map(r => (named(r.label) > 1 ? { ...r, label: r.structure } : r)),
+  ]
+}
+
 export const leftOutCounts = (leftOut: readonly LeftOut[]) => ({
   inside: leftOut.filter(l => l.why === 'inside').length,
   past: leftOut.filter(l => l.why === 'past').length,
@@ -789,19 +847,28 @@ export function structuralPanel(
   return {
     forms: common.length,
     lanes,
-    rows: panelRows(told, reference, {
-      size,
-      completeSize,
-      withoutGenes,
-      exact,
-      minCarriers: result.minCarriers,
-      naming: {
-        name,
-        cited,
-        same: m =>
-          alleleNames[changeKey(m)] ?? alike.get(changeKey(m)) ?? changeKey(m),
-      },
-    }),
+    rows: result.written
+      ? writtenRows(told, reference, {
+          size,
+          completeSize,
+          withoutGenes,
+          minCarriers: result.minCarriers,
+        })
+      : panelRows(told, reference, {
+          size,
+          completeSize,
+          withoutGenes,
+          exact,
+          minCarriers: result.minCarriers,
+          naming: {
+            name,
+            cited,
+            same: m =>
+              alleleNames[changeKey(m)] ??
+              alike.get(changeKey(m)) ??
+              changeKey(m),
+          },
+        }),
     laneHaplotypes,
     laneAlike: Object.fromEntries(
       common.flatMap(f =>

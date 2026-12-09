@@ -28,6 +28,11 @@ import type {
 
 const WINDOW = { start: 0, end: 20_000 }
 
+const groupedForms = (
+  haplotypes: HaplotypeDepartures[],
+  window: { start: number; end: number },
+) => formsOfWalks(haplotypes, window, false)
+
 const haplotype = (
   name: string,
   departures: Departure[] = [],
@@ -111,7 +116,7 @@ test('a stretch deleted at one place and inserted at another reads as both', () 
 // bp on, which gfa-tabix joins into one change of no net length
 test('a stretch skipped for as much of its own just past it reads as both, not as the reference', () => {
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...many(8, 'REF'),
         ...many(10, 'DEL', [change(1000, 7000, 0)]),
@@ -140,7 +145,7 @@ test('a stretch skipped for as much of its own just past it reads as both, not a
 // deletion alone
 test('a change too rare for a row of its own takes its haplotype out of its form', () => {
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...many(200, 'REF'),
         ...many(100, 'DEL', [change(1000, 7000, 0)]),
@@ -176,7 +181,7 @@ test("a row is named by the least and most its haplotypes' own walks change", ()
     }))
   const rows = (big: number) =>
     structuralPanel(
-      formsOfWalks(
+      groupedForms(
         [
           ...placed(300, 'REF'),
           ...placed(100, 'INS', [change(5000, 5000, 3805)]),
@@ -207,7 +212,7 @@ test('a joined change under the floor and far from its own length is stated, not
       departures,
     }))
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...placed(8, 'REF'),
         ...placed(6, 'DEL', [change(50_000, 60_000, 0)]),
@@ -228,7 +233,7 @@ test('a joined change under the floor and far from its own length is stated, not
 
 test('a stretch turned in place stays an inversion and is not realigned', () => {
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...many(8, 'REF'),
         ...many(6, 'INV', [
@@ -316,7 +321,7 @@ test('rows that read alike are one row, with every form of them however few carr
   const both = (n: number, prefix: string, alt: number) =>
     many(n, prefix, [change(1000, 3605, alt), change(10_000, 15_629, 13_462)])
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...many(200, 'REF'),
         ...both(42, 'SIX', 2611),
@@ -343,7 +348,7 @@ const FAR_DELETED = change(104_000, 110_000, 0)
 
 const rowsOf = (haplotypes: HaplotypeDepartures[], end = WINDOW.end) =>
   structuralPanel(
-    formsOfWalks(
+    groupedForms(
       haplotypes.map(h => ({ ...h, covered: [[0, end]] })),
       { start: 0, end },
     ),
@@ -396,7 +401,7 @@ test('replacements written alike are one row however far apart their nets', () =
 // chr5:117.45 Mb: HG04115#2 alone deletes 2,877 bp, and the reading sentence
 // counted it among those whose every change is under 1 kb
 test("a haplotype of the walks' other form is set apart with the reason true of it", () => {
-  const forms = formsOfWalks(
+  const forms = groupedForms(
     [...many(461, 'REF'), ...many(1, 'ODD', [change(5000, 7877, 0)])],
     WINDOW,
   )
@@ -548,7 +553,7 @@ test('a row that merges one change at several sizes is named by their range', ()
       departures,
     }))
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...placed(20, 'REF'),
         ...placed(28, 'SHORT', [change(1000, 30_600, 0)]),
@@ -583,10 +588,9 @@ test("a window inside a change reads on to the change's far ends, and its rows s
   assert.deepEqual(result.widened, { start: 1000, end: 6000 })
   assert.deepEqual(result.unplaced, [])
   assert.deepEqual(
-    result.forms.map(f => [
-      f.members,
-      f.marks.map(m => [m.kind, m.start, m.end]),
-    ]),
+    result.forms
+      .map(f => [f.members, f.marks.map(m => [m.kind, m.start, m.end])])
+      .toSorted((a, b) => String(b[0]).localeCompare(String(a[0]))),
     [
       [
         ['SWAP#1'],
@@ -644,7 +648,7 @@ const across = (
 
 test("a haplotype whose change runs past the window's edge is not counted as the reference's structure, nor as another combination", () => {
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...across(20, 'REF'),
         ...across(10, 'DEL', [change(1000, 7000, 0)]),
@@ -668,7 +672,7 @@ test("a haplotype whose change runs past the window's edge is not counted as the
 })
 
 test('a change wholly inside the window that no form states is told apart from one past its edge', () => {
-  const result = formsOfWalks(
+  const result = groupedForms(
     [
       ...across(20, 'REF'),
       ...across(10, 'DEL', [change(1000, 7000, 0)]),
@@ -692,7 +696,7 @@ test('a change wholly inside the window that no form states is told apart from o
 })
 
 test('a change past the edge is judged by its sides, not its net length', () => {
-  const result = formsOfWalks(
+  const result = groupedForms(
     [
       ...across(20, 'REF'),
       ...across(10, 'DEL', [change(1000, 7000, 0)]),
@@ -711,7 +715,7 @@ test('a stretch most haplotypes walk and one leaves out is a change; one none wa
     [WINDOW.start, 9000],
     [11_000, WINDOW.end],
   ]
-  const someWalk = formsOfWalks(
+  const someWalk = groupedForms(
     [
       ...across(20, 'REF'),
       ...across(10, 'DEL', [change(1000, 7000, 0)]),
@@ -723,7 +727,7 @@ test('a stretch most haplotypes walk and one leaves out is a change; one none wa
     someWalk.leftOut,
     across(5, 'HOLE').map(h => ({ haplotype: h.haplotype, why: 'partly' })),
   )
-  const noneWalk = formsOfWalks(
+  const noneWalk = groupedForms(
     [
       ...across(20, 'REF', [], hole),
       ...across(10, 'DEL', [change(1000, 7000, 0)], hole),
@@ -734,7 +738,7 @@ test('a stretch most haplotypes walk and one leaves out is a change; one none wa
 })
 
 test("a change's carriers are those whose own walks make it, whichever row or combination holds them", () => {
-  const result = formsOfWalks(
+  const result = groupedForms(
     [
       ...across(200, 'D', [change(1000, 7000, 0)]),
       ...across(150, 'I', [change(12_000, 12_000, 3000)]),
@@ -829,7 +833,7 @@ test("a site state's carriers count for the change it is named by only where the
 
 test("a change's hover names it in its row's own words", () => {
   const panel = structuralPanel(
-    formsOfWalks(
+    groupedForms(
       [
         ...across(20, 'REF'),
         ...across(9, 'SHORT', [change(1000, 3000, 0)]),

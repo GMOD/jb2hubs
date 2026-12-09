@@ -18,7 +18,7 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { formDeltas } from './pangenomeMarks.ts'
-import { placedKey } from './pangenomePanels.ts'
+import { inversionName, placedKey, sidedName } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
@@ -579,20 +579,254 @@ export function walkFormsResult(
   }
 }
 
+// Rows as written: a row is the haplotypes whose own changes read alike,
+// each as the page writes one change, at its place
+export const ROWS_AS_WRITTEN = true
+
+interface OwnChange {
+  refStart: number
+  refEnd: number
+  refLength: number
+  altLength: number
+  inverted: boolean
+}
+
+// A haplotype's changes at the floor inside the window, joined as gfa-tabix
+// joins them, and each departure the page states though its run nets under
+// the floor
+function ownChanges(departures: Departure[], floorBp: number, window: Span) {
+  return joinedRuns(departures)
+    .filter(run => run.refStart >= window.start && run.refEnd <= window.end)
+    .flatMap((run): OwnChange[] =>
+      Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
+        ? [
+            {
+              refStart: run.refStart,
+              refEnd: run.refEnd,
+              ...sidesOf(run.parts),
+              inverted: Math.abs(run.delta) < floorBp,
+            },
+          ]
+        : run.parts
+            .filter(
+              d =>
+                Math.max(d.refEnd - d.refStart, d.altLength) >=
+                Math.max(floorBp, UNMARKED_SIDE_BP),
+            )
+            .map(d => ({
+              refStart: d.refStart,
+              refEnd: d.refEnd,
+              refLength: d.refEnd - d.refStart,
+              altLength: d.altLength,
+              inverted: false,
+            })),
+    )
+}
+
+interface Item {
+  site: number
+  words: string
+  change?: OwnChange
+}
+
+const writtenWords = (c: OwnChange) =>
+  c.inverted
+    ? inversionName(c.refEnd - c.refStart)
+    : sidedName(c.refLength, c.altLength)
+
+const markKind = (c: OwnChange) =>
+  c.inverted
+    ? 'inversion'
+    : c.refLength === 0
+      ? 'insertion'
+      : c.altLength === 0
+        ? 'deletion'
+        : 'replacement'
+
+const pointed = (c: OwnChange) => ({
+  start: c.refStart,
+  end: Math.max(c.refEnd, c.refStart + 1),
+})
+
+// Overlapping changes of any placed haplotypes, merged, are one place
+function placesOf(changes: OwnChange[]) {
+  const places: Span[] = []
+  for (const c of changes.map(pointed).toSorted((a, b) => a.start - b.start)) {
+    const last = places.at(-1)
+    if (last && c.start < last.end) {
+      last.end = Math.max(last.end, c.end)
+    } else {
+      places.push({ ...c })
+    }
+  }
+  return places
+}
+
+const placeKey = (c: OwnChange) => `${c.refStart}-${c.refEnd}`
+
+const commonest = (keys: string[]) => {
+  const counts = new Map<string, number>()
+  for (const k of keys) {
+    counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  return [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+}
+
+// Each placed haplotype's list: its own changes, each written as the page
+// writes one, at the place it lies in, and "not aligned" at each place it does
+// not call, its walk outside the runs crossing the window's edge with a side
+// at the floor; a form is the haplotypes whose lists are identical
+export function writtenForms(
+  haplotypes: HaplotypeDepartures[],
+  placed: ReadonlySet<string>,
+  floorBp: number,
+  window: Span,
+): StructuralFormsResult {
+  const read = haplotypes
+    .filter(h => placed.has(h.haplotype))
+    .map(h => {
+      const crossing = joinedRuns(h.departures).filter(run => {
+        const sides = sidesOf(run.parts)
+        return (
+          run.refEnd >= window.start &&
+          run.refStart <= window.end &&
+          (run.refStart < window.start || run.refEnd > window.end) &&
+          Math.max(sides.refLength, sides.altLength) >= floorBp
+        )
+      })
+      const called = holes(
+        holes(h.covered, window)
+          .map((g): [number, number] => [g.start, g.end])
+          .concat(
+            crossing.map((r): [number, number] => [r.refStart, r.refEnd]),
+          ),
+        window,
+      )
+      return {
+        haplotype: h.haplotype,
+        changes: ownChanges(h.departures, floorBp, window),
+        called,
+      }
+    })
+  const places = placesOf(read.flatMap(h => h.changes))
+  const placeOf = (c: OwnChange) =>
+    places.findIndex(p => overlaps(p, pointed(c)))
+  const lists = read.map(h => {
+    const items = places.flatMap((p, site): Item[] => {
+      const span = {
+        start: Math.max(p.start, window.start),
+        end: Math.min(p.end, window.end),
+      }
+      const walks = h.called.some(
+        c => c.start <= span.start && c.end >= span.end,
+      )
+      const here = h.changes.filter(c => placeOf(c) === site)
+      return walks
+        ? here
+            .map(c => ({ site, words: writtenWords(c), change: c }))
+            .toSorted((a, b) => a.words.localeCompare(b.words))
+        : [{ site, words: 'not aligned' }]
+    })
+    return {
+      haplotype: h.haplotype,
+      items,
+      key: items.map(i => `${i.site}:${i.words}`).join('|'),
+    }
+  })
+  const byKey = new Map<string, typeof lists>()
+  for (const l of lists) {
+    byKey.set(l.key, (byKey.get(l.key) ?? []).concat(l))
+  }
+  const forms = [...byKey].map(([key, members]) => {
+    const [first] = members
+    const marks = (first?.items ?? []).map((item, k): FormMark => {
+      const place = places[item.site] ?? { start: 0, end: 0 }
+      const own = members.flatMap(m => {
+        const c = m.items[k]?.change
+        return c ? [c] : []
+      })
+      const at = own.length > 0 ? commonest(own.map(placeKey)) : ''
+      const c = own.find(o => placeKey(o) === at)
+      return c
+        ? {
+            kind: markKind(c),
+            refStart: c.refStart,
+            refEnd: c.refEnd,
+            refLength: c.refLength,
+            altLength: c.altLength,
+            delta: c.altLength - c.refLength,
+            site: item.site,
+            start: c.refStart,
+            end: c.refEnd,
+            state: item.words,
+          }
+        : {
+            kind: 'uncalled',
+            site: item.site,
+            start: place.start,
+            end: place.end,
+          }
+    })
+    return {
+      members: members.map(m => m.haplotype),
+      key,
+      deltas: formDeltas(marks),
+      inversions: marks.filter(m => m.kind === 'inversion').length,
+      uncalled: marks.filter(m => m.kind === 'uncalled').length,
+      rarer: 0,
+      bypassed: 0,
+      marks,
+    }
+  })
+  return {
+    sites: places.length,
+    informative: places.length,
+    informativeSites: places.map((p, site) => ({
+      ...p,
+      aligned: lists.filter(
+        l => !l.items.some(i => i.site === site && i.change === undefined),
+      ).length,
+    })),
+    forms: forms.toSorted((a, b) => b.members.length - a.members.length),
+    unplaced: [],
+    pastEdge: [],
+    rareCarriers: [],
+    nonReferenceMajority: 0,
+    minCarriers: 0,
+    written: true,
+  }
+}
+
 // A window's forms as the page reads them off its haplotypes' departures
 export function formsOfWalks(
   haplotypes: HaplotypeDepartures[],
   window: { start: number; end: number },
+  asWritten = ROWS_AS_WRITTEN,
 ) {
   const result = structuralForms(haplotypes, {
     window,
     exclude: EXCLUDED_SAMPLES,
   })
-  const forms = walkFormsResult(
+  const walked = walkFormsResult(
     result,
     unmarkedChanges(haplotypes, result.floorBp, window),
     new Map(haplotypes.map(h => [h.haplotype, h.departures])),
   )
+  const { stateCarriers: _carriers, ...uncarried } = walked
+  const forms = asWritten
+    ? {
+        ...uncarried,
+        ...writtenForms(
+          haplotypes,
+          new Set(result.forms.flatMap(f => f.members)),
+          result.floorBp,
+          window,
+        ),
+        unplaced: walked.unplaced,
+        pastEdge: walked.pastEdge,
+        minCarriers: walked.minCarriers,
+      }
+    : walked
   return {
     ...forms,
     floorBp: result.floorBp,

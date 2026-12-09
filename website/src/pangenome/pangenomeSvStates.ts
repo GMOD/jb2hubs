@@ -333,6 +333,8 @@ export interface StructuralFormsResult {
   leftOut?: LeftOut[]
   otherLeftOut?: LeftOut[]
   stateCarriers?: Record<string, string[]>
+  // each form is the haplotypes whose own changes read alike (ROWS_AS_WRITTEN)
+  written?: true
 }
 
 export interface LeftOut {
