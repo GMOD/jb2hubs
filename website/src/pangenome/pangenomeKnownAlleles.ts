@@ -22,6 +22,9 @@ interface DrawnChange {
   gain: boolean
   bp: number
   label: string
+  // where on the reference the change lies, where that is one place in the
+  // allele's span: GSTM1's copy beside the deletion
+  at?: number
 }
 
 export interface KnownAllele {
@@ -66,9 +69,21 @@ const gainOf = (m: FormMark) =>
         ? gains(m)
         : undefined
 
+// A change lies at an allele's change where it is near the place the change
+// is stated at, else where it overlaps the allele's span
+const placedAt = (
+  c: { start: number; end: number },
+  a: KnownAllele,
+  d: DrawnChange,
+) =>
+  d.at === undefined
+    ? a.start - PLACEMENT_SLACK_BP <= c.end &&
+      c.start <= a.end + PLACEMENT_SLACK_BP
+    : Math.abs(c.start - d.at) <= PLACEMENT_SLACK_BP &&
+      Math.abs(c.end - d.at) <= PLACEMENT_SLACK_BP
+
 const isChangeOf = (m: FormMark, a: KnownAllele, d: DrawnChange) =>
-  a.start - PLACEMENT_SLACK_BP <= m.end &&
-  m.start <= a.end + PLACEMENT_SLACK_BP &&
+  placedAt(m, a, d) &&
   d.gain === gainOf(m) &&
   Math.abs(d.bp - sizeOf(m)) <= SIZE_TOLERANCE * Math.max(d.bp, sizeOf(m))
 
@@ -83,26 +98,25 @@ export function drawnChangeOf(m: FormMark, alleles: readonly KnownAllele[]) {
     .at(0)
 }
 
-// A haplotype's own change on a walk page is the allele's where it is of its
-// kind, a gain only an insertion and a loss only a deletion, at its place, and
-// of its size within a tenth
+// A haplotype's own change on a walk page, read whole, is the allele's where
+// it is of its kind, a gain only an insertion and a loss only a deletion, at
+// its place, and of its size within a tenth
 const isOwnOf = (o: Owner, a: KnownAllele, d: DrawnChange) => {
   const size = d.gain ? o.altLength : o.refLength
   return (
-    !o.past &&
     (d.gain ? o.refLength === 0 : o.altLength === 0) &&
-    a.start - PLACEMENT_SLACK_BP <= o.end &&
-    o.start <= a.end + PLACEMENT_SLACK_BP &&
+    placedAt(o, a, d) &&
     Math.abs(d.bp - size) <= SIZE_TOLERANCE * Math.max(d.bp, size)
   )
 }
 
 // The drawn change a haplotype's own change on a walk page is, if it is one
+// and inside the window: a row naming it says nothing of the window's edges
 export function ownAlleleOf(o: Owner, alleles: readonly KnownAllele[]) {
   return alleles
     .flatMap(allele =>
       allele.drawn
-        .filter(drawn => isOwnOf(o, allele, drawn))
+        .filter(drawn => !o.past && isOwnOf(o, allele, drawn))
         .map(drawn => ({ allele, drawn })),
     )
     .at(0)

@@ -12,13 +12,16 @@ import { HPRC_DATASET } from './pangenomeDataset.ts'
 import { structuralPanel } from './pangenomePanels.ts'
 import { carriersHere } from './pangenomeProse.ts'
 import {
+  EDGE_READ_BP,
   WalkFormsTooLarge,
+  edgeReadSpans,
   formsOfWalks,
   walkFileForms,
   walkFormsError,
 } from './pangenomeWalkForms.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
+import type { EdgeRead } from './pangenomeWalkForms.ts'
 import type { Departure, HaplotypeDepartures } from '@gmod/gfa-tabix'
 
 const WINDOW = { start: 0, end: 20_000 }
@@ -260,6 +263,109 @@ test('a run past the edge under the floor and not read whole puts its haplotype 
   )
 })
 
+// chr7:73.08 Mb: a 28 kb deletion starting 1.5 kb before the window, past the
+// 1 kb the window's read reaches, is read whole by a second read over it
+const EDGE_WINDOW = { start: 10_000, end: 60_000 }
+const NEAR: [number, number][] = [[9000, 61_000]]
+const EDGE_DELETION = change(8540, 36_540, 0)
+
+test('a change past the edge not read whole is read again over its extent, and written whole as that read sizes it', () => {
+  const haplotypes = [
+    ...many(100, 'REF', [], NEAR),
+    ...many(30, 'PAST', [EDGE_DELETION], NEAR),
+    ...many(5, 'MORE', [EDGE_DELETION], NEAR),
+  ]
+  assert.deepEqual(edgeReadSpans(haplotypes, EDGE_WINDOW), [
+    { start: 8490, end: 36_590 },
+  ])
+  const wide: [number, number][] = [[7490, 37_590]]
+  const read: EdgeRead = {
+    start: 8490,
+    end: 36_590,
+    haplotypes: [
+      ...many(100, 'REF', [], wide),
+      ...many(30, 'PAST', [EDGE_DELETION], wide),
+      ...many(5, 'MORE', [change(7600, 8520, 0), EDGE_DELETION], wide),
+    ],
+  }
+  const panel = structuralPanel(formsOfWalks(haplotypes, EDGE_WINDOW, [read]))!
+  assert.deepEqual(
+    [panel.placed, panel.pastEdge, panel.rows.map(r => [r.label, r.shares])],
+    [
+      135,
+      0,
+      [
+        ['', 100],
+        ['28 kb deletion, starting before this window', 30],
+        ['29 kb deletion, starting before this window', 5],
+      ],
+    ],
+  )
+  assert.equal(formsOfWalks(haplotypes, EDGE_WINDOW).pastEdge.length, 35)
+})
+
+test('a second read is one per edge, one where they meet, and none for a run the window reads whole', () => {
+  const window = { start: 10_000, end: 20_000 }
+  const spans = (...departures: Departure[][]) =>
+    edgeReadSpans(
+      departures.map((d, i) => ({
+        haplotype: `H${i}#1`,
+        covered: [[9000, 21_000]],
+        departures: d,
+      })),
+      window,
+    )
+  assert.deepEqual(
+    spans([change(5000, 12_000, 0)], [change(18_000, 30_000, 0)]),
+    [
+      { start: 4950, end: 12_050 },
+      { start: 17_950, end: 30_050 },
+    ],
+  )
+  assert.deepEqual(
+    spans([change(5000, 19_000, 0)], [change(18_000, 30_000, 0)]),
+    [{ start: 4950, end: 30_050 }],
+  )
+  assert.deepEqual(spans([change(9500, 12_000, 0)]), [])
+})
+
+// HG01943#2 at chr2:242.06 Mb: a change running 148 kb past the window's start
+test('a run past an edge longer than the bound is not read again, and its haplotype stays not read whole', () => {
+  const window = { start: 100_000, end: 200_000 }
+  const near: [number, number][] = [[99_000, 201_000]]
+  const long = change(100_000 - EDGE_READ_BP, 102_000, 0)
+  const haplotypes = [
+    ...many(100, 'REF', [], near),
+    ...many(3, 'LONG', [long], near),
+  ]
+  assert.deepEqual(edgeReadSpans(haplotypes, window), [])
+  assert.deepEqual(
+    formsOfWalks(haplotypes, window).pastEdge,
+    many(3, 'LONG').map(h => h.haplotype),
+  )
+})
+
+test('a run that runs on past what its second read covers stays not read whole', () => {
+  const haplotypes = [
+    ...many(100, 'REF', [], NEAR),
+    ...many(5, 'PAST', [EDGE_DELETION], NEAR),
+  ]
+  const read: EdgeRead = {
+    start: 8490,
+    end: 36_590,
+    haplotypes: many(
+      5,
+      'PAST',
+      [change(8400, 8520, 0), EDGE_DELETION],
+      [[8480, 37_590]],
+    ),
+  }
+  assert.deepEqual(
+    formsOfWalks(haplotypes, EDGE_WINDOW, [read]).pastEdge,
+    many(5, 'PAST').map(h => h.haplotype),
+  )
+})
+
 // A 5 kb insertion at the window's last base dropped out of its list, and a
 // deletion ending where the window starts made a place 0 bp wide per haplotype
 test("a change at the window's end is in its list, and one ending where the window starts is no change of it", () => {
@@ -411,7 +517,12 @@ const NULL: KnownAllele = {
   drawn: [],
   told: [
     { gain: false, bp: 18_445, label: 'the deletion' },
-    { gain: true, bp: 18_447, label: 'an insertion of a copy beside it' },
+    {
+      gain: true,
+      bp: 18_447,
+      label: 'an insertion of a copy beside it',
+      at: 48_505,
+    },
   ],
 }
 
@@ -433,6 +544,46 @@ test("the allele card counts each haplotype once, by the set of the allele's cha
       forms.forms.flatMap(f => f.members),
     ),
     'Here, the deletion alone: 30 of the 200 haplotypes (15%); the deletion with an insertion of a copy beside it: 20 of the 200 haplotypes (10%).',
+  )
+})
+
+// GSTM1: two haplotypes with an 18 kb insertion read as "an insertion of a
+// copy beside it alone" wherever in the allele's span it lay
+test("an insertion of the allele's size away from the place its entry states is not the allele's", () => {
+  const haplotypes = [
+    ...many(150, 'REF', [], LONG),
+    ...many(20, 'COPY', [change(48_505, 48_505, 18_447)], LONG),
+    ...many(10, 'ELSEWHERE', [change(35_000, 35_000, 18_447)], LONG),
+  ]
+  const forms = formsOfWalks(haplotypes, { start: 0, end: 100_000 })
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      NULL,
+      structuralPanel(forms, { alleles: [NULL] }),
+      forms.forms.flatMap(f => f.members),
+    ),
+    'Here, an insertion of a copy beside it alone: 20 of the 180 haplotypes (11%).',
+  )
+})
+
+// A deletion starting 200 bp before the window, read whole, is the allele's
+test('the allele card counts a carrier whose change starts before the window and is read whole', () => {
+  const window = { start: 30_200, end: 100_000 }
+  const haplotypes = [
+    ...many(150, 'REF', [], LONG),
+    ...many(40, 'NULL', [change(30_000, 48_445, 0)], LONG),
+  ]
+  const forms = formsOfWalks(haplotypes, window)
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      NULL,
+      structuralPanel(forms, { alleles: [NULL] }),
+      forms.forms.flatMap(f => f.members),
+      forms.pastEdge.length,
+    ),
+    'Here, the deletion alone: 40 of the 190 haplotypes (21%).',
   )
 })
 

@@ -164,7 +164,9 @@ test("a cited allele's carriers are the members of the rows that carry it, and a
   )
 })
 
-test("an allele the map draws none of reads the allele's own count", () => {
+// UGT2B17 at chr4:68.46 Mb: the card said its entry's "229 of the 462
+// haplotypes" where the read counted none
+test("an allele no read haplotype carries states no count, not even its entry's", () => {
   const haplotypes = ['ANG', 'BSW']
   assert.equal(
     carriersHere(
@@ -173,11 +175,31 @@ test("an allele the map draws none of reads the allele's own count", () => {
       panelOf(haplotypes, 1),
       haplotypes,
     ),
-    'In this panel: two of eleven.',
+    '',
   )
   assert.equal(
     carriersHere(BOVINE_DATASET, allele('no X', 'one'), undefined, []),
-    'In this panel: one.',
+    '',
+  )
+})
+
+test('where some haplotypes are not read whole the card counts no carriers, and says why', () => {
+  const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
+  const unread =
+    'Not every haplotype is read whole in this window, so its carriers are not counted here.'
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      allele('no X'),
+      panelOf(haplotypes, 10),
+      haplotypes,
+      3,
+    ),
+    unread,
+  )
+  assert.equal(
+    carriersHere(HPRC_DATASET, allele('no X'), undefined, [], 229),
+    unread,
   )
 })
 

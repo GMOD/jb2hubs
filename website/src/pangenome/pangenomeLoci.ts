@@ -343,7 +343,12 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     drawn: [],
     told: [
       { gain: false, bp: 18_445, label: 'the deletion' },
-      { gain: true, bp: 18_447, label: 'an insertion of a copy beside it' },
+      {
+        gain: true,
+        bp: 18_447,
+        label: 'an insertion of a copy beside it',
+        at: 109_702_377,
+      },
     ],
     citations: [
       {

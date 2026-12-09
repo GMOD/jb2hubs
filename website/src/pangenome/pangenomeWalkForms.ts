@@ -241,8 +241,8 @@ const ownChange = (
 // that nets or turns the floor, or runs past an edge of the window with a side
 // at the floor, and each departure the page states though its run nets under
 // the floor
-function ownChanges(departures: Departure[], floorBp: number, window: Span) {
-  return joinedRuns(departures)
+function ownChanges(runs: Run[], floorBp: number, window: Span) {
+  return runs
     .filter(run => touches(run, window))
     .flatMap((run): OwnChange[] => {
       const sides = sidesOf(run.parts)
@@ -282,6 +282,117 @@ const readWhole = (
     )) &&
   (!c.after ||
     covered.some(([a, b]) => a <= c.refEnd && b >= c.refEnd + STRUCTURAL_BP))
+
+const crosses = (run: Run, window: Span) =>
+  touches(run, window) &&
+  (run.refStart < window.start || run.refEnd > window.end)
+
+const readWholeIn = (run: Run, covered: [number, number][], window: Span) =>
+  readWhole(
+    {
+      ...run,
+      before: run.refStart < window.start,
+      after: run.refEnd > window.end,
+    },
+    covered,
+  )
+
+// A run past an edge the window's read does not hold whole is read again over
+// its whole extent and the join distance either side, where that is at most
+// this long: half the widest window the page reads, so each edge's second
+// read spans at most one such window. A run longer, as the window's read or
+// the second read joins it, leaves its haplotype not read whole.
+export const EDGE_READ_BP = MAX_DETAIL_WINDOW_BP / 2
+
+export interface EdgeRead extends Span {
+  haplotypes: HaplotypeDepartures[]
+}
+
+const reachOf = (run: Run) => ({
+  start: Math.max(0, run.refStart - STRUCTURAL_BP),
+  end: run.refEnd + STRUCTURAL_BP,
+})
+
+const bounded = (run: Run) => {
+  const reach = reachOf(run)
+  return reach.end - reach.start <= EDGE_READ_BP
+}
+
+const spanOver = (spans: Span[]) =>
+  spans.length > 0
+    ? [
+        {
+          start: spans.reduce((n, s) => Math.min(n, s.start), Infinity),
+          end: spans.reduce((n, s) => Math.max(n, s.end), -Infinity),
+        },
+      ]
+    : []
+
+// The second reads a window's haplotypes need: one over the runs past its
+// start not read whole, one over those past its end, one where they overlap
+export function edgeReadSpans(haplotypes: HaplotypeDepartures[], window: Span) {
+  const unread = haplotypes.flatMap(h =>
+    joinedRuns(h.departures).filter(
+      run =>
+        crosses(run, window) &&
+        !readWholeIn(run, h.covered, window) &&
+        bounded(run),
+    ),
+  )
+  const [before, after] = [
+    spanOver(unread.filter(r => r.refStart < window.start).map(reachOf)),
+    spanOver(unread.filter(r => r.refStart >= window.start).map(reachOf)),
+  ]
+  const [b] = before
+  const [a] = after
+  return b && a && a.start <= b.end
+    ? [{ start: b.start, end: Math.max(a.end, b.end) }]
+    : before.concat(after)
+}
+
+// A haplotype's runs with each past an edge that a second read holds whole in
+// place of what the window's read holds of it, and whether every run past an
+// edge is then read whole
+function edgeRead(h: HaplotypeDepartures, window: Span, reads: EdgeRead[]) {
+  const runs = joinedRuns(h.departures)
+  const resolved = runs.map(run =>
+    !crosses(run, window) || readWholeIn(run, h.covered, window)
+      ? { run, whole: true }
+      : wholeElsewhere(h.haplotype, run, window, reads),
+  )
+  const bySpan = new Map(
+    resolved.map(({ run }) => [
+      `${run.refStart}-${run.refEnd}:${run.delta}:${run.parts.length}`,
+      run,
+    ]),
+  )
+  return {
+    runs: [...bySpan.values()],
+    whole: resolved.every(r => r.whole),
+  }
+}
+
+function wholeElsewhere(
+  haplotype: string,
+  run: Run,
+  window: Span,
+  reads: EdgeRead[],
+) {
+  const reach = reachOf(run)
+  const found = reads
+    .filter(r => r.start <= reach.start && r.end >= reach.end)
+    .flatMap(r => r.haplotypes.filter(h => h.haplotype === haplotype))
+    .flatMap(h =>
+      joinedRuns(h.departures)
+        .filter(w => w.refStart <= run.refStart && w.refEnd >= run.refEnd)
+        .map(w => ({
+          run: w,
+          whole: bounded(w) && readWholeIn(w, h.covered, window),
+        })),
+    )
+    .find(w => w.whole)
+  return found ?? { run, whole: false }
+}
 
 interface Item {
   site: number
@@ -401,33 +512,22 @@ export function writtenForms(
   placed: ReadonlySet<string>,
   floorBp: number,
   window: Span,
+  edgeReads: EdgeRead[] = [],
 ) {
+  // every run past an edge, a change or under the floor, must be read whole,
+  // in the window's read or a second one: more past the edge could join it
   const own = haplotypes
     .filter(h => placed.has(h.haplotype))
-    .map(h => ({
-      haplotype: h.haplotype,
-      changes: ownChanges(h.departures, floorBp, window),
-      edges: joinedRuns(h.departures).filter(
-        run =>
-          touches(run, window) &&
-          (run.refStart < window.start || run.refEnd > window.end),
-      ),
-      covered: h.covered,
-    }))
-  // every run past an edge, a change or under the floor, must be read whole:
-  // more past the edge could join it
-  const whole = (h: (typeof own)[number]) =>
-    h.edges.every(run =>
-      readWhole(
-        {
-          ...run,
-          before: run.refStart < window.start,
-          after: run.refEnd > window.end,
-        },
-        h.covered,
-      ),
-    )
-  const read = own.filter(whole)
+    .map(h => {
+      const { runs, whole } = edgeRead(h, window, edgeReads)
+      return {
+        haplotype: h.haplotype,
+        changes: ownChanges(runs, floorBp, window),
+        covered: h.covered,
+        whole,
+      }
+    })
+  const read = own.filter(h => h.whole)
   const places = placesOf(
     read.flatMap(h => h.changes.map(c => pointed(c, window))),
   )
@@ -523,7 +623,7 @@ export function writtenForms(
       ).length,
     })),
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
-    notWhole: own.filter(h => !whole(h)).map(h => h.haplotype),
+    notWhole: own.filter(h => !h.whole).map(h => h.haplotype),
     otherLeftOut: changed.flatMap(l => {
       const why = apartWhy(l.items, floorBp)
       return why ? [{ haplotype: l.haplotype, ...why }] : []
@@ -538,19 +638,24 @@ export function writtenForms(
 // gfa-tabix places them, and each placed haplotype's own changes make its row.
 // The reference row is GRCh38's structure, so no walk reading says the
 // haplotypes compared share one that differs from it
+const placing = (haplotypes: HaplotypeDepartures[], window: Span) =>
+  structuralForms(haplotypes, { window, exclude: EXCLUDED_SAMPLES })
+
+const placedBy = (result: ReturnType<typeof placing>) =>
+  new Set(result.forms.flatMap(f => f.members))
+
 export function formsOfWalks(
   haplotypes: HaplotypeDepartures[],
-  window: { start: number; end: number },
+  window: Span,
+  edgeReads: EdgeRead[] = [],
+  result = placing(haplotypes, window),
 ): StructuralFormsResult {
-  const result = structuralForms(haplotypes, {
-    window,
-    exclude: EXCLUDED_SAMPLES,
-  })
   const written = writtenForms(
     haplotypes,
-    new Set(result.forms.flatMap(f => f.members)),
+    placedBy(result),
     result.floorBp,
     window,
+    edgeReads,
   )
   return {
     sites: written.places,
@@ -602,7 +707,26 @@ export async function walkFileForms(
       }
     })
   const window = { start: read.start, end: read.end }
-  const forms = formsOfWalks(read.haplotypes, window)
+  const result = placing(read.haplotypes, window)
+  const placed = placedBy(result)
+  const edgeReads = await Promise.all(
+    edgeReadSpans(
+      read.haplotypes.filter(h => placed.has(h.haplotype)),
+      window,
+    ).map(span =>
+      walks
+        .getFormsForRange(region.chrom, span.start, span.end, { signal })
+        .then((haplotypes): EdgeRead[] => [{ ...span, haplotypes }])
+        .catch((e: unknown) => {
+          if (walkFormsError(e) instanceof WalkFormsTooLarge) {
+            return []
+          } else {
+            throw e
+          }
+        }),
+    ),
+  )
+  const forms = formsOfWalks(read.haplotypes, window, edgeReads.flat(), result)
   return window.start < asked.start || window.end > asked.end
     ? { ...forms, widened: window }
     : forms

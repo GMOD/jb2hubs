@@ -54,11 +54,13 @@ function KnownAlleles({
   alleles,
   panel,
   panelHaplotypes,
+  notReadWhole,
 }: {
   dataset: PangenomeDataset
   alleles: KnownAllele[]
   panel?: StructuralPanel
   panelHaplotypes: string[]
+  notReadWhole: number
 }) {
   return alleles.map(a => (
     <p
@@ -66,7 +68,7 @@ function KnownAlleles({
       className="ui-allele"
     >
       <strong>{a.name}.</strong> {a.about}{' '}
-      {carriersHere(dataset, a, panel, panelHaplotypes)}{' '}
+      {carriersHere(dataset, a, panel, panelHaplotypes, notReadWhole)}{' '}
       <span className="ui-cite">
         {a.citations.map((c, i) => (
           <span key={c.url}>
@@ -190,6 +192,7 @@ function Answer({
         alleles={answer.alleles}
         panel={panel}
         panelHaplotypes={reading?.matrixRows.order ?? []}
+        notReadWhole={reading?.pastEdge ?? 0}
       />
       {panel ? (
         <PangenomeMap

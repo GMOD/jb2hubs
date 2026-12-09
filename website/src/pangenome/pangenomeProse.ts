@@ -261,39 +261,43 @@ function nameList(names: string[]) {
 // own walk makes, in a row or not: GSTM1's "the deletion alone" and "the
 // deletion with an insertion of a copy beside it" share no haplotype. Else the
 // changes are read off the map's rows, so the box and the rows count the same
-// haplotypes. Where none carries it, a walk reading states no count, and a
-// callset reading the allele's own `inPanel`, read off that callset.
+// haplotypes. A count is only ever of this read's haplotypes: where some are
+// not read whole here, any of them could carry it, so none is stated
 export function carriersHere(
   dataset: PangenomeDataset,
   allele: KnownAllele,
   panel: StructuralPanel | undefined,
   panelHaplotypes: string[],
+  notReadWhole = 0,
 ) {
   const counted = countedChanges(allele)
-  const said = panel?.owned
-    ? ownCarriers(counted, panel.owned).map(
-        ({ label, members }) =>
-          `${label}: ${countSaid(dataset, panel, members, panelHaplotypes)}`,
-      )
-    : panel
-      ? counted.flatMap(change => {
-          const members = new Set(
-            panel.rows
-              .filter(r => r.marks.some(change.is))
-              .flatMap(r => r.members),
+  const said =
+    notReadWhole > 0
+      ? []
+      : panel?.owned
+        ? ownCarriers(counted, panel.owned).map(
+            ({ label, members }) =>
+              `${label}: ${countSaid(dataset, panel, members, panelHaplotypes)}`,
           )
-          return members.size > 0
-            ? [
-                `${change.label}: ${countSaid(dataset, panel, members, panelHaplotypes)}`,
-              ]
-            : []
-        })
-      : []
+        : panel
+          ? counted.flatMap(change => {
+              const members = new Set(
+                panel.rows
+                  .filter(r => r.marks.some(change.is))
+                  .flatMap(r => r.members),
+              )
+              return members.size > 0
+                ? [
+                    `${change.label}: ${countSaid(dataset, panel, members, panelHaplotypes)}`,
+                  ]
+                : []
+            })
+          : []
   return said.length > 0
     ? `Here, ${said.join('; ')}.`
-    : panel?.exact
-      ? ''
-      : `In this panel: ${allele.inPanel}.`
+    : notReadWhole > 0
+      ? 'Not every haplotype is read whole in this window, so its carriers are not counted here.'
+      : ''
 }
 
 // Each set of an allele's counted changes some haplotype's own walk makes,
