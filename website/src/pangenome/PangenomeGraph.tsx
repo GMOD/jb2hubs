@@ -98,8 +98,8 @@ export default function PangenomeGraph({
         <details className="ui-fold">
           <summary>
             {data.abridged.length === 1
-              ? '1 haplotype is only partly loaded here: some stretches that leave the reference are drawn by their length alone'
-              : `${data.abridged.length} haplotypes are only partly loaded here: some stretches that leave the reference are drawn by their length alone`}
+              ? '1 haplotype is only partly loaded here'
+              : `${data.abridged.length} haplotypes are only partly loaded here`}
           </summary>
           <p className="ui-hint">
             Click a name to load that haplotype in full.
