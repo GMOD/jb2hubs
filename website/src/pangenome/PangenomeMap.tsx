@@ -16,7 +16,6 @@ import {
 import { gains } from './pangenomeMarks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
 import {
-  bp,
   countHeading,
   leftOutRowName,
   leftOutTitle,
@@ -75,7 +74,7 @@ function GeneLanes({
             key={g.symbol}
             className={`ui-gene${named.has(g.symbol) ? ' named' : ''}`}
             style={spanStyle(placed(region, g.start, g.end))}
-            title={`${g.symbol}, ${bp(g.end - g.start)}`}
+            title={g.symbol}
           >
             {x(g.end) - x(g.start) >= MIN_LABELLED ? g.symbol : ''}
           </span>
@@ -104,9 +103,9 @@ function GeneLanes({
   ))
 }
 
-const look = (m: FormMark) =>
+const look = (m: FormMark, mixed = false) =>
   m.kind === 'replacement' || m.kind === 'net'
-    ? `replacement ${gains(m) ? 'gain' : 'loss'}`
+    ? `replacement ${mixed ? 'mixed' : gains(m) ? 'gain' : 'loss'}`
     : m.kind === 'bypassed'
       ? 'uncalled'
       : m.kind
@@ -118,13 +117,21 @@ const LEGEND = [
   { look: 'inversion', says: 'inversion' },
   { look: 'replacement loss', says: 'shorter sequence here' },
   { look: 'replacement gain', says: 'longer sequence here' },
+  {
+    look: 'replacement mixed',
+    says: 'longer sequence here in some, shorter in others',
+  },
   { look: 'shift', says: 'realigned: the sequence aligns elsewhere' },
-  { look: 'rarer', says: 'a change under 1% carry' },
+  { look: 'rarer', says: 'another change, not named' },
   { look: 'uncalled', says: 'not aligned, or another route' },
 ]
 
 function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
-  const drawn = new Set(panel.rows.flatMap(r => r.marks.map(look)))
+  const drawn = new Set(
+    panel.rows.flatMap(r =>
+      r.marks.map((m, i) => look(m, r.mixed.includes(i))),
+    ),
+  )
   return (
     <ul className="ui-legend">
       {LEGEND.filter(l => drawn.has(l.look)).map(l => (
@@ -141,7 +148,7 @@ function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
 const STATE_TITLES = {
   uncalled: 'Not aligned here',
   bypassed: 'On another route through a larger variant',
-  rarer: 'A change fewer than 1% carry',
+  rarer: 'A further change here, not named in this row',
 }
 
 const markTitle = (m: FormMark, title: string | undefined) =>
@@ -218,7 +225,7 @@ function FormRow({
           return (
             <span
               key={i}
-              className={`ui-mark ${look(m)}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
+              className={`ui-mark ${look(m, row.mixed.includes(i))}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
               style={spanStyle(p)}
               title={markTitle(m, row.titles[i])}
               onMouseEnter={() => {
@@ -366,10 +373,9 @@ export default function PangenomeMap({
         })}
         {aligned > shown && (
           <CountRow
-            name="other combinations"
+            name="in no row above"
             count={aligned - shown}
             share={percent(aligned - shown, aligned)}
-            title="Haplotypes not counted in a row above"
           />
         )}
         {leftOut > 0 && (

@@ -107,32 +107,45 @@ export const leftOutRowName = (
 const has = (n: number, verb: 'has' | 'is') =>
   n === 1 ? verb : verb === 'has' ? 'have' : 'are'
 
-export function leftOutReasons(
+// Why the haplotypes no row holds are set apart, each reason with its count
+// and its words for that many
+function apartReasons(
   { past, inside, partly }: Reading['leftOut'],
   floorBp: number,
   rare = 0,
 ) {
-  return nameList([
-    ...(past > 0
-      ? [
-          `${past} ${has(past, 'has')} a change of ${bp(floorBp)} or more running past this window`,
-        ]
-      : []),
-    ...(inside > 0
-      ? [
-          `${inside} ${has(inside, 'has')} a change of ${bp(floorBp)} or more inside this window`,
-        ]
-      : []),
-    ...(partly > 0
-      ? [`${partly} ${has(partly, 'is')} aligned to only part of this window`]
-      : []),
-    ...(rare > 0
-      ? [
-          `${rare} ${has(rare, 'has')} a structure here that fewer than 1% share`,
-        ]
-      : []),
-  ])
+  return [
+    {
+      n: past,
+      says: `a change of ${bp(floorBp)} or more running past this window`,
+      verb: 'has' as const,
+    },
+    {
+      n: inside,
+      says: `a change of ${bp(floorBp)} or more inside this window`,
+      verb: 'has' as const,
+    },
+    {
+      n: partly,
+      says: 'aligned to only part of this window',
+      verb: 'is' as const,
+    },
+    {
+      n: rare,
+      says: 'a structure here that fewer than 1% share',
+      verb: 'has' as const,
+    },
+  ]
+    .filter(r => r.n > 0)
+    .map(r => ({ n: r.n, says: `${has(r.n, r.verb)} ${r.says}` }))
 }
+
+export const leftOutReasons = (leftOut: Reading['leftOut'], floorBp: number) =>
+  nameList(
+    apartReasons(leftOut, floorBp).map(
+      r => `${r.n.toLocaleString('en-US')} ${r.says}`,
+    ),
+  )
 
 export const leftOutTitle = (
   panel: Pick<StructuralPanel, 'leftOutWhy' | 'floorBp'>,
@@ -150,27 +163,29 @@ const count = (n: number, noun: string) =>
 // structure. Those with no call are counted apart, as are those with no call
 // but a change reaching past the window, not read whole (at chr9:40.25 Mb the
 // graph calls 22 of its 462), those the rows would leave out, and those with
-// a structure fewer than 1% share: at chr5:117.45 Mb, HG04115#2's 2.88 kb
-// deletion inside the window. A rare structure gaining or losing under the
-// floor is said apart only where the sentence states the floor.
+// a structure fewer than 1% share where the sentence states no floor: at
+// chr5:117.45 Mb, HG04115#2's 2.88 kb deletion inside the window. One set
+// apart is named.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
   const floorBp = reading.floorBp ?? 0
-  const { past, inside, partly } = reading.leftOut
   const underFloor = reading.nonReferenceMajority === 0 && stated(floorBp)
-  const rare = underFloor ? 0 : reading.rareCarriers
-  const leftOut = past + inside + partly + rare
+  const rare = underFloor ? [] : reading.rareCarriers
+  const apartNames = reading.setApart.concat(rare)
+  const reasons = apartReasons(reading.leftOut, floorBp, rare.length)
+  const leftOut = reasons.reduce((n, r) => n + r.n, 0)
   const unaligned = reading.matrixRows.omitted.length
   const uncalled = unaligned - reading.pastEdge
   const called = reading.haplotypes - unaligned
   const compared = called - leftOut
+  const whom =
+    unaligned > 0
+      ? `the ${count(called, 'haplotype')} the ${whose} calls here`
+      : `the ${whose}'s ${count(reading.haplotypes, 'haplotype')}`
   const among =
-    leftOut > 0
-      ? `${compared.toLocaleString('en-US')} of the ${count(called, 'haplotype')} the ${whose} calls here`
-      : unaligned > 0
-        ? `the ${count(called, 'haplotype')} the ${whose} calls here`
-        : `the ${whose}'s ${reading.haplotypes} haplotypes`
-  const here = leftOut === 0 && unaligned === 0 ? ' here' : ''
+    leftOut > 0 ? `${compared.toLocaleString('en-US')} of ${whom}` : whom
+  const here = unaligned === 0 ? ' here' : ''
+  const other = `The other ${leftOut.toLocaleString('en-US')}`
   const whole = underFloor
     ? `In ${among}${here}, each change gains or loses under ${bp(floorBp)}.`
     : `${among.charAt(0).toUpperCase()}${among.slice(1)} ${compared === 1 ? 'has' : 'share'} ${
@@ -179,11 +194,17 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
           : `${referenceLabel}'s structure${here}`
       }.`
   const apart = [
-    ...(leftOut > 0
+    ...(reasons.length > 1
       ? [
-          `The other ${leftOut.toLocaleString('en-US')} ${has(leftOut, 'is')} set apart: ${leftOutReasons(reading.leftOut, floorBp, rare)}.`,
+          `Of the other ${leftOut.toLocaleString('en-US')}, ${nameList(reasons.map(r => `${r.n.toLocaleString('en-US')} ${r.says}`))}.`,
         ]
-      : []),
+      : reasons.length === 1
+        ? [
+            leftOut === 1 && apartNames.length === 1
+              ? `${other}, ${apartNames[0]}, ${reasons[0]!.says}.`
+              : `${other} ${reasons[0]!.says}.`,
+          ]
+        : []),
     ...(uncalled > 0
       ? [`The ${whose} has no call for ${uncalled.toLocaleString('en-US')}.`]
       : []),
@@ -195,11 +216,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   ]
     .map(s => ` ${s}`)
     .join('')
-  const rarer =
-    reading.rareCarriers > rare
-      ? ` ${count(reading.rareCarriers, 'haplotype')} also ${reading.rareCarriers === 1 ? 'carries' : 'carry'} something rarer.`
-      : ''
-  return `${whole}${apart}${rarer}`
+  return `${whole}${apart}`
 }
 
 // A panel this small names its carriers; a larger one counts them.

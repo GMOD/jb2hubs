@@ -36,8 +36,9 @@ export interface Reading {
   // the reasons the haplotypes no row could hold are set apart, and those with
   // a structure fewer than 1% share and no such reason
   leftOut: ReturnType<typeof leftOutCounts>
+  setApart: string[]
   floorBp?: number
-  rareCarriers: number
+  rareCarriers: string[]
   nonReferenceMajority: number
   matrixRows: MatrixRows
 }
@@ -162,8 +163,9 @@ async function readForms(
     }),
     pastEdge: forms.pastEdge.length,
     leftOut: leftOutCounts(leftOut),
+    setApart: [...said],
     floorBp: forms.floorBp,
-    rareCarriers: forms.rareCarriers.filter(h => !said.has(h)).length,
+    rareCarriers: forms.rareCarriers.filter(h => !said.has(h)),
     nonReferenceMajority: forms.nonReferenceMajority,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),

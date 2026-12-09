@@ -186,7 +186,8 @@ const reading = (r: Partial<Reading>): Reading => ({
   haplotypes: 462,
   pastEdge: 0,
   leftOut: { inside: 0, past: 0, partly: 0 },
-  rareCarriers: 0,
+  setApart: [],
+  rareCarriers: [],
   nonReferenceMajority: 0,
   matrixRows: { order: [], omitted: [] },
   ...r,
@@ -199,28 +200,38 @@ test('a reading with no panel says the haplotypes share one structure', () => {
   )
   assert.equal(
     readingSentence(
-      reading({ nonReferenceMajority: 2, rareCarriers: 1 }),
+      reading({ nonReferenceMajority: 2, rareCarriers: ['HG01#1'] }),
       'GRCh38',
     ),
-    '461 of the 462 haplotypes the graph calls here share one structure, which differs from GRCh38 at 2 sites. The other 1 is set apart: 1 has a structure here that fewer than 1% share.',
-  )
-  assert.equal(
-    readingSentence(reading({ source: 'callset', rareCarriers: 3 }), 'GRCh38'),
-    "459 of the 462 haplotypes the callset calls here share GRCh38's structure. The other 3 are set apart: 3 have a structure here that fewer than 1% share.",
-  )
-})
-
-test('a reading that states its floor counts in those whose rarer structure gains or loses under it', () => {
-  assert.equal(
-    readingSentence(reading({ floorBp: 1000, rareCarriers: 2 }), 'GRCh38'),
-    "In the graph's 462 haplotypes here, each change gains or loses under 1 kb. 2 haplotypes also carry something rarer.",
+    "461 of the graph's 462 haplotypes share one structure here, which differs from GRCh38 at 2 sites. The other 1, HG01#1, has a structure here that fewer than 1% share.",
   )
   assert.equal(
     readingSentence(
-      reading({ floorBp: 1000, leftOut: { inside: 1, past: 0, partly: 0 } }),
+      reading({ source: 'callset', rareCarriers: ['A#1', 'B#1', 'C#1'] }),
       'GRCh38',
     ),
-    'In 461 of the 462 haplotypes the graph calls here, each change gains or loses under 1 kb. The other 1 is set apart: 1 has a change of 1 kb or more inside this window.',
+    "459 of the callset's 462 haplotypes share GRCh38's structure here. The other 3 have a structure here that fewer than 1% share.",
+  )
+})
+
+test('a reading that states its floor counts in those whose rarer structure gains or loses under it, and names the one it sets apart', () => {
+  assert.equal(
+    readingSentence(
+      reading({ floorBp: 1000, rareCarriers: ['A#1', 'B#1'] }),
+      'GRCh38',
+    ),
+    "In the graph's 462 haplotypes here, each change gains or loses under 1 kb.",
+  )
+  assert.equal(
+    readingSentence(
+      reading({
+        floorBp: 1000,
+        leftOut: { inside: 1, past: 0, partly: 0 },
+        setApart: ['HG04115#2'],
+      }),
+      'GRCh38',
+    ),
+    "In 461 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other 1, HG04115#2, has a change of 1 kb or more inside this window.",
   )
 })
 
@@ -375,7 +386,7 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
       reading({ leftOut: { inside: 0, past: 0, partly: 200 }, floorBp: 1000 }),
       'GRCh38',
     ),
-    'In 262 of the 462 haplotypes the graph calls here, each change gains or loses under 1 kb. The other 200 are set apart: 200 are aligned to only part of this window.',
+    "In 262 of the graph's 462 haplotypes here, each change gains or loses under 1 kb. The other 200 are aligned to only part of this window.",
   )
   assert.equal(
     readingSentence(
@@ -386,7 +397,7 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
       }),
       'GRCh38',
     ),
-    'In 420 of the 460 haplotypes the graph calls here, each change gains or loses under 1 kb. The other 40 are set apart: 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 is aligned to only part of this window. The graph has no call for 2.',
+    'In 420 of the 460 haplotypes the graph calls here, each change gains or loses under 1 kb. Of the other 40, 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 is aligned to only part of this window. The graph has no call for 2.',
   )
   assert.equal(
     readingSentence(reading({ floorBp: 1000 }), 'GRCh38'),

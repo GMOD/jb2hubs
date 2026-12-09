@@ -151,6 +151,7 @@ test('a change too rare for a row of its own takes its haplotype out of its form
       ],
       WINDOW,
     ),
+    { exact: true },
   )!
   assert.deepEqual(
     panel.rows.map(r => [r.label, r.shares]),
@@ -304,6 +305,85 @@ test('replacements that gain alike are one row only where both their sides are a
       ['', 10],
       ['23 bp replaced by 26.4 kb', 8],
       ['6.33 kb replaced by 32.7 kb', 5],
+    ],
+  )
+})
+
+// chr1:146.95 Mb: 2,605 bp replaced by 2,608 to 2,612 bp all read "2.61 kb
+// replaced by 2.61 kb", and drew a row of 42 where 57 make both changes
+test('rows that read alike are one row, with every form of them however few carry it', () => {
+  const both = (n: number, prefix: string, alt: number) =>
+    many(n, prefix, [change(1000, 3605, alt), change(10_000, 15_629, 13_462)])
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(200, 'REF'),
+        ...both(42, 'SIX', 2611),
+        ...both(5, 'FIVE', 2610),
+        ...both(5, 'SEVEN', 2612),
+        ...both(4, 'FOUR', 2609),
+        ...both(1, 'THREE', 2608),
+      ],
+      WINDOW,
+    ),
+    { exact: true },
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 200],
+      ['5.63 kb replaced by 13.5 kb, 2.61 kb replaced by 2.61 kb', 57],
+    ],
+  )
+})
+
+const DELETED = change(10_000, 16_000, 0)
+const FAR_DELETED = change(104_000, 110_000, 0)
+
+const rowsOf = (haplotypes: HaplotypeDepartures[], end = WINDOW.end) =>
+  structuralPanel(
+    formsOfWalks(
+      haplotypes.map(h => ({ ...h, covered: [[0, end]] })),
+      { start: 0, end },
+    ),
+    { exact: true },
+  )!.rows.map(r => ({ label: r.label, shares: r.shares, mixed: r.mixed }))
+
+test('replacements written alike are one row whichever way their net length goes, drawn as both', () => {
+  assert.deepEqual(
+    rowsOf([
+      ...many(100, 'REF'),
+      ...many(20, 'LONGER', [change(1000, 3607, 2610), DELETED]),
+      ...many(20, 'SHORTER', [change(1000, 3607, 2606), DELETED]),
+    ]),
+    [
+      { label: '', shares: 100, mixed: [] },
+      {
+        label: '6 kb deletion, 2.61 kb replaced by 2.61 kb',
+        shares: 40,
+        mixed: [0],
+      },
+    ],
+  )
+})
+
+test('replacements written alike are one row however far apart their nets', () => {
+  assert.deepEqual(
+    rowsOf(
+      [
+        ...many(100, 'REF'),
+        ...many(20, 'FORTY', [change(1000, 102_000, 101_040), FAR_DELETED]),
+        ...many(20, 'HUNDRED', [change(1000, 102_000, 101_100), FAR_DELETED]),
+      ],
+      120_000,
+    ),
+    [
+      { label: '', shares: 100, mixed: [] },
+      {
+        label: '6 kb deletion, 101 kb replaced by 101 kb',
+        shares: 40,
+        mixed: [],
+      },
     ],
   )
 })

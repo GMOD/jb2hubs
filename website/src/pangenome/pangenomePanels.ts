@@ -81,7 +81,7 @@ export const changeName = (m: FormMark) =>
 
 const STATE_WORDS: Record<StateMark['kind'], string> = {
   uncalled: 'not aligned',
-  rarer: 'rarer change',
+  rarer: 'other change',
   bypassed: 'another route',
 }
 
@@ -310,6 +310,9 @@ export interface PanelRow {
   label: string
   marks: FormMark[]
   titles: string[]
+  // the marks drawn for replacements longer in some of the row's haplotypes
+  // and shorter in others, by index
+  mixed: number[]
 }
 
 export interface StructuralPanel {
@@ -587,8 +590,45 @@ function rowKey(f: StructuralForm, { cited, same }: RowNaming, exact: boolean) {
     : f.marks.map(m => `${m.site}:${m.kind}`).join(' ')
 }
 
+// Rows that read alike are one row: each mark at the same site and written the
+// same. At chr1:146.95 Mb 2,605 bp replaced by 2,610 and by 2,611 both read
+// "2.61 kb replaced by 2.61 kb", and drew rows of 42 and 15 by that name.
+const writtenKey = (r: PanelRow) =>
+  r.marks.map((m, i) => `${m.site}:${m.kind}:${r.titles[i]}`).join('|')
+
+function mergeWritten(rows: PanelRow[]) {
+  const merged = new Map<string, PanelRow>()
+  for (const r of rows.toSorted((a, b) => b.shares - a.shares)) {
+    const key = writtenKey(r)
+    const held = merged.get(key)
+    merged.set(
+      key,
+      held
+        ? {
+            ...held,
+            members: held.members.concat(r.members),
+            shares: held.shares + r.shares,
+            forms: held.forms + r.forms,
+            mixed: held.marks.flatMap((m, i) =>
+              held.mixed.includes(i) ||
+              r.mixed.includes(i) ||
+              gains(m) !== gains(r.marks[i]!)
+                ? [i]
+                : [],
+            ),
+          }
+        : r,
+    )
+  }
+  return [...merged.values()].toSorted((a, b) => b.shares - a.shares)
+}
+
+// A row holds every form it names alike, however few carry each, and is a row
+// where together they reach `minCarriers`: at chr1:146.95 Mb 15 of the 57
+// haplotypes with "5.63 kb replaced by 13.5 kb, 2.61 kb replaced by 2.61 kb"
+// were in forms of 5, 5, 4 and 1 counted in no row.
 function panelRows(
-  common: StructuralForm[],
+  told: StructuralForm[],
   reference: string[],
   {
     size,
@@ -596,60 +636,62 @@ function panelRows(
     withoutGenes,
     naming,
     exact,
+    minCarriers,
   }: {
     size: number
     completeSize: number
     withoutGenes: ReadonlySet<string>
     naming: RowNaming
     exact: boolean
+    minCarriers: number
   },
 ): PanelRow[] {
   const { name, cited, same } = naming
   const groups = new Map<string, StructuralForm[]>()
-  for (const f of common) {
+  for (const f of told) {
     const key = rowKey(f, naming, exact)
     groups.set(key, [...(groups.get(key) ?? []), f])
   }
-  const rows = [...groups.values()]
-    .flatMap(forms => {
-      const [lead, ...rest] = forms
-      const marks = (lead?.marks ?? []).filter(m =>
-        rest.every(f => f.marks.some(o => same(o) === same(m))),
+  const grouped = [...groups.values()].flatMap(forms => {
+    const [lead, ...rest] = forms
+    const marks = (lead?.marks ?? []).filter(m =>
+      rest.every(f => f.marks.some(o => same(o) === same(m))),
+    )
+    const sizes = (m: FormMark) =>
+      rangedName(
+        m,
+        forms.flatMap(f => f.marks.filter(o => same(o) === same(m))),
       )
-      const sizes = (m: FormMark) =>
-        rangedName(
-          m,
-          forms.flatMap(f => f.marks.filter(o => same(o) === same(m))),
-        )
-      const rowName = (m: FormMark) => (cited(m) ? name(m) : sizes(m))
-      return lead
-        ? [
-            {
-              haplotype: representative(lead.members, withoutGenes),
-              members: forms.flatMap(f => f.members),
-              shares: forms.reduce((n, f) => n + f.members.length, 0),
-              forms: forms.length,
-              structure: describeForm({ marks }, rowName, ' more', cited),
-              // both of two changes named apart, where neither is a cited
-              // allele, whose names may hold a comma: GSTM1's "18.4 kb
-              // deletion, 18.4 kb insertion" is a row of its own beside "18.4
-              // kb deletion"
-              label:
-                new Set(tokens(marks, rowName)).size === LISTED_CHANGES &&
-                tokens(marks, rowName).length === LISTED_CHANGES &&
-                !marks.some(cited)
-                  ? describeForm({ marks }, rowName, ' more', cited)
-                  : formLabel(marks, rowName, ' more', cited),
-              marks,
-              titles: marks.map(m =>
-                cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
-              ),
-            },
-          ]
-        : []
-    })
-    .toSorted((a, b) => b.shares - a.shares)
-  const others = rows.filter(r => r.marks.length > 0)
+    const rowName = (m: FormMark) => (cited(m) ? name(m) : sizes(m))
+    return lead
+      ? [
+          {
+            haplotype: representative(lead.members, withoutGenes),
+            members: forms.flatMap(f => f.members),
+            shares: forms.reduce((n, f) => n + f.members.length, 0),
+            forms: forms.length,
+            structure: describeForm({ marks }, rowName, ' more', cited),
+            // both of two changes named apart, where neither is a cited
+            // allele, whose names may hold a comma: GSTM1's "18.4 kb
+            // deletion, 18.4 kb insertion" is a row of its own beside "18.4
+            // kb deletion"
+            label:
+              new Set(tokens(marks, rowName)).size === LISTED_CHANGES &&
+              tokens(marks, rowName).length === LISTED_CHANGES &&
+              !marks.some(cited)
+                ? describeForm({ marks }, rowName, ' more', cited)
+                : formLabel(marks, rowName, ' more', cited),
+            marks,
+            titles: marks.map(m =>
+              cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
+            ),
+            mixed: [],
+          },
+        ]
+      : []
+  })
+  const rows = mergeWritten(grouped)
+  const others = rows.filter(r => r.marks.length > 0 && r.shares >= minCarriers)
   const shown =
     others.length < completeSize ? others : others.slice(0, size - 1)
   const named = (label: string) => shown.filter(r => r.label === label).length
@@ -662,6 +704,7 @@ function panelRows(
       label: '',
       marks: [],
       titles: [],
+      mixed: [],
     },
     // two rows of one name are told apart by their second change
     ...shown.map(r => (named(r.label) > 1 ? { ...r, label: r.structure } : r)),
@@ -716,13 +759,13 @@ export function structuralPanel(
   // A form told apart only by changes under 1% is not a lane of its own, and
   // the walks' `other` form has no structure to draw; their haplotypes are
   // among the rest.
-  const common = forms.filter(
+  const told = forms.filter(
     f =>
       !f.other &&
-      f.members.length >= result.minCarriers &&
       (!f.marks.some(m => m.kind === 'rarer') ||
         f.marks.some(m => m.kind !== 'rarer' && m.kind !== 'bypassed')),
   )
+  const common = told.filter(f => f.members.length >= result.minCarriers)
   const mayDrawEmpty = (f: StructuralForm) =>
     f.bypassed > 0 &&
     f.deltas.length > 0 &&
@@ -738,7 +781,7 @@ export function structuralPanel(
     ),
   )
   const name = (m: FormMark) => nameChange({ alleleNames }, m)
-  const alike = alikeKeys(common)
+  const alike = alikeKeys(told)
   const cited = (m: FormMark) => alleleNames[changeKey(m)] !== undefined
   const lanes = (
     common.length <= completeSize ? common : common.slice(0, size)
@@ -758,11 +801,12 @@ export function structuralPanel(
   return {
     forms: common.length,
     lanes,
-    rows: panelRows(common, reference, {
+    rows: panelRows(told, reference, {
       size,
       completeSize,
       withoutGenes,
       exact,
+      minCarriers: result.minCarriers,
       naming: {
         name,
         cited,
