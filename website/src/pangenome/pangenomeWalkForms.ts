@@ -377,7 +377,9 @@ const apartWhy = (
           change: { refLength: only.refLength, altLength: only.altLength },
         }
       : { why: 'inside' }
-    : items.some(i => i.change?.before || i.change?.after)
+    : items.some(
+          i => i.change !== undefined && (i.change.before || i.change.after),
+        )
       ? { why: 'past' }
       : items.some(i => !i.change)
         ? { why: 'partly' }
