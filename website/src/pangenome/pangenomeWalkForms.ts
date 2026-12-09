@@ -1,48 +1,35 @@
 // A window's structural forms read off the graph's walk file (`gfa-to-tabix
-// --walks`) by @gmod/gfa-tabix, in the sidecar reader's result with
-// gfa-tabix's own marks, so the panel, headline and map read either.
+// --walks`) by @gmod/gfa-tabix, as rows of the haplotypes whose own changes
+// read alike, in the sidecar reader's result shape so the panel, headline and
+// map read either.
 
 import {
   DepartureReadError,
   MissingSequenceError,
-  NO_CALL_STATE,
-  OTHER_STATE,
-  RARER_STATE,
-  REFERENCE_STATE,
   RegionTooLargeError,
   STRUCTURAL_BP,
-  changeKind,
-  formStateAt,
-  stateKey,
   structuralForms,
 } from '@gmod/gfa-tabix'
 
 import { formDeltas } from './pangenomeMarks.ts'
 import {
+  PAST_WORDS,
   inversionName,
-  placedKey,
   sidedName,
-  writtenSize,
+  twoFigures,
 } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
-import type { ChangeMark, FormMark } from './pangenomeMarks.ts'
+import type { FormMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
   LeftOut,
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
-import type {
-  Departure,
-  HaplotypeDepartures,
-  Mark,
-  SiteMark,
-  StructuralForms,
-  WalkFile,
-} from '@gmod/gfa-tabix'
+import type { Departure, HaplotypeDepartures, WalkFile } from '@gmod/gfa-tabix'
 
 export class WalkFormsTooLarge extends Error {
   constructor(reason: string) {
@@ -57,18 +44,6 @@ export function walkFormsError(e: unknown) {
   return e instanceof RegionTooLargeError || e instanceof DepartureReadError
     ? new WalkFormsTooLarge(e.message)
     : e
-}
-
-// A walk mark as the page numbers its site, placed over the stretch a
-// duplication copies.
-function pageMark(
-  m: SiteMark,
-  site: number,
-  spread?: ChangeMark['spread'],
-): ChangeMark {
-  const [start, end] =
-    m.kind === 'duplication' && m.copied ? m.copied : [m.refStart, m.refEnd]
-  return { ...m, site, start, end, ...(spread ? { spread } : {}) }
 }
 
 interface Run {
@@ -114,57 +89,6 @@ function joinedRuns(departures: Departure[]) {
 // Under this, a side of a departure joined into a change gfa-tabix marks as
 // nothing is not stated either
 const UNMARKED_SIDE_BP = 1000
-
-// What a departure does, in gfa-tabix's kinds
-const departureMark = (d: Departure): Mark => {
-  const refLength = d.refEnd - d.refStart
-  const delta = d.altLength - refLength
-  return {
-    kind:
-      d.repeatedBp >= STRUCTURAL_BP && delta > 0
-        ? 'duplication'
-        : changeKind(refLength, d.altLength),
-    refStart: d.refStart,
-    refEnd: d.refEnd,
-    refLength,
-    altLength: d.altLength,
-    delta,
-  }
-}
-
-// Each haplotype's departures that gfa-tabix marks as nothing: it joins
-// departures under 50 bp apart into one change and marks it only where the
-// net length reaches its floor, so a stretch skipped and as much of the
-// haplotype's own run just past it state nothing. Each such departure with a
-// side of the floor or 1 kb, whichever is more, is stated as the walk makes
-// it, unless the change turns the reference. At GSTM1, 82 haplotypes skip
-// GRCh38's 18.4 kb and run 18.4 kb of their own 20 bp on, and read as
-// GRCh38's structure. A run past a window edge states nothing, as in
-// gfa-tabix: what the haplotype does beyond the edge is unread.
-export function unmarkedChanges(
-  haplotypes: HaplotypeDepartures[],
-  floorBp: number,
-  window: { start: number; end: number },
-) {
-  const sideBp = Math.max(floorBp, UNMARKED_SIDE_BP)
-  return new Map(
-    haplotypes.flatMap(({ haplotype, departures }) => {
-      const marks = joinedRuns(departures).flatMap(run =>
-        run.refStart >= window.start &&
-        run.refEnd <= window.end &&
-        Math.abs(run.delta) < floorBp &&
-        run.invertedBp < floorBp
-          ? run.parts
-              .filter(
-                d => Math.max(d.refEnd - d.refStart, d.altLength) >= sideBp,
-              )
-              .map(departureMark)
-          : [],
-      )
-      return marks.length > 0 ? [[haplotype, marks] as const] : []
-    }),
-  )
-}
 
 interface Span {
   start: number
@@ -252,9 +176,8 @@ export function referenceLeftOut(
   forms: StructuralForm[],
   floorBp: number,
   window: Span,
-  among: (f: StructuralForm) => boolean = isReference,
 ) {
-  const reference = new Set(forms.filter(among).flatMap(f => f.members))
+  const reference = new Set(forms.filter(isReference).flatMap(f => f.members))
   const placed = new Set(forms.flatMap(f => f.members))
   const walked = walkedByMost(
     haplotypes.filter(h => placed.has(h.haplotype)),
@@ -268,326 +191,13 @@ export function referenceLeftOut(
   })
 }
 
-// The sites a form's marks or states name, in reference order, numbered as
-// the page numbers informative sites
-function pageSites(result: StructuralForms) {
-  const named = new Set(result.informative)
-  for (const f of result.forms) {
-    for (const m of f.marks) {
-      named.add(m.site)
-    }
-  }
-  return [...named].toSorted(
-    (a, b) => result.sites[a]!.refStart - result.sites[b]!.refStart,
-  )
-}
-
-const pageForm = (
-  members: string[],
-  key: string,
-  marks: FormMark[],
-  stateMarks: FormMark[],
-) => ({
-  members,
-  key,
-  deltas: formDeltas(marks),
-  inversions: marks.filter(m => m.kind === 'inversion').length,
-  uncalled: stateMarks.filter(m => m.kind === 'uncalled').length,
-  rarer: stateMarks.filter(m => m.kind === 'rarer').length,
-  bypassed: 0,
-  marks,
-})
-
-const byStart = (a: FormMark, b: FormMark) => a.start - b.start
-
-const SUMMED_SITE_BP = 1000
-
 const sidesOf = (parts: Departure[]) => ({
   refLength: parts.reduce((n, d) => n + d.refEnd - d.refStart, 0),
   altLength: parts.reduce((n, d) => n + d.altLength, 0),
 })
 
-const meets = (
-  d: { refStart: number; refEnd: number },
-  at: { refStart: number; refEnd: number },
-  slack = 0,
-) => d.refEnd >= at.refStart - slack && d.refStart <= at.refEnd + slack
-
-// A haplotype's own bp of the reference and of its own for a change at a
-// site, as gfa-tabix finds them: at a site up to 1 kb wide every departure
-// there that changes something, summed; at a wider one its one joined run
-// with a side of the floor at the change's place, undefined where it has
-// none or several
-function sidesAt(
-  own: Departure[],
-  site: { refStart: number; refEnd: number },
-  m: { refStart: number; refEnd: number },
-  floorBp: number,
-) {
-  const runs = joinedRuns(own).filter(
-    r =>
-      meets(r, m, STRUCTURAL_BP) &&
-      r.parts.some(
-        d => Math.max(d.refEnd - d.refStart, d.altLength) >= floorBp,
-      ),
-  )
-  return site.refEnd - site.refStart <= SUMMED_SITE_BP
-    ? sidesOf(
-        own.filter(
-          d =>
-            meets(d, site) &&
-            (d.altLength !== d.refEnd - d.refStart ||
-              d.invertedBp > 0 ||
-              d.repeatedBp > 0),
-        ),
-      )
-    : runs.length === 1
-      ? sidesOf(runs[0]!.parts)
-      : undefined
-}
-
-interface Sides {
-  refLength: number
-  altLength: number
-}
-
-const SIDED_KINDS = new Set<string>([
-  'deletion',
-  'insertion',
-  'replacement',
-  'duplication',
-])
-
-const SIDE_SLACK_BP = 50
-const SIDE_SLACK = 0.1
-
-const sidesNear = (own: Sides, m: Sides) =>
-  (
-    [
-      [own.refLength, m.refLength],
-      [own.altLength, m.altLength],
-    ] as const
-  ).every(
-    ([a, b]) =>
-      Math.abs(a - b) <= Math.max(SIDE_SLACK_BP, SIDE_SLACK * Math.max(a, b)),
-  )
-
-// The least and most of each side over some haplotypes' own changes
-const spreadOf = (sides: Sides[]): ChangeMark['spread'] =>
-  sides.length > 0
-    ? {
-        refLength: [
-          sides.reduce((n, x) => Math.min(n, x.refLength), Infinity),
-          sides.reduce((n, x) => Math.max(n, x.refLength), 0),
-        ],
-        altLength: [
-          sides.reduce((n, x) => Math.min(n, x.altLength), Infinity),
-          sides.reduce((n, x) => Math.max(n, x.altLength), 0),
-        ],
-      }
-    : undefined
-
-// `unmarked` gives each haplotype's departures gfa-tabix marks as nothing
-// (unmarkedChanges): a form's members that make them alike are a form of
-// their own, each change on the first site it lies within 50 bp of, or on a
-// site of its own, however few: a form of fewer than minCarriers is no row,
-// so a row holds only haplotypes with exactly its changes, and HBA's −α3.7
-// row leaves out the one haplotype that also replaces 1,241 bp with 782.
-// `departures`, where given, are each member's own, and each change a form
-// states alone at its site carries the least and most its members' own sides
-// are there (`spread`), which the page names it by: HBA's 3.81 kb insertion
-// holds one of 4.27 kb and reads "3.81–4.27 kb insertion".
-export function walkFormsResult(
-  result: StructuralForms,
-  unmarked: ReadonlyMap<string, Mark[]> = new Map(),
-  departures: ReadonlyMap<string, Departure[]> = new Map(),
-): StructuralFormsResult {
-  const order = pageSites(result)
-  const index = new Map(order.map((s, i) => [s, i]))
-  const spans = order.map(s => {
-    const site = result.sites[s]!
-    return { start: site.refStart, end: site.refEnd, aligned: site.covered }
-  })
-  const siteAt = (m: Mark) =>
-    spans.findIndex(
-      s =>
-        s.start <= m.refEnd + STRUCTURAL_BP &&
-        m.refStart <= s.end + STRUCTURAL_BP,
-    )
-  const siteOf = (m: Mark) => {
-    const at = siteAt(m)
-    if (at < 0) {
-      spans.push({ start: m.refStart, end: m.refEnd, aligned: 0 })
-    }
-    return at < 0 ? spans.length - 1 : at
-  }
-  const unmarkedOf = (member: string) =>
-    (unmarked.get(member) ?? []).map(m => ({
-      ...m,
-      site: siteOf(m),
-      state: stateKey(m),
-      start: m.refStart,
-      end: m.refEnd,
-    }))
-  const forms = result.forms.flatMap((f): StructuralForm[] => {
-    if (f.key === OTHER_STATE) {
-      return [
-        {
-          members: f.members,
-          key: f.key,
-          deltas: [],
-          inversions: 0,
-          uncalled: 0,
-          rarer: 0,
-          bypassed: 0,
-          marks: [],
-          other: true as const,
-        },
-      ]
-    }
-    const stateMarks = result.informative.flatMap((s, k): FormMark[] => {
-      const state = f.states[k]
-      const site = result.sites[s]!
-      const common = {
-        site: index.get(s)!,
-        start: site.refStart,
-        end: site.refEnd,
-      }
-      return state === NO_CALL_STATE
-        ? [{ ...common, kind: 'uncalled' }]
-        : state === RARER_STATE
-          ? [{ ...common, kind: 'rarer' }]
-          : []
-    })
-    const marksOf = (members: string[]) => [
-      ...f.marks.map(m => {
-        const site = result.sites[m.site]
-        const alone = f.marks.filter(o => o.site === m.site).length === 1
-        const sides = members.map(h => {
-          const own = departures.get(h)
-          return own &&
-            site &&
-            (alone || site.refEnd - site.refStart > SUMMED_SITE_BP)
-            ? sidesAt(own, site, m, result.floorBp)
-            : undefined
-        })
-        return pageMark(
-          m,
-          index.get(m.site)!,
-          sides.every(x => x !== undefined) ? spreadOf(sides) : undefined,
-        )
-      }),
-      ...stateMarks,
-    ]
-    const split = new Map<string, { members: string[]; made: ChangeMark[] }>()
-    for (const member of f.members) {
-      const made = unmarkedOf(member)
-      const key = made.map(m => `${m.site}:${m.state}`).join(' ')
-      const group = split.get(key)
-      if (group) {
-        group.members.push(member)
-      } else {
-        split.set(key, { members: [member], made })
-      }
-    }
-    const apart = [...split].filter(([key]) => key)
-    const moved = new Set(apart.flatMap(([, { members }]) => members))
-    const kept = f.members.filter(m => !moved.has(m))
-    return [
-      ...(kept.length > 0
-        ? [pageForm(kept, f.key, marksOf(kept), stateMarks)]
-        : []),
-      ...apart.map(([key, { members, made }]) =>
-        pageForm(
-          members,
-          `${f.key}|${key}`,
-          [
-            ...marksOf(members),
-            ...made.map((m, i) => ({
-              ...m,
-              spread: spreadOf(
-                members.flatMap(h => {
-                  const own = unmarkedOf(h)[i]
-                  return own ? [own] : []
-                }),
-              ),
-            })),
-          ].toSorted(byStart),
-          stateMarks,
-        ),
-      ),
-    ]
-  })
-  const carriers = new Map<string, Set<string>>()
-  const carry = (m: FormMark, haplotypes: readonly string[]) => {
-    const held = carriers.get(placedKey(m)) ?? new Set<string>()
-    for (const h of haplotypes) {
-      held.add(h)
-    }
-    carriers.set(placedKey(m), held)
-  }
-  const placed = new Set(result.forms.flatMap(f => f.members))
-  const makes = (h: string, m: SiteMark) => {
-    const own = departures.get(h)
-    const site = result.sites[m.site]
-    const sides =
-      own && site ? sidesAt(own, site, m, result.floorBp) : undefined
-    return sides !== undefined && sidesNear(sides, m)
-  }
-  for (const f of result.forms.filter(form => form.key !== OTHER_STATE)) {
-    for (const m of f.marks) {
-      const state = formStateAt(result, f, m.site)
-      carry(
-        pageMark(m, index.get(m.site)!),
-        SIDED_KINDS.has(m.kind) && departures.size > 0
-          ? [...placed].filter(h => makes(h, m))
-          : (result.sites[m.site]?.states.find(s => s.key === state)
-              ?.carriers ?? f.members),
-      )
-    }
-  }
-  for (const [member, made] of unmarked) {
-    for (const m of placed.has(member) ? made : []) {
-      const site = siteAt(m)
-      if (site >= 0) {
-        carry(
-          { ...m, site, state: stateKey(m), start: m.refStart, end: m.refEnd },
-          [member],
-        )
-      }
-    }
-  }
-  return {
-    stateCarriers: Object.fromEntries(
-      [...carriers].map(([key, held]) => [key, [...held]]),
-    ),
-    sites: result.sites.filter(s => !s.edge).length,
-    informative: result.informative.length,
-    informativeSites: spans,
-    forms: forms.toSorted(
-      (a, b) =>
-        Number(a.other ?? false) - Number(b.other ?? false) ||
-        b.members.length - a.members.length,
-    ),
-    unplaced: result.unplaced,
-    pastEdge: result.pastEdge,
-    rareCarriers: result.rareCarriers,
-    nonReferenceMajority: result.sites.filter(
-      s =>
-        !s.edge &&
-        s.states.length > 0 &&
-        s.states.reduce((a, b) =>
-          b.carriers.length > a.carriers.length ? b : a,
-        ).key !== REFERENCE_STATE,
-    ).length,
-    minCarriers: result.minCarriers,
-  }
-}
-
-// Rows as written: a row is the haplotypes whose own changes read alike,
-// each written as the page writes one change, at its place, to this many
-// figures; 0 groups forms as gfa-tabix and the panel do
-export const ROWS_WRITTEN_FIGURES: 0 | 2 | 3 = 2
+// A row of a walk page is the haplotypes whose own changes in the window read
+// alike, each written to two figures at the place it lies in
 
 interface OwnChange {
   refStart: number
@@ -597,8 +207,6 @@ interface OwnChange {
   inverted: boolean
   past: boolean
 }
-
-const PAST_WORDS = 'change running past this window'
 
 const ownChange = (
   { refStart, refEnd, parts }: Run,
@@ -643,14 +251,12 @@ interface Item {
   change?: OwnChange
 }
 
-const writtenWords = (c: OwnChange, figures: 2 | 3) => {
-  const size = (bp: number) => writtenSize(bp, figures)
-  return c.past
+const writtenWords = (c: OwnChange) =>
+  c.past
     ? PAST_WORDS
     : c.inverted
-      ? inversionName(c.refEnd - c.refStart, size)
-      : sidedName(c.refLength, c.altLength, size)
-}
+      ? inversionName(c.refEnd - c.refStart, twoFigures)
+      : sidedName(c.refLength, c.altLength, twoFigures)
 
 const markKind = (c: OwnChange) =>
   c.inverted
@@ -695,18 +301,36 @@ const spanOfAll = (values: number[]): readonly [number, number] => [
   values.reduce((a, b) => Math.max(a, b), -Infinity),
 ]
 
+// Why a haplotype in no row is set apart, where the reading sentence says so
+const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> => {
+  const inside = items.flatMap(i =>
+    i.change && !i.change.past ? [i.change] : [],
+  )
+  const [only] = inside
+  return only
+    ? items.length === 1 && !only.inverted
+      ? {
+          why: 'inside',
+          change: { refLength: only.refLength, altLength: only.altLength },
+        }
+      : { why: 'inside' }
+    : items.some(i => i.change?.past)
+      ? { why: 'past' }
+      : { why: 'partly' }
+}
+
 // Each placed haplotype's list: its own changes, each written as the page
 // writes one, at the place it lies in, and "not aligned" at each place its
 // walk does not cover; a form is the haplotypes whose lists are identical. A
-// mark is drawn where most of its haplotypes make it, and its spread is the
-// least and most of their own sides
+// mark is drawn where most of its haplotypes make it, its spread is the least
+// and most of their own sides, and `owners` each one's own change
 export function writtenForms(
   haplotypes: HaplotypeDepartures[],
   placed: ReadonlySet<string>,
   floorBp: number,
   window: Span,
-  figures: 2 | 3,
-): StructuralFormsResult {
+  minCarriers: number,
+) {
   const read = haplotypes
     .filter(h => placed.has(h.haplotype))
     .map(h => ({
@@ -725,7 +349,7 @@ export function writtenForms(
       return walks
         ? h.changes
             .filter(c => placeOf(c) === site)
-            .map(c => ({ site, words: writtenWords(c, figures), change: c }))
+            .map(c => ({ site, words: writtenWords(c), change: c }))
             .toSorted((a, b) => a.words.localeCompare(b.words))
         : [{ site, words: 'not aligned' }]
     })
@@ -739,7 +363,7 @@ export function writtenForms(
   for (const l of lists) {
     byKey.set(l.key, (byKey.get(l.key) ?? []).concat(l))
   }
-  const forms = [...byKey].map(([key, members]) => {
+  const forms = [...byKey].map(([key, members]): StructuralForm => {
     const [first] = members
     const marks = (first?.items ?? []).map((item, k): FormMark => {
       const place = places[item.site] ?? { start: 0, end: 0 }
@@ -761,6 +385,11 @@ export function writtenForms(
             start: c.refStart,
             end: c.refEnd,
             state: item.words,
+            owners: own.map(o => ({
+              start: o.refStart,
+              end: o.refEnd,
+              delta: o.altLength - o.refLength,
+            })),
             ...(c.past
               ? {}
               : {
@@ -792,9 +421,12 @@ export function writtenForms(
       marks,
     }
   })
+  const unrowed = [...byKey].filter(
+    ([key, members]) => key !== '' && members.length < minCarriers,
+  )
   return {
-    sites: places.length,
-    informative: places.length,
+    window,
+    places: places.length,
     informativeSites: places.map((p, site) => ({
       ...p,
       aligned: lists.filter(
@@ -802,58 +434,53 @@ export function writtenForms(
       ).length,
     })),
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
-    unplaced: [],
-    pastEdge: [],
-    rareCarriers: [],
-    nonReferenceMajority: 0,
-    minCarriers: 0,
-    written: true,
+    otherLeftOut: unrowed.flatMap(([, members]) =>
+      members.map(m => ({ haplotype: m.haplotype, ...apartWhy(m.items) })),
+    ),
+    nonReferenceMajority: places.filter(
+      (_, site) =>
+        2 * lists.filter(l => l.items.some(i => i.site === site)).length >
+        lists.length,
+    ).length,
   }
 }
 
-// A window's forms as the page reads them off its haplotypes' departures
+// A window's forms as the page reads them off its haplotypes' departures:
+// gfa-tabix places them, and each placed haplotype's own changes make its row
 export function formsOfWalks(
   haplotypes: HaplotypeDepartures[],
   window: { start: number; end: number },
-  figures = ROWS_WRITTEN_FIGURES,
-) {
+): StructuralFormsResult {
   const result = structuralForms(haplotypes, {
     window,
     exclude: EXCLUDED_SAMPLES,
   })
-  const walked = walkFormsResult(
-    result,
-    unmarkedChanges(haplotypes, result.floorBp, window),
-    new Map(haplotypes.map(h => [h.haplotype, h.departures])),
+  const written = writtenForms(
+    haplotypes,
+    new Set(result.forms.flatMap(f => f.members)),
+    result.floorBp,
+    window,
+    result.minCarriers,
   )
-  const { stateCarriers: _carriers, ...uncarried } = walked
-  const forms =
-    figures === 0
-      ? walked
-      : {
-          ...uncarried,
-          ...writtenForms(
-            haplotypes,
-            new Set(result.forms.flatMap(f => f.members)),
-            result.floorBp,
-            window,
-            figures,
-          ),
-          unplaced: walked.unplaced,
-          pastEdge: walked.pastEdge,
-          minCarriers: walked.minCarriers,
-        }
   return {
-    ...forms,
+    sites: written.places,
+    informative: written.places,
+    informativeSites: written.informativeSites,
+    forms: written.forms,
+    unplaced: result.unplaced,
+    pastEdge: result.pastEdge,
+    rareCarriers: [],
+    nonReferenceMajority: written.nonReferenceMajority,
+    minCarriers: result.minCarriers,
     floorBp: result.floorBp,
-    leftOut: referenceLeftOut(haplotypes, forms.forms, result.floorBp, window),
-    otherLeftOut: referenceLeftOut(
+    leftOut: referenceLeftOut(
       haplotypes,
-      forms.forms,
+      written.forms,
       result.floorBp,
       window,
-      f => f.other === true,
     ),
+    otherLeftOut: written.otherLeftOut,
+    written: written.window,
   }
 }
 

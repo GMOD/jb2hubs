@@ -5,6 +5,7 @@
 import { markTag, sizeTag } from '@gmod/gfa-tabix'
 
 import { drawnChangeOf } from './pangenomeKnownAlleles.ts'
+import { rulerDigits } from './pangenomeMapLayout.ts'
 import { diffuse, gains, isChange, sizeOf } from './pangenomeMarks.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
@@ -90,7 +91,11 @@ const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
 const shorterOrLonger = (delta: number) =>
   `${spaced(Math.abs(delta))} ${delta < 0 ? 'shorter' : 'longer'}`
 
-const twoFigures = (n: number) => {
+// A walk row's change that runs past an edge of the window
+export const PAST_WORDS = 'change running past this window'
+
+// A size as a walk row names it, to two figures
+export const twoFigures = (n: number) => {
   const r = Number(n.toPrecision(2))
   return r >= 1e6
     ? `${Number((r / 1e6).toPrecision(2))} Mb`
@@ -98,10 +103,6 @@ const twoFigures = (n: number) => {
       ? `${Number((r / 1000).toPrecision(2))} kb`
       : `${r} bp`
 }
-
-// A size as a row written to `figures` names it
-export const writtenSize = (n: number, figures: 2 | 3) =>
-  figures === 2 ? twoFigures(n) : spaced(n)
 
 export const inversionName = (bp: number, size = spaced) =>
   `${size(bp)} inversion`
@@ -426,10 +427,7 @@ export const similar = (a: FormMark, b: FormMark) =>
     a.start <= b.end &&
     b.start <= a.end)
 
-function changesByCarriers(
-  forms: StructuralForm[],
-  stateCarriers?: Record<string, string[]>,
-) {
+function changesByCarriers(forms: StructuralForm[]) {
   const changes = new Map<string, { mark: FormMark; members: Set<string> }>()
   for (const f of forms) {
     for (const mark of f.marks.filter(m => COUNTED_KINDS.has(m.kind))) {
@@ -437,7 +435,7 @@ function changesByCarriers(
         mark,
         members: new Set<string>(),
       }
-      for (const member of stateCarriers?.[placedKey(mark)] ?? f.members) {
+      for (const member of f.members) {
         change.members.add(member)
       }
       changes.set(placedKey(mark), change)
@@ -592,11 +590,10 @@ interface RowNaming {
 // repeats". Walks size every change, so a row of theirs holds the haplotypes
 // with exactly its changes: GSTT1's 9 with its gene and a 2.16 kb inversion
 // are not in the row of the gene alone.
-function rowKey(f: StructuralForm, { cited, same }: RowNaming, exact: boolean) {
+function rowKey(f: StructuralForm, { cited, same }: RowNaming) {
   const changes = f.marks.filter(isChange)
-  const floor = exact
-    ? 0
-    : MAJOR_SHARE * changes.reduce((most, m) => Math.max(most, extent(m)), 0)
+  const floor =
+    MAJOR_SHARE * changes.reduce((most, m) => Math.max(most, extent(m)), 0)
   return changes.length > 0
     ? changes
         .filter(m => cited(m) || extent(m) >= floor)
@@ -645,21 +642,19 @@ function panelRows(
     completeSize,
     withoutGenes,
     naming,
-    exact,
     minCarriers,
   }: {
     size: number
     completeSize: number
     withoutGenes: ReadonlySet<string>
     naming: RowNaming
-    exact: boolean
     minCarriers: number
   },
 ): PanelRow[] {
   const { name, cited, same } = naming
   const groups = new Map<string, StructuralForm[]>()
   for (const f of told) {
-    const key = rowKey(f, naming, exact)
+    const key = rowKey(f, naming)
     groups.set(key, [...(groups.get(key) ?? []), f])
   }
   const grouped = [...groups.values()].flatMap(forms => {
@@ -719,91 +714,210 @@ function panelRows(
   ]
 }
 
-// A written change is a cited allele where every haplotype's own change is:
-// the least and the most net change its sides allow both match it
+// A walk row's change is a cited allele where each haplotype's own change is
+// it, at its own place and size
 function writtenAllele(m: FormMark, alleles: readonly KnownAllele[]) {
   const change = isChange(m) ? m : undefined
-  const spread = change?.spread
-  const [least, most] =
-    change && spread
-      ? [
-          drawnChangeOf(
-            { ...change, delta: spread.altLength[0] - spread.refLength[1] },
-            alleles,
-          ),
-          drawnChangeOf(
-            { ...change, delta: spread.altLength[1] - spread.refLength[0] },
-            alleles,
-          ),
-        ]
-      : []
-  return least && most && least.drawn.label === most.drawn.label
-    ? least
+  const found = (change?.owners ?? []).map(o =>
+    change ? drawnChangeOf({ ...change, ...o }, alleles) : undefined,
+  )
+  const [first] = found
+  return first && found.every(f => f?.drawn.label === first.drawn.label)
+    ? first
     : undefined
 }
 
 const writtenWordsOf = (m: FormMark) =>
   isChange(m) && m.state !== undefined ? m.state : plainName(m)
 
-// ROWS_WRITTEN_FIGURES: each form is a row, named by its list as written
+const megabases = (bp: number, digits: number) =>
+  `${(bp / 1e6).toFixed(digits)} Mb`
+
+// A walk row's change with where it lies, for a name that would otherwise
+// repeat: its haplotypes' own starts to the ruler's precision, the edge a
+// change running past the window crosses, or the place it is not aligned at
+function placedWords(
+  m: FormMark,
+  words: string,
+  window: { start: number; end: number },
+  digits: number,
+) {
+  const starts = (isChange(m) ? (m.owners ?? []) : []).map(o => o.start)
+  const [least, most] = bounds(starts.map(x => [x, x])).map(x =>
+    megabases(x, digits),
+  )
+  return words === PAST_WORDS
+    ? m.start < window.start
+      ? "change running past the window's start"
+      : "change running past the window's end"
+    : !isChange(m)
+      ? `${words} at ${megabases(m.start, digits)}`
+      : least === most
+        ? `${words} at ${least}`
+        : `${words} at ${least?.replace(' Mb', '')}–${most}`
+}
+
+interface WrittenRow {
+  haplotype: string
+  members: string[]
+  marks: FormMark[]
+  words: string[]
+  // per mark, the marks of every list the row holds that it stands for
+  over: FormMark[][]
+}
+
+const bounds = (
+  ranges: (readonly [number, number])[],
+): readonly [number, number] => [
+  ranges.reduce((n, r) => Math.min(n, r[0]), Infinity),
+  ranges.reduce((n, r) => Math.max(n, r[1]), -Infinity),
+]
+
+const unionSpread = (marks: FormMark[]) => {
+  const spreads = marks.flatMap(m =>
+    isChange(m) && m.spread ? [m.spread] : [],
+  )
+  return spreads.length > 0
+    ? {
+        refLength: bounds(spreads.map(s => s.refLength)),
+        altLength: bounds(spreads.map(s => s.altLength)),
+      }
+    : undefined
+}
+
+// Walk rows: the haplotypes whose own changes read alike, a cited allele's
+// name read as its words, are one row, named by those words; where names of
+// rows drawn would repeat they name every change, then each change's place,
+// and a row whose name would still repeat is drawn in no row
 function writtenRows(
-  told: StructuralForm[],
+  forms: StructuralForm[],
   reference: string[],
   {
     size,
     completeSize,
     withoutGenes,
     minCarriers,
-    naming,
+    alleles,
+    window,
   }: {
     size: number
     completeSize: number
     withoutGenes: ReadonlySet<string>
     minCarriers: number
-    naming: Pick<RowNaming, 'name' | 'cited'>
+    alleles: readonly KnownAllele[]
+    window: { start: number; end: number }
   },
 ): PanelRow[] {
-  const { cited } = naming
-  const name = (m: FormMark) => (cited(m) ? naming.name(m) : writtenWordsOf(m))
-  const rows = told.map(f => {
-    const titles = f.marks.map(m => {
-      const sizes =
-        isChange(m) && m.spread ? rangedName(m, [m]) : writtenWordsOf(m)
-      return cited(m) ? `${naming.name(m)} (${sizes})` : sizes
-    })
+  const listed = forms.map(f => {
+    const words = f.marks.map(
+      m => writtenAllele(m, alleles)?.drawn.label ?? writtenWordsOf(m),
+    )
+    const order = f.marks
+      .map((m, i) => ({ m, word: words[i] ?? '' }))
+      .toSorted((a, b) => a.m.site - b.m.site || a.word.localeCompare(b.word))
     return {
-      haplotype: representative(f.members, withoutGenes),
-      members: f.members,
-      shares: f.members.length,
-      forms: 1,
-      structure: describeForm(f, name, ' more', cited),
-      label:
-        new Set(tokens(f.marks, name)).size === LISTED_CHANGES &&
-        tokens(f.marks, name).length === LISTED_CHANGES &&
-        !f.marks.some(cited)
-          ? describeForm(f, name, ' more', cited)
-          : formLabel(f.marks, name, ' more', cited),
-      marks: f.marks,
-      titles,
+      form: f,
+      marks: order.map(o => o.m),
+      words: order.map(o => o.word),
+      key: order.map(o => `${o.m.site}:${o.word}`).join('|'),
     }
   })
-  const others = rows
-    .filter(r => r.marks.length > 0 && r.shares >= minCarriers)
-    .toSorted((a, b) => b.shares - a.shares)
-  const shown =
+  const byKey = new Map<string, WrittenRow>()
+  for (const l of listed.toSorted(
+    (a, b) => b.form.members.length - a.form.members.length,
+  )) {
+    const held = byKey.get(l.key)
+    byKey.set(
+      l.key,
+      held
+        ? {
+            ...held,
+            members: held.members.concat(l.form.members),
+            over: held.over.map((o, i) => o.concat(l.marks[i] ?? [])),
+          }
+        : {
+            haplotype: representative(l.form.members, withoutGenes),
+            members: l.form.members,
+            marks: l.marks,
+            words: l.words,
+            over: l.marks.map(m => [m]),
+          },
+    )
+  }
+  const rows = [...byKey.values()].toSorted(
+    (a, b) => b.members.length - a.members.length,
+  )
+  const cited = (r: WrittenRow) => (m: FormMark) =>
+    (r.words[r.marks.indexOf(m)] ?? '') !== writtenWordsOf(m)
+  const wordOf = (r: WrittenRow) => (m: FormMark) =>
+    r.words[r.marks.indexOf(m)] ?? writtenWordsOf(m)
+  const short = (r: WrittenRow) =>
+    new Set(tokens(r.marks, wordOf(r))).size === LISTED_CHANGES &&
+    tokens(r.marks, wordOf(r)).length === LISTED_CHANGES
+      ? describeForm(r, wordOf(r), ' more', cited(r))
+      : formLabel(r.marks, wordOf(r), ' more', cited(r))
+  const every = (r: WrittenRow) =>
+    tokens(r.marks, wordOf(r), cited(r)).join(', ')
+  const digits = rulerDigits(window.end - window.start)
+  const placed = (r: WrittenRow) =>
+    tokens(
+      r.marks,
+      m => placedWords(m, wordOf(r)(m), window, digits),
+      cited(r),
+    ).join(', ')
+  const repeated = (names: string[]) => (name: string) =>
+    names.filter(n => n === name).length > 1
+  const others = rows.filter(
+    r => r.marks.length > 0 && r.members.length >= minCarriers,
+  )
+  const drawn =
     others.length < completeSize ? others : others.slice(0, size - 1)
-  const named = (label: string) => shown.filter(r => r.label === label).length
+  const shortNames = drawn.map(short)
+  const fullNames = drawn.map((r, i) =>
+    repeated(shortNames)(shortNames[i] ?? '')
+      ? every(r)
+      : (shortNames[i] ?? ''),
+  )
+  const names = drawn.map((r, i) =>
+    repeated(fullNames)(fullNames[i] ?? '') ? placed(r) : (fullNames[i] ?? ''),
+  )
+  const shown = drawn.flatMap((r, i) => {
+    const label = names[i] ?? ''
+    return repeated(names)(label)
+      ? []
+      : [
+          {
+            haplotype: r.haplotype,
+            members: r.members,
+            shares: r.members.length,
+            forms: 1,
+            structure: label,
+            label,
+            marks: r.marks,
+            titles: r.marks.map((m, k) => {
+              const spread = unionSpread(r.over[k] ?? [])
+              const sizes =
+                isChange(m) && spread
+                  ? rangedName({ ...m, spread }, [{ ...m, spread }])
+                  : writtenWordsOf(m)
+              return cited(r)(m) ? `${wordOf(r)(m)} (${sizes})` : sizes
+            }),
+          },
+        ]
+  })
+  const referenceRow = rows.find(r => r.marks.length === 0)
   return [
-    rows.find(r => r.marks.length === 0) ?? {
-      members: reference,
-      shares: reference.length,
-      forms: 0,
+    {
+      ...(referenceRow ? { haplotype: referenceRow.haplotype } : {}),
+      members: referenceRow?.members ?? reference,
+      shares: (referenceRow?.members ?? reference).length,
+      forms: referenceRow ? 1 : 0,
       structure: 'ref',
       label: '',
       marks: [],
       titles: [],
     },
-    ...shown.map(r => (named(r.label) > 1 ? { ...r, label: r.structure } : r)),
+    ...shown,
   ]
 }
 
@@ -829,16 +943,12 @@ export function structuralPanel(
     withoutGenes = new Set<string>(),
     windowBp = 0,
     alleles = [],
-    exact = false,
   }: {
     size?: number
     completeSize?: number
     withoutGenes?: ReadonlySet<string>
     windowBp?: number
     alleles?: readonly KnownAllele[]
-    // every change sized, as walks size them: a row holds only forms whose
-    // changes are the same changes, so its count is of exactly those
-    exact?: boolean
   } = {},
 ): StructuralPanel | undefined {
   if (result.informative === 0) {
@@ -868,15 +978,19 @@ export function structuralPanel(
     f.deltas.every(d => d < 0) &&
     f.bypassed + f.deltas.length === f.key.length &&
     -f.deltas[0]! >= windowBp
+  const known = (m: FormMark) =>
+    result.written ? writtenAllele(m, alleles) : drawnChangeOf(m, alleles)
+  const marks = result.forms.flatMap(f => f.marks)
   const alleleNames = Object.fromEntries(
-    result.forms.flatMap(f =>
-      f.marks.flatMap(m => {
-        const known = result.written
-          ? writtenAllele(m, alleles)
-          : drawnChangeOf(m, alleles)
-        return known ? [[changeKey(m), known.drawn.label]] : []
-      }),
-    ),
+    marks.flatMap(m => {
+      const label = known(m)?.drawn.label
+      return label &&
+        marks.every(
+          o => changeKey(o) !== changeKey(m) || known(o)?.drawn.label === label,
+        )
+        ? [[changeKey(m), label]]
+        : []
+    }),
   )
   const name = (m: FormMark) => nameChange({ alleleNames }, m)
   const alike = alikeKeys(told)
@@ -896,58 +1010,63 @@ export function structuralPanel(
   const reference = forms
     .filter(f => !f.other && f.marks.length === 0)
     .flatMap(f => f.members)
-  return {
-    forms: common.length,
-    lanes,
-    rows: result.written
-      ? writtenRows(told, reference, {
-          size,
-          completeSize,
-          withoutGenes,
-          minCarriers: result.minCarriers,
-          naming: { name, cited },
-        })
-      : panelRows(told, reference, {
-          size,
-          completeSize,
-          withoutGenes,
-          exact,
-          minCarriers: result.minCarriers,
-          naming: {
-            name,
-            cited,
-            same: m =>
-              alleleNames[changeKey(m)] ??
-              alike.get(changeKey(m)) ??
-              changeKey(m),
-          },
-        }),
-    laneHaplotypes,
-    laneAlike: Object.fromEntries(
-      common.flatMap(f =>
-        f.members.filter(m => seated.has(m)).map(m => [m, f.members.length]),
-      ),
-    ),
-    lanesMayDrawEmpty: laneHaplotypes.filter(h => empty.has(h)),
-    unplaced: result.unplaced.length,
-    pastEdge: result.pastEdge.length,
-    placed: result.forms.reduce((n, f) => n + f.members.length, 0),
-    reference: reference.length,
-    leftOut: leftOut.size,
-    leftOutWhy: leftOutCounts(result.leftOut ?? []),
-    floorBp: result.floorBp,
-    shiftedOnly: result.forms
-      .filter(
-        f =>
-          f.onlyShifts ??
-          (f.marks.length > 0 && f.marks.every(m => m.kind === 'shift')),
-      )
-      .reduce((n, f) => n + f.members.length, 0),
-    siteSpans: result.informativeSites,
-    changes: changesByCarriers(result.forms, result.stateCarriers),
-    alleleNames,
-    exact,
-  }
+  const rows = result.written
+    ? writtenRows(told, reference, {
+        size,
+        completeSize,
+        withoutGenes,
+        minCarriers: result.minCarriers,
+        alleles,
+        window: result.written,
+      })
+    : panelRows(told, reference, {
+        size,
+        completeSize,
+        withoutGenes,
+        minCarriers: result.minCarriers,
+        naming: {
+          name,
+          cited,
+          same: m =>
+            alleleNames[changeKey(m)] ??
+            alike.get(changeKey(m)) ??
+            changeKey(m),
+        },
+      })
+  return rows.length > 1 || !result.written
+    ? {
+        forms: common.length,
+        lanes,
+        rows,
+        laneHaplotypes,
+        laneAlike: Object.fromEntries(
+          common.flatMap(f =>
+            f.members
+              .filter(m => seated.has(m))
+              .map(m => [m, f.members.length]),
+          ),
+        ),
+        lanesMayDrawEmpty: laneHaplotypes.filter(h => empty.has(h)),
+        unplaced: result.unplaced.length,
+        pastEdge: result.pastEdge.length,
+        placed: result.forms.reduce((n, f) => n + f.members.length, 0),
+        reference: reference.length,
+        leftOut: leftOut.size,
+        leftOutWhy: leftOutCounts(result.leftOut ?? []),
+        floorBp: result.floorBp,
+        shiftedOnly: result.forms
+          .filter(
+            f =>
+              f.onlyShifts ??
+              (f.marks.length > 0 && f.marks.every(m => m.kind === 'shift')),
+          )
+          .reduce((n, f) => n + f.members.length, 0),
+        siteSpans: result.informativeSites,
+        changes: changesByCarriers(result.forms),
+        alleleNames,
+        exact: result.written !== undefined,
+      }
+    : undefined
 }
 
 export interface LaneConfig {

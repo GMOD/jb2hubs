@@ -326,15 +326,14 @@ export interface StructuralFormsResult {
   nonReferenceMajority: number
   // the fewest carriers a state needs to tell a form apart
   minCarriers: number
-  // walks only: the reference form's haplotypes with a change of floorBp or
-  // more no form states, the same reasons for the other form's, and each
-  // change's carriers by changeKey
+  // walks only: the reference row's haplotypes set apart, and those in no
+  // row, each with its reason
   floorBp?: number
   leftOut?: LeftOut[]
   otherLeftOut?: LeftOut[]
-  stateCarriers?: Record<string, string[]>
-  // each form is the haplotypes whose own changes read alike (ROWS_AS_WRITTEN)
-  written?: true
+  // walks only: the window whose haplotypes' own changes, read alike, make
+  // each form (pangenomeWalkForms.ts)
+  written?: { start: number; end: number }
 }
 
 export interface LeftOut {

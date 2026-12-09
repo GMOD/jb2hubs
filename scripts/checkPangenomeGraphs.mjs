@@ -15,9 +15,10 @@
 // - prints each row's count under "haplotypes with exactly these", or
 //   "haplotypes" where the rows leave out changes under 1 kb or more: the
 //   haplotypes whose own departures in the walk file make exactly the row's
-//   changes, at the sizes its name states where it states them all, and no
-//   others; and calls a change a deletion or an insertion only where its
-//   other side is 0 bp
+//   changes, at the sizes its name states to two figures where it states
+//   them all, and no others; and calls a change a deletion or an insertion
+//   only where its other side is 0 bp. The claims sweep in gfa-to-tabix holds
+//   each row's members exactly; this is the browser's looser look
 // - counts no haplotypes in the graph's key, no lane count, depth or links,
 //   and writes no length on it, so the rows give every count and size
 // - lights a row's own haplotypes on every route and none of another row's,
@@ -367,7 +368,8 @@ function range(side) {
 // A change's sizes as a row names it, "3.81–4.27 kb insertion", "950 bp–1.2
 // kb deletion" or "1–11 bp replaced by 18.7 kb", each side [least, most] in
 // bp; undefined for a name with no sizes, a cited allele's or "+2 more"
-function sizesOfName(text) {
+function sizesOfName(said) {
+  const text = said.replace(/ at [\d.–]+ Mb$/, '')
   const replaced = /^(.+) replaced by (.+)$/.exec(text)
   const named = /^(.+) (deletion|insertion|inversion|duplication)$/.exec(text)
   const sides = replaced
@@ -380,9 +382,9 @@ function sizesOfName(text) {
     : undefined
 }
 
-// A size within a named range, as the page writes it to three figures
+// A size within a named range, as a row writes it to two figures
 const within = (bp, [least, most]) => {
-  const written = Number(bp.toPrecision(3))
+  const written = Number(bp.toPrecision(2))
   return written >= least && written <= most
 }
 

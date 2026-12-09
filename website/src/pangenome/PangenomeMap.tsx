@@ -181,11 +181,7 @@ function FormRow({
     `${row.shares} of ${panel.placed} haplotypes`,
     ...(row.haplotype ? [`${row.haplotype} among them`] : []),
     ...(row.forms > 1
-      ? [
-          panel.exact
-            ? `${row.forms} versions grouped here, not identical in structure`
-            : `${row.forms} versions grouped here, differing by smaller changes`,
-        ]
+      ? [`${row.forms} versions grouped here, differing by smaller changes`]
       : []),
   ].join(', ')
   const body = (

@@ -23,6 +23,9 @@ export function scale(region: ParsedRegion) {
     (Math.min(Math.max(pos, region.start), region.end) - region.start) / span
 }
 
+// How many decimals of a megabase tell the ruler's ticks apart
+export const rulerDigits = (span: number) => (tickStep(span) >= 10_000 ? 2 : 3)
+
 // The ruler's ticks, each a round number of bases, short of the axis label at
 // the right end, and how many decimals of a megabase tell them apart.
 export function rulerTicks(region: ParsedRegion) {
@@ -38,7 +41,7 @@ export function rulerTicks(region: ParsedRegion) {
       ticks.push(pos)
     }
   }
-  return { ticks, digits: step >= 10_000 ? 2 : 3 }
+  return { ticks, digits: rulerDigits(region.end - region.start) }
 }
 
 // Genes stacked so overlapping ones do not hide each other: TNXB covers

@@ -236,11 +236,9 @@ have no walk file and keep the sidecar.
   "other forms" row and in neither the lanes nor the reference's share. On that
   chr22 file it held 2 haplotypes at cyp2d6 and at gstt1, and 3 at 22.00–22.15
   Mb.
-- **A walk mark's change is its state at its site**, so two changes of one size
-  at different places in a site over 1 kb are two changes (`changeKey`), as
-  graph-walks 5 keys them (`-2000@1000`, `-2000@2500`). A form's `~` is a change
-  too rare to stand alone that agrees with no common state, and reads "rarer" as
-  the sidecar's `~` does.
+- **A sidecar mark's change is its state at its site.** A form's `~` is a change
+  too rare to stand alone that agrees with no common state, and reads "another
+  change". Walk rows have neither: each change is the haplotype's own.
 - **gfa-tabix's `markTag` names every change in JBrowse**, from either source:
   "del 18.4kb", "ins 22kb", "repl 32.7kb->58.7kb", "shift 94.2kb", "net +78kb",
   "dup 94.1kb", "inv 37.6kb" (`changeName`). A replacement whose smaller side is
@@ -560,15 +558,22 @@ A window is a graph page where all three hold, else a walk-rows page:
 What its map and graph say:
 
 - **A row prints its count beside its share**, under "haplotypes with exactly
-  these". Read off walks, a row holds only haplotypes whose own walks make
-  exactly its changes (`exact`): no merging of forms that differ by a smaller
-  change, a haplotype with a change too rare for a row of its own leaves its
-  form, and two replacements share a row only where both sides are alike, within
-  a tenth or 50 bp. A row names each change by the least and most its
-  haplotypes' own walks give it (`spread`), so a form gfa-tabix's floor gathers
-  reads as its true range: HBA's "3.81–4.27 kb insertion". The rest are "other
-  combinations". A sidecar reading keeps the older merging and its column reads
-  "haplotypes".
+  these" (or "haplotypes" where the floor is stated). Read off walks, a row is
+  exactly the placed haplotypes whose own changes in the window read alike
+  (`writtenForms`, `writtenRows`): each change at the floor is written as the
+  row writes it, sizes to two figures ("54 kb insertion", "2.6 kb replaced by
+  2.6 kb"), at its place (overlapping changes of any haplotype merged); a run
+  with a side at the floor past an edge of the window is "change running past
+  this window"; "not aligned" is a place the haplotype's walk does not cover.
+  The row's name is that list, a cited allele named where each member's own
+  change is the allele at its own place and size. Where two drawn rows would
+  share a name, they name every change, then each change's place ("82 kb
+  insertion at 161.61 Mb", "change running past the window's start"); a row
+  whose name would still repeat is drawn in no row. A mark's hover gives its
+  members' own sizes to three figures, one where all agree, else least to most
+  ("2.6–2.61 kb replaced by 2.61 kb"). The rest are "in no row above". A window
+  whose rows draw no change shows the reading sentence. A sidecar reading keeps
+  the older merging (`panelRows`) and its column reads "haplotypes".
 - **A deletion or an insertion has 0 bp on its other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.
@@ -678,11 +683,11 @@ with a change the graph can place. Clicking a row relights the same drawing.
     AMY1's commonest row read "94.2 kb deletion +1 more".
   - Until 2026-11-28 a lopsided replacement was an insertion or a deletion
     (`pageKind`); "A graph page" above has the rule now.
-  - **Changes placed and sized alike share a row** (`alikeKeys`): one kind,
-    sizes within 10%, no further apart than 10% of their size, each joining the
-    commonest and never another joiner. PGA's 18.7 kb insertion sits at two
-    points a few hundred bp apart before PGA5 and drew three rows of one name;
-    merged it is 37% and "other forms" falls from 5% to 2%.
+  - **Sidecar changes placed and sized alike share a row** (`alikeKeys`): one
+    kind, sizes within 10%, no further apart than 10% of their size, each
+    joining the commonest and never another joiner. PGA's 18.7 kb insertion sits
+    at two points a few hundred bp apart before PGA5 and drew three rows of one
+    name; merged it is 37% and "other forms" falls from 5% to 2%.
   - A sidecar's insertion leaves out none of the reference and its deletion
     keeps none (`sizedChange`), since graph-walks 9's `markTag` prints both
     sides otherwise: "ins 1bp->301bp".
