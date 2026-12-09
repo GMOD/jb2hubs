@@ -27,7 +27,18 @@ export interface ChangeMark extends Omit<Mark, 'kind'> {
   end: number
   state?: string
   // walk rows: each haplotype's own change the mark stands for
-  owners?: readonly { start: number; end: number; delta: number }[]
+  owners?: readonly Owner[]
+}
+
+// A haplotype's own change a walk row's mark stands for
+export interface Owner {
+  haplotype: string
+  start: number
+  end: number
+  refLength: number
+  altLength: number
+  delta: number
+  past: boolean
 }
 
 // A site where the form says nothing about structure: no call, a state too rare

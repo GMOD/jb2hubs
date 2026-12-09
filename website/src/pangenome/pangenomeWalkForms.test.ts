@@ -8,7 +8,9 @@ import {
   WalkFile,
 } from '@gmod/gfa-tabix'
 
+import { HPRC_DATASET } from './pangenomeDataset.ts'
 import { structuralPanel } from './pangenomePanels.ts'
+import { carriersHere } from './pangenomeProse.ts'
 import {
   WalkFormsTooLarge,
   formsOfWalks,
@@ -49,8 +51,9 @@ const panelOf = (
   haplotypes: HaplotypeDepartures[],
   alleles: KnownAllele[] = [],
   size?: number,
+  window = WINDOW,
 ) =>
-  structuralPanel(formsOfWalks(haplotypes, WINDOW), {
+  structuralPanel(formsOfWalks(haplotypes, window), {
     alleles,
     ...(size ? { size, completeSize: size } : {}),
   })
@@ -143,45 +146,126 @@ test('the same words at two places are two rows, and their names say where', () 
     ]),
     [
       ['', 100],
-      ['600 bp deletion at 0.001 Mb', 6],
-      ['600 bp deletion at 0.009 Mb', 5],
+      ['~600 bp deletion at 0.001 Mb', 6],
+      ['~600 bp deletion at 0.009 Mb', 5],
     ],
   )
 })
 
+const WIDE: [number, number][] = [[-5000, 25_000]]
+const LONG: [number, number][] = [[0, 100_000]]
+
 // chr7:73.08 Mb: 377 haplotypes whose 28 kb deletion runs past the window's
 // left edge read "not aligned" though their walks cover the window
-test('a change running past the window is one, and not aligned is only where a walk does not reach', () => {
+test('a change running past the window and read whole is written as what it is, and not aligned is only where a walk does not reach', () => {
   const insertion = change(5000, 5000, 1800)
   assert.deepEqual(
     named([
-      ...many(100, 'REF'),
-      ...many(10, 'DEL', [change(1000, 1600, 0)]),
-      ...many(6, 'INS', [insertion]),
-      ...many(5, 'EDGE', [change(-300, 200, 0), insertion]),
+      ...many(100, 'REF', [], WIDE),
+      ...many(10, 'DEL', [change(1000, 1600, 0)], WIDE),
+      ...many(6, 'INS', [insertion], WIDE),
+      ...many(5, 'EDGE', [change(-300, 200, 0), insertion], WIDE),
       ...many(5, 'SHORT', [insertion], [[0, 4000]]),
     ]),
     [
       ['', 100],
-      ['600 bp deletion', 10],
+      ['~600 bp deletion', 10],
       ['1.8 kb insertion', 6],
-      ['1.8 kb insertion, change running past this window', 5],
+      ['1.8 kb insertion, ~500 bp deletion, starting before this window', 5],
       ['not aligned', 5],
     ],
   )
 })
 
-test('changes running past either edge of the window are told apart by the edge', () => {
+test('changes running past either edge of the window say which', () => {
+  const panel = panelOf([
+    ...many(100, 'REF', [], WIDE),
+    ...many(6, 'START', [change(-3000, 2000, 0)], WIDE),
+    ...many(5, 'END', [change(18_000, 23_000, 0)], WIDE),
+  ])!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares, r.marks.map(m => m.kind)]),
+    [
+      ['', 100, []],
+      ['5 kb deletion, starting before this window', 6, ['deletion']],
+      ['5 kb deletion, ending after this window', 5, ['deletion']],
+    ],
+  )
+})
+
+// A haplotype whose walk stops where its change crosses the edge may join more
+// past it: it is not read whole, and in no row
+test('a change running past the window not read whole puts its haplotype among those not read whole', () => {
+  const result = formsOfWalks(
+    [
+      ...many(100, 'REF', [], WIDE),
+      ...many(10, 'DEL', [change(1000, 1600, 0)], WIDE),
+      ...many(5, 'CUT', [change(18_000, 23_000, 0)], [[-5000, 23_020]]),
+    ],
+    WINDOW,
+  )
+  assert.deepEqual(
+    result.pastEdge,
+    many(5, 'CUT').map(h => h.haplotype),
+  )
+  assert.equal(
+    result.forms.some(f => f.members.includes('CUT0#1')),
+    false,
+  )
+})
+
+// A 5 kb insertion at the window's last base dropped out of its list, and a
+// deletion ending where the window starts made a place 0 bp wide per haplotype
+test("a change at the window's end is in its list, and one ending where the window starts is no change of it", () => {
+  const window = { start: 100_000, end: 200_000 }
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(150, 'REF', [], [[0, 1_000_000]]),
+        ...many(30, 'END', [change(200_000, 200_000, 5000)], [[0, 1_000_000]]),
+        ...many(30, 'BEFORE', [change(95_000, 100_000, 0)], [[0, 1_000_000]]),
+        ...many(10, 'D', [change(150_000, 155_000, 0)], [[0, 1_000_000]]),
+      ],
+      window,
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 180],
+      ['5 kb insertion', 30],
+      ['5 kb deletion', 10],
+    ],
+  )
+})
+
+// A repeat's change split into small pieces adds up, as gfa-tabix joins them
+test('changes split into small pieces add up', () => {
   assert.deepEqual(
     named([
-      ...many(100, 'REF'),
-      ...many(6, 'START', [change(-300, 200, 0)]),
-      ...many(5, 'END', [change(19_800, 20_300, 0)]),
+      ...many(140, 'REF'),
+      ...many(60, 'VNTR', [change(5000, 5000, 30), change(5020, 5020, 30)]),
     ]),
     [
-      ['', 100],
-      ["change running past the window's start", 6],
-      ["change running past the window's end", 5],
+      ['', 140],
+      ['60 bp insertion', 60],
+    ],
+  )
+  const pieces = Array.from({ length: 30 }, (_, i) =>
+    change(50_000 + 10 * i, 50_000 + 10 * i, 40),
+  )
+  const result = formsOfWalks(
+    [...many(140, 'REF', [], LONG), ...many(60, 'VNTR', pieces, LONG)],
+    { start: 0, end: 100_000 },
+  )
+  assert.deepEqual(
+    result.forms.map(f => [
+      f.members.length,
+      f.marks.map(m => 'state' in m && m.state),
+    ]),
+    [
+      [140, []],
+      [60, ['1.2 kb insertion']],
     ],
   )
 })
@@ -239,19 +323,90 @@ test('a change keeps its size words where one of its haplotypes makes it unlike 
   )
 })
 
-test('rows whose names would still repeat are drawn in no row', () => {
+const LOSS: KnownAllele = {
+  ...GENE,
+  start: 30_000,
+  end: 35_000,
+  drawn: [{ gain: false, bp: 5000, label: 'the loss' }],
+}
+
+// 30 haplotypes delete 5,552 bp, the allele within a tenth, and 20 delete
+// 5,560 bp, not: both read "5.6 kb deletion", and the card counted 50
+test("the allele card counts each haplotype by its own change, and a row is named for it only where each member's is", () => {
+  const haplotypes = [
+    ...many(150, 'REF', [], LONG),
+    ...many(30, 'IN', [change(30_000, 35_552, 0)], LONG),
+    ...many(20, 'OUT', [change(30_000, 35_560, 0)], LONG),
+  ]
+  const forms = formsOfWalks(haplotypes, { start: 0, end: 100_000 })
+  const panel = structuralPanel(forms, { alleles: [LOSS] })!
   assert.deepEqual(
-    named([
-      ...many(100, 'REF'),
-      ...many(7, 'OTHER', [change(9000, 9600, 0)]),
-      ...many(6, 'A', [change(1100, 1200, 0)]),
-      ...many(5, 'B', [change(1300, 1400, 0)]),
-    ]),
+    panel.rows.map(r => [r.label, r.shares]),
     [
-      ['', 100],
-      ['600 bp deletion', 7],
+      ['', 150],
+      ['5.6 kb deletion', 50],
     ],
   )
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      LOSS,
+      panel,
+      forms.forms.flatMap(f => f.members),
+    ),
+    'Here, the loss: 30 of the 200 haplotypes (15%).',
+  )
+})
+
+test('a replacement that loses as much as a deletion allele is not the allele', () => {
+  assert.deepEqual(
+    named(
+      [
+        ...many(150, 'REF', [], LONG),
+        ...many(50, 'R', [change(30_000, 60_000, 25_000)], LONG),
+      ],
+      [LOSS],
+      undefined,
+      { start: 0, end: 100_000 },
+    ).map(([label]) => label),
+    ['', '30 kb replaced by 25 kb'],
+  )
+})
+
+// Two groups with a 200 bp insertion 300 bp apart, which the ruler writes as
+// one place: told apart to the bp, never dropped
+test('two places the ruler cannot tell apart are named to the bp', () => {
+  assert.deepEqual(
+    named([
+      ...many(80, 'REF'),
+      ...many(40, 'A', [change(5000, 5000, 200)]),
+      ...many(40, 'B', [change(5300, 5300, 200)]),
+      ...many(1, 'S', [change(9000, 9300, 0)]),
+    ]),
+    [
+      ['', 80],
+      ['~200 bp insertion at 5,000', 40],
+      ['~200 bp insertion at 5,300', 40],
+    ],
+  )
+})
+
+test('a row of many changes counts the rest as changes', () => {
+  const four = [0, 1, 2, 3].map(k =>
+    change(1000 + 2000 * k, 1000 + 2000 * k, 300 + 100 * k),
+  )
+  assert.deepEqual(named([...many(100, 'REF'), ...many(10, 'MANY', four)]), [
+    ['', 100],
+    ['~600 bp insertion and 3 more changes', 10],
+  ])
+})
+
+test('a walk reading never says the haplotypes it compares share a structure that differs from GRCh38', () => {
+  const result = formsOfWalks(
+    [...many(10, 'REF'), ...many(150, 'DEL', [change(1000, 1600, 0)])],
+    WINDOW,
+  )
+  assert.equal(result.nonReferenceMajority, 0)
 })
 
 // chr5:117.45 Mb: HG04115#2 alone deletes 2,877 bp

@@ -116,14 +116,14 @@
   align-items: center;
   gap: var(--lane-gap);
 }
+/* A long name wraps at its spaces onto further lines and its row grows with
+   it, the track centred beside it: no name is cut. */
 .ui-lane-name {
   flex: 0 0 var(--lane-name);
   font-size: var(--text-xs);
   color: var(--muted);
   text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .ui-swatch {
   display: inline-block;

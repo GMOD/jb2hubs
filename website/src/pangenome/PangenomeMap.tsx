@@ -383,7 +383,7 @@ export default function PangenomeMap({
         {unplaced * 100 >= total && pastEdge > 0 && (
           <CountRow
             name={`${pastEdge} not read whole here`}
-            title={`${pastEdge} of ${total} haplotypes have no call in this window and a change reaching beyond its edge that was not read whole; shares are of the other ${aligned}`}
+            title={`${pastEdge} of ${total} haplotypes have a change reaching beyond the window's edge that was not read whole; shares are of the other ${aligned}`}
           />
         )}
       </div>

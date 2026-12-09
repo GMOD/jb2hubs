@@ -13,7 +13,7 @@ import { gffAttributes } from './pangenomeGff3.ts'
 import { gains, sizeOf } from './pangenomeMarks.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
-import type { FormMark } from './pangenomeMarks.ts'
+import type { FormMark, Owner } from './pangenomeMarks.ts'
 
 // How the map draws a haplotype that differs from the reference here, and
 // what to call it. Where the reference carries the allele, the drawn change is
@@ -83,12 +83,38 @@ export function drawnChangeOf(m: FormMark, alleles: readonly KnownAllele[]) {
     .at(0)
 }
 
+// A haplotype's own change on a walk page is the allele's where it is of its
+// kind, a gain only an insertion and a loss only a deletion, at its place, and
+// of its size within a tenth
+const isOwnOf = (o: Owner, a: KnownAllele, d: DrawnChange) => {
+  const size = d.gain ? o.altLength : o.refLength
+  return (
+    !o.past &&
+    (d.gain ? o.refLength === 0 : o.altLength === 0) &&
+    a.start - PLACEMENT_SLACK_BP <= o.end &&
+    o.start <= a.end + PLACEMENT_SLACK_BP &&
+    Math.abs(d.bp - size) <= SIZE_TOLERANCE * Math.max(d.bp, size)
+  )
+}
+
+// The drawn change a haplotype's own change on a walk page is, if it is one
+export function ownAlleleOf(o: Owner, alleles: readonly KnownAllele[]) {
+  return alleles
+    .flatMap(allele =>
+      allele.drawn
+        .filter(drawn => isOwnOf(o, allele, drawn))
+        .map(drawn => ({ allele, drawn })),
+    )
+    .at(0)
+}
+
 // Each change the box counts an allele by, drawn or told, with whether a mark
-// is it
+// is it, and on a walk page whether a haplotype's own change is
 export const countedChanges = (allele: KnownAllele) =>
   [...allele.drawn, ...(allele.told ?? [])].map(change => ({
     label: change.label,
     is: (m: FormMark) => isChangeOf(m, allele, change),
+    isOwn: (o: Owner) => isOwnOf(o, allele, change),
   }))
 
 const KNOWN_ALLELES_FILE = 'known-alleles.gff3'

@@ -12,12 +12,7 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { formDeltas } from './pangenomeMarks.ts'
-import {
-  PAST_WORDS,
-  inversionName,
-  sidedName,
-  twoFigures,
-} from './pangenomePanels.ts'
+import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
@@ -54,36 +49,47 @@ interface Run {
   invertedBp: number
 }
 
-// A haplotype's departures as gfa-tabix joins those that can make a mark:
-// each that changes the reference's length, turns it or walks it again, with
-// a side of 50 bp or more, joined to the run before it where it starts under
-// 50 bp past that run's end
-function joinedRuns(departures: Departure[]) {
+const isSmall = (d: Departure) =>
+  d.refEnd - d.refStart < STRUCTURAL_BP && d.altLength < STRUCTURAL_BP
+
+function joinRun(departures: Departure[]) {
   const runs: Run[] = []
   for (const d of departures) {
     const refLength = d.refEnd - d.refStart
     const last = runs.at(-1)
-    if (
-      (d.altLength !== refLength || d.invertedBp > 0 || d.repeatedBp > 0) &&
-      (refLength >= STRUCTURAL_BP || d.altLength >= STRUCTURAL_BP)
-    ) {
-      if (last && d.refStart - last.refEnd < STRUCTURAL_BP) {
-        last.parts.push(d)
-        last.refEnd = Math.max(last.refEnd, d.refEnd)
-        last.delta += d.altLength - refLength
-        last.invertedBp += d.invertedBp
-      } else {
-        runs.push({
-          parts: [d],
-          refStart: d.refStart,
-          refEnd: d.refEnd,
-          delta: d.altLength - refLength,
-          invertedBp: d.invertedBp,
-        })
-      }
+    if (last && d.refStart - last.refEnd < STRUCTURAL_BP) {
+      last.parts.push(d)
+      last.refEnd = Math.max(last.refEnd, d.refEnd)
+      last.delta += d.altLength - refLength
+      last.invertedBp += d.invertedBp
+    } else {
+      runs.push({
+        parts: [d],
+        refStart: d.refStart,
+        refEnd: d.refEnd,
+        delta: d.altLength - refLength,
+        invertedBp: d.invertedBp,
+      })
     }
   }
   return runs
+}
+
+// A haplotype's departures as gfa-tabix's joinDepartures joins them (which
+// its package does not export): each that changes the reference's length,
+// turns it or walks it again, joined to the run before it where it starts
+// under 50 bp past that run's end, a departure under 50 bp on both sides only
+// to another such, so a repeat's change split into small pieces adds up
+function joinedRuns(departures: Departure[]) {
+  const structural = departures.filter(
+    d =>
+      d.altLength !== d.refEnd - d.refStart ||
+      d.invertedBp > 0 ||
+      d.repeatedBp > 0,
+  )
+  return joinRun(structural.filter(isSmall))
+    .concat(joinRun(structural.filter(d => !isSmall(d))))
+    .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
 }
 
 // Under this, a side of a departure joined into a change gfa-tabix marks as
@@ -141,9 +147,7 @@ function leftOutWhy(
   window: Span,
   walked: Span[],
 ): Omit<LeftOut, 'haplotype'> | undefined {
-  const touching = joinedRuns(departures).filter(
-    run => run.refEnd >= window.start && run.refStart <= window.end,
-  )
+  const touching = joinedRuns(departures).filter(run => touches(run, window))
   const within = (run: Run) =>
     run.refStart >= window.start && run.refEnd <= window.end
   const inside = touching.filter(
@@ -205,29 +209,49 @@ interface OwnChange {
   refLength: number
   altLength: number
   inverted: boolean
-  past: boolean
+  // the window's edges the change runs past
+  before: boolean
+  after: boolean
 }
 
-const ownChange = (
-  { refStart, refEnd, parts }: Run,
-  inverted: boolean,
-  past: boolean,
-) => ({ refStart, refEnd, ...sidesOf(parts), inverted, past })
+const isPoint = (r: { refStart: number; refEnd: number }) =>
+  r.refStart === r.refEnd
 
-// A haplotype's changes at the floor: each joined run inside the window that
-// nets or turns the floor, each departure the page states though its run nets
-// under it, and each run with a side at the floor past an edge of the window
+// A run touches the window where it covers some of it, or is a point in it;
+// a deletion that ends where the window starts does not
+const touches = (r: { refStart: number; refEnd: number }, window: Span) =>
+  isPoint(r)
+    ? r.refStart >= window.start && r.refStart <= window.end
+    : r.refEnd > window.start && r.refStart < window.end
+
+const ownChange = (
+  { refStart, refEnd, parts, delta, invertedBp }: Run,
+  floorBp: number,
+  window: Span,
+) => ({
+  refStart,
+  refEnd,
+  ...sidesOf(parts),
+  inverted: Math.abs(delta) < floorBp && invertedBp >= floorBp,
+  before: refStart < window.start,
+  after: refEnd > window.end,
+})
+
+// A haplotype's changes at the floor: each joined run touching the window
+// that nets or turns the floor, or runs past an edge of the window with a side
+// at the floor, and each departure the page states though its run nets under
+// the floor
 function ownChanges(departures: Departure[], floorBp: number, window: Span) {
   return joinedRuns(departures)
-    .filter(run => run.refEnd >= window.start && run.refStart <= window.end)
+    .filter(run => touches(run, window))
     .flatMap((run): OwnChange[] => {
       const sides = sidesOf(run.parts)
       return run.refStart < window.start || run.refEnd > window.end
         ? Math.max(sides.refLength, sides.altLength) >= floorBp
-          ? [ownChange(run, false, true)]
+          ? [ownChange(run, floorBp, window)]
           : []
         : Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
-          ? [ownChange(run, Math.abs(run.delta) < floorBp, false)]
+          ? [ownChange(run, floorBp, window)]
           : run.parts
               .filter(
                 d =>
@@ -240,10 +264,21 @@ function ownChanges(departures: Departure[], floorBp: number, window: Span) {
                 refLength: d.refEnd - d.refStart,
                 altLength: d.altLength,
                 inverted: false,
-                past: false,
+                before: false,
+                after: false,
               }))
     })
 }
+
+// A change running past the window is read whole where the haplotype's walk
+// runs on 50 bp past its far end, so nothing unread could join it
+const readWhole = (c: OwnChange, covered: [number, number][]) =>
+  (!c.before ||
+    covered.some(
+      ([a, b]) => a <= c.refStart - STRUCTURAL_BP && b >= c.refStart,
+    )) &&
+  (!c.after ||
+    covered.some(([a, b]) => a <= c.refEnd && b >= c.refEnd + STRUCTURAL_BP))
 
 interface Item {
   site: number
@@ -251,12 +286,21 @@ interface Item {
   change?: OwnChange
 }
 
+const edgeWords = (c: OwnChange) =>
+  c.before && c.after
+    ? ', starting before and ending after this window'
+    : c.before
+      ? ', starting before this window'
+      : c.after
+        ? ', ending after this window'
+        : ''
+
 const writtenWords = (c: OwnChange) =>
-  c.past
-    ? PAST_WORDS
-    : c.inverted
+  `${
+    c.inverted
       ? inversionName(c.refEnd - c.refStart, twoFigures)
       : sidedName(c.refLength, c.altLength, twoFigures)
+  }${edgeWords(c)}`
 
 const markKind = (c: OwnChange) =>
   c.inverted
@@ -267,10 +311,17 @@ const markKind = (c: OwnChange) =>
         ? 'deletion'
         : 'replacement'
 
-const pointed = (c: OwnChange, window: Span) => ({
-  start: Math.max(c.refStart, window.start),
-  end: Math.min(Math.max(c.refEnd, c.refStart + 1), window.end),
-})
+// A change's stretch within the window, a point taking 1 bp
+const pointed = (c: OwnChange, window: Span) => {
+  const start = Math.min(Math.max(c.refStart, window.start), window.end - 1)
+  return {
+    start,
+    end: Math.max(
+      start + 1,
+      Math.min(Math.max(c.refEnd, c.refStart + 1), window.end),
+    ),
+  }
+}
 
 // Overlapping changes of any placed haplotypes, merged, are one place
 function placesOf(spans: Span[]) {
@@ -311,7 +362,8 @@ const apartWhy = (
 ): Omit<LeftOut, 'haplotype'> | undefined => {
   const inside = items.flatMap(i =>
     i.change &&
-    !i.change.past &&
+    !i.change.before &&
+    !i.change.after &&
     (i.change.inverted ||
       Math.abs(i.change.altLength - i.change.refLength) >= floorBp)
       ? [i.change]
@@ -325,7 +377,7 @@ const apartWhy = (
           change: { refLength: only.refLength, altLength: only.altLength },
         }
       : { why: 'inside' }
-    : items.some(i => i.change?.past)
+    : items.some(i => i.change?.before || i.change?.after)
       ? { why: 'past' }
       : items.some(i => !i.change)
         ? { why: 'partly' }
@@ -335,22 +387,26 @@ const apartWhy = (
 // Each placed haplotype's list: its own changes, each written as the page
 // writes one, at the place it lies in, and "not aligned" at each place its
 // walk does not cover; a form is the haplotypes whose lists are identical. A
-// mark is drawn where most of its haplotypes make it, its spread is the least
-// and most of their own sides, and `owners` each one's own change
+// haplotype with a change running past the window that is not read whole is
+// in no form: it is not read whole here. A mark is drawn where most of its
+// haplotypes make it, its spread is the least and most of their own sides,
+// and `owners` each one's own change
 export function writtenForms(
   haplotypes: HaplotypeDepartures[],
   placed: ReadonlySet<string>,
   floorBp: number,
   window: Span,
-  minCarriers: number,
 ) {
-  const read = haplotypes
+  const own = haplotypes
     .filter(h => placed.has(h.haplotype))
     .map(h => ({
       haplotype: h.haplotype,
       changes: ownChanges(h.departures, floorBp, window),
       covered: h.covered,
     }))
+  const whole = (h: (typeof own)[number]) =>
+    h.changes.every(c => readWhole(c, h.covered))
+  const read = own.filter(whole)
   const places = placesOf(
     read.flatMap(h => h.changes.map(c => pointed(c, window))),
   )
@@ -380,12 +436,13 @@ export function writtenForms(
     const [first] = members
     const marks = (first?.items ?? []).map((item, k): FormMark => {
       const place = places[item.site] ?? { start: 0, end: 0 }
-      const own = members.flatMap(m => {
+      const owned = members.flatMap(m => {
         const c = m.items[k]?.change
-        return c ? [c] : []
+        return c ? [{ haplotype: m.haplotype, c }] : []
       })
-      const at = own.length > 0 ? commonest(own.map(placeKey)) : ''
-      const c = own.find(o => placeKey(o) === at)
+      const at =
+        owned.length > 0 ? commonest(owned.map(o => placeKey(o.c))) : ''
+      const c = owned.find(o => placeKey(o.c) === at)?.c
       return c
         ? {
             kind: markKind(c),
@@ -398,23 +455,23 @@ export function writtenForms(
             start: c.refStart,
             end: c.refEnd,
             state: item.words,
-            owners: own.map(o => ({
-              start: o.refStart,
-              end: o.refEnd,
-              delta: o.altLength - o.refLength,
+            owners: owned.map(o => ({
+              haplotype: o.haplotype,
+              start: o.c.refStart,
+              end: o.c.refEnd,
+              refLength: o.c.refLength,
+              altLength: o.c.altLength,
+              delta: o.c.altLength - o.c.refLength,
+              past: o.c.before || o.c.after,
             })),
-            ...(c.past
-              ? {}
-              : {
-                  spread: {
-                    refLength: spanOfAll(
-                      own.map(o =>
-                        o.inverted ? o.refEnd - o.refStart : o.refLength,
-                      ),
-                    ),
-                    altLength: spanOfAll(own.map(o => o.altLength)),
-                  },
-                }),
+            spread: {
+              refLength: spanOfAll(
+                owned.map(o =>
+                  o.c.inverted ? o.c.refEnd - o.c.refStart : o.c.refLength,
+                ),
+              ),
+              altLength: spanOfAll(owned.map(o => o.c.altLength)),
+            },
           }
         : {
             kind: 'uncalled',
@@ -434,9 +491,7 @@ export function writtenForms(
       marks,
     }
   })
-  const unrowed = [...byKey].filter(
-    ([key, members]) => key !== '' && members.length < minCarriers,
-  )
+  const changed = lists.filter(l => l.key !== '')
   return {
     window,
     places: places.length,
@@ -447,25 +502,21 @@ export function writtenForms(
       ).length,
     })),
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
-    otherLeftOut: unrowed.flatMap(([, members]) =>
-      members.flatMap(m => {
-        const why = apartWhy(m.items, floorBp)
-        return why ? [{ haplotype: m.haplotype, ...why }] : []
-      }),
+    notWhole: own.filter(h => !whole(h)).map(h => h.haplotype),
+    otherLeftOut: changed.flatMap(l => {
+      const why = apartWhy(l.items, floorBp)
+      return why ? [{ haplotype: l.haplotype, ...why }] : []
+    }),
+    rare: changed.flatMap(l =>
+      apartWhy(l.items, floorBp) ? [] : [l.haplotype],
     ),
-    rare: unrowed.flatMap(([, members]) =>
-      members.flatMap(m => (apartWhy(m.items, floorBp) ? [] : [m.haplotype])),
-    ),
-    nonReferenceMajority: places.filter(
-      (_, site) =>
-        2 * lists.filter(l => l.items.some(i => i.site === site)).length >
-        lists.length,
-    ).length,
   }
 }
 
 // A window's forms as the page reads them off its haplotypes' departures:
-// gfa-tabix places them, and each placed haplotype's own changes make its row
+// gfa-tabix places them, and each placed haplotype's own changes make its row.
+// The reference row is GRCh38's structure, so no walk reading says the
+// haplotypes compared share one that differs from it
 export function formsOfWalks(
   haplotypes: HaplotypeDepartures[],
   window: { start: number; end: number },
@@ -479,17 +530,16 @@ export function formsOfWalks(
     new Set(result.forms.flatMap(f => f.members)),
     result.floorBp,
     window,
-    result.minCarriers,
   )
   return {
     sites: written.places,
     informative: written.places,
     informativeSites: written.informativeSites,
     forms: written.forms,
-    unplaced: result.unplaced,
-    pastEdge: result.pastEdge,
+    unplaced: result.unplaced.concat(written.notWhole),
+    pastEdge: result.pastEdge.concat(written.notWhole),
     rareCarriers: written.rare,
-    nonReferenceMajority: written.nonReferenceMajority,
+    nonReferenceMajority: 0,
     minCarriers: result.minCarriers,
     floorBp: result.floorBp,
     leftOut: referenceLeftOut(

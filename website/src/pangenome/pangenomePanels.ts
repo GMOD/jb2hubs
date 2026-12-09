@@ -4,12 +4,17 @@
 
 import { markTag, sizeTag } from '@gmod/gfa-tabix'
 
-import { drawnChangeOf } from './pangenomeKnownAlleles.ts'
+import { drawnChangeOf, ownAlleleOf } from './pangenomeKnownAlleles.ts'
 import { rulerDigits } from './pangenomeMapLayout.ts'
 import { diffuse, gains, isChange, sizeOf } from './pangenomeMarks.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
-import type { ChangeMark, FormMark, StateMark } from './pangenomeMarks.ts'
+import type {
+  ChangeMark,
+  FormMark,
+  Owner,
+  StateMark,
+} from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
   LeftOut,
@@ -91,17 +96,17 @@ const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
 const shorterOrLonger = (delta: number) =>
   `${spaced(Math.abs(delta))} ${delta < 0 ? 'shorter' : 'longer'}`
 
-// A walk row's change that runs past an edge of the window
-export const PAST_WORDS = 'change running past this window'
-
-// A size as a walk row names it, to two figures
+// A size as a walk row names it, to two figures, a rounded three-digit bp
+// size marked so: "~570 bp"
 export const twoFigures = (n: number) => {
   const r = Number(n.toPrecision(2))
   return r >= 1e6
     ? `${Number((r / 1e6).toPrecision(2))} Mb`
     : r >= 1000
       ? `${Number((r / 1000).toPrecision(2))} kb`
-      : `${r} bp`
+      : r >= 100
+        ? `~${r} bp`
+        : `${r} bp`
 }
 
 export const inversionName = (bp: number, size = spaced) =>
@@ -375,6 +380,8 @@ export interface StructuralPanel {
   // each row holds exactly its changes, told apart from another's by no
   // smaller change (structuralPanel's `exact`)
   exact: boolean
+  // walk pages: every placed haplotype's own changes, in a row or not
+  owned?: Owner[]
 }
 
 // What the page calls a change: a known allele's name where it is one.
@@ -715,13 +722,11 @@ function panelRows(
 }
 
 // A walk row's change is a cited allele where each haplotype's own change is
-// it, at its own place and size; a change running past the window is not read
-// whole and is none
+// it, of its kind, at its own place and size; a change running past the
+// window is none
 function writtenAllele(m: FormMark, alleles: readonly KnownAllele[]) {
-  const change = isChange(m) && m.state !== PAST_WORDS ? m : undefined
-  const found = (change?.owners ?? []).map(o =>
-    change ? drawnChangeOf({ ...change, ...o }, alleles) : undefined,
-  )
+  const owners = isChange(m) ? (m.owners ?? []) : []
+  const found = owners.map(o => ownAlleleOf(o, alleles))
   const [first] = found
   return first && found.every(f => f?.drawn.label === first.drawn.label)
     ? first
@@ -731,31 +736,27 @@ function writtenAllele(m: FormMark, alleles: readonly KnownAllele[]) {
 const writtenWordsOf = (m: FormMark) =>
   isChange(m) && m.state !== undefined ? m.state : plainName(m)
 
-const megabases = (bp: number, digits: number) =>
+const bounds = (
+  ranges: (readonly [number, number])[],
+): readonly [number, number] => [
+  ranges.reduce((n, r) => Math.min(n, r[0]), Infinity),
+  ranges.reduce((n, r) => Math.max(n, r[1]), -Infinity),
+]
+
+const megabases = (digits: number) => (bp: number) =>
   `${(bp / 1e6).toFixed(digits)} Mb`
 
-// A walk row's change with where it lies, for a name that would otherwise
-// repeat: its haplotypes' own starts to the ruler's precision, the edge a
-// change running past the window crosses, or the place it is not aligned at
-function placedWords(
-  m: FormMark,
-  words: string,
-  window: { start: number; end: number },
-  digits: number,
-) {
-  const starts = (isChange(m) ? (m.owners ?? []) : []).map(o => o.start)
-  const [least, most] = bounds(starts.map(x => [x, x])).map(x =>
-    megabases(x, digits),
-  )
-  return words === PAST_WORDS
-    ? m.start < window.start
-      ? "change running past the window's start"
-      : "change running past the window's end"
-    : !isChange(m)
-      ? `${words} at ${megabases(m.start, digits)}`
-      : least === most
-        ? `${words} at ${least}`
-        : `${words} at ${least?.replace(' Mb', '')}–${most}`
+const basePairs = (bp: number) => bp.toLocaleString('en-US')
+
+// Where a walk row's change lies, for a name that would otherwise repeat: its
+// haplotypes' own starts, least to most, or the start of the place a row is
+// not aligned at, written by `at`
+function placedWords(m: FormMark, words: string, at: (bp: number) => string) {
+  const starts = isChange(m) ? (m.owners ?? []).map(o => o.start) : [m.start]
+  const [least, most] = bounds(starts.map(x => [x, x])).map(at)
+  return least === most
+    ? `${words} at ${least}`
+    : `${words} at ${least?.replace(/ Mb$/, '')}–${most}`
 }
 
 interface WrittenRow {
@@ -766,13 +767,6 @@ interface WrittenRow {
   // per mark, the marks of every list the row holds that it stands for
   over: FormMark[][]
 }
-
-const bounds = (
-  ranges: (readonly [number, number])[],
-): readonly [number, number] => [
-  ranges.reduce((n, r) => Math.min(n, r[0]), Infinity),
-  ranges.reduce((n, r) => Math.max(n, r[1]), -Infinity),
-]
 
 const unionSpread = (marks: FormMark[]) => {
   const spreads = marks.flatMap(m =>
@@ -789,10 +783,14 @@ const unionSpread = (marks: FormMark[]) => {
 const repeated = (names: string[]) => (name: string) =>
   names.filter(n => n === name).length > 1
 
+const moreChanges = (n: number) =>
+  n === 1 ? ' and 1 more change' : ` and ${n} more changes`
+
 // Walk rows: the haplotypes whose own changes read alike, a cited allele's
-// name read as its words, are one row, named by those words; where names of
-// rows drawn would repeat they name every change, then each change's place,
-// and a row whose name would still repeat is drawn in no row
+// name read as its words, are one row, named by its changes, largest first;
+// where names of rows drawn would repeat they name every change, then where
+// each lies to the ruler's precision with any place they are not aligned at,
+// then to the bp, which two places never share
 function writtenRows(
   forms: StructuralForm[],
   reference: string[],
@@ -855,57 +853,60 @@ function writtenRows(
     (r.words[r.marks.indexOf(m)] ?? '') !== writtenWordsOf(m)
   const wordOf = (r: WrittenRow) => (m: FormMark) =>
     r.words[r.marks.indexOf(m)] ?? writtenWordsOf(m)
-  const short = (r: WrittenRow) =>
-    new Set(tokens(r.marks, wordOf(r))).size === LISTED_CHANGES &&
-    tokens(r.marks, wordOf(r)).length === LISTED_CHANGES
-      ? describeForm(r, wordOf(r), ' more', cited(r))
-      : formLabel(r.marks, wordOf(r), ' more', cited(r))
+  const said = (r: WrittenRow) => {
+    const changes = r.marks.filter(isChange)
+    return changes.length > 0 ? changes : r.marks.slice(0, 1)
+  }
+  const short = (r: WrittenRow) => {
+    const all = tokens(said(r), wordOf(r), cited(r))
+    const [head, second] = all
+    return all.length === LISTED_CHANGES && head !== second
+      ? all.join(', ')
+      : all.length > 1
+        ? `${head}${moreChanges(all.length - 1)}`
+        : (head ?? '')
+  }
   const every = (r: WrittenRow) =>
-    tokens(r.marks, wordOf(r), cited(r)).join(', ')
-  const digits = rulerDigits(window.end - window.start)
-  const placed = (r: WrittenRow) =>
-    tokens(
-      r.marks,
-      m => placedWords(m, wordOf(r)(m), window, digits),
-      cited(r),
-    ).join(', ')
+    tokens(said(r), wordOf(r), cited(r)).join(', ')
+  const placed = (at: (bp: number) => string) => (r: WrittenRow) =>
+    tokens(r.marks, m => placedWords(m, wordOf(r)(m), at), cited(r)).join(', ')
+  const stages = [
+    every,
+    placed(megabases(rulerDigits(window.end - window.start))),
+    placed(basePairs),
+  ]
   const others = rows.filter(
     r => r.marks.length > 0 && r.members.length >= minCarriers,
   )
   const drawn =
     others.length < completeSize ? others : others.slice(0, size - 1)
-  const shortNames = drawn.map(short)
-  const fullNames = drawn.map((r, i) =>
-    repeated(shortNames)(shortNames[i] ?? '')
-      ? every(r)
-      : (shortNames[i] ?? ''),
+  const names = stages.reduce(
+    (held, stage) =>
+      held.map((name, i) => {
+        const r = drawn[i]
+        return r && repeated(held)(name) ? stage(r) : name
+      }),
+    drawn.map(short),
   )
-  const names = drawn.map((r, i) =>
-    repeated(fullNames)(fullNames[i] ?? '') ? placed(r) : (fullNames[i] ?? ''),
-  )
-  const shown = drawn.flatMap((r, i) => {
+  const shown = drawn.map((r, i) => {
     const label = names[i] ?? ''
-    return repeated(names)(label)
-      ? []
-      : [
-          {
-            haplotype: r.haplotype,
-            members: r.members,
-            shares: r.members.length,
-            forms: 1,
-            structure: label,
-            label,
-            marks: r.marks,
-            titles: r.marks.map((m, k) => {
-              const spread = unionSpread(r.over[k] ?? [])
-              const sizes =
-                isChange(m) && spread
-                  ? rangedName({ ...m, spread }, [{ ...m, spread }])
-                  : writtenWordsOf(m)
-              return cited(r)(m) ? `${wordOf(r)(m)} (${sizes})` : sizes
-            }),
-          },
-        ]
+    return {
+      haplotype: r.haplotype,
+      members: r.members,
+      shares: r.members.length,
+      forms: 1,
+      structure: label,
+      label,
+      marks: r.marks,
+      titles: r.marks.map((m, k) => {
+        const spread = unionSpread(r.over[k] ?? [])
+        const sizes =
+          isChange(m) && spread
+            ? `${rangedName({ ...m, spread }, [{ ...m, spread }])}${(m.state ?? '').replace(/^[^,]*/, '')}`
+            : writtenWordsOf(m)
+        return cited(r)(m) ? `${wordOf(r)(m)} (${sizes})` : sizes
+      }),
+    }
   })
   const referenceRow = rows.find(r => r.marks.length === 0)
   return [
@@ -1067,6 +1068,13 @@ export function structuralPanel(
         changes: changesByCarriers(result.forms),
         alleleNames,
         exact: result.written !== undefined,
+        ...(result.written
+          ? {
+              owned: result.forms.flatMap(f =>
+                f.marks.flatMap(m => (isChange(m) ? (m.owners ?? []) : [])),
+              ),
+            }
+          : {}),
       }
     : undefined
 }

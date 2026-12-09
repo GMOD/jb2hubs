@@ -383,7 +383,7 @@ test('haplotypes the rows leave out are counted apart, each with words true of i
   )
   assert.equal(
     leftOutTitle(panel),
-    'Not split into rows: 1 has a change of 1 kb or more running past this window and 1 has a change of 1 kb or more inside this window. A change running past this window gets no row here, since its far end lies outside it',
+    'Not split into rows: 1 has a change of 1 kb or more running past this window and 1 has a change of 1 kb or more inside this window. A change running past this window not read whole puts its haplotype among those not read whole here',
   )
 })
 

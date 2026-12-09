@@ -152,7 +152,7 @@ export const leftOutTitle = (
 ) =>
   `Not split into rows: ${leftOutReasons(panel.leftOutWhy, panel.floorBp ?? 0)}${
     panel.leftOutWhy.past > 0
-      ? '. A change running past this window gets no row here, since its far end lies outside it'
+      ? '. A change running past this window not read whole puts its haplotype among those not read whole here'
       : ''
   }`
 
@@ -247,11 +247,11 @@ function nameList(names: string[]) {
     : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-// Who in the window carries each change an allele is counted by, read off the
-// map's rows, so the box and the rows count the same haplotypes: GSTM1's
-// deletion is in its rows of 305 and 82, not in 390 of the sidecar's. Where
-// no row carries it, a walk reading states no count, and a callset reading
-// the allele's own `inPanel`, read off that callset.
+// Who in the window carries each change an allele is counted by: on a walk
+// page each placed haplotype whose own change is it, in a row or not; else
+// read off the map's rows, so the box and the rows count the same haplotypes.
+// Where none carries it, a walk reading states no count, and a callset
+// reading the allele's own `inPanel`, read off that callset.
 export function carriersHere(
   dataset: PangenomeDataset,
   allele: KnownAllele,
@@ -277,7 +277,9 @@ function carriersOf(
   panelHaplotypes: string[],
 ) {
   const members = new Set(
-    panel.rows.filter(r => r.marks.some(change.is)).flatMap(r => r.members),
+    panel.owned
+      ? panel.owned.filter(change.isOwn).map(o => o.haplotype)
+      : panel.rows.filter(r => r.marks.some(change.is)).flatMap(r => r.members),
   )
   const others = panelHaplotypes.filter(h => !members.has(h))
   const named = (haplotypes: string[]) =>
