@@ -90,16 +90,34 @@ const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
 const shorterOrLonger = (delta: number) =>
   `${spaced(Math.abs(delta))} ${delta < 0 ? 'shorter' : 'longer'}`
 
-export const inversionName = (bp: number) => `${spaced(bp)} inversion`
+const twoFigures = (n: number) => {
+  const r = Number(n.toPrecision(2))
+  return r >= 1e6
+    ? `${Number((r / 1e6).toPrecision(2))} Mb`
+    : r >= 1000
+      ? `${Number((r / 1000).toPrecision(2))} kb`
+      : `${r} bp`
+}
+
+// A size as a row written to `figures` names it
+export const writtenSize = (n: number, figures: 2 | 3) =>
+  figures === 2 ? twoFigures(n) : spaced(n)
+
+export const inversionName = (bp: number, size = spaced) =>
+  `${size(bp)} inversion`
 
 // A change by its two sides: a deletion or insertion only where the other
 // side is 0 bp, else one replaced by the other
-export const sidedName = (refLength: number, altLength: number) =>
+export const sidedName = (
+  refLength: number,
+  altLength: number,
+  size = spaced,
+) =>
   refLength === 0
-    ? `${spaced(altLength)} insertion`
+    ? `${size(altLength)} insertion`
     : altLength === 0
-      ? `${spaced(refLength)} deletion`
-      : `${spaced(refLength)} replaced by ${spaced(altLength)}`
+      ? `${size(refLength)} deletion`
+      : `${size(refLength)} replaced by ${size(altLength)}`
 
 const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
   deletion: m => `${spaced(-m.delta)} deletion`,
@@ -701,7 +719,33 @@ function panelRows(
   ]
 }
 
-// ROWS_AS_WRITTEN: each form is a row, named by its list as written
+// A written change is a cited allele where every haplotype's own change is:
+// the least and the most net change its sides allow both match it
+function writtenAllele(m: FormMark, alleles: readonly KnownAllele[]) {
+  const change = isChange(m) ? m : undefined
+  const spread = change?.spread
+  const [least, most] =
+    change && spread
+      ? [
+          drawnChangeOf(
+            { ...change, delta: spread.altLength[0] - spread.refLength[1] },
+            alleles,
+          ),
+          drawnChangeOf(
+            { ...change, delta: spread.altLength[1] - spread.refLength[0] },
+            alleles,
+          ),
+        ]
+      : []
+  return least && most && least.drawn.label === most.drawn.label
+    ? least
+    : undefined
+}
+
+const writtenWordsOf = (m: FormMark) =>
+  isChange(m) && m.state !== undefined ? m.state : plainName(m)
+
+// ROWS_WRITTEN_FIGURES: each form is a row, named by its list as written
 function writtenRows(
   told: StructuralForm[],
   reference: string[],
@@ -710,29 +754,35 @@ function writtenRows(
     completeSize,
     withoutGenes,
     minCarriers,
+    naming,
   }: {
     size: number
     completeSize: number
     withoutGenes: ReadonlySet<string>
     minCarriers: number
+    naming: Pick<RowNaming, 'name' | 'cited'>
   },
 ): PanelRow[] {
+  const { cited } = naming
+  const name = (m: FormMark) => (cited(m) ? naming.name(m) : writtenWordsOf(m))
   const rows = told.map(f => {
-    const titles = f.marks.map(m =>
-      isChange(m) && m.state !== undefined ? m.state : plainName(m),
-    )
-    const name = (m: FormMark) => titles[f.marks.indexOf(m)] ?? plainName(m)
+    const titles = f.marks.map(m => {
+      const sizes =
+        isChange(m) && m.spread ? rangedName(m, [m]) : writtenWordsOf(m)
+      return cited(m) ? `${naming.name(m)} (${sizes})` : sizes
+    })
     return {
       haplotype: representative(f.members, withoutGenes),
       members: f.members,
       shares: f.members.length,
       forms: 1,
-      structure: describeForm(f, name, ' more'),
+      structure: describeForm(f, name, ' more', cited),
       label:
         new Set(tokens(f.marks, name)).size === LISTED_CHANGES &&
-        tokens(f.marks, name).length === LISTED_CHANGES
-          ? describeForm(f, name, ' more')
-          : formLabel(f.marks, name, ' more'),
+        tokens(f.marks, name).length === LISTED_CHANGES &&
+        !f.marks.some(cited)
+          ? describeForm(f, name, ' more', cited)
+          : formLabel(f.marks, name, ' more', cited),
       marks: f.marks,
       titles,
     }
@@ -821,7 +871,9 @@ export function structuralPanel(
   const alleleNames = Object.fromEntries(
     result.forms.flatMap(f =>
       f.marks.flatMap(m => {
-        const known = drawnChangeOf(m, alleles)
+        const known = result.written
+          ? writtenAllele(m, alleles)
+          : drawnChangeOf(m, alleles)
         return known ? [[changeKey(m), known.drawn.label]] : []
       }),
     ),
@@ -853,6 +905,7 @@ export function structuralPanel(
           completeSize,
           withoutGenes,
           minCarriers: result.minCarriers,
+          naming: { name, cited },
         })
       : panelRows(told, reference, {
           size,

@@ -31,7 +31,7 @@ const WINDOW = { start: 0, end: 20_000 }
 const groupedForms = (
   haplotypes: HaplotypeDepartures[],
   window: { start: number; end: number },
-) => formsOfWalks(haplotypes, window, false)
+) => formsOfWalks(haplotypes, window, 0)
 
 const haplotype = (
   name: string,
