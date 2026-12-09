@@ -186,7 +186,7 @@ test("an allele no read haplotype carries states no count, not even its entry's"
 test('where some haplotypes are not read whole the card counts no carriers, and says why', () => {
   const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
   const unread =
-    'Not every haplotype is read whole in this window, so its carriers are not counted here.'
+    'Not every haplotype is read whole in this window, so no total of its carriers is given here.'
   assert.equal(
     carriersHere(
       HPRC_DATASET,

@@ -238,36 +238,32 @@ const ownChange = (
 })
 
 // A haplotype's changes at the floor: each joined run touching the window
-// that nets or turns the floor, or runs past an edge of the window with a side
-// at the floor, and each departure the page states though its run nets under
-// the floor
+// that nets or turns the floor, and else each of its departures touching the
+// window with a side of the floor or 1 kb, whichever is more, so a run reads
+// the same wherever the window cuts it, its edge words on what crosses
 function ownChanges(runs: Run[], floorBp: number, window: Span) {
   return runs
     .filter(run => touches(run, window))
-    .flatMap((run): OwnChange[] => {
-      const sides = sidesOf(run.parts)
-      return run.refStart < window.start || run.refEnd > window.end
-        ? Math.max(sides.refLength, sides.altLength) >= floorBp
-          ? [ownChange(run, floorBp, window)]
-          : []
-        : Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
-          ? [ownChange(run, floorBp, window)]
-          : run.parts
-              .filter(
-                d =>
-                  Math.max(d.refEnd - d.refStart, d.altLength) >=
+    .flatMap((run): OwnChange[] =>
+      Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp
+        ? [ownChange(run, floorBp, window)]
+        : run.parts
+            .filter(
+              d =>
+                touches(d, window) &&
+                Math.max(d.refEnd - d.refStart, d.altLength) >=
                   Math.max(floorBp, UNMARKED_SIDE_BP),
-              )
-              .map(d => ({
-                refStart: d.refStart,
-                refEnd: d.refEnd,
-                refLength: d.refEnd - d.refStart,
-                altLength: d.altLength,
-                inverted: false,
-                before: false,
-                after: false,
-              }))
-    })
+            )
+            .map(d => ({
+              refStart: d.refStart,
+              refEnd: d.refEnd,
+              refLength: d.refEnd - d.refStart,
+              altLength: d.altLength,
+              inverted: false,
+              before: d.refStart < window.start,
+              after: d.refEnd > window.end,
+            })),
+    )
 }
 
 // A change running past the window is read whole where the haplotype's walk
@@ -372,6 +368,18 @@ function edgeRead(h: HaplotypeDepartures, window: Span, reads: EdgeRead[]) {
   }
 }
 
+const sameDeparture = (a: Departure, b: Departure) =>
+  a.refStart === b.refStart &&
+  a.refEnd === b.refEnd &&
+  a.altLength === b.altLength &&
+  a.invertedBp === b.invertedBp &&
+  a.repeatedBp === b.repeatedBp
+
+// A second read's run is the window's run where it holds each of its
+// departures: one of the other size class can span it without being it
+const holds = (w: Run, run: Run) =>
+  run.parts.every(d => w.parts.some(p => sameDeparture(p, d)))
+
 function wholeElsewhere(
   haplotype: string,
   run: Run,
@@ -384,7 +392,7 @@ function wholeElsewhere(
     .flatMap(r => r.haplotypes.filter(h => h.haplotype === haplotype))
     .flatMap(h =>
       joinedRuns(h.departures)
-        .filter(w => w.refStart <= run.refStart && w.refEnd >= run.refEnd)
+        .filter(w => holds(w, run))
         .map(w => ({
           run: w,
           whole: bounded(w) && readWholeIn(w, h.covered, window),

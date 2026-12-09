@@ -296,7 +296,7 @@ export function carriersHere(
   return said.length > 0
     ? `Here, ${said.join('; ')}.`
     : notReadWhole > 0
-      ? 'Not every haplotype is read whole in this window, so its carriers are not counted here.'
+      ? 'Not every haplotype is read whole in this window, so no total of its carriers is given here.'
       : ''
 }
 
