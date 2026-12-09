@@ -254,66 +254,47 @@ const sameLengthRuns = (departures: Departure[]): Run[] =>
     invertedBp: 0,
   }))
 
-// A haplotype's changes at the floor: each run touching the window with a side
-// at the floor, so a haplotype with none has no change of the floor or more.
-// One that nets and turns under the floor is written as its departures
-// touching the window with a side of the floor or 1 kb, whichever is more,
-// where it has any, so a run reads the same wherever the window cuts it, its
-// edge words on what crosses
-function ownChanges(runs: Run[], floorBp: number, window: Span) {
-  return runs
-    .filter(run => touches(run, window))
-    .flatMap((run): OwnChange[] => {
-      const sides = sidesOf(run.parts)
-      const stated = run.parts.filter(
-        d =>
-          touches(d, window) &&
-          Math.max(d.refEnd - d.refStart, d.altLength) >=
-            Math.max(floorBp, UNMARKED_SIDE_BP),
-      )
-      return Math.max(sides.refLength, sides.altLength) < floorBp
-        ? []
-        : Math.abs(run.delta) >= floorBp ||
-            run.invertedBp >= floorBp ||
-            stated.length === 0
-          ? [ownChange(run, floorBp, window)]
-          : stated.map(d => ({
-              refStart: d.refStart,
-              refEnd: d.refEnd,
-              refLength: d.refEnd - d.refStart,
-              altLength: d.altLength,
-              inverted: false,
-              before: d.refStart < window.start,
-              after: d.refEnd > window.end,
-            }))
-    })
-}
+const departureLength = (d: Departure) => d.refEnd - d.refStart
 
-const pairable = (c: OwnChange) => !c.inverted
-
-const gapOf = (deletion: OwnChange, insertion: OwnChange) =>
+const gapOf = (deletion: Departure, insertion: Departure) =>
   insertion.refStart < deletion.refStart
     ? deletion.refStart - insertion.refStart
     : Math.max(0, insertion.refStart - deletion.refEnd)
 
-// A deletion and an insertion the window lists, written alike and under 50 bp
-// apart as the page joins pieces, are one change at the place spanning both,
-// "18 kb replaced by 18 kb", nearest first and each change in one at most:
-// GSTM1's 18,445 bp deletion and the 18,447 bp insertion 20 bp past it, not
-// C4's 33 kb module deleted 12 kb from where one is inserted. A pair one of
-// whose changes the window cuts is written with its edge words, as a run is;
-// one whose other change lies past the window is none
-function withPairs(changes: OwnChange[]) {
-  const deletions = changes.filter(c => pairable(c) && c.altLength === 0)
-  const insertions = changes.filter(c => pairable(c) && c.refLength === 0)
+const extentOf = (deletion: Departure, insertion: Departure) => ({
+  start: Math.min(deletion.refStart, insertion.refStart),
+  end: Math.max(deletion.refEnd, insertion.refStart),
+})
+
+const lies = (d: Departure, extent: Span) =>
+  isPoint(d)
+    ? d.refStart >= extent.start && d.refStart <= extent.end
+    : d.refStart < extent.end && d.refEnd > extent.start
+
+// A deletion and an insertion of one run, written alike and under 50 bp apart
+// as the page joins pieces, are one change at the stretch spanning both, "18
+// kb replaced by 18 kb", nearest first and each in one at most, where no other
+// departure of the run lies in that stretch: GSTM1's 18,445 bp deletion and
+// the 18,447 bp insertion 20 bp past it, not a 1.2 kb deletion with a 700 bp
+// and a 1.2 kb insertion after it, nor C4's 33 kb module deleted 12 kb from
+// where one is inserted
+function pairsOf(stated: Departure[], parts: Departure[]) {
+  const deletions = stated.filter(d => d.altLength === 0)
+  const insertions = stated.filter(d => isPoint(d))
   const candidates = deletions
     .flatMap(deletion =>
       insertions
         .filter(
           insertion =>
             twoFigures(insertion.altLength) ===
-              twoFigures(deletion.refLength) &&
-            gapOf(deletion, insertion) < STRUCTURAL_BP,
+              twoFigures(departureLength(deletion)) &&
+            gapOf(deletion, insertion) < STRUCTURAL_BP &&
+            parts.every(
+              d =>
+                d === deletion ||
+                d === insertion ||
+                !lies(d, extentOf(deletion, insertion)),
+            ),
         )
         .map(insertion => ({ deletion, insertion })),
     )
@@ -323,31 +304,88 @@ function withPairs(changes: OwnChange[]) {
         a.deletion.refStart - b.deletion.refStart ||
         a.insertion.refStart - b.insertion.refStart,
     )
-  const used = new Set<OwnChange>()
-  const pairs: OwnChange[] = []
-  for (const { deletion, insertion } of candidates) {
-    if (!used.has(deletion) && !used.has(insertion)) {
-      used.add(deletion)
-      used.add(insertion)
-      pairs.push({
-        refStart: Math.min(deletion.refStart, insertion.refStart),
-        refEnd: Math.max(deletion.refEnd, insertion.refStart),
-        refLength: deletion.refLength,
-        altLength: insertion.altLength,
-        inverted: false,
-        before: deletion.before || insertion.before,
-        after: deletion.after || insertion.after,
-        pair: {
-          deletion: { start: deletion.refStart, end: deletion.refEnd },
-          insertion: insertion.refStart,
-        },
-      })
+  const used = new Set<Departure>()
+  const pairs: { deletion: Departure; insertion: Departure }[] = []
+  for (const candidate of candidates) {
+    if (!used.has(candidate.deletion) && !used.has(candidate.insertion)) {
+      used.add(candidate.deletion)
+      used.add(candidate.insertion)
+      pairs.push(candidate)
     }
   }
-  return changes
-    .filter(c => !used.has(c))
-    .concat(pairs)
-    .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
+  return { pairs, single: stated.filter(d => !used.has(d)) }
+}
+
+const departureChange = (d: Departure, window: Span) => ({
+  refStart: d.refStart,
+  refEnd: d.refEnd,
+  refLength: departureLength(d),
+  altLength: d.altLength,
+  inverted: false,
+  before: d.refStart < window.start,
+  after: d.refEnd > window.end,
+})
+
+const pairChange = (
+  { deletion, insertion }: { deletion: Departure; insertion: Departure },
+  window: Span,
+) => {
+  const { start, end } = extentOf(deletion, insertion)
+  return {
+    refStart: start,
+    refEnd: end,
+    refLength: departureLength(deletion),
+    altLength: insertion.altLength,
+    inverted: false,
+    before: start < window.start,
+    after: end > window.end,
+    pair: {
+      deletion: { start: deletion.refStart, end: deletion.refEnd },
+      insertion: insertion.refStart,
+    },
+  }
+}
+
+// A haplotype's changes at the floor: each run touching the window with a side
+// at the floor, so a haplotype with none has no change of the floor or more.
+// One that nets and turns under the floor is written as its departures with a
+// side of the floor or 1 kb, whichever is more, paired over the whole run,
+// those touching the window and each pair with a part that does, where it has
+// any, so a run reads the same wherever the window cuts it, its edge words on
+// what crosses
+function ownChanges(runs: Run[], floorBp: number, window: Span) {
+  return runs
+    .filter(run => touches(run, window))
+    .flatMap((run): OwnChange[] => {
+      const sides = sidesOf(run.parts)
+      const { pairs, single } = pairsOf(
+        run.parts.filter(
+          d =>
+            Math.max(departureLength(d), d.altLength) >=
+            Math.max(floorBp, UNMARKED_SIDE_BP),
+        ),
+        run.parts,
+      )
+      const paired: OwnChange[] = pairs
+        .filter(
+          p => touches(p.deletion, window) || touches(p.insertion, window),
+        )
+        .map(p => pairChange(p, window))
+      const stated = paired
+        .concat(
+          single
+            .filter(d => touches(d, window))
+            .map(d => departureChange(d, window)),
+        )
+        .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
+      return Math.max(sides.refLength, sides.altLength) < floorBp
+        ? []
+        : Math.abs(run.delta) >= floorBp ||
+            run.invertedBp >= floorBp ||
+            stated.length === 0
+          ? [ownChange(run, floorBp, window)]
+          : stated
+    })
 }
 
 // A change running past the window is read whole where the haplotype's walk
@@ -615,12 +653,10 @@ export function writtenForms(
       const { runs, whole } = edgeRead(h, window, edgeReads)
       return {
         haplotype: h.haplotype,
-        changes: withPairs(
-          ownChanges(
-            runs.concat(sameLengthRuns(h.departures)),
-            floorBp,
-            window,
-          ),
+        changes: ownChanges(
+          runs.concat(sameLengthRuns(h.departures)),
+          floorBp,
+          window,
         ),
         covered: h.covered,
         whole,

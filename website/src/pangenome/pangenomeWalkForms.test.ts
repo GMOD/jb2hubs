@@ -1037,7 +1037,7 @@ test('a deletion and an insertion written alike and under 50 bp apart are one ch
         20,
         ['replacement alike'],
         [
-          '18,445 bp replaced by 18,447 bp: a deletion at 30,000–48,445, an insertion at 48,465',
+          '18,445 bp replaced by 18,447 bp: a deletion at 30,001–48,445, an insertion at 48,465',
         ],
       ],
     ],
@@ -1111,9 +1111,9 @@ test('of two insertions written alike the nearer pairs, and each change is in on
   )
 })
 
-// The window lists a run's parts that touch it, so an insertion 30 bp past its
-// end is not there to pair
-test("a deletion and an insertion the window's end falls between are no pair", () => {
+// A run read whole is paired over all its parts, so a pair the window's end
+// falls between is one change running past it
+test("a deletion and an insertion the window's end falls between are one change past it", () => {
   assert.deepEqual(
     drawnRows([
       ...many(100, 'REF', [], WIDE),
@@ -1126,7 +1126,144 @@ test("a deletion and an insertion the window's end falls between are no pair", (
     ]).map(([label, shares, kinds]) => [label, shares, kinds]),
     [
       ['', 100, []],
-      ['3 kb deletion', 30, ['deletion']],
+      [
+        '3 kb replaced by 3 kb, ending after this window',
+        30,
+        ['replacement alike'],
+      ],
+    ],
+  )
+})
+
+const COVERED: [number, number][] = [[0, 200_000]]
+const COPY_AT: KnownAllele = {
+  ...NULL,
+  told: [NULL.told![0]!, { ...NULL.told![1]!, at: 48_465 }],
+}
+
+const ALONE = 'the deletion alone: 30 of the 206 haplotypes (15%)'
+const WITH =
+  'the deletion with an insertion of a copy beside it: 20 of the 206 haplotypes (10%)'
+const COPY_ALONE =
+  'an insertion of a copy beside it alone: 6 of the 206 haplotypes (3%)'
+
+// GSTM1's 82 at chr1:109,680,001-109,715,000, at chr1:109,550,001-109,695,000
+// whose end cuts the deletion, and at chr1:109,702,366-109,850,000 which
+// starts past it: one change in each, the card counting them alike, and those
+// with only a deletion or only a copy where the window holds it
+for (const [name, window, row, card] of [
+  [
+    'the whole',
+    { start: 0, end: 100_000 },
+    '18 kb replaced by 18 kb',
+    [ALONE, WITH, COPY_ALONE],
+  ],
+  [
+    'its end cutting the deletion',
+    { start: 0, end: 40_000 },
+    '18 kb replaced by 18 kb, ending after this window',
+    [ALONE, WITH],
+  ],
+  [
+    'starting past the deletion',
+    { start: 48_454, end: 150_000 },
+    '18 kb replaced by 18 kb, starting before this window',
+    [WITH, COPY_ALONE],
+  ],
+] as const) {
+  test(`a pair read whole is one change in a window ${name}, and the card counts its parts`, () => {
+    const deletion = change(30_000, 48_445, 0)
+    const copy = change(48_465, 48_465, 18_447)
+    const forms = formsOfWalks(
+      [
+        ...many(150, 'REF', [], COVERED),
+        ...many(30, 'NULL', [deletion], COVERED),
+        ...many(20, 'COPY', [deletion, copy], COVERED),
+        ...many(6, 'ONLY', [copy], COVERED),
+      ],
+      window,
+    )
+    const panel = structuralPanel(forms, { alleles: [COPY_AT] })
+    assert.ok(panel?.rows.some(r => r.label === row && r.shares === 20))
+    assert.equal(
+      carriersHere(
+        HPRC_DATASET,
+        COPY_AT,
+        panel,
+        forms.forms.flatMap(f => f.members),
+        forms.pastEdge.length,
+      ),
+      `Here, ${card.join('; ')}.`,
+    )
+  })
+}
+
+// Another departure of the run between the two would make the stretch's
+// replacement 1,900 bp, not 1,200
+test('a deletion and an insertion written alike with another departure of the run between them are no pair', () => {
+  for (const [parts, words] of [
+    [
+      [
+        change(5000, 6200, 0),
+        change(6200, 6200, 700),
+        change(6210, 6210, 1200),
+      ],
+      '1.2 kb deletion, 1.2 kb insertion',
+    ],
+    [
+      [
+        change(5000, 6000, 0),
+        change(6010, 6010, 900),
+        change(6020, 6020, 1040),
+      ],
+      '1 kb insertion, 1 kb deletion',
+    ],
+  ] as const) {
+    assert.deepEqual(
+      panelOf(
+        [...many(100, 'REF', [], LONG), ...many(30, 'X', [...parts], LONG)],
+        [],
+        undefined,
+        HUNDRED_KB,
+      )?.rows.map(r => [
+        r.label,
+        r.shares,
+        r.marks.map(m => m.kind).toSorted(),
+      ]),
+      [
+        ['', 100, []],
+        [words, 30, ['deletion', 'insertion']],
+      ],
+    )
+  }
+})
+
+// One name over a pair and a single replacement: its hover says the sizes alone
+test('a row of pairs and single replacements alike gives the hover true of each', () => {
+  assert.deepEqual(
+    drawnRows(
+      [
+        ...many(150, 'REF', [], LONG),
+        ...many(
+          20,
+          'PAIR',
+          [change(30_000, 48_445, 0), change(48_465, 48_465, 18_447)],
+          LONG,
+        ),
+        ...many(10, 'ONE', [change(30_000, 48_445, 18_447)], LONG),
+      ],
+      [],
+      undefined,
+      HUNDRED_KB,
+    ),
+    [
+      ['', 150, [], []],
+      [
+        '18 kb replaced by 18 kb',
+        30,
+        ['replacement alike'],
+        ['18,445 bp replaced by 18,447 bp'],
+      ],
     ],
   )
 })

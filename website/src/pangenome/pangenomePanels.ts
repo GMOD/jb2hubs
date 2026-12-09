@@ -763,8 +763,15 @@ const basePairs = (bp: number) => bp.toLocaleString('en-US')
 // Where a walk row's change lies, for a name that would otherwise repeat: its
 // haplotypes' own starts, least to most, or the start of the place a row is
 // not aligned at, written by `at`
+// A place as the page writes regions, 1-based: a stretch by its first base, an
+// insertion by the base it follows
+const firstBase = (start: number, end: number) =>
+  start === end ? start : start + 1
+
 function placedWords(m: FormMark, words: string, at: (bp: number) => string) {
-  const starts = isChange(m) ? (m.owners ?? []).map(o => o.start) : [m.start]
+  const starts = isChange(m)
+    ? (m.owners ?? []).map(o => firstBase(o.start, o.end))
+    : [firstBase(m.start, m.end)]
   const [least, most] = bounds(starts.map(x => [x, x])).map(at)
   return least === most
     ? `${words} at ${least}`
@@ -807,25 +814,24 @@ const atOrBetween = (one: string, many: string, values: number[]) => {
     : `${many} between ${least} and ${most}`
 }
 
-// Where each side of a written pair lies over its haplotypes, as GSTM1's
-// hover ends ": a deletion at 109,683,912–109,702,357, an insertion at
-// 109,702,377"
+// Where each side of a written pair lies over its haplotypes, 1-based, as
+// GSTM1's hover ends ": a deletion at 109,683,913–109,702,357, an insertion at
+// 109,702,377", where every haplotype of the mark makes a pair
 const pairWords = (marks: FormMark[]) => {
-  const pairs = marks.flatMap(m =>
-    isChange(m) ? (m.owners ?? []).flatMap(o => (o.pair ? [o.pair] : [])) : [],
-  )
+  const owners = marks.flatMap(m => (isChange(m) ? (m.owners ?? []) : []))
+  const pairs = owners.flatMap(o => (o.pair ? [o.pair] : []))
   const deletions = pairs.map(p => p.deletion)
   const [start] = deletions
   const deletion =
     start &&
     deletions.every(d => d.start === start.start && d.end === start.end)
-      ? `a deletion at ${basePairs(start.start)}–${basePairs(start.end)}`
+      ? `a deletion at ${basePairs(start.start + 1)}–${basePairs(start.end)}`
       : atOrBetween(
           'a deletion starting',
           'deletions starting',
-          deletions.map(d => d.start),
+          deletions.map(d => d.start + 1),
         )
-  return pairs.length > 0
+  return pairs.length > 0 && pairs.length === owners.length
     ? `: ${deletion}, ${atOrBetween(
         'an insertion',
         'insertions',

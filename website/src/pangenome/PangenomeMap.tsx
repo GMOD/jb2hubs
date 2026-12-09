@@ -118,7 +118,10 @@ const LEGEND = [
   { look: 'inversion', says: 'inversion' },
   { look: 'replacement loss', says: 'shorter sequence here' },
   { look: 'replacement gain', says: 'longer sequence here' },
-  { look: 'replacement even', says: 'replaced by about as much sequence' },
+  {
+    look: 'replacement even',
+    says: 'about the same length here, sequence not compared',
+  },
   { look: 'shift', says: 'realigned: the sequence aligns elsewhere' },
   { look: 'rarer', says: 'another change, not named' },
   { look: 'uncalled', says: 'not aligned, or another route' },
