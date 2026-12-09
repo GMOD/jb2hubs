@@ -272,7 +272,10 @@ function ownChanges(departures: Departure[], floorBp: number, window: Span) {
 
 // A change running past the window is read whole where the haplotype's walk
 // runs on 50 bp past its far end, so nothing unread could join it
-const readWhole = (c: OwnChange, covered: [number, number][]) =>
+const readWhole = (
+  c: { refStart: number; refEnd: number; before: boolean; after: boolean },
+  covered: [number, number][],
+) =>
   (!c.before ||
     covered.some(
       ([a, b]) => a <= c.refStart - STRUCTURAL_BP && b >= c.refStart,
@@ -404,10 +407,26 @@ export function writtenForms(
     .map(h => ({
       haplotype: h.haplotype,
       changes: ownChanges(h.departures, floorBp, window),
+      edges: joinedRuns(h.departures).filter(
+        run =>
+          touches(run, window) &&
+          (run.refStart < window.start || run.refEnd > window.end),
+      ),
       covered: h.covered,
     }))
+  // every run past an edge, a change or under the floor, must be read whole:
+  // more past the edge could join it
   const whole = (h: (typeof own)[number]) =>
-    h.changes.every(c => readWhole(c, h.covered))
+    h.edges.every(run =>
+      readWhole(
+        {
+          ...run,
+          before: run.refStart < window.start,
+          after: run.refEnd > window.end,
+        },
+        h.covered,
+      ),
+    )
   const read = own.filter(whole)
   const places = placesOf(
     read.flatMap(h => h.changes.map(c => pointed(c, window))),

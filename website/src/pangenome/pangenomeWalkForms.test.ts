@@ -214,6 +214,52 @@ test('a change running past the window not read whole puts its haplotype among t
   )
 })
 
+// chr7:73.08 Mb: 380 whose 28 kb deletion starts before the window are not
+// read whole, and the shares left them out: 26 of 61 read "38%"
+test('those not read whole stay among the haplotypes shares are of', () => {
+  const window = { start: 20_000, end: 120_000 }
+  const covered: [number, number][] = [[10_000, 200_000]]
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(380, 'PAST', [change(0, 28_000, 0)], covered),
+        ...many(26, 'REF', [], covered),
+        ...many(35, 'INS', [change(60_000, 60_000, 28_000)], covered),
+      ],
+      window,
+    ),
+  )!
+  assert.deepEqual(
+    [panel.placed, panel.pastEdge, panel.rows.map(r => [r.label, r.shares])],
+    [
+      441,
+      380,
+      [
+        ['', 26],
+        ['28 kb insertion', 35],
+      ],
+    ],
+  )
+})
+
+// A 970 bp deletion past the window's end whose walk stops 40 bp past it may
+// join more there: under the floor or not, it is not read whole
+test('a run past the edge under the floor and not read whole puts its haplotype among those not read whole', () => {
+  const window = { start: 0, end: 100_000 }
+  const result = formsOfWalks(
+    [
+      ...many(100, 'REF', [], [[0, 200_000]]),
+      ...many(10, 'DEL', [change(40_000, 45_000, 0)], [[0, 200_000]]),
+      ...many(5, 'CUT', [change(99_500, 100_470, 0)], [[0, 100_510]]),
+    ],
+    window,
+  )
+  assert.deepEqual(
+    result.pastEdge,
+    many(5, 'CUT').map(h => h.haplotype),
+  )
+})
+
 // A 5 kb insertion at the window's last base dropped out of its list, and a
 // deletion ending where the window starts made a place 0 bp wide per haplotype
 test("a change at the window's end is in its list, and one ending where the window starts is no change of it", () => {

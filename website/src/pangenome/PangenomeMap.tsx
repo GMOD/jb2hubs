@@ -320,8 +320,8 @@ export default function PangenomeMap({
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
   const { rows, placed: aligned, unplaced, pastEdge, leftOut } = panel
   const uncalled = unplaced - pastEdge
-  const total = aligned + unplaced
-  const shown = rows.reduce((n, r) => n + r.shares, 0) + leftOut
+  const total = aligned + uncalled
+  const shown = rows.reduce((n, r) => n + r.shares, 0) + leftOut + pastEdge
   return (
     <>
       <div className={`ui-lanes${lit ? ' has-lit' : ''}`}>
@@ -380,10 +380,12 @@ export default function PangenomeMap({
             title={`No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${aligned}`}
           />
         )}
-        {unplaced * 100 >= total && pastEdge > 0 && (
+        {pastEdge > 0 && (
           <CountRow
-            name={`${pastEdge} not read whole here`}
-            title={`${pastEdge} of ${total} haplotypes have a change reaching beyond the window's edge that was not read whole; shares are of the other ${aligned}`}
+            name="not read whole here"
+            count={pastEdge}
+            share={percent(pastEdge, aligned)}
+            title={`${pastEdge} of ${total} haplotypes have a change reaching beyond the window's edge that was not read whole`}
           />
         )}
       </div>

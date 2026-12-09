@@ -257,7 +257,7 @@ test('a reading that states its floor counts in those whose rarer structure gain
   )
 })
 
-test('a reading with no panel counts apart the haplotypes with no call and those whose change runs past the window', () => {
+test('a reading with no panel counts apart the haplotypes with no call, and sets apart those not read whole among those it compares', () => {
   const omitted = Array.from({ length: 440 }, (_, i) => `HG${i}#1`)
   assert.equal(
     readingSentence(reading({ matrixRows: { order: [], omitted } }), 'GRCh38'),
@@ -268,7 +268,7 @@ test('a reading with no panel counts apart the haplotypes with no call and those
       reading({ pastEdge: 439, matrixRows: { order: [], omitted } }),
       'GRCh38',
     ),
-    "The 22 haplotypes the graph calls here share GRCh38's structure. The graph has no call for 1. 439 are not read whole here.",
+    "22 of the 461 haplotypes the graph calls here share GRCh38's structure. The other 439 are not read whole here. The graph has no call for 1.",
   )
   assert.equal(
     readingSentence(

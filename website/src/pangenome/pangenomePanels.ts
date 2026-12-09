@@ -357,8 +357,10 @@ export interface StructuralPanel {
   unplaced: number
   // those of them with a change running past the window
   pastEdge: number
-  // the rest, whom the shares are of, those with GRCh38's structure, and those
-  // whose only change is a stretch shifted at the same length
+  // whom the shares are of: those placed, and those not read whole here,
+  // whose change at an edge sets them apart; then those with GRCh38's
+  // structure, and those whose only change is a stretch shifted at the same
+  // length
   placed: number
   reference: number
   // placed, in no row: StructuralFormsResult's leftOut, by why
@@ -1052,7 +1054,9 @@ export function structuralPanel(
         lanesMayDrawEmpty: laneHaplotypes.filter(h => empty.has(h)),
         unplaced: result.unplaced.length,
         pastEdge: result.pastEdge.length,
-        placed: result.forms.reduce((n, f) => n + f.members.length, 0),
+        placed:
+          result.forms.reduce((n, f) => n + f.members.length, 0) +
+          result.pastEdge.length,
         reference: reference.length,
         leftOut: leftOut.size,
         leftOutWhy: leftOutCounts(result.leftOut ?? []),

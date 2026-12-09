@@ -114,6 +114,7 @@ function apartReasons(
   { past, inside, partly }: Reading['leftOut'],
   floorBp: number,
   rare = 0,
+  unread = 0,
 ) {
   return [
     {
@@ -135,6 +136,11 @@ function apartReasons(
       n: rare,
       says: 'a structure here that fewer than 1% share',
       verb: 'has' as const,
+    },
+    {
+      n: unread,
+      says: 'not read whole here',
+      verb: 'is' as const,
     },
   ]
     .filter(r => r.n > 0)
@@ -180,10 +186,12 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   const setApart = reading.setApart.concat(
     rare.map(haplotype => ({ haplotype })),
   )
-  const reasons = apartReasons(reading.leftOut, floorBp, rare.length)
+  // a walk reading compares those not read whole too, set apart as such
+  const unread = reading.source === 'walks' ? reading.pastEdge : 0
+  const reasons = apartReasons(reading.leftOut, floorBp, rare.length, unread)
   const leftOut = reasons.reduce((n, r) => n + r.n, 0)
-  const unaligned = reading.matrixRows.omitted.length
-  const uncalled = unaligned - reading.pastEdge
+  const unaligned = reading.matrixRows.omitted.length - unread
+  const uncalled = unaligned - (reading.pastEdge - unread)
   const called = reading.haplotypes - unaligned
   const compared = called - leftOut
   const whom =
@@ -218,7 +226,7 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
     ...(uncalled > 0
       ? [`The ${whose} has no call for ${uncalled.toLocaleString('en-US')}.`]
       : []),
-    ...(reading.pastEdge > 0
+    ...(reading.pastEdge > unread
       ? [
           `${reading.pastEdge.toLocaleString('en-US')} ${has(reading.pastEdge, 'is')} not read whole here.`,
         ]
