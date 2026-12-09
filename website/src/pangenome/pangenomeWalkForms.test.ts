@@ -308,6 +308,21 @@ test('replacements that gain alike are one row only where both their sides are a
   )
 })
 
+// chr5:117.45 Mb: HG04115#2 alone deletes 2,877 bp, and the reading sentence
+// counted it among those whose every change is under 1 kb
+test("a haplotype of the walks' other form is set apart with the reason true of it", () => {
+  const forms = formsOfWalks(
+    [...many(461, 'REF'), ...many(1, 'ODD', [change(5000, 7877, 0)])],
+    WINDOW,
+  )
+  assert.deepEqual(
+    forms.forms.filter(f => f.other).map(f => f.members),
+    [['ODD0#1']],
+  )
+  assert.deepEqual(forms.leftOut, [])
+  assert.deepEqual(forms.otherLeftOut, [{ haplotype: 'ODD0#1', why: 'inside' }])
+})
+
 // GSTT1: 9 haplotypes with the gene and a 2.16 kb inversion
 test('rows read off walks hold exactly their changes, and a smaller change makes a row of its own', () => {
   const rows = (exact: boolean) =>

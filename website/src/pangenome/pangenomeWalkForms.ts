@@ -236,15 +236,16 @@ function leftOutWhy(
         : undefined
 }
 
+const isReference = (f: StructuralForm) => !f.other && f.marks.length === 0
+
 export function referenceLeftOut(
   haplotypes: HaplotypeDepartures[],
   forms: StructuralForm[],
   floorBp: number,
   window: Span,
+  among: (f: StructuralForm) => boolean = isReference,
 ) {
-  const reference = new Set(
-    forms.filter(f => !f.other && f.marks.length === 0).flatMap(f => f.members),
-  )
+  const reference = new Set(forms.filter(among).flatMap(f => f.members))
   const placed = new Set(forms.flatMap(f => f.members))
   const walked = walkedByMost(
     haplotypes.filter(h => placed.has(h.haplotype)),
@@ -592,6 +593,13 @@ export function formsOfWalks(
     ...forms,
     floorBp: result.floorBp,
     leftOut: referenceLeftOut(haplotypes, forms.forms, result.floorBp, window),
+    otherLeftOut: referenceLeftOut(
+      haplotypes,
+      forms.forms,
+      result.floorBp,
+      window,
+      f => f.other === true,
+    ),
   }
 }
 

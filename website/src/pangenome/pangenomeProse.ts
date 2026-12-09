@@ -32,9 +32,6 @@ export function humanBytes(bytes: number) {
 export const foldCaption = (belowBp: number) =>
   belowBp > 0 ? `Changes under ${bp(belowBp)} are left out.` : undefined
 
-export const steps = (n: number) =>
-  n >= 1000 ? `${Number((n / 1000).toPrecision(2))} k` : `${n}`
-
 // One share format for the page: a nonzero share under 1% reads "<1%".
 export const percent = (n: number, of: number) =>
   n > 0 && n < of / 100 ? '<1%' : `${Math.round((100 * n) / of)}%`
@@ -113,6 +110,7 @@ const has = (n: number, verb: 'has' | 'is') =>
 export function leftOutReasons(
   { past, inside, partly }: Reading['leftOut'],
   floorBp: number,
+  rare = 0,
 ) {
   return nameList([
     ...(past > 0
@@ -127,6 +125,11 @@ export function leftOutReasons(
       : []),
     ...(partly > 0
       ? [`${partly} ${has(partly, 'is')} aligned to only part of this window`]
+      : []),
+    ...(rare > 0
+      ? [
+          `${rare} ${has(rare, 'has')} a structure here that fewer than 1% share`,
+        ]
       : []),
   ])
 }
@@ -146,12 +149,17 @@ const count = (n: number, noun: string) =>
 // What a window with no map says: the haplotypes called in it share one
 // structure. Those with no call are counted apart, as are those with no call
 // but a change reaching past the window, not read whole (at chr9:40.25 Mb the
-// graph calls 22 of its 462), and those the rows would leave out.
+// graph calls 22 of its 462), those the rows would leave out, and those with
+// a structure fewer than 1% share: at chr5:117.45 Mb, HG04115#2's 2.88 kb
+// deletion inside the window. A rare structure gaining or losing under the
+// floor is said apart only where the sentence states the floor.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
   const floorBp = reading.floorBp ?? 0
   const { past, inside, partly } = reading.leftOut
-  const leftOut = past + inside + partly
+  const underFloor = reading.nonReferenceMajority === 0 && stated(floorBp)
+  const rare = underFloor ? 0 : reading.rareCarriers
+  const leftOut = past + inside + partly + rare
   const unaligned = reading.matrixRows.omitted.length
   const uncalled = unaligned - reading.pastEdge
   const called = reading.haplotypes - unaligned
@@ -163,18 +171,17 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
         ? `the ${count(called, 'haplotype')} the ${whose} calls here`
         : `the ${whose}'s ${reading.haplotypes} haplotypes`
   const here = leftOut === 0 && unaligned === 0 ? ' here' : ''
-  const whole =
-    reading.nonReferenceMajority === 0 && stated(floorBp)
-      ? `In ${among}${here}, each change gains or loses under ${bp(floorBp)}.`
-      : `${among.charAt(0).toUpperCase()}${among.slice(1)} ${compared === 1 ? 'has' : 'share'} ${
-          reading.nonReferenceMajority > 0
-            ? `one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
-            : `${referenceLabel}'s structure${here}`
-        }.`
+  const whole = underFloor
+    ? `In ${among}${here}, each change gains or loses under ${bp(floorBp)}.`
+    : `${among.charAt(0).toUpperCase()}${among.slice(1)} ${compared === 1 ? 'has' : 'share'} ${
+        reading.nonReferenceMajority > 0
+          ? `one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
+          : `${referenceLabel}'s structure${here}`
+      }.`
   const apart = [
     ...(leftOut > 0
       ? [
-          `The other ${leftOut.toLocaleString('en-US')} ${has(leftOut, 'is')} set apart: ${leftOutReasons(reading.leftOut, floorBp)}.`,
+          `The other ${leftOut.toLocaleString('en-US')} ${has(leftOut, 'is')} set apart: ${leftOutReasons(reading.leftOut, floorBp, rare)}.`,
         ]
       : []),
     ...(uncalled > 0
@@ -188,11 +195,11 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   ]
     .map(s => ` ${s}`)
     .join('')
-  const rare =
-    reading.rareCarriers > 0
+  const rarer =
+    reading.rareCarriers > rare
       ? ` ${count(reading.rareCarriers, 'haplotype')} also ${reading.rareCarriers === 1 ? 'carries' : 'carry'} something rarer.`
       : ''
-  return `${whole}${apart}${rare}`
+  return `${whole}${apart}${rarer}`
 }
 
 // A panel this small names its carriers; a larger one counts them.

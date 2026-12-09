@@ -33,6 +33,8 @@ export interface Reading {
   // Undefined where nothing in the window tells the haplotypes apart.
   panel?: StructuralPanel
   pastEdge: number
+  // the reasons the haplotypes no row could hold are set apart, and those with
+  // a structure fewer than 1% share and no such reason
   leftOut: ReturnType<typeof leftOutCounts>
   floorBp?: number
   rareCarriers: number
@@ -147,6 +149,8 @@ async function readForms(
   )
   const region = forms.widened ? { ...asked, ...forms.widened } : asked
   const alleles = allelesIn(dataset, region)
+  const leftOut = [...(forms.leftOut ?? []), ...(forms.otherLeftOut ?? [])]
+  const said = new Set(leftOut.map(l => l.haplotype))
   const reading: Reading = {
     source,
     haplotypes,
@@ -157,9 +161,9 @@ async function readForms(
       exact: source === 'walks',
     }),
     pastEdge: forms.pastEdge.length,
-    leftOut: leftOutCounts(forms.leftOut ?? []),
+    leftOut: leftOutCounts(leftOut),
     floorBp: forms.floorBp,
-    rareCarriers: forms.rareCarriers.length,
+    rareCarriers: forms.rareCarriers.filter(h => !said.has(h)).length,
     nonReferenceMajority: forms.nonReferenceMajority,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),

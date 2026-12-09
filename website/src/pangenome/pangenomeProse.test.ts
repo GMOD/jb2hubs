@@ -21,7 +21,6 @@ import {
   readingSentence,
   referenceRowLabel,
   spoken,
-  steps,
 } from './pangenomeProse.ts'
 import { parseSvStateRow, structuralForms } from './pangenomeSvStates.ts'
 
@@ -32,8 +31,6 @@ test('sizes read to two figures, in the unit that fits', () => {
   assert.equal(bp(79), '79 bp')
   assert.equal(bp(18_446), '18 kb')
   assert.equal(bp(1_567_699), '1.6 Mb')
-  assert.equal(steps(950), '950')
-  assert.equal(steps(14_310), '14 k')
 })
 
 test('a nonzero share under 1% reads <1%', () => {
@@ -205,7 +202,25 @@ test('a reading with no panel says the haplotypes share one structure', () => {
       reading({ nonReferenceMajority: 2, rareCarriers: 1 }),
       'GRCh38',
     ),
-    "The graph's 462 haplotypes share one structure here, which differs from GRCh38 at 2 sites. 1 haplotype also carries something rarer.",
+    '461 of the 462 haplotypes the graph calls here share one structure, which differs from GRCh38 at 2 sites. The other 1 is set apart: 1 has a structure here that fewer than 1% share.',
+  )
+  assert.equal(
+    readingSentence(reading({ source: 'callset', rareCarriers: 3 }), 'GRCh38'),
+    "459 of the 462 haplotypes the callset calls here share GRCh38's structure. The other 3 are set apart: 3 have a structure here that fewer than 1% share.",
+  )
+})
+
+test('a reading that states its floor counts in those whose rarer structure gains or loses under it', () => {
+  assert.equal(
+    readingSentence(reading({ floorBp: 1000, rareCarriers: 2 }), 'GRCh38'),
+    "In the graph's 462 haplotypes here, each change gains or loses under 1 kb. 2 haplotypes also carry something rarer.",
+  )
+  assert.equal(
+    readingSentence(
+      reading({ floorBp: 1000, leftOut: { inside: 1, past: 0, partly: 0 } }),
+      'GRCh38',
+    ),
+    'In 461 of the 462 haplotypes the graph calls here, each change gains or loses under 1 kb. The other 1 is set apart: 1 has a change of 1 kb or more inside this window.',
   )
 })
 

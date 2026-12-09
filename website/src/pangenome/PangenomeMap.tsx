@@ -369,7 +369,7 @@ export default function PangenomeMap({
             name="other combinations"
             count={aligned - shown}
             share={percent(aligned - shown, aligned)}
-            title="Haplotypes whose changes here are a combination no row above has"
+            title="Haplotypes not counted in a row above"
           />
         )}
         {leftOut > 0 && (

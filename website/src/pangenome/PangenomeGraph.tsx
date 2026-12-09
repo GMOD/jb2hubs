@@ -7,12 +7,11 @@ import '../styles/pangenome.css'
 
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import { layoutClient } from './pangenomeGraphLayout.ts'
-import { bp, foldCaption, steps } from './pangenomeProse.ts'
+import { bp, foldCaption } from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
 
 import type { GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
-import type { AbridgedWalk } from './pangenomeWalkCut.ts'
 
 // The page gives up on a stalled read or layout after this long.
 const DEADLINE_MS = 30_000
@@ -23,9 +22,6 @@ const draw = layoutClient(
       type: 'module',
     }),
 )
-
-const blockLabel = (w: AbridgedWalk) =>
-  `${w.haplotype}: ${steps(w.steps)} steps, ${bp(w.bp)} not loaded`
 
 // A drawing of the window, kept on screen while the next one draws; `failed`
 // is an error the page shows, not one a newer request superseded.
@@ -102,8 +98,8 @@ export default function PangenomeGraph({
         <details className="ui-fold">
           <summary>
             {data.abridged.length === 1
-              ? '1 haplotype is abridged here, drawn without the nodes of its runs off the reference'
-              : `${data.abridged.length} haplotypes are abridged here, drawn without the nodes of their runs off the reference`}
+              ? 'A haplotype is abridged here, drawn without the nodes of its runs off the reference'
+              : 'Some haplotypes are abridged here, drawn without the nodes of their runs off the reference'}
           </summary>
           <p className="ui-hint">Click one to read its walk in full.</p>
           <p className="ui-actions">
@@ -117,7 +113,7 @@ export default function PangenomeGraph({
                   onExpand(w.haplotype)
                 }}
               >
-                {blockLabel(w)}
+                {w.haplotype}: not loaded in full
               </button>
             ))}
           </p>

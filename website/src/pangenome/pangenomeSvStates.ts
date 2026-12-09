@@ -327,9 +327,11 @@ export interface StructuralFormsResult {
   // the fewest carriers a state needs to tell a form apart
   minCarriers: number
   // walks only: the reference form's haplotypes with a change of floorBp or
-  // more no form states, and each change's carriers by changeKey
+  // more no form states, the same reasons for the other form's, and each
+  // change's carriers by changeKey
   floorBp?: number
   leftOut?: LeftOut[]
+  otherLeftOut?: LeftOut[]
   stateCarriers?: Record<string, string[]>
 }
 
