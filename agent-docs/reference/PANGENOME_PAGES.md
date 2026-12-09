@@ -103,9 +103,9 @@ window in the /protein-browser's shape:
 
 - **On screen:** a ruler, the window's genes, then the reference's structure and
   one row per group of structural forms, each with its share of the placed
-  haplotypes, an "other combinations" row so the shares add up, and a count of
-  the haplotypes it cannot place in the window. Under it, a key names each kind
-  of mark the window draws, and only those.
+  haplotypes, an "in no row above" row so the shares add up, and a count of the
+  haplotypes it cannot place in the window. Under it, a key names each kind of
+  mark the window draws, and only those.
 - **One button:** "Open in JBrowse" opens the first launch, and the others are
   plain links beside it, each with what it draws as its tooltip. Clicking a row
   focuses it: the button then names and opens that row's haplotype as a lane,
@@ -553,7 +553,7 @@ A window is a graph page where all three hold, else a walk-rows page:
 
 - its whole window draws as one folded graph, the only window the worker cuts
   (no per-row cut, no narrower fallback);
-- "other combinations" holds 10% or less of the placed haplotypes;
+- "in no row above" holds 10% or less of the placed haplotypes;
 - a row besides the reference's lights a node or link of the fold the reference
   row does not.
 
@@ -586,15 +586,15 @@ What its map and graph say:
 ### Off the example list
 
 AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule
-(AMY1 and LPA put a quarter or more in other combinations, HLA, KIR and GYPA /
-GYPB were cut too large to fold whole until they folded from runs on 2026-12-06,
-and FLNA's inversion lights no node the reference row does not), so they are
-`unlisted` for now. A walk-rows page of a fixed panel was built for them on
-2026-11-28 and dropped the same day: the owner keeps individual walks to a
-multiway synteny view of their own, so no page draws walk rows and none opens
-the walk lanes (`hprc_v2_1_walk_lanes`) either: the Haplotypes launch and a
-row's own lanes launch are gone, and a row click only lights the graph. A typed
-window over one of these loci still gets a map and, where it folds, a graph.
+(AMY1 and LPA put a quarter or more in no row, HLA, KIR and GYPA / GYPB were cut
+too large to fold whole until they folded from runs on 2026-12-06, and FLNA's
+inversion lights no node the reference row does not), so they are `unlisted` for
+now. A walk-rows page of a fixed panel was built for them on 2026-11-28 and
+dropped the same day: the owner keeps individual walks to a multiway synteny
+view of their own, so no page draws walk rows and none opens the walk lanes
+(`hprc_v2_1_walk_lanes`) either: the Haplotypes launch and a row's own lanes
+launch are gone, and a row click only lights the graph. A typed window over one
+of these loci still gets a map and, where it folds, a graph.
 
 **The window is drawn as Bandage does, folded, before any click**
 (`PangenomeGraph.tsx`). The page opens with the graph of the whole window, every

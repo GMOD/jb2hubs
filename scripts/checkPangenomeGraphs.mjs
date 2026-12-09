@@ -8,7 +8,7 @@
 // A graph page:
 // - opens on its whole window as one folded graph, and draws it whole on
 //   every click
-// - holds 10% or less of its placed haplotypes in "other combinations"
+// - holds 10% or less of its placed haplotypes in "in no row above"
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off GRCh38's route
@@ -59,7 +59,7 @@ if (!base) {
 const SITE = base.replace(/\/+$/, '')
 const TIMEOUT = Number(values.timeout)
 const OTHER_MOST = 0.1
-const OTHER_ROW = 'other combinations'
+const OTHER_ROW = 'in no row above'
 
 if (values.out) {
   fs.mkdirSync(values.out, { recursive: true })
