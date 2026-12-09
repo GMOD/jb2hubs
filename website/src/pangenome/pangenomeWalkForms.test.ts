@@ -358,6 +358,38 @@ test("the allele card counts each haplotype by its own change, and a row is name
   )
 })
 
+const NULL: KnownAllele = {
+  ...GENE,
+  start: 30_000,
+  end: 48_445,
+  drawn: [],
+  told: [
+    { gain: false, bp: 18_445, label: 'the deletion' },
+    { gain: true, bp: 18_447, label: 'an insertion of a copy beside it' },
+  ],
+}
+
+// GSTM1: the card said "the deletion: 387 of the 461 haplotypes (84%)",
+// counting 82 that also insert a copy beside it, whose row says so
+test("the allele card counts each haplotype once, by the set of the allele's changes it makes", () => {
+  const deletion = change(30_000, 48_445, 0)
+  const haplotypes = [
+    ...many(150, 'REF', [], LONG),
+    ...many(30, 'NULL', [deletion], LONG),
+    ...many(20, 'COPY', [deletion, change(48_505, 48_505, 18_447)], LONG),
+  ]
+  const forms = formsOfWalks(haplotypes, { start: 0, end: 100_000 })
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      NULL,
+      structuralPanel(forms, { alleles: [NULL] }),
+      forms.forms.flatMap(f => f.members),
+    ),
+    'Here, the deletion alone: 30 of the 200 haplotypes (15%); the deletion with an insertion of a copy beside it: 20 of the 200 haplotypes (10%).',
+  )
+})
+
 test('a replacement that loses as much as a deletion allele is not the allele', () => {
   assert.deepEqual(
     named(

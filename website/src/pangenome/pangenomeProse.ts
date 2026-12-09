@@ -7,6 +7,7 @@ import { formatRegion } from './pangenomeRegion.ts'
 import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
+import type { Owner } from './pangenomeMarks.ts'
 import type { StructuralPanel } from './pangenomePanels.ts'
 
 export const bp = (n: number) =>
@@ -247,22 +248,39 @@ function nameList(names: string[]) {
     : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-// Who in the window carries each change an allele is counted by: on a walk
-// page each placed haplotype whose own change is it, in a row or not; else
-// read off the map's rows, so the box and the rows count the same haplotypes.
-// Where none carries it, a walk reading states no count, and a callset
-// reading the allele's own `inPanel`, read off that callset.
+// Who in the window carries each change an allele is counted by. On a walk
+// page each placed haplotype is counted once, by the set of those changes its
+// own walk makes, in a row or not: GSTM1's "the deletion alone" and "the
+// deletion with an insertion of a copy beside it" share no haplotype. Else the
+// changes are read off the map's rows, so the box and the rows count the same
+// haplotypes. Where none carries it, a walk reading states no count, and a
+// callset reading the allele's own `inPanel`, read off that callset.
 export function carriersHere(
   dataset: PangenomeDataset,
   allele: KnownAllele,
   panel: StructuralPanel | undefined,
   panelHaplotypes: string[],
 ) {
-  const said = panel
-    ? countedChanges(allele).flatMap(change =>
-        carriersOf(dataset, panel, change, panelHaplotypes),
+  const counted = countedChanges(allele)
+  const said = panel?.owned
+    ? ownCarriers(counted, panel.owned).map(
+        ({ label, members }) =>
+          `${label}: ${countSaid(dataset, panel, members, panelHaplotypes)}`,
       )
-    : []
+    : panel
+      ? counted.flatMap(change => {
+          const members = new Set(
+            panel.rows
+              .filter(r => r.marks.some(change.is))
+              .flatMap(r => r.members),
+          )
+          return members.size > 0
+            ? [
+                `${change.label}: ${countSaid(dataset, panel, members, panelHaplotypes)}`,
+              ]
+            : []
+        })
+      : []
   return said.length > 0
     ? `Here, ${said.join('; ')}.`
     : panel?.exact
@@ -270,33 +288,65 @@ export function carriersHere(
       : `In this panel: ${allele.inPanel}.`
 }
 
-function carriersOf(
+// Each set of an allele's counted changes some haplotype's own walk makes,
+// with the haplotypes that make exactly that set: "the deletion alone", "the
+// deletion with an insertion of a copy beside it"
+function ownCarriers(
+  counted: ReturnType<typeof countedChanges>,
+  owned: readonly Owner[],
+) {
+  const carried = new Map<string, number[]>()
+  for (const o of owned) {
+    counted.forEach((change, i) => {
+      const held = carried.get(o.haplotype) ?? []
+      if (change.isOwn(o) && !held.includes(i)) {
+        carried.set(o.haplotype, held.concat(i))
+      }
+    })
+  }
+  const sets = new Map<string, { indices: number[]; members: Set<string> }>()
+  for (const [haplotype, indices] of carried) {
+    const sorted = indices.toSorted((a, b) => a - b)
+    const key = sorted.join(',')
+    const held = sets.get(key) ?? { indices: sorted, members: new Set() }
+    held.members.add(haplotype)
+    sets.set(key, held)
+  }
+  const labelOf = (i: number) => counted[i]?.label ?? ''
+  return [...sets.values()]
+    .toSorted(
+      (a, b) =>
+        (a.indices[0] ?? 0) - (b.indices[0] ?? 0) ||
+        a.indices.length - b.indices.length,
+    )
+    .map(({ indices, members }) => {
+      const [first, ...rest] = indices.map(labelOf)
+      return {
+        label:
+          rest.length > 0
+            ? `${first} with ${nameList(rest)}`
+            : counted.length > 1
+              ? `${first} alone`
+              : (first ?? ''),
+        members,
+      }
+    })
+}
+
+function countSaid(
   dataset: PangenomeDataset,
   panel: StructuralPanel,
-  change: ReturnType<typeof countedChanges>[number],
+  members: ReadonlySet<string>,
   panelHaplotypes: string[],
 ) {
-  const members = new Set(
-    panel.owned
-      ? panel.owned.filter(change.isOwn).map(o => o.haplotype)
-      : panel.rows.filter(r => r.marks.some(change.is)).flatMap(r => r.members),
-  )
   const others = panelHaplotypes.filter(h => !members.has(h))
   const named = (haplotypes: string[]) =>
     nameList(haplotypes.map(h => haplotypeName(dataset, h)))
-  return members.size > 0
-    ? [
-        `${change.label}: ${
-          panelHaplotypes.length > NAMED_PANEL_MAX
-            ? `${members.size} of the ${panel.placed} haplotypes (${percent(members.size, panel.placed)})`
-            : others.length > 0 &&
-                others.length <= 3 &&
-                members.size > others.length
-              ? `all but ${named(others)}`
-              : named([...members])
-        }`,
-      ]
-    : []
+  return panelHaplotypes.length > NAMED_PANEL_MAX
+    ? `${members.size} of the ${panel.placed} haplotypes (${percent(members.size, panel.placed)})`
+    : others.length > 0 && others.length <= 3 && members.size > others.length
+      ? `all but ${named(others)}`
+      : named([...members])
 }
 
 // What the live region reads out when an answer arrives. It sits outside the
