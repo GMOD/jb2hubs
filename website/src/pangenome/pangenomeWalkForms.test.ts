@@ -271,6 +271,16 @@ test('a window whose rows draw no change is no map, and the one set apart is nam
   assert.equal(result.nonReferenceMajority, 0)
 })
 
+test('one in no row whose changes each gain or lose under the floor is set apart as too few share them, not for a change of the floor', () => {
+  const result = formsOfWalks(
+    [...many(461, 'REF'), ...many(1, 'SWAP', [change(5000, 7000, 2010)])],
+    { start: 0, end: 100_000 },
+  )
+  assert.equal(result.floorBp, 1000)
+  assert.deepEqual(result.otherLeftOut, [])
+  assert.deepEqual(result.rareCarriers, ['SWAP0#1'])
+})
+
 test('a stretch most haplotypes walk and one leaves out sets it apart; one none walk does not', () => {
   const hole: [number, number][] = [
     [WINDOW.start, 9000],

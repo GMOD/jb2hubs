@@ -301,10 +301,21 @@ const spanOfAll = (values: number[]): readonly [number, number] => [
   values.reduce((a, b) => Math.max(a, b), -Infinity),
 ]
 
-// Why a haplotype in no row is set apart, where the reading sentence says so
-const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> => {
+// Why a haplotype in no row is set apart, where the reading sentence says so:
+// a change inside the window that gains, loses or turns the floor, else one
+// running past it, else a place it is not aligned at; one with none of these
+// has a structure here too few share
+const apartWhy = (
+  items: Item[],
+  floorBp: number,
+): Omit<LeftOut, 'haplotype'> | undefined => {
   const inside = items.flatMap(i =>
-    i.change && !i.change.past ? [i.change] : [],
+    i.change &&
+    !i.change.past &&
+    (i.change.inverted ||
+      Math.abs(i.change.altLength - i.change.refLength) >= floorBp)
+      ? [i.change]
+      : [],
   )
   const [only] = inside
   return only
@@ -316,7 +327,9 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> => {
       : { why: 'inside' }
     : items.some(i => i.change?.past)
       ? { why: 'past' }
-      : { why: 'partly' }
+      : items.some(i => !i.change)
+        ? { why: 'partly' }
+        : undefined
 }
 
 // Each placed haplotype's list: its own changes, each written as the page
@@ -435,7 +448,13 @@ export function writtenForms(
     })),
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
     otherLeftOut: unrowed.flatMap(([, members]) =>
-      members.map(m => ({ haplotype: m.haplotype, ...apartWhy(m.items) })),
+      members.flatMap(m => {
+        const why = apartWhy(m.items, floorBp)
+        return why ? [{ haplotype: m.haplotype, ...why }] : []
+      }),
+    ),
+    rare: unrowed.flatMap(([, members]) =>
+      members.flatMap(m => (apartWhy(m.items, floorBp) ? [] : [m.haplotype])),
     ),
     nonReferenceMajority: places.filter(
       (_, site) =>
@@ -469,7 +488,7 @@ export function formsOfWalks(
     forms: written.forms,
     unplaced: result.unplaced,
     pastEdge: result.pastEdge,
-    rareCarriers: [],
+    rareCarriers: written.rare,
     nonReferenceMajority: written.nonReferenceMajority,
     minCarriers: result.minCarriers,
     floorBp: result.floorBp,

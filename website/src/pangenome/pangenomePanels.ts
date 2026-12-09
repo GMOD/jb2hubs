@@ -715,9 +715,10 @@ function panelRows(
 }
 
 // A walk row's change is a cited allele where each haplotype's own change is
-// it, at its own place and size
+// it, at its own place and size; a change running past the window is not read
+// whole and is none
 function writtenAllele(m: FormMark, alleles: readonly KnownAllele[]) {
-  const change = isChange(m) ? m : undefined
+  const change = isChange(m) && m.state !== PAST_WORDS ? m : undefined
   const found = (change?.owners ?? []).map(o =>
     change ? drawnChangeOf({ ...change, ...o }, alleles) : undefined,
   )
