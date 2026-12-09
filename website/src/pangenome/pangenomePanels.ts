@@ -786,6 +786,9 @@ const unionSpread = (marks: FormMark[]) => {
     : undefined
 }
 
+const repeated = (names: string[]) => (name: string) =>
+  names.filter(n => n === name).length > 1
+
 // Walk rows: the haplotypes whose own changes read alike, a cited allele's
 // name read as its words, are one row, named by those words; where names of
 // rows drawn would repeat they name every change, then each change's place,
@@ -866,8 +869,6 @@ function writtenRows(
       m => placedWords(m, wordOf(r)(m), window, digits),
       cited(r),
     ).join(', ')
-  const repeated = (names: string[]) => (name: string) =>
-    names.filter(n => n === name).length > 1
   const others = rows.filter(
     r => r.marks.length > 0 && r.members.length >= minCarriers,
   )
