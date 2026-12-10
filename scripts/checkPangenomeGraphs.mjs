@@ -12,8 +12,7 @@
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off GRCh38's route
-// - prints each row's count under "haplotypes with exactly these", or
-//   "haplotypes" where the rows leave out changes under 1 kb or more: the
+// - prints each row's count under "haplotypes": the
 //   haplotypes whose own departures in the walk file make exactly the row's
 //   changes, at the sizes its name states to two figures where it states
 //   them all, and no others; and calls a change a deletion or an insertion
@@ -73,7 +72,7 @@ const site = (file, of = '../website/src/pangenome') =>
 const { HPRC_DATASET } = await site('pangenomeDataset.ts')
 const { regionAnswer } = await site('pangenomeAnswer.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
-const { countHeading, referenceRowLabel } = await site('pangenomeProse.ts')
+const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
 const { FOLD_BELOW_BP } = await site('pangenomeGraphLayout.ts')
 const fromWebsite = createRequire(
@@ -565,7 +564,7 @@ function mapProblems(map, facts) {
   const expected =
     sum(facts.rows.map(r => r.members.length)) + (facts.panel?.leftOut ?? 0)
   const placed = facts.panel?.placed ?? 0
-  const countHead = facts.panel ? countHeading(facts.panel) : 'haplotypes'
+  const countHead = 'haplotypes'
   const said = map.allele.flatMap(text =>
     [
       ...text
