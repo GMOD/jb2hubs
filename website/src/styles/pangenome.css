@@ -391,6 +391,26 @@
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+.ui-graph-pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 900px;
+  min-height: 16rem;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  animation: ui-pending-pulse 1.6s ease-in-out infinite;
+}
+@keyframes ui-pending-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-graph-pending {
+    animation: none;
+  }
+}
 .ui-graph > figcaption {
   margin-top: 0.25rem;
   font-size: var(--text-sm);
@@ -405,6 +425,19 @@
 }
 .ui-answer .ui-actions > a:not(.ui-btn) {
   font-size: var(--text-sm);
+}
+/* The heading with the launches beside it, which wrap under it on a narrow
+   window. */
+.ui-answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 0.6rem;
+}
+.ui-answer .ui-answer-head > * {
+  margin: 0;
 }
 
 /* --- Folds ----------------------------------------------------------------- */

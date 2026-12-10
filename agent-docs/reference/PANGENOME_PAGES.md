@@ -903,9 +903,16 @@ matrix, and KIR draws an almost empty matrix.
   case, and names its gene on the map whole, not by prefix: HP, mouse's a and
   fly's w, g, f and px drew grey in their own examples. The box suggests only
   genes on a sequence the graph holds, since mouse's graph has no chrY for Sry.
-- **The url holds the question as `?region=`.** A window past
-  `MAX_DETAIL_WINDOW_BP` (150 kb) gets the graph, plus the bubble lanes where
-  the dataset has no callset, since a callset has no coarse tier.
+- **The url holds the question as `?region=` and a clicked row as `?row=`.** A
+  bare visit writes its opening example into the url, so every view the page
+  shows can be copied as a link; asking a new question clears `?row=`. While the
+  first drawing of a graph loads, the page says so in the space the graph will
+  fill (2026-12-10: a bare visit showed neither the place nor that the graph was
+  coming). Open in JBrowse and the other launches sit beside the answer's
+  heading, so the map and the graph read as one block (Colin's pick,
+  2026-12-10). A window past `MAX_DETAIL_WINDOW_BP` (150 kb) gets the graph,
+  plus the bubble lanes where the dataset has no callset, since a callset has no
+  coarse tier.
 - **The repo commits no panel.** `check-pangenome-launches` asks the live
   sidecar for each example's window the way the box does and boots what
   `regionLaunches` returns, so the check opens the urls the page offers. The

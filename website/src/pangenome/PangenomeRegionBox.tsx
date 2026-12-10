@@ -123,19 +123,22 @@ const litRows = (
 const graphGenes = ({ genes, named }: RegionAnswer) =>
   named.length > 0 ? genes.filter(g => named.includes(g.symbol)) : genes
 
-// One question's answer: the map, then one button and the other launches
-// beside it. Mounted per question, so a focused row and a walk read in full
-// belong to the answer they were picked in.
+// One question's answer: its heading with one button and the other launches
+// beside it, then the map and the graph. Mounted per question, so a walk read in full belongs to
+// the answer it was picked in.
 function Answer({
   answer,
   asked,
   dataset,
+  focus,
+  onFocus,
 }: {
   answer: RegionAnswer
   asked: string
   dataset: PangenomeDataset
+  focus: string
+  onFocus: (haplotype?: string) => void
 }) {
-  const [focus, setFocus] = useState<string>()
   const [expand, setExpand] = useState<string[]>([])
   const { region, reading, launches } = answer
   const { walksUrl } = dataset
@@ -167,19 +170,46 @@ function Answer({
   const drawing = useGraphDrawing(graphed)
   return (
     <section className="ui-answer">
-      <h2>
-        {answer.title ?? located}{' '}
-        {answer.title && (
-          <span className="ui-sub">
-            {[
-              ...(answer.example?.description
-                ? [answer.example.description]
-                : []),
-              ...(located === asked ? [] : [located]),
-            ].join(', ')}
-          </span>
+      <div className="ui-answer-head">
+        <h2>
+          {answer.title ?? located}{' '}
+          {answer.title && (
+            <span className="ui-sub">
+              {[
+                ...(answer.example?.description
+                  ? [answer.example.description]
+                  : []),
+                ...(located === asked ? [] : [located]),
+              ].join(', ')}
+            </span>
+          )}
+        </h2>
+        {open ? (
+          <p className="ui-actions">
+            <a
+              className="ui-btn"
+              href={open}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in JBrowse ↗
+            </a>
+            {launches.slice(1).map(l => (
+              <a
+                key={l.kind}
+                href={l.url}
+                title={l.about}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {l.label} ↗
+              </a>
+            ))}
+          </p>
+        ) : (
+          <p className="ui-hint">Nothing draws legibly at this window.</p>
         )}
-      </h2>
+      </div>
       {answer.widenedFrom && (
         <p className="ui-hint">
           Haplotypes' changes {answer.title ? `at ${answer.title} ` : ''}run
@@ -213,7 +243,7 @@ function Answer({
               ? 'Click a row to light it in the graph'
               : undefined
           }
-          onFocus={focusable ? setFocus : undefined}
+          onFocus={focusable ? onFocus : undefined}
         />
       ) : (
         reading && (
@@ -229,36 +259,10 @@ function Answer({
       {answer.formsError && (
         <p className="ui-note">The structural forms could not be read.</p>
       )}
-      {open ? (
-        <p className="ui-actions">
-          <a
-            className="ui-btn"
-            href={open}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open in JBrowse ↗
-          </a>
-          {launches.slice(1).map(l => (
-            <a
-              key={l.kind}
-              href={l.url}
-              title={l.about}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {l.label} ↗
-            </a>
-          ))}
-        </p>
-      ) : (
-        <p className="ui-hint">Nothing draws legibly at this window.</p>
-      )}
       {graphed && (
         <PangenomeGraph
           region={region}
           drawing={drawing}
-          asked={focused !== undefined}
           onExpand={haplotype => {
             setExpand([...expand, haplotype])
           }}
@@ -359,15 +363,19 @@ function ExamplePicker({
 }
 
 // The one control on a pangenome page: a gene or a region in, that window drawn
-// out. The question rides in the url as `?region=`, so an answer can be
-// linked to and reloads as itself; a bare visit opens the first example.
+// out. The question rides in the url as `?region=` and a clicked row as
+// `?row=`, so an answer can be linked to and reloads as itself; a bare visit
+// opens the first example and writes it into the url.
 export default function PangenomeRegionBox({
   dataset,
 }: {
   dataset: PangenomeDataset
 }) {
   const examples = pangenomeExamples(dataset)
-  const [asked, setAsked] = useUrlState('region', examples[0]?.region ?? '')
+  const [asked, setAsked] = useUrlState('region', examples[0]?.region ?? '', {
+    keepDefault: true,
+  })
+  const [row, setRow] = useUrlState('row', '')
   const question = useRef<AbortController | undefined>(undefined)
   const {
     data: answer,
@@ -401,6 +409,7 @@ export default function PangenomeRegionBox({
         void mutate()
       }
     } else if (text) {
+      setRow('')
       setAsked(text)
     }
   }
@@ -447,6 +456,10 @@ export default function PangenomeRegionBox({
           answer={answer}
           asked={asked}
           dataset={dataset}
+          focus={row}
+          onFocus={haplotype => {
+            setRow(haplotype ?? '')
+          }}
         />
       )}
     </div>

@@ -41,17 +41,16 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 // take one route drawn as one thread, and each lit row's haplotypes
 // highlighted in its colour on every route they take. A walk the file abridged
 // draws a placeholder for each of its runs off the reference: the lit
-// haplotype's is read in full, and each other's on a click. Until a row is clicked it says nothing while it loads; a drawing that
-// fails always says why.
+// haplotype's is read in full, and each other's on a click. It holds the
+// graph's place while the first drawing loads, and a drawing that fails always
+// says why.
 export default function PangenomeGraph({
   region,
   drawing,
-  asked,
   onExpand,
 }: {
   region: ParsedRegion
   drawing: ReturnType<typeof useGraphDrawing>
-  asked: boolean
   onExpand: (haplotype: string) => void
 }) {
   const { data, error, isLoading, failed } = drawing
@@ -66,7 +65,7 @@ export default function PangenomeGraph({
   const notes = [caption, data && !failed && isLoading && 'Redrawing…']
     .filter(Boolean)
     .join(' ')
-  return !asked && !failed && !data ? null : (
+  return (
     <figure
       className="ui-graph"
       aria-busy={isLoading}
@@ -87,7 +86,7 @@ export default function PangenomeGraph({
           alt={alt}
         />
       ) : (
-        <p className="ui-hint">
+        <p className="ui-hint ui-graph-pending">
           Cutting {bp(region.end - region.start)} of the graph…
         </p>
       )}

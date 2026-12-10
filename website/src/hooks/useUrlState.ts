@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 // The URL is an external store, so this reads it as one. That is not a
 // formality: the value differs between the server render and the client, and
@@ -30,11 +30,17 @@ function subscribe(onChange: () => void) {
 /**
  * Syncs a piece of state to a URL search parameter via history.replaceState.
  * When the current value equals `defaultValue`, the param is omitted from the
- * URL, and an empty param reads as the default. Back/forward keeps state in sync, and so does another hook writing the
+ * URL, and an empty param reads as the default. With `keepDefault` the default
+ * is written too, from the first render on, for a page whose url should always
+ * say what it shows. Back/forward keeps state in sync, and so does another hook writing the
  * same param. replaceState, not pushState: a search is not navigation, so Back
  * leaves the page instead of undoing the search.
  */
-export function useUrlState(key: string, defaultValue: string) {
+export function useUrlState(
+  key: string,
+  defaultValue: string,
+  { keepDefault = false } = {},
+) {
   const value = useSyncExternalStore(
     subscribe,
     () => {
@@ -47,7 +53,7 @@ export function useUrlState(key: string, defaultValue: string) {
   const setValue = useCallback(
     (next: string) => {
       const url = new URL(window.location.href)
-      if (next && next !== defaultValue) {
+      if (next && (keepDefault || next !== defaultValue)) {
         url.searchParams.set(key, next)
       } else {
         url.searchParams.delete(key)
@@ -58,8 +64,14 @@ export function useUrlState(key: string, defaultValue: string) {
       window.history.replaceState({}, '', url.href)
       window.dispatchEvent(new Event(URL_STATE_EVENT))
     },
-    [key, defaultValue],
+    [key, defaultValue, keepDefault],
   )
+
+  useEffect(() => {
+    if (keepDefault && !new URLSearchParams(window.location.search).get(key)) {
+      setValue(defaultValue)
+    }
+  }, [keepDefault, key, defaultValue, setValue])
 
   return [value, setValue] as const
 }
