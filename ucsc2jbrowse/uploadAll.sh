@@ -71,6 +71,7 @@ total_changed=$(rclone_sync_with_indexes \
   --exclude ".derivation_hash" \
   --exclude "*.xxh" \
   --exclude "*.checked" \
+  --exclude "*.gone" \
   --exclude "*_meta.json" \
   --exclude "tracks.json" \
   --exclude "list.json.raw" \

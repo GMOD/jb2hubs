@@ -159,6 +159,12 @@ floor. The build depends on telling a 404 from a transient failure. A timeout or
 5xx must leave the url alone, or an hgdownload outage would delete a working
 alias file, and no config would then name it so a later run could fetch it back.
 
+The 404 is recorded in `<file>.gone` beside the config. Configs are regenerated
+with the upstream url every run, so without it a run that hgdownload does not
+answer would name the dead file again, as happened to `mpxvRivers` on
+2026-12-09. Each run still asks, and a file that comes back is mirrored and the
+marker removed.
+
 `pnpm check-sidecar-urls` is the pre-upload guard, in `gate_configs` beside
 `check-plugin-urls`. It would have caught `mpxvRivers`, which named a
 `chromAlias.txt` that 404s and could not open in production while

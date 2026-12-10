@@ -230,6 +230,9 @@ export interface MirrorResult {
  * A sidecar that can't be fetched is left pointing at its upstream url: no
  * worse than before, and it gets another chance next run. The config is only
  * ever rewritten to name a file that exists on disk at that moment.
+ *
+ * A 404 on an optional sidecar is recorded in `<file>.gone`, so that a later run
+ * which gets no answer drops it too instead of naming the dead url again.
  */
 export async function mirrorAssemblySidecars({
   assembly,
@@ -272,8 +275,26 @@ export async function mirrorAssemblySidecars({
       result.reused.push(label)
       continue
     }
+    const goneMarker = `${dest}.gone`
+    const knownGone =
+      fs.existsSync(goneMarker) && fs.readFileSync(goneMarker, 'utf8') === value
+    const dropGone = (drop: () => void) => {
+      // Upstream does not have it, so leaving the url in place would keep
+      // failing loadPre()'s Promise.all forever -- and that fails the whole
+      // assembly, not this one file. Without the node the assembly loads.
+      drop()
+      result.changed = true
+      result.dropped.push(label)
+      onWarn(
+        `${assembly.name}: ${label} is gone upstream (${value}); removed it from the config`,
+      )
+    }
     if (reuseOnly) {
-      result.failed.push(label)
+      if (knownGone && sidecar.drop) {
+        dropGone(sidecar.drop)
+      } else {
+        result.failed.push(label)
+      }
       continue
     }
     try {
@@ -283,20 +304,17 @@ export async function mirrorAssemblySidecars({
       } else {
         writeAtomic(dest, local)
       }
+      fs.rmSync(goneMarker, { force: true })
       localize(file)
       result.changed = true
       result.mirrored.push(label)
     } catch (e) {
-      if (e instanceof SidecarGoneError && sidecar.drop) {
-        // Upstream does not have it, so leaving the url in place would keep
-        // failing loadPre()'s Promise.all forever -- and that fails the whole
-        // assembly, not this one file. Without the node the assembly loads.
-        sidecar.drop()
-        result.changed = true
-        result.dropped.push(label)
-        onWarn(
-          `${assembly.name}: ${label} is gone upstream (${value}); removed it from the config`,
-        )
+      const gone = e instanceof SidecarGoneError
+      if (sidecar.drop && (gone || knownGone)) {
+        if (gone) {
+          writeAtomic(goneMarker, value)
+        }
+        dropGone(sidecar.drop)
       } else {
         // left pointing upstream: still works whenever UCSC is up, and retried
         // on the next run

@@ -179,6 +179,26 @@ describe('mirrorAssemblySidecars', () => {
   // would fail loadPre()'s Promise.all forever, and that fails the whole
   // assembly rather than this one file -- which is what made mpxvRivers
   // unopenable. Without the node, the assembly loads.
+  it('keeps a sidecar dropped when a later run gets no answer', async () => {
+    const dir = tmpdir()
+    const run = async (download: (url: string) => Promise<void>) => {
+      const assembly = makeAssembly()
+      await mirrorAssemblySidecars({
+        assembly,
+        dir,
+        provideLocal: ({ file }) =>
+          file === 'hg38.chrom.sizes' ? Buffer.from('chr1\t1\n') : undefined,
+        download,
+        onWarn: () => {},
+      })
+      return assembly
+    }
+    await run(url => Promise.reject(new SidecarGoneError(`${url}: HTTP 404`)))
+    const unanswered = await run(() => Promise.reject(new Error('no answer')))
+    assert.equal(unanswered.refNameAliases, undefined)
+    assert.equal(unanswered.cytobands, undefined)
+  })
+
   it('drops an optional sidecar that upstream no longer has', async () => {
     const dir = tmpdir()
     const assembly = makeAssembly()
