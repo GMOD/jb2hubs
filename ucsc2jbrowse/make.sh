@@ -483,6 +483,10 @@ fetch_genome_list() {
 }
 
 declare -A sync_failed=()
+if [ "$SKIP_DOWNLOAD" = false ] && ! hgdownload_answering; then
+  log "hgdownload refused us within the last hour ($HGDOWNLOAD_BACKOFF_FILE); building from the copies on disk"
+  SKIP_DOWNLOAD=true
+fi
 if [ "$SKIP_DOWNLOAD" = false ]; then
   log "Starting UCSC data download."
 
@@ -518,6 +522,13 @@ if [ "$SKIP_DOWNLOAD" = false ]; then
       continue
     fi
 
+    # One connection every few seconds: ~50 in 15 s preceded the 2026-12-09
+    # block. Another process may have met a refusal meanwhile.
+    sleep 3
+    if hgdownload_resting; then
+      log "hgdownload refused us meanwhile; the rest build from the copies on disk"
+      break
+    fi
     log "Syncing $assembly data..."
     ensure_dir "$UCSC_DOWNLOADS_DIR/$assembly/$assembly"
     if rsync_ok --timeout=600 --max-size=2G -qavz rsync://hgdownload.cse.ucsc.edu/goldenPath/"$assembly"/database "$UCSC_DOWNLOADS_DIR/$assembly/$assembly/"; then
@@ -529,8 +540,9 @@ if [ "$SKIP_DOWNLOAD" = false ]; then
       sync_failed[$assembly]=1
       consecutive_sync_failures=$((consecutive_sync_failures + 1))
       if [ "$consecutive_sync_failures" -ge 3 ]; then
-        log "ERROR: 3 rsyncs in a row failed (${!sync_failed[*]}); hgdownload looks down"
-        exit 1
+        log "3 rsyncs in a row failed (${!sync_failed[*]}); hgdownload is refusing us, so the rest build from the copies on disk"
+        mark_hgdownload_refusing
+        break
       fi
     fi
   done < <(list_rsync_assemblies)
@@ -543,13 +555,16 @@ if [ "$SKIP_DOWNLOAD" = false ]; then
     log "Synced $synced assembly/assemblies; none were within ${RSYNC_MONTHLY_DAYS}d of their last sync"
   fi
 
-  log "Downloading hgFixed assembly..."
-  ensure_dir "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed"
-  rsync_ok --timeout=600 --max-size=2G -qaz \
-    --include=database/ --include=database/asmEquivalent.txt.gz --exclude='*' \
-    rsync://hgdownload.cse.ucsc.edu/goldenPath/hgFixed/database "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/"
-
-  log "Download finished successfully!"
+  if hgdownload_resting; then
+    SKIP_DOWNLOAD=true
+  else
+    log "Downloading hgFixed assembly..."
+    ensure_dir "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed"
+    rsync_ok --timeout=600 --max-size=2G -qaz \
+      --include=database/ --include=database/asmEquivalent.txt.gz --exclude='*' \
+      rsync://hgdownload.cse.ucsc.edu/goldenPath/hgFixed/database "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/"
+    log "Download finished successfully!"
+  fi
 else
   log "Skipping download (--skip-download specified)"
 fi

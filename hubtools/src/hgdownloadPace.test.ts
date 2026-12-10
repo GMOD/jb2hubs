@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { afterEach, describe, it, mock } from 'node:test'
 
 import {
@@ -6,6 +9,7 @@ import {
   hgdownloadFetch,
   hgdownloadRefuses,
   resetHgdownloadAnswers,
+  setHgdownloadBackoffFile,
   setHgdownloadIntervalMs,
   waitForHgdownloadSlot,
 } from './hgdownloadPace.ts'
@@ -25,6 +29,7 @@ async function startTimes(urls: string[]) {
 const realFetch = globalThis.fetch
 
 afterEach(() => {
+  setHgdownloadBackoffFile(undefined)
   setHgdownloadIntervalMs(250)
   resetHgdownloadAnswers()
   globalThis.fetch = realFetch
@@ -148,9 +153,10 @@ describe('the unanswered-request limit', () => {
     const calls = stubFetch(refused)
     await refuseTenTimes()
     const start = Date.now()
-    mock.method(Date, 'now', () => start + 4 * 60 * 1000)
+    let now = start + 4 * 60 * 1000
+    mock.method(Date, 'now', () => now)
     assert.equal(hgdownloadRefuses(primary), true)
-    mock.method(Date, 'now', () => start + 6 * 60 * 1000)
+    now = start + 6 * 60 * 1000
     assert.equal(hgdownloadRefuses(primary), false)
     stubFetch(() => Promise.resolve(new Response('back')))
     assert.equal(await (await hgdownloadFetch(primary, {})).text(), 'back')
@@ -177,5 +183,68 @@ describe('the unanswered-request limit', () => {
     await assert.rejects(myfetchtextWithRetry(primary))
     assert.deepEqual(calls.slice(10), [mirror])
     assert.ok(Date.now() - begin < 1000, 'no backoff before giving up')
+  })
+})
+
+describe('the mark a refusal leaves for later runs', () => {
+  function markFile() {
+    const file = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'hgdownload-mark-')),
+      'state/hgdownload-refused',
+    )
+    setHgdownloadBackoffFile(file)
+    return file
+  }
+
+  function markAgo(file: string, ms: number) {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, '')
+    const at = new Date(Date.now() - ms)
+    fs.utimesSync(file, at, at)
+    resetHgdownloadAnswers()
+  }
+
+  it('is left once a host reaches the limit', async () => {
+    setHgdownloadIntervalMs(0)
+    const file = markFile()
+    stubFetch(refused)
+    for (let i = 0; i < 9; i++) {
+      await assert.rejects(hgdownloadFetch(primary, {}))
+    }
+    assert.equal(fs.existsSync(file), false)
+    await assert.rejects(hgdownloadFetch(primary, {}))
+    assert.equal(fs.existsSync(file), true)
+  })
+
+  it('stops a later process asking any hgdownload host within the hour', async () => {
+    setHgdownloadIntervalMs(0)
+    const file = markFile()
+    markAgo(file, 10 * 60 * 1000)
+    const calls = stubFetch(refused)
+    await assert.rejects(hgdownloadFetch(primary, {}), HgdownloadNotAnswering)
+    await assert.rejects(hgdownloadFetch(mirror, {}), HgdownloadNotAnswering)
+    assert.equal(calls.length, 0)
+    assert.equal(hgdownloadRefuses('https://jbrowse.org/ucsc/x'), false)
+  })
+
+  it('lets one request through after the hour, and renews the mark when it goes unanswered', async () => {
+    setHgdownloadIntervalMs(0)
+    const file = markFile()
+    markAgo(file, 2 * 60 * 60 * 1000)
+    const calls = stubFetch(refused)
+    await assert.rejects(hgdownloadFetch(primary, {}), TypeError)
+    await assert.rejects(hgdownloadFetch(primary, {}), HgdownloadNotAnswering)
+    assert.equal(calls.length, 1)
+    assert.ok(Date.now() - fs.statSync(file).mtimeMs < 60_000)
+  })
+
+  it('is removed by an answer', async () => {
+    setHgdownloadIntervalMs(0)
+    const file = markFile()
+    markAgo(file, 2 * 60 * 60 * 1000)
+    stubFetch(() => Promise.resolve(new Response(null, { status: 404 })))
+    assert.equal((await hgdownloadFetch(primary, {})).status, 404)
+    assert.equal(fs.existsSync(file), false)
+    assert.equal(hgdownloadRefuses(mirror), false)
   })
 })

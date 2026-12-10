@@ -1,13 +1,24 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
 // One request to the hgdownload family per interval across a process, whatever
 // its callers' concurrency: hgdownload stops answering a host after a burst
 // (agent-docs/reference/TRACK_URL_CHECKS.md). After UNANSWERED_LIMIT requests
 // in a row to one host go unanswered the process asks that host nothing more,
 // so a run while it refuses us costs ten requests rather than three per expired
 // url, and hgdownload2 can still answer for a refusing hgdownload.
+//
+// A refusal outlives the process that met it: hgdownload refuses a host for
+// hours. Reaching the limit touches HGDOWNLOAD_BACKOFF_FILE (lib/common.sh
+// names it, and the shell pipelines read and write it too), and a process
+// that starts with the mark present treats every hgdownload host as already
+// past the limit: nothing until an hour after the mark, then one request every
+// five minutes, whose answer removes the mark.
 const HGDOWNLOAD_URL = /^https?:\/\/hgdownload[\w.-]*\.ucsc\.edu\//
 
 const UNANSWERED_LIMIT = 10
 const RETRY_AFTER_MS = 5 * 60 * 1000
+const RESTING_MS = 60 * 60 * 1000
 
 let intervalMs = 250
 let nextSlotAt = 0
@@ -15,6 +26,51 @@ let nextSlotAt = 0
 // A request counts as unanswered from the moment it is sent until its answer
 // arrives, so requests stalled in flight count toward the limit too.
 const hosts = new Map<string, { unanswered: number; lastSentAt: number }>()
+
+let backoffFile = process.env.HGDOWNLOAD_BACKOFF_FILE
+let markedAt: number | undefined
+let markRead = false
+
+function readMark() {
+  if (!markRead) {
+    markRead = true
+    markedAt = backoffFile
+      ? fs.statSync(backoffFile, { throwIfNoEntry: false })?.mtimeMs
+      : undefined
+  }
+  return markedAt
+}
+
+function hostState(name: string) {
+  const at = readMark()
+  return (
+    hosts.get(name) ??
+    (at === undefined
+      ? undefined
+      : {
+          unanswered: UNANSWERED_LIMIT,
+          lastSentAt: at + RESTING_MS - RETRY_AFTER_MS,
+        })
+  )
+}
+
+function touchMark() {
+  if (backoffFile) {
+    fs.mkdirSync(path.dirname(backoffFile), { recursive: true })
+    fs.writeFileSync(backoffFile, '')
+    const now = new Date()
+    fs.utimesSync(backoffFile, now, now)
+    markedAt = now.getTime()
+    markRead = true
+  }
+}
+
+function clearMark() {
+  if (backoffFile && readMark() !== undefined) {
+    fs.rmSync(backoffFile, { force: true })
+    markedAt = undefined
+  }
+}
 
 export class HgdownloadNotAnswering extends Error {
   constructor(url: string) {
@@ -38,6 +94,12 @@ export function setHgdownloadIntervalMs(ms: number) {
 
 export function resetHgdownloadAnswers() {
   hosts.clear()
+  markRead = false
+}
+
+export function setHgdownloadBackoffFile(file: string | undefined) {
+  backoffFile = file
+  markRead = false
 }
 
 /**
@@ -47,7 +109,7 @@ export function resetHgdownloadAnswers() {
  */
 export function hgdownloadRefuses(url: string) {
   const host = HGDOWNLOAD_URL.test(url)
-    ? hosts.get(new URL(url).hostname)
+    ? hostState(new URL(url).hostname)
     : undefined
   return (
     !!host &&
@@ -56,12 +118,13 @@ export function hgdownloadRefuses(url: string) {
   )
 }
 
+// A timer can fire a millisecond before Date.now() reaches its slot, so the
+// wait repeats until it has.
 async function waitForSlot() {
-  const now = Date.now()
-  const at = Math.max(now, nextSlotAt)
+  const at = Math.max(Date.now(), nextSlotAt)
   nextSlotAt = at + intervalMs
-  if (at > now) {
-    await new Promise(resolve => setTimeout(resolve, at - now))
+  while (Date.now() < at) {
+    await new Promise(resolve => setTimeout(resolve, at - Date.now()))
   }
 }
 
@@ -84,10 +147,13 @@ export async function waitForHgdownloadSlot(url: string) {
 
 function recordSent(url: string) {
   const name = new URL(url).hostname
-  const host = hosts.get(name) ?? { unanswered: 0, lastSentAt: 0 }
+  const host = hostState(name) ?? { unanswered: 0, lastSentAt: 0 }
   host.unanswered++
   host.lastSentAt = Date.now()
   hosts.set(name, host)
+  if (host.unanswered >= UNANSWERED_LIMIT) {
+    touchMark()
+  }
   if (host.unanswered === UNANSWERED_LIMIT) {
     console.error(
       `${name} left ${UNANSWERED_LIMIT} requests in a row unanswered; asking it nothing more this run but one request every ${RETRY_AFTER_MS / 60000} minutes, and every url on it keeps its last answer`,
@@ -100,6 +166,7 @@ function recordAnswered(url: string) {
   if (host) {
     host.unanswered = 0
   }
+  clearMark()
 }
 
 /** fetch, paced and counted against the hgdownload family's answers */

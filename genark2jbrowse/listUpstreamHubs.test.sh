@@ -4,8 +4,8 @@
 #
 # Tests for the network-free halves of listUpstreamHubs.sh: rsync's listing
 # format to TSV, the refusal of a short listing, and which shape
-# list_upstream_hubs picks -- including the fall back to the walk, which is the
-# only reason the walk is still here.
+# list_upstream_hubs picks, and that an unusable manifest stops it rather than
+# sending it on a walk of hgdownload.
 # Run: ./listUpstreamHubs.test.sh
 #
 
@@ -74,24 +74,36 @@ work=$(mktemp -d)
 
 genark_candidate_paths() { seq 1 8000 >"$2"; }
 check "a usable manifest is statted, split into chunks of $STAT_CHUNK" \
-  "STATTED 2 chunks, 8000 paths" "$(HUB_LIST_MODE='' list_upstream_hubs "$work" 2>/dev/null)"
+  "STATTED 2 chunks, 8000 paths" "$(HUB_LIST_MODE='' list_upstream_hubs "$work" m 2>/dev/null)"
 
 check "HUB_LIST_MODE=walk takes the walk with the manifest available" \
-  "WALKED" "$(HUB_LIST_MODE=walk list_upstream_hubs "$work" 2>/dev/null)"
+  "WALKED" "$(HUB_LIST_MODE=walk list_upstream_hubs "$work" m 2>/dev/null)"
 
 rm -rf "${work:?}"/*
 genark_candidate_paths() { return 1; }
-check "an unfetchable manifest falls back to the walk" \
-  "WALKED" "$(HUB_LIST_MODE='' list_upstream_hubs "$work" 2>/dev/null)"
+if HUB_LIST_MODE='' list_upstream_hubs "$work" m >/dev/null 2>&1; then
+  got=listed
+else
+  got=refused
+fi
+check "an unusable manifest lists nothing rather than walking hgdownload" "refused" "$got"
 
-# A truncated manifest is the dangerous one: it reads as a corpus that shrank.
-fetch_genark_file_list() { : >"$1"; }
-genark_candidate_paths() {
-  fetch_genark_file_list "$1" && seq 1 100 >"$2" && [ "$(wc -l <"$2")" -ge 30000 ]
-}
-check "a short manifest falls back to the walk rather than retiring every hub" \
-  "WALKED" "$(HUB_LIST_MODE='' list_upstream_hubs "$work" 2>/dev/null)"
-
+# The real one, against the manifests a run can be left holding.
+source "$(cd "$(dirname "$0")" && pwd)/listUpstreamHubs.sh"
+if genark_candidate_paths "$work/absent.gz" "$work/paths" 2>/dev/null; then
+  got=accepted
+else
+  got=refused
+fi
+check "a missing manifest is refused" "refused" "$got"
+seq 1 100000 | gzip >"$work/cut.gz"
+truncate -s 2000 "$work/cut.gz"
+if (cd "$(dirname "$0")" && genark_candidate_paths "$work/cut.gz" "$work/paths") 2>/dev/null; then
+  got=accepted
+else
+  got=refused
+fi
+check "a manifest cut off mid-write is refused" "refused" "$got"
 rm -rf "$work"
 
 exit $fail

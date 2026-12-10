@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# listUpstreamHubs.sh <out.tsv>
+# listUpstreamHubs.sh <out.tsv> <genArkFileList.txt.gz>
 #
 # Every GenArk hub's top-level files on hgdownload, as
 # "accession<TAB>file<TAB>size<TAB>mtime" -- hub.txt, the 2bit and the
@@ -17,10 +17,10 @@
 #                   stat only the ~158,000 paths we actually read. ~12s.
 #   walk            the original: two rsync --list-only -r traversals whose
 #                   include chain descends exactly four levels, so rsync never
-#                   enters bbi/. ~10 minutes. Kept because it needs nothing
-#                   from upstream but the rsync daemon itself -- run it with
-#                   HUB_LIST_MODE=walk, and the default falls back to it on its
-#                   own when the manifest cannot be fetched or reads short.
+#                   enters bbi/. ~10 minutes. Only by hand, with
+#                   HUB_LIST_MODE=walk: on 2026-12-09 a truncated manifest made
+#                   the default fall back to it, and hgdownload refused us for
+#                   hours after. An unusable manifest now skips the refresh.
 #
 # Why the default is no longer the walk, measured 2026-09-04: the traversal's
 # cost is hgdownload reading ~110,000 directories it then discards, and it is
@@ -38,7 +38,6 @@
 set -euo pipefail
 
 RSYNC_HUBS=rsync://hgdownload.soe.ucsc.edu/hubs/
-GENARK_FILE_LIST=https://hgdownload.soe.ucsc.edu/hubs/genArkFileList.txt.gz
 
 # rsync's --files-from handling is quadratic in the length of the list: the
 # whole corpus in one call spends 74.8s of *client* CPU, the same paths in
@@ -93,36 +92,34 @@ stat_upstream_paths() {
   done
 }
 
-fetch_genark_file_list() {
-  curl -fsS --max-time 300 -o "$1" "$GENARK_FILE_LIST"
-}
-
-# Writes the paths to stat to $2, or fails when the manifest cannot be used at
-# all -- unfetchable, unparseable, or naming so few hubs that it is a truncated
-# copy rather than a shrinking corpus.
+# Writes the paths to stat in manifest $1 to $2, or fails when the manifest
+# cannot be used -- missing, unparseable, or naming so few hubs that it is a
+# truncated copy rather than a shrinking corpus.
 genark_candidate_paths() {
-  fetch_genark_file_list "$1" &&
+  [ -s "$1" ] &&
     node src/upstreamHubCandidates.ts "$1" >"$2" &&
     [ "$(wc -l <"$2")" -ge 30000 ]
 }
 
-# The TSV rows, from whichever shape can answer. $1 is a scratch directory.
+# The TSV rows, from whichever shape is asked for. $1 is a scratch directory,
+# $2 the manifest.
 list_upstream_hubs() {
-  local work=$1
+  local work=$1 manifest=$2
   if [ "${HUB_LIST_MODE:-stat}" != stat ]; then
     walk_upstream_hubs
-  elif genark_candidate_paths "$work/genArkFileList.txt.gz" "$work/paths"; then
+  elif genark_candidate_paths "$manifest" "$work/paths"; then
     mkdir -p "$work/chunks"
     split -l "$STAT_CHUNK" "$work/paths" "$work/chunks/c"
     stat_upstream_paths "$work/chunks"
   else
-    echo "listUpstreamHubs: genArkFileList.txt.gz unusable (this happens occasionally when hgdownload regenerates it) -- falling back to the rsync walk, ~10 minutes" >&2
-    walk_upstream_hubs
+    echo "listUpstreamHubs: $manifest unusable; not listing upstream this run" >&2
+    return 1
   fi
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   out=$1
+  manifest=$(realpath "$2")
   cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
@@ -131,7 +128,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   # script is deliberately sourceable on its own, so it sets its own.
   export NODE_OPTIONS="--experimental-strip-types --no-warnings=ExperimentalWarning"
 
-  list_upstream_hubs "$work" | sort >"$work/tsv"
+  list_upstream_hubs "$work" "$manifest" | sort >"$work/tsv"
   check_listing_count "$work/tsv"
   mv "$work/tsv" "$out"
 fi

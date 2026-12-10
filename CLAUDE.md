@@ -55,6 +55,12 @@ hgdownload is a research file server our users pull from, and it stalls instead
 of returning an error.
 
 - **Keep `pnpm check-track-urls` at its budget**: 300 urls a run, 1 a second.
+- **Respect the refusal mark** (`HGDOWNLOAD_BACKOFF_FILE`, `lib/common.sh`).
+  hgdownload refuses us for hours after a burst. Whatever first meets the
+  refusal touches the mark, and for the next hour nothing on this machine asks
+  hgdownload anything. After that, one request decides whether to go on. Never
+  fall back from a cheap upstream read to a bulk one (a walk, a per-hub
+  listing).
 - **Give every fetch a deadline** (`FETCH_TIMEOUT_MS`, `hubtools/src/util.ts`),
   and retry a transient failure before it counts.
 - **Count a url gone only on a 404 or 410**, in every cache, sentinel and check;

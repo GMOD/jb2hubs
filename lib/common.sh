@@ -395,6 +395,44 @@ ensure_dir() {
 }
 export -f ensure_dir
 
+# hgdownload answers a burst by refusing this host for hours (2026-11-30, and
+# from 2026-12-09 22:28 for more than 16 hours), and every request while it
+# refuses prolongs the block. The mark's mtime is when something last found it
+# refusing; it lives outside any checkout so every run, worktree and agent on
+# this machine sees it, and hubtools' pacer reads and writes the same file.
+export HGDOWNLOAD_BACKOFF_FILE="${HGDOWNLOAD_BACKOFF_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/jb2hubs/hgdownload-refused}"
+HGDOWNLOAD_PROBE_URL=https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/md5sum.txt
+
+mark_hgdownload_refusing() {
+  mkdir -p "$(dirname "$HGDOWNLOAD_BACKOFF_FILE")"
+  touch "$HGDOWNLOAD_BACKOFF_FILE"
+}
+export -f mark_hgdownload_refusing
+
+# Whether hgdownload was found refusing within the last hour, so nothing should
+# ask it anything.
+hgdownload_resting() {
+  [ -n "$(find "$HGDOWNLOAD_BACKOFF_FILE" -mmin -60 2>/dev/null)" ]
+}
+export -f hgdownload_resting
+
+# Whether this run may talk to hgdownload. With no mark, yes without asking;
+# within an hour of one, no without asking; after that, one HEAD decides and
+# clears or renews the mark. A run while it refuses costs at most that HEAD.
+hgdownload_answering() {
+  if [ ! -e "$HGDOWNLOAD_BACKOFF_FILE" ]; then
+    true
+  elif hgdownload_resting; then
+    false
+  elif curl -fsSI --connect-timeout 20 --max-time 30 -o /dev/null "$HGDOWNLOAD_PROBE_URL"; then
+    rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+  else
+    mark_hgdownload_refusing
+    false
+  fi
+}
+export -f hgdownload_answering
+
 # Exit 24 means files vanished mid-transfer, which a live tree produces
 # routinely; every other nonzero code is a failure.
 rsync_ok() {

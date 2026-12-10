@@ -101,6 +101,27 @@ refresh_hub_txt_files() {
 
 # --- Phase 1: Download hub list and hub.txt files ---
 
+UPSTREAM=true
+if ! hgdownload_answering; then
+  log "hgdownload refused us within the last hour ($HGDOWNLOAD_BACKOFF_FILE); building from the hubs on disk"
+  UPSTREAM=false
+fi
+
+# hgdownload's daily manifest of every GenArk path, kept from the last run that
+# fetched it whole. It lands truncated now and then, while UCSC regenerates it;
+# the listing below can read an older copy, the chain probe only today's.
+GENARK_FILE_LIST="$SCRIPT_DIR/.genArkFileList.txt.gz"
+FRESH_FILE_LIST=false
+if [ "$UPSTREAM" = true ] &&
+  curl -fsS --connect-timeout 30 --max-time 300 -o "$GENARK_FILE_LIST.tmp" \
+    https://hgdownload.soe.ucsc.edu/hubs/genArkFileList.txt.gz &&
+  gzip -t "$GENARK_FILE_LIST.tmp"; then
+  mv "$GENARK_FILE_LIST.tmp" "$GENARK_FILE_LIST"
+  FRESH_FILE_LIST=true
+else
+  rm -f "$GENARK_FILE_LIST.tmp"
+fi
+
 log "Downloading list of hubs..."
 node src/downloadHubList.ts
 
@@ -115,7 +136,7 @@ node src/downloadHubList.ts
 # them as current), and re-probe the chain directory of any hub whose hub.txt
 # content moved. A failed listing skips the refresh rather than guessing.
 log "Listing upstream hub.txt files..."
-if ./listUpstreamHubs.sh "$UPSTREAM_HUB_LIST"; then
+if [ "$UPSTREAM" = true ] && ./listUpstreamHubs.sh "$UPSTREAM_HUB_LIST" "$GENARK_FILE_LIST"; then
   export UPSTREAM_HUB_LIST
   log "Refreshing hub.txt files that changed upstream..."
   node src/staleHubTxt.ts "$UPSTREAM_HUB_LIST" >"$STALE_HUB_TXT"
@@ -196,24 +217,24 @@ log "Building xenoRefGene gene-symbol indexes for GCA hubs..."
 # it.
 log "Processing liftOver chain files and creating PIFs..."
 # hgdownload's manifest already names every chain, so a hub's directory is not
-# listed over HTTP, which hgdownload throttles. A manifest that fails or names
-# under 500 chains is dropped and the jobs list each directory as before.
+# listed over HTTP, which hgdownload throttles. Only today's manifest: a hub
+# probed against an older one is stamped without the chains added since. With
+# none, or one naming under 500 chains, no hub is probed this run; listing
+# every hub's directory instead, on 2026-12-09, helped get us refused for hours.
 CHAIN_MANIFEST=$(mktemp)
-if curl -fsS --max-time 300 https://hgdownload.soe.ucsc.edu/hubs/genArkFileList.txt.gz |
-  zcat | awk -F/ '$6 == "liftOver" && $7 ~ /\.over\.chain\.gz$/ { print $5 "\t" $7 }' \
-    >"$CHAIN_MANIFEST" &&
-  [ "$(wc -l <"$CHAIN_MANIFEST")" -ge 500 ]; then
-  export CHAIN_MANIFEST
-else
-  log "Chain manifest unusable; listing each hub's liftOver directory instead"
-  rm -f "$CHAIN_MANIFEST"
-  unset CHAIN_MANIFEST
-fi
 # In this shell, so the memo reaches the pipeline's subshells and every job.
 load_pif_format
-if [ -n "${REBUILD_PIFS:-}" ]; then
+if [ "$FRESH_FILE_LIST" = false ] ||
+  ! zcat "$GENARK_FILE_LIST" |
+  awk -F/ '$6 == "liftOver" && $7 ~ /\.over\.chain\.gz$/ { print $5 "\t" $7 }' \
+    >"$CHAIN_MANIFEST" ||
+  [ "$(wc -l <"$CHAIN_MANIFEST")" -lt 500 ]; then
+  log "No usable chain manifest from hgdownload this run; liftOver chains are probed next run"
+elif [ -n "${REBUILD_PIFS:-}" ]; then
+  export CHAIN_MANIFEST
   run_hgdownload_jobs 'chain PIFs' './createChainTrackPifs.sh {}' <"$ALL_META_FILE"
 else
+  export CHAIN_MANIFEST
   # An `if` rather than a `&&`: the loop's exit status is its last iteration's,
   # so a `&&` whose test fails on the final hub would fail the pipeline under
   # pipefail.

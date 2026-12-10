@@ -195,9 +195,13 @@ track-url canary's budget exists to avoid.
   script reads the accessions from it without walking any directory, and asks
   `rsync --files-from` to stat only the ~158,000 paths we read. That takes **13
   s**, against 775 s for the rsync walk of `hubs/GCA/` and `GCF/` it replaced.
-  The walk stays in the script as `walk_upstream_hubs`, since it needs nothing
-  from upstream but the rsync daemon; `HUB_LIST_MODE=walk` forces it, and the
-  default falls back to it.
+  The walk stays in the script as `walk_upstream_hubs`, run only by hand with
+  `HUB_LIST_MODE=walk`. The default used to fall back to it on a truncated
+  manifest, and on 2026-12-09 that walk plus an HTTP listing of every hub's
+  liftOver directory came just before hgdownload refused us for more than 16
+  hours. `make.sh` now fetches the manifest once a run and keeps the last whole
+  copy in `.genArkFileList.txt.gz`. The listing reads that copy. The chain probe
+  reads only a copy fetched in the same run and is skipped without one.
 
   Three measurements explain the speedup, and the first applies beyond this
   script. The walk's cost is hgdownload reading ~110,000 directories it then

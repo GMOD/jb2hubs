@@ -63,13 +63,22 @@ write_pif_stamp() {
   printf '%s\n' "$PIF_FORMAT" >"$1"
 }
 
-# Runs jobs that each list or download from hgdownload, two at a time and
-# starting at most one a second. Same arguments as run_parallel_reporting.
+# Runs jobs that each list or download from hgdownload, one at a time and
+# starting at most one every two seconds. A job that starts within an hour of
+# hgdownload refusing us does nothing and writes no stamp, so the next run
+# takes it up. Same arguments as run_parallel_reporting.
 run_hgdownload_jobs() {
   local label="$1"
   shift
-  run_parallel_reporting "$label" -j2 --delay 1 "$@"
+  run_parallel_reporting "$label" -j1 --delay 2 unless_hgdownload_resting "$@"
 }
+
+unless_hgdownload_resting() {
+  if ! hgdownload_resting; then
+    "$@"
+  fi
+}
+export -f unless_hgdownload_resting
 
 # Logs an info message with a timestamp.
 log_info() {
