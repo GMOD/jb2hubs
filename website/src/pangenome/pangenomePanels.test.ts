@@ -26,9 +26,12 @@ import {
   parseSvStateRow,
   structuralForms,
 } from './pangenomeSvStates.ts'
+import { formsOfWalks } from './pangenomeWalkForms.ts'
 
 import type { FormMark } from './pangenomeMarks.ts'
 import type { LaneConfig } from './pangenomePanels.ts'
+import type { StructuralForm } from './pangenomeSvStates.ts'
+import type { Departure } from '@gmod/gfa-tabix'
 
 // n haplotypes, one form each, over enough sites to tell them apart
 function forms(n: number, share = 5) {
@@ -768,5 +771,122 @@ test('a panel of 11 haplotypes draws a form one of them carries', () => {
   assert.equal(
     structuralPanel(structuralForms(sites, haplotypes, HPRC_MIN_CARRIERS)),
     undefined,
+  )
+})
+
+const walkForm = (haplotypes: string[]): StructuralForm => ({
+  members: haplotypes,
+  key: '',
+  deltas: [],
+  inversions: 0,
+  uncalled: 0,
+  rarer: 0,
+  bypassed: 0,
+  marks: [],
+})
+
+const insertedAt = (spot: number, haplotypes: string[]): StructuralForm => {
+  const insertion = {
+    start: spot,
+    end: spot,
+    refLength: 0,
+    altLength: 14_000,
+  }
+  return {
+    ...walkForm(haplotypes),
+    key: `0:14 kb insertion@${spot}`,
+    deltas: [14_000],
+    marks: [
+      {
+        kind: 'insertion',
+        refStart: spot,
+        refEnd: spot,
+        refLength: 0,
+        altLength: 14_000,
+        delta: 14_000,
+        site: 0,
+        start: spot,
+        end: spot,
+        state: '14 kb insertion',
+        spot,
+        owners: haplotypes.map(haplotype => ({
+          ...insertion,
+          haplotype,
+          delta: 14_000,
+          past: false,
+          parts: [insertion],
+        })),
+        spread: { refLength: [0, 0], altLength: [14_000, 14_000] },
+      },
+    ],
+  }
+}
+
+// CYP2D6: 38 haplotypes insert 14 kb at 42,126,000 and 4 at 42,134,095, one
+// place through a deletion spanning both
+test('walk lists alike but at two spots of one place are two rows, each saying where', () => {
+  const panel = structuralPanel({
+    sites: 1,
+    informative: 1,
+    informativeSites: [{ start: 4000, end: 14_000, aligned: 133 }],
+    forms: [
+      walkForm(members(100, 'REF')),
+      insertedAt(5000, members(20, 'LEFT')),
+      insertedAt(13_000, members(13, 'RIGHT')),
+    ],
+    unplaced: [],
+    pastEdge: [],
+    rareCarriers: [],
+    nonReferenceMajority: 0,
+    minCarriers: 5,
+    floorBp: 50,
+    written: { start: 0, end: 20_000 },
+  })!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 100],
+      ['14 kb insertion at 0.005 Mb', 20],
+      ['14 kb insertion at 0.013 Mb', 13],
+    ],
+  )
+})
+
+// GSTM1: the hover of 82 haplotypes' 18 kb replaced by 18 kb ended ": a
+// deletion at 109,683,913–109,702,357, an insertion at 109,702,377", which
+// read as two changes where the row draws one
+test("an outline's hover states its sides to the bp and nothing of the departures under it", () => {
+  const covered: [number, number][] = [[0, 100_000]]
+  const many = (n: number, prefix: string, departures: Departure[]) =>
+    Array.from({ length: n }, (_, i) => ({
+      haplotype: `${prefix}${i}#1`,
+      covered,
+      departures,
+    }))
+  const departure = (refStart: number, refEnd: number, altLength: number) => ({
+    refStart,
+    refEnd,
+    altLength,
+    invertedBp: 0,
+    repeatedBp: 0,
+  })
+  const panel = structuralPanel(
+    formsOfWalks(
+      [
+        ...many(150, 'REF', []),
+        ...many(20, 'COPY', [
+          departure(30_000, 48_445, 0),
+          departure(48_465, 48_465, 18_447),
+        ]),
+      ],
+      { start: 0, end: 100_000 },
+    ),
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.titles]),
+    [
+      ['', []],
+      ['18 kb replaced by 18 kb', ['18,445 bp replaced by 18,447 bp']],
+    ],
   )
 })

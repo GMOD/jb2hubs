@@ -163,6 +163,55 @@ test("a cited allele's carriers are the members of the rows that carry it, and a
   )
 })
 
+// GSTM1: 82 haplotypes delete 18,445 bp and insert a copy of 18,447 bp 20 bp
+// past it, a row's one change, which the card counts by both
+test('the allele card counts an owner by each of its departures', () => {
+  const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
+  const deletion = {
+    start: 30_000,
+    end: 48_445,
+    refLength: 18_445,
+    altLength: 0,
+  }
+  const copy = { start: 48_465, end: 48_465, refLength: 0, altLength: 18_447 }
+  const owner = (haplotype: string, parts: (typeof deletion)[]) => ({
+    haplotype,
+    start: 30_000,
+    end: parts.at(-1)?.end ?? 30_000,
+    refLength: parts.reduce((n, p) => n + p.refLength, 0),
+    altLength: parts.reduce((n, p) => n + p.altLength, 0),
+    delta: parts.reduce((n, p) => n + p.altLength - p.refLength, 0),
+    past: false,
+    parts,
+  })
+  const owned = haplotypes
+    .slice(0, 15)
+    .map((h, i) => owner(h, i < 10 ? [deletion, copy] : [deletion]))
+  assert.equal(
+    carriersHere(
+      HPRC_DATASET,
+      {
+        ...allele('unused'),
+        start: 30_000,
+        end: 48_445,
+        drawn: [],
+        told: [
+          { gain: false, bp: 18_445, label: 'the deletion' },
+          {
+            gain: true,
+            bp: 18_447,
+            label: 'an insertion of a copy beside it',
+            at: 48_505,
+          },
+        ],
+      },
+      { ...panelOf(haplotypes, 10), exact: true, owned },
+      haplotypes,
+    ),
+    'Here, the deletion alone: 5 of the 40 haplotypes (13%); the deletion with an insertion of a copy beside it: 10 of the 40 haplotypes (25%).',
+  )
+})
+
 // UGT2B17 at chr4:68.46 Mb: the card said its entry's "229 of the 462
 // haplotypes" where the read counted none
 test("an allele no read haplotype carries states no count, not even its entry's", () => {

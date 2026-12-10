@@ -560,27 +560,33 @@ What its map and graph say:
 - **A row prints its count beside its share**, under "haplotypes with exactly
   these" (or "haplotypes" where the floor is stated). Read off walks, a row is
   exactly the placed haplotypes whose own changes in the window read alike
-  (`writtenForms`, `writtenRows`): each change at the floor is written as the
-  row writes it, sizes to two figures ("54 kb insertion", "2.6 kb replaced by
-  2.6 kb"), at its place (overlapping changes of any haplotype merged); a run
-  with a side at the floor past an edge of the window is "change running past
-  this window"; "not aligned" is a place the haplotype's walk does not cover.
-  The row's name is that list, a cited allele named where each member's own
-  change is the allele at its own place and size. Where two drawn rows would
-  share a name, they name every change, then each change's place ("82 kb
-  insertion at 161.61 Mb", "change running past the window's start"); a row
-  whose name would still repeat is drawn in no row. A mark's hover gives its
-  members' own sizes to three figures, one where all agree, else least to most
-  ("2.6–2.61 kb replaced by 2.61 kb"). The rest are "in no row above". A window
-  whose rows draw no change shows the reading sentence. A sidecar reading keeps
-  the older merging (`panelRows`) and its column reads "haplotypes".
+  (`writtenForms`, `writtenRows`): each joined run with a side at the floor is
+  one change written from its summed sides, sizes to two figures ("54 kb
+  insertion", "2.6 kb replaced by 2.6 kb"), at its place (overlapping changes of
+  any haplotype merged), and changes written alike at one place are one only
+  where each starts under 50 bp past the end of those before it (CYP2D6's 14 kb
+  insertion 8 kb right of the common one, at one place through a deletion
+  spanning both, is another); a run with a side at the floor past an edge of the
+  window is "change running past this window"; "not aligned" is a place the
+  haplotype's walk does not cover. The row's name is that list, a cited allele
+  named where each member's own change is the allele at its own place and size.
+  Where two drawn rows would share a name, they name every change, then each
+  change's place ("82 kb insertion at 161.61 Mb", "change running past the
+  window's start"); a row whose name would still repeat is drawn in no row. A
+  mark's hover gives its members' own sizes to three figures, one where all
+  agree, else least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are
+  "in no row above". A window whose rows draw no change shows the reading
+  sentence. A sidecar reading keeps the older merging (`panelRows`) and its
+  column reads "haplotypes".
 - **A deletion or an insertion has 0 bp on its other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.
 - **The cited-allele box counts the rows' members** whose row carries the
   allele's change (`countedChanges`, a `told` change for one the map does not
   rename, as at GSTM1), of the same placed haplotypes as the shares. A walk
-  reading with no such row states no count.
+  reading counts each placed haplotype by the departures of its own changes
+  (`ownParts`), so GSTM1's 82 whose one change is the deletion and a copy 20 bp
+  past it count under both. A walk reading with no such row states no count.
 - **A row is a button only where its haplotypes are in the drawing** (the
   worker's `held`).
 - **The reference row lights nothing off GRCh38's route.** HP's reference row

@@ -412,6 +412,7 @@ export const changeKey = (m: FormMark) =>
     m.kind,
     `${gains(m) ? '+' : ''}${extent(m)}`,
     isChange(m) ? m.state : undefined,
+    isChange(m) ? m.spot : undefined,
   ].join(':')
 
 export const placedKey = (m: FormMark) => `${changeKey(m)}@${m.start}-${m.end}`
@@ -807,48 +808,16 @@ const basePairsOf = (values: readonly number[]) => {
   return least === most ? `${least} bp` : `${least}–${most} bp`
 }
 
-const atOrBetween = (one: string, many: string, values: number[]) => {
-  const [least, most] = leastMost(values)
-  return least === most
-    ? `${one} at ${least}`
-    : `${many} between ${least} and ${most}`
-}
-
-// Where each side of a written pair lies over its haplotypes, 1-based, as
-// GSTM1's hover ends ": a deletion at 109,683,913–109,702,357, an insertion at
-// 109,702,377", where every haplotype of the mark makes a pair
-const pairWords = (marks: FormMark[]) => {
-  const owners = marks.flatMap(m => (isChange(m) ? (m.owners ?? []) : []))
-  const pairs = owners.flatMap(o => (o.pair ? [o.pair] : []))
-  const deletions = pairs.map(p => p.deletion)
-  const [start] = deletions
-  const deletion =
-    start &&
-    deletions.every(d => d.start === start.start && d.end === start.end)
-      ? `a deletion at ${basePairs(start.start + 1)}–${basePairs(start.end)}`
-      : atOrBetween(
-          'a deletion starting',
-          'deletions starting',
-          deletions.map(d => d.start + 1),
-        )
-  return pairs.length > 0 && pairs.length === owners.length
-    ? `: ${deletion}, ${atOrBetween(
-        'an insertion',
-        'insertions',
-        pairs.map(p => p.insertion),
-      )}`
-    : ''
-}
-
 const asMuchTitle = (
   spread: {
     refLength: readonly [number, number]
     altLength: readonly [number, number]
   },
   edge: string,
-  over: FormMark[],
 ) =>
-  `${basePairsOf(spread.refLength)} replaced by ${basePairsOf(spread.altLength)}${edge}${pairWords(over)}`
+  `${basePairsOf(spread.refLength)} replaced by ${basePairsOf(spread.altLength)}${edge}`
+
+const spotOf = (m: FormMark) => (isChange(m) ? (m.spot ?? m.start) : m.start)
 
 const repeated = (names: string[]) => (name: string) =>
   names.filter(n => n === name).length > 1
@@ -886,12 +855,17 @@ function writtenRows(
     )
     const order = f.marks
       .map((m, i) => ({ m, word: words[i] ?? '' }))
-      .toSorted((a, b) => a.m.site - b.m.site || a.word.localeCompare(b.word))
+      .toSorted(
+        (a, b) =>
+          a.m.site - b.m.site ||
+          a.word.localeCompare(b.word) ||
+          spotOf(a.m) - spotOf(b.m),
+      )
     return {
       form: f,
       marks: order.map(o => o.m),
       words: order.map(o => o.word),
-      key: order.map(o => `${o.m.site}:${o.word}`).join('|'),
+      key: order.map(o => `${o.m.site}:${o.word}@${spotOf(o.m)}`).join('|'),
     }
   })
   const byKey = new Map<string, WrittenRow>()
@@ -975,7 +949,7 @@ function writtenRows(
         const sizes =
           isChange(m) && spread
             ? asMuchReplaced(m)
-              ? asMuchTitle(spread, edge, over)
+              ? asMuchTitle(spread, edge)
               : `${rangedName({ ...m, spread }, [{ ...m, spread }])}${edge}`
             : writtenWordsOf(m)
         return cited(r)(m) ? `${wordOf(r)(m)} (${sizes})` : sizes

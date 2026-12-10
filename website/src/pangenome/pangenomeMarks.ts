@@ -26,6 +26,7 @@ export interface ChangeMark extends Omit<Mark, 'kind'> {
   start: number
   end: number
   state?: string
+  spot?: number
   // walk rows: each haplotype's own change the mark stands for
   owners?: readonly Owner[]
 }
@@ -39,40 +40,25 @@ export interface Owner {
   altLength: number
   delta: number
   past: boolean
-  pair?: Pair
+  parts: readonly OwnPart[]
 }
 
-// A deletion and an insertion one haplotype's walk makes, written as one change
-export interface Pair {
-  deletion: { start: number; end: number }
-  insertion: number
+interface OwnPart {
+  start: number
+  end: number
+  refLength: number
+  altLength: number
 }
 
-// An owner's own changes as its walk makes them: a pair's deletion and
-// insertion apart
+// An owner's departures, each as its own change
 export const ownParts = (o: Owner) =>
-  o.pair
-    ? [
-        {
-          haplotype: o.haplotype,
-          start: o.pair.deletion.start,
-          end: o.pair.deletion.end,
-          refLength: o.refLength,
-          altLength: 0,
-          delta: -o.refLength,
-          past: o.past,
-        },
-        {
-          haplotype: o.haplotype,
-          start: o.pair.insertion,
-          end: o.pair.insertion,
-          refLength: 0,
-          altLength: o.altLength,
-          delta: o.altLength,
-          past: o.past,
-        },
-      ]
-    : [o]
+  o.parts.map(p => ({
+    ...p,
+    haplotype: o.haplotype,
+    delta: p.altLength - p.refLength,
+    past: o.past,
+    parts: [p],
+  }))
 
 // A site where the form says nothing about structure: no call, a state too rare
 // to tell a form apart, or another route through a snarl that calls it.

@@ -17,7 +17,7 @@ import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
-import type { FormMark, Pair } from './pangenomeMarks.ts'
+import type { FormMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
   LeftOut,
@@ -91,10 +91,6 @@ function joinedRuns(departures: Departure[]) {
     .concat(joinRun(structural.filter(d => !isSmall(d))))
     .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
 }
-
-// Under this, a side of a departure joined into a change gfa-tabix marks as
-// nothing is not stated either
-const UNMARKED_SIDE_BP = 1000
 
 interface Span {
   start: number
@@ -212,7 +208,7 @@ interface OwnChange {
   // the window's edges the change runs past
   before: boolean
   after: boolean
-  pair?: Pair
+  parts: Departure[]
 }
 
 const isPoint = (r: { refStart: number; refEnd: number }) =>
@@ -236,6 +232,7 @@ const ownChange = (
   inverted: Math.abs(delta) < floorBp && invertedBp >= floorBp,
   before: refStart < window.start,
   after: refEnd > window.end,
+  parts,
 })
 
 const keepsLength = (d: Departure) =>
@@ -254,137 +251,18 @@ const sameLengthRuns = (departures: Departure[]): Run[] =>
     invertedBp: 0,
   }))
 
-const departureLength = (d: Departure) => d.refEnd - d.refStart
-
-const gapOf = (deletion: Departure, insertion: Departure) =>
-  insertion.refStart < deletion.refStart
-    ? deletion.refStart - insertion.refStart
-    : Math.max(0, insertion.refStart - deletion.refEnd)
-
-const extentOf = (deletion: Departure, insertion: Departure) => ({
-  start: Math.min(deletion.refStart, insertion.refStart),
-  end: Math.max(deletion.refEnd, insertion.refStart),
-})
-
-const lies = (d: Departure, extent: Span) =>
-  isPoint(d)
-    ? d.refStart >= extent.start && d.refStart <= extent.end
-    : d.refStart < extent.end && d.refEnd > extent.start
-
-// A deletion and an insertion of one run, written alike and under 50 bp apart
-// as the page joins pieces, are one change at the stretch spanning both, "18
-// kb replaced by 18 kb", nearest first and each in one at most, where no other
-// departure of the run lies in that stretch: GSTM1's 18,445 bp deletion and
-// the 18,447 bp insertion 20 bp past it, not a 1.2 kb deletion with a 700 bp
-// and a 1.2 kb insertion after it, nor C4's 33 kb module deleted 12 kb from
-// where one is inserted
-function pairsOf(stated: Departure[], parts: Departure[]) {
-  const deletions = stated.filter(d => d.altLength === 0)
-  const insertions = stated.filter(d => isPoint(d))
-  const candidates = deletions
-    .flatMap(deletion =>
-      insertions
-        .filter(
-          insertion =>
-            twoFigures(insertion.altLength) ===
-              twoFigures(departureLength(deletion)) &&
-            gapOf(deletion, insertion) < STRUCTURAL_BP &&
-            parts.every(
-              d =>
-                d === deletion ||
-                d === insertion ||
-                !lies(d, extentOf(deletion, insertion)),
-            ),
-        )
-        .map(insertion => ({ deletion, insertion })),
-    )
-    .toSorted(
-      (a, b) =>
-        gapOf(a.deletion, a.insertion) - gapOf(b.deletion, b.insertion) ||
-        a.deletion.refStart - b.deletion.refStart ||
-        a.insertion.refStart - b.insertion.refStart,
-    )
-  const used = new Set<Departure>()
-  const pairs: { deletion: Departure; insertion: Departure }[] = []
-  for (const candidate of candidates) {
-    if (!used.has(candidate.deletion) && !used.has(candidate.insertion)) {
-      used.add(candidate.deletion)
-      used.add(candidate.insertion)
-      pairs.push(candidate)
-    }
-  }
-  return { pairs, single: stated.filter(d => !used.has(d)) }
-}
-
-const departureChange = (d: Departure, window: Span) => ({
-  refStart: d.refStart,
-  refEnd: d.refEnd,
-  refLength: departureLength(d),
-  altLength: d.altLength,
-  inverted: false,
-  before: d.refStart < window.start,
-  after: d.refEnd > window.end,
-})
-
-const pairChange = (
-  { deletion, insertion }: { deletion: Departure; insertion: Departure },
-  window: Span,
-) => {
-  const { start, end } = extentOf(deletion, insertion)
-  return {
-    refStart: start,
-    refEnd: end,
-    refLength: departureLength(deletion),
-    altLength: insertion.altLength,
-    inverted: false,
-    before: start < window.start,
-    after: end > window.end,
-    pair: {
-      deletion: { start: deletion.refStart, end: deletion.refEnd },
-      insertion: insertion.refStart,
-    },
-  }
-}
-
 // A haplotype's changes at the floor: each run touching the window with a side
-// at the floor, so a haplotype with none has no change of the floor or more.
-// One that nets and turns under the floor is written as its departures with a
-// side of the floor or 1 kb, whichever is more, paired over the whole run,
-// those touching the window and each pair with a part that does, where it has
-// any, so a run reads the same wherever the window cuts it, its edge words on
-// what crosses
+// at the floor, written from its summed sides, so a haplotype with none has no
+// change of the floor or more and a run reads the same wherever the window
+// cuts it, its edge words on what crosses
 function ownChanges(runs: Run[], floorBp: number, window: Span) {
   return runs
     .filter(run => touches(run, window))
-    .flatMap((run): OwnChange[] => {
+    .flatMap(run => {
       const sides = sidesOf(run.parts)
-      const { pairs, single } = pairsOf(
-        run.parts.filter(
-          d =>
-            Math.max(departureLength(d), d.altLength) >=
-            Math.max(floorBp, UNMARKED_SIDE_BP),
-        ),
-        run.parts,
-      )
-      const paired: OwnChange[] = pairs
-        .filter(
-          p => touches(p.deletion, window) || touches(p.insertion, window),
-        )
-        .map(p => pairChange(p, window))
-      const stated = paired
-        .concat(
-          single
-            .filter(d => touches(d, window))
-            .map(d => departureChange(d, window)),
-        )
-        .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
       return Math.max(sides.refLength, sides.altLength) < floorBp
         ? []
-        : Math.abs(run.delta) >= floorBp ||
-            run.invertedBp >= floorBp ||
-            stated.length === 0
-          ? [ownChange(run, floorBp, window)]
-          : stated
+        : [ownChange(run, floorBp, window)]
     })
 }
 
@@ -527,6 +405,7 @@ function wholeElsewhere(
 interface Item {
   site: number
   words: string
+  spot: number
   change?: OwnChange
 }
 
@@ -567,15 +446,35 @@ const pointed = (c: { refStart: number; refEnd: number }, window: Span) => {
   }
 }
 
-// A pair's parts, leftmost first, each a stretch places are made of: a pair
-// lies at the place of its first, where its mark starts, and joins no two
-const partsOf = (c: OwnChange) =>
-  c.pair
-    ? [
-        { refStart: c.pair.deletion.start, refEnd: c.pair.deletion.end },
-        { refStart: c.pair.insertion, refEnd: c.pair.insertion },
-      ].toSorted((a, b) => a.refStart - b.refStart)
-    : [c]
+// Changes at one place written alike lie at one spot, the first one's start,
+// while each starts under 50 bp past the end of those before it
+function spotsOf(changes: OwnChange[], placeOf: (c: OwnChange) => number) {
+  const alike = new Map<string, OwnChange[]>()
+  for (const c of changes) {
+    const key = `${placeOf(c)}:${writtenWords(c)}`
+    const held = alike.get(key)
+    if (held) {
+      held.push(c)
+    } else {
+      alike.set(key, [c])
+    }
+  }
+  const spots = new Map<OwnChange, number>()
+  for (const group of alike.values()) {
+    let spot = 0
+    let end = -Infinity
+    for (const c of group.toSorted((a, b) => a.refStart - b.refStart)) {
+      if (c.refStart - end >= STRUCTURAL_BP) {
+        spot = c.refStart
+        end = c.refEnd
+      } else {
+        end = Math.max(end, c.refEnd)
+      }
+      spots.set(c, spot)
+    }
+  }
+  return spots
+}
 
 // Overlapping changes of any placed haplotypes, merged, are one place
 function placesOf(spans: Span[]) {
@@ -664,26 +563,35 @@ export function writtenForms(
     })
   const read = own.filter(h => h.whole)
   const places = placesOf(
-    read.flatMap(h =>
-      h.changes.flatMap(c => partsOf(c).map(part => pointed(part, window))),
-    ),
+    read.flatMap(h => h.changes.map(c => pointed(c, window))),
   )
   const placeOf = (c: OwnChange) =>
-    places.findIndex(p => overlaps(p, pointed(partsOf(c)[0] ?? c, window)))
+    places.findIndex(p => overlaps(p, pointed(c, window)))
+  const spots = spotsOf(
+    read.flatMap(h => h.changes),
+    placeOf,
+  )
   const lists = read.map(h => {
     const items = places.flatMap((p, site): Item[] => {
       const walks = h.covered.some(([a, b]) => a <= p.start && b >= p.end)
       return walks
         ? h.changes
             .filter(c => placeOf(c) === site)
-            .map(c => ({ site, words: writtenWords(c), change: c }))
-            .toSorted((a, b) => a.words.localeCompare(b.words))
-        : [{ site, words: 'not aligned' }]
+            .map(c => ({
+              site,
+              words: writtenWords(c),
+              spot: spots.get(c) ?? c.refStart,
+              change: c,
+            }))
+            .toSorted(
+              (a, b) => a.words.localeCompare(b.words) || a.spot - b.spot,
+            )
+        : [{ site, words: 'not aligned', spot: p.start }]
     })
     return {
       haplotype: h.haplotype,
       items,
-      key: items.map(i => `${i.site}:${i.words}`).join('|'),
+      key: items.map(i => `${i.site}:${i.words}@${i.spot}`).join('|'),
     }
   })
   const byKey = new Map<string, typeof lists>()
@@ -713,6 +621,7 @@ export function writtenForms(
             start: c.refStart,
             end: c.refEnd,
             state: item.words,
+            spot: item.spot,
             owners: owned.map(o => ({
               haplotype: o.haplotype,
               start: o.c.refStart,
@@ -721,7 +630,12 @@ export function writtenForms(
               altLength: o.c.altLength,
               delta: o.c.altLength - o.c.refLength,
               past: o.c.before || o.c.after,
-              ...(o.c.pair ? { pair: o.c.pair } : {}),
+              parts: o.c.parts.map(d => ({
+                start: d.refStart,
+                end: d.refEnd,
+                refLength: d.refEnd - d.refStart,
+                altLength: d.altLength,
+              })),
             })),
             spread: {
               refLength: spanOfAll(

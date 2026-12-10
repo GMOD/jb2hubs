@@ -630,27 +630,67 @@ test('a run past the edge read whole, netting under the floor with no piece of i
   )
 })
 
-// An 18 kb deletion and a 17 kb insertion beside it net under the floor
-test('a change that nets under the floor is still written as the pieces the page states', () => {
+// PGA: a 2.2 kb deletion and a 1.5 kb insertion 30 bp past it, which the
+// page wrote as two changes where its haplotypes make one run
+test('a run netting under the floor is one change written from its summed sides', () => {
+  const panel = panelOf(
+    [
+      ...many(100, 'REF', [], LONG),
+      ...many(
+        6,
+        'RUN',
+        [change(5000, 7200, 0), change(7230, 7230, 1500)],
+        LONG,
+      ),
+    ],
+    [],
+    undefined,
+    HUNDRED_KB,
+  )!
   assert.deepEqual(
-    named(
-      [
-        ...many(100, 'REF', [], LONG),
-        ...many(
-          6,
-          'MOVED',
-          [change(5000, 23_000, 0), change(23_000, 23_000, 17_400)],
-          LONG,
-        ),
-      ],
-      [],
-      undefined,
-      HUNDRED_KB,
-    ),
+    panel.rows.map(r => [
+      r.label,
+      r.shares,
+      r.marks.map(m =>
+        'owners' in m ? m.owners?.map(o => o.parts.length) : [],
+      ),
+    ]),
+    [
+      ['', 100, []],
+      ['2.2 kb replaced by 1.5 kb', 6, [[2, 2, 2, 2, 2, 2]]],
+    ],
+  )
+})
+
+// CYP2D6: 4 haplotypes insert 14 kb at 42,134,095, 8 kb right of the 38 that
+// insert it at 42,126,000, at one place through a deletion spanning both, and
+// were drawn in their row at its start
+test('changes alike at one place 50 bp or more apart are two lists, every owner at its own mark', () => {
+  const insertion = (at: number) => change(at, at, 14_000)
+  const panel = panelOf([
+    ...many(100, 'REF'),
+    ...many(12, 'LEFT', [insertion(5000)]),
+    ...many(8, 'NEAR', [insertion(5030)]),
+    ...many(15, 'RIGHT', [insertion(13_000)]),
+    ...many(10, 'SPAN', [change(4000, 14_000, 0)]),
+  ])!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 100],
-      ['18 kb deletion, 17 kb insertion', 6],
+      ['14 kb insertion at 0.005 Mb', 20],
+      ['14 kb insertion at 0.013 Mb', 15],
+      ['10 kb deletion', 10],
     ],
+  )
+  assert.ok(
+    panel.rows.every(r =>
+      r.marks.every(
+        m =>
+          'owners' in m &&
+          (m.owners ?? []).every(o => Math.abs(o.start - m.start) < 50),
+      ),
+    ),
   )
 })
 
@@ -761,7 +801,7 @@ const NULL: KnownAllele = {
 // GSTM1: the card said "the deletion: 387 of the 461 haplotypes (84%)",
 // counting 82 that also insert a copy beside it; their row reads the two as one
 // change, and the card still counts each of them
-test("the allele card counts each haplotype once, by the set of the allele's changes it makes, a pair's parts apart", () => {
+test("the allele card counts each haplotype once, by the set of the allele's changes it makes, a run's parts apart", () => {
   const deletion = change(30_000, 48_445, 0)
   const haplotypes = [
     ...many(150, 'REF', [], LONG),
@@ -1016,7 +1056,7 @@ const drawnRows = (...args: Parameters<typeof panelOf>) =>
   ])
 
 // GSTM1: 82 haplotypes delete 18,445 bp and insert 18,447 bp 20 bp past it
-test('a deletion and an insertion written alike and under 50 bp apart are one change', () => {
+test('a deletion and an insertion under 50 bp apart are one change, its hover the sizes alone', () => {
   const deletion = change(30_000, 48_445, 0)
   assert.deepEqual(
     drawnRows(
@@ -1036,9 +1076,7 @@ test('a deletion and an insertion written alike and under 50 bp apart are one ch
         '18 kb replaced by 18 kb',
         20,
         ['replacement alike'],
-        [
-          '18,445 bp replaced by 18,447 bp: a deletion at 30,001–48,445, an insertion at 48,465',
-        ],
+        ['18,445 bp replaced by 18,447 bp'],
       ],
     ],
   )
@@ -1081,38 +1119,8 @@ test('a deletion and an insertion not written alike stay two changes', () => {
   )
 })
 
-// Pieces under 50 bp apart join into one run; where it nets under the floor
-// its pieces are stated, and pair
-test('of two insertions written alike the nearer pairs, and each change is in one pair at most', () => {
-  const panel = panelOf([
-    ...many(100, 'REF'),
-    ...many(30, 'TWO', [
-      change(4000, 6000, 0),
-      change(6010, 6010, 2000),
-      change(6030, 6030, 2000),
-      change(6050, 8050, 0),
-    ]),
-  ])!
-  assert.deepEqual(
-    panel.rows.map(r => [
-      r.shares,
-      r.marks.map(m => [m.kind, m.start, m.end, asMuchReplaced(m)]),
-    ]),
-    [
-      [100, []],
-      [
-        30,
-        [
-          ['replacement', 4000, 6010, true],
-          ['replacement', 6030, 8050, true],
-        ],
-      ],
-    ],
-  )
-})
-
-// A run read whole is paired over all its parts, so a pair the window's end
-// falls between is one change running past it
+// A run read whole is one change, so one the window's end falls between runs
+// past it
 test("a deletion and an insertion the window's end falls between are one change past it", () => {
   assert.deepEqual(
     drawnRows([
@@ -1171,7 +1179,7 @@ for (const [name, window, row, card] of [
     [WITH, COPY_ALONE],
   ],
 ] as const) {
-  test(`a pair read whole is one change in a window ${name}, and the card counts its parts`, () => {
+  test(`a run read whole is one change in a window ${name}, and the card counts its parts`, () => {
     const deletion = change(30_000, 48_445, 0)
     const copy = change(48_465, 48_465, 18_447)
     const forms = formsOfWalks(
@@ -1198,48 +1206,9 @@ for (const [name, window, row, card] of [
   })
 }
 
-// Another departure of the run between the two would make the stretch's
-// replacement 1,900 bp, not 1,200
-test('a deletion and an insertion written alike with another departure of the run between them are no pair', () => {
-  for (const [parts, words] of [
-    [
-      [
-        change(5000, 6200, 0),
-        change(6200, 6200, 700),
-        change(6210, 6210, 1200),
-      ],
-      '1.2 kb deletion, 1.2 kb insertion',
-    ],
-    [
-      [
-        change(5000, 6000, 0),
-        change(6010, 6010, 900),
-        change(6020, 6020, 1040),
-      ],
-      '1 kb insertion, 1 kb deletion',
-    ],
-  ] as const) {
-    assert.deepEqual(
-      panelOf(
-        [...many(100, 'REF', [], LONG), ...many(30, 'X', [...parts], LONG)],
-        [],
-        undefined,
-        HUNDRED_KB,
-      )?.rows.map(r => [
-        r.label,
-        r.shares,
-        r.marks.map(m => m.kind).toSorted(),
-      ]),
-      [
-        ['', 100, []],
-        [words, 30, ['deletion', 'insertion']],
-      ],
-    )
-  }
-})
-
-// One name over a pair and a single replacement: its hover says the sizes alone
-test('a row of pairs and single replacements alike gives the hover true of each', () => {
+// One name over a joined run and a single replacement: its hover says the
+// sizes alone
+test('a row of joined runs and single replacements alike gives the hover true of each', () => {
   assert.deepEqual(
     drawnRows(
       [
