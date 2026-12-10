@@ -194,6 +194,7 @@ const piece = d => ({
   ref: d.refEnd - d.refStart,
   own: d.altLength,
   turned: d.invertedBp > 0,
+  pieces: 1,
 })
 const joined = ds =>
   ds
@@ -213,11 +214,14 @@ const joined = ds =>
               ref: last.ref + d.refEnd - d.refStart,
               own: last.own + d.altLength,
               turned: last.turned ? true : d.invertedBp > 0,
+              pieces: last.pieces + 1,
             },
           ]
         : [...out, piece(d)]
     }, [])
-const big = c => Math.max(c.ref, c.own) >= 1000 && (c.ref !== c.own || c.turned)
+const big = c =>
+  Math.max(c.ref, c.own) >= 1000 &&
+  (c.ref !== c.own || c.turned || c.pieces > 1)
 const kindOf = c =>
   c.turned
     ? 'inversion'
@@ -292,17 +296,7 @@ function rowTruths({ rows, departures, region }) {
       )
       const together = joined(inWindow)
       return spans
-        ? [
-            [
-              h,
-              [
-                inWindow.map(piece).filter(big),
-                ...(together.some(c => c.ref === c.own && !c.turned)
-                  ? []
-                  : [together.filter(big)]),
-              ],
-            ],
-          ]
+        ? [[h, [inWindow.map(piece).filter(big), together.filter(big)]]]
         : []
     }),
   )
