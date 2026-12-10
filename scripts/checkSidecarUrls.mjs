@@ -26,9 +26,12 @@
 //   relative -- ours, mirrored next to the config. Must exist on disk in the
 //               built dir, or we are about to publish a config naming a file
 //               that will 404 from our own bucket.
-//   absolute -- upstream's, must be reachable. mirrorAssemblySidecars.ts drops
+//   absolute -- upstream's, must not be gone. mirrorAssemblySidecars.ts drops
 //               a node whose url 404s, so one surviving here means the drop did
-//               not run, or upstream broke after it did.
+//               not run, or upstream broke after it did. Only a 404 or 410
+//               counts: hgdownload refuses ada for stretches, and a sidecar
+//               that gets no answer is reported, not failed, as every other
+//               check treats it (trackUrlProbe.ts asks twice, then the mirror).
 //
 // Usage:
 //   node scripts/checkSidecarUrls.mjs [--built-dir DIR] [--json report.json]
@@ -37,6 +40,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { createProber } from '../hubtools/src/trackUrlProbe.ts'
 import { DEFAULT_BUILT_DIR, resolveBuiltDir } from './builtDir.mjs'
 
 const { values } = parseArgs({
@@ -155,21 +159,17 @@ for (const ref of refs) {
   }
 }
 
-// hgdownload drops connections under bursts, and the remotes left here should
-// be a handful, so keep this sequential rather than clever.
+// The remotes left here should be a handful, so one at a time, at a second
+// apiece.
 const remotes = refs.filter(ref => !ref.problem && isRemote(ref.value))
+const { probe } = createProber({ rps: 1, timeoutMs: 30_000 })
 for (const ref of remotes) {
-  try {
-    const res = await fetch(ref.value, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(30_000),
-    })
-    ref.status = res.status
-    if (!res.ok) {
-      ref.problem = `HTTP ${res.status}`
-    }
-  } catch (e) {
-    ref.problem = `fetch failed: ${String(e)}`
+  const answer = await probe(ref.value)
+  ref.status = answer.status
+  if (answer.verdict === 'gone') {
+    ref.problem = `gone: HTTP ${answer.mirrorStatus ?? answer.status}`
+  } else if (answer.verdict === 'transient' || answer.verdict === 'not-asked') {
+    ref.unanswered = answer.error ?? `HTTP ${answer.status}`
   }
 }
 
@@ -180,8 +180,11 @@ for (const ref of refs) {
   if (!ref.problem && isRemote(ref.value) && MUST_BE_LOCAL.has(ref.db)) {
     ref.problem =
       `${ref.db} must serve this from our own bucket, but it names upstream. ` +
-      `It is reachable now, so this is not an outage — it means mirroring did ` +
-      `not run. During an hgdownload outage ${ref.db} would not open at all.`
+      (ref.unanswered
+        ? ''
+        : `It is reachable now, so this is not an outage — it means mirroring ` +
+          `did not run. `) +
+      `During an hgdownload outage ${ref.db} would not open at all.`
   }
 }
 
@@ -191,8 +194,9 @@ const localCount = refs.length - remotes.length
 // Drift outside the enforced set: not fatal (these retry next run), but silence
 // here is how a slow slide back to upstream would go unnoticed.
 const remoteElsewhere = remotes.filter(
-  ref => !MUST_BE_LOCAL.has(ref.db) && !ref.problem,
+  ref => !MUST_BE_LOCAL.has(ref.db) && !ref.problem && !ref.unanswered,
 )
+const unanswered = remotes.filter(ref => !ref.problem && ref.unanswered)
 
 console.log(
   `checked ${refs.length} sidecar refs across ${new Set(refs.map(r => r.db)).size} assemblies ` +
@@ -216,6 +220,12 @@ if (remoteElsewhere.length > 0) {
       [...new Set(remoteElsewhere.map(r => `${r.db}/${r.label}`))].join(', '),
   )
 }
+for (const ref of unanswered) {
+  console.log(
+    `  NO ANSWER  ${ref.db.padEnd(16)} ${ref.label.padEnd(15)} ${ref.unanswered}`,
+  )
+  console.log(`        ${ref.value} (not failed: checked again next run)`)
+}
 for (const ref of broken) {
   console.log(
     `  FAIL  ${ref.db.padEnd(16)} ${ref.label.padEnd(15)} ${ref.problem}`,
@@ -234,4 +244,8 @@ if (broken.length > 0) {
   )
   process.exit(1)
 }
-console.log('\nEvery assembly sidecar resolves.')
+console.log(
+  unanswered.length > 0
+    ? `\nNo sidecar is gone; ${unanswered.length} got no answer upstream.`
+    : '\nEvery assembly sidecar resolves.',
+)
