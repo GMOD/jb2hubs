@@ -30,7 +30,8 @@ import type { GraphSpec } from '@jbrowse/bandage-core/grammar/spec'
 // half bandage-core's: Colin found the thick paths distracting (2026-11-25)
 const PATH_PX = NODE_PX / 2
 
-const SPEC = {
+export const SPEC = {
+  transform: [{ type: 'fold', threshold: FOLD_BELOW_BP }],
   // Plain JS: the reference drawn straight, an allele as a lens and a deletion
   // as an arch. FMMM is 434 KB of wasm and draws a tangle at this size.
   layout: { engine: 'stress' },
