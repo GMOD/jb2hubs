@@ -669,7 +669,7 @@ test('a run netting under the floor is one change written from its summed sides'
 // CYP2D6: 4 haplotypes insert 14 kb at 42,134,095, 8 kb right of the 38 that
 // insert it at 42,126,000, at one place through a deletion spanning both, and
 // were drawn in their row at its start
-test('changes alike at one place 50 bp or more apart are two lists, every owner at its own mark', () => {
+test('changes alike at one place more than 500 bp apart are two lists, every owner at its own mark', () => {
   const insertion = (at: number) => change(at, at, 14_000)
   const panel = panelOf([
     ...many(100, 'REF'),
@@ -1061,7 +1061,7 @@ const drawnRows = (...args: Parameters<typeof panelOf>) =>
 
 // Two tandem copies: 30 haplotypes delete the first, 20 the second, the two
 // stretches overlapping by 2 kb, which once shared a row and its mark
-test('alike changes at one place are one item only where their starts and ends lie under 50 bp apart', () => {
+test('alike changes at one place whose starts and ends lie more than 500 bp apart are two items', () => {
   const panel = panelOf(
     [
       ...many(100, 'REF', [], LONG),
@@ -1083,6 +1083,27 @@ test('alike changes at one place are one item only where their starts and ends l
       ['', 100, []],
       ['19 kb deletion at 0.00 Mb', 40, [[1000, 20_000]]],
       ['19 kb deletion at 0.02 Mb', 20, [[18_000, 37_000]]],
+    ],
+  )
+})
+
+// chr7:73.05 Mb: one 28 kb deletion whose start jitters by up to 190 bp in a
+// segmental duplication was four rows at a 50 bp tolerance
+test('alike changes whose starts and ends lie within 500 bp are one item', () => {
+  assert.deepEqual(
+    named(
+      [
+        ...many(100, 'REF', [], LONG),
+        ...many(30, 'HERE', [change(1000, 20_000, 0)], LONG),
+        ...many(20, 'JITTER', [change(1190, 20_190, 0)], LONG),
+      ],
+      [],
+      undefined,
+      HUNDRED_KB,
+    ),
+    [
+      ['', 100],
+      ['19 kb deletion', 50],
     ],
   )
 })

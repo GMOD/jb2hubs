@@ -446,8 +446,12 @@ const pointed = (c: { refStart: number; refEnd: number }, window: Span) => {
   }
 }
 
+// Breakpoints of one change jitter between assemblies: truvari bench matches
+// calls whose starts and ends lie within its default refdist, 500 bp
+const SAME_CHANGE_BP = 500
+
 // Changes at one place written alike lie at one spot, the first one's
-// stretch, where every two of them start and end under 50 bp apart
+// stretch, where every two of them start and end within SAME_CHANGE_BP
 function spotsOf(changes: OwnChange[], placeOf: (c: OwnChange) => number) {
   const alike = new Map<string, OwnChange[]>()
   for (const c of changes) {
@@ -467,9 +471,9 @@ function spotsOf(changes: OwnChange[], placeOf: (c: OwnChange) => number) {
     )) {
       const near = held.find(
         h =>
-          c.refStart - h.spot.start < STRUCTURAL_BP &&
-          c.refEnd - h.ends.start < STRUCTURAL_BP &&
-          h.ends.end - c.refEnd < STRUCTURAL_BP,
+          c.refStart - h.spot.start <= SAME_CHANGE_BP &&
+          c.refEnd - h.ends.start <= SAME_CHANGE_BP &&
+          h.ends.end - c.refEnd <= SAME_CHANGE_BP,
       )
       if (near) {
         near.ends = {
