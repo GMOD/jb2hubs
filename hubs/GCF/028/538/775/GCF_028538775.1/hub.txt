@@ -55,22 +55,28 @@ visibility dense
 type bigBed 4 +
 bigDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.cytoBand.bb
 
-track gc5Base
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
 shortLabel GC Percent
 longLabel GC Percent in 5-Base Windows
 group map
 visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
 autoScale Off
+viewLimits 30:70
 maxHeightPixels 128:36:16
 graphTypeDefault Bar
 gridDefault OFF
 windowingFunction Mean
 color 0,0,0
 altColor 128,128,128
-viewLimits 30:70
-type bigWig 0 100
-bigDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.gc5Base.bw
-html html/GCF_028538775.1_mMyoYum1.0.hap1.gc5Base
+html html/GCF_028538775.1_mMyoYum1.0.hap1.gcOnFly
 
 track tanDups
 shortLabel Tandem Dups
@@ -98,6 +104,17 @@ bigDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.rmsk.bb
 xrefDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.rmsk.align.bb
 maxWindowToDraw 5000000
 html html/GCF_028538775.1_mMyoYum1.0.hap1.repeatMasker
+
+track repeatModeler
+shortLabel RepeatModeler
+longLabel RepeatModeler Repetitive Elements
+type bigRmsk 9 +
+visibility hide
+group varRep
+bigDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.rModel.bb
+xrefDataUrl bbi/GCF_028538775.1_mMyoYum1.0.hap1.rModel.align.bb
+maxWindowToDraw 5000000
+html html/GCF_028538775.1_mMyoYum1.0.hap1.repeatModeler
 
 track simpleRepeat
 shortLabel Simple Repeats

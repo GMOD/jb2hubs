@@ -395,61 +395,6 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "HLTOGAannotvHg38v1",
-          "bigDataUrl": "bbi/HLTOGAannotVsHg38v1.bb",
-          "shortLabel": "TOGA vs. hg38",
-          "longLabel": "TOGA annotations using human/hg38 as reference",
-          "group": "genes",
-          "visibility": "pack",
-          "itemRgb": "on",
-          "type": "bigBed 12",
-          "searchIndex": "name",
-          "searchTrix": "ixIxx/HLTOGAannotVsHg38v1.ix",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/010/015/895/GCF_010015895.1/html/TOGAannotation\">html/TOGAannotation</a>"
-        }
-      },
-      "category": ["Genes and Gene Predictions"],
-      "trackId": "GCF_010015895.1-HLTOGAannotvHg38v1",
-      "description": "TOGA annotations using human/hg38 as reference",
-      "assemblyNames": ["GCF_010015895.1"],
-      "name": "TOGA vs. hg38",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/010/015/895/GCF_010015895.1/bbi/HLTOGAannotVsHg38v1.bb"
-      },
-      "displayDefaults": {
-        "encoding": {
-          "color": {
-            "scale": {
-              "type": "identity",
-              "domain": [
-                "rgb(0,0,200)",
-                "rgb(0,200,255)",
-                "rgb(255,160,120)",
-                "rgb(255,50,50)",
-                "rgb(130,130,130)",
-                "rgb(159,129,112)"
-              ],
-              "names": [
-                "Intact",
-                "Partially intact",
-                "Uncertain loss",
-                "Lost",
-                "Missing or partially missing",
-                "Paralogous projection"
-              ]
-            },
-            "legend": {
-              "title": "Gene loss classification"
-            }
-          }
-        }
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
           "track": "allGaps",
           "shortLabel": "All Gaps",
           "longLabel": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
@@ -556,38 +501,41 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "gc5Base",
+          "track": "gcOnFly",
           "shortLabel": "GC Percent",
           "longLabel": "GC Percent in 5-Base Windows",
           "group": "map",
           "visibility": "dense",
+          "type": "bigWig 0 100",
+          "bigDataUrl": "bbi/GCF_010015895.1_GSC_riverotter_1.0.gcOnFly.bw",
+          "gcOnFlyMaxDensity": "50000",
+          "syntheticTrack": "on",
+          "calcWinSize": "5",
           "autoScale": "Off",
+          "viewLimits": "30:70",
           "maxHeightPixels": "128:36:16",
           "graphTypeDefault": "Bar",
           "gridDefault": "OFF",
           "windowingFunction": "Mean",
           "color": "0,0,0",
           "altColor": "128,128,128",
-          "viewLimits": "30:70",
-          "type": "bigWig 0 100",
-          "bigDataUrl": "bbi/GCF_010015895.1_GSC_riverotter_1.0.gc5Base.bw",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/010/015/895/GCF_010015895.1/html/GCF_010015895.1_GSC_riverotter_1.0.gc5Base\">html/GCF_010015895.1_GSC_riverotter_1.0.gc5Base</a>"
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/010/015/895/GCF_010015895.1/html/GCF_010015895.1_GSC_riverotter_1.0.gcOnFly\">html/GCF_010015895.1_GSC_riverotter_1.0.gcOnFly</a>"
         }
       },
       "category": ["Mapping and Sequencing"],
-      "trackId": "GCF_010015895.1-gc5Base",
+      "trackId": "GCF_010015895.1-gcOnFly",
       "description": "GC Percent in 5-Base Windows",
       "assemblyNames": ["GCF_010015895.1"],
       "name": "GC Percent",
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/010/015/895/GCF_010015895.1/bbi/GCF_010015895.1_GSC_riverotter_1.0.gc5Base.bw"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/010/015/895/GCF_010015895.1/bbi/GCF_010015895.1_GSC_riverotter_1.0.gcOnFly.bw"
       },
       "displays": [
         {
           "type": "LinearWiggleDisplay",
-          "displayId": "GCF_010015895.1-gc5Base-LinearWiggleDisplay",
+          "displayId": "GCF_010015895.1-gcOnFly-LinearWiggleDisplay",
           "encoding": {
             "y": {
               "field": "score",

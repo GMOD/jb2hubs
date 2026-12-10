@@ -1,0 +1,186 @@
+hub GCA_028658305.1 genome assembly
+shortLabel fat-tailed gerbil (Sample0678 2023)
+longLabel fat-tailed gerbil (Sample0678 2023)/Pachyuromys duprasi/GCA_028658305.1_Pachyuromys_duprasi_HiC genome assembly
+useOneFile on
+email genome-www@soe.ucsc.edu
+descriptionUrl html/GCA_028658305.1_Pachyuromys_duprasi_HiC.description.html
+
+genome GCA_028658305.1
+taxId 298894
+groups groups.txt
+description fat-tailed gerbil (Sample0678 2023)
+twoBitPath GCA_028658305.1.2bit
+twoBitBptUrl GCA_028658305.1.2bit.bpt
+chromSizes GCA_028658305.1.chrom.sizes.txt
+chromAliasBb GCA_028658305.1.chromAlias.bb
+chromAuthority ucsc
+organism Pachyuromys_duprasi_HiC Feb. 2023
+defaultPos CM053766.1:51350885-51360885
+scientificName Pachyuromys duprasi
+htmlPath html/GCA_028658305.1_Pachyuromys_duprasi_HiC.description.html
+blat dynablat-01.soe.ucsc.edu 4040 dynamic GCA/028/658/305/GCA_028658305.1
+transBlat dynablat-01.soe.ucsc.edu 4040 dynamic GCA/028/658/305/GCA_028658305.1
+isPcr dynablat-01.soe.ucsc.edu 4040 dynamic GCA/028/658/305/GCA_028658305.1
+
+track assembly
+longLabel Assembly
+shortLabel Assembly
+visibility hide
+colorByStrand 150,100,30 230,170,40
+color 150,100,30
+altColor 230,170,40
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.assembly.bb
+type bigBed 6
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.assembly
+searchIndex name
+searchTrix ixIxx/GCA_028658305.1_Pachyuromys_duprasi_HiC.assembly.ix
+url https://www.ncbi.nlm.nih.gov/nuccore/$$
+urlLabel NCBI Nucleotide database:
+group map
+
+track gap
+longLabel AGP gap
+shortLabel Gap (AGP defined)
+visibility hide
+color 0,0,0
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.gap.bb
+type bigBed 4
+group map
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.gap
+
+track cytoBandIdeo
+shortLabel Chromosome Band (Ideogram)
+longLabel Ideogram for Orientation
+group map
+visibility dense
+type bigBed 4 +
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.cytoBand.bb
+
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
+shortLabel GC Percent
+longLabel GC Percent in 5-Base Windows
+group map
+visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
+autoScale Off
+viewLimits 30:70
+maxHeightPixels 128:36:16
+graphTypeDefault Bar
+gridDefault OFF
+windowingFunction Mean
+color 0,0,0
+altColor 128,128,128
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.gcOnFly
+
+track tanDups
+shortLabel Tandem Dups
+longLabel Paired identical sequences
+compositeTrack on
+visibility hide
+type bigBed 12
+group map
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.tanDups
+
+    track gapOverlap
+    parent tanDups on
+    shortLabel Gap Overlaps
+    longLabel Paired exactly identical sequence on each side of a gap
+    bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.gapOverlap.bb
+    type bigBed 12
+
+track repeatMasker
+shortLabel RepeatMasker
+longLabel RepeatMasker Repetitive Elements
+type bigRmsk 9 +
+visibility pack
+group varRep
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.rmsk.bb
+xrefDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.rmsk.align.bb
+maxWindowToDraw 5000000
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.repeatMasker
+
+track simpleRepeat
+shortLabel Simple Repeats
+longLabel Simple Tandem Repeats by TRF
+group varRep
+visibility dense
+type bigBed 4 +
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.simpleRepeat.bb
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.simpleRepeat
+
+track cpgIslands
+compositeTrack on
+shortLabel CpG Islands
+longLabel CpG Islands (Islands < 300 Bases are Light Green)
+group regulation
+visibility dense
+type bigBed 4 +
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.cpgIslands
+
+    track cpgIslandExt
+    parent cpgIslands off
+    shortLabel CpG Islands
+    longLabel CpG Islands (Islands < 300 Bases are Light Green)
+    type bigBed 4 +
+    priority 1
+    bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.cpgIslandExt.bb
+
+    track cpgIslandExtUnmasked
+    parent cpgIslands on
+    shortLabel Unmasked CpG
+    longLabel CpG Islands on All Sequence (Islands < 300 Bases are Light Green)
+    type bigBed 4 +
+    priority 2
+    bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.cpgIslandExtUnmasked.bb
+
+track windowMasker
+shortLabel WM + SDust
+longLabel Genomic Intervals Masked by WindowMasker + SDust
+group varRep
+visibility dense
+type bigBed 3
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.windowMasker.bb
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.windowMasker
+
+track allGaps
+shortLabel All Gaps
+longLabel All gaps of unknown nucleotides (N's), including AGP annotated gaps
+group map
+visibility hide
+type bigBed 3
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.allGaps.bb
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.allGaps
+
+track augustus
+shortLabel Augustus
+longLabel Augustus Gene Predictions
+group genes
+visibility pack
+color 180,0,0
+type bigGenePred
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.augustus.bb
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.augustus
+
+track xenoRefGene
+shortLabel RefSeq mRNAs
+longLabel RefSeq mRNAs mapped to this assembly
+group rna
+visibility pack
+color 180,0,0
+type bigGenePred
+bigDataUrl bbi/GCA_028658305.1_Pachyuromys_duprasi_HiC.xenoRefGene.bb
+url https://www.ncbi.nlm.nih.gov/nuccore/$$
+urlLabel NCBI Nucleotide database:
+labelFields name,geneName,geneName2
+defaultLabelFields geneName
+searchIndex name
+searchTrix ixIxx/GCA_028658305.1_Pachyuromys_duprasi_HiC.xenoRefGene.ix
+html html/GCA_028658305.1_Pachyuromys_duprasi_HiC.xenoRefGene
+

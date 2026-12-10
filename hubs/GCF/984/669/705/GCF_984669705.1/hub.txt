@@ -1,0 +1,147 @@
+hub GCF_984669705.1 genome assembly
+shortLabel Burkholderia sp. (LMG 34232 LMG 34232 2026)
+longLabel Burkholderia sp. (LMG 34232 LMG 34232 2026)/Burkholderia torrens/GCF_984669705.1_LMG_34232 genome assembly
+useOneFile on
+email genome-www@soe.ucsc.edu
+descriptionUrl html/GCF_984669705.1_LMG_34232.description.html
+
+genome GCF_984669705.1
+taxId 3706393
+groups groups.txt
+description Burkholderia sp. (LMG 34232 LMG 34232 2026)
+twoBitPath GCF_984669705.1.2bit
+twoBitBptUrl GCF_984669705.1.2bit.bpt
+chromSizes GCF_984669705.1.chrom.sizes.txt
+chromAliasBb GCF_984669705.1.chromAlias.bb
+organism LMG_34232 Jul. 2026
+defaultPos NZ_OZ480242.1:1200707-1210707
+scientificName Burkholderia torrens
+htmlPath html/GCF_984669705.1_LMG_34232.description.html
+blat dynablat-01.soe.ucsc.edu 4040 dynamic GCF/984/669/705/GCF_984669705.1
+transBlat dynablat-01.soe.ucsc.edu 4040 dynamic GCF/984/669/705/GCF_984669705.1
+isPcr dynablat-01.soe.ucsc.edu 4040 dynamic GCF/984/669/705/GCF_984669705.1
+
+track assembly
+longLabel Assembly
+shortLabel Assembly
+visibility hide
+colorByStrand 150,100,30 230,170,40
+color 150,100,30
+altColor 230,170,40
+bigDataUrl bbi/GCF_984669705.1_LMG_34232.assembly.bb
+type bigBed 6
+html html/GCF_984669705.1_LMG_34232.assembly
+searchIndex name
+searchTrix ixIxx/GCF_984669705.1_LMG_34232.assembly.ix
+url https://www.ncbi.nlm.nih.gov/nuccore/$$
+urlLabel NCBI Nucleotide database:
+group map
+
+track cytoBandIdeo
+shortLabel Chromosome Band (Ideogram)
+longLabel Ideogram for Orientation
+group map
+visibility dense
+type bigBed 4 +
+bigDataUrl bbi/GCF_984669705.1_LMG_34232.cytoBand.bb
+
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
+shortLabel GC Percent
+longLabel GC Percent in 5-Base Windows
+group map
+visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCF_984669705.1_LMG_34232.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
+autoScale Off
+viewLimits 30:70
+maxHeightPixels 128:36:16
+graphTypeDefault Bar
+gridDefault OFF
+windowingFunction Mean
+color 0,0,0
+altColor 128,128,128
+html html/GCF_984669705.1_LMG_34232.gcOnFly
+
+track tanDups
+shortLabel Tandem Dups
+longLabel Paired identical sequences
+compositeTrack on
+visibility hide
+type bigBed 12
+group map
+html html/GCF_984669705.1_LMG_34232.tanDups
+
+    track tandemDups
+    parent tanDups on
+    shortLabel Tandem Dups
+    longLabel Paired exactly identical sequence survey over entire genome assembly
+    bigDataUrl bbi/GCF_984669705.1_LMG_34232.tandemDups.bb
+    type bigBed 12
+
+track simpleRepeat
+shortLabel Simple Repeats
+longLabel Simple Tandem Repeats by TRF
+group varRep
+visibility dense
+type bigBed 4 +
+bigDataUrl bbi/GCF_984669705.1_LMG_34232.simpleRepeat.bb
+html html/GCF_984669705.1_LMG_34232.simpleRepeat
+
+track ncbiGene
+longLabel Gene models submitted to GenBank, ENA, DDBJ
+shortLabel NCBI GenBank
+visibility pack
+color 0,80,150
+altColor 150,80,0
+colorByStrand 0,80,150 150,80,0
+bigDataUrl bbi/GCF_984669705.1_LMG_34232.ncbiGene.bb
+type bigGenePred
+urls name2="https://www.ncbi.nlm.nih.gov/gene/?term=$$" geneName="https://www.ncbi.nlm.nih.gov/gene/$$" geneName2="https://www.ncbi.nlm.nih.gov/nuccore/$$"
+html html/GCF_984669705.1_LMG_34232.ncbiGene
+searchIndex name
+searchTrix ixIxx/GCF_984669705.1_LMG_34232.ncbiGene.ix
+urlLabel Entrez gene:
+labelFields geneName,geneName2
+defaultLabelFields geneName2
+group genes
+
+track cpgIslands
+compositeTrack on
+shortLabel CpG Islands
+longLabel CpG Islands (Islands < 300 Bases are Light Green)
+group regulation
+visibility dense
+type bigBed 4 +
+html html/GCF_984669705.1_LMG_34232.cpgIslands
+
+    track cpgIslandExt
+    parent cpgIslands off
+    shortLabel CpG Islands
+    longLabel CpG Islands (Islands < 300 Bases are Light Green)
+    type bigBed 4 +
+    priority 1
+    bigDataUrl bbi/GCF_984669705.1_LMG_34232.cpgIslandExt.bb
+
+    track cpgIslandExtUnmasked
+    parent cpgIslands on
+    shortLabel Unmasked CpG
+    longLabel CpG Islands on All Sequence (Islands < 300 Bases are Light Green)
+    type bigBed 4 +
+    priority 2
+    bigDataUrl bbi/GCF_984669705.1_LMG_34232.cpgIslandExtUnmasked.bb
+
+track windowMasker
+shortLabel WM + SDust
+longLabel Genomic Intervals Masked by WindowMasker + SDust
+group varRep
+visibility dense
+type bigBed 3
+bigDataUrl bbi/GCF_984669705.1_LMG_34232.windowMasker.bb
+html html/GCF_984669705.1_LMG_34232.windowMasker
+

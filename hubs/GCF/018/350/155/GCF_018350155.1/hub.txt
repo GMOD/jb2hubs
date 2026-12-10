@@ -57,22 +57,28 @@ visibility dense
 type bigBed 4 +
 bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.cytoBand.bb
 
-track gc5Base
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
 shortLabel GC Percent
 longLabel GC Percent in 5-Base Windows
 group map
 visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
 autoScale Off
+viewLimits 30:70
 maxHeightPixels 128:36:16
 graphTypeDefault Bar
 gridDefault OFF
 windowingFunction Mean
 color 0,0,0
 altColor 128,128,128
-viewLimits 30:70
-type bigWig 0 100
-bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.gc5Base.bw
-html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.gc5Base
+html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.gcOnFly
 
 track tanDups
 shortLabel Tandem Dups
@@ -297,12 +303,12 @@ labelSeparator " "
 html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.ensGene
 
 ##############################################################################
-# GCF_018350175.1 - Geoffroy's cat - Leopardus geoffroyi - taxId: 46844
+# GCF_018350175.1 - domestic cat - Felis catus - taxId: 9685
 ##############################################################################
 track chainNetGCF_018350175.1
 compositeTrack on
-shortLabel Geoffroy's cat Chain/Net
-longLabel Geoffroy's cat (2021-05-13), Chain and Net Alignments
+shortLabel domestic cat Chain/Net
+longLabel domestic cat (2021-05-13), Chain and Net Alignments
 subGroup1 view Views chain=Chain net=Net
 dragAndDrop subTracks
 visibility hide
@@ -325,8 +331,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track chainGCF_018350175.1
         parent chainNetGCF_018350175.1Viewchain
         subGroups view=chain
-        shortLabel Geoffroy's cat Chain
-        longLabel Geoffroy's cat (2021-05-13) Chained Alignments
+        shortLabel domestic cat Chain
+        longLabel domestic cat (2021-05-13) Chained Alignments
         type bigChain GCF_018350175.1
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainGCF_018350175.1.bb
         linkDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainGCF_018350175.1Link.bb
@@ -335,8 +341,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track chainSynGCF_018350175.1
         parent chainNetGCF_018350175.1Viewchain
         subGroups view=chain
-        shortLabel Geoffroy's cat synChain
-        longLabel Geoffroy's cat (2021-05-13) Syntenic Chained Alignments
+        shortLabel domestic cat synChain
+        longLabel domestic cat (2021-05-13) Syntenic Chained Alignments
         type bigChain GCF_018350175.1
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainSynGCF_018350175.1.bb
         linkDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainSynGCF_018350175.1Link.bb
@@ -345,8 +351,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track chainRBestGCF_018350175.1
         parent chainNetGCF_018350175.1Viewchain
         subGroups view=chain
-        shortLabel Geoffroy's cat rbChain
-        longLabel Geoffroy's cat (2021-05-13) Reciprocal Best Chained Alignments
+        shortLabel domestic cat rbChain
+        longLabel domestic cat (2021-05-13) Reciprocal Best Chained Alignments
         type bigChain GCF_018350175.1
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainRBestGCF_018350175.1.bb
         linkDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainRBestGCF_018350175.1Link.bb
@@ -355,8 +361,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track chainLiftOverGCF_018350175.1
         parent chainNetGCF_018350175.1Viewchain
         subGroups view=chain
-        shortLabel Geoffroy's cat loChain
-        longLabel Geoffroy's cat (2021-05-13) Lift Over Chained Alignments
+        shortLabel domestic cat loChain
+        longLabel domestic cat (2021-05-13) Lift Over Chained Alignments
         type bigChain GCF_018350175.1
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainLiftOverGCF_018350175.1.bb
         linkDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainLiftOverGCF_018350175.1Link.bb
@@ -371,8 +377,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track netGCF_018350175.1
         parent mafNetGCF_018350175.1Viewnet
         subGroups view=net
-        shortLabel Geoffroy's cat net
-        longLabel Geoffroy's cat (2021-05-13) Net Alignment
+        shortLabel domestic cat net
+        longLabel domestic cat (2021-05-13) Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.GCF_018350175.1.net.bb
         summary bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.GCF_018350175.1.net.summary.bb
@@ -382,8 +388,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track synNetGCF_018350175.1
         parent mafNetGCF_018350175.1Viewnet
         subGroups view=net
-        shortLabel Geoffroy's cat synNet
-        longLabel Geoffroy's cat (2021-05-13) Syntenic Net Alignment
+        shortLabel domestic cat synNet
+        longLabel domestic cat (2021-05-13) Syntenic Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.GCF_018350175.1.synNet.bb
         summary bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.GCF_018350175.1.synNet.summary.bb
@@ -393,8 +399,8 @@ html html/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.chainNet
         track rbestNetGCF_018350175.1
         parent mafNetGCF_018350175.1Viewnet
         subGroups view=net
-        shortLabel Geoffroy's cat rbestNet
-        longLabel Geoffroy's cat (2021-05-13) Reciprocal Best Net Alignment
+        shortLabel domestic cat rbestNet
+        longLabel domestic cat (2021-05-13) Reciprocal Best Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.GCF_018350175.1.rbestNet.bb
         summary bbi/GCF_018350155.1_O.geoffroyi_Oge1_pat1.0.GCF_018350175.1.rbestNet.summary.bb

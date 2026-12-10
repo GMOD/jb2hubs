@@ -56,22 +56,28 @@ visibility dense
 type bigBed 4 +
 bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.cytoBand.bb
 
-track gc5Base
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
 shortLabel GC Percent
 longLabel GC Percent in 5-Base Windows
 group map
 visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
 autoScale Off
+viewLimits 30:70
 maxHeightPixels 128:36:16
 graphTypeDefault Bar
 gridDefault OFF
 windowingFunction Mean
 color 0,0,0
 altColor 128,128,128
-viewLimits 30:70
-type bigWig 0 100
-bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.gc5Base.bw
-html html/GCF_000243295.1_TriManLat1.0.gc5Base
+html html/GCF_000243295.1_TriManLat1.0.gcOnFly
 
 track tanDups
 shortLabel Tandem Dups
@@ -297,7 +303,7 @@ html html/GCF_000243295.1_TriManLat1.0.ensGene
 track chainNetGCA_030013775.1
 compositeTrack on
 shortLabel Florida manatee Chain/Net
-longLabel Florida manatee (2012-01-23), Chain and Net Alignments
+longLabel Florida manatee (2023-05-15), Chain and Net Alignments
 subGroup1 view Views chain=Chain net=Net
 dragAndDrop subTracks
 visibility hide
@@ -321,7 +327,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent chainNetGCA_030013775.1Viewchain
         subGroups view=chain
         shortLabel Florida manatee Chain
-        longLabel Florida manatee (2012-01-23) Chained Alignments
+        longLabel Florida manatee (2023-05-15) Chained Alignments
         type bigChain GCA_030013775.1
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainGCA_030013775.1.bb
         linkDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainGCA_030013775.1Link.bb
@@ -331,7 +337,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent chainNetGCA_030013775.1Viewchain
         subGroups view=chain
         shortLabel Florida manatee synChain
-        longLabel Florida manatee (2012-01-23) Syntenic Chained Alignments
+        longLabel Florida manatee (2023-05-15) Syntenic Chained Alignments
         type bigChain GCA_030013775.1
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainSynGCA_030013775.1.bb
         linkDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainSynGCA_030013775.1Link.bb
@@ -341,7 +347,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent chainNetGCA_030013775.1Viewchain
         subGroups view=chain
         shortLabel Florida manatee rbChain
-        longLabel Florida manatee (2012-01-23) Reciprocal Best Chained Alignments
+        longLabel Florida manatee (2023-05-15) Reciprocal Best Chained Alignments
         type bigChain GCA_030013775.1
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainRBestGCA_030013775.1.bb
         linkDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainRBestGCA_030013775.1Link.bb
@@ -351,7 +357,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent chainNetGCA_030013775.1Viewchain
         subGroups view=chain
         shortLabel Florida manatee loChain
-        longLabel Florida manatee (2012-01-23) Lift Over Chained Alignments
+        longLabel Florida manatee (2023-05-15) Lift Over Chained Alignments
         type bigChain GCA_030013775.1
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainLiftOverGCA_030013775.1.bb
         linkDataUrl bbi/GCF_000243295.1_TriManLat1.0.chainLiftOverGCA_030013775.1Link.bb
@@ -367,7 +373,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent mafNetGCA_030013775.1Viewnet
         subGroups view=net
         shortLabel Florida manatee net
-        longLabel Florida manatee (2012-01-23) Net Alignment
+        longLabel Florida manatee (2023-05-15) Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.GCA_030013775.1.net.bb
         summary bbi/GCF_000243295.1_TriManLat1.0.GCA_030013775.1.net.summary.bb
@@ -378,7 +384,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent mafNetGCA_030013775.1Viewnet
         subGroups view=net
         shortLabel Florida manatee synNet
-        longLabel Florida manatee (2012-01-23) Syntenic Net Alignment
+        longLabel Florida manatee (2023-05-15) Syntenic Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.GCA_030013775.1.synNet.bb
         summary bbi/GCF_000243295.1_TriManLat1.0.GCA_030013775.1.synNet.summary.bb
@@ -389,7 +395,7 @@ html html/GCF_000243295.1_TriManLat1.0.chainNet
         parent mafNetGCA_030013775.1Viewnet
         subGroups view=net
         shortLabel Florida manatee rbestNet
-        longLabel Florida manatee (2012-01-23) Reciprocal Best Net Alignment
+        longLabel Florida manatee (2023-05-15) Reciprocal Best Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_000243295.1_TriManLat1.0.GCA_030013775.1.rbestNet.bb
         summary bbi/GCF_000243295.1_TriManLat1.0.GCA_030013775.1.rbestNet.summary.bb

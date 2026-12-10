@@ -16,6 +16,7 @@
             "twoBitBptUrl": "GCF_017639785.1.2bit.bpt",
             "chromSizes": "GCF_017639785.1.chrom.sizes.txt",
             "chromAliasBb": "GCF_017639785.1.chromAlias.bb",
+            "codonTable": "NC_013276.1=2",
             "organism": "BCM_Maur_2.0 Mar. 2021",
             "defaultPos": "NW_024429266.1:62474566-62484566",
             "scientificName": "Mesocricetus auratus",
@@ -24,6 +25,7 @@
             "transBlat": "dynablat-01.soe.ucsc.edu 4040 dynamic GCF/017/639/785/GCF_017639785.1",
             "isPcr": "dynablat-01.soe.ucsc.edu 4040 dynamic GCF/017/639/785/GCF_017639785.1",
             "liftOver.hg19": "liftOver/GCF_017639785.1ToHg19.over.chain.gz",
+            "liftOver.hg38": "liftOver/GCF_017639785.1ToHg38.over.chain.gz",
             "liftOver.mm10": "liftOver/GCF_017639785.1ToMm10.over.chain.gz"
           }
         },
@@ -823,38 +825,41 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "gc5Base",
+          "track": "gcOnFly",
           "shortLabel": "GC Percent",
           "longLabel": "GC Percent in 5-Base Windows",
           "group": "map",
           "visibility": "dense",
+          "type": "bigWig 0 100",
+          "bigDataUrl": "bbi/GCF_017639785.1_BCM_Maur_2.0.gcOnFly.bw",
+          "gcOnFlyMaxDensity": "50000",
+          "syntheticTrack": "on",
+          "calcWinSize": "5",
           "autoScale": "Off",
+          "viewLimits": "30:70",
           "maxHeightPixels": "128:36:16",
           "graphTypeDefault": "Bar",
           "gridDefault": "OFF",
           "windowingFunction": "Mean",
           "color": "0,0,0",
           "altColor": "128,128,128",
-          "viewLimits": "30:70",
-          "type": "bigWig 0 100",
-          "bigDataUrl": "bbi/GCF_017639785.1_BCM_Maur_2.0.gc5Base.bw",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/017/639/785/GCF_017639785.1/html/GCF_017639785.1_BCM_Maur_2.0.gc5Base\">html/GCF_017639785.1_BCM_Maur_2.0.gc5Base</a>"
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/017/639/785/GCF_017639785.1/html/GCF_017639785.1_BCM_Maur_2.0.gcOnFly\">html/GCF_017639785.1_BCM_Maur_2.0.gcOnFly</a>"
         }
       },
       "category": ["Mapping and Sequencing"],
-      "trackId": "GCF_017639785.1-gc5Base",
+      "trackId": "GCF_017639785.1-gcOnFly",
       "description": "GC Percent in 5-Base Windows",
       "assemblyNames": ["GCF_017639785.1"],
       "name": "GC Percent",
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/017/639/785/GCF_017639785.1/bbi/GCF_017639785.1_BCM_Maur_2.0.gc5Base.bw"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/017/639/785/GCF_017639785.1/bbi/GCF_017639785.1_BCM_Maur_2.0.gcOnFly.bw"
       },
       "displays": [
         {
           "type": "LinearWiggleDisplay",
-          "displayId": "GCF_017639785.1-gc5Base-LinearWiggleDisplay",
+          "displayId": "GCF_017639785.1-gcOnFly-LinearWiggleDisplay",
           "encoding": {
             "y": {
               "field": "score",
@@ -1099,6 +1104,27 @@
         "index": {
           "location": {
             "uri": "liftOver/GCF_017639785.1ToHg19.pif.gz.csi"
+          },
+          "indexType": "CSI"
+        }
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "GCF_017639785.1_to_hg38_liftOver",
+      "name": "GCF_017639785.1 (golden hamster (Baylor 2021)) to Human (hg38) liftOver",
+      "category": ["Pairwise alignments", "liftOver"],
+      "assemblyNames": ["GCF_017639785.1", "hg38"],
+      "adapter": {
+        "type": "PairwiseIndexedPAFAdapter",
+        "targetAssembly": "GCF_017639785.1",
+        "queryAssembly": "hg38",
+        "pifGzLocation": {
+          "uri": "liftOver/GCF_017639785.1ToHg38.pif.gz"
+        },
+        "index": {
+          "location": {
+            "uri": "liftOver/GCF_017639785.1ToHg38.pif.gz.csi"
           },
           "indexType": "CSI"
         }

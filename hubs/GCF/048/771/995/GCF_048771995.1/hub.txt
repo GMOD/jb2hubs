@@ -383,6 +383,304 @@ html contrib/TOGAv2/TOGAv2
     html contrib/TOGAv2/TOGAv2
 # END genark contrib: TOGAv2
 
+# BEGIN genark contrib: bTaeGut7
+#track gcPercent
+#shortLabel GC Content
+#longLabel GC content in 200 bp windows
+#type bigWig
+#bigDataUrl gcPercent.bw
+#visibility full
+#priority 101.1
+#group map
+#html gcPercent.html
+#autoScale on
+#viewLimits 0:63.03
+#graphTypeDefault points
+#windowingFunction mean
+
+track seqEntropy
+shortLabel Sequence Entropy
+longLabel Shannon sequence entropy in 200 bp windows
+type bigWig
+bigDataUrl contrib/bTaeGut7/seqEntropy.bw
+visibility hide
+priority 101.2
+group map
+html contrib/bTaeGut7/seqEntropy.html
+autoScale on
+viewLimits 0:1.99
+graphTypeDefault points
+windowingFunction mean
+
+track nonBdna
+shortLabel Non-B DNA
+longLabel Non-B DNA motifs: G-quadruplexes, Z-DNA, triplex and repeat-based structures
+type bigBed 9
+bigDataUrl contrib/bTaeGut7/nonBdna.bb
+visibility dense
+priority 101.3
+group varRep
+html contrib/bTaeGut7/nonBdna.html
+itemRgb on
+maxWindowToDraw 26799200
+
+track readCoverage
+superTrack on show
+shortLabel Read Coverage
+longLabel Long-read sequencing coverage
+priority 102
+group map
+html contrib/bTaeGut7/readCoverage.html
+visibility hide
+
+    track covHifi
+    parent readCoverage
+    shortLabel HiFi Coverage
+    longLabel PacBio HiFi read coverage
+    type bigWig
+    bigDataUrl contrib/bTaeGut7/covHifi.bw
+    visibility dense
+    priority 102.1
+    html contrib/bTaeGut7/covHifi.html
+    autoScale on
+    viewLimits 0:240.128
+    graphTypeDefault bar
+    windowingFunction mean
+
+    track covOnt
+    parent readCoverage
+    shortLabel ONT Coverage
+    longLabel Oxford Nanopore read coverage
+    type bigWig
+    bigDataUrl contrib/bTaeGut7/covOnt.bw
+    visibility dense
+    priority 102.2
+    html contrib/bTaeGut7/covOnt.html
+    autoScale on
+    viewLimits 0:290.112
+    graphTypeDefault bar
+    windowingFunction mean
+
+    track covClr
+    parent readCoverage
+    shortLabel CLR Coverage
+    longLabel PacBio CLR read coverage from the earlier bTaeGut1.4 individual
+    type bigWig
+    bigDataUrl contrib/bTaeGut7/covClr.bw
+    visibility dense
+    priority 102.3
+    html contrib/bTaeGut7/covClr.html
+    autoScale on
+    viewLimits 0:562.551
+    graphTypeDefault bar
+    windowingFunction mean
+
+track genes
+superTrack on show
+shortLabel Genes and Retrocopies
+longLabel Gene models and processed retrocopies
+priority 103
+group genes
+html contrib/bTaeGut7/genes.html
+
+    track egapx
+    parent genes
+    shortLabel EGAPx Genes
+    longLabel Protein-coding and lncRNA gene models from NCBI EGAPx
+    type bigGenePred
+    bigDataUrl contrib/bTaeGut7/egapx.bb
+    visibility pack
+    priority 103.1
+    html contrib/bTaeGut7/egapx.html
+
+    track retrocopies
+    parent genes
+    shortLabel Retrocopies
+    longLabel Processed retrocopies identified with RCPedia
+    type bigGenePred
+    bigDataUrl contrib/bTaeGut7/retrocopies.bb
+    visibility pack
+    priority 103.2
+    html contrib/bTaeGut7/retrocopies.html
+
+track repeats
+superTrack on show
+shortLabel Repeats
+longLabel Transposable elements and satellite arrays
+priority 104
+group varRep
+html contrib/bTaeGut7/repeats.html
+
+    track transposons
+    parent repeats
+    shortLabel Transposable Elements
+    longLabel Transposable elements and interspersed repeats from EDTA2
+    type bigBed 9 +
+    bigDataUrl contrib/bTaeGut7/transposons.bb
+    visibility dense
+    priority 104.1
+    html contrib/bTaeGut7/transposons.html
+    maxWindowToDraw 809629799
+    itemRgb on
+
+    #track tandemRepeats
+    #parent repeats
+    #shortLabel Tandem Repeats
+    #longLabel Tandem repeat arrays from Tandem Repeats Finder
+    #type bigBed 6 +
+    #bigDataUrl tandemRepeats.bb
+    #visibility dense
+    #priority 104.2
+    #html tandemRepeats.html
+    #maxWindowToDraw 11605447
+
+    track satellome
+    parent repeats
+    shortLabel Satellite Repeats
+    longLabel Satellite repeat arrays from the Satellome catalog
+    type bigBed 6
+    bigDataUrl contrib/bTaeGut7/satellome.bb
+    visibility pack
+    priority 104.3
+    html contrib/bTaeGut7/satellome.html
+
+track centroTelo
+superTrack on show
+shortLabel Centromeres and Telomeres
+longLabel Centromere cores and markers, telomeres and interstitial telomeric sequences
+priority 105
+group varRep
+html contrib/bTaeGut7/centroTelo.html
+
+    track centroSat
+    parent centroTelo
+    shortLabel Centromeric Satellites
+    longLabel Centromeric satellite arrays from a curated satellite library
+    type bigBed 9 +
+    bigDataUrl contrib/bTaeGut7/centroSat.bb
+    visibility pack
+    priority 105.1
+    html contrib/bTaeGut7/centroSat.html
+    itemRgb on
+
+    track centroCores
+    parent centroTelo
+    shortLabel Centromere Cores
+    longLabel Centromere core regions predicted by Centromere Detector
+    type bigBed 9 +
+    bigDataUrl contrib/bTaeGut7/centroCores.bb
+    visibility pack
+    priority 105.2
+    html contrib/bTaeGut7/centroCores.html
+    itemRgb on
+
+    track centroMarkers
+    parent centroTelo
+    shortLabel Centromere Markers
+    longLabel Mapped positions of published centromeric and distal primer pairs
+    type bigBed 4
+    bigDataUrl contrib/bTaeGut7/centroMarkers.bb
+    visibility pack
+    priority 105.3
+    html contrib/bTaeGut7/centroMarkers.html
+
+    track telomeres
+    parent centroTelo
+    shortLabel Telomeres
+    longLabel Terminal TTAGGG telomere arrays
+    type bigBed 4 +
+    bigDataUrl contrib/bTaeGut7/telomeres.bb
+    visibility pack
+    priority 105.4
+    html contrib/bTaeGut7/telomeres.html
+
+    track itsRepeats
+    parent centroTelo
+    shortLabel Interstitial Telomeres
+    longLabel Interstitial telomeric sequences away from the chromosome ends
+    type bigBed 3
+    bigDataUrl contrib/bTaeGut7/itsRepeats.bb
+    visibility pack
+    priority 105.5
+    html contrib/bTaeGut7/itsRepeats.html
+
+track structVar
+superTrack on show
+shortLabel Structural Variation
+longLabel Previously unassembled regions and large inter-haplotype variants
+priority 106
+group varRep
+html contrib/bTaeGut7/structVar.html
+
+    track newRegions
+    parent structVar
+    shortLabel Previously Unassembled
+    longLabel Regions missing or collapsed in the earlier bTaeGut1.4 reference
+    type bigBed 3
+    bigDataUrl contrib/bTaeGut7/newRegions.bb
+    visibility pack
+    priority 106.1
+    html contrib/bTaeGut7/newRegions.html
+
+    track largeSv
+    parent structVar
+    shortLabel Large SVs
+    longLabel Large structural variants between the maternal and paternal haplotypes
+    type bigBed 4
+    bigDataUrl contrib/bTaeGut7/largeSv.bb
+    visibility pack
+    priority 106.2
+    html contrib/bTaeGut7/largeSv.html
+
+track chromatin
+superTrack on show
+shortLabel Methylation and 3D Chromatin
+longLabel CpG methylation and Hi-C A/B compartments
+priority 107
+group regulation
+html contrib/bTaeGut7/chromatin.html
+
+    track methyl5mC
+    parent chromatin
+    shortLabel 5mC Methylation
+    longLabel CpG 5-methylcytosine probability from PacBio HiFi reads
+    type bigWig
+    bigDataUrl contrib/bTaeGut7/methyl5mC.bw
+    visibility full
+    priority 107.1
+    html contrib/bTaeGut7/methyl5mC.html
+    autoScale on
+    viewLimits 0:94.529
+    graphTypeDefault bar
+    windowingFunction mean
+    maxHeightPixels 128:40:10
+
+    track compartE1
+    parent chromatin
+    shortLabel Compartment E1
+    longLabel Hi-C first eigenvector at 200 kb, positive in the active A compartment
+    type bigWig
+    bigDataUrl contrib/bTaeGut7/compartE1.bw
+    visibility full
+    priority 107.2
+    html contrib/bTaeGut7/compartE1.html
+    autoScale on
+    viewLimits -1.143:1.67
+    maxHeightPixels 128:40:10
+    windowingFunction mean
+
+    track compartAB
+    parent chromatin
+    shortLabel A/B Compartments
+    longLabel Hi-C A and B compartment intervals at 200 kb
+    type bigBed 9
+    bigDataUrl contrib/bTaeGut7/compartAB.bb
+    visibility dense
+    priority 107.3
+    html contrib/bTaeGut7/compartAB.html
+    itemRgb on
+# END genark contrib: bTaeGut7
+
 # BEGIN genark contrib: tiberius
 track Tiberius
 bigDataUrl contrib/tiberius/tiberius.bigGenePred.bb

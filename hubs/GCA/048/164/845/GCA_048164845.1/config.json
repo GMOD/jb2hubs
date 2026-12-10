@@ -152,38 +152,41 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "gc5Base",
+          "track": "gcOnFly",
           "shortLabel": "GC Percent",
           "longLabel": "GC Percent in 5-Base Windows",
           "group": "map",
           "visibility": "dense",
+          "type": "bigWig 0 100",
+          "bigDataUrl": "bbi/GCA_048164845.1_mCanLup2.hap2.gcOnFly.bw",
+          "gcOnFlyMaxDensity": "50000",
+          "syntheticTrack": "on",
+          "calcWinSize": "5",
           "autoScale": "Off",
+          "viewLimits": "30:70",
           "maxHeightPixels": "128:36:16",
           "graphTypeDefault": "Bar",
           "gridDefault": "OFF",
           "windowingFunction": "Mean",
           "color": "0,0,0",
           "altColor": "128,128,128",
-          "viewLimits": "30:70",
-          "type": "bigWig 0 100",
-          "bigDataUrl": "bbi/GCA_048164845.1_mCanLup2.hap2.gc5Base.bw",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/048/164/845/GCA_048164845.1/html/GCA_048164845.1_mCanLup2.hap2.gc5Base\">html/GCA_048164845.1_mCanLup2.hap2.gc5Base</a>"
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/048/164/845/GCA_048164845.1/html/GCA_048164845.1_mCanLup2.hap2.gcOnFly\">html/GCA_048164845.1_mCanLup2.hap2.gcOnFly</a>"
         }
       },
       "category": ["Mapping and Sequencing"],
-      "trackId": "GCA_048164845.1-gc5Base",
+      "trackId": "GCA_048164845.1-gcOnFly",
       "description": "GC Percent in 5-Base Windows",
       "assemblyNames": ["GCA_048164845.1"],
       "name": "GC Percent",
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/048/164/845/GCA_048164845.1/bbi/GCA_048164845.1_mCanLup2.hap2.gc5Base.bw"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/048/164/845/GCA_048164845.1/bbi/GCA_048164845.1_mCanLup2.hap2.gcOnFly.bw"
       },
       "displays": [
         {
           "type": "LinearWiggleDisplay",
-          "displayId": "GCA_048164845.1-gc5Base-LinearWiggleDisplay",
+          "displayId": "GCA_048164845.1-gcOnFly-LinearWiggleDisplay",
           "encoding": {
             "y": {
               "field": "score",
@@ -250,6 +253,32 @@
           "displayId": "GCA_048164845.1-repeatMasker-LinearBasicDisplay"
         }
       ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repeatModeler",
+          "shortLabel": "RepeatModeler",
+          "longLabel": "RepeatModeler Repetitive Elements",
+          "type": "bigRmsk 9 +",
+          "visibility": "hide",
+          "group": "varRep",
+          "bigDataUrl": "bbi/GCA_048164845.1_mCanLup2.hap2.rModel.bb",
+          "xrefDataUrl": "bbi/GCA_048164845.1_mCanLup2.hap2.rModel.align.bb",
+          "maxWindowToDraw": "5000000",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/048/164/845/GCA_048164845.1/html/GCA_048164845.1_mCanLup2.hap2.repeatModeler\">html/GCA_048164845.1_mCanLup2.hap2.repeatModeler</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCA_048164845.1-repeatModeler",
+      "description": "RepeatModeler Repetitive Elements",
+      "assemblyNames": ["GCA_048164845.1"],
+      "name": "RepeatModeler",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/048/164/845/GCA_048164845.1/bbi/GCA_048164845.1_mCanLup2.hap2.rModel.bb"
+      }
     },
     {
       "metadata": {

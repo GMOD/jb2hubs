@@ -1,0 +1,290 @@
+hub GCA_043882095.1 genome assembly
+shortLabel sea otter (714-15_Ruby alternate hap 2024)
+longLabel sea otter (714-15_Ruby alternate hap 2024)/Enhydra lutris nereis/GCA_043882095.1_mEnhLut1.0.a genome assembly
+useOneFile on
+email genome-www@soe.ucsc.edu
+descriptionUrl html/GCA_043882095.1_mEnhLut1.0.a.description.html
+
+genome GCA_043882095.1
+taxId 1049777
+groups groups.txt
+description sea otter (714-15_Ruby alternate hap 2024)
+twoBitPath GCA_043882095.1.2bit
+twoBitBptUrl GCA_043882095.1.2bit.bpt
+chromSizes GCA_043882095.1.chrom.sizes.txt
+chromAliasBb GCA_043882095.1.chromAlias.bb
+organism mEnhLut1.0.a Oct. 2024
+defaultPos JBFPLU010000001.1:72941501-72951501
+scientificName Enhydra lutris nereis
+htmlPath html/GCA_043882095.1_mEnhLut1.0.a.description.html
+blat dynablat-01.soe.ucsc.edu 4040 dynamic GCA/043/882/095/GCA_043882095.1
+transBlat dynablat-01.soe.ucsc.edu 4040 dynamic GCA/043/882/095/GCA_043882095.1
+isPcr dynablat-01.soe.ucsc.edu 4040 dynamic GCA/043/882/095/GCA_043882095.1
+
+track assembly
+longLabel Assembly
+shortLabel Assembly
+visibility hide
+colorByStrand 150,100,30 230,170,40
+color 150,100,30
+altColor 230,170,40
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.assembly.bb
+type bigBed 6
+html html/GCA_043882095.1_mEnhLut1.0.a.assembly
+searchIndex name
+searchTrix ixIxx/GCA_043882095.1_mEnhLut1.0.a.assembly.ix
+url https://www.ncbi.nlm.nih.gov/nuccore/$$
+urlLabel NCBI Nucleotide database:
+group map
+
+track gap
+longLabel AGP gap
+shortLabel Gap (AGP defined)
+visibility hide
+color 0,0,0
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.gap.bb
+type bigBed 4
+group map
+html html/GCA_043882095.1_mEnhLut1.0.a.gap
+
+track cytoBandIdeo
+shortLabel Chromosome Band (Ideogram)
+longLabel Ideogram for Orientation
+group map
+visibility dense
+type bigBed 4 +
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.cytoBand.bb
+
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
+shortLabel GC Percent
+longLabel GC Percent in 5-Base Windows
+group map
+visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
+autoScale Off
+viewLimits 30:70
+maxHeightPixels 128:36:16
+graphTypeDefault Bar
+gridDefault OFF
+windowingFunction Mean
+color 0,0,0
+altColor 128,128,128
+html html/GCA_043882095.1_mEnhLut1.0.a.gcOnFly
+
+track tanDups
+shortLabel Tandem Dups
+longLabel Paired identical sequences
+compositeTrack on
+visibility hide
+type bigBed 12
+group map
+html html/GCA_043882095.1_mEnhLut1.0.a.tanDups
+
+    track tandemDups
+    parent tanDups on
+    shortLabel Tandem Dups
+    longLabel Paired exactly identical sequence survey over entire genome assembly
+    bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.tandemDups.bb
+    type bigBed 12
+
+track repeatMasker
+shortLabel RepeatMasker
+longLabel RepeatMasker Repetitive Elements
+type bigRmsk 9 +
+visibility pack
+group varRep
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.rmsk.bb
+xrefDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.rmsk.align.bb
+maxWindowToDraw 5000000
+html html/GCA_043882095.1_mEnhLut1.0.a.repeatMasker
+
+track simpleRepeat
+shortLabel Simple Repeats
+longLabel Simple Tandem Repeats by TRF
+group varRep
+visibility dense
+type bigBed 4 +
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.simpleRepeat.bb
+html html/GCA_043882095.1_mEnhLut1.0.a.simpleRepeat
+
+track cpgIslands
+compositeTrack on
+shortLabel CpG Islands
+longLabel CpG Islands (Islands < 300 Bases are Light Green)
+group regulation
+visibility dense
+type bigBed 4 +
+html html/GCA_043882095.1_mEnhLut1.0.a.cpgIslands
+
+    track cpgIslandExt
+    parent cpgIslands off
+    shortLabel CpG Islands
+    longLabel CpG Islands (Islands < 300 Bases are Light Green)
+    type bigBed 4 +
+    priority 1
+    bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.cpgIslandExt.bb
+
+    track cpgIslandExtUnmasked
+    parent cpgIslands on
+    shortLabel Unmasked CpG
+    longLabel CpG Islands on All Sequence (Islands < 300 Bases are Light Green)
+    type bigBed 4 +
+    priority 2
+    bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.cpgIslandExtUnmasked.bb
+
+track windowMasker
+shortLabel WM + SDust
+longLabel Genomic Intervals Masked by WindowMasker + SDust
+group varRep
+visibility dense
+type bigBed 3
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.windowMasker.bb
+html html/GCA_043882095.1_mEnhLut1.0.a.windowMasker
+
+track allGaps
+shortLabel All Gaps
+longLabel All gaps of unknown nucleotides (N's), including AGP annotated gaps
+group map
+visibility hide
+type bigBed 3
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.allGaps.bb
+html html/GCA_043882095.1_mEnhLut1.0.a.allGaps
+
+track augustus
+shortLabel Augustus
+longLabel Augustus Gene Predictions
+group genes
+visibility pack
+color 180,0,0
+type bigGenePred
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.augustus.bb
+html html/GCA_043882095.1_mEnhLut1.0.a.augustus
+
+track xenoRefGene
+shortLabel RefSeq mRNAs
+longLabel RefSeq mRNAs mapped to this assembly
+group rna
+visibility pack
+color 180,0,0
+type bigGenePred
+bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.xenoRefGene.bb
+url https://www.ncbi.nlm.nih.gov/nuccore/$$
+urlLabel NCBI Nucleotide database:
+labelFields name,geneName,geneName2
+defaultLabelFields geneName
+searchIndex name
+searchTrix ixIxx/GCA_043882095.1_mEnhLut1.0.a.xenoRefGene.ix
+html html/GCA_043882095.1_mEnhLut1.0.a.xenoRefGene
+
+track GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2
+compositeTrack on
+shortLabel minimap2 Chain/Net
+longLabel minimap2 chain alignments to target sequence: GCA_043882095.1_mEnhLut1.0.a
+subGroup1 view Views chain=Chains liftover=Lift_over
+subGroup2 species Assembly s000=GCA_043882185.1 s001=enhLutKen1 s002=enhLutNer1
+subGroup3 chainType chain_type c00=chain c01=lift_over
+dragAndDrop subTracks
+visibility hide
+group compGeno
+color 0,0,0
+altColor 255,255,0
+type bed 3
+chainLinearGap medium
+dimensions dimensionX=chainType dimensionY=species
+sortOrder species=+ view=+ chainType=+
+configurable on
+html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+
+    track GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2Viewchain
+    shortLabel Chains
+    view chain
+    visibility dense
+    parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2
+    spectrum on
+
+        track chainMiniMap2GCA_043882185.1
+        parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2Viewchain on
+        subGroups view=chain species=s000 chainType=c00
+        shortLabel GCA_043882185.1 mm2 Chain
+        longLabel GCA_043882185.1/GCA_043882185.1_mEnhLut1.0.p (2024-10-28) minimap2 Chained Alignments
+        type bigChain GCA_043882185.1
+        bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainMiniMap2GCA_043882185.1.bb
+        linkDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainMiniMap2GCA_043882185.1Link.bb
+        otherDb GCA_043882185.1
+        html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+        priority 0.118
+
+        track chainMiniMap2EnhLutKen1
+        parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2Viewchain off
+        subGroups view=chain species=s001 chainType=c00
+        shortLabel Northern sea otter/enhLutKen1 mm2 Chain
+        longLabel Northern sea otter/enhLutKen1/enhLutKen1 (Sep. 2017) minimap2 Chained Alignments
+        type bigChain enhLutKen1
+        bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainMiniMap2EnhLutKen1.bb
+        linkDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainMiniMap2EnhLutKen1Link.bb
+        otherDb enhLutKen1
+        html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+        priority 3.523
+
+        track chainMiniMap2EnhLutNer1
+        parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2Viewchain off
+        subGroups view=chain species=s002 chainType=c00
+        shortLabel Southern sea otter/enhLutNer1 mm2 Chain
+        longLabel Southern sea otter/enhLutNer1/enhLutNer1 (Jun. 2019) minimap2 Chained Alignments
+        type bigChain enhLutNer1
+        bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainMiniMap2EnhLutNer1.bb
+        linkDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainMiniMap2EnhLutNer1Link.bb
+        otherDb enhLutNer1
+        html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+        priority 9.169
+
+    track GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2ViewLiftOver
+    shortLabel Lift over
+    view liftover
+    visibility hide
+    parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2
+    spectrum on
+
+        track chainLiftOverMiniMap2GCA_043882185.1
+        parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2ViewLiftOver off
+        subGroups view=liftover species=s000 chainType=c01
+        shortLabel GCA_043882185.1 mm2 loChain
+        longLabel GCA_043882185.1/GCA_043882185.1_mEnhLut1.0.p (2024-10-28) minimap2 Lift Over Chained Alignments
+        type bigChain GCA_043882185.1
+        bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainLiftOverMiniMap2GCA_043882185.1.bb
+        linkDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainLiftOverMiniMap2GCA_043882185.1Link.bb
+        otherDb GCA_043882185.1
+        html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+        priority 0.118
+
+        track chainLiftOverMiniMap2EnhLutKen1
+        parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2ViewLiftOver off
+        subGroups view=liftover species=s001 chainType=c01
+        shortLabel Northern sea otter/enhLutKen1 mm2 loChain
+        longLabel Northern sea otter/enhLutKen1/enhLutKen1_mEnhLut1.0.p (Sep. 2017) minimap2 Lift Over Chained Alignments
+        type bigChain enhLutKen1
+        bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainLiftOverMiniMap2EnhLutKen1.bb
+        linkDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainLiftOverMiniMap2EnhLutKen1Link.bb
+        otherDb enhLutKen1
+        html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+        priority 3.523
+
+        track chainLiftOverMiniMap2EnhLutNer1
+        parent GCA_043882095.1_mEnhLut1.0.aChainNetMiniMap2ViewLiftOver off
+        subGroups view=liftover species=s002 chainType=c01
+        shortLabel Southern sea otter/enhLutNer1 mm2 loChain
+        longLabel Southern sea otter/enhLutNer1/enhLutNer1_mEnhLut1.0.p (Jun. 2019) minimap2 Lift Over Chained Alignments
+        type bigChain enhLutNer1
+        bigDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainLiftOverMiniMap2EnhLutNer1.bb
+        linkDataUrl bbi/GCA_043882095.1_mEnhLut1.0.a.chainLiftOverMiniMap2EnhLutNer1Link.bb
+        otherDb enhLutNer1
+        html html/GCA_043882095.1_mEnhLut1.0.a.miniMap2ChainNet
+        priority 9.169
+

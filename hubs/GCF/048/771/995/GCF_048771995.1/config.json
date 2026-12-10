@@ -70,6 +70,56 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "egapx",
+          "parent": "genes",
+          "shortLabel": "EGAPx Genes",
+          "longLabel": "Protein-coding and lncRNA gene models from NCBI EGAPx",
+          "type": "bigGenePred",
+          "bigDataUrl": "contrib/bTaeGut7/egapx.bb",
+          "visibility": "pack",
+          "priority": "103.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/egapx.html\">contrib/bTaeGut7/egapx.html</a>"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_048771995.1-egapx",
+      "description": "Protein-coding and lncRNA gene models from NCBI EGAPx",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Genes and Retrocopies - EGAPx Genes",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/egapx.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "retrocopies",
+          "parent": "genes",
+          "shortLabel": "Retrocopies",
+          "longLabel": "Processed retrocopies identified with RCPedia",
+          "type": "bigGenePred",
+          "bigDataUrl": "contrib/bTaeGut7/retrocopies.bb",
+          "visibility": "pack",
+          "priority": "103.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/retrocopies.html\">contrib/bTaeGut7/retrocopies.html</a>"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_048771995.1-retrocopies",
+      "description": "Processed retrocopies identified with RCPedia",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Genes and Retrocopies - Retrocopies",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/retrocopies.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "ncbiRefSeqPsl",
           "priority": "5",
           "parent": "refSeqComposite off",
@@ -878,6 +928,166 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "covClr",
+          "parent": "readCoverage",
+          "shortLabel": "CLR Coverage",
+          "longLabel": "PacBio CLR read coverage from the earlier bTaeGut1.4 individual",
+          "type": "bigWig",
+          "bigDataUrl": "contrib/bTaeGut7/covClr.bw",
+          "visibility": "dense",
+          "priority": "102.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/covClr.html\">contrib/bTaeGut7/covClr.html</a>",
+          "autoScale": "on",
+          "viewLimits": "0:562.551",
+          "graphTypeDefault": "bar",
+          "windowingFunction": "mean"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_048771995.1-covClr",
+      "description": "PacBio CLR read coverage from the earlier bTaeGut1.4 individual",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Read Coverage - CLR Coverage",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/covClr.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_048771995.1-covClr-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "field": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "covHifi",
+          "parent": "readCoverage",
+          "shortLabel": "HiFi Coverage",
+          "longLabel": "PacBio HiFi read coverage",
+          "type": "bigWig",
+          "bigDataUrl": "contrib/bTaeGut7/covHifi.bw",
+          "visibility": "dense",
+          "priority": "102.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/covHifi.html\">contrib/bTaeGut7/covHifi.html</a>",
+          "autoScale": "on",
+          "viewLimits": "0:240.128",
+          "graphTypeDefault": "bar",
+          "windowingFunction": "mean"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_048771995.1-covHifi",
+      "description": "PacBio HiFi read coverage",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Read Coverage - HiFi Coverage",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/covHifi.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_048771995.1-covHifi-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "field": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "covOnt",
+          "parent": "readCoverage",
+          "shortLabel": "ONT Coverage",
+          "longLabel": "Oxford Nanopore read coverage",
+          "type": "bigWig",
+          "bigDataUrl": "contrib/bTaeGut7/covOnt.bw",
+          "visibility": "dense",
+          "priority": "102.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/covOnt.html\">contrib/bTaeGut7/covOnt.html</a>",
+          "autoScale": "on",
+          "viewLimits": "0:290.112",
+          "graphTypeDefault": "bar",
+          "windowingFunction": "mean"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_048771995.1-covOnt",
+      "description": "Oxford Nanopore read coverage",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Read Coverage - ONT Coverage",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/covOnt.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_048771995.1-covOnt-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "field": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqEntropy",
+          "shortLabel": "Sequence Entropy",
+          "longLabel": "Shannon sequence entropy in 200 bp windows",
+          "type": "bigWig",
+          "bigDataUrl": "contrib/bTaeGut7/seqEntropy.bw",
+          "visibility": "hide",
+          "priority": "101.2",
+          "group": "map",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/seqEntropy.html\">contrib/bTaeGut7/seqEntropy.html</a>",
+          "autoScale": "on",
+          "viewLimits": "0:1.99",
+          "graphTypeDefault": "points",
+          "windowingFunction": "mean"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_048771995.1-seqEntropy",
+      "description": "Shannon sequence entropy in 200 bp windows",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Sequence Entropy",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/seqEntropy.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_048771995.1-seqEntropy-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "field": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "tandemDups",
           "parent": "tanDups on",
           "shortLabel": "Tandem Dups",
@@ -896,6 +1106,187 @@
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/bbi/GCF_048771995.1_bTaeGut7.mat.tandemDups.bb",
         "disableGeneHeuristic": true
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "centroCores",
+          "parent": "centroTelo",
+          "shortLabel": "Centromere Cores",
+          "longLabel": "Centromere core regions predicted by Centromere Detector",
+          "type": "bigBed 9 +",
+          "bigDataUrl": "contrib/bTaeGut7/centroCores.bb",
+          "visibility": "pack",
+          "priority": "105.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/centroCores.html\">contrib/bTaeGut7/centroCores.html</a>",
+          "itemRgb": "on"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-centroCores",
+      "description": "Centromere core regions predicted by Centromere Detector",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Centromeres and Telomeres - Centromere Cores",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/centroCores.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "centroMarkers",
+          "parent": "centroTelo",
+          "shortLabel": "Centromere Markers",
+          "longLabel": "Mapped positions of published centromeric and distal primer pairs",
+          "type": "bigBed 4",
+          "bigDataUrl": "contrib/bTaeGut7/centroMarkers.bb",
+          "visibility": "pack",
+          "priority": "105.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/centroMarkers.html\">contrib/bTaeGut7/centroMarkers.html</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-centroMarkers",
+      "description": "Mapped positions of published centromeric and distal primer pairs",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Centromeres and Telomeres - Centromere Markers",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/centroMarkers.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "centroSat",
+          "parent": "centroTelo",
+          "shortLabel": "Centromeric Satellites",
+          "longLabel": "Centromeric satellite arrays from a curated satellite library",
+          "type": "bigBed 9 +",
+          "bigDataUrl": "contrib/bTaeGut7/centroSat.bb",
+          "visibility": "pack",
+          "priority": "105.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/centroSat.html\">contrib/bTaeGut7/centroSat.html</a>",
+          "itemRgb": "on"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-centroSat",
+      "description": "Centromeric satellite arrays from a curated satellite library",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Centromeres and Telomeres - Centromeric Satellites",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/centroSat.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "itsRepeats",
+          "parent": "centroTelo",
+          "shortLabel": "Interstitial Telomeres",
+          "longLabel": "Interstitial telomeric sequences away from the chromosome ends",
+          "type": "bigBed 3",
+          "bigDataUrl": "contrib/bTaeGut7/itsRepeats.bb",
+          "visibility": "pack",
+          "priority": "105.5",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/itsRepeats.html\">contrib/bTaeGut7/itsRepeats.html</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-itsRepeats",
+      "description": "Interstitial telomeric sequences away from the chromosome ends",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Centromeres and Telomeres - Interstitial Telomeres",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/itsRepeats.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "telomeres",
+          "parent": "centroTelo",
+          "shortLabel": "Telomeres",
+          "longLabel": "Terminal TTAGGG telomere arrays",
+          "type": "bigBed 4 +",
+          "bigDataUrl": "contrib/bTaeGut7/telomeres.bb",
+          "visibility": "pack",
+          "priority": "105.4",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/telomeres.html\">contrib/bTaeGut7/telomeres.html</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-telomeres",
+      "description": "Terminal TTAGGG telomere arrays",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Centromeres and Telomeres - Telomeres",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/telomeres.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBdna",
+          "shortLabel": "Non-B DNA",
+          "longLabel": "Non-B DNA motifs: G-quadruplexes, Z-DNA, triplex and repeat-based structures",
+          "type": "bigBed 9",
+          "bigDataUrl": "contrib/bTaeGut7/nonBdna.bb",
+          "visibility": "dense",
+          "priority": "101.3",
+          "group": "varRep",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/nonBdna.html\">contrib/bTaeGut7/nonBdna.html</a>",
+          "itemRgb": "on",
+          "maxWindowToDraw": "26799200"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-nonBdna",
+      "description": "Non-B DNA motifs: G-quadruplexes, Z-DNA, triplex and repeat-based structures",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Non-B DNA",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/nonBdna.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
       }
     },
     {
@@ -959,6 +1350,67 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "satellome",
+          "parent": "repeats",
+          "shortLabel": "Satellite Repeats",
+          "longLabel": "Satellite repeat arrays from the Satellome catalog",
+          "type": "bigBed 6",
+          "bigDataUrl": "contrib/bTaeGut7/satellome.bb",
+          "visibility": "pack",
+          "priority": "104.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/satellome.html\">contrib/bTaeGut7/satellome.html</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-satellome",
+      "description": "Satellite repeat arrays from the Satellome catalog",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Repeats - Satellite Repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/satellome.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "transposons",
+          "parent": "repeats",
+          "shortLabel": "Transposable Elements",
+          "longLabel": "Transposable elements and interspersed repeats from EDTA2",
+          "type": "bigBed 9 +",
+          "bigDataUrl": "contrib/bTaeGut7/transposons.bb",
+          "visibility": "dense",
+          "priority": "104.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/transposons.html\">contrib/bTaeGut7/transposons.html</a>",
+          "maxWindowToDraw": "809629799",
+          "itemRgb": "on"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-transposons",
+      "description": "Transposable elements and interspersed repeats from EDTA2",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Repeats - Transposable Elements",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/transposons.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "simpleRepeat",
           "shortLabel": "Simple Repeats",
           "longLabel": "Simple Tandem Repeats by TRF",
@@ -978,6 +1430,56 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/bbi/GCF_048771995.1_bTaeGut7.mat.simpleRepeat.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "largeSv",
+          "parent": "structVar",
+          "shortLabel": "Large SVs",
+          "longLabel": "Large structural variants between the maternal and paternal haplotypes",
+          "type": "bigBed 4",
+          "bigDataUrl": "contrib/bTaeGut7/largeSv.bb",
+          "visibility": "pack",
+          "priority": "106.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/largeSv.html\">contrib/bTaeGut7/largeSv.html</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-largeSv",
+      "description": "Large structural variants between the maternal and paternal haplotypes",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Structural Variation - Large SVs",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/largeSv.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "newRegions",
+          "parent": "structVar",
+          "shortLabel": "Previously Unassembled",
+          "longLabel": "Regions missing or collapsed in the earlier bTaeGut1.4 reference",
+          "type": "bigBed 3",
+          "bigDataUrl": "contrib/bTaeGut7/newRegions.bb",
+          "visibility": "pack",
+          "priority": "106.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/newRegions.html\">contrib/bTaeGut7/newRegions.html</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_048771995.1-newRegions",
+      "description": "Regions missing or collapsed in the earlier bTaeGut1.4 reference",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Structural Variation - Previously Unassembled",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/newRegions.bb"
       }
     },
     {
@@ -1093,6 +1595,122 @@
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/bbi/GCF_048771995.1_bTaeGut7.mat.cpgIslandExtUnmasked.bb"
       }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "methyl5mC",
+          "parent": "chromatin",
+          "shortLabel": "5mC Methylation",
+          "longLabel": "CpG 5-methylcytosine probability from PacBio HiFi reads",
+          "type": "bigWig",
+          "bigDataUrl": "contrib/bTaeGut7/methyl5mC.bw",
+          "visibility": "full",
+          "priority": "107.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/methyl5mC.html\">contrib/bTaeGut7/methyl5mC.html</a>",
+          "autoScale": "on",
+          "viewLimits": "0:94.529",
+          "graphTypeDefault": "bar",
+          "windowingFunction": "mean",
+          "maxHeightPixels": "128:40:10"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_048771995.1-methyl5mC",
+      "description": "CpG 5-methylcytosine probability from PacBio HiFi reads",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Methylation and 3D Chromatin - 5mC Methylation",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/methyl5mC.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_048771995.1-methyl5mC-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "field": "score"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "compartAB",
+          "parent": "chromatin",
+          "shortLabel": "A/B Compartments",
+          "longLabel": "Hi-C A and B compartment intervals at 200 kb",
+          "type": "bigBed 9",
+          "bigDataUrl": "contrib/bTaeGut7/compartAB.bb",
+          "visibility": "dense",
+          "priority": "107.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/compartAB.html\">contrib/bTaeGut7/compartAB.html</a>",
+          "itemRgb": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_048771995.1-compartAB",
+      "description": "Hi-C A and B compartment intervals at 200 kb",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Methylation and 3D Chromatin - A/B Compartments",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/compartAB.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "compartE1",
+          "parent": "chromatin",
+          "shortLabel": "Compartment E1",
+          "longLabel": "Hi-C first eigenvector at 200 kb, positive in the active A compartment",
+          "type": "bigWig",
+          "bigDataUrl": "contrib/bTaeGut7/compartE1.bw",
+          "visibility": "full",
+          "priority": "107.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/compartE1.html\">contrib/bTaeGut7/compartE1.html</a>",
+          "autoScale": "on",
+          "viewLimits": "-1.143:1.67",
+          "maxHeightPixels": "128:40:10",
+          "windowingFunction": "mean"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_048771995.1-compartE1",
+      "description": "Hi-C first eigenvector at 200 kb, positive in the active A compartment",
+      "assemblyNames": ["GCF_048771995.1"],
+      "name": "Methylation and 3D Chromatin - Compartment E1",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/048/771/995/GCF_048771995.1/contrib/bTaeGut7/compartE1.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_048771995.1-compartE1-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "field": "score"
+            }
+          }
+        }
+      ]
     }
   ],
   "defaultSession": {

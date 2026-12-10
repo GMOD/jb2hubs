@@ -48,22 +48,28 @@ visibility dense
 type bigBed 4 +
 bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.cytoBand.bb
 
-track gc5Base
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
 shortLabel GC Percent
 longLabel GC Percent in 5-Base Windows
 group map
 visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
 autoScale Off
+viewLimits 30:70
 maxHeightPixels 128:36:16
 graphTypeDefault Bar
 gridDefault OFF
 windowingFunction Mean
 color 0,0,0
 altColor 128,128,128
-viewLimits 30:70
-type bigWig 0 100
-bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.gc5Base.bw
-html html/GCF_903992535.2_mArvAmp1.2.gc5Base
+html html/GCF_903992535.2_mArvAmp1.2.gcOnFly
 
 track tanDups
 shortLabel Tandem Dups
@@ -318,8 +324,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track chainGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2ChainNetViewchain on
         subGroups view=chain species=s000 chainType=c00
-        shortLabel GCF_903992535.1 Chain
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole Chain
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigChain GCF_903992535.1
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainGCF_903992535.1.bb
         linkDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainGCF_903992535.1Link.bb
@@ -330,8 +336,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track chainGCA_903992525.1
         parent GCF_903992535.2_mArvAmp1.2ChainNetViewchain off
         subGroups view=chain species=s001 chainType=c00
-        shortLabel GCA_903992525.1 Chain
-        longLabel GCA_903992525.1/GCA_903992525.1_mArvAmp1.1_alternate_haplotype (2020-08-04) Chained Alignments
+        shortLabel Eurasian water vole Chain
+        longLabel Eurasian water vole/GCA_903992525.1_mArvAmp1.1_alternate_haplotype (2020-08-04) Chained Alignments
         type bigChain GCA_903992525.1
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainGCA_903992525.1.bb
         linkDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainGCA_903992525.1Link.bb
@@ -349,8 +355,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track chainSynGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2ChainNetViewSynTen off
         subGroups view=synten species=s000 chainType=c01
-        shortLabel GCF_903992535.1 synChain
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole synChain
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigChain GCF_903992535.1
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainSynGCF_903992535.1.bb
         linkDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainSynGCF_903992535.1Link.bb
@@ -368,8 +374,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track chainRBestGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2ChainNetViewRBest off
         subGroups view=rbest species=s000 chainType=c02
-        shortLabel GCF_903992535.1 rbChain
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole rbChain
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigChain GCF_903992535.1
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainRBestGCF_903992535.1.bb
         linkDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainRBestGCF_903992535.1Link.bb
@@ -387,8 +393,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track chainLiftOverGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2ChainNetViewLiftOver off
         subGroups view=liftover species=s000 chainType=c03
-        shortLabel GCF_903992535.1 loChain
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole loChain
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigChain GCF_903992535.1
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainLiftOverGCF_903992535.1.bb
         linkDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainLiftOverGCF_903992535.1Link.bb
@@ -399,8 +405,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track chainLiftOverGCA_903992525.1
         parent GCF_903992535.2_mArvAmp1.2ChainNetViewLiftOver off
         subGroups view=liftover species=s001 chainType=c03
-        shortLabel GCA_903992525.1 loChain
-        longLabel GCA_903992525.1/GCA_903992525.1_mArvAmp1.1_alternate_haplotype (2020-08-04) Chained Alignments
+        shortLabel Eurasian water vole loChain
+        longLabel Eurasian water vole/GCA_903992525.1_mArvAmp1.1_alternate_haplotype (2020-08-04) Chained Alignments
         type bigChain GCA_903992525.1
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainLiftOverGCA_903992525.1.bb
         linkDataUrl bbi/GCF_903992535.2_mArvAmp1.2.chainLiftOverGCA_903992525.1Link.bb
@@ -417,8 +423,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track netGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2MafNetViewnet off
         subGroups view=align species=s000 chainType=c04
-        shortLabel GCF_903992535.1 mafNet
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole mafNet
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigMaf
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.GCF_903992535.1.net.bb
         summary bbi/GCF_903992535.2_mArvAmp1.2.GCF_903992535.1.net.summary.bb
@@ -429,8 +435,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track synNetGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2MafNetViewnet off
         subGroups view=align species=s000 chainType=c05
-        shortLabel GCF_903992535.1 synNet
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole synNet
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigMaf
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.GCF_903992535.1.synNet.bb
         summary bbi/GCF_903992535.2_mArvAmp1.2.GCF_903992535.1.synNet.summary.bb
@@ -441,8 +447,8 @@ html html/GCF_903992535.2_mArvAmp1.2.chainNet
         track rbestNetGCF_903992535.1
         parent GCF_903992535.2_mArvAmp1.2MafNetViewnet off
         subGroups view=align species=s000 chainType=c06
-        shortLabel GCF_903992535.1 rbestNet
-        longLabel GCF_903992535.1/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
+        shortLabel Eurasian water vole rbestNet
+        longLabel Eurasian water vole/GCF_903992535.1_mArvAmp1.1 (2020-08-06) Chained Alignments
         type bigMaf
         bigDataUrl bbi/GCF_903992535.2_mArvAmp1.2.GCF_903992535.1.rbestNet.bb
         summary bbi/GCF_903992535.2_mArvAmp1.2.GCF_903992535.1.rbestNet.summary.bb

@@ -13,6 +13,7 @@ twoBitPath GCF_017639785.1.2bit
 twoBitBptUrl GCF_017639785.1.2bit.bpt
 chromSizes GCF_017639785.1.chrom.sizes.txt
 chromAliasBb GCF_017639785.1.chromAlias.bb
+codonTable NC_013276.1=2
 organism BCM_Maur_2.0 Mar. 2021
 defaultPos NW_024429266.1:62474566-62484566
 scientificName Mesocricetus auratus
@@ -21,6 +22,7 @@ blat dynablat-01.soe.ucsc.edu 4040 dynamic GCF/017/639/785/GCF_017639785.1
 transBlat dynablat-01.soe.ucsc.edu 4040 dynamic GCF/017/639/785/GCF_017639785.1
 isPcr dynablat-01.soe.ucsc.edu 4040 dynamic GCF/017/639/785/GCF_017639785.1
 liftOver.hg19 liftOver/GCF_017639785.1ToHg19.over.chain.gz
+liftOver.hg38 liftOver/GCF_017639785.1ToHg38.over.chain.gz
 liftOver.mm10 liftOver/GCF_017639785.1ToMm10.over.chain.gz
 
 track assembly
@@ -57,22 +59,28 @@ visibility dense
 type bigBed 4 +
 bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.cytoBand.bb
 
-track gc5Base
+# gcOnFly is a synthetic track, computed at run time
+# this trackDb entry will allow it to operate properly with
+# correct visibility when a saved session is restored
+track gcOnFly
 shortLabel GC Percent
 longLabel GC Percent in 5-Base Windows
 group map
 visibility dense
+type bigWig 0 100
+bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.gcOnFly.bw
+gcOnFlyMaxDensity 50000
+syntheticTrack on
+calcWinSize 5
 autoScale Off
+viewLimits 30:70
 maxHeightPixels 128:36:16
 graphTypeDefault Bar
 gridDefault OFF
 windowingFunction Mean
 color 0,0,0
 altColor 128,128,128
-viewLimits 30:70
-type bigWig 0 100
-bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.gc5Base.bw
-html html/GCF_017639785.1_BCM_Maur_2.0.gc5Base
+html html/GCF_017639785.1_BCM_Maur_2.0.gcOnFly
 
 track tanDups
 shortLabel Tandem Dups
@@ -308,7 +316,7 @@ compositeTrack on
 shortLabel Chain/Net
 longLabel Chain alignments to target sequence: GCF_017639785.1_BCM_Maur_2.0
 subGroup1 view Views chain=Chains synten=Syntenic rbest=Reciprocal_best liftover=Lift_over align=Alignment
-subGroup2 species Assembly s000=mm10 s001=hg19
+subGroup2 species Assembly s000=mm10 s001=hg19 s002=hg38
 subGroup3 chainType chain_type c00=chain c01=syntenic c02=reciprocal_best c03=lift_over c04=chain_align c05=syntenic_align c06=reciprocal_align c07=lift_over_align
 dragAndDrop subTracks
 visibility hide
@@ -354,6 +362,18 @@ html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         priority 62.437
 
+        track chainHg38
+        parent GCF_017639785.1_BCM_Maur_2.0ChainNetViewchain off
+        subGroups view=chain species=s002 chainType=c00
+        shortLabel Human/hg38 Chain
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigChain hg38
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainHg38.bb
+        linkDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainHg38Link.bb
+        otherDb hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
+
     track GCF_017639785.1_BCM_Maur_2.0ChainNetViewSynTen
     shortLabel Syntenic
     view synten
@@ -385,6 +405,18 @@ html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         priority 62.437
 
+        track chainSynHg38
+        parent GCF_017639785.1_BCM_Maur_2.0ChainNetViewSynTen off
+        subGroups view=synten species=s002 chainType=c01
+        shortLabel Human/hg38 synChain
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigChain hg38
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainSynHg38.bb
+        linkDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainSynHg38Link.bb
+        otherDb hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
+
     track GCF_017639785.1_BCM_Maur_2.0ChainNetViewRBest
     shortLabel Reciprocal best
     view rbest
@@ -415,6 +447,37 @@ html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         otherDb hg19
         html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         priority 62.437
+
+        track chainRBestHg38
+        parent GCF_017639785.1_BCM_Maur_2.0ChainNetViewRBest off
+        subGroups view=rbest species=s002 chainType=c02
+        shortLabel Human/hg38 rbChain
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigChain hg38
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainRBestHg38.bb
+        linkDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainRBestHg38Link.bb
+        otherDb hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
+
+    track GCF_017639785.1_BCM_Maur_2.0ChainNetViewLiftOver
+    shortLabel Lift over
+    view liftover
+    visibility hide
+    parent GCF_017639785.1_BCM_Maur_2.0ChainNet
+    spectrum on
+
+        track chainLiftOverHg38
+        parent GCF_017639785.1_BCM_Maur_2.0ChainNetViewLiftOver off
+        subGroups view=liftover species=s002 chainType=c03
+        shortLabel Human/hg38 loChain
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigChain hg38
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainLiftOverHg38.bb
+        linkDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.chainLiftOverHg38Link.bb
+        otherDb hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
 
     track GCF_017639785.1_BCM_Maur_2.0MafNetViewnet
     shortLabel Nets
@@ -493,6 +556,42 @@ html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         speciesOrder hg19
         html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
         priority 62.437
+
+        track netHg38
+        parent GCF_017639785.1_BCM_Maur_2.0MafNetViewnet off
+        subGroups view=align species=s002 chainType=c04
+        shortLabel Human/hg38 mafNet
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigMaf
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.hg38.net.bb
+        summary bbi/GCF_017639785.1_BCM_Maur_2.0.hg38.net.summary.bb
+        speciesOrder hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
+
+        track synNetHg38
+        parent GCF_017639785.1_BCM_Maur_2.0MafNetViewnet off
+        subGroups view=align species=s002 chainType=c05
+        shortLabel Human/hg38 synNet
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigMaf
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.hg38.synNet.bb
+        summary bbi/GCF_017639785.1_BCM_Maur_2.0.hg38.synNet.summary.bb
+        speciesOrder hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
+
+        track rbestNetHg38
+        parent GCF_017639785.1_BCM_Maur_2.0MafNetViewnet off
+        subGroups view=align species=s002 chainType=c06
+        shortLabel Human/hg38 rbestNet
+        longLabel Human/hg38/hg38 (Dec. 2013) Chained Alignments
+        type bigMaf
+        bigDataUrl bbi/GCF_017639785.1_BCM_Maur_2.0.hg38.rbestNet.bb
+        summary bbi/GCF_017639785.1_BCM_Maur_2.0.hg38.rbestNet.summary.bb
+        speciesOrder hg38
+        html html/GCF_017639785.1_BCM_Maur_2.0.chainNet
+        priority 62.461
 
 
 # BEGIN genark contrib: TOGAv2

@@ -34,6 +34,83 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "augustus",
+          "shortLabel": "Augustus",
+          "longLabel": "Augustus Gene Predictions",
+          "group": "genes",
+          "visibility": "dense",
+          "color": "180,0,0",
+          "type": "bigGenePred",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.augustus.bb",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.augustus\">html/GCA_001624835.1_WSB_EiJ_v1.augustus</a>"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "WSB_EiJ-augustus",
+      "description": "Augustus Gene Predictions",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "Augustus",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.augustus.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "ensGene",
+          "shortLabel": "Ensembl genes",
+          "longLabel": "Ensembl genes v86",
+          "group": "genes",
+          "priority": "40",
+          "visibility": "pack",
+          "color": "150,0,0",
+          "type": "bigBed 12 .",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.ensGene.bb",
+          "searchIndex": "name",
+          "searchTrix": "ixIxx/GCA_001624835.1_WSB_EiJ_v1.ensGene.name.ix",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.ensGene\">html/GCA_001624835.1_WSB_EiJ_v1.ensGene</a>"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "WSB_EiJ-ensGene",
+      "description": "Ensembl genes v86",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "Ensembl genes",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.ensGene.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "allGaps",
+          "shortLabel": "All Gaps",
+          "longLabel": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
+          "group": "map",
+          "visibility": "dense",
+          "type": "bigBed 3",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.allGaps.bb",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.allGaps\">html/GCA_001624835.1_WSB_EiJ_v1.allGaps</a>"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "WSB_EiJ-allGaps",
+      "description": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "All Gaps",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.allGaps.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "assembly",
           "longLabel": "Assembly",
           "shortLabel": "Assembly",
@@ -90,6 +167,31 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "gapOverlap",
+          "shortLabel": "Gap Overlaps",
+          "longLabel": "Exactly identical sequence on each side of a gap",
+          "group": "map",
+          "visibility": "hide",
+          "type": "bigBed 12 .",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.gapOverlap.bb",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.gapOverlap\">html/GCA_001624835.1_WSB_EiJ_v1.gapOverlap</a>"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "WSB_EiJ-gapOverlap",
+      "description": "Exactly identical sequence on each side of a gap",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "Gap Overlaps",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.gapOverlap.bb",
+        "disableGeneHeuristic": true
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "gc5Base",
           "shortLabel": "GC Percent",
           "longLabel": "GC Percent in 5-Base Windows",
@@ -137,27 +239,27 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "repeatMaskerSINE",
+          "track": "repeatMaskerDNA",
           "parent": "repeatMasker",
-          "shortLabel": "SINE",
-          "longLabel": "SINE Repeating Elements by RepeatMasker",
-          "priority": "1",
+          "shortLabel": "DNA",
+          "longLabel": "DNA Repeating Elements by RepeatMasker",
+          "priority": "4",
           "spectrum": "on",
           "maxWindowToDraw": "10000000",
           "colorByStrand": "50,50,150 150,50,50",
           "type": "bigBed 6 +",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.SINE.bb"
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.DNA.bb"
         }
       },
       "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-repeatMaskerSINE",
-      "description": "SINE Repeating Elements by RepeatMasker",
+      "trackId": "WSB_EiJ-repeatMaskerDNA",
+      "description": "DNA Repeating Elements by RepeatMasker",
       "assemblyNames": ["WSB_EiJ"],
-      "name": "RepeatMasker - SINE",
+      "name": "RepeatMasker - DNA",
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.SINE.bb"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.DNA.bb"
       }
     },
     {
@@ -189,84 +291,6 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "repeatMaskerLTR",
-          "parent": "repeatMasker",
-          "shortLabel": "LTR",
-          "longLabel": "LTR Repeating Elements by RepeatMasker",
-          "priority": "3",
-          "spectrum": "on",
-          "maxWindowToDraw": "10000000",
-          "colorByStrand": "50,50,150 150,50,50",
-          "type": "bigBed 6 +",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.LTR.bb"
-        }
-      },
-      "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-repeatMaskerLTR",
-      "description": "LTR Repeating Elements by RepeatMasker",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RepeatMasker - LTR",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.LTR.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "repeatMaskerDNA",
-          "parent": "repeatMasker",
-          "shortLabel": "DNA",
-          "longLabel": "DNA Repeating Elements by RepeatMasker",
-          "priority": "4",
-          "spectrum": "on",
-          "maxWindowToDraw": "10000000",
-          "colorByStrand": "50,50,150 150,50,50",
-          "type": "bigBed 6 +",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.DNA.bb"
-        }
-      },
-      "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-repeatMaskerDNA",
-      "description": "DNA Repeating Elements by RepeatMasker",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RepeatMasker - DNA",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.DNA.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "repeatMaskerSimple",
-          "parent": "repeatMasker",
-          "shortLabel": "Simple",
-          "longLabel": "Simple Repeating Elements by RepeatMasker",
-          "priority": "5",
-          "spectrum": "on",
-          "maxWindowToDraw": "10000000",
-          "colorByStrand": "50,50,150 150,50,50",
-          "type": "bigBed 6 +",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Simple.bb"
-        }
-      },
-      "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-repeatMaskerSimple",
-      "description": "Simple Repeating Elements by RepeatMasker",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RepeatMasker - Simple",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Simple.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
           "track": "repeatMaskerLowComplexity",
           "parent": "repeatMasker",
           "shortLabel": "Low Complexity",
@@ -293,53 +317,27 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "repeatMaskerSatellite",
+          "track": "repeatMaskerLTR",
           "parent": "repeatMasker",
-          "shortLabel": "Satellite",
-          "longLabel": "Satellite Repeating Elements by RepeatMasker",
-          "priority": "7",
+          "shortLabel": "LTR",
+          "longLabel": "LTR Repeating Elements by RepeatMasker",
+          "priority": "3",
           "spectrum": "on",
           "maxWindowToDraw": "10000000",
           "colorByStrand": "50,50,150 150,50,50",
           "type": "bigBed 6 +",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Satellite.bb"
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.LTR.bb"
         }
       },
       "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-repeatMaskerSatellite",
-      "description": "Satellite Repeating Elements by RepeatMasker",
+      "trackId": "WSB_EiJ-repeatMaskerLTR",
+      "description": "LTR Repeating Elements by RepeatMasker",
       "assemblyNames": ["WSB_EiJ"],
-      "name": "RepeatMasker - Satellite",
+      "name": "RepeatMasker - LTR",
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Satellite.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "repeatMaskerRNA",
-          "parent": "repeatMasker",
-          "shortLabel": "RNA",
-          "longLabel": "RNA Repeating Elements by RepeatMasker",
-          "priority": "8",
-          "spectrum": "on",
-          "maxWindowToDraw": "10000000",
-          "colorByStrand": "50,50,150 150,50,50",
-          "type": "bigBed 6 +",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.RNA.bb"
-        }
-      },
-      "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-repeatMaskerRNA",
-      "description": "RNA Repeating Elements by RepeatMasker",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RepeatMasker - RNA",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.RNA.bb"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.LTR.bb"
       }
     },
     {
@@ -371,6 +369,110 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "repeatMaskerRNA",
+          "parent": "repeatMasker",
+          "shortLabel": "RNA",
+          "longLabel": "RNA Repeating Elements by RepeatMasker",
+          "priority": "8",
+          "spectrum": "on",
+          "maxWindowToDraw": "10000000",
+          "colorByStrand": "50,50,150 150,50,50",
+          "type": "bigBed 6 +",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.RNA.bb"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "WSB_EiJ-repeatMaskerRNA",
+      "description": "RNA Repeating Elements by RepeatMasker",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RepeatMasker - RNA",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.RNA.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repeatMaskerSatellite",
+          "parent": "repeatMasker",
+          "shortLabel": "Satellite",
+          "longLabel": "Satellite Repeating Elements by RepeatMasker",
+          "priority": "7",
+          "spectrum": "on",
+          "maxWindowToDraw": "10000000",
+          "colorByStrand": "50,50,150 150,50,50",
+          "type": "bigBed 6 +",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Satellite.bb"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "WSB_EiJ-repeatMaskerSatellite",
+      "description": "Satellite Repeating Elements by RepeatMasker",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RepeatMasker - Satellite",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Satellite.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repeatMaskerSimple",
+          "parent": "repeatMasker",
+          "shortLabel": "Simple",
+          "longLabel": "Simple Repeating Elements by RepeatMasker",
+          "priority": "5",
+          "spectrum": "on",
+          "maxWindowToDraw": "10000000",
+          "colorByStrand": "50,50,150 150,50,50",
+          "type": "bigBed 6 +",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Simple.bb"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "WSB_EiJ-repeatMaskerSimple",
+      "description": "Simple Repeating Elements by RepeatMasker",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RepeatMasker - Simple",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.Simple.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repeatMaskerSINE",
+          "parent": "repeatMasker",
+          "shortLabel": "SINE",
+          "longLabel": "SINE Repeating Elements by RepeatMasker",
+          "priority": "1",
+          "spectrum": "on",
+          "maxWindowToDraw": "10000000",
+          "colorByStrand": "50,50,150 150,50,50",
+          "type": "bigBed 6 +",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.SINE.bb"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "WSB_EiJ-repeatMaskerSINE",
+      "description": "SINE Repeating Elements by RepeatMasker",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RepeatMasker - SINE",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.rmsk.SINE.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "simpleRepeat",
           "shortLabel": "Simple Repeats",
           "longLabel": "Simple Tandem Repeats by TRF",
@@ -390,6 +492,30 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.simpleRepeat.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "windowMasker",
+          "shortLabel": "WM + SDust",
+          "longLabel": "Genomic Intervals Masked by WindowMasker + SDust",
+          "group": "varRep",
+          "visibility": "dense",
+          "type": "bigBed 3",
+          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.windowMasker.bb",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.windowMasker\">html/GCA_001624835.1_WSB_EiJ_v1.windowMasker</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "WSB_EiJ-windowMasker",
+      "description": "Genomic Intervals Masked by WindowMasker + SDust",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "WM + SDust",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.windowMasker.bb"
       }
     },
     {
@@ -440,132 +566,8 @@
     },
     {
       "metadata": {
-        "ucsc": {
-          "track": "windowMasker",
-          "shortLabel": "WM + SDust",
-          "longLabel": "Genomic Intervals Masked by WindowMasker + SDust",
-          "group": "varRep",
-          "visibility": "dense",
-          "type": "bigBed 3",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.windowMasker.bb",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.windowMasker\">html/GCA_001624835.1_WSB_EiJ_v1.windowMasker</a>"
-        }
-      },
-      "category": ["Variation and Repeats"],
-      "trackId": "WSB_EiJ-windowMasker",
-      "description": "Genomic Intervals Masked by WindowMasker + SDust",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "WM + SDust",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.windowMasker.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "allGaps",
-          "shortLabel": "All Gaps",
-          "longLabel": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
-          "group": "map",
-          "visibility": "dense",
-          "type": "bigBed 3",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.allGaps.bb",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.allGaps\">html/GCA_001624835.1_WSB_EiJ_v1.allGaps</a>"
-        }
-      },
-      "category": ["Mapping and Sequencing"],
-      "trackId": "WSB_EiJ-allGaps",
-      "description": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "All Gaps",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.allGaps.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "augustus",
-          "shortLabel": "Augustus",
-          "longLabel": "Augustus Gene Predictions",
-          "group": "genes",
-          "visibility": "dense",
-          "color": "180,0,0",
-          "type": "bigGenePred",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.augustus.bb",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.augustus\">html/GCA_001624835.1_WSB_EiJ_v1.augustus</a>"
-        }
-      },
-      "category": ["Genes and Gene Predictions"],
-      "trackId": "WSB_EiJ-augustus",
-      "description": "Augustus Gene Predictions",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "Augustus",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.augustus.bb"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "gapOverlap",
-          "shortLabel": "Gap Overlaps",
-          "longLabel": "Exactly identical sequence on each side of a gap",
-          "group": "map",
-          "visibility": "hide",
-          "type": "bigBed 12 .",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.gapOverlap.bb",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.gapOverlap\">html/GCA_001624835.1_WSB_EiJ_v1.gapOverlap</a>"
-        }
-      },
-      "category": ["Mapping and Sequencing"],
-      "trackId": "WSB_EiJ-gapOverlap",
-      "description": "Exactly identical sequence on each side of a gap",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "Gap Overlaps",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.gapOverlap.bb",
-        "disableGeneHeuristic": true
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "ensGene",
-          "shortLabel": "Ensembl genes",
-          "longLabel": "Ensembl genes v86",
-          "group": "genes",
-          "priority": "40",
-          "visibility": "pack",
-          "color": "150,0,0",
-          "type": "bigBed 12 .",
-          "bigDataUrl": "bbi/GCA_001624835.1_WSB_EiJ_v1.ensGene.bb",
-          "searchIndex": "name",
-          "searchTrix": "ixIxx/GCA_001624835.1_WSB_EiJ_v1.ensGene.name.ix",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/html/GCA_001624835.1_WSB_EiJ_v1.ensGene\">html/GCA_001624835.1_WSB_EiJ_v1.ensGene</a>"
-        }
-      },
-      "category": ["Genes and Gene Predictions"],
-      "trackId": "WSB_EiJ-ensGene",
-      "description": "Ensembl genes v86",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "Ensembl genes",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/bbi/GCA_001624835.1_WSB_EiJ_v1.ensGene.bb"
-      }
-    },
-    {
-      "metadata": {
+        "Views": "Expression",
+        "Tissue": "brain",
         "ucsc": {
           "track": "wigStar_GCA_001624835.1_WSB_EiJ_v1_brain",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain Expression",
@@ -590,6 +592,8 @@
     },
     {
       "metadata": {
+        "Views": "Expression",
+        "Tissue": "liver",
         "ucsc": {
           "track": "wigStar_GCA_001624835.1_WSB_EiJ_v1_liver",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver Expression",
@@ -614,6 +618,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_ERR032999",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments ERR032999",
@@ -641,6 +647,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_ERR033000",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments ERR033000",
@@ -668,222 +676,8 @@
     },
     {
       "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924541",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924541",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924541",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924541.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924541",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924541",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924541",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924541.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924542",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924542",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924542",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924542.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924542",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924542",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924542",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924542.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924543",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924543",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924543",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924543.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924543",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924543",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924543",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924543.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924544",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924544",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924544",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924544.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924544",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924544",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924544",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924544.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924545",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924545",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924545",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924545.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924545",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924545",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924545",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924545.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924546",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924546",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924546",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924546.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924546",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924546",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924546",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924546.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924547",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924547",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924547",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924547.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924547",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924547",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924547",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924547.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924548",
-          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924548",
-          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924548",
-          "bigDataUrl": "rnaSeqData/brain.SRR1924548.sortedByCoord.out.bam",
-          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
-          "subGroups": "view=alignment tissue=brain",
-          "type": "bam",
-          "indelDoubleInsert": "on",
-          "indelQueryInsert": "on",
-          "showNames": "off",
-          "pairEndsByName": "on"
-        }
-      },
-      "category": ["Regulation"],
-      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924548",
-      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924548",
-      "assemblyNames": ["WSB_EiJ"],
-      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924548",
-      "type": "AlignmentsTrack",
-      "adapter": {
-        "type": "BamAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924548.sortedByCoord.out.bam"
-      }
-    },
-    {
-      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826396",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826396",
@@ -911,6 +705,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826397",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826397",
@@ -938,6 +734,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826398",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826398",
@@ -965,6 +763,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826399",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826399",
@@ -992,6 +792,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826400",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826400",
@@ -1019,6 +821,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826401",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826401",
@@ -1046,6 +850,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826402",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826402",
@@ -1073,6 +879,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826403",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826403",
@@ -1100,6 +908,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826404",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826404",
@@ -1127,6 +937,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826405",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826405",
@@ -1154,6 +966,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826406",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826406",
@@ -1181,6 +995,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826407",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826407",
@@ -1208,6 +1024,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826408",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826408",
@@ -1235,6 +1053,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826409",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826409",
@@ -1262,6 +1082,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826410",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826410",
@@ -1289,6 +1111,8 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "liver",
         "ucsc": {
           "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_liver_SRR826411",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver RNASeq Alignments SRR826411",
@@ -1316,6 +1140,240 @@
     },
     {
       "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924541",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924541",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924541",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924541.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924541",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924541",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924541",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924541.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924542",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924542",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924542",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924542.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924542",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924542",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924542",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924542.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924543",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924543",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924543",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924543.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924543",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924543",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924543",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924543.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924544",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924544",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924544",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924544.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924544",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924544",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924544",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924544.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924545",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924545",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924545",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924545.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924545",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924545",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924545",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924545.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924546",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924546",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924546",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924546.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924546",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924546",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924546",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924546.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924547",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924547",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924547",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924547.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924547",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924547",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924547",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924547.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Alignments",
+        "Tissue": "brain",
+        "ucsc": {
+          "track": "bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924548",
+          "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924548",
+          "shortLabel": "GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924548",
+          "bigDataUrl": "rnaSeqData/brain.SRR1924548.sortedByCoord.out.bam",
+          "parent": "GCA_001624835.1_WSB_EiJ_v1_Alignments off",
+          "subGroups": "view=alignment tissue=brain",
+          "type": "bam",
+          "indelDoubleInsert": "on",
+          "indelQueryInsert": "on",
+          "showNames": "off",
+          "pairEndsByName": "on"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "WSB_EiJ-bamstar_GCA_001624835.1_WSB_EiJ_v1_brain_SRR1924548",
+      "description": "GCA_001624835.1_WSB_EiJ_v1 brain RNASeq Alignments SRR1924548",
+      "assemblyNames": ["WSB_EiJ"],
+      "name": "RNAseq - Raw Alignments - GCA_001624835.1_WSB_EiJ_v1_RNASeq_SRR1924548",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/mouseStrains/GCA_001624835.1_WSB_EiJ_v1/rnaSeqData/brain.SRR1924548.sortedByCoord.out.bam"
+      }
+    },
+    {
+      "metadata": {
+        "Views": "Splice Junctions",
+        "Tissue": "brain",
         "ucsc": {
           "track": "GCA_001624835.1_WSB_EiJ_v1_brain_SpliceJunctions",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 brain STAR Splice Junctions",
@@ -1340,6 +1398,8 @@
     },
     {
       "metadata": {
+        "Views": "Splice Junctions",
+        "Tissue": "liver",
         "ucsc": {
           "track": "GCA_001624835.1_WSB_EiJ_v1_liver_SpliceJunctions",
           "longLabel": "GCA_001624835.1_WSB_EiJ_v1 liver STAR Splice Junctions",
@@ -1593,6 +1653,15 @@
   },
   "plugins": [
     {
+      "name": "Blat",
+      "storePlugin": "Blat",
+      "url": "https://jbrowse.org/plugins/jbrowse-plugin-blat/latest/dist/jbrowse-plugin-blat.umd.production.min.js"
+    },
+    {
+      "name": "MafViewer",
+      "url": "https://jbrowse.org/plugins/jbrowse-plugin-mafviewer/latest/dist/jbrowse-plugin-mafviewer.umd.production.min.js"
+    },
+    {
       "name": "Hubs",
       "storePlugin": "Hubs",
       "url": "https://jbrowse.org/plugins/@cmdcolin/jbrowse-plugin-hubs/latest/dist/jbrowse-plugin-hubs.umd.production.min.js"
@@ -1611,8 +1680,8 @@
   "configuration": {
     "hierarchical": {
       "sort": {
-        "trackNames": true,
-        "categories": true
+        "trackNames": false,
+        "categories": false
       },
       "defaultCollapsed": {
         "topLevelCategories": true,
