@@ -9,7 +9,11 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { HPRC_DATASET } from './pangenomeDataset.ts'
-import { asMuchReplaced, structuralPanel } from './pangenomePanels.ts'
+import {
+  COMPLETE_PANEL_SIZE,
+  asMuchReplaced,
+  structuralPanel,
+} from './pangenomePanels.ts'
 import { carriersHere, headline, referenceRowLabel } from './pangenomeProse.ts'
 import {
   EDGE_READ_BP,
@@ -1054,6 +1058,45 @@ const drawnRows = (...args: Parameters<typeof panelOf>) =>
     r.marks.map(m => `${m.kind}${asMuchReplaced(m) ? ' alike' : ''}`),
     r.titles,
   ])
+
+// Two tandem copies: 30 haplotypes delete the first, 20 the second, the two
+// stretches overlapping by 2 kb, which once shared a row and its mark
+test('alike changes at one place are one item only where their starts and ends lie under 50 bp apart', () => {
+  const panel = panelOf(
+    [
+      ...many(100, 'REF', [], LONG),
+      ...many(30, 'FIRST', [change(1000, 20_000, 0)], LONG),
+      ...many(20, 'SECOND', [change(18_000, 37_000, 0)], LONG),
+      ...many(10, 'NEAR', [change(1030, 20_040, 0)], LONG),
+    ],
+    [],
+    undefined,
+    HUNDRED_KB,
+  )!
+  assert.deepEqual(
+    panel.rows.map(r => [
+      r.label,
+      r.shares,
+      r.marks.map(m => [m.start, m.end]),
+    ]),
+    [
+      ['', 100, []],
+      ['19 kb deletion at 0.00 Mb', 40, [[1000, 20_000]]],
+      ['19 kb deletion at 0.02 Mb', 20, [[18_000, 37_000]]],
+    ],
+  )
+})
+
+// Ten rows besides the reference's are few enough to draw every one
+test('a map of as many rows as the complete panel draws them all', () => {
+  const rows = Array.from({ length: COMPLETE_PANEL_SIZE }, (_, k) =>
+    many(5 + k, `R${k}_`, [change(1000 + 1500 * k, 1000 + 1500 * k, 1000)]),
+  )
+  assert.equal(
+    panelOf([...many(100, 'REF'), ...rows.flat()])!.rows.length,
+    COMPLETE_PANEL_SIZE + 1,
+  )
+})
 
 // GSTM1: 82 haplotypes delete 18,445 bp and insert 18,447 bp 20 bp past it
 test('a deletion and an insertion under 50 bp apart are one change, its hover the sizes alone', () => {

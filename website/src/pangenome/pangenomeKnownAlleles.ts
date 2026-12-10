@@ -25,6 +25,9 @@ interface DrawnChange {
   // where on the reference the change lies, where that is one place in the
   // allele's span: GSTM1's copy beside the deletion
   at?: number
+  // the card's words for a haplotype making it without the allele's other
+  // changes, where "alone" would say more than its walk does
+  without?: string
 }
 
 export interface KnownAllele {
@@ -127,6 +130,7 @@ export function ownAlleleOf(o: Owner, alleles: readonly KnownAllele[]) {
 export const countedChanges = (allele: KnownAllele) =>
   [...allele.drawn, ...(allele.told ?? [])].map(change => ({
     label: change.label,
+    without: change.without,
     is: (m: FormMark) => isChangeOf(m, allele, change),
     isOwn: (o: Owner) => isOwnOf(o, allele, change),
   }))

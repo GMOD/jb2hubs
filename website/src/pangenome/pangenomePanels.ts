@@ -412,7 +412,7 @@ export const changeKey = (m: FormMark) =>
     m.kind,
     `${gains(m) ? '+' : ''}${extent(m)}`,
     isChange(m) ? m.state : undefined,
-    isChange(m) ? m.spot : undefined,
+    isChange(m) && m.spot ? `${m.spot.start}-${m.spot.end}` : undefined,
   ].join(':')
 
 export const placedKey = (m: FormMark) => `${changeKey(m)}@${m.start}-${m.end}`
@@ -817,7 +817,8 @@ const asMuchTitle = (
 ) =>
   `${basePairsOf(spread.refLength)} replaced by ${basePairsOf(spread.altLength)}${edge}`
 
-const spotOf = (m: FormMark) => (isChange(m) ? (m.spot ?? m.start) : m.start)
+const spotOf = (m: FormMark) =>
+  (isChange(m) ? m.spot : undefined) ?? { start: m.start, end: m.end }
 
 const repeated = (names: string[]) => (name: string) =>
   names.filter(n => n === name).length > 1
@@ -859,13 +860,19 @@ function writtenRows(
         (a, b) =>
           a.m.site - b.m.site ||
           a.word.localeCompare(b.word) ||
-          spotOf(a.m) - spotOf(b.m),
+          spotOf(a.m).start - spotOf(b.m).start ||
+          spotOf(a.m).end - spotOf(b.m).end,
       )
     return {
       form: f,
       marks: order.map(o => o.m),
       words: order.map(o => o.word),
-      key: order.map(o => `${o.m.site}:${o.word}@${spotOf(o.m)}`).join('|'),
+      key: order
+        .map(o => {
+          const spot = spotOf(o.m)
+          return `${o.m.site}:${o.word}@${spot.start}-${spot.end}`
+        })
+        .join('|'),
     }
   })
   const byKey = new Map<string, WrittenRow>()
@@ -923,7 +930,7 @@ function writtenRows(
     r => r.marks.length > 0 && r.members.length >= minCarriers,
   )
   const drawn =
-    others.length < completeSize ? others : others.slice(0, size - 1)
+    others.length <= completeSize ? others : others.slice(0, size - 1)
   const names = stages.reduce(
     (held, stage) =>
       held.map((name, i) => {

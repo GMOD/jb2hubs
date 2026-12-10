@@ -405,7 +405,7 @@ function wholeElsewhere(
 interface Item {
   site: number
   words: string
-  spot: number
+  spot: Span
   change?: OwnChange
 }
 
@@ -446,8 +446,8 @@ const pointed = (c: { refStart: number; refEnd: number }, window: Span) => {
   }
 }
 
-// Changes at one place written alike lie at one spot, the first one's start,
-// while each starts under 50 bp past the end of those before it
+// Changes at one place written alike lie at one spot, the first one's
+// stretch, where every two of them start and end under 50 bp apart
 function spotsOf(changes: OwnChange[], placeOf: (c: OwnChange) => number) {
   const alike = new Map<string, OwnChange[]>()
   for (const c of changes) {
@@ -459,18 +459,29 @@ function spotsOf(changes: OwnChange[], placeOf: (c: OwnChange) => number) {
       alike.set(key, [c])
     }
   }
-  const spots = new Map<OwnChange, number>()
+  const spots = new Map<OwnChange, Span>()
   for (const group of alike.values()) {
-    let spot = 0
-    let end = -Infinity
-    for (const c of group.toSorted((a, b) => a.refStart - b.refStart)) {
-      if (c.refStart - end >= STRUCTURAL_BP) {
-        spot = c.refStart
-        end = c.refEnd
+    const held: { spot: Span; ends: Span }[] = []
+    for (const c of group.toSorted(
+      (a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd,
+    )) {
+      const near = held.find(
+        h =>
+          c.refStart - h.spot.start < STRUCTURAL_BP &&
+          c.refEnd - h.ends.start < STRUCTURAL_BP &&
+          h.ends.end - c.refEnd < STRUCTURAL_BP,
+      )
+      if (near) {
+        near.ends = {
+          start: Math.min(near.ends.start, c.refEnd),
+          end: Math.max(near.ends.end, c.refEnd),
+        }
+        spots.set(c, near.spot)
       } else {
-        end = Math.max(end, c.refEnd)
+        const spot = { start: c.refStart, end: c.refEnd }
+        held.push({ spot, ends: { start: c.refEnd, end: c.refEnd } })
+        spots.set(c, spot)
       }
-      spots.set(c, spot)
     }
   }
   return spots
@@ -580,18 +591,23 @@ export function writtenForms(
             .map(c => ({
               site,
               words: writtenWords(c),
-              spot: spots.get(c) ?? c.refStart,
+              spot: spots.get(c) ?? { start: c.refStart, end: c.refEnd },
               change: c,
             }))
             .toSorted(
-              (a, b) => a.words.localeCompare(b.words) || a.spot - b.spot,
+              (a, b) =>
+                a.words.localeCompare(b.words) ||
+                a.spot.start - b.spot.start ||
+                a.spot.end - b.spot.end,
             )
-        : [{ site, words: 'not aligned', spot: p.start }]
+        : [{ site, words: 'not aligned', spot: p }]
     })
     return {
       haplotype: h.haplotype,
       items,
-      key: items.map(i => `${i.site}:${i.words}@${i.spot}`).join('|'),
+      key: items
+        .map(i => `${i.site}:${i.words}@${i.spot.start}-${i.spot.end}`)
+        .join('|'),
     }
   })
   const byKey = new Map<string, typeof lists>()

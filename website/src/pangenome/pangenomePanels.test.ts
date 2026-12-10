@@ -808,7 +808,7 @@ const insertedAt = (spot: number, haplotypes: string[]): StructuralForm => {
         start: spot,
         end: spot,
         state: '14 kb insertion',
-        spot,
+        spot: { start: spot, end: spot },
         owners: haplotypes.map(haplotype => ({
           ...insertion,
           haplotype,

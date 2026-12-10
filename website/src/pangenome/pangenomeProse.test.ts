@@ -164,8 +164,9 @@ test("a cited allele's carriers are the members of the rows that carry it, and a
 })
 
 // GSTM1: 82 haplotypes delete 18,445 bp and insert a copy of 18,447 bp 20 bp
-// past it, a row's one change, which the card counts by both
-test('the allele card counts an owner by each of its departures', () => {
+// past it, a row's one change, which the card counts by both; of the 307 with
+// no copy, 2 join the deletion to another departure, so none is "alone"
+test("the allele card counts an owner by each of its departures, in the allele's words for one without the rest", () => {
   const haplotypes = Array.from({ length: 40 }, (_, i) => `HG${i}#1`)
   const deletion = {
     start: 30_000,
@@ -196,7 +197,12 @@ test('the allele card counts an owner by each of its departures', () => {
         end: 48_445,
         drawn: [],
         told: [
-          { gain: false, bp: 18_445, label: 'the deletion' },
+          {
+            gain: false,
+            bp: 18_445,
+            label: 'the deletion',
+            without: 'the deletion without a copy beside it',
+          },
           {
             gain: true,
             bp: 18_447,
@@ -208,7 +214,7 @@ test('the allele card counts an owner by each of its departures', () => {
       { ...panelOf(haplotypes, 10), exact: true, owned },
       haplotypes,
     ),
-    'Here, the deletion alone: 5 of the 40 haplotypes (13%); the deletion with an insertion of a copy beside it: 10 of the 40 haplotypes (25%).',
+    'Here, the deletion without a copy beside it: 5 of the 40 haplotypes (13%); the deletion with an insertion of a copy beside it: 10 of the 40 haplotypes (25%).',
   )
 })
 

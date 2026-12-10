@@ -259,11 +259,12 @@ function nameList(names: string[]) {
 
 // Who in the window carries each change an allele is counted by. On a walk
 // page each placed haplotype is counted once, by the set of those changes its
-// own walk makes, in a row or not: GSTM1's "the deletion alone" and "the
-// deletion with an insertion of a copy beside it" share no haplotype. Else the
-// changes are read off the map's rows, so the box and the rows count the same
-// haplotypes. A count is only ever of this read's haplotypes: where some are
-// not read whole here, any of them could carry it, so none is stated
+// own walk makes, in a row or not: GSTM1's "the deletion without a copy
+// beside it" and "the deletion with an insertion of a copy beside it" share no
+// haplotype. Else the changes are read off the map's rows, so the box and the
+// rows count the same haplotypes. A count is only ever of this read's
+// haplotypes: where some are not read whole here, any of them could carry it,
+// so none is stated
 export function carriersHere(
   dataset: PangenomeDataset,
   allele: KnownAllele,
@@ -302,8 +303,8 @@ export function carriersHere(
 }
 
 // Each set of an allele's counted changes some haplotype's own walk makes,
-// with the haplotypes that make exactly that set: "the deletion alone", "the
-// deletion with an insertion of a copy beside it"
+// with the haplotypes that make exactly that set: "the deletion without a copy
+// beside it", "the deletion with an insertion of a copy beside it"
 function ownCarriers(
   counted: ReturnType<typeof countedChanges>,
   owned: readonly Owner[],
@@ -339,7 +340,7 @@ function ownCarriers(
           rest.length > 0
             ? `${first} with ${nameList(rest)}`
             : counted.length > 1
-              ? `${first} alone`
+              ? (counted[indices[0] ?? 0]?.without ?? `${first} alone`)
               : (first ?? ''),
         members,
       }
