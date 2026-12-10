@@ -317,8 +317,8 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     id: 'rhd-del',
     name: 'RHD deletion (RhD negative)',
     chrom: 'chr1',
-    start: 25_265_417,
-    end: 25_362_422,
+    start: 25_265_418,
+    end: 25_335_744,
     about:
       'A deletion of the whole RHD gene inside the Rhesus boxes that flank it; two copies make a person RhD negative. Wagner and Flegel put the haplotype carrying it at about 40% in people of European descent.',
     inPanel: '86 of the 462 haplotypes',
