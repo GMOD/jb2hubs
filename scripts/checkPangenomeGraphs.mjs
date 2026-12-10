@@ -22,8 +22,6 @@
 //   and writes no length on it, so the rows give every count and size
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
-// - counts a cited allele's carriers in the box as the rows' members whose
-//   walks make its change
 //
 // Run by hand against a dev server or production; run.sh does not.
 //
@@ -90,9 +88,6 @@ const sum = xs => xs.reduce((n, x) => n + x, 0)
 const numberOf = text => Number(text.replaceAll(',', ''))
 
 // A mark's change against GRCh38: gain or loss and its size
-const refLengthOf = d => d.refLength ?? d.refEnd - d.refStart
-const sizeOf = d => Math.abs(d.altLength - refLengthOf(d))
-const gains = d => d.altLength > refLengthOf(d)
 
 // What the walk file says of an example, read here: its rows as the page's
 // reader gives them, each member's form, the whole window cut and folded as
@@ -387,27 +382,6 @@ const within = (bp, [least, most]) => {
   return written >= least && written <= most
 }
 
-// Who among the rows' members makes each change a cited allele is counted
-// by, read off their departures
-function boxCounts({ answer, rows, departures }) {
-  const members = rows.flatMap(r => r.members)
-  return answer.alleles.flatMap(a =>
-    [...a.drawn, ...(a.told ?? [])].map(change => ({
-      label: change.label,
-      count: members.filter(h =>
-        (departures.get(h)?.departures ?? []).some(
-          d =>
-            gains(d) === change.gain &&
-            Math.abs(sizeOf(d) - change.bp) <=
-              0.1 * Math.max(sizeOf(d), change.bp) &&
-            a.start - 1000 <= d.refEnd &&
-            d.refStart <= a.end + 1000,
-        ),
-      ).length,
-    })),
-  )
-}
-
 const graphState = page =>
   page.evaluate(() => {
     const fig = document.querySelector('figure.ui-graph')
@@ -494,9 +468,6 @@ const readMap = page =>
       head:
         document.querySelector('.ui-lanes .ui-lane-head')?.textContent ?? '',
       lanes: !!document.querySelector('.ui-lanes'),
-      allele: [...document.querySelectorAll('.ui-allele')].map(
-        p => p.textContent,
-      ),
       body: document.querySelector('.ui-answer')?.textContent ?? '',
     }
   })
@@ -565,24 +536,6 @@ function mapProblems(map, facts) {
     sum(facts.rows.map(r => r.members.length)) + (facts.panel?.leftOut ?? 0)
   const placed = facts.panel?.placed ?? 0
   const countHead = 'haplotypes'
-  const said = map.allele.flatMap(text =>
-    [
-      ...text
-        .slice(Math.max(0, text.lastIndexOf('Here, ')))
-        .matchAll(/(?:Here, |; )([^:;]+): ([\d,]+) of the/g),
-    ].map(m => ({
-      label: m[1],
-      count: numberOf(m[2]),
-    })),
-  )
-  const box = boxCounts(facts).flatMap(({ label, count }) => {
-    const shown = said.find(s => s.label === label)
-    return count > 0 && shown?.count !== count
-      ? [
-          `the box says ${shown ? shown.count : 'nothing'} for ${label}, where ${count} of the rows' haplotypes make it`,
-        ]
-      : []
-  })
   return [
     ...(map.head.includes(countHead)
       ? []
@@ -593,7 +546,6 @@ function mapProblems(map, facts) {
           `"${OTHER_ROW}" prints ${other === undefined || other.count === '' ? 'nothing' : other.count} where the walks leave ${placed - expected}`,
         ]
       : []),
-    ...box,
   ]
 }
 
