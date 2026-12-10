@@ -107,7 +107,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     names: ['RHD'],
     fullName: 'Rh blood group',
     chrom: 'chr1',
-    // Holds the whole 97 kb RHD deletion site, 25,265,417-25,362,422.
+    // Holds the whole 97 kb VCF site, 25,265,417-25,362,422, of the 70.3 kb
+    // RHD deletion.
     start: 25_260_000,
     end: 25_370_000,
   },

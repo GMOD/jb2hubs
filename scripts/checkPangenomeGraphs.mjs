@@ -87,8 +87,6 @@ const haplotypeOf = name => panSNHaplotype(name) ?? name
 const sum = xs => xs.reduce((n, x) => n + x, 0)
 const numberOf = text => Number(text.replaceAll(',', ''))
 
-// A mark's change against GRCh38: gain or loss and its size
-
 // What the walk file says of an example, read here: its rows as the page's
 // reader gives them, each member's form, the whole window cut and folded as
 // the worker folds it, and each haplotype's departures
