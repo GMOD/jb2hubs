@@ -9,8 +9,9 @@ metadata:
   category: ready
   area: pangenomes
   first_move:
-    "Read agent-docs/handoffs/walks-for-every-species.md for the running build,
-    then check fly's gates."
+    "Fly's build finished on 2026-11-22 and its walk file is written (State,
+    below): set the clipped-fraction ceiling from its stats, then check fly's
+    gates."
   order: 0
 ---
 
@@ -21,6 +22,33 @@ models on every haplotype lane, lanes and a walk-threaded graph in one view, and
 sites found by scanning for genes inside bubbles. He wants it built toward that
 end state with no interim version shipped first; the section is low-traffic
 (2026-11-22).
+
+## State on ada, as of 2026-11-23
+
+- **Fly's build finished** (`cactus-pangenome` exited 0 after 9 h 6 min on
+  2026-11-22): `/mnt/sdb/cdiesh/mc/fly-dm6-mc/`, with `time.1`, `cactus.1.log`,
+  the graph and raw VCF in `out/`, the per-genome clipped fractions in
+  `out/fly-dm6-mc.stats/`, and the walk file, its index, the bubbles and a track
+  config in `walks/` (`build.log`, `build2.log`). It was run as
+  `/mnt/sdb/cdiesh/build_mc.sh fly-dm6-mc dm6 /mnt/sdb/cdiesh/flyPangenome/build/graph "chr2L … chrM" 90 20`;
+  nothing wrote the `finished` marker.
+- **The image and smoke test** are in `/mnt/sdb/cdiesh/cactus-v4/`, the
+  evolverPrimates run under `smoke/`; its walk file read `revisited:i:0`.
+- **Cow's one-chromosome pilot:** a gfa-to-tabix study built chr29 on 2026-11-22
+  from the 2023 paper's 12 assemblies with the Minigraph-Cactus 4.0.0 binary
+  release (`--reference HER`, renamed bosTau9 afterwards), 1.4 CPU-hours, 4.1 GB
+  at most. Its walk file reads `revisited:i:0`; the clipped graph keeps 98.9% of
+  the input (bison 94.8%, its first 2.27 Mb gone). On ada:
+  `~/work/walks8-gates/agents/cowmc/` and
+  `/mnt/sdb/cdiesh/bovinePangenome/mc-trial/` (with a 4.1 GB job store that can
+  go). From the walk file all twelve rebuilt windows draw the reference as one
+  line; at `chr29:5,570,001-5,580,000` the node-and-link index draws it as a
+  closed ring, not looked into. The Zenodo cactus GFAs extracted in
+  `/mnt/sdb/cdiesh/bovinePangenome/Zenodo/cactus/` are unused.
+- **Next:** set the clipped-fraction ceiling from fly's
+  `out/fly-dm6-mc.stats/clipped-by-genome.tsv`; build the carriers-versus-
+  callset gate; render a few windows for Colin; move `build_mc.sh` into
+  jbrowse-components `scripts/` with a README.
 
 ## The scientific message (draft, for Colin)
 
