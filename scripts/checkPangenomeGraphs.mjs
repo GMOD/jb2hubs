@@ -221,7 +221,7 @@ const joined = ds =>
     }, [])
 const big = c =>
   Math.max(c.ref, c.own) >= 1000 &&
-  (c.ref !== c.own || c.turned || c.pieces > 1)
+  (c.ref !== c.own || c.pieces > 1 || c.turned === true)
 const kindOf = c =>
   c.turned
     ? 'inversion'
