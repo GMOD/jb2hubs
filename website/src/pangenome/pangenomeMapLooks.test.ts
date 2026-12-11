@@ -1,0 +1,68 @@
+import assert from 'node:assert'
+import { test } from 'node:test'
+
+import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
+import { drawnSpan, sizedChange } from './pangenomeMarks.ts'
+
+const region = { chrom: 'chr6', start: 70_050_000, end: 70_200_000 }
+const net = (start: number, end: number, delta: number) =>
+  sizedChange('net', { site: 0, start, end }, delta)
+
+test('a mark is drawn over its site, a deletion its own length, an insertion at a point', () => {
+  assert.deepEqual(drawnSpan(net(100, 20_722, 17_000)), [100, 20_722])
+  assert.deepEqual(
+    drawnSpan(sizedChange('deletion', { site: 0, start: 0, end: 1000 }, -400)),
+    [300, 700],
+  )
+  assert.deepEqual(
+    drawnSpan(sizedChange('insertion', { site: 0, start: 50, end: 50 }, 300)),
+    [50, 50],
+  )
+})
+
+// KIT on an 800 px track: the long allele's +6.9 kb at a 1 bp site, and the
+// repeats' 20.6 kb site 17 kb longer or 21 kb shorter
+test('a band under 4 px draws as a tick in its own colour, whichever way it goes', () => {
+  const gain = net(70_052_678, 70_052_679, 6900)
+  const loss = net(70_052_678, 70_052_679, -60)
+  const wide = net(70_099_507, 70_120_129, 17_000)
+  assert.ok(drawsAsTick(gain, region, 800))
+  assert.ok(drawsAsTick(loss, region, 800))
+  assert.ok(!drawsAsTick(wide, region, 800))
+  assert.ok(drawsAsTick(wide, region, 20))
+  assert.equal(markLook(gain, true), 'replacement gain point')
+  assert.equal(markLook(loss, true), 'replacement loss point')
+  assert.equal(markLook(wide), 'replacement gain')
+  assert.ok(
+    !drawsAsTick(
+      sizedChange(
+        'insertion',
+        { site: 0, start: 70_060_000, end: 70_060_000 },
+        300,
+      ),
+      region,
+      800,
+    ),
+  )
+})
+
+test('the key gives each meaning once, with a swatch for each way it is drawn', () => {
+  assert.deepEqual(
+    legendItems(
+      new Set([
+        'replacement gain point',
+        'replacement gain',
+        'replacement loss point',
+        'insertion',
+      ]),
+    ),
+    [
+      { says: 'insertion', looks: ['insertion'] },
+      { says: 'shorter sequence here', looks: ['replacement loss point'] },
+      {
+        says: 'longer sequence here',
+        looks: ['replacement gain', 'replacement gain point'],
+      },
+    ],
+  )
+})

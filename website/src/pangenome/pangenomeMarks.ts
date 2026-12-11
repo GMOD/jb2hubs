@@ -106,32 +106,25 @@ export const formDeltas = (marks: FormMark[]) =>
     .flatMap(m => (isChange(m) && m.kind !== 'inversion' ? [m.delta] : []))
     .toSorted((a, b) => Math.abs(b) - Math.abs(a))
 
-// A change over a site far wider than its size change says only how much
-// shorter or longer a route through the site is: SMN's 1.6 Mb site has routes
-// 240 kb shorter, while SMN1 itself is lost on 1–2% of haplotypes.
+// A change over a site far wider than its size change could lie anywhere in
+// it, so it is never alike with another and gives no graph its place: SMN's
+// 1.6 Mb site has routes 240 kb shorter, while SMN1 itself is lost on 1–2% of
+// haplotypes.
 const DIFFUSE_MIN_SPAN = 10_000
 
 export const diffuse = (m: FormMark) =>
   (m.kind === 'net' || m.kind === 'replacement') &&
   m.end - m.start > Math.max(2 * sizeOf(m), DIFFUSE_MIN_SPAN)
 
-// A sidecar gain at a site this narrow is drawn as a point, as an insertion
-// is: over its few bases it was a 3 px band too faint to see.
-const POINT_SITE_BP = 50
-
-export const longerAtPoint = (m: FormMark) =>
-  m.kind === 'net' && gains(m) && m.end - m.start < POINT_SITE_BP
-
 // Where a mark is drawn, in bases. A replacement covers the bases it replaces,
 // the whole site. A deletion is its own length centred in its site, which for
-// a pure deletion is the site. An insertion, a gain at a narrow site or a rare
-// change is a point.
+// a pure deletion is the site. An insertion or a rare change is a point.
 export function drawnSpan(m: FormMark): [number, number] {
   const mid = (m.start + m.end) / 2
   const half = Math.min(sizeOf(m), m.end - m.start) / 2
   return m.kind === 'deletion'
     ? [mid - half, mid + half]
-    : m.kind === 'insertion' || m.kind === 'rarer' || longerAtPoint(m)
+    : m.kind === 'insertion' || m.kind === 'rarer'
       ? [mid, mid]
       : [m.start, m.end]
 }

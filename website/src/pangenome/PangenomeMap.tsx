@@ -1,6 +1,6 @@
 import '../styles/pangenome.css'
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import {
   MIN_LABELLED,
@@ -13,8 +13,8 @@ import {
   scale,
   spanStyle,
 } from './pangenomeMapLayout.ts'
-import { gains, longerAtPoint } from './pangenomeMarks.ts'
-import { asMuchReplaced, changeKey, notAligned } from './pangenomePanels.ts'
+import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
+import { changeKey, notAligned } from './pangenomePanels.ts'
 import {
   leftOutRowName,
   leftOutTitle,
@@ -102,50 +102,24 @@ function GeneLanes({
   ))
 }
 
-const look = (m: FormMark) =>
-  asMuchReplaced(m)
-    ? 'replacement even'
-    : longerAtPoint(m)
-      ? 'replacement gain point'
-      : m.kind === 'replacement' || m.kind === 'net'
-        ? `replacement ${gains(m) ? 'gain' : 'loss'}`
-        : m.kind === 'bypassed'
-          ? 'uncalled'
-          : m.kind
-
-const LEGEND = [
-  { look: 'deletion', says: 'deletion' },
-  { look: 'insertion', says: 'insertion' },
-  { look: 'duplication', says: 'duplicated stretch' },
-  { look: 'inversion', says: 'inversion' },
-  { look: 'replacement loss', says: 'shorter sequence here' },
-  { look: 'replacement gain', says: 'longer sequence here' },
-  { look: 'replacement gain point', says: 'longer sequence here' },
-  {
-    look: 'replacement even',
-    says: 'about the same length here, sequence not compared',
-  },
-  { look: 'rarer', says: 'another change, not named' },
-  { look: 'uncalled', says: 'no call, or another route' },
-]
-
-function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
-  const drawn = new Set(panel.rows.flatMap(r => r.marks.map(look)))
-  const shown = LEGEND.filter(l => drawn.has(l.look))
-  const says = [...new Set(shown.map(l => l.says))]
+function Legend({
+  drawn,
+  hint,
+}: {
+  drawn: ReadonlySet<string>
+  hint?: string
+}) {
   return (
     <ul className="ui-legend">
-      {says.map(said => (
-        <li key={said}>
-          {shown
-            .filter(l => l.says === said)
-            .map(l => (
-              <span
-                key={l.look}
-                className={`ui-mark ${l.look}`}
-              />
-            ))}
-          {said}
+      {legendItems(drawn).map(({ says, looks }) => (
+        <li key={says}>
+          {looks.map(look => (
+            <span
+              key={look}
+              className={`ui-mark ${look}`}
+            />
+          ))}
+          {says}
         </li>
       ))}
       {hint && <li className="ui-legend-hint">{hint}</li>}
@@ -168,6 +142,7 @@ function FormRow({
   row,
   label,
   region,
+  trackPx,
   shade,
   panel,
   carried,
@@ -180,6 +155,7 @@ function FormRow({
   row: PanelRow
   label: string
   region: ParsedRegion
+  trackPx: number
   shade: WindowGene[]
   panel: StructuralPanel
   carried: ReadonlySet<string>
@@ -226,11 +202,14 @@ function FormRow({
         {row.marks.map((m, i) => {
           const key = changeKey(m)
           const p = placement(m, region)
+          const tick = drawsAsTick(m, region, trackPx)
           return (
             <span
               key={i}
-              className={`ui-mark ${look(m)}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
-              style={spanStyle(p)}
+              className={`ui-mark ${markLook(m, tick)}${p.clipLeft ? ' clip-left' : ''}${p.clipRight ? ' clip-right' : ''}${lit === key ? ' lit' : ''}`}
+              style={spanStyle(
+                tick ? { left: p.left + p.width / 2, width: 0 } : p,
+              )}
               title={markTitle(m, row.titles[i])}
               onMouseEnter={() => {
                 onHover(carried.has(key) ? key : undefined)
@@ -299,6 +278,9 @@ function CountHead() {
   )
 }
 
+// the map's width on a laptop, until the ruler's track is measured
+const TRACK_PX_GUESS = 800
+
 // The reference's structure, then one row per group of structural forms, under
 // a ruler and the window's genes, each with its count and share of the
 // haplotypes placed here, and a row the graph lights in its thread's colour.
@@ -309,6 +291,7 @@ export default function PangenomeMap({
   region,
   genes,
   named,
+  referenceLabel,
   panel,
   focus,
   swatches,
@@ -319,6 +302,7 @@ export default function PangenomeMap({
   region: ParsedRegion
   genes: WindowGene[]
   named: string[]
+  referenceLabel: string
   panel: StructuralPanel
   focus?: string
   swatches: Drawn['lit']
@@ -327,6 +311,22 @@ export default function PangenomeMap({
   onFocus?: (haplotype?: string) => void
 }) {
   const [lit, setLit] = useState<string>()
+  const lanes = useRef<HTMLDivElement>(null)
+  const [trackPx, setTrackPx] = useState(TRACK_PX_GUESS)
+  useLayoutEffect(() => {
+    const track = lanes.current?.querySelector('.ui-ruler .ui-track')
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setTrackPx(entry.contentRect.width)
+      }
+    })
+    if (track) {
+      observer.observe(track)
+    }
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
   const namedSet = new Set(named)
   const shade = genes.filter(g => namedSet.has(g.symbol))
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
@@ -336,7 +336,10 @@ export default function PangenomeMap({
   const shown = rows.reduce((n, r) => n + r.shares, 0) + leftOut + pastEdge
   return (
     <>
-      <div className={`ui-lanes${lit ? ' has-lit' : ''}`}>
+      <div
+        ref={lanes}
+        className={`ui-lanes${lit ? ' has-lit' : ''}`}
+      >
         <Ruler region={region} />
         {genes.length > 0 && (
           <GeneLanes
@@ -352,8 +355,9 @@ export default function PangenomeMap({
             <FormRow
               key={haplotype ?? ''}
               row={row}
-              label={row.label || referenceRowLabel(panel)}
+              label={row.label || referenceRowLabel(panel, referenceLabel)}
               region={region}
+              trackPx={trackPx}
               shade={shade}
               panel={panel}
               carried={carried}
@@ -402,7 +406,13 @@ export default function PangenomeMap({
         )}
       </div>
       <Legend
-        panel={panel}
+        drawn={
+          new Set(
+            rows.flatMap(r =>
+              r.marks.map(m => markLook(m, drawsAsTick(m, region, trackPx))),
+            ),
+          )
+        }
         hint={hint}
       />
     </>
