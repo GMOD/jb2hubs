@@ -211,25 +211,30 @@ have no walk file and keep the sidecar.
   CPU), LPA 6.3 M (6–9 s), KIR 6.0 M (8 s), AMY1 4.0 M (3.6 s); the other
   examples have none and read in 0.3–2 s. Expanding part of a window is worse
   than none: at 4 M steps MHC kept 191 haplotypes net-only.
-- **The page reads the sidecar for a window past the budget**
-  (`WalkFormsTooLarge`) or past 12 s (`WalkFormsTooSlow`, a slow machine), and
-  for a walk file or worker that fails (`walksUnread`, since 2026-11-21: a
-  worker that did not load rejected the whole answer, launches included). MHC
-  class II falls back in about 3 s, the plain cut that counts its steps. Do not
-  show the sidecar first and swap: the focused row and the launch links come
-  from the reading.
+- **A window the walks cannot answer gets no forms, not the sidecar's**
+  (2026-12-11). A window past the budget (`WalkFormsTooLarge`) or past 18 s
+  (`WalkFormsTooSlow`, a slow machine) says "Narrow the window to map its forms
+  here.", and a walk file or worker that fails says the forms could not be read;
+  either way the launches stay. Until then the page answered such a window from
+  the sidecar, whose rows were false at times: at HBA its card read "−α3.7: 15
+  of the 460" where the sidecar's own record has 30 carriers and the walks 30
+  of 459. `regionAnswer` tests all six names (`WALKS_UNREAD`): testing only the
+  unreachable-file three rejected the whole answer, launches included, for a
+  worker that did not load (2026-11-21). MHC class II passes the budget and says
+  so in about 3 s, the plain cut that counts its steps. The box's own deadline
+  is 25 s, past the read's 18 s and the gene lookup before it.
 - **20 of 19,369 gene windows pass the budget** (2026-10-21), HLA-DRB1 among
-  them, and each falls back in 0.2–3.2 s. A walk-file `dp` tag would remove the
+  them, and each says so in 0.2–3.2 s. A walk-file `dp` tag would remove the
   budget but does not pay for its rebuild on its own:
   `agent-docs/ideas/waiting-on-a-number/hprc-walk-dp-tag.md`.
 - **graph-walks 6 refuses a read past its budgets too** (`WALK_BUDGETS`: 8 MB of
   the window's tiles, 2 MB of its departure records), which graph-walks 4's
-  `formsCut` read without limit. `WalkFormsTooLarge` covers those refusals, so
-  the sidecar answers them. Measured 2026-11-05 in Node over the format 6 MC
-  chr22 file of gfa-to-tabix 3.0.0's release check: the cyp2d6, cyp2d6-5 and
-  gstt1 windows and three 150 kb windows, two over chr22's densest stretch
-  (18.40–18.70 Mb) and one at 22.00–22.15 Mb, all read their walks, in 0.3–3.2
-  s. The genome-wide file was not built yet.
+  `formsCut` read without limit. `WalkFormsTooLarge` covers those refusals.
+  Measured 2026-11-05 in Node over the format 6 MC chr22 file of gfa-to-tabix
+  3.0.0's release check: the cyp2d6, cyp2d6-5 and gstt1 windows and three 150 kb
+  windows, two over chr22's densest stretch (18.40–18.70 Mb) and one at
+  22.00–22.15 Mb, all read their walks, in 0.3–3.2 s. The genome-wide file was
+  not built yet.
 - **The walks' `other` form gets no lane.** graph-walks 5 puts a haplotype no
   common form fits in a form keyed `*` that states nothing, rather than in the
   nearest form. The page marks it `other` and counts its haplotypes in the

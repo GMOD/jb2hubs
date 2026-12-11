@@ -363,6 +363,13 @@ function countSaid(
       : named([...members])
 }
 
+export const formsErrorNote = (errorName: string) =>
+  errorName === 'WalkFormsTooLarge'
+    ? 'The structural forms are too large to read in this window. Narrow the window to map its forms here.'
+    : errorName === 'WalkFormsTooSlow'
+      ? 'The structural forms took too long to read. Narrow the window to map its forms here.'
+      : 'The structural forms could not be read.'
+
 // What the live region reads out when an answer arrives. It sits outside the
 // answer, which remounts per question, so a screen reader hears each one.
 export function spoken(answer: RegionAnswer, referenceLabel: string) {

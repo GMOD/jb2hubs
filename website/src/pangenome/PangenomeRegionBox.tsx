@@ -16,7 +16,12 @@ import {
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
 import { graphRow } from './pangenomePanels.ts'
-import { carriersHere, readingSentence, spoken } from './pangenomeProse.ts'
+import {
+  carriersHere,
+  formsErrorNote,
+  readingSentence,
+  spoken,
+} from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP, isWide } from './pangenomeWindow.ts'
 
@@ -29,10 +34,10 @@ import type { PanelRow, StructuralPanel } from './pangenomePanels.ts'
 import type { GraphSequence } from './pangenomeRegion.ts'
 import type { CSSProperties } from 'react'
 
-// A gene lookup answers in about a second, a walk-forms read in under 2 s
-// at most windows and the sidecar it falls back to in a third of one; past
-// this, the button would say "Reading…" for as long as any stalls.
-const DEADLINE_MS = 20_000
+// A gene lookup answers in about a second and a walk-forms read in under 2 s
+// at most windows, or gives up at 18 s; past this, the button would say
+// "Reading…" for as long as any stalls.
+const DEADLINE_MS = 25_000
 
 class Dropped extends Error {
   constructor() {
@@ -257,7 +262,7 @@ function Answer({
         </p>
       )}
       {answer.formsError && (
-        <p className="ui-note">The structural forms could not be read.</p>
+        <p className="ui-note">{formsErrorNote(answer.formsError)}</p>
       )}
       {graphed && (
         <PangenomeGraph

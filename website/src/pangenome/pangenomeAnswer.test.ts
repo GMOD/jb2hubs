@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import { createServer } from 'node:http'
 import { test } from 'node:test'
 
 import { exampleFor, regionAnswer } from './pangenomeAnswer.ts'
@@ -9,6 +10,7 @@ import {
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
+import { formsErrorNote } from './pangenomeProse.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 
@@ -19,6 +21,54 @@ test('the box deadline reaches the answer, not a fallback', async () => {
   await assert.rejects(
     regionAnswer(HPRC_DATASET, [], 'chr1:196,740,001-196,850,000', deadline),
     { name: 'TimeoutError' },
+  )
+})
+
+async function refusingServer() {
+  const asked: string[] = []
+  const server = createServer((req, res) => {
+    asked.push(req.url ?? '')
+    res.writeHead(500).end()
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const base =
+    typeof address === 'object' && address
+      ? `http://127.0.0.1:${address.port}`
+      : ''
+  return { base, asked, close: () => server.close() }
+}
+
+test('a walk file the server refuses keeps the launches and never reads the callset', async t => {
+  const server = await refusingServer()
+  t.after(server.close)
+  const dataset = {
+    ...HPRC_DATASET,
+    walksUrl: `${server.base}/walks.gz`,
+    svStatesUrl: `${server.base}/sv-states.tsv.gz`,
+    reference: {
+      ...HPRC_DATASET.reference,
+      geneGffUrl: `${server.base}/genes.gff3.gz`,
+    },
+  }
+  const answer = await regionAnswer(dataset, [], 'chr16:170,001-180,000')
+  assert.equal(answer.formsError, 'HttpError')
+  assert.equal(answer.reading, undefined)
+  assert.ok(answer.launches.length > 0)
+  assert.ok(server.asked.some(url => url.startsWith('/walks')))
+  assert.ok(!server.asked.some(url => url.startsWith('/sv-states')))
+})
+
+test('a walk read too large or too slow asks for a narrower window', () => {
+  for (const name of ['WalkFormsTooLarge', 'WalkFormsTooSlow']) {
+    assert.match(
+      formsErrorNote(name),
+      /Narrow the window to map its forms here/,
+    )
+  }
+  assert.equal(
+    formsErrorNote('WorkerFailed'),
+    'The structural forms could not be read.',
   )
 })
 

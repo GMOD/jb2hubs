@@ -26,16 +26,16 @@ description:
 Measured on ada on 2026-10-21, with the page's `readWalkForms` over the live
 file and all 19,369 RefSeq Select genes, each with its 10 kb flanks:
 
-- 20 genes pass the 8 M step budget and fall back to the sidecar in 0.2–3.2 s:
+- 20 genes pass the 8 M step budget and get no forms, said in 0.2–3.2 s:
   HLA-DRB1, satellite and segmental-duplication windows (NBPF1, POTEG, DBET,
   RNU1-3), and 0.5–1 Mb genes with one such stretch inside (CAMTA1, CACNA1C,
   DLGAP1, PTPRN2, CNTNAP3)
 - The 190 genes next nearest the budget read their walks in at most 4.2 s
   (HLA-DQA1), 156 of them under 2 s, on ada's i9-12900K. A laptop took 6–9 s at
-  the LPA and KIR example windows, closer to `WalkFormsTooSlow`'s 12 s
-- The fallback costs accuracy where it happens: at MHC class II the sidecar
-  splits the window into 120 forms, most of them single haplotypes, where the
-  walks give 29 (graph-walks' validation table)
+  the LPA and KIR example windows, inside `WalkFormsTooSlow`'s 18 s
+- Those windows have no map since the page stopped answering them from the
+  sidecar (2026-12-11), whose rows were false at times; at MHC class II the
+  walks give 29 forms (graph-walks' validation table)
 
 ## What it would cost
 

@@ -14,10 +14,9 @@ export interface WalkFormsRequest {
   region: ParsedRegion
 }
 
-// Past this the page answers from the callset's sidecar instead, well inside
-// the box's 20 s deadline: MHC class II takes 10–17 s on a laptop, and a phone
-// is slower.
-const WALK_FORMS_DEADLINE_MS = 12_000
+// Past this the box says the forms took too long, inside its own deadline:
+// MHC class II takes 10–17 s on a laptop, and a phone is slower.
+const WALK_FORMS_DEADLINE_MS = 18_000
 
 export class WalkFormsTooSlow extends Error {
   constructor(deadlineMs: number) {

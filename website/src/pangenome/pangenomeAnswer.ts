@@ -62,7 +62,8 @@ export interface RegionAnswer {
   // Undefined without a sidecar, and past MAX_DETAIL_WINDOW_BP, where the forms
   // would be hundreds of singletons.
   reading?: Reading
-  formsError?: true
+  // the name of the error that kept the forms from being read
+  formsError?: string
   launches: LaunchLink[]
 }
 
@@ -82,8 +83,8 @@ async function readWalks(
 }
 
 // A walk read past gfa-tabix's budgets, or past its deadline on a slow
-// machine, or one whose worker or file failed: the callset's sidecar answers
-// that window instead. Tested by name, which survives the worker.
+// machine, or a worker or file that failed: the answer keeps its launches and
+// says the forms could not be read. Tested by name, which survives the worker.
 const WALKS_UNREAD = new Set([
   'WalkFormsTooLarge',
   'WalkFormsTooSlow',
@@ -92,9 +93,6 @@ const WALKS_UNREAD = new Set([
   'FileUnreachable',
   'NotInFile',
 ])
-
-const walksUnread = (e: unknown) =>
-  e instanceof Error && WALKS_UNREAD.has(e.name)
 
 async function readCallset(
   svStatesUrl: string,
@@ -118,22 +116,14 @@ async function readCallset(
 // A window's forms from the graph's own walks where it has a walk file, which
 // give exact lengths, else from the callset's sidecar. Either reader, and
 // @gmod/tabix with it, loads on the first reading rather than with the page.
-function readStructuralForms(
-  dataset: PangenomeDataset,
+const readStructuralForms = (
+  { walksUrl, svStatesUrl }: PangenomeDataset,
   region: ParsedRegion,
   signal?: AbortSignal,
-) {
-  const { walksUrl, svStatesUrl } = dataset
-  const fromCallset = () => readCallset(svStatesUrl, region, signal)
-  return walksUrl
-    ? readWalks(walksUrl, region, signal).catch((e: unknown) => {
-        if (!walksUnread(e)) {
-          throw e
-        }
-        return fromCallset()
-      })
-    : fromCallset()
-}
+) =>
+  walksUrl
+    ? readWalks(walksUrl, region, signal)
+    : readCallset(svStatesUrl, region, signal)
 
 const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
   isWide(region)
@@ -292,7 +282,12 @@ export async function regionAnswer(
         ? { ...unread, formsError: undefined }
         : readForms(dataset, placedRegion, signal).then(
             read => ({ ...read, formsError: undefined }),
-            ifUnreadable({ ...unread, formsError: true as const }),
+            (e: unknown) => {
+              if (e instanceof Error && WALKS_UNREAD.has(e.name)) {
+                return { ...unread, formsError: e.name }
+              }
+              throw e
+            },
           ),
       readGenes(dataset, placedRegion, signal),
     ])
