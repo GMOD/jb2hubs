@@ -830,7 +830,9 @@ const moreChanges = (n: number) =>
 // name read as its words, are one row, named by its changes, largest first;
 // where names of rows drawn would repeat they name every change, then where
 // each lies to the ruler's precision with any place they have no call at,
-// then to the bp, which two places never share
+// then to the bp, which two places never share. A row with no call and no
+// change says where, "no call at 161.54 Mb", so it does not read as the
+// haplotypes with no call anywhere in the window
 function writtenRows(
   forms: StructuralForm[],
   reference: string[],
@@ -908,24 +910,23 @@ function writtenRows(
     const changes = r.marks.filter(isChange)
     return changes.length > 0 ? changes : r.marks.slice(0, 1)
   }
+  const placed = (at: (bp: number) => string) => (r: WrittenRow) =>
+    tokens(r.marks, m => placedWords(m, wordOf(r)(m), at), cited(r)).join(', ')
+  const onRuler = placed(megabases(rulerDigits(window.end - window.start)))
   const short = (r: WrittenRow) => {
     const all = tokens(said(r), wordOf(r), cited(r))
     const [head, second] = all
-    return all.length === LISTED_CHANGES && head !== second
-      ? all.join(', ')
-      : all.length > 1
-        ? `${head}${moreChanges(all.length - 1)}`
-        : (head ?? '')
+    return !r.marks.some(isChange)
+      ? onRuler(r)
+      : all.length === LISTED_CHANGES && head !== second
+        ? all.join(', ')
+        : all.length > 1
+          ? `${head}${moreChanges(all.length - 1)}`
+          : (head ?? '')
   }
   const every = (r: WrittenRow) =>
     tokens(said(r), wordOf(r), cited(r)).join(', ')
-  const placed = (at: (bp: number) => string) => (r: WrittenRow) =>
-    tokens(r.marks, m => placedWords(m, wordOf(r)(m), at), cited(r)).join(', ')
-  const stages = [
-    every,
-    placed(megabases(rulerDigits(window.end - window.start))),
-    placed(basePairs),
-  ]
+  const stages = [every, onRuler, placed(basePairs)]
   const others = rows.filter(
     r => r.marks.length > 0 && r.members.length >= minCarriers,
   )
