@@ -237,11 +237,14 @@ have no walk file and keep the sidecar.
   and `ReadingStatus` shows a spinner, the stage, and "7 s of up to 18 s" over a
   bar of the same; the clock starts at the first progress message, so the gene
   lookup before it is not counted, and a window that reads no walks shows no
-  clock. gfa-tabix reports no progress inside its read, so the
-  window's own read is one stage with no count; a byte count there waits on a
-  hook in gfa-tabix's container reads. MHC class II passes the budget and says
-  so in about 3 s, the plain cut that counts its steps. The box's own deadline
-  is 25 s, past the read's 18 s and the gene lookup before it.
+  clock. gfa-tabix reports no progress inside its read, so the window's own read
+  is one stage with no count. A byte count there was weighed and left
+  (2026-12-11): the read runs in rounds, each learning its own total only when
+  it starts, so a bar would restart every round and sit full through the CPU
+  decode that holds most of an HLA read. A hook worth a release would report the
+  round and phase, with no total. MHC class II passes the budget and says so in
+  about 3 s, the plain cut that counts its steps. The box's own deadline is 25
+  s, past the read's 18 s and the gene lookup before it.
 - **The HLA example is HLA-DQB1, chr6:32,655,001-32,670,000** (2026-12-11). The
   tutorial's class II window, HLA-DRB5 through HLA-DRB1, reads its walks in 9 s
   of laptop wall time and every window over HLA-DRB1 or HLA-DQA1 in 7 s or more,
