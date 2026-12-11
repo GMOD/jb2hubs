@@ -300,7 +300,9 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   "33% of haplotypes here have no size change of 50 bp or more", and the
   reference row reads "No size change of 50 bp or more". State 0 is a size
   within 50 bp of the reference's, with the sequence not compared, so it is not
-  the reference's structure.
+  the reference's structure. A window with no map says the same of a callset's
+  haplotypes (`readingSentence`): "The callset's 47 haplotypes here have no size
+  change of 50 bp or more", where it said they "share AGIS-1.0's structure".
 - **A change over a site far wider than itself is diffuse** (`diffuse`): more
   than twice its size and 10 kb, and never alike with another, since copy
   numbers a repeat apart chain. SMN's 1.6 Mb site has routes 240 kb shorter,

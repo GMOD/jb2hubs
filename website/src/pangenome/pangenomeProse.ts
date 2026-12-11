@@ -199,13 +199,13 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   const [one] = setApart
   const subject = `${among.charAt(0).toUpperCase()}${among.slice(1)}`
   const whole =
-    reading.nonReferenceMajority === 0 && floorBp !== undefined
-      ? `${subject}${here} ${compared === 1 ? 'has' : 'have'} no change of ${bp(floorBp)} or more.`
-      : `${subject} ${compared === 1 ? 'has' : 'share'} ${
-          reading.nonReferenceMajority > 0
-            ? `one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}`
-            : `${referenceLabel}'s structure${here}`
-        }.`
+    reading.nonReferenceMajority > 0
+      ? `${subject} ${compared === 1 ? 'has' : 'share'} one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}.`
+      : reading.source === 'callset'
+        ? `${subject}${here} ${has(compared, 'has')} no size change of ${bp(STRUCTURAL_BP)} or more.`
+        : floorBp !== undefined
+          ? `${subject}${here} ${has(compared, 'has')} no change of ${bp(floorBp)} or more.`
+          : `${subject} ${compared === 1 ? 'has' : 'share'} ${referenceLabel}'s structure${here}.`
   const apart = [
     ...(reasons.length > 1
       ? [

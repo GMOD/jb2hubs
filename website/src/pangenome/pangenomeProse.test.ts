@@ -269,10 +269,10 @@ const reading = (r: Partial<Reading>): Reading => ({
   ...r,
 })
 
-test('a reading with no panel says the haplotypes share one structure', () => {
+test('a reading with no panel says what the haplotypes share', () => {
   assert.equal(
     readingSentence(reading({ source: 'callset' }), 'GRCh38'),
-    "The callset's 462 haplotypes share GRCh38's structure here.",
+    "The callset's 462 haplotypes here have no size change of 50 bp or more.",
   )
   assert.equal(
     readingSentence(
@@ -286,7 +286,7 @@ test('a reading with no panel says the haplotypes share one structure', () => {
       reading({ source: 'callset', rareCarriers: ['A#1', 'B#1', 'C#1'] }),
       'GRCh38',
     ),
-    "459 of the callset's 462 haplotypes share GRCh38's structure here. The other 3 have a structure here that fewer than 1% share.",
+    "459 of the callset's 462 haplotypes here have no size change of 50 bp or more. The other 3 have a structure here that fewer than 1% share.",
   )
 })
 
