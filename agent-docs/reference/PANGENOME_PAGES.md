@@ -212,20 +212,34 @@ have no walk file and keep the sidecar.
   examples have none and read in 0.3–2 s. Expanding part of a window is worse
   than none: at 4 M steps MHC kept 191 haplotypes net-only.
 - **A window the walks cannot answer gets no forms, not the sidecar's**
-  (2026-12-11). A window past the budget (`WalkFormsTooLarge`) or past 18 s
-  (`WalkFormsTooSlow`, a slow machine) says "This window holds too much to map
-  here. Narrow it, or open it in JBrowse." or "Reading this window took too
-  long. Narrow it to map it here, or open it in JBrowse.", and a walk file or
-  worker that fails says "This window could not be read here. Open it in
-  JBrowse."; the live region reads the note too, and the launches stay. Until
-  then the page answered such a window from the sidecar, whose rows were false
-  at times: at HBA its card read "−α3.7: 15 of the 460" where the sidecar's own
-  record has 30 carriers and the walks 30 of 459. `regionAnswer` tests all six
-  names (`WALKS_UNREAD`): testing only the unreachable-file three rejected the
-  whole answer, launches included, for a worker that did not load (2026-11-21).
-  MHC class II passes the budget and says so in about 3 s, the plain cut that
-  counts its steps. The box's own deadline is 25 s, past the read's 18 s and the
-  gene lookup before it.
+  (2026-12-11). A window past the budget (`WalkFormsTooLarge`) says how far to
+  narrow (`fitsBp` of gfa-tabix's `RegionTooLargeError`, carried back through
+  the worker), or, where the departure records are what is over
+  (`DepartureReadError`, `zoomHelps` false), that narrowing will not help. A
+  window past 18 s (`WalkFormsTooSlow`, a slow machine) says the read took
+  longer than that on this device and offers "Keep reading, up to 2 min", which
+  asks the worker again with a deadline of its own
+  (`PATIENT_WALK_FORMS_DEADLINE_MS`, in `pangenomeDeadlines.ts`) and the box's
+  moved out beside it; a read still unfinished then says so and suggests
+  JBrowse. A walk file or worker that fails says "This window could not be read
+  here. Open it in JBrowse."; the live region reads the note too, and the
+  launches stay. JBrowse is named only where the page itself gave up: its graph
+  track refuses the same oversized windows. Until then the page answered such a
+  window from the sidecar, whose rows were false at times: at HBA its card read
+  "−α3.7: 15 of the 460" where the sidecar's own record has 30 carriers and the
+  walks 30 of 459. `regionAnswer` tests all six names (`WALKS_UNREAD`): testing
+  only the unreachable-file three rejected the whole answer, launches included,
+  for a worker that did not load (2026-11-21).
+- **A read in progress shows its stage and its time against the wait**
+  (2026-12-11). The worker posts `WalkFormsProgress` (the window's own read,
+  which holds nearly all the time; each edge read where a change runs past the
+  window, counted done of total; the placing) through the shared worker client,
+  and `ReadingStatus` shows a spinner, the stage, and "7 s of up to 18 s" over a
+  bar of the same. gfa-tabix reports no progress inside its read, so the
+  window's own read is one stage with no count; a byte count there waits on a
+  hook in gfa-tabix's container reads. MHC class II passes the budget and says
+  so in about 3 s, the plain cut that counts its steps. The box's own deadline
+  is 25 s, past the read's 18 s and the gene lookup before it.
 - **The HLA example is HLA-DQB1, chr6:32,655,001-32,670,000** (2026-12-11). The
   tutorial's class II window, HLA-DRB5 through HLA-DRB1, reads its walks in 9 s
   of laptop wall time and every window over HLA-DRB1 or HLA-DQA1 in 7 s or more,
