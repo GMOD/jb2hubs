@@ -25,7 +25,7 @@ import {
 } from './pangenomeWalkForms.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
-import type { EdgeRead } from './pangenomeWalkForms.ts'
+import type { EdgeRead, WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { Departure, HaplotypeDepartures } from '@gmod/gfa-tabix'
 
 const WINDOW = { start: 0, end: 20_000 }
@@ -82,6 +82,43 @@ test("a read past gfa-tabix's budgets falls back to the callset, and nothing els
   }, /Zoom in/)
   const unreadable = new Error('HTTP 403')
   assert.equal(walkFormsError(unreadable), unreadable)
+})
+
+test('a read past a budget keeps how far to narrow, and a departure read says narrowing does not help', () => {
+  const bytes = walkFormsError(
+    new RegionTooLargeError('Zoom in', 8_000_000, 150_000, 41_000),
+  )
+  assert.ok(bytes instanceof WalkFormsTooLarge)
+  assert.equal(bytes.fitsBp, 41_000)
+  assert.equal(bytes.zoomHelps, true)
+  const departures = walkFormsError(
+    new DepartureReadError(3_000_000, 2_000_000),
+  )
+  assert.ok(departures instanceof WalkFormsTooLarge)
+  assert.equal(departures.fitsBp, undefined)
+  assert.equal(departures.zoomHelps, false)
+})
+
+test('a read reports its window, its edges one by one, then the placing', async () => {
+  const walks = new WalkFile({
+    walksPath: fileURLToPath(
+      new URL('fixtures/reach.R.walks.gz', import.meta.url),
+    ),
+  })
+  const heard: WalkFormsProgress[] = []
+  await walkFileForms(
+    walks,
+    { chrom: 'c', start: 3000, end: 4000 },
+    undefined,
+    progress => {
+      heard.push(progress)
+    },
+  )
+  assert.deepEqual(heard[0], { stage: 'reading' })
+  assert.deepEqual(heard.at(-1), { stage: 'placing' })
+  const edges = heard.flatMap(p => (p.stage === 'edges' ? [p] : []))
+  assert.ok(edges.every(e => e.done <= e.total))
+  assert.equal(edges.at(-1)?.done, edges.at(-1)?.total)
 })
 
 test('a haplotype with no walk in the window is unplaced', () => {

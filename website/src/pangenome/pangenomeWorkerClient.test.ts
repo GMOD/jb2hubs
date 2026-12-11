@@ -8,22 +8,27 @@ import { Superseded, errorOf, replyError } from './pangenomeWorkerClient.ts'
 
 import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { StructuralFormsResult } from './pangenomeSvStates.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
 import type { PangenomeWorker, Posted, Reply } from './pangenomeWorkerClient.ts'
 
-class FakeWorker<Request, Result> implements PangenomeWorker<Request, Result> {
+class FakeWorker<Request, Result, Progress = never> implements PangenomeWorker<
+  Request,
+  Result,
+  Progress
+> {
   requests: Posted<Request>[] = []
   terminated = false
-  messageListeners: ((e: MessageEvent<Reply<Result>>) => void)[] = []
+  messageListeners: ((e: MessageEvent<Reply<Result, Progress>>) => void)[] = []
   errorListeners: ((e: ErrorEvent) => void)[] = []
   addEventListener(
     type: 'message',
-    listener: (e: MessageEvent<Reply<Result>>) => void,
+    listener: (e: MessageEvent<Reply<Result, Progress>>) => void,
   ): void
   addEventListener(type: 'error', listener: (e: ErrorEvent) => void): void
   addEventListener(
     ...args:
-      | ['message', (e: MessageEvent<Reply<Result>>) => void]
+      | ['message', (e: MessageEvent<Reply<Result, Progress>>) => void]
       | ['error', (e: ErrorEvent) => void]
   ) {
     if (args[0] === 'message') {
@@ -38,17 +43,17 @@ class FakeWorker<Request, Result> implements PangenomeWorker<Request, Result> {
   terminate() {
     this.terminated = true
   }
-  reply(data: Reply<Result>) {
+  reply(data: Reply<Result, Progress>) {
     for (const listener of this.messageListeners) {
       listener(new MessageEvent('message', { data }))
     }
   }
 }
 
-function fakes<Request, Result>() {
-  const workers: FakeWorker<Request, Result>[] = []
+function fakes<Request, Result, Progress = never>() {
+  const workers: FakeWorker<Request, Result, Progress>[] = []
   const spawn = () => {
-    const w = new FakeWorker<Request, Result>()
+    const w = new FakeWorker<Request, Result, Progress>()
     workers.push(w)
     return w
   }
@@ -61,7 +66,11 @@ function layout() {
 }
 
 function walkFormsOf(deadlineMs?: number) {
-  const { workers, spawn } = fakes<WalkFormsRequest, StructuralFormsResult>()
+  const { workers, spawn } = fakes<
+    WalkFormsRequest,
+    StructuralFormsResult,
+    WalkFormsProgress
+  >()
   return { workers, ask: walkFormsClient(spawn, deadlineMs) }
 }
 
@@ -238,6 +247,55 @@ test('a question past its deadline is too slow, and the worker is replaced', asy
   const b = ask({ walksUrl: 'w', region: amy1 })
   workers[1]!.reply({ id: workers[1]!.requests[0]!.id, result: forms('B#1') })
   assert.deepEqual(await b, forms('B#1'))
+})
+
+test("a worker's progress reaches the request it belongs to, and not another", async () => {
+  const { workers, ask } = walkFormsOf()
+  const heard: string[] = []
+  const a = ask({ walksUrl: 'w', region: lpa }, undefined, {
+    onProgress: p => heard.push(`a ${p.stage}`),
+  })
+  const b = ask({ walksUrl: 'w', region: lpa }, undefined, {
+    onProgress: p => heard.push(`b ${p.stage}`),
+  })
+  const [first, second] = workers[0]!.requests.map(r => r.id)
+  workers[0]!.reply({ id: second!, progress: { stage: 'placing' } })
+  workers[0]!.reply({ id: first!, progress: { stage: 'reading' } })
+  workers[0]!.reply({ id: first!, result: forms('A#1') })
+  workers[0]!.reply({ id: second!, result: forms('B#1') })
+  await Promise.all([a, b])
+  assert.deepEqual(heard, ['b placing', 'a reading'])
+})
+
+test('a request that asks to wait longer gets its own deadline', async () => {
+  const { workers, ask } = walkFormsOf(5)
+  const patient = ask({ walksUrl: 'w', region: lpa }, undefined, {
+    deadlineMs: 60,
+  })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(workers[0]!.terminated, false)
+  await assert.rejects(patient, {
+    name: 'WalkFormsTooSlow',
+    message: /0\.06 s/,
+  })
+})
+
+test('how far a too-large window must narrow survives the trip back', () => {
+  const error = errorOf(
+    structuredClone(
+      replyError(
+        Object.assign(new Error('Over budget'), {
+          name: 'WalkFormsTooLarge',
+          fitsBp: 41_000,
+          zoomHelps: false,
+        }),
+      ),
+    ),
+  )
+  assert.ok('fitsBp' in error && 'zoomHelps' in error)
+  assert.equal(error.fitsBp, 41_000)
+  assert.equal(error.zoomHelps, false)
+  assert.equal('fitsBp' in errorOf(replyError(new Error('x'))), false)
 })
 
 test('an aborted signal asks nothing', async () => {

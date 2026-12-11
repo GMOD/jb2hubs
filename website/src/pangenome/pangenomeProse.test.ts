@@ -395,8 +395,14 @@ test('the live region reads the title and the headline, or the reading', () => {
     "AMY1. The graph's 462 haplotypes here have no change of 1 kb or more.",
   )
   assert.equal(
-    spoken(answer({ title: 'HLA', formsError: 'WalkFormsTooSlow' }), 'GRCh38'),
-    'HLA. Reading this window took too long. Narrow it to map it here, or open it in JBrowse.',
+    spoken(
+      answer({
+        title: 'HLA',
+        formsError: { name: 'WalkFormsTooSlow', zoomHelps: true },
+      }),
+      'GRCh38',
+    ),
+    'HLA. Reading this window took longer than 18 s on this device.',
   )
   const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2']
   const panel = structuralPanel(

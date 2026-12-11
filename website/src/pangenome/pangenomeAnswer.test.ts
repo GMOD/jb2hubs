@@ -52,22 +52,44 @@ test('a walk file the server refuses keeps the launches and never reads the call
     },
   }
   const answer = await regionAnswer(dataset, [], 'chr16:170,001-180,000')
-  assert.equal(answer.formsError, 'HttpError')
+  assert.deepEqual(answer.formsError, { name: 'HttpError', zoomHelps: true })
   assert.equal(answer.reading, undefined)
   assert.ok(answer.launches.length > 0)
   assert.ok(server.asked.some(url => url.startsWith('/walks')))
   assert.ok(!server.asked.some(url => url.startsWith('/sv-states')))
 })
 
-test('a walk read too large or too slow asks for a narrower window', () => {
-  for (const name of ['WalkFormsTooLarge', 'WalkFormsTooSlow']) {
-    assert.match(
-      formsErrorNote(name),
-      /^.+ Narrow it.* or open it in JBrowse\.$/,
-    )
-  }
+test('a walk read past a budget says how far to narrow, or that narrowing does not help', () => {
   assert.equal(
-    formsErrorNote('WorkerFailed'),
+    formsErrorNote({
+      name: 'WalkFormsTooLarge',
+      fitsBp: 41_000,
+      zoomHelps: true,
+    }),
+    'This window holds more of the graph than the page can read at once. A window of about 41 kb or less maps here.',
+  )
+  assert.equal(
+    formsErrorNote({ name: 'WalkFormsTooLarge', zoomHelps: true }),
+    'This window holds more of the graph than the page can read at once. Narrow it to map it here.',
+  )
+  assert.match(
+    formsErrorNote({ name: 'WalkFormsTooLarge', zoomHelps: false }),
+    /Narrowing it will not help\.$/,
+  )
+})
+
+test("a walk read past the page's deadline says the page gave up, and a patient one says it still had not finished", () => {
+  const slow = { name: 'WalkFormsTooSlow', zoomHelps: true }
+  assert.equal(
+    formsErrorNote(slow),
+    'Reading this window took longer than 18 s on this device.',
+  )
+  assert.equal(
+    formsErrorNote(slow, true),
+    'Reading this window had not finished after 120 s. Narrow it to map it here, or open it in JBrowse.',
+  )
+  assert.equal(
+    formsErrorNote({ name: 'WorkerFailed', zoomHelps: true }),
     'This window could not be read here. Open it in JBrowse.',
   )
 })

@@ -1,16 +1,21 @@
 // The page's wording of an answer: its sizes and shares, the headline, the
 // sentence that says what a reading found, and who carries a known allele.
 
+import {
+  PATIENT_WALK_FORMS_DEADLINE_MS,
+  WALK_FORMS_DEADLINE_MS,
+} from './pangenomeDeadlines.ts'
 import { countedChanges } from './pangenomeKnownAlleles.ts'
 import { ownParts } from './pangenomeMarks.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { STRUCTURAL_BP } from './pangenomeSvStates.ts'
 
-import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
+import type { FormsError, Reading, RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { Owner } from './pangenomeMarks.ts'
 import type { StructuralPanel } from './pangenomePanels.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 
 export const bp = (n: number) =>
   n >= 1_000_000
@@ -363,12 +368,38 @@ function countSaid(
       : named([...members])
 }
 
-export const formsErrorNote = (errorName: string) =>
-  errorName === 'WalkFormsTooLarge'
-    ? 'This window holds too much to map here. Narrow it, or open it in JBrowse.'
-    : errorName === 'WalkFormsTooSlow'
-      ? 'Reading this window took too long. Narrow it to map it here, or open it in JBrowse.'
+// What a walk read is doing, as the box says it while the reader waits
+export const readingStage = (progress?: WalkFormsProgress) =>
+  progress?.stage === 'edges'
+    ? `Reading past the window's edges, ${progress.done} of ${progress.total}`
+    : progress?.stage === 'placing'
+      ? 'Placing the haplotypes'
+      : "Reading the haplotypes' walks"
+
+const seconds = (ms: number) => `${ms / 1000} s`
+
+// Why the walks of a window went unread, and what would read them: a window past
+// a budget says how far to narrow, or that narrowing does not help; one past the
+// page's deadline says it is the page that gave up, which waiting longer may
+// answer.
+export function formsErrorNote(
+  { name, fitsBp, zoomHelps }: FormsError,
+  patient = false,
+) {
+  return name === 'WalkFormsTooLarge'
+    ? zoomHelps
+      ? `This window holds more of the graph than the page can read at once. ${
+          fitsBp === undefined
+            ? 'Narrow it to map it here.'
+            : `A window of about ${bp(fitsBp)} or less maps here.`
+        }`
+      : 'The haplotypes leave the reference too often over this window for the page to read them, usually where a repeat collapses. Narrowing it will not help.'
+    : name === 'WalkFormsTooSlow'
+      ? patient
+        ? `Reading this window had not finished after ${seconds(PATIENT_WALK_FORMS_DEADLINE_MS)}. Narrow it to map it here, or open it in JBrowse.`
+        : `Reading this window took longer than ${seconds(WALK_FORMS_DEADLINE_MS)} on this device.`
       : 'This window could not be read here. Open it in JBrowse.'
+}
 
 // What the live region reads out when an answer arrives. It sits outside the
 // answer, which remounts per question, so a screen reader hears each one.

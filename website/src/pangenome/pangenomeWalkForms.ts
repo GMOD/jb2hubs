@@ -27,18 +27,38 @@ import type {
 import type { Departure, HaplotypeDepartures, WalkFile } from '@gmod/gfa-tabix'
 
 export class WalkFormsTooLarge extends Error {
-  constructor(reason: string) {
+  readonly fitsBp?: number
+  readonly zoomHelps: boolean
+  constructor(
+    reason: string,
+    narrowing: { fitsBp?: number; zoomHelps: boolean },
+  ) {
     super(reason)
     this.name = 'WalkFormsTooLarge'
+    this.fitsBp = narrowing.fitsBp
+    this.zoomHelps = narrowing.zoomHelps
   }
 }
 
+// What a read says to the page while it runs: the window's own read, which
+// holds nearly all of the time, then the reads of the edges where a change
+// runs past the window, one by one, then the placing of the haplotypes
+export type WalkFormsProgress =
+  | { stage: 'reading' }
+  | { stage: 'edges'; done: number; total: number }
+  | { stage: 'placing' }
+
 // A read past one of gfa-tabix's budgets: the window's steps or bytes, or
-// its departure records' bytes
+// its departure records' bytes, which narrowing the window does not lower
 export function walkFormsError(e: unknown) {
-  return e instanceof RegionTooLargeError || e instanceof DepartureReadError
-    ? new WalkFormsTooLarge(e.message)
-    : e
+  return e instanceof RegionTooLargeError
+    ? new WalkFormsTooLarge(e.message, {
+        fitsBp: e.fitsBp,
+        zoomHelps: e.zoomHelps,
+      })
+    : e instanceof DepartureReadError
+      ? new WalkFormsTooLarge(e.message, { zoomHelps: false })
+      : e
 }
 
 interface Run {
@@ -754,8 +774,10 @@ export async function walkFileForms(
   walks: WalkFile,
   region: ParsedRegion,
   signal?: AbortSignal,
+  onProgress?: (progress: WalkFormsProgress) => void,
 ) {
   const asked = { start: region.start, end: region.end }
+  onProgress?.({ stage: 'reading' })
   const read = await walks
     .getWholeFormsForRange(region.chrom, region.start, region.end, {
       signal,
@@ -780,11 +802,19 @@ export async function walkFileForms(
   const window = { start: read.start, end: read.end }
   const result = placing(read.haplotypes, window)
   const placed = placedBy(result)
+  const spans = edgeReadSpans(
+    read.haplotypes.filter(h => placed.has(h.haplotype)),
+    window,
+  )
+  let edgesDone = 0
+  const edgeProgress = () => {
+    onProgress?.({ stage: 'edges', done: edgesDone, total: spans.length })
+  }
+  if (spans.length > 0) {
+    edgeProgress()
+  }
   const edgeReads = await Promise.all(
-    edgeReadSpans(
-      read.haplotypes.filter(h => placed.has(h.haplotype)),
-      window,
-    ).map(span =>
+    spans.map(span =>
       walks
         .getFormsForRange(region.chrom, span.start, span.end, { signal })
         .then((haplotypes): EdgeRead[] => [{ ...span, haplotypes }])
@@ -794,9 +824,14 @@ export async function walkFileForms(
           } else {
             throw e
           }
+        })
+        .finally(() => {
+          edgesDone++
+          edgeProgress()
         }),
     ),
   )
+  onProgress?.({ stage: 'placing' })
   const forms = formsOfWalks(read.haplotypes, window, edgeReads.flat(), result)
   return window.start < asked.start || window.end > asked.end
     ? { ...forms, widened: window }
@@ -807,4 +842,5 @@ export const readWalkForms = (
   walksUrl: string,
   region: ParsedRegion,
   signal?: AbortSignal,
-) => walkFileForms(walkFile(walksUrl), region, signal)
+  onProgress?: (progress: WalkFormsProgress) => void,
+) => walkFileForms(walkFile(walksUrl), region, signal, onProgress)

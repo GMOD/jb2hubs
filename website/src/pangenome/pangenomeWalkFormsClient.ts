@@ -3,20 +3,18 @@
 // worker can be terminated. In node, which has no page to block, the read runs
 // in place, so `check-pangenome-launches` asks the same question.
 
+import { WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { workerClient } from './pangenomeWorkerClient.ts'
 
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type { StructuralFormsResult } from './pangenomeSvStates.ts'
-import type { PangenomeWorker } from './pangenomeWorkerClient.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
+import type { Hooks, PangenomeWorker } from './pangenomeWorkerClient.ts'
 
 export interface WalkFormsRequest {
   walksUrl: string
   region: ParsedRegion
 }
-
-// Past this the box says the forms took too long, inside its own deadline:
-// MHC class II takes 10–17 s on a laptop, and a phone is slower.
-const WALK_FORMS_DEADLINE_MS = 18_000
 
 export class WalkFormsTooSlow extends Error {
   constructor(deadlineMs: number) {
@@ -28,12 +26,16 @@ export class WalkFormsTooSlow extends Error {
 // The worker's read of the walk file's index serves the next question: HPRC's
 // is 1.3 MB.
 export const walkFormsClient = (
-  spawn: () => PangenomeWorker<WalkFormsRequest, StructuralFormsResult>,
+  spawn: () => PangenomeWorker<
+    WalkFormsRequest,
+    StructuralFormsResult,
+    WalkFormsProgress
+  >,
   deadlineMs = WALK_FORMS_DEADLINE_MS,
 ) =>
   workerClient(spawn, {
     name: 'walk forms',
-    deadline: { ms: deadlineMs, error: () => new WalkFormsTooSlow(deadlineMs) },
+    deadline: { ms: deadlineMs, error: ms => new WalkFormsTooSlow(ms) },
   })
 
 const askWorker = walkFormsClient(
@@ -43,16 +45,21 @@ const askWorker = walkFormsClient(
     }),
 )
 
-async function readInPlace(request: WalkFormsRequest, signal?: AbortSignal) {
+async function readInPlace(
+  request: WalkFormsRequest,
+  signal?: AbortSignal,
+  onProgress?: (progress: WalkFormsProgress) => void,
+) {
   const { readWalkForms } = await import('./pangenomeWalkForms.ts')
-  return readWalkForms(request.walksUrl, request.region, signal)
+  return readWalkForms(request.walksUrl, request.region, signal, onProgress)
 }
 
 export async function walkForms(
   request: WalkFormsRequest,
   signal?: AbortSignal,
+  hooks: Hooks<WalkFormsProgress> = {},
 ) {
   return typeof Worker === 'undefined'
-    ? readInPlace(request, signal)
-    : askWorker(request, signal)
+    ? readInPlace(request, signal, hooks.onProgress)
+    : askWorker(request, signal, hooks)
 }

@@ -4,6 +4,7 @@
 // asks the same function, so it boots what the page offers; a focused row opens
 // the Haplotypes launch's lanes in another order.
 
+import { PATIENT_WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import { regionLaunches } from './pangenomeLinks.ts'
@@ -25,6 +26,7 @@ import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { LaunchLink, MatrixRows } from './pangenomeLinks.ts'
 import type { StructuralPanel } from './pangenomePanels.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 
 export interface Reading {
   // the graph's walks where it publishes a walk file, else the callset's sidecar
@@ -45,6 +47,21 @@ export interface Reading {
   matrixRows: MatrixRows
 }
 
+// What the reader hears and asks of a read: the walk read's progress as it runs,
+// and to wait past the page's usual deadline for it
+export interface ReadHooks {
+  onProgress?: (progress: WalkFormsProgress) => void
+  patient?: boolean
+}
+
+// Why the walks could not be read: the error's name, and for a window past a
+// budget how far it would have to narrow and whether narrowing helps at all
+export interface FormsError {
+  name: string
+  fitsBp?: number
+  zoomHelps: boolean
+}
+
 export interface RegionAnswer {
   region: ParsedRegion
   // The window asked, where the walks' changes ran past it and the answer is
@@ -62,8 +79,8 @@ export interface RegionAnswer {
   // Undefined without a sidecar, and past MAX_DETAIL_WINDOW_BP, where the forms
   // would be hundreds of singletons.
   reading?: Reading
-  // the name of the error that kept the forms from being read
-  formsError?: string
+  // the error that kept the forms from being read
+  formsError?: FormsError
   launches: LaunchLink[]
 }
 
@@ -71,9 +88,13 @@ async function readWalks(
   walksUrl: string,
   region: ParsedRegion,
   signal?: AbortSignal,
+  { onProgress, patient }: ReadHooks = {},
 ) {
   const { walkForms } = await import('./pangenomeWalkFormsClient.ts')
-  const forms = await walkForms({ walksUrl, region }, signal)
+  const forms = await walkForms({ walksUrl, region }, signal, {
+    onProgress,
+    deadlineMs: patient ? PATIENT_WALK_FORMS_DEADLINE_MS : undefined,
+  })
   const placed = forms.forms.reduce((n, f) => n + f.members.length, 0)
   return {
     source: 'walks' as const,
@@ -120,9 +141,10 @@ const readStructuralForms = (
   { walksUrl, svStatesUrl }: PangenomeDataset,
   region: ParsedRegion,
   signal?: AbortSignal,
+  hooks?: ReadHooks,
 ) =>
   walksUrl
-    ? readWalks(walksUrl, region, signal)
+    ? readWalks(walksUrl, region, signal, hooks)
     : readCallset(svStatesUrl, region, signal)
 
 const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
@@ -134,11 +156,13 @@ async function readForms(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
   signal?: AbortSignal,
+  hooks?: ReadHooks,
 ) {
   const { source, haplotypes, forms } = await readStructuralForms(
     dataset,
     asked,
     signal,
+    hooks,
   )
   const region = forms.widened ? { ...asked, ...forms.widened } : asked
   const alleles = allelesIn(dataset, region)
@@ -233,11 +257,22 @@ export function exampleFor(examples: PangenomeExample[], text: string) {
   )
 }
 
+function formsErrorOf(e: Error): FormsError {
+  return {
+    name: e.name,
+    ...('fitsBp' in e && typeof e.fitsBp === 'number'
+      ? { fitsBp: e.fitsBp }
+      : {}),
+    zoomHelps: !('zoomHelps' in e) || e.zoomHelps !== false,
+  }
+}
+
 export async function regionAnswer(
   dataset: PangenomeDataset,
   examples: PangenomeExample[],
   text: string,
   signal?: AbortSignal,
+  hooks?: ReadHooks,
 ): Promise<RegionAnswer> {
   // A sequence name as the file writes it first, so no example's name can
   // stand in front of one; in any other case only after no gene has the name,
@@ -280,11 +315,11 @@ export async function regionAnswer(
     await Promise.all([
       isWide(placedRegion)
         ? { ...unread, formsError: undefined }
-        : readForms(dataset, placedRegion, signal).then(
+        : readForms(dataset, placedRegion, signal, hooks).then(
             read => ({ ...read, formsError: undefined }),
             (e: unknown) => {
               if (e instanceof Error && WALKS_UNREAD.has(e.name)) {
-                return { ...unread, formsError: e.name }
+                return { ...unread, formsError: formsErrorOf(e) }
               }
               throw e
             },

@@ -420,6 +420,56 @@
     animation: none;
   }
 }
+/* A walk read in progress: a spinner, the stage, and the time taken against the
+   time the page will wait. */
+.ui-reading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 48rem;
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.85rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.ui-reading-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.ui-reading .ui-hint {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.ui-reading progress {
+  width: 100%;
+  height: 4px;
+  accent-color: var(--accent);
+}
+.ui-spinner {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ui-spin 0.8s linear infinite;
+}
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner {
+    animation: ui-pending-pulse 1.6s ease-in-out infinite;
+  }
+}
+.ui-unread .ui-note {
+  max-width: 48rem;
+}
 .ui-graph > figcaption {
   margin-top: 0.25rem;
   font-size: var(--text-sm);

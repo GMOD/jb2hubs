@@ -1,6 +1,6 @@
 import '../styles/pangenome.css'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import GeneCombobox from '../components/GeneCombobox.tsx'
 import { useUrlState } from '../hooks/useUrlState.ts'
@@ -13,6 +13,12 @@ import {
   regionAnswer,
   rowsFocusable,
 } from './pangenomeAnswer.ts'
+import {
+  ANSWER_DEADLINE_MS,
+  PATIENT_ANSWER_DEADLINE_MS,
+  PATIENT_WALK_FORMS_DEADLINE_MS,
+  WALK_FORMS_DEADLINE_MS,
+} from './pangenomeDeadlines.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
 import { graphLayoutOf } from './pangenomeGraphLayout.ts'
@@ -21,6 +27,7 @@ import {
   carriersHere,
   formsErrorNote,
   readingSentence,
+  readingStage,
   spoken,
 } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
@@ -33,12 +40,8 @@ import type { GraphRequest } from './pangenomeGraphLayout.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PanelRow, StructuralPanel } from './pangenomePanels.ts'
 import type { GraphSequence } from './pangenomeRegion.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { CSSProperties } from 'react'
-
-// A gene lookup answers in about a second and a walk-forms read in under 2 s
-// at most windows, or gives up at 18 s; past this, the button would say
-// "Reading…" for as long as any stalls.
-const DEADLINE_MS = 25_000
 
 class Dropped extends Error {
   constructor() {
@@ -47,9 +50,9 @@ class Dropped extends Error {
   }
 }
 
-function deadlineMessage(e: unknown) {
+function deadlineMessage(e: unknown, deadlineMs: number) {
   return cancelled(e)
-    ? `No answer in ${DEADLINE_MS / 1000} s; try again.`
+    ? `No answer in ${deadlineMs / 1000} s; try again.`
     : e instanceof Error
       ? e.message
       : String(e)
@@ -137,13 +140,17 @@ function Answer({
   asked,
   dataset,
   focus,
+  patient,
   onFocus,
+  onKeepReading,
 }: {
   answer: RegionAnswer
   asked: string
   dataset: PangenomeDataset
   focus: string
+  patient: boolean
   onFocus: (haplotype?: string) => void
+  onKeepReading: () => void
 }) {
   const [expand, setExpand] = useState<string[]>([])
   const [layoutParam, setLayout] = useUrlState('layout', 'stress')
@@ -266,7 +273,23 @@ function Answer({
         </p>
       )}
       {answer.formsError && (
-        <p className="ui-note">{formsErrorNote(answer.formsError)}</p>
+        <div className="ui-unread">
+          <p className="ui-note">
+            {formsErrorNote(answer.formsError, patient)}
+          </p>
+          {answer.formsError.name === 'WalkFormsTooSlow' && !patient && (
+            <p className="ui-actions">
+              <button
+                type="button"
+                className="ui-btn-secondary"
+                onClick={onKeepReading}
+              >
+                Keep reading, up to {PATIENT_WALK_FORMS_DEADLINE_MS / 60_000}{' '}
+                min
+              </button>
+            </p>
+          )}
+        </div>
       )}
       {graphed && (
         <PangenomeGraph
@@ -280,6 +303,68 @@ function Answer({
         />
       )}
     </section>
+  )
+}
+
+function useSecondsSinceMount() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const started = Date.now()
+    const timer = setInterval(() => {
+      setSeconds(Math.floor((Date.now() - started) / 1000))
+    }, 500)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [])
+  return seconds
+}
+
+// A walk read in progress: the stage it is at, and the time it has taken against
+// the time the page will wait, so a reader sees both that it is working and
+// when it will stop. A reader who chose to wait can stop waiting.
+function ReadingStatus({
+  progress,
+  patient,
+  onStop,
+}: {
+  progress?: WalkFormsProgress
+  patient: boolean
+  onStop: () => void
+}) {
+  const elapsed = useSecondsSinceMount()
+  const limit =
+    (patient ? PATIENT_WALK_FORMS_DEADLINE_MS : WALK_FORMS_DEADLINE_MS) / 1000
+  return (
+    <div
+      className="ui-reading"
+      role="status"
+    >
+      <span
+        className="ui-spinner"
+        aria-hidden="true"
+      />
+      <div className="ui-reading-text">
+        <span>{readingStage(progress)}…</span>
+        <span className="ui-hint">
+          {elapsed} s of up to {limit} s
+        </span>
+        <progress
+          value={Math.min(elapsed, limit)}
+          max={limit}
+          aria-hidden="true"
+        />
+      </div>
+      {patient && (
+        <button
+          type="button"
+          className="ui-btn-secondary"
+          onClick={onStop}
+        >
+          Stop
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -388,13 +473,24 @@ export default function PangenomeRegionBox({
   })
   const [row, setRow] = useUrlState('row', '')
   const question = useRef<AbortController | undefined>(undefined)
+  // The question a reader chose to wait longer on; any other question reads
+  // as usual, so nothing needs clearing when the box moves on.
+  const [patientFor, setPatientFor] = useState('')
+  const patient = patientFor === asked
+  const readKey = `${asked} ${patient}`
+  const [heard, setHeard] = useState<{
+    readKey: string
+    progress: WalkFormsProgress
+  }>()
+  const deadlineMs = patient ? PATIENT_ANSWER_DEADLINE_MS : ANSWER_DEADLINE_MS
   const {
     data: answer,
     error,
+    isLoading,
     isValidating,
     mutate,
   } = useSWRImmutable(
-    asked ? ['pangenome-region', dataset.id, asked] : null,
+    asked ? ['pangenome-region', dataset.id, asked, patient] : null,
     ([, , text]) => {
       question.current?.abort()
       const asking = new AbortController()
@@ -403,11 +499,19 @@ export default function PangenomeRegionBox({
         dataset,
         examples,
         text,
-        AbortSignal.any([asking.signal, AbortSignal.timeout(DEADLINE_MS)]),
+        AbortSignal.any([asking.signal, AbortSignal.timeout(deadlineMs)]),
+        {
+          patient,
+          onProgress: progress => {
+            if (question.current === asking) {
+              setHeard({ readKey, progress })
+            }
+          },
+        },
       ).catch((e: unknown) => {
         throw asking.signal.aborted
           ? new Dropped()
-          : new Error(deadlineMessage(e), { cause: e })
+          : new Error(deadlineMessage(e, deadlineMs), { cause: e })
       })
     },
     LIVE_QUERY,
@@ -445,6 +549,18 @@ export default function PangenomeRegionBox({
         )}
       </div>
 
+      {isLoading && dataset.walksUrl && (
+        <ReadingStatus
+          key={readKey}
+          progress={heard?.readKey === readKey ? heard.progress : undefined}
+          patient={patient}
+          onStop={() => {
+            question.current?.abort()
+            setPatientFor('')
+          }}
+        />
+      )}
+
       {error instanceof Error && !(error instanceof Dropped) && (
         <p
           role="alert"
@@ -468,8 +584,12 @@ export default function PangenomeRegionBox({
           asked={asked}
           dataset={dataset}
           focus={row}
+          patient={patient}
           onFocus={haplotype => {
             setRow(haplotype ?? '')
+          }}
+          onKeepReading={() => {
+            setPatientFor(asked)
           }}
         />
       )}
