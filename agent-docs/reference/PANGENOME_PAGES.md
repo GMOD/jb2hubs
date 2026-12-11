@@ -1024,7 +1024,14 @@ three places:
   papers.
 - **The map** calls a change by the allele's drawn name ("Celtic polled" for
   "ins 209bp", "Hp1" for HP's 1.7 kb deletion). `drawnChangeOf` matches a mark
-  within 1 kb of the allele, in the same direction, within 10% of the size.
+  in the same direction, within 10% of the size, and placed at the allele: a
+  walk mark within 1 kb of it, a sidecar mark inside its span, since a sidecar
+  mark is a record and one outside the span is another. At qSW5 a +240 bp
+  insertion 266 bp before the site named the 950 bp allele, so one haplotype
+  with Kasalath's allele at the site carried both and the card counted 12 of the
+  11 (2026-12-11). An allele named against the ancestral sequence draws in the
+  reference's direction: AGIS-1.0 carries the 1,212 bp deletion, so the 950 bp
+  deletion is "260 bp longer".
 - **Every launch over an allele** opens a "Known alleles" track under the genes,
   a session track over `pangenome-config/<graph>/known-alleles.gff3`. Run
   `node src/pangenome/build/generatePangenomeKnownAlleles.ts` after editing a

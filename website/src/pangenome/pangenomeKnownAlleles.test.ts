@@ -6,6 +6,7 @@ import {
   BOVINE_DATASET,
   MOUSE_DATASET,
   PANGENOME_DATASETS,
+  RICE_DATASET,
 } from './pangenomeDataset.ts'
 import {
   drawnChangeOf,
@@ -150,6 +151,29 @@ test('a net change off a sidecar is a known allele by its direction', () => {
   assert.equal(
     label(MOUSE_DATASET, mark({ ...nonagouti, delta: 15_000 })),
     undefined,
+  )
+})
+
+// Rice's sidecar on 2026-12-11: qSW5's site is 5,379,833-5,380,337, +1200 on
+// Kasalath's allele and +260 on the 950 bp one, and a +240 insertion at
+// 5,379,567 is another record, carried with either
+test("a sidecar mark outside an allele's span is not the allele", () => {
+  const label = (m: ChangeMark) =>
+    drawnChangeOf(m, RICE_DATASET.knownAlleles)?.drawn.label
+  assert.equal(
+    label(mark({ kind: 'net', start: 5_379_833, end: 5_380_337, delta: 260 })),
+    'qSW5, 950 bp deletion',
+  )
+  assert.equal(
+    label(mark({ start: 5_379_567, end: 5_379_567, delta: 240 })),
+    undefined,
+  )
+  assert.equal(
+    label({
+      ...mark({ start: 5_379_567, end: 5_379_567, delta: 240 }),
+      state: '240',
+    }),
+    'qSW5, 950 bp deletion',
   )
 })
 

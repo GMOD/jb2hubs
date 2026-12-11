@@ -10,7 +10,7 @@
 
 import { bucketUrl, mirroredFile } from './pangenomeBucket.ts'
 import { gffAttributes } from './pangenomeGff3.ts'
-import { gains, sizeOf } from './pangenomeMarks.ts'
+import { gains, isChange, sizeOf } from './pangenomeMarks.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { FormMark, Owner } from './pangenomeMarks.ts'
@@ -56,8 +56,15 @@ export const overlapsAllele = (
   region: { chrom: string; start: number; end: number },
 ) => a.chrom === region.chrom && a.start < region.end && region.start < a.end
 
-// Walk marks and sidecar marks place an insertion a few bases apart.
+// A haplotype's own walk places an insertion a few bases from where the
+// paper's record does. A sidecar mark is the record itself, so it lies in the
+// allele's span or is another record: at qSW5 a +240 bp insertion 266 bp
+// before the allele's site named a haplotype with Kasalath's allele there the
+// 950 bp deletion too.
 const PLACEMENT_SLACK_BP = 1000
+
+const slackOf = (m: FormMark) =>
+  isChange(m) && m.state === undefined ? 0 : PLACEMENT_SLACK_BP
 
 // The same 10% as `similar` in pangenomePanels.ts, which keeps KIT's 6.9 kb
 // long allele apart from its 6.0 kb intermediate one.
@@ -78,15 +85,14 @@ const placedAt = (
   c: { start: number; end: number },
   a: KnownAllele,
   d: DrawnChange,
+  slack = PLACEMENT_SLACK_BP,
 ) =>
   d.at === undefined
-    ? a.start - PLACEMENT_SLACK_BP <= c.end &&
-      c.start <= a.end + PLACEMENT_SLACK_BP
-    : Math.abs(c.start - d.at) <= PLACEMENT_SLACK_BP &&
-      Math.abs(c.end - d.at) <= PLACEMENT_SLACK_BP
+    ? a.start - slack <= c.end && c.start <= a.end + slack
+    : Math.abs(c.start - d.at) <= slack && Math.abs(c.end - d.at) <= slack
 
 const isChangeOf = (m: FormMark, a: KnownAllele, d: DrawnChange) =>
-  placedAt(m, a, d) &&
+  placedAt(m, a, d, slackOf(m)) &&
   d.gain === gainOf(m) &&
   Math.abs(d.bp - sizeOf(m)) <= SIZE_TOLERANCE * Math.max(d.bp, sizeOf(m))
 
