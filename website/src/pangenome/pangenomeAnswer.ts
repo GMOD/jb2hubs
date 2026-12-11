@@ -333,7 +333,6 @@ export async function regionAnswer(
       { ...region, label: title ?? formatRegion(region) },
       reading?.panel?.lanes.map(l => l.haplotype),
       reading?.matrixRows,
-      { oneStructure: !!reading && !reading.panel },
     ),
   }
 }

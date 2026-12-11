@@ -296,31 +296,24 @@ export const drawsCallset = (dataset: PangenomeDataset, region: GraphRegion) =>
 // the graph alone, its matrix underneath. No page launch opens the haplotypes
 // as walk lanes: the owner keeps individual walks to a multiway synteny view
 // of their own (2026-11-28).
-//
-// `oneStructure` is a window the box read and found no form in, so the graph
-// launch says what it will draw.
 export function regionLaunches(
   dataset: PangenomeDataset,
   region: GraphRegion,
   haplotypes: string[] = [],
   matrixRows?: MatrixRows,
-  { oneStructure = false }: { oneStructure?: boolean } = {},
 ): LaunchLink[] {
   const grouped =
     matrixRows && haplotypes.length > 0 && dataset.graphVcf?.phased
       ? ', one row per haplotype, grouped by structural form'
       : ''
-  const graphNote = oneStructure
-    ? ' Here the haplotypes share one structure, so the graph branches only for rarer changes.'
-    : ''
   const callset = drawsCallset(dataset, region)
   const links: (Omit<LaunchLink, 'url'> & { url: string | undefined })[] = [
     {
       kind: 'graph',
       label: 'Graph',
       about: callset
-        ? `The region drawn as a graph, and under it the structural variants each haplotype carries${grouped}.${graphNote}`
-        : `The region drawn as a graph.${graphNote}`,
+        ? `The region drawn as a graph, and under it the structural variants each haplotype carries${grouped}.`
+        : 'The region drawn as a graph.',
       url: onFlaggedLocus(dataset, region, 'graphCollapsed')
         ? undefined
         : graphRegionUrl(dataset, region, matrixRows, callset),

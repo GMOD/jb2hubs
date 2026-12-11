@@ -550,19 +550,6 @@ test('the owned graph config names every track the launches open', () => {
   }
 })
 
-test('a window read as one structure says so on the graph launch', () => {
-  const about = (oneStructure: boolean) =>
-    Object.fromEntries(
-      regionLaunches(HPRC_DATASET, cfhr, [], undefined, {
-        oneStructure,
-      }).map(l => [l.kind, l.about]),
-    )
-  const plain = about(false)
-  const read = about(true)
-  assert.ok(!plain.graph!.includes('share one structure'))
-  assert.match(read.graph!, /share one structure/)
-})
-
 // The adapter names a lane after the assembly `assemblyNameToPanSN` maps its
 // haplotype to, and the launch filters by PanSN prefix; the display compares
 // the two through the assembly manager. Without the alias, a panel naming
