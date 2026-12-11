@@ -115,15 +115,23 @@ export const diffuse = (m: FormMark) =>
   (m.kind === 'net' || m.kind === 'replacement') &&
   m.end - m.start > Math.max(2 * sizeOf(m), DIFFUSE_MIN_SPAN)
 
+// A sidecar gain at a site this narrow is drawn as a point, as an insertion
+// is: over its few bases it was a 3 px band too faint to see.
+const POINT_SITE_BP = 50
+
+export const longerAtPoint = (m: FormMark) =>
+  m.kind === 'net' && gains(m) && m.end - m.start < POINT_SITE_BP
+
 // Where a mark is drawn, in bases. A replacement covers the bases it replaces,
 // the whole site. A deletion is its own length centred in its site, which for
-// a pure deletion is the site. An insertion or a rare change is a point.
+// a pure deletion is the site. An insertion, a gain at a narrow site or a rare
+// change is a point.
 export function drawnSpan(m: FormMark): [number, number] {
   const mid = (m.start + m.end) / 2
   const half = Math.min(sizeOf(m), m.end - m.start) / 2
   return m.kind === 'deletion'
     ? [mid - half, mid + half]
-    : m.kind === 'insertion' || m.kind === 'rarer'
+    : m.kind === 'insertion' || m.kind === 'rarer' || longerAtPoint(m)
       ? [mid, mid]
       : [m.start, m.end]
 }

@@ -288,10 +288,12 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   it named cattle KIT's repeats "20.6 kb replaced by 37.6 kb". A merged row is
   an insertion only where every record under it is. The map draws a net change
   as a pale band over its site, keyed "shorter sequence here" or "longer
-  sequence here"; at a site of a base or a few it is the band's 3 px minimum.
-  Until then a state was an insertion at a REF under 50 bp, a deletion where it
-  left under 50 bp, and otherwise a replacement, and a deletion and an insertion
-  of one size nearby were a "realigned" shift (`pairShifts`): names the sidecar
+  sequence here". A gain at a site under 50 bp is drawn as the insertion's tick
+  in the pale purple (`longerAtPoint`), keyed with a tick beside the band under
+  the same words: as a band it was 3 px at 30% opacity, too faint to see. Until
+  then a state was an insertion at a REF under 50 bp, a deletion where it left
+  under 50 bp, and otherwise a replacement, and a deletion and an insertion of
+  one size nearby were a "realigned" shift (`pairShifts`): names the sidecar
   cannot back.
 - **Net changes placed and sized alike share a row as replacements did**: one
   direction, each side within a tenth or 50 bp. Rice PSTOL1's gains of 66–73 kb

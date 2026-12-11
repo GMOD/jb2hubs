@@ -13,7 +13,7 @@ import {
   scale,
   spanStyle,
 } from './pangenomeMapLayout.ts'
-import { gains } from './pangenomeMarks.ts'
+import { gains, longerAtPoint } from './pangenomeMarks.ts'
 import { asMuchReplaced, changeKey, notAligned } from './pangenomePanels.ts'
 import {
   leftOutRowName,
@@ -105,11 +105,13 @@ function GeneLanes({
 const look = (m: FormMark) =>
   asMuchReplaced(m)
     ? 'replacement even'
-    : m.kind === 'replacement' || m.kind === 'net'
-      ? `replacement ${gains(m) ? 'gain' : 'loss'}`
-      : m.kind === 'bypassed'
-        ? 'uncalled'
-        : m.kind
+    : longerAtPoint(m)
+      ? 'replacement gain point'
+      : m.kind === 'replacement' || m.kind === 'net'
+        ? `replacement ${gains(m) ? 'gain' : 'loss'}`
+        : m.kind === 'bypassed'
+          ? 'uncalled'
+          : m.kind
 
 const LEGEND = [
   { look: 'deletion', says: 'deletion' },
@@ -118,6 +120,7 @@ const LEGEND = [
   { look: 'inversion', says: 'inversion' },
   { look: 'replacement loss', says: 'shorter sequence here' },
   { look: 'replacement gain', says: 'longer sequence here' },
+  { look: 'replacement gain point', says: 'longer sequence here' },
   {
     look: 'replacement even',
     says: 'about the same length here, sequence not compared',
@@ -128,12 +131,21 @@ const LEGEND = [
 
 function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
   const drawn = new Set(panel.rows.flatMap(r => r.marks.map(look)))
+  const shown = LEGEND.filter(l => drawn.has(l.look))
+  const says = [...new Set(shown.map(l => l.says))]
   return (
     <ul className="ui-legend">
-      {LEGEND.filter(l => drawn.has(l.look)).map(l => (
-        <li key={l.look}>
-          <span className={`ui-mark ${l.look}`} />
-          {l.says}
+      {says.map(said => (
+        <li key={said}>
+          {shown
+            .filter(l => l.says === said)
+            .map(l => (
+              <span
+                key={l.look}
+                className={`ui-mark ${l.look}`}
+              />
+            ))}
+          {said}
         </li>
       ))}
       {hint && <li className="ui-legend-hint">{hint}</li>}
