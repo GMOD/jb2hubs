@@ -605,11 +605,16 @@ What its map and graph say:
   another, as are deletions of two overlapping tandem copies; every row is drawn
   where there are at most `COMPLETE_PANEL_SIZE` (10) besides the reference's; a
   run with a side at the floor past an edge of the window is "change running
-  past this window"; "no call" is a place no covered span of the haplotype spans
-  whole, where its walk does not reach or two of its paths do, which gfa-tabix's
-  `covered` cannot tell apart. The row's name is that list, a cited allele named
-  where each member's own change is the allele at its own place and size. Where
-  two drawn rows would share a name, they name every change, then each change's
+  past this window"; "no call" is a place the haplotype has no call over by
+  gfa-tabix 14's `calledOver`: no covered span holds it whole, where its walk
+  does not reach or two of its paths do, or it walks the reference there twice
+  in one path, as in a tandem copy (`passedTwice`), unless the place holds the
+  whole copy clear of the window's edges. Read with 14 (2026-12-11), the HPRC
+  examples and chr9:43.38 Mb, chr7:73.08 Mb and chr22:20.33 Mb print the same
+  rows as with 13.4.2: their copies lie at a window edge, or at a place 13.4.2
+  already left uncalled. The row's name is that list, a cited allele named where
+  each member's own change is the allele at its own place and size. Where two
+  drawn rows would share a name, they name every change, then each change's
   place ("82 kb insertion at 161.61 Mb", "change running past the window's
   start"); a row whose name would still repeat is drawn in no row. A mark's
   hover gives its members' own sizes to three figures, one where all agree, else
