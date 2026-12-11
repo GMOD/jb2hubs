@@ -162,8 +162,8 @@ importers:
         specifier: ^6.8.5
         version: 6.8.5
       '@gmod/gfa-tabix':
-        specifier: ^13.4.2
-        version: 13.4.2
+        specifier: file:vendor/gmod-gfa-tabix-14.0.0-passed-twice.1f14b47.tgz
+        version: file:website/vendor/gmod-gfa-tabix-14.0.0-passed-twice.1f14b47.tgz
       '@gmod/tabix':
         specifier: ^3.13.1
         version: 3.13.1
@@ -810,6 +810,11 @@ packages:
 
   '@gmod/gfa-tabix@13.4.2':
     resolution: {integrity: sha512-m37we3/apb5O1dtM3HPFQ+qTaEnGJ+6OkG/IVbNA7+cAARghDH122xeMjqjTvhX+fPeFKUCxr5O8BoAISLcHwA==}
+    engines: {node: '>=20'}
+
+  '@gmod/gfa-tabix@file:website/vendor/gmod-gfa-tabix-14.0.0-passed-twice.1f14b47.tgz':
+    resolution: {integrity: sha512-zSYha0SrMu48zVVVeuMv+3S31hpK/4+gr5Dib2pfsF2RsudrRJPyYLbn/kKYjKECN0ThIPQ6opjz0uiT9yeGfA==, tarball: file:website/vendor/gmod-gfa-tabix-14.0.0-passed-twice.1f14b47.tgz}
+    version: 14.0.0-passed-twice.1f14b47
     engines: {node: '>=20'}
 
   '@gmod/gfa@1.1.0':
@@ -2583,6 +2588,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -4781,6 +4787,12 @@ snapshots:
       generic-filehandle2: 2.7.1
 
   '@gmod/gfa-tabix@13.4.2':
+    dependencies:
+      '@gmod/bgzf-filehandle': 6.8.5
+      '@gmod/shared-read-cache': 2.1.0
+      generic-filehandle2: 2.7.1
+
+  '@gmod/gfa-tabix@file:website/vendor/gmod-gfa-tabix-14.0.0-passed-twice.1f14b47.tgz':
     dependencies:
       '@gmod/bgzf-filehandle': 6.8.5
       '@gmod/shared-read-cache': 2.1.0
