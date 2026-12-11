@@ -299,8 +299,8 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **The map draws a deletion its own length centred in its site, then clamps
   it**, since the sidecar records how much a form loses but not which bases. The
   map puts an edge bar on a mark that runs past the window.
-- **A site a form is not aligned through, or bypasses, is a dashed gap** in the
-  bar over that site alone.
+- **A site a form has no call at, or bypasses, is a dashed gap** in the bar over
+  that site alone, keyed "no call, or another route".
 - **A form that only bypasses sites is "another route", not GRCh38's
   structure**: a restored parent calls it with a residual under its floor, so
   the length is the reference's but the path is not. AMY1 has two such forms, of
@@ -572,16 +572,18 @@ What its map and graph say:
   another, as are deletions of two overlapping tandem copies; every row is drawn
   where there are at most `COMPLETE_PANEL_SIZE` (10) besides the reference's; a
   run with a side at the floor past an edge of the window is "change running
-  past this window"; "not aligned" is a place the haplotype's walk does not
-  cover. The row's name is that list, a cited allele named where each member's
-  own change is the allele at its own place and size. Where two drawn rows would
-  share a name, they name every change, then each change's place ("82 kb
-  insertion at 161.61 Mb", "change running past the window's start"); a row
-  whose name would still repeat is drawn in no row. A mark's hover gives its
-  members' own sizes to three figures, one where all agree, else least to most
-  ("2.6–2.61 kb replaced by 2.61 kb"). The rest are "in no row above". A window
-  whose rows draw no change shows the reading sentence. A sidecar reading keeps
-  the older merging (`panelRows`) and its column reads "haplotypes".
+  past this window"; "no call" is a place no covered span of the haplotype spans
+  whole, where its walk does not reach or two of its paths do, which gfa-tabix's
+  `covered` cannot tell apart. The row's name is that list, a cited allele named
+  where each member's own change is the allele at its own place and size. Where
+  two drawn rows would share a name, they name every change, then each change's
+  place ("82 kb insertion at 161.61 Mb", "change running past the window's
+  start"); a row whose name would still repeat is drawn in no row. A mark's
+  hover gives its members' own sizes to three figures, one where all agree, else
+  least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are "in no row
+  above". A window whose rows draw no change shows the reading sentence. A
+  sidecar reading keeps the older merging (`panelRows`) and its column reads
+  "haplotypes".
 - **A deletion or an insertion has 0 bp on its other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.

@@ -124,7 +124,7 @@ const LEGEND = [
   },
   { look: 'shift', says: 'realigned: the sequence aligns elsewhere' },
   { look: 'rarer', says: 'another change, not named' },
-  { look: 'uncalled', says: 'not aligned, or another route' },
+  { look: 'uncalled', says: 'no call, or another route' },
 ]
 
 function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
@@ -143,7 +143,7 @@ function Legend({ panel, hint }: { panel: StructuralPanel; hint?: string }) {
 }
 
 const STATE_TITLES = {
-  uncalled: 'Not aligned here',
+  uncalled: 'No call here',
   bypassed: 'On another route through a larger variant',
   rarer: 'Another change here that this row does not name',
 }

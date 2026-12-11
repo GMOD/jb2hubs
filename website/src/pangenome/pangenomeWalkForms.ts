@@ -522,7 +522,7 @@ const spanOfAll = (values: number[]): readonly [number, number] => [
 
 // Why a haplotype in no row is set apart, where the reading sentence says so:
 // a change inside the window, each of the floor or more as the first row
-// counts them, else one running past it, else a place it is not aligned at;
+// counts them, else one running past it, else a place it has no call at;
 // one with none of these has a structure here too few share
 const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
   const inside = items.flatMap(i =>
@@ -546,8 +546,9 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
 }
 
 // Each placed haplotype's list: its own changes, each written as the page
-// writes one, at the place it lies in, and "not aligned" at each place its
-// walk does not cover; a form is the haplotypes whose lists are identical. A
+// writes one, at the place it lies in, and "no call" at each place no covered
+// span of it spans whole (gfa-tabix's `covered` leaves out a place two of its
+// paths cover); a form is the haplotypes whose lists are identical. A
 // haplotype with a change running past the window that is not read whole is
 // in no form: it is not read whole here. A mark is drawn where most of its
 // haplotypes make it, its spread is the least and most of their own sides,
@@ -604,7 +605,7 @@ export function writtenForms(
                 a.spot.start - b.spot.start ||
                 a.spot.end - b.spot.end,
             )
-        : [{ site, words: 'not aligned', spot: p }]
+        : [{ site, words: 'no call', spot: p }]
     })
     return {
       haplotype: h.haplotype,

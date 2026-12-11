@@ -86,7 +86,7 @@ export const changeName = (m: FormMark) =>
     : STATE_TAGS[m.kind]
 
 const STATE_WORDS: Record<StateMark['kind'], string> = {
-  uncalled: 'not aligned',
+  uncalled: 'no call',
   rarer: 'another change',
   bypassed: 'another route',
 }
@@ -264,7 +264,7 @@ export function graphRow(
 const changesIn = (marks: FormMark[]) =>
   marks.filter(m => m.kind !== 'bypassed' && m.kind !== 'uncalled')
 
-// A form whose haplotypes the graph does not align here, which no launch can
+// A form with no call at any place it is told apart at, which no launch can
 // show.
 export const notAligned = (marks: FormMark[]) =>
   changesIn(marks).length === 0 && marks.some(m => m.kind === 'uncalled')
@@ -762,8 +762,8 @@ const megabases = (digits: number) => (bp: number) =>
 const basePairs = (bp: number) => bp.toLocaleString('en-US')
 
 // Where a walk row's change lies, for a name that would otherwise repeat: its
-// haplotypes' own starts, least to most, or the start of the place a row is
-// not aligned at, written by `at`
+// haplotypes' own starts, least to most, or the start of the place a row has
+// no call at, written by `at`
 // A place as the page writes regions, 1-based: a stretch by its first base, an
 // insertion by the base it follows
 const firstBase = (start: number, end: number) =>
@@ -829,7 +829,7 @@ const moreChanges = (n: number) =>
 // Walk rows: the haplotypes whose own changes read alike, a cited allele's
 // name read as its words, are one row, named by its changes, largest first;
 // where names of rows drawn would repeat they name every change, then where
-// each lies to the ruler's precision with any place they are not aligned at,
+// each lies to the ruler's precision with any place they have no call at,
 // then to the bp, which two places never share
 function writtenRows(
   forms: StructuralForm[],

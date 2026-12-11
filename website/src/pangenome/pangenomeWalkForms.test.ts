@@ -168,7 +168,7 @@ const LONG: [number, number][] = [[0, 100_000]]
 
 // chr7:73.08 Mb: 377 haplotypes whose 28 kb deletion runs past the window's
 // left edge read "not aligned" though their walks cover the window
-test('a change running past the window and read whole is written as what it is, and not aligned is only where a walk does not reach', () => {
+test('a change running past the window and read whole is written as what it is, and no call is only where a walk does not reach', () => {
   const insertion = change(5000, 5000, 1800)
   assert.deepEqual(
     named([
@@ -183,7 +183,7 @@ test('a change running past the window and read whole is written as what it is, 
       ['~600 bp deletion', 10],
       ['1.8 kb insertion', 6],
       ['1.8 kb insertion, ~500 bp deletion, starting before this window', 5],
-      ['not aligned', 5],
+      ['no call', 5],
     ],
   )
 })

@@ -350,7 +350,7 @@ test("the page names a change in words where changeName's tags read as code", ()
     }),
     '20 kb shorter',
   )
-  assert.equal(plainName(mark('uncalled')), 'not aligned')
+  assert.equal(plainName(mark('uncalled')), 'no call')
   assert.equal(plainName(mark('bypassed')), 'another route')
   assert.equal(
     formLabel(
