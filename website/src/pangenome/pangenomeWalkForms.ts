@@ -5,6 +5,7 @@
 
 import {
   DepartureReadError,
+  calledOver,
   MissingSequenceError,
   RegionTooLargeError,
   STRUCTURAL_BP,
@@ -563,9 +564,10 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
 }
 
 // Each placed haplotype's list: its own changes, each written as the page
-// writes one, at the place it lies in, and "no call" at each place no covered
-// span of it spans whole (gfa-tabix's `covered` leaves out a place two of its
-// paths cover); a form is the haplotypes whose lists are identical. A
+// writes one, at the place it lies in, and "no call" at each place it has no
+// call over (gfa-tabix's `calledOver`: no covered span holds the place, or it
+// walks reference there twice, as in a tandem copy, unless the place holds the
+// whole copy clear of the window's edges); a form is the haplotypes whose lists are identical. A
 // haplotype with a change running past the window that is not read whole is
 // in no form: it is not read whole here. A mark is drawn where most of its
 // haplotypes make it, its spread is the least and most of their own sides,
@@ -591,6 +593,7 @@ export function writtenForms(
           window,
         ),
         covered: h.covered,
+        passedTwice: h.passedTwice,
         whole,
       }
     })
@@ -606,8 +609,7 @@ export function writtenForms(
   )
   const lists = read.map(h => {
     const items = places.flatMap((p, site): Item[] => {
-      const walks = h.covered.some(([a, b]) => a <= p.start && b >= p.end)
-      return walks
+      return calledOver(h, p.start, p.end, window)
         ? h.changes
             .filter(c => placeOf(c) === site)
             .map(c => ({
