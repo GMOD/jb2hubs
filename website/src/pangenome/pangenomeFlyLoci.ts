@@ -217,7 +217,7 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     start: 25_324_411,
     end: 25_328_924,
     about:
-      "A Doc transposon in CHKov1's coding sequence truncates the protein and raises resistance to an organophosphate insecticide and to the sigma virus. It spread recently under selection and is now the commonest form of the gene. dm6 carries it, so a strain drawn with a 4.5 kb deletion here has the susceptible allele.",
+      "A Doc transposon in CHKov1's coding sequence truncates the protein and raises resistance to an organophosphate insecticide and to the sigma virus. It spread recently under selection and is now the commonest form of the gene. dm6 carries it, so a strain drawn 4.5 kb shorter here has the susceptible allele.",
     inPanel:
       'dm6 and 22 of the 29 assemblies; OreR, BOG1_A2, BDSC_1349, BDSC_554, BDSC_6027, GUM_HiFi and SAM_HiFi lack it',
     drawn: [{ gain: false, bp: 4500, label: 'no Doc' }],
@@ -239,7 +239,7 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     start: 18_858_291,
     end: 18_860_029,
     about:
-      'Bari-Jheh, a Bari1 transposon between the Jheh genes, adds antioxidant response elements upstream of Jheh1 and Jheh2, raises their expression and is associated with resistance to oxidative stress. dm6 carries it, so a strain drawn with a 1.7 kb deletion here lacks it.',
+      'Bari-Jheh, a Bari1 transposon between the Jheh genes, adds antioxidant response elements upstream of Jheh1 and Jheh2, raises their expression and is associated with resistance to oxidative stress. dm6 carries it, so a strain drawn 1.7 kb shorter here lacks it.',
     inPanel:
       'dm6 and 23 of the 29 assemblies; Canton-S_A1, Wild5B_A6, A7, BDSC_156, SAM_HiFi and CantonS_Yunnan lack it',
     drawn: [{ gain: false, bp: 1700, label: 'no Bari-Jheh' }],

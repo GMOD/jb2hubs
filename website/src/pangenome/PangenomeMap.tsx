@@ -122,7 +122,6 @@ const LEGEND = [
     look: 'replacement even',
     says: 'about the same length here, sequence not compared',
   },
-  { look: 'shift', says: 'realigned: the sequence aligns elsewhere' },
   { look: 'rarer', says: 'another change, not named' },
   { look: 'uncalled', says: 'no call, or another route' },
 ]
@@ -298,7 +297,6 @@ export default function PangenomeMap({
   region,
   genes,
   named,
-  referenceLabel,
   panel,
   focus,
   swatches,
@@ -309,7 +307,6 @@ export default function PangenomeMap({
   region: ParsedRegion
   genes: WindowGene[]
   named: string[]
-  referenceLabel: string
   panel: StructuralPanel
   focus?: string
   swatches: Drawn['lit']
@@ -343,7 +340,7 @@ export default function PangenomeMap({
             <FormRow
               key={haplotype ?? ''}
               row={row}
-              label={row.label || referenceRowLabel(panel, referenceLabel)}
+              label={row.label || referenceRowLabel(panel)}
               region={region}
               shade={shade}
               panel={panel}

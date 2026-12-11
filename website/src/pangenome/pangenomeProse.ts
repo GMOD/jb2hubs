@@ -4,6 +4,7 @@
 import { countedChanges } from './pangenomeKnownAlleles.ts'
 import { ownParts } from './pangenomeMarks.ts'
 import { formatRegion } from './pangenomeRegion.ts'
+import { STRUCTURAL_BP } from './pangenomeSvStates.ts'
 
 import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -38,22 +39,17 @@ export const foldCaption = (belowBp: number) =>
 export const percent = (n: number, of: number) =>
   n > 0 && n < of / 100 ? '<1%' : `${Math.round((100 * n) / of)}%`
 
-export const referenceRowLabel = (
-  panel: Pick<StructuralPanel, 'floorBp'>,
-  referenceLabel: string,
-) =>
+export const referenceRowLabel = (panel: Pick<StructuralPanel, 'floorBp'>) =>
   panel.floorBp === undefined
-    ? `${referenceLabel}'s structure`
+    ? `No size change of ${bp(STRUCTURAL_BP)} or more`
     : `No change of ${bp(panel.floorBp)} or more`
 
 // The window in one line, for the live region: the reference's form as a
-// share of the haplotypes placed, and the share left out of the rows.
-export function headline(panel: StructuralPanel, referenceLabel: string) {
+// share of the haplotypes placed, and the share left out of the rows. A
+// callset's reference state is a size within 50 bp of the reference's, with
+// the sequence not compared.
+export function headline(panel: StructuralPanel) {
   const { floorBp } = panel
-  const shifted =
-    panel.shiftedOnly > 0
-      ? `${percent(panel.shiftedOnly, panel.placed)} have ${floorBp === undefined ? 'its' : `${referenceLabel}'s`} length with a stretch aligned elsewhere`
-      : ''
   const share =
     panel.reference < panel.placed / 100
       ? 'Under 1%'
@@ -61,11 +57,11 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
   const reference =
     floorBp === undefined
       ? panel.reference === 0
-        ? `No haplotype here has ${referenceLabel}'s structure${shifted ? `; ${shifted}` : ''}.`
-        : `${share} of haplotypes here have ${referenceLabel}'s structure${shifted ? `, and ${shifted}` : ''}.`
+        ? `Every haplotype here has a size change of ${bp(STRUCTURAL_BP)} or more.`
+        : `${share} of haplotypes here have no size change of ${bp(STRUCTURAL_BP)} or more.`
       : panel.reference === 0
-        ? `Every haplotype read in full here has a change of ${bp(floorBp)} or more${shifted ? `; ${shifted}` : ''}.`
-        : `${share} of haplotypes here have no change of ${bp(floorBp)} or more${shifted ? `, and ${shifted}` : ''}.`
+        ? `Every haplotype read in full here has a change of ${bp(floorBp)} or more.`
+        : `${share} of haplotypes here have no change of ${bp(floorBp)} or more.`
   return [
     reference,
     ...(panel.leftOut > 0
@@ -375,7 +371,7 @@ export const formsErrorNote = (errorName: string) =>
 export function spoken(answer: RegionAnswer, referenceLabel: string) {
   const { reading } = answer
   const said = reading?.panel
-    ? headline(reading.panel, referenceLabel)
+    ? headline(reading.panel)
     : reading
       ? readingSentence(reading, referenceLabel)
       : ''

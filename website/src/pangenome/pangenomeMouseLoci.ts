@@ -114,7 +114,7 @@ export const MOUSE_KNOWN_ALLELES: KnownAllele[] = [
     start: 119_511_983,
     end: 119_511_997,
     about:
-      "C57BL/6J carries a multi-exon deletion in Nnt, the mitochondrial transhydrogenase, and expresses it at a fraction of other strains' level; the strain's impaired glucose tolerance maps to a locus holding the gene. GRCm39 is C57BL/6J, so a strain drawn with an insertion here keeps the exons.",
+      "C57BL/6J carries a multi-exon deletion in Nnt, the mitochondrial transhydrogenase, and expresses it at a fraction of other strains' level; the strain's impaired glucose tolerance maps to a locus holding the gene. GRCm39 is C57BL/6J, so a strain drawn longer here keeps the exons.",
     inPanel: 'Every strain but C57BL/6J keeps the exons, C57BL/6NJ among them',
     drawn: [{ gain: true, bp: 16_500, label: 'intact Nnt' }],
     citations: [
@@ -166,7 +166,7 @@ export const MOUSE_KNOWN_ALLELES: KnownAllele[] = [
     start: 154_856_868,
     end: 154_871_573,
     about:
-      "The original nonagouti allele, which makes a mouse mostly black, is an insertion in agouti's first intron: a VL30 retroelement carrying 5.5 kb of other sequence. C57BL/6J is a/a, so a strain drawn with a 15 kb deletion here lacks the insertion.",
+      "The original nonagouti allele, which makes a mouse mostly black, is an insertion in agouti's first intron: a VL30 retroelement carrying 5.5 kb of other sequence. C57BL/6J is a/a, so a strain drawn 15 kb shorter here lacks the insertion.",
     inPanel:
       'C57BL/6NJ, AKR/J, DBA/2J, A/J and JF1/MsJ share the insertion with C57BL/6J; the other twelve lack it',
     drawn: [{ gain: false, bp: 14_700, label: 'no a insertion' }],

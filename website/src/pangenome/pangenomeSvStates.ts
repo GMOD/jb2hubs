@@ -3,14 +3,14 @@
 // (chrom, start, end, id, what each state means, one character per haplotype)
 // to a tabix-indexed sidecar, so a window of any size is one small ranged read.
 //
-// An allele within 50 bp of the reference's length is the reference's
-// structure, which folds a poly-A tract's 46 lengths into one and took RHD from
+// An allele within 50 bp of the reference's length is the reference's state,
+// its sequence not compared, which folds a poly-A tract's 46 lengths into one and took RHD from
 // 29 forms to 3 (2026-09-17). Why a no call is two states, `_` and `.`, is in
 // agent-docs/reference/PANGENOME_PORTAL.md.
 
-import { formDeltas, sizeOf, sizedChange } from './pangenomeMarks.ts'
+import { formDeltas, sizedChange } from './pangenomeMarks.ts'
 
-import type { ChangeMark, FormMark } from './pangenomeMarks.ts'
+import type { FormMark } from './pangenomeMarks.ts'
 
 // 1% of the haplotypes, and at least one: the smallest group worth its own
 // lane, and the threshold under which a state is folded into its site's
@@ -25,7 +25,7 @@ export const HPRC_MIN_CARRIERS = minCarriersFor(462)
 // a second reference, not a haplotype anyone compares against the rest.
 export const EXCLUDED_SAMPLES = ['CHM13']
 
-// Under this, an allele is the reference's structure.
+// Under this, an allele is the reference's state.
 export const STRUCTURAL_BP = 50
 
 // `0` is the reference's structure, `.` not placed, `_` on another route
@@ -37,24 +37,14 @@ export const PLACED_STATE = '_'
 export const INVERTED_STATE = 'v'
 export const OTHER_STATE = '~'
 
-// What a state does to its site's reference bases. The site spans the record's
-// REF, so a state whose REF is under the structural floor inserts at a point,
-// one leaving under it deletes, and the rest replace the site's bases with
-// longer or shorter sequence: LPA's KIV-2 array replaces 30.7 kb with 44 kb to
-// 130 kb, and is no insertion.
-type ChangeKind = 'insertion' | 'deletion' | 'replacement'
+// What a sidecar knows of a state: its record's REF length exactly and its
+// size change to two figures, not its sequence. A gain at a REF of 0 bp is an
+// insertion; anything else only makes the site shorter or longer, since what a
+// loss keeps and what a gain replaces are unknown.
+type ChangeKind = 'insertion' | 'net'
 
-// A state's size change is rounded to two figures, so what a deletion leaves is
-// known to within half that rounding: 18,446 bp to 1 bp reads as -18,000 and
-// leaves 446.
-export function changeKind(refLength: number, delta: number): ChangeKind {
-  const slack = 10 ** (Math.floor(Math.log10(Math.abs(delta))) - 1) / 2
-  return delta > 0 && refLength < STRUCTURAL_BP
-    ? 'insertion'
-    : delta < 0 && refLength + delta < STRUCTURAL_BP + slack
-      ? 'deletion'
-      : 'replacement'
-}
+export const changeKind = (refLength: number, delta: number): ChangeKind =>
+  delta > 0 && refLength === 0 ? 'insertion' : 'net'
 
 export interface SvStateRow {
   chrom: string
@@ -171,10 +161,8 @@ export function mergeSplitEvents(rows: SvStateRow[]) {
                   ? PLACED_STATE
                   : REFERENCE_STATE
         }
-        // GSTM1's 18 kb insertion is pure at each of its five anchors, a
-        // kilobase apart, so the merged row inserts too.
-        const kinds = new Set(
-          cluster.map(r => changeKind(r.end - r.start, size)),
+        const inserts = cluster.every(
+          r => changeKind(r.end - r.start, size) === 'insertion',
         )
         merged.push({
           chrom: cluster[0]!.chrom,
@@ -183,9 +171,7 @@ export function mergeSplitEvents(rows: SvStateRow[]) {
           id: snarl,
           states: `1:${size}`,
           genotypes,
-          kinds: new Map([
-            ['1', kinds.size === 1 ? [...kinds][0]! : 'replacement'],
-          ]),
+          kinds: new Map([['1', inserts ? 'insertion' : 'net']]),
         })
       }
     }
@@ -201,13 +187,11 @@ function siteMark(
     end,
     deltas,
     kinds,
-    net,
   }: {
     start: number
     end: number
     deltas: ReadonlyMap<string, number>
     kinds: ReadonlyMap<string, ChangeKind>
-    net: boolean
   },
 ): FormMark | undefined {
   const at = { site, start, end }
@@ -223,48 +207,7 @@ function siteMark(
           ? { ...at, kind: 'rarer' }
           : delta === undefined || kind === undefined
             ? undefined
-            : kind === 'deletion'
-              ? sizedChange('deletion', at, -Math.abs(delta))
-              : kind === 'insertion'
-                ? sizedChange('insertion', at, Math.abs(delta))
-                : sizedChange(net ? 'net' : 'replacement', at, delta)
-}
-
-// A pure deletion and a pure insertion of one size, within 10% and 1 kb or more and no
-// further apart than twice that size, are the reference's length with the
-// sequence aligned elsewhere: 77 GSTM1 haplotypes carry an 18 kb deletion over
-// the gene and an 18 kb insertion at its end, and keep the gene. Drawn apart,
-// they read as a loss. A net change says nothing about where, so it pairs with
-// nothing.
-const SHIFT_TOLERANCE = 0.1
-const SHIFT_MIN_BP = 1000
-
-export function pairShifts(marks: FormMark[]) {
-  const unpaired = [...marks]
-  const shifted: ChangeMark[] = []
-  const deletions = marks
-    .filter(m => m.kind === 'deletion' && sizeOf(m) >= SHIFT_MIN_BP)
-    .toSorted((a, b) => sizeOf(b) - sizeOf(a))
-  for (const deletion of deletions) {
-    const bp = sizeOf(deletion)
-    const insertion = unpaired.find(
-      m =>
-        m.kind === 'insertion' &&
-        Math.abs(sizeOf(m) - bp) <= SHIFT_TOLERANCE * Math.max(sizeOf(m), bp) &&
-        Math.max(m.start - deletion.end, deletion.start - m.end) <= 2 * bp,
-    )
-    if (insertion) {
-      unpaired.splice(unpaired.indexOf(insertion), 1)
-      unpaired.splice(unpaired.indexOf(deletion), 1)
-      const at = {
-        site: deletion.site,
-        start: Math.min(deletion.start, insertion.start),
-        end: Math.max(deletion.end, insertion.end),
-      }
-      shifted.push({ ...sizedChange('shift', at, 0), shiftedBp: bp })
-    }
-  }
-  return [...unpaired, ...shifted].toSorted((a, b) => a.start - b.start)
+            : sizedChange(kind, at, delta)
 }
 
 export interface StructuralForm {
@@ -272,9 +215,8 @@ export interface StructuralForm {
   members: string[]
   // what they carry, one character per informative site
   key: string
-  // the size changes left once shifted pairs are taken out, largest first, and
-  // how many sites it inverts, has no call at, or carries a rare state at where
-  // most haplotypes have no call
+  // its size changes, largest first, and how many sites it inverts, has no
+  // call at, or carries a rare state at where most haplotypes have no call
   deltas: number[]
   inversions: number
   uncalled: number
@@ -283,8 +225,6 @@ export interface StructuralForm {
   bypassed: number
   // in window order
   marks: FormMark[]
-  // a walk form whose only changes are shifts, called at every site
-  onlyShifts?: boolean
   // the walks' haplotypes no common form fits, which share no structure, so
   // it states nothing
   other?: true
@@ -367,7 +307,6 @@ export function structuralForms(
     common: Set<string>
     deltas: ReadonlyMap<string, number>
     kinds: ReadonlyMap<string, ChangeKind>
-    net: boolean
   }[] = []
   const carriesRare = new Set<string>()
   // Counted over the records, so a snarl split into one row per size change
@@ -411,7 +350,6 @@ export function structuralForms(
             row.kinds?.get(state) ?? changeKind(row.end - row.start, delta),
           ]),
         ),
-        net: row.restored === true,
       })
     }
   }
@@ -466,10 +404,8 @@ export function structuralForms(
     forms: [...byKey]
       .map(([key, members]) => {
         const states = [...informative.keys()].map(i => key.charAt(i))
-        const marks = pairShifts(
-          states.flatMap(
-            (state, i) => siteMark(state, i, informative[i]!) ?? [],
-          ),
+        const marks = states.flatMap(
+          (state, i) => siteMark(state, i, informative[i]!) ?? [],
         )
         return {
           key,

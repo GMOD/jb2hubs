@@ -90,18 +90,16 @@ test('a lane says how many haplotypes it stands for, largest first', () => {
     {
       haplotype: 'A#1',
       shares: 5,
-      structure: '1.7 kb deletion',
-      label: '1.7 kb deletion',
-      marks: [
-        sizedChange('deletion', { site: 0, start: 100, end: 200 }, -1700),
-      ],
+      structure: '1.7 kb shorter',
+      label: '1.7 kb shorter',
+      marks: [sizedChange('net', { site: 0, start: 100, end: 200 }, -1700)],
     },
   ])
   assert.equal(panel.forms, 2)
   assert.equal(panel.placed, 10)
   assert.deepEqual(panel.changes, [
     {
-      mark: sizedChange('deletion', { site: 0, start: 100, end: 200 }, -1700),
+      mark: sizedChange('net', { site: 0, start: 100, end: 200 }, -1700),
       members: ['A#1', 'A#2', 'B#1', 'B#2', 'C#1'],
       carriers: 5,
       similarCarriers: 5,
@@ -184,9 +182,9 @@ test('a window no haplotype matches the reference in says so', () => {
       1,
     ),
   )!
-  assert.match(
-    headline(panel, 'GRCm39'),
-    /No haplotype here has GRCm39's structure\.$/,
+  assert.equal(
+    headline(panel),
+    'Every haplotype here has a size change of 50 bp or more.',
   )
 })
 
@@ -232,13 +230,11 @@ const mark = (
 ) =>
   kind === 'uncalled' || kind === 'rarer' || kind === 'bypassed'
     ? { site: 0, start, end, kind }
-    : kind === 'shift'
-      ? { ...sizedChange(kind, { site: 0, start, end }, 0), shiftedBp: bp }
-      : sizedChange(
-          kind,
-          { site: 0, start, end },
-          kind === 'deletion' ? -bp : kind === 'inversion' ? 0 : bp,
-        )
+    : sizedChange(
+        kind,
+        { site: 0, start, end },
+        kind === 'deletion' ? -bp : kind === 'inversion' ? 0 : bp,
+      )
 
 // a site's bases replaced by sequence `bp` shorter
 const shorter = (bp: number, start: number, end: number) =>
@@ -303,14 +299,8 @@ test("the page names a change in words where changeName's tags read as code", ()
     '240 kb shorter',
   )
   assert.equal(plainName(shorter(70_000, 0, 97_000)), '97 kb replaced by 27 kb')
-  assert.equal(plainName(mark('shift', 94_200)), '94.2 kb realigned')
-  assert.equal(
-    plainName({
-      ...sizedChange('shift', { site: 0, start: 100, end: 94_300 }, 2810),
-      shiftedBp: 94_200,
-    }),
-    '94.2 kb realigned, 2.81 kb longer',
-  )
+  assert.equal(plainName(mark('net', -15_000, 100, 14_805)), '15 kb shorter')
+  assert.equal(plainName(mark('net', 17_000, 100, 20_722)), '17 kb longer')
   assert.equal(
     plainName(mark('inversion', 0, 100, 37_700)),
     '37.6 kb inversion',
@@ -362,12 +352,9 @@ test("the page names a change in words where changeName's tags read as code", ()
   )
 })
 
-test('a shift is one change whatever few bases it nets', () => {
-  const shift = (delta: number) => ({
-    ...sizedChange('shift', { site: 0, start: 100, end: 94_300 }, delta),
-    shiftedBp: 94_200,
-  })
-  assert.ok(similar(shift(0), shift(2810)))
+test('net changes at a site are alike only in one direction', () => {
+  assert.ok(similar(mark('net', 6900, 100, 101), mark('net', 6400, 100, 101)))
+  assert.ok(!similar(mark('net', 6900, 100, 101), mark('net', -6900, 100, 101)))
   assert.ok(
     !similar(mark('replacement', 5000, 100, 6000), shorter(5000, 100, 6000)),
   )
@@ -380,7 +367,7 @@ test("a lane's name is its largest change, and a count of the rest", () => {
     formLabel([mark('insertion', 300, 100, 101), mark('deletion', 18_000)]),
     'del 18kb +1',
   )
-  assert.equal(formLabel([mark('shift', 18_000)]), 'shift 18kb')
+  assert.equal(formLabel([mark('net', -18_000, 100, 18_100)]), 'net -18kb')
   assert.equal(formLabel([mark('uncalled')]), 'no call')
 })
 
@@ -398,8 +385,8 @@ test('the headline gives the reference share and names no change', () => {
     ),
   )!
   assert.equal(
-    headline(panel, 'GRCh38'),
-    "30% of haplotypes here have GRCh38's structure.",
+    headline(panel),
+    '30% of haplotypes here have no size change of 50 bp or more.',
   )
 })
 
@@ -443,7 +430,7 @@ test('a deletion spanning nested sites keeps its lane and says its size', () => 
     panel.lanes.map(l => [l.shares, l.structure]),
     [
       [11, 'ref'],
-      [9, '120 kb deletion'],
+      [9, '120 kb shorter'],
     ],
   )
   assert.equal(panel.unplaced, 0)
@@ -547,13 +534,13 @@ test("a form that only bypasses sites is another route, not the reference's", ()
     [
       ['', 8],
       ['another route', 7],
-      ['4 kb deletion', 5],
+      ['4 kb shorter', 5],
     ],
   )
   assert.equal(panel.reference, 8)
   assert.match(
-    headline(panel, 'GRCh38'),
-    /40% of haplotypes here have GRCh38's structure/,
+    headline(panel),
+    /40% of haplotypes here have no size change of 50 bp or more/,
   )
 })
 
@@ -573,7 +560,7 @@ test('a form told apart only by a rarer change has no lane', () => {
   )!
   assert.deepEqual(
     panel.lanes.map(l => l.label),
-    ['4 kb deletion'],
+    ['4 kb shorter'],
   )
   assert.deepEqual(panel.rows[0], {
     members: [],
@@ -586,7 +573,7 @@ test('a form told apart only by a rarer change has no lane', () => {
   })
   assert.deepEqual(
     panel.rows.slice(1).map(r => r.label),
-    ['4 kb deletion'],
+    ['4 kb shorter'],
   )
 })
 
@@ -622,7 +609,7 @@ test("forms that differ by changes under a tenth of their largest share a row, a
     panel.rows.slice(0, 2).map(r => [r.label, r.shares, r.forms]),
     [
       ['', 4, 1],
-      ['15 kb deletion', 8, 2],
+      ['15 kb shorter', 8, 2],
     ],
   )
   // two rows of one name take their second change into it
@@ -632,8 +619,8 @@ test("forms that differ by changes under a tenth of their largest share a row, a
       .toSorted((a, b) => a.label.localeCompare(b.label))
       .map(r => [r.label, r.shares, r.marks.length]),
     [
-      ['15 kb deletion, 5 kb deletion', 4, 2],
-      ['15 kb deletion, 6 kb deletion', 4, 2],
+      ['15 kb shorter, 5 kb shorter', 4, 2],
+      ['15 kb shorter, 6 kb shorter', 4, 2],
     ],
   )
 })
@@ -755,7 +742,7 @@ test('a panel of 11 haplotypes draws a form one of them carries', () => {
   const haplotypes = 'ANG BIS BRA BSW GAU HIG NEL OBV PIE SIM YAK'.split(' ')
   const sites = [
     parseSvStateRow('chr6\t100\t2100\t>1>3\t1:-2000\t00000000001'),
-    parseSvStateRow('chr6\t5000\t5001\t>3>5\t1:+3000\t01001000001'),
+    parseSvStateRow('chr6\t5000\t5000\t>3>5\t1:+3000\t01001000001'),
   ]
   const panel = structuralPanel(
     structuralForms(sites, haplotypes, minCarriersFor(haplotypes.length)),

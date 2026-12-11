@@ -68,7 +68,7 @@ const gainOf = (m: FormMark) =>
     ? true
     : m.kind === 'deletion'
       ? false
-      : m.kind === 'replacement'
+      : m.kind === 'replacement' || m.kind === 'net'
         ? gains(m)
         : undefined
 

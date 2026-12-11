@@ -539,9 +539,9 @@ test('the first row is the haplotypes with no change of the floor or more, and t
       ['40 kb replaced by 40 kb', 6],
     ],
   )
-  assert.equal(referenceRowLabel(panel, 'GRCh38'), 'No change of 1 kb or more')
+  assert.equal(referenceRowLabel(panel), 'No change of 1 kb or more')
   assert.equal(
-    headline(panel, 'GRCh38'),
+    headline(panel),
     '83% of haplotypes here have no change of 1 kb or more.',
   )
 })

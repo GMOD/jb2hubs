@@ -2,7 +2,11 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { BOVINE_DATASET, PANGENOME_DATASETS } from './pangenomeDataset.ts'
+import {
+  BOVINE_DATASET,
+  MOUSE_DATASET,
+  PANGENOME_DATASETS,
+} from './pangenomeDataset.ts'
 import {
   drawnChangeOf,
   knownAllelesFile,
@@ -107,6 +111,44 @@ test('a mark is a known allele by place, direction and size', () => {
   )
   assert.equal(
     label(mark({ start: 2_000_000, end: 2_000_001, delta: 200 })),
+    undefined,
+  )
+})
+
+// Sidecar records on 2026-12-11: KIT's alleles at a 1 bp REF and its repeats
+// over 20,622 bp, nonagouti's site over 14,705 bp
+test('a net change off a sidecar is a known allele by its direction', () => {
+  const label = (dataset: typeof BOVINE_DATASET, m: ChangeMark) =>
+    drawnChangeOf(m, dataset.knownAlleles)?.drawn.label
+  const kit = { kind: 'net' as const, start: 70_052_678, end: 70_052_679 }
+  assert.equal(
+    label(BOVINE_DATASET, mark({ ...kit, delta: 6900 })),
+    'KIT long (ancestral)',
+  )
+  assert.equal(
+    label(BOVINE_DATASET, mark({ ...kit, delta: 6000 })),
+    'KIT intermediate',
+  )
+  const repeats = { kind: 'net' as const, start: 70_099_507, end: 70_120_129 }
+  assert.equal(
+    label(BOVINE_DATASET, mark({ ...repeats, delta: -21_000 })),
+    'fewer KIT repeats',
+  )
+  assert.equal(
+    label(BOVINE_DATASET, mark({ ...repeats, delta: 17_000 })),
+    'more KIT repeats',
+  )
+  const nonagouti = {
+    kind: 'net' as const,
+    start: 154_856_868,
+    end: 154_871_573,
+  }
+  assert.equal(
+    label(MOUSE_DATASET, mark({ ...nonagouti, delta: -15_000 })),
+    'no a insertion',
+  )
+  assert.equal(
+    label(MOUSE_DATASET, mark({ ...nonagouti, delta: 15_000 })),
     undefined,
   )
 })

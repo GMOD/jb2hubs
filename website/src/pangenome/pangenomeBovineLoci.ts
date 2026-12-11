@@ -123,7 +123,7 @@ export const BOVINE_KNOWN_ALLELES: KnownAllele[] = [
     start: 70_052_678,
     end: 70_052_679,
     about:
-      'A 6.9 kb deletion 114 kb upstream of KIT causes the white spotting of Holstein-Friesian cattle. Herefords nearly all carry it, and so does ARS-UCD1.2, so an assembly drawn with an insertion here keeps the ancestral sequence, long (6.9 kb) or intermediate (6.0 kb).',
+      'A 6.9 kb deletion 114 kb upstream of KIT causes the white spotting of Holstein-Friesian cattle. Herefords nearly all carry it, and so does ARS-UCD1.2, so an assembly drawn longer here keeps the ancestral sequence, long (6.9 kb) or intermediate (6.0 kb).',
     inPanel:
       'Angus, Nellore and Simmental share the deletion; Original Braunvieh and Piedmontese carry the intermediate allele, the other six the long one',
     drawn: [

@@ -10,12 +10,8 @@ import type { Mark } from '@gmod/gfa-tabix'
 // apart same-sized changes at different places in one site; a sidecar's knows
 // its size change and not its route, so its `altLength` is the site's length
 // plus that change, and one it calls net says only that.
-// A shift is the page's own kind since graph-walks 9 names none: a deletion
-// and a gain of about its size nearby, the reference's length with a stretch
-// placed elsewhere, `shiftedBp` the deletion's size.
 export interface ChangeMark extends Omit<Mark, 'kind'> {
-  kind: Mark['kind'] | 'net' | 'shift'
-  shiftedBp?: number
+  kind: Mark['kind'] | 'net'
   // the least and most of each side over the haplotypes that carry it, where
   // their own walks give them
   spread?: {
@@ -98,37 +94,26 @@ export const sizedChange = (
 
 export const isChange = (m: FormMark) => 'delta' in m
 
-// The bases a change gains or loses, or a shifted pair moves.
+// The bases a change gains or loses.
 export const sizeOf = (m: FormMark) =>
-  !isChange(m) || m.kind === 'inversion'
-    ? 0
-    : m.kind === 'shift'
-      ? (m.shiftedBp ?? Math.abs(m.delta))
-      : Math.abs(m.delta)
+  !isChange(m) || m.kind === 'inversion' ? 0 : Math.abs(m.delta)
 
 export const gains = (m: FormMark) => isChange(m) && m.delta > 0
 
 // A form's size changes, largest first, with each loss negative
 export const formDeltas = (marks: FormMark[]) =>
   marks
-    .flatMap(m =>
-      isChange(m) && m.kind !== 'shift' && m.kind !== 'inversion'
-        ? [m.delta]
-        : [],
-    )
+    .flatMap(m => (isChange(m) && m.kind !== 'inversion' ? [m.delta] : []))
     .toSorted((a, b) => Math.abs(b) - Math.abs(a))
 
-// A replacement says only how much shorter or longer a route through its site
-// is where it is net, or far wider than its size change: SMN's restored 1.6 Mb
-// parent has routes 240 kb shorter, while SMN1 itself is lost on 1–2% of
-// haplotypes, and LPA's restored KIV-2 parent reads +78 kb beside the 11 kb
-// child row that the same haplotypes also carry.
+// A change over a site far wider than its size change says only how much
+// shorter or longer a route through the site is: SMN's 1.6 Mb site has routes
+// 240 kb shorter, while SMN1 itself is lost on 1–2% of haplotypes.
 const DIFFUSE_MIN_SPAN = 10_000
 
 export const diffuse = (m: FormMark) =>
-  m.kind === 'net' ||
-  (m.kind === 'replacement' &&
-    m.end - m.start > Math.max(2 * sizeOf(m), DIFFUSE_MIN_SPAN))
+  (m.kind === 'net' || m.kind === 'replacement') &&
+  m.end - m.start > Math.max(2 * sizeOf(m), DIFFUSE_MIN_SPAN)
 
 // Where a mark is drawn, in bases. A replacement covers the bases it replaces,
 // the whole site. A deletion is its own length centred in its site, which for

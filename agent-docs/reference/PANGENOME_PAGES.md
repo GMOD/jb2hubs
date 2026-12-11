@@ -245,25 +245,24 @@ have no walk file and keep the sidecar.
   too rare to stand alone that agrees with no common state, and reads "another
   change". Walk rows have neither: each change is the haplotype's own.
 - **gfa-tabix's `markTag` names every change in JBrowse**, from either source:
-  "del 18.4kb", "ins 22kb", "repl 32.7kb->58.7kb", "shift 94.2kb", "net +78kb",
-  "dup 94.1kb", "inv 37.6kb" (`changeName`). A replacement whose smaller side is
-  under 5% of its larger stays a replacement and reads "del 6.46kb->94bp"
-  (Colin, 2026-10-21). A sidecar mark is converted to a gfa-tabix Mark first,
-  and a diffuse one reads as net.
+  "del 18.4kb", "ins 22kb", "repl 32.7kb->58.7kb", "net +78kb", "dup 94.1kb",
+  "inv 37.6kb" (`changeName`). A replacement whose smaller side is under 5% of
+  its larger stays a replacement and reads "del 6.46kb->94bp" (Colin,
+  2026-10-21). A sidecar mark is converted to a gfa-tabix Mark first, and a
+  diffuse one reads as net.
 - **The page names the same changes in words** (`plainName`): "18.4 kb
-  deletion", "12 kb → 2.01 kb", "240 kb shorter", "94.2 kb realigned", "not
-  aligned", "another route". A row is its largest change plus "+N more" for the
-  other changes drawn in it. A cited allele names its lane ahead of any larger
-  change (2026-11-15): rice qSW5's 950 bp allele sat in a lane named "370 bp
-  insertion +2 more", so the map named two of the story's three alleles. Colin
-  found the tags cryptic on the page (2026-11-11); the JBrowse forms track keeps
-  them, and `changeName`, `formLabel` and `describeForm` still default to them.
-- **The headline counts shift-only forms beside the reference's own**
-  (`onlyShifts`): AMY1 reads "3% of haplotypes here have GRCh38's structure, and
-  42% have its length with a stretch aligned elsewhere", the H3r structure
-  Bolognini 2024 finds commonest. The share is a sentence, not "GRCh38's
-  structure: 53%.", because under a known allele's card it stands alone
-  (2026-11-12).
+  deletion", "12 kb → 2.01 kb", "240 kb shorter", "not aligned", "another
+  route". A row is its largest change plus "+N more" for the other changes drawn
+  in it. A cited allele names its lane ahead of any larger change (2026-11-15):
+  rice qSW5's 950 bp allele sat in a lane named "370 bp insertion +2 more", so
+  the map named two of the story's three alleles. Colin found the tags cryptic
+  on the page (2026-11-11); the JBrowse forms track keeps them, and
+  `changeName`, `formLabel` and `describeForm` still default to them.
+- **The headline's share is a sentence**, not "GRCh38's structure: 53%.",
+  because under a known allele's card it stands alone (2026-11-12). Until
+  2026-12-11 it also counted forms whose only change was a "realigned" stretch
+  (a sidecar deletion paired with an insertion of its size); walks make no such
+  mark, and the sidecar cannot tell one, so the shift kind is gone.
 - **A tandem duplication is a mark of its own** (`duplication`), drawn over the
   copied stretch in Set1 blue `#377eb8`. AMY1's extra gene copies read "dup
   94.1kb".
@@ -278,32 +277,39 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   span over both drew the first as net (1,311 such cases genome-wide). Merging
   splits a multi-state record into one row per size, so `sites` and
   `nonReferenceMajority` count the records.
-- **A pure deletion and a pure insertion of one size are a shift, not a loss**
-  (`pairShifts`, within 10% and 1 kb or more, no further apart than twice that
-  size, and never with a replacement, since one paired with a 1.1 Mb parent's
-  residual drew a solid band across the window). 77 GSTM1 haplotypes carry both
-  and keep the gene, and C4's module swaps are shifts too. Drawn apart, GSTM1's
-  pairs made its null share read 84% instead of 68%.
-- **A size change replaces its site's bases unless one side is under 50 bp**
-  (`changeKind`). A site spans its record's REF. A state is an insertion where
-  that REF is under 50 bp, a deletion where it leaves under 50 bp to the state's
-  two-figure rounding, and otherwise a replacement. C4's 26 kb gain replaces
-  32.7 kb with 58.7 kb (wave record, 2026-10-21). Over every example's drawn
-  forms, 31 HPRC states replace, 63 of cattle's and 70 of Arabidopsis's, whose
-  callsets keep whole bubble alleles. The map draws a replacement as a pale band
-  over the site, named "32.7 kb replaced by 58.7 kb" to three figures, since the
-  new length comes from a two-figure size change.
-- **A restored parent's change is net** (`diffuse`), and so is a replacement
-  much wider than its change. A restored parent's sizes are what its children
-  leave unexplained: LPA's KIV-2 parent reads +78 kb beside the 11 kb child row
-  its forms also carry, so naming it "30.7 kb replaced by 109 kb" left out that
-  11 kb of the 120 kb they gain. The map names such a change "78 kb longer in 31
-  kb", and SMN's restored 1.6 Mb parent, whose 240 kb a solid bar over SMN1 drew
-  as gene loss on 14% of haplotypes, "240 kb shorter in 1.6 Mb". Format v3 of
-  the HPRC sidecar marks restored rows; cattle and Arabidopsis restore none.
-- **The map draws a deletion its own length centred in its site, then clamps
-  it**, since the sidecar records how much a form loses but not which bases. The
-  map puts an edge bar on a mark that runs past the window.
+- **A sidecar names an insertion, or a net change, and nothing else**
+  (`changeKind`, 2026-12-11). A sidecar holds a record's REF length exactly, a
+  state's size change to two figures, and each haplotype's state, not the
+  sequence. A deletion has 0 bp of the haplotype's own and an insertion 0 bp of
+  the reference, and anything else is "A replaced by B"; the sidecar knows
+  neither what a loss keeps nor B. So a gain at a REF of 0 bp is an insertion,
+  "3.4 kb insertion", and every other state is net: "15 kb shorter" where the
+  map named mouse nonagouti's site a "15 kb deletion", and "17 kb longer" where
+  it named cattle KIT's repeats "20.6 kb replaced by 37.6 kb". A merged row is
+  an insertion only where every record under it is. The map draws a net change
+  as a pale band over its site, keyed "shorter sequence here" or "longer
+  sequence here"; at a site of a base or a few it is the band's 3 px minimum.
+  Until then a state was an insertion at a REF under 50 bp, a deletion where it
+  left under 50 bp, and otherwise a replacement, and a deletion and an insertion
+  of one size nearby were a "realigned" shift (`pairShifts`): names the sidecar
+  cannot back.
+- **Net changes placed and sized alike share a row as replacements did**: one
+  direction, each side within a tenth or 50 bp. Rice PSTOL1's gains of 66–73 kb
+  are one row, "66–73 kb longer", as they were one "66–73 kb insertion".
+- **The callset headline counts states within 50 bp of the reference's length**:
+  "33% of haplotypes here have no size change of 50 bp or more", and the
+  reference row reads "No size change of 50 bp or more". State 0 is a size
+  within 50 bp of the reference's, with the sequence not compared, so it is not
+  the reference's structure.
+- **A change over a site far wider than itself is diffuse** (`diffuse`): more
+  than twice its size and 10 kb, and never alike with another, since copy
+  numbers a repeat apart chain. SMN's 1.6 Mb site has routes 240 kb shorter,
+  while SMN1 itself is lost on 1–2% of haplotypes. Until 2026-12-11 a restored
+  parent's change was diffuse at any width; only HPRC's sidecar restores
+  parents, and the page no longer reads it.
+- **The map draws a net change over its whole site, then clamps it**, since the
+  sidecar records how much a form loses or gains but not which bases. The map
+  puts an edge bar on a mark that runs past the window.
 - **A site a form has no call at, or bypasses, is a dashed gap** in the bar over
   that site alone, keyed "no call, or another route".
 - **A form that only bypasses sites is "another route", not GRCh38's
@@ -321,8 +327,8 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   101%. HPRC is a panel chosen for diversity, so the page never calls a share a
   population frequency.
 - **Colours are the matrix's `svType` preset**: deletion `#e41a1c`, insertion
-  `#800080`, inversion `#ff7f00`. A replacement is the pale red or purple of its
-  net change.
+  `#800080`, inversion `#ff7f00`. A replacement or net change is the pale red or
+  purple of its direction.
 - **A window with no panel draws no map**: no sidecar, past
   `MAX_DETAIL_WINDOW_BP`, or nothing informative.
 
@@ -694,13 +700,10 @@ with a change the graph can place. Clicking a row relights the same drawing.
   half a second. Past the limit the figure says how many nodes the window folds
   to and points to the map. A window inside AMY1 reads on to the whole change,
   so zooming in draws the same 130 nodes and the page does not suggest it.
-- **The page keeps three readings graph-walks 9 gave up** (9.2.0 since
-  2026-11-25, for its `placeholderLimit`), in `pangenomeWalkForms.ts` and
-  `pangenomePanels.ts`:
-  - **A shift** (`pairWalkShifts`): a deletion of 1 kb or more and a gain within
-    10% of its size no further off than twice that size are the map's
-    "realigned" rows, by the rule graph-walks used until 9.0.0. Without it
-    AMY1's commonest row read "94.2 kb deletion +1 more".
+- **The page kept readings graph-walks 9 gave up** (9.2.0 since 2026-11-25, for
+  its `placeholderLimit`), in `pangenomeWalkForms.ts` and `pangenomePanels.ts`:
+  - A walk shift (`pairWalkShifts`), the map's "realigned" rows, went in
+    bf9b9968: a row reads as the deletions and insertions its walks make.
   - Until 2026-11-28 a lopsided replacement was an insertion or a deletion
     (`pageKind`); "A graph page" above has the rule now.
   - **Sidecar changes placed and sized alike share a row** (`alikeKeys`): one

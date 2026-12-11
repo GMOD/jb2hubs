@@ -41,7 +41,6 @@ const SIZED_KINDS = new Set([
   'insertion',
   'replacement',
   'net',
-  'shift',
   'duplication',
 ])
 
@@ -63,19 +62,12 @@ const STATE_TAGS: Record<StateMark['kind'], string> = {
 
 const signedSize = (n: number) => `${n < 0 ? '-' : '+'}${sizeTag(Math.abs(n))}`
 
-// Whether a shift's net change says more than its two-figure size can: a 94
-// kb shift 62 bp short is a shift, and one 2.8 kb longer says so
-const shiftChanges = (m: ChangeMark) =>
-  Math.abs(m.delta) >= 10 ** Math.max(0, Math.floor(Math.log10(sizeOf(m))) - 1)
-
 const tag = (m: ChangeMark) =>
   m.kind === 'net'
     ? `net ${signedSize(m.delta)}`
-    : m.kind === 'shift'
-      ? `shift ${sizeTag(sizeOf(m))}${shiftChanges(m) ? ` net ${signedSize(m.delta)}` : ''}`
-      : markTag({ ...m, kind: m.kind })
+    : markTag({ ...m, kind: m.kind })
 
-// "del 18kb", "repl 32.7kb->58.7kb", "shift 94.2kb": gfa-tabix's markTag, as
+// "del 18kb", "repl 32.7kb->58.7kb", "net +78kb": gfa-tabix's markTag, as
 // the JBrowse forms track names a change; the page says it in words with
 // plainName. A sidecar's mark, which has no state, knows its size change and
 // not its route, so a diffuse replacement off one is named net, "net +78kb":
@@ -144,10 +136,6 @@ const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
       : `${spaced(m.delta)} duplication`,
   inversion: m => `${spaced(m.refEnd - m.refStart)} inversion`,
   net: m => shorterOrLonger(m.delta),
-  shift: m =>
-    tag(m).includes(' net ')
-      ? `${spaced(sizeOf(m))} realigned, ${shorterOrLonger(m.delta)}`
-      : `${spaced(sizeOf(m))} realigned`,
   replacement: m => sidedName(m.refEnd - m.refStart, m.altLength),
 }
 
@@ -155,10 +143,9 @@ const wordKind = (m: ChangeMark) =>
   m.state === undefined && diffuse(m) ? 'net' : m.kind
 
 // A change in words for the page, where changeName's tags read as code: "18.4
-// kb deletion", "12 kb replaced by 2.01 kb", "240 kb shorter", "94.2 kb
-// realigned". A deletion or insertion is one whose other side is 0 bp; GSTT1's
-// 37,159 bp that leave 6 bp read "37.2 kb replaced by 6 bp". The JBrowse forms
-// track keeps changeName's.
+// kb deletion", "12 kb replaced by 2.01 kb", "240 kb shorter". A deletion or
+// insertion is one whose other side is 0 bp; GSTT1's 37,159 bp that leave 6 bp
+// read "37.2 kb replaced by 6 bp". The JBrowse forms track keeps changeName's.
 export const plainName = (m: FormMark) =>
   isChange(m) ? CHANGE_WORDS[wordKind(m)](m) : STATE_WORDS[m.kind]
 
@@ -189,6 +176,7 @@ const RANGED_SIDES: Partial<
   inversion: m => [
     m.spread?.refLength ?? [m.refEnd - m.refStart, m.refEnd - m.refStart],
   ],
+  net: m => [[Math.abs(m.delta), Math.abs(m.delta)]],
   replacement: m =>
     m.spread
       ? [m.spread.refLength, m.spread.altLength]
@@ -221,7 +209,9 @@ export function rangedName(m: FormMark, alike: FormMark[]) {
         : altSide?.[1] === 0
           ? `${sides[0]} deletion`
           : sides.join(' replaced by ')
-      : `${sides[0]} ${m.kind}`
+      : isChange(m) && wordKind(m) === 'net'
+        ? `${sides[0]} ${m.delta < 0 ? 'shorter' : 'longer'}`
+        : `${sides[0]} ${m.kind}`
 }
 
 const GRAPH_FLANK_BP = 2000
@@ -369,15 +359,13 @@ export interface StructuralPanel {
   pastEdge: number
   // whom the shares are of: those placed, and those not read whole here,
   // whose change at an edge sets them apart; then those with GRCh38's
-  // structure, and those whose only change is a stretch shifted at the same
-  // length
+  // structure
   placed: number
   reference: number
   // placed, in no row: StructuralFormsResult's leftOut, by why
   leftOut: number
   leftOutWhy: Record<LeftOut['why'], number>
   floorBp?: number
-  shiftedOnly: number
   siteSpans: StructuralFormsResult['informativeSites']
   // every change a form carries, with the haplotypes that carry it over all
   // forms, commonest first, and how many carry it or a `similar` change
@@ -426,23 +414,23 @@ const COUNTED_KINDS = new Set([
   'insertion',
   'replacement',
   'net',
-  'shift',
   'inversion',
   'duplication',
 ])
 
 // One change sized twice: the same kind, sizes within 10%, overlapping sites.
-// GSTT1's insertion is 54 kb on 190 haplotypes and 55 kb on 20. A net change
-// is never similar to another, since copy numbers a repeat apart chain:
-// AMY1's rare 190 kb gain read as common. A replacement's direction is part
-// of it, while a shift's few bases of net change are not: AMY1's 94.2 kb
-// shift is one change on 187 haplotypes, 15 of them 2.8 kb longer.
+// GSTT1's insertion is 54 kb on 190 haplotypes and 55 kb on 20. A change over
+// a site far wider than itself is never similar to another, since copy
+// numbers a repeat apart chain: AMY1's rare 190 kb gain read as common. A
+// replacement's direction is part of it, as is a net change's.
+const directed = (m: FormMark) => m.kind === 'replacement' || m.kind === 'net'
+
 export const similar = (a: FormMark, b: FormMark) =>
   changeKey(a) === changeKey(b) ||
   (!diffuse(a) &&
     !diffuse(b) &&
     a.kind === b.kind &&
-    (a.kind !== 'replacement' || gains(a) === gains(b)) &&
+    (!directed(a) || gains(a) === gains(b)) &&
     Math.abs(sizeOf(a) - sizeOf(b)) <= 0.1 * Math.max(sizeOf(a), sizeOf(b)) &&
     a.start <= b.end &&
     b.start <= a.end)
@@ -541,7 +529,7 @@ const SIDE_SLACK_BP = 50
 const sidesAlike = (a: FormMark, b: FormMark) =>
   !isChange(a) ||
   !isChange(b) ||
-  (a.kind !== 'replacement' && a.kind !== 'duplication') ||
+  (a.kind !== 'replacement' && a.kind !== 'net' && a.kind !== 'duplication') ||
   (
     [
       [a.refLength, b.refLength],
@@ -559,7 +547,7 @@ const placedAlike = (a: FormMark, b: FormMark) => {
     !diffuse(b) &&
     a.kind === b.kind &&
     a.kind !== 'inversion' &&
-    (a.kind !== 'replacement' || gains(a) === gains(b)) &&
+    (!directed(a) || gains(a) === gains(b)) &&
     sidesAlike(a, b) &&
     Math.abs(sizeOf(a) - sizeOf(b)) <= slack &&
     a.start <= b.end + slack &&
@@ -1115,13 +1103,6 @@ export function structuralPanel(
         leftOut: leftOut.size,
         leftOutWhy: leftOutCounts(result.leftOut ?? []),
         floorBp: result.floorBp,
-        shiftedOnly: result.forms
-          .filter(
-            f =>
-              f.onlyShifts ??
-              (f.marks.length > 0 && f.marks.every(m => m.kind === 'shift')),
-          )
-          .reduce((n, f) => n + f.members.length, 0),
         siteSpans: result.informativeSites,
         changes: changesByCarriers(result.forms),
         alleleNames,

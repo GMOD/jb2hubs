@@ -394,7 +394,7 @@ test('the live region reads the title and the headline, or the reading', () => {
   )!
   assert.equal(
     spoken(answer({ title: 'X', reading: reading({ panel }) }), 'GRCh38'),
-    "X. 50% of haplotypes here have GRCh38's structure.",
+    'X. 50% of haplotypes here have no size change of 50 bp or more.',
   )
 })
 
@@ -410,33 +410,27 @@ test('where the rows state a floor, the reference row and headline say no change
     floorBp,
     exact: true,
   })
+  assert.equal(referenceRowLabel(panel(1000)), 'No change of 1 kb or more')
   assert.equal(
-    referenceRowLabel(panel(1000), 'GRCh38'),
-    'No change of 1 kb or more',
-  )
-  assert.equal(
-    headline(panel(1000), 'GRCh38'),
+    headline(panel(1000)),
     '50% of haplotypes here have no change of 1 kb or more.',
   )
   assert.equal(
-    headline({ ...panel(1000), reference: 0 }, 'GRCh38'),
+    headline({ ...panel(1000), reference: 0 }),
     'Every haplotype read in full here has a change of 1 kb or more.',
   )
   assert.equal(
-    headline({ ...panel(1000), reference: 1, placed: 462 }, 'GRCh38'),
+    headline({ ...panel(1000), reference: 1, placed: 462 }),
     'Under 1% of haplotypes here have no change of 1 kb or more.',
   )
+  assert.equal(referenceRowLabel(panel(50)), 'No change of 50 bp or more')
   assert.equal(
-    referenceRowLabel(panel(50), 'GRCh38'),
-    'No change of 50 bp or more',
-  )
-  assert.equal(
-    headline(panel(50), 'GRCh38'),
+    headline(panel(50)),
     '50% of haplotypes here have no change of 50 bp or more.',
   )
   assert.equal(
-    referenceRowLabel({ floorBp: undefined }, 'GRCh38'),
-    "GRCh38's structure",
+    referenceRowLabel({ floorBp: undefined }),
+    'No size change of 50 bp or more',
   )
 })
 
@@ -454,8 +448,8 @@ test('the headline names no change, however many carry it', () => {
     ),
   )!
   assert.equal(
-    headline(panel, 'GRCh38'),
-    "98% of haplotypes here have GRCh38's structure.",
+    headline(panel),
+    '98% of haplotypes here have no size change of 50 bp or more.',
   )
 })
 
@@ -474,7 +468,7 @@ test('haplotypes the rows leave out are counted apart, each with words true of i
     floorBp: 1000,
   }
   assert.match(
-    headline(panel, 'GRCh38'),
+    headline(panel),
     /^Every haplotype read in full here has a change of 1 kb or more\. 50% have a change of 1 kb or more that no row splits out\.$/,
   )
   assert.equal(

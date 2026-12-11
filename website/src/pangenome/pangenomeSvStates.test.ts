@@ -9,7 +9,6 @@ import {
   formatSvStateRow,
   mergeSplitEvents,
   minCarriersFor,
-  pairShifts,
   parseSvStateRow,
   structuralForms,
   HPRC_MIN_CARRIERS,
@@ -83,7 +82,7 @@ test('a form marks each site where it is not the reference, in order', () => {
   const result = structuralForms(
     [
       parseSvStateRow('chr1\t100\t200\tdel\t1:-1700\t1100'),
-      parseSvStateRow('chr1\t300\t301\tins\t1:+6400\t0011'),
+      parseSvStateRow('chr1\t300\t300\tins\t1:+6400\t0011'),
       parseSvStateRow('chr1\t400\t900\tinv\tv:inv\t..vv'),
     ],
     haplotypes,
@@ -93,11 +92,11 @@ test('a form marks each site where it is not the reference, in order', () => {
     result.forms.map(f => f.marks),
     [
       [
-        sizedChange('insertion', { site: 1, start: 300, end: 301 }, 6400),
+        sizedChange('insertion', { site: 1, start: 300, end: 300 }, 6400),
         sizedChange('inversion', { site: 2, start: 400, end: 900 }, 0),
       ],
       [
-        sizedChange('deletion', { site: 0, start: 100, end: 200 }, -1700),
+        sizedChange('net', { site: 0, start: 100, end: 200 }, -1700),
         { site: 2, start: 400, end: 900, kind: 'uncalled' },
       ],
     ],
@@ -108,36 +107,11 @@ test('a form marks each site where it is not the reference, in order', () => {
   )
 })
 
-// GSTM1: 77 haplotypes carry an 18 kb deletion over the gene and an 18 kb
-// insertion at its end, which is the reference's length.
-test('a deletion and an insertion of one size pair into a shift', () => {
-  const marks = pairShifts([
-    sizedChange('deletion', { site: 0, start: 100, end: 18_200 }, -18_000),
-    sizedChange('insertion', { site: 1, start: 20_000, end: 20_001 }, 17_000),
-    sizedChange('insertion', { site: 2, start: 30_000, end: 30_001 }, 300),
-  ])
-  assert.deepEqual(marks, [
-    {
-      ...sizedChange('shift', { site: 0, start: 100, end: 20_001 }, 0),
-      shiftedBp: 18_000,
-    },
-    sizedChange('insertion', { site: 2, start: 30_000, end: 30_001 }, 300),
-  ])
-  // a size apart by more than 10% is two changes
-  assert.equal(
-    pairShifts([
-      sizedChange('deletion', { site: 0, start: 100, end: 18_200 }, -18_000),
-      sizedChange('insertion', { site: 1, start: 20_000, end: 20_001 }, 6400),
-    ]).length,
-    2,
-  )
-})
-
 // C4: vcfwave anchors the extra 26 kb module at a dozen bases of one snarl.
 test('one size change split over records of one snarl is one record', () => {
   const merged = mergeSplitEvents([
-    parseSvStateRow('chr6\t100\t101\t>1>9_1\t1:+26000\t10..0'),
-    parseSvStateRow('chr6\t500\t501\t>1>9_2;chr6:501_0\t1:+26000\t01..0'),
+    parseSvStateRow('chr6\t100\t100\t>1>9_1\t1:+26000\t10..0'),
+    parseSvStateRow('chr6\t500\t500\t>1>9_2;chr6:501_0\t1:+26000\t01..0'),
     parseSvStateRow('chr6\t600\t601\t>1>9_3\t1:+33000\t00_.1'),
     parseSvStateRow('chr6\t700\t900\t>5>6\t1:-1700\t11000'),
   ])
@@ -145,7 +119,7 @@ test('one size change split over records of one snarl is one record', () => {
     {
       chrom: 'chr6',
       start: 100,
-      end: 501,
+      end: 500,
       id: '>1>9',
       states: '1:26000',
       genotypes: '11_.0',
@@ -158,7 +132,7 @@ test('one size change split over records of one snarl is one record', () => {
       id: '>1>9',
       states: '1:33000',
       genotypes: '00_.1',
-      kinds: new Map([['1', 'insertion']]),
+      kinds: new Map([['1', 'net']]),
     },
     {
       chrom: 'chr6',
@@ -171,18 +145,14 @@ test('one size change split over records of one snarl is one record', () => {
   ])
 })
 
-// Checked against the release's wave callset on 2026-10-21: GSTM1's deletion
-// is REF 18,446 to 1, C4's 26 kb gain REF 32,738 to 59,108, and LPA's KIV-2
-// gains replace a 30,736 bp array.
-test('a state inserts, deletes, or replaces its site', () => {
-  assert.equal(changeKind(1, 18_000), 'insertion')
-  assert.equal(changeKind(18_446, -18_000), 'deletion')
-  assert.equal(changeKind(32_738, 26_000), 'replacement')
-  assert.equal(changeKind(30_736, 78_000), 'replacement')
-  assert.equal(changeKind(176_380, -94_000), 'replacement')
-  // 100 bp to 200 bp is a replacement, 5 bp to 300 bp an insertion
-  assert.equal(changeKind(100, 100), 'replacement')
-  assert.equal(changeKind(5, 300), 'insertion')
+// Mouse's sidecar on 2026-12-11: Mx1's exons are +3400 at a REF of 0 bp, the
+// nonagouti site -15000 over 14,705 bp, Nnt's exons +16000 over 13 bp.
+test('a state inserts only at a REF of 0 bp, and otherwise is net', () => {
+  assert.equal(changeKind(0, 3400), 'insertion')
+  assert.equal(changeKind(14_705, -15_000), 'net')
+  assert.equal(changeKind(13, 16_000), 'net')
+  assert.equal(changeKind(1, 6900), 'net')
+  assert.equal(changeKind(20_622, 17_000), 'net')
 })
 
 test("a restored parent's row says so, and its replacement is net", () => {
@@ -199,15 +169,15 @@ test("a restored parent's row says so, and its replacement is net", () => {
   )
 })
 
-test('split records that each replace bases merge into a replacement', () => {
+test('split records merge into an insertion only where every one inserts', () => {
   const [merged] = mergeSplitEvents([
-    parseSvStateRow('chr6\t100\t101\t>1>9_1\t1:+5000\t10..0'),
+    parseSvStateRow('chr6\t100\t100\t>1>9_1\t1:+5000\t10..0'),
     parseSvStateRow('chr6\t500\t900\t>1>9_2\t1:+5000\t01..0'),
   ])
-  assert.deepEqual(merged!.kinds, new Map([['1', 'replacement']]))
+  assert.deepEqual(merged!.kinds, new Map([['1', 'net']]))
 })
 
-test('a gain at a site wider than the structural floor is a replacement', () => {
+test('a change at a site with reference bases is net', () => {
   const result = structuralForms(
     [
       parseSvStateRow(
@@ -219,7 +189,7 @@ test('a gain at a site wider than the structural floor is a replacement', () => 
   )
   assert.deepEqual(
     result.forms.map(f => f.marks.map(m => [m.kind, sizeOf(m), gains(m)])),
-    [[], [['replacement', 78_000, true]], [['replacement', 20_000, false]]],
+    [[], [['net', 78_000, true]], [['net', 20_000, false]]],
   )
   assert.deepEqual(
     result.forms.map(f => f.deltas),
@@ -355,29 +325,6 @@ test('one size change merges only across records near each other', () => {
   )
 })
 
-test('a deletion pairs with no insertion far from it or net across a parent', () => {
-  // 18 kb apart by 200 kb
-  assert.deepEqual(
-    pairShifts([
-      sizedChange('deletion', { site: 0, start: 100, end: 18_200 }, -18_000),
-      sizedChange(
-        'insertion',
-        { site: 1, start: 220_000, end: 220_001 },
-        18_000,
-      ),
-    ]).map(m => m.kind),
-    ['deletion', 'insertion'],
-  )
-  // a residual 8 kb shorter somewhere in an 800 kb parent
-  assert.deepEqual(
-    pairShifts([
-      sizedChange('replacement', { site: 0, start: 0, end: 800_000 }, -8000),
-      sizedChange('insertion', { site: 1, start: 9000, end: 9001 }, 8000),
-    ]).map(m => m.kind),
-    ['replacement', 'insertion'],
-  )
-})
-
 // chr3:90,699,772 has 384 carriers, 74 no calls and 4 bypasses: the 4 fold
 // into the carriers' form, and counted from the raw row the share read 101%.
 test("a site's carriers never pass the haplotypes aligned there", () => {
@@ -385,7 +332,7 @@ test("a site's carriers never pass the haplotypes aligned there", () => {
   const result = structuralForms(
     [
       parseSvStateRow(
-        `chr1\t100\t101\ta\t1:+110\t${'1'.repeat(10)}${'_'.repeat(3)}${'.'.repeat(7)}`,
+        `chr1\t100\t100\ta\t1:+110\t${'1'.repeat(10)}${'_'.repeat(3)}${'.'.repeat(7)}`,
       ),
       parseSvStateRow(`chr1\t200\t201\tb\t1:-2000\t${'0'.repeat(20)}`),
     ],
