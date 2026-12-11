@@ -253,10 +253,11 @@ have no walk file and keep the sidecar.
   Chrome's CPU throttle cannot slow the read: DevTools refuses
   `Emulation.setCPUThrottlingRate` on a worker, so a 4x run of the page timed
   8.4 s, unthrottled where it counts.
-- **20 of 19,369 gene windows pass the budget** (2026-10-21), HLA-DRB1 among
-  them, and each says so in 0.2–3.2 s. A walk-file `dp` tag would remove the
-  budget but does not pay for its rebuild on its own:
-  `agent-docs/ideas/waiting-on-a-number/hprc-walk-dp-tag.md`.
+- **20 of 19,369 gene windows pass the budget** (2026-10-21), each saying so in
+  0.2–3.2 s. HLA-DRB1 was among them and is not now: on 2026-12-11 it read its
+  walks in 8.2 s, widened from its 31 kb gene to the 114 kb its changes span. A
+  walk-file `dp` tag would remove the budget but does not pay for its rebuild on
+  its own: `agent-docs/ideas/waiting-on-a-number/hprc-walk-dp-tag.md`.
 - **graph-walks 6 refuses a read past its budgets too** (`WALK_BUDGETS`: 8 MB of
   the window's tiles, 2 MB of its departure records), which graph-walks 4's
   `formsCut` read without limit. `WalkFormsTooLarge` covers those refusals.
