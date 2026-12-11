@@ -13,9 +13,9 @@ interface ReplyError {
 export type Posted<Request> = Request & { id: number }
 
 export type Reply<Result, Progress = never> =
-  | { id: number; result: Result; error?: undefined; progress?: undefined }
-  | { id: number; error: ReplyError; progress?: undefined }
-  | { id: number; progress: Progress; error?: undefined; result?: undefined }
+  | { id: number; result: Result; error?: undefined }
+  | { id: number; error: ReplyError }
+  | { id: number; progress: Progress }
 
 export interface PangenomeWorker<Request, Result, Progress = never> {
   postMessage(request: Posted<Request>): void
@@ -163,7 +163,7 @@ export function workerClient<Request, Result, Progress = never>(
       const w = spawn()
       w.addEventListener('message', ({ data }) => {
         const p = pending.get(data.id)
-        if (data.progress !== undefined) {
+        if ('progress' in data) {
           p?.onProgress?.(data.progress)
         } else if (data.error === undefined) {
           p?.resolve(data.result)
@@ -219,11 +219,11 @@ export function workerClient<Request, Result, Progress = never>(
         )
       }
       const timer =
-        deadline &&
-        deadlineMs !== undefined &&
-        setTimeout(() => {
-          abandon(deadline.error(deadlineMs))
-        }, deadlineMs)
+        deadline && deadlineMs !== undefined
+          ? setTimeout(() => {
+              abandon(deadline.error(deadlineMs))
+            }, deadlineMs)
+          : undefined
       signal?.addEventListener('abort', abort, { once: true })
       const posted = { ...request, id }
       pending.set(id, {
