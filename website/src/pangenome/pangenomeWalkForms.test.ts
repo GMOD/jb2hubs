@@ -225,6 +225,32 @@ test('a change running past the window and read whole is written as what it is, 
   )
 })
 
+test('a place a walk passes twice, as in a tandem copy, is no call unless the place holds the whole twice-passed stretch', () => {
+  const insertion = change(5000, 5000, 1800)
+  const deletion = change(1000, 1600, 0)
+  const twice = (
+    n: number,
+    prefix: string,
+    departures: Departure[],
+    passedTwice: [number, number][],
+  ) => many(n, prefix, departures, WIDE).map(h => ({ ...h, passedTwice }))
+  assert.deepEqual(
+    named([
+      ...many(100, 'REF', [], WIDE),
+      ...many(10, 'INS', [insertion], WIDE),
+      ...twice(6, 'ACROSS', [insertion], [[4000, 6000]]),
+      ...twice(5, 'WITHIN', [deletion], [[1100, 1500]]),
+      ...many(5, 'DEL', [deletion], WIDE),
+    ]),
+    [
+      ['', 100],
+      ['1.8 kb insertion', 10],
+      ['~600 bp deletion', 10],
+      ['no call at 0.005 Mb', 6],
+    ],
+  )
+})
+
 test('changes running past either edge of the window say which', () => {
   const panel = panelOf([
     ...many(100, 'REF', [], WIDE),
