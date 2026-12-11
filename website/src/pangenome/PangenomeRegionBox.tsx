@@ -15,6 +15,7 @@ import {
 } from './pangenomeAnswer.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
+import { graphLayoutOf } from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
 import {
   carriersHere,
@@ -145,6 +146,8 @@ function Answer({
   onFocus: (haplotype?: string) => void
 }) {
   const [expand, setExpand] = useState<string[]>([])
+  const [layoutParam, setLayout] = useUrlState('layout', 'stress')
+  const layout = graphLayoutOf(layoutParam)
   const { region, reading, launches } = answer
   const { walksUrl } = dataset
   const panel = reading?.panel
@@ -165,6 +168,7 @@ function Answer({
       ? {
           walksUrl,
           region,
+          layout,
           haplotype: lit.haplotype,
           haplotypes: reading.matrixRows.order,
           lit: litRows(panel, lit, focused !== undefined),
@@ -268,6 +272,8 @@ function Answer({
         <PangenomeGraph
           region={region}
           drawing={drawing}
+          layout={layout}
+          onLayout={setLayout}
           onExpand={haplotype => {
             setExpand([...expand, haplotype])
           }}

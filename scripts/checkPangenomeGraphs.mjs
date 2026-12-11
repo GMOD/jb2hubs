@@ -28,6 +28,7 @@
 // Usage:
 //   pnpm check-pangenome-graphs https://genomes.jbrowse.org
 //   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfhr,c4
+//   pnpm check-pangenome-graphs http://localhost:4321 --layout fmmm
 //
 // With --out, results.json and every drawing's SVG land in <dir>.
 
@@ -46,12 +47,13 @@ const { values, positionals } = parseArgs({
     out: { type: 'string' },
     examples: { type: 'string' },
     timeout: { type: 'string', default: '45000' },
+    layout: { type: 'string' },
   },
 })
 const [base] = positionals
 if (!base) {
   throw new Error(
-    'usage: check-pangenome-graphs <base url> [--out dir] [--examples id,id] [--timeout ms]',
+    'usage: check-pangenome-graphs <base url> [--out dir] [--examples id,id] [--timeout ms] [--layout stress|fmmm]',
   )
 }
 const SITE = base.replace(/\/+$/, '')
@@ -639,7 +641,7 @@ async function checkExample(example) {
     pageErrors.push(String(e).split('\n')[0])
   })
   await page.goto(
-    `${pangenomePage}?region=${encodeURIComponent(example.label)}`,
+    `${pangenomePage}?region=${encodeURIComponent(example.label)}${values.layout ? `&layout=${values.layout}` : ''}`,
     { waitUntil: 'domcontentloaded' },
   )
   const shown = await mapShown(page)

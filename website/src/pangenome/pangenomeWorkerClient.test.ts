@@ -72,6 +72,7 @@ const live = () => new AbortController().signal
 const req = (region: typeof lpa, haplotype?: string) => ({
   walksUrl: 'w',
   region,
+  layout: 'stress' as const,
   haplotype,
   haplotypes: [],
   lit: [],

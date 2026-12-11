@@ -6,11 +6,11 @@
 import '../styles/pangenome.css'
 
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
-import { layoutClient } from './pangenomeGraphLayout.ts'
+import { GRAPH_LAYOUTS, layoutClient } from './pangenomeGraphLayout.ts'
 import { bp, foldCaption } from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
 
-import type { GraphRequest } from './pangenomeGraphLayout.ts'
+import type { GraphLayout, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 
 // The page gives up on a stalled read or layout after this long.
@@ -47,10 +47,14 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 export default function PangenomeGraph({
   region,
   drawing,
+  layout,
+  onLayout,
   onExpand,
 }: {
   region: ParsedRegion
   drawing: ReturnType<typeof useGraphDrawing>
+  layout: GraphLayout
+  onLayout: (layout: GraphLayout) => void
   onExpand: (haplotype: string) => void
 }) {
   const { data, error, isLoading, failed } = drawing
@@ -70,6 +74,26 @@ export default function PangenomeGraph({
       className="ui-graph"
       aria-busy={isLoading}
     >
+      <p
+        className="ui-actions ui-graph-layouts"
+        role="group"
+        aria-label="Graph layout"
+      >
+        {GRAPH_LAYOUTS.map(({ value, label, about }) => (
+          <button
+            key={value}
+            type="button"
+            className="ui-chip-btn"
+            aria-pressed={value === layout}
+            title={about}
+            onClick={() => {
+              onLayout(value)
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </p>
       {failed ? (
         <p className="ui-error">
           {error instanceof DOMException && error.name === 'TimeoutError'

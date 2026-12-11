@@ -811,7 +811,18 @@ with a change the graph can place. Clicking a row relights the same drawing.
   | LPA     | 5.8 s        | 5,465 ms            | 6.1 s       | 84 ms              |
   | GSTT1   | 1.2 s        | 547 ms              | 0.9 s       | none               |
 
-- **Stress, not FMMM:** FMMM is 434 KB of wasm and draws a tangle at this size.
+- **Stress by default, FMMM a click away** (Colin, 2026-12-11: "people like fmmm
+  even if its not linearized"). A row of chips over the graph switches between
+  them and `?layout=` keeps the pick. Stress keeps the reference straight; FMMM
+  is 434 KB of wasm the worker already carries and settles the fold freely. Both
+  place the folded cut once per window.
+- **No tube map on the page** (an Opus review, 2026-12-11). bandage-core's tube
+  map drew the CFHR3–CFHR1 deletion as a grey bar stacked under the reference,
+  with no gene outlines, one colour for every lit row, and a log-scaled stroke
+  for the haplotype count, which Colin ruled out on 2026-11-25. Offer it again
+  with each lit row's tube in its row's colour, gene outlines and labels, the
+  deletion route drawn apart, a linear capped width or a share number, and a
+  render Colin approves first.
 - **The licence:** bandage-core is GPL-3.0-or-later. `PangenomeGraph.tsx` and
   its layout worker are the only modules that load it: the worker imports it,
   and `PangenomeGraph.tsx` starts the worker on the first click. Each carries an
@@ -948,16 +959,16 @@ matrix, and KIR draws an almost empty matrix.
   case, and names its gene on the map whole, not by prefix: HP, mouse's a and
   fly's w, g, f and px drew grey in their own examples. The box suggests only
   genes on a sequence the graph holds, since mouse's graph has no chrY for Sry.
-- **The url holds the question as `?region=` and a clicked row as `?row=`.** A
-  bare visit writes its opening example into the url, so every view the page
-  shows can be copied as a link; asking a new question clears `?row=`. While the
-  first drawing of a graph loads, the page says so in the space the graph will
-  fill (2026-12-10: a bare visit showed neither the place nor that the graph was
-  coming). Open in JBrowse and the other launches sit beside the answer's
-  heading, so the map and the graph read as one block (Colin's pick,
-  2026-12-10). A window past `MAX_DETAIL_WINDOW_BP` (150 kb) gets the graph,
-  plus the bubble lanes where the dataset has no callset, since a callset has no
-  coarse tier.
+- **The url holds the question as `?region=`, a clicked row as `?row=` and a
+  layout other than stress as `?layout=`.** A bare visit writes its opening
+  example into the url, so every view the page shows can be copied as a link;
+  asking a new question clears `?row=`. While the first drawing of a graph
+  loads, the page says so in the space the graph will fill (2026-12-10: a bare
+  visit showed neither the place nor that the graph was coming). Open in JBrowse
+  and the other launches sit beside the answer's heading, so the map and the
+  graph read as one block (Colin's pick, 2026-12-10). A window past
+  `MAX_DETAIL_WINDOW_BP` (150 kb) gets the graph, plus the bubble lanes where
+  the dataset has no callset, since a callset has no coarse tier.
 - **The repo commits no panel.** `check-pangenome-launches` asks the live
   sidecar for each example's window the way the box does and boots what
   `regionLaunches` returns, so the check opens the urls the page offers. The

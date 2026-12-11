@@ -13,10 +13,31 @@ import type { PangenomeWorker } from './pangenomeWorkerClient.ts'
 // folded it is 12.
 export const FOLD_BELOW_BP = 1000
 
+// How the page lays the folded window out: bandage-core's stress or FMMM
+// force layout
+export const GRAPH_LAYOUTS = [
+  {
+    value: 'stress',
+    label: 'Stress',
+    about: 'Force-directed, the reference held straight',
+  },
+  {
+    value: 'fmmm',
+    label: 'FMMM',
+    about: "Force-directed, Bandage's own layout, settled freely",
+  },
+] as const
+
+export type GraphLayout = (typeof GRAPH_LAYOUTS)[number]['value']
+
+export const graphLayoutOf = (value: string): GraphLayout =>
+  GRAPH_LAYOUTS.find(l => l.value === value)?.value ?? 'stress'
+
 // The window folded, each lit row's haplotypes in its row's colour
 export interface GraphRequest {
   walksUrl: string
   region: ParsedRegion
+  layout: GraphLayout
   // the window's genes, outlined and named on the reference they lie on
   genes: WindowGene[]
   // the row whose walk is read in full where the file abridged it

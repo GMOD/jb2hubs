@@ -23,7 +23,11 @@ import {
 } from './pangenomeWalkCut.ts'
 import { serve } from './pangenomeWorkerClient.ts'
 
-import type { Drawn, GraphRequest } from './pangenomeGraphLayout.ts'
+import type {
+  Drawn,
+  GraphLayout,
+  GraphRequest,
+} from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 import type { GraphSpec } from '@jbrowse/bandage-core/grammar/spec'
 
@@ -33,7 +37,7 @@ const PATH_PX = NODE_PX / 2
 export const SPEC = {
   transform: [{ type: 'fold', threshold: FOLD_BELOW_BP }],
   // Plain JS: the reference drawn straight, an allele as a lens and a deletion
-  // as an arch. FMMM is 434 KB of wasm and draws a tangle at this size.
+  // as an arch. The page opens on it; FMMM is a click away.
   layout: { engine: 'stress' },
   nodes: {
     encoding: {
@@ -96,6 +100,9 @@ const LIT_COLOURS = (['blue', 'red', 'purple', 'green'] as const).map(
   },
 )
 
+const specOf = (layout: GraphLayout) =>
+  ({ ...SPEC, layout: { engine: layout } }) satisfies GraphSpec
+
 const dataRegion = ({ chrom, start, end }: ParsedRegion) =>
   `${chrom}:${start}-${end}`
 
@@ -136,6 +143,14 @@ const cutKey = (
 ) =>
   `${windowKey(walksUrl, region)} ${expand.join(' ')} of ${haplotypes.join(' ')}`
 
+const layoutKey = (
+  walksUrl: string,
+  region: ParsedRegion,
+  expand: string[],
+  haplotypes: string[],
+  layout: GraphLayout,
+) => `${layout} ${cutKey(walksUrl, region, expand, haplotypes)}`
+
 const cutOf = (
   walksUrl: string,
   region: ParsedRegion,
@@ -169,11 +184,13 @@ class NotFolded extends Error {
   }
 }
 
+// The folded cut is placed once, for every row's highlight
 async function layOut(
   walksUrl: string,
   region: ParsedRegion,
   expand: string[],
   haplotypes: string[],
+  layout: GraphLayout,
 ) {
   const { tables, runs } = await cutOf(walksUrl, region, expand, haplotypes)
   const name = `${region.chrom}:${region.start}-${region.end}`
@@ -183,11 +200,10 @@ async function layOut(
   if (graph.nodes.length > FOLDED_NODE_LIMIT) {
     throw new TooTangled(graph.nodes.length)
   }
-  const { result } = await forceLayout(graph, SPEC, layoutEngine)
   return {
     graph,
     foldedBelowBp: folded ? FOLD_BELOW_BP : 0,
-    layout: result,
+    layout: (await forceLayout(graph, specOf(layout), layoutEngine)).result,
     abridged: tables ? abridgedWalks(tables) : [],
   }
 }
@@ -218,6 +234,7 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
 async function drawGraph({
   walksUrl,
   region,
+  layout,
   haplotype,
   haplotypes,
   lit,
@@ -229,9 +246,13 @@ async function drawGraph({
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
     .filter(h => shown.some(w => w.haplotype === h))
     .toSorted()
-  const { graph, foldedBelowBp, layout, abridged } = await layouts(
-    cutKey(walksUrl, region, full, haplotypes),
-    () => layOut(walksUrl, region, full, haplotypes),
+  const {
+    graph,
+    foldedBelowBp,
+    layout: placed,
+    abridged,
+  } = await layouts(layoutKey(walksUrl, region, full, haplotypes, layout), () =>
+    layOut(walksUrl, region, full, haplotypes, layout),
   )
   const rows = lit.slice(0, LIT_COLOURS.length)
   const { paths, edges, lanes } = splitByRows(
@@ -239,15 +260,17 @@ async function drawGraph({
     graph.edges,
     rows,
   )
-  const svg = figureSvg({ ...graph, paths, edges }, layout, {
-    spec: {
-      ...SPEC,
-      data: { region: dataRegion(region) },
-      walks: lanes.map(({ row, name }) => ({
-        name,
-        encoding: { color: { value: LIT_COLOURS[row]!.hex } },
-      })),
-    },
+  const split = { ...graph, paths, edges }
+  const spec = {
+    ...specOf(layout),
+    data: { region: dataRegion(region) },
+    walks: lanes.map(({ row, name }) => ({
+      name,
+      encoding: { color: { value: LIT_COLOURS[row]!.hex } },
+    })),
+  }
+  const svg = figureSvg(split, placed, {
+    spec,
     genes: pinned(genes, graph.referencePath),
   })
   return {
