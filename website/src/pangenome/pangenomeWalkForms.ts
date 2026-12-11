@@ -40,9 +40,6 @@ export class WalkFormsTooLarge extends Error {
   }
 }
 
-// What a read says to the page while it runs: the window's own read, which
-// holds nearly all of the time, then the reads of the edges where a change
-// runs past the window, one by one, then the placing of the haplotypes
 export type WalkFormsProgress =
   | { stage: 'reading' }
   | { stage: 'edges'; done: number; total: number }

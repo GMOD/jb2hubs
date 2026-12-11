@@ -47,15 +47,11 @@ export interface Reading {
   matrixRows: MatrixRows
 }
 
-// What the reader hears and asks of a read: the walk read's progress as it runs,
-// and to wait past the page's usual deadline for it
 export interface ReadHooks {
   onProgress?: (progress: WalkFormsProgress) => void
   patient?: boolean
 }
 
-// Why the walks could not be read: the error's name, and for a window past a
-// budget how far it would have to narrow and whether narrowing helps at all
 export interface FormsError {
   name: string
   fitsBp?: number
@@ -79,7 +75,6 @@ export interface RegionAnswer {
   // Undefined without a sidecar, and past MAX_DETAIL_WINDOW_BP, where the forms
   // would be hundreds of singletons.
   reading?: Reading
-  // the error that kept the forms from being read
   formsError?: FormsError
   launches: LaunchLink[]
 }

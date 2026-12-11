@@ -41,8 +41,6 @@ export class Superseded extends Error {
   }
 }
 
-// How far a too-large window would have to narrow, and whether narrowing helps
-// at all, which a departure read past its budget says it does not
 function tooLargeDetails(e: Error) {
   return {
     ...('fitsBp' in e && typeof e.fitsBp === 'number'
@@ -117,8 +115,6 @@ interface Options<Request> {
   deadline?: { ms: number; error: (ms: number) => Error }
 }
 
-// What one request asks beyond its window: to hear the worker's progress, and
-// a deadline of its own where the reader chose to wait longer
 export interface Hooks<Progress> {
   onProgress?: (progress: Progress) => void
   deadlineMs?: number

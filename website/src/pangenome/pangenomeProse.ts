@@ -368,7 +368,6 @@ function countSaid(
       : named([...members])
 }
 
-// What a walk read is doing, as the box says it while the reader waits
 export const readingStage = (progress?: WalkFormsProgress) =>
   progress?.stage === 'edges'
     ? `Reading past the window's edges, ${progress.done} of ${progress.total}`
@@ -378,10 +377,6 @@ export const readingStage = (progress?: WalkFormsProgress) =>
 
 const seconds = (ms: number) => `${ms / 1000} s`
 
-// Why the walks of a window went unread, and what would read them: a window past
-// a budget says how far to narrow, or that narrowing does not help; one past the
-// page's deadline says it is the page that gave up, which waiting longer may
-// answer.
 export function formsErrorNote(
   { name, fitsBp, zoomHelps }: FormsError,
   patient = false,

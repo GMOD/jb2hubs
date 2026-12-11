@@ -235,7 +235,9 @@ have no walk file and keep the sidecar.
   which holds nearly all the time; each edge read where a change runs past the
   window, counted done of total; the placing) through the shared worker client,
   and `ReadingStatus` shows a spinner, the stage, and "7 s of up to 18 s" over a
-  bar of the same. gfa-tabix reports no progress inside its read, so the
+  bar of the same; the clock starts at the first progress message, so the gene
+  lookup before it is not counted, and a window that reads no walks shows no
+  clock. gfa-tabix reports no progress inside its read, so the
   window's own read is one stage with no count; a byte count there waits on a
   hook in gfa-tabix's container reads. MHC class II passes the budget and says
   so in about 3 s, the plain cut that counts its steps. The box's own deadline

@@ -320,9 +320,27 @@ function useSecondsSinceMount() {
   return seconds
 }
 
-// A walk read in progress: the stage it is at, and the time it has taken against
-// the time the page will wait, so a reader sees both that it is working and
-// when it will stop. A reader who chose to wait can stop waiting.
+function ReadingClock({ patient }: { patient: boolean }) {
+  const elapsed = useSecondsSinceMount()
+  const limit =
+    (patient ? PATIENT_WALK_FORMS_DEADLINE_MS : WALK_FORMS_DEADLINE_MS) / 1000
+  return (
+    <>
+      <span
+        className="ui-hint"
+        aria-hidden="true"
+      >
+        {elapsed} s of up to {limit} s
+      </span>
+      <progress
+        value={Math.min(elapsed, limit)}
+        max={limit}
+        aria-hidden="true"
+      />
+    </>
+  )
+}
+
 function ReadingStatus({
   progress,
   patient,
@@ -332,9 +350,6 @@ function ReadingStatus({
   patient: boolean
   onStop: () => void
 }) {
-  const elapsed = useSecondsSinceMount()
-  const limit =
-    (patient ? PATIENT_WALK_FORMS_DEADLINE_MS : WALK_FORMS_DEADLINE_MS) / 1000
   return (
     <div
       className="ui-reading"
@@ -346,14 +361,7 @@ function ReadingStatus({
       />
       <div className="ui-reading-text">
         <span>{readingStage(progress)}…</span>
-        <span className="ui-hint">
-          {elapsed} s of up to {limit} s
-        </span>
-        <progress
-          value={Math.min(elapsed, limit)}
-          max={limit}
-          aria-hidden="true"
-        />
+        {progress && <ReadingClock patient={patient} />}
       </div>
       {patient && (
         <button
@@ -473,8 +481,6 @@ export default function PangenomeRegionBox({
   })
   const [row, setRow] = useUrlState('row', '')
   const question = useRef<AbortController | undefined>(undefined)
-  // The question a reader chose to wait longer on; any other question reads
-  // as usual, so nothing needs clearing when the box moves on.
   const [patientFor, setPatientFor] = useState('')
   const patient = patientFor === asked
   const readKey = `${asked} ${patient}`
@@ -525,6 +531,7 @@ export default function PangenomeRegionBox({
       }
     } else if (text) {
       setRow('')
+      setPatientFor('')
       setAsked(text)
     }
   }
