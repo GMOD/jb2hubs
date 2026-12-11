@@ -151,16 +151,16 @@ window in the /protein-browser's shape:
 - **A row counts the haplotypes the rows leave out**, with a share, since they
   are placed: those gfa-tabix puts in the reference's form with a change of the
   floor or more it states nothing of, inside the window or running past its
-  edge, or aligned to only part of it. Its name is what is true of each of them
-  (`leftOutRowName`): "change of 1 kb or more, not split out", "aligned to only
-  part of this window", or "not split into rows" where both hold. Its hover
-  counts each reason, and the headline gives their share. At
-  chr7:73,076,774-73,126,774 read over 50 kb they are 414 of 450, which the row
-  "with a change past this window" counted as 414 with a change past the window
-  where 37 carry a 28 kb insertion wholly inside it, and the reference row as
-  98%. Its first name, "not compared here", read at 92% as if the page could say
-  nothing of the window. `pnpm sync` runs gfa-to-tabix's claims gate on the page
-  first (`scripts/claimsGate.sh`).
+  edge, or with no call at part of it. Its name is what is true of each of them
+  (`leftOutRowName`): "change of 1 kb or more, not split out", "no call at part
+  of this window", or "not split into rows" where both hold. Its hover counts
+  each reason, and the headline gives their share. At chr7:73,076,774-73,126,774
+  read over 50 kb they are 414 of 450, which the row "with a change past this
+  window" counted as 414 with a change past the window where 37 carry a 28 kb
+  insertion wholly inside it, and the reference row as 98%. Its first name, "not
+  compared here", read at 92% as if the page could say nothing of the window.
+  `pnpm sync` runs gfa-to-tabix's claims gate on the page first
+  (`scripts/claimsGate.sh`).
 - **A change running past the window's edge is read whole**
   (`getWholeFormsForRange`): the read widens to its far ends, up to
   `MAX_DETAIL_WINDOW_BP`, and the map is of the window read, with a line naming

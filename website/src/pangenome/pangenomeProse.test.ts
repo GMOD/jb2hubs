@@ -490,7 +490,7 @@ test('the row of haplotypes left out is named by what is true of each of them', 
   )
   assert.equal(
     leftOutRowName({ inside: 0, past: 0, partly: 200 }, 1000),
-    'aligned to only part of this window',
+    'no call at part of this window',
   )
   assert.equal(
     leftOutRowName({ inside: 0, past: 21, partly: 1 }, 1000),
@@ -504,7 +504,7 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
       reading({ leftOut: { inside: 0, past: 0, partly: 200 }, floorBp: 1000 }),
       'GRCh38',
     ),
-    "262 of the graph's 462 haplotypes here have no change of 1 kb or more. The other 200 are aligned to only part of this window.",
+    "262 of the graph's 462 haplotypes here have no change of 1 kb or more. The other 200 have no call at part of this window.",
   )
   assert.equal(
     readingSentence(
@@ -515,7 +515,7 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
       }),
       'GRCh38',
     ),
-    '420 of the 460 haplotypes the graph calls here have no change of 1 kb or more. Of the other 40, 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 is aligned to only part of this window. The graph has no call for 2.',
+    '420 of the 460 haplotypes the graph calls here have no change of 1 kb or more. Of the other 40, 2 have a change of 1 kb or more running past this window, 37 have a change of 1 kb or more inside this window and 1 has no call at part of this window. The graph has no call for 2.',
   )
   assert.equal(
     readingSentence(reading({ floorBp: 1000 }), 'GRCh38'),

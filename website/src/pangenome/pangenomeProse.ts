@@ -83,7 +83,7 @@ const leftOutSaid = (
   partly === 0
     ? `have a change of ${bp(floorBp)} or more that no row splits out`
     : past + inside === 0
-      ? 'are aligned to only part of this window'
+      ? 'have no call at part of this window'
       : 'are not split into rows'
 
 export const leftOutRowName = (
@@ -93,7 +93,7 @@ export const leftOutRowName = (
   partly === 0
     ? `change of ${bp(floorBp)} or more, not split out`
     : past + inside === 0
-      ? 'aligned to only part of this window'
+      ? 'no call at part of this window'
       : 'not split into rows'
 
 const has = (n: number, verb: 'has' | 'is') =>
@@ -120,8 +120,8 @@ function apartReasons(
     },
     {
       n: partly,
-      says: 'aligned to only part of this window',
-      verb: 'is' as const,
+      says: 'no call at part of this window',
+      verb: 'has' as const,
     },
     {
       n: rare,
