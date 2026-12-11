@@ -95,7 +95,7 @@ async function walkFacts(example) {
   const { region, reading } = answer
   const panel = reading?.panel
   const rows = (panel?.rows ?? []).map(r => ({
-    name: r.label === '' ? referenceRowLabel(panel) : r.label,
+    name: r.label === '' ? referenceRowLabel(panel, 'GRCh38') : r.label,
     members: r.members,
     marks: r.marks,
   }))

@@ -39,26 +39,32 @@ export const foldCaption = (belowBp: number) =>
 export const percent = (n: number, of: number) =>
   n > 0 && n < of / 100 ? '<1%' : `${Math.round((100 * n) / of)}%`
 
-export const referenceRowLabel = (panel: Pick<StructuralPanel, 'floorBp'>) =>
+const sameLengthAs = (referenceLabel: string) =>
+  `the same length as ${referenceLabel} (within ${bp(STRUCTURAL_BP)})`
+
+export const referenceRowLabel = (
+  panel: Pick<StructuralPanel, 'floorBp'>,
+  referenceLabel: string,
+) =>
   panel.floorBp === undefined
-    ? `No size change of ${bp(STRUCTURAL_BP)} or more`
+    ? `Same length as ${referenceLabel} (within ${bp(STRUCTURAL_BP)})`
     : `No change of ${bp(panel.floorBp)} or more`
 
 // The window in one line, for the live region: the reference's form as a
 // share of the haplotypes placed, and the share left out of the rows. A
 // callset's reference state is a size within 50 bp of the reference's, with
-// the sequence not compared.
-export function headline(panel: StructuralPanel) {
+// the sequence not compared, so its share is of the haplotypes with that
+// state wherever the callset calls them.
+export function headline(panel: StructuralPanel, referenceLabel: string) {
   const { floorBp } = panel
+  const matching = floorBp === undefined ? panel.sameLength : panel.reference
   const share =
-    panel.reference < panel.placed / 100
-      ? 'Under 1%'
-      : percent(panel.reference, panel.placed)
+    matching < panel.placed / 100 ? 'Under 1%' : percent(matching, panel.placed)
   const reference =
     floorBp === undefined
-      ? panel.reference === 0
-        ? `Every haplotype here has a size change of ${bp(STRUCTURAL_BP)} or more.`
-        : `${share} of haplotypes here have no size change of ${bp(STRUCTURAL_BP)} or more.`
+      ? matching === 0
+        ? `No haplotype here is known to be ${sameLengthAs(referenceLabel)}.`
+        : `${share} of haplotypes here are ${sameLengthAs(referenceLabel)}.`
       : panel.reference === 0
         ? `Every haplotype read in full here has a change of ${bp(floorBp)} or more.`
         : `${share} of haplotypes here have no change of ${bp(floorBp)} or more.`
@@ -201,11 +207,9 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   const whole =
     reading.nonReferenceMajority > 0
       ? `${subject} ${compared === 1 ? 'has' : 'share'} one structure${here}, which differs from ${referenceLabel} at ${count(reading.nonReferenceMajority, 'site')}.`
-      : reading.source === 'callset'
-        ? `${subject}${here} ${has(compared, 'has')} no size change of ${bp(STRUCTURAL_BP)} or more.`
-        : floorBp !== undefined
-          ? `${subject}${here} ${has(compared, 'has')} no change of ${bp(floorBp)} or more.`
-          : `${subject} ${compared === 1 ? 'has' : 'share'} ${referenceLabel}'s structure${here}.`
+      : floorBp === undefined
+        ? `${subject}${here} ${has(compared, 'is')} ${sameLengthAs(referenceLabel)}.`
+        : `${subject}${here} ${has(compared, 'has')} no change of ${bp(floorBp)} or more.`
   const apart = [
     ...(reasons.length > 1
       ? [
@@ -361,19 +365,21 @@ function countSaid(
 
 export const formsErrorNote = (errorName: string) =>
   errorName === 'WalkFormsTooLarge'
-    ? 'The structural forms are too large to read in this window. Narrow the window to map its forms here.'
+    ? 'This window holds too much to map here. Narrow it, or open it in JBrowse.'
     : errorName === 'WalkFormsTooSlow'
-      ? 'The structural forms took too long to read. Narrow the window to map its forms here.'
-      : 'The structural forms could not be read.'
+      ? 'Reading this window took too long. Narrow it to map it here, or open it in JBrowse.'
+      : 'This window could not be read here. Open it in JBrowse.'
 
 // What the live region reads out when an answer arrives. It sits outside the
 // answer, which remounts per question, so a screen reader hears each one.
 export function spoken(answer: RegionAnswer, referenceLabel: string) {
-  const { reading } = answer
+  const { reading, formsError } = answer
   const said = reading?.panel
-    ? headline(reading.panel)
+    ? headline(reading.panel, referenceLabel)
     : reading
       ? readingSentence(reading, referenceLabel)
-      : ''
+      : formsError
+        ? formsErrorNote(formsError)
+        : ''
   return `${answer.title ?? formatRegion(answer.region)}. ${said}`.trim()
 }

@@ -169,7 +169,7 @@ export const RICE_KNOWN_ALLELES: KnownAllele[] = [
     start: 15_866_609,
     end: 15_866_648,
     about:
-      "Kasalath's Pup1 locus, for tolerance of phosphorus-poor soil, holds the protein kinase gene PSTOL1, which the reference genome and other phosphorus-starvation-intolerant modern varieties lack. It sits in an insertion of about 90 kb, a presence/absence polymorphism that spans cultivated, weedy and wild rice. Other members insert 46 to 77 kb at the same point; which of them hold PSTOL1 is not read here.",
+      "Kasalath's Pup1 locus, for tolerance of phosphorus-poor soil, holds the protein kinase gene PSTOL1, which the reference genome and other phosphorus-starvation-intolerant modern varieties lack. It sits in an insertion of about 90 kb, a presence/absence polymorphism that spans cultivated, weedy and wild rice. Other members are drawn 46 to 77 kb longer here; which of them hold PSTOL1 is not read here.",
     inPanel: 'Kasalath and SL190; IR64 has no insertion here',
     drawn: [{ gain: true, bp: 89_000, label: 'Pup1 (Kasalath)' }],
     citations: [

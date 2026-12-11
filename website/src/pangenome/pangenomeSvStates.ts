@@ -4,9 +4,9 @@
 // to a tabix-indexed sidecar, so a window of any size is one small ranged read.
 //
 // An allele within 50 bp of the reference's length is the reference's state,
-// its sequence not compared, which folds a poly-A tract's 46 lengths into one and took RHD from
-// 29 forms to 3 (2026-09-17). Why a no call is two states, `_` and `.`, is in
-// agent-docs/reference/PANGENOME_PORTAL.md.
+// its sequence not compared, which folds a poly-A tract's 46 lengths into one
+// and took RHD from 29 forms to 3 (2026-09-17). Why a no call is two states,
+// `_` and `.`, is in agent-docs/reference/PANGENOME_PORTAL.md.
 
 import { formDeltas, sizedChange } from './pangenomeMarks.ts'
 

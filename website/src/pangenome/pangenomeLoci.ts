@@ -51,11 +51,13 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'HLA / MHC',
     names: ['HLA', 'MHC'],
     fullName: 'Major histocompatibility complex',
-    // Class II, HLA-DRB5 through HLA-DRB1: the tutorial's window. The whole
-    // MHC is 5 Mb.
+    // Class II's HLA-DQB1. HLA-DRB5 through HLA-DRB1, the tutorial's window,
+    // reads its walks in 9 s on a laptop and every window over HLA-DRB1 or
+    // HLA-DQA1 in 7 s or more, past the 18 s deadline on a machine 4x slower;
+    // this one reads in 3.6 s (2026-12-11). The whole MHC is 5 Mb.
     chrom: 'chr6',
-    start: 32_510_000,
-    end: 32_600_000,
+    start: 32_655_000,
+    end: 32_670_000,
     // Off the example list: the window fails a graph page's rule
     // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
     // multiway synteny view, not this page (2026-11-28).

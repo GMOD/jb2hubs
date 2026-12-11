@@ -63,12 +63,12 @@ test('a walk read too large or too slow asks for a narrower window', () => {
   for (const name of ['WalkFormsTooLarge', 'WalkFormsTooSlow']) {
     assert.match(
       formsErrorNote(name),
-      /Narrow the window to map its forms here/,
+      /^.+ Narrow it.* or open it in JBrowse\.$/,
     )
   }
   assert.equal(
     formsErrorNote('WorkerFailed'),
-    'The structural forms could not be read.',
+    'This window could not be read here. Open it in JBrowse.',
   )
 })
 
@@ -85,7 +85,7 @@ test('a featured gene typed by name opens its example', () => {
 
 test('a name off the example list opens its window once no gene has it', () => {
   const opened = exampleFor(unlistedExamples(HPRC_DATASET), 'hla')
-  assert.equal(opened?.region, 'chr6:32,510,001-32,600,000')
+  assert.equal(opened?.region, 'chr6:32,655,001-32,670,000')
   assert.equal(exampleFor(unlistedExamples(HPRC_DATASET), 'ERBB2'), undefined)
 })
 

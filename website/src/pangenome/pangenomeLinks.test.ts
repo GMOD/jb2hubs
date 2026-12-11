@@ -358,7 +358,7 @@ test('a locus opens as one linear view with the graph over its lanes', () => {
   assert.equal(spec.views.length, 1)
   const [lgv] = spec.views
   assert.equal(lgv!.type, 'LinearGenomeView')
-  assert.equal(lgv!.loc, 'chr6:32510001-32600000')
+  assert.equal(lgv!.loc, 'chr6:32655001-32670000')
   // The segments lane is the graph track itself, so it opens once, as the
   // graph, and the callset's matrix sits under it
   assert.deepEqual(lgv!.tracks, [

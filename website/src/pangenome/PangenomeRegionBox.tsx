@@ -234,6 +234,7 @@ function Answer({
           region={region}
           genes={graphGenes(answer)}
           named={answer.named}
+          referenceLabel={referenceLabel}
           panel={panel}
           focus={focus}
           swatches={drawing.failed ? [] : (drawing.data?.lit ?? [])}

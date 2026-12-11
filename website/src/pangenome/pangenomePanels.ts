@@ -263,9 +263,8 @@ export const notAligned = (marks: FormMark[]) =>
 // call at is one the graph does not carry the haplotype through, and a rarer
 // change a state too rare to tell a form apart, which in the callset is a call
 // where most have none and in the walks one that agrees with no common state.
-// A form that only bypasses sites takes another route through a snarl a
-// restored parent calls: the reference's length on another path (AMY1 has
-// two). A cited allele comes first, so a form is named by the allele the
+// A form that only bypasses sites takes another route through a snarl the
+// callset calls by a larger record. A cited allele comes first, so a form is named by the allele the
 // page's story tells of.
 function namedMarks(marks: FormMark[], cited = noneCited) {
   const named = [
@@ -362,6 +361,9 @@ export interface StructuralPanel {
   // structure
   placed: number
   reference: number
+  // those whose form has no size change, no call or other route at any site:
+  // the reference's length, within 50 bp, wherever the callset calls
+  sameLength: number
   // placed, in no row: StructuralFormsResult's leftOut, by why
   leftOut: number
   leftOutWhy: Record<LeftOut['why'], number>
@@ -421,8 +423,8 @@ const COUNTED_KINDS = new Set([
 // One change sized twice: the same kind, sizes within 10%, overlapping sites.
 // GSTT1's insertion is 54 kb on 190 haplotypes and 55 kb on 20. A change over
 // a site far wider than itself is never similar to another, since copy
-// numbers a repeat apart chain: AMY1's rare 190 kb gain read as common. A
-// replacement's direction is part of it, as is a net change's.
+// numbers a repeat apart chain. A replacement's direction is part of it, as is
+// a net change's.
 const directed = (m: FormMark) => m.kind === 'replacement' || m.kind === 'net'
 
 export const similar = (a: FormMark, b: FormMark) =>
@@ -1100,6 +1102,9 @@ export function structuralPanel(
           result.forms.reduce((n, f) => n + f.members.length, 0) +
           result.pastEdge.length,
         reference: reference.length,
+        sameLength: forms
+          .filter(f => !f.other && f.marks.every(m => m.kind === 'inversion'))
+          .reduce((n, f) => n + f.members.length, 0),
         leftOut: leftOut.size,
         leftOutWhy: leftOutCounts(result.leftOut ?? []),
         floorBp: result.floorBp,

@@ -272,7 +272,7 @@ const reading = (r: Partial<Reading>): Reading => ({
 test('a reading with no panel says what the haplotypes share', () => {
   assert.equal(
     readingSentence(reading({ source: 'callset' }), 'GRCh38'),
-    "The callset's 462 haplotypes here have no size change of 50 bp or more.",
+    "The callset's 462 haplotypes here are the same length as GRCh38 (within 50 bp).",
   )
   assert.equal(
     readingSentence(
@@ -286,7 +286,7 @@ test('a reading with no panel says what the haplotypes share', () => {
       reading({ source: 'callset', rareCarriers: ['A#1', 'B#1', 'C#1'] }),
       'GRCh38',
     ),
-    "459 of the callset's 462 haplotypes here have no size change of 50 bp or more. The other 3 have a structure here that fewer than 1% share.",
+    "459 of the callset's 462 haplotypes here are the same length as GRCh38 (within 50 bp). The other 3 have a structure here that fewer than 1% share.",
   )
 })
 
@@ -347,15 +347,22 @@ test('a reading that states its floor says how many have no change of it or more
 test('a reading with no panel counts apart the haplotypes with no call, and sets apart those not read whole among those it compares', () => {
   const omitted = Array.from({ length: 440 }, (_, i) => `HG${i}#1`)
   assert.equal(
-    readingSentence(reading({ matrixRows: { order: [], omitted } }), 'GRCh38'),
-    "The 22 haplotypes the graph calls here share GRCh38's structure. The graph has no call for 440.",
+    readingSentence(
+      reading({ floorBp: 1000, matrixRows: { order: [], omitted } }),
+      'GRCh38',
+    ),
+    'The 22 haplotypes the graph calls here have no change of 1 kb or more. The graph has no call for 440.',
   )
   assert.equal(
     readingSentence(
-      reading({ pastEdge: 439, matrixRows: { order: [], omitted } }),
+      reading({
+        floorBp: 1000,
+        pastEdge: 439,
+        matrixRows: { order: [], omitted },
+      }),
       'GRCh38',
     ),
-    "22 of the 461 haplotypes the graph calls here share GRCh38's structure. The other 439 are not read whole here. The graph has no call for 1.",
+    '22 of the 461 haplotypes the graph calls here have no change of 1 kb or more. The other 439 are not read whole here. The graph has no call for 1.',
   )
   assert.equal(
     readingSentence(
@@ -381,8 +388,15 @@ test('the live region reads the title and the headline, or the reading', () => {
   })
   assert.equal(spoken(answer({}), 'GRCh38'), 'chr1:101-2,000.')
   assert.equal(
-    spoken(answer({ title: 'AMY1', reading: reading({}) }), 'GRCh38'),
-    "AMY1. The graph's 462 haplotypes share GRCh38's structure here.",
+    spoken(
+      answer({ title: 'AMY1', reading: reading({ floorBp: 1000 }) }),
+      'GRCh38',
+    ),
+    "AMY1. The graph's 462 haplotypes here have no change of 1 kb or more.",
+  )
+  assert.equal(
+    spoken(answer({ title: 'HLA', formsError: 'WalkFormsTooSlow' }), 'GRCh38'),
+    'HLA. Reading this window took too long. Narrow it to map it here, or open it in JBrowse.',
   )
   const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2']
   const panel = structuralPanel(
@@ -394,7 +408,7 @@ test('the live region reads the title and the headline, or the reading', () => {
   )!
   assert.equal(
     spoken(answer({ title: 'X', reading: reading({ panel }) }), 'GRCh38'),
-    'X. 50% of haplotypes here have no size change of 50 bp or more.',
+    'X. 50% of haplotypes here are the same length as GRCh38 (within 50 bp).',
   )
 })
 
@@ -410,27 +424,33 @@ test('where the rows state a floor, the reference row and headline say no change
     floorBp,
     exact: true,
   })
-  assert.equal(referenceRowLabel(panel(1000)), 'No change of 1 kb or more')
   assert.equal(
-    headline(panel(1000)),
+    referenceRowLabel(panel(1000), 'GRCh38'),
+    'No change of 1 kb or more',
+  )
+  assert.equal(
+    headline(panel(1000), 'GRCh38'),
     '50% of haplotypes here have no change of 1 kb or more.',
   )
   assert.equal(
-    headline({ ...panel(1000), reference: 0 }),
+    headline({ ...panel(1000), reference: 0 }, 'GRCh38'),
     'Every haplotype read in full here has a change of 1 kb or more.',
   )
   assert.equal(
-    headline({ ...panel(1000), reference: 1, placed: 462 }),
+    headline({ ...panel(1000), reference: 1, placed: 462 }, 'GRCh38'),
     'Under 1% of haplotypes here have no change of 1 kb or more.',
   )
-  assert.equal(referenceRowLabel(panel(50)), 'No change of 50 bp or more')
   assert.equal(
-    headline(panel(50)),
+    referenceRowLabel(panel(50), 'GRCh38'),
+    'No change of 50 bp or more',
+  )
+  assert.equal(
+    headline(panel(50), 'GRCh38'),
     '50% of haplotypes here have no change of 50 bp or more.',
   )
   assert.equal(
-    referenceRowLabel({ floorBp: undefined }),
-    'No size change of 50 bp or more',
+    referenceRowLabel({ floorBp: undefined }, 'GRCh38'),
+    'Same length as GRCh38 (within 50 bp)',
   )
 })
 
@@ -448,8 +468,8 @@ test('the headline names no change, however many carry it', () => {
     ),
   )!
   assert.equal(
-    headline(panel),
-    '98% of haplotypes here have no size change of 50 bp or more.',
+    headline(panel, 'GRCh38'),
+    '98% of haplotypes here are the same length as GRCh38 (within 50 bp).',
   )
 })
 
@@ -468,7 +488,7 @@ test('haplotypes the rows leave out are counted apart, each with words true of i
     floorBp: 1000,
   }
   assert.match(
-    headline(panel),
+    headline(panel, 'GRCh38'),
     /^Every haplotype read in full here has a change of 1 kb or more\. 50% have a change of 1 kb or more that no row splits out\.$/,
   )
   assert.equal(

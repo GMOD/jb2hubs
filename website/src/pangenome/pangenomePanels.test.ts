@@ -183,8 +183,34 @@ test('a window no haplotype matches the reference in says so', () => {
     ),
   )!
   assert.equal(
-    headline(panel),
-    'Every haplotype here has a size change of 50 bp or more.',
+    headline(panel, 'GRCh38'),
+    'No haplotype here is known to be the same length as GRCh38 (within 50 bp).',
+  )
+})
+
+// A form whose only marks are an inversion is the reference's length; one
+// with no call or another route at a site is not known to be
+test('the same-length count takes inversions and leaves out no calls and other routes', () => {
+  const haplotypes = Array.from({ length: 8 }, (_, i) => `H${i}#1`)
+  const panel = structuralPanel(
+    structuralForms(
+      [
+        parseSvStateRow(`chr1\t100\t200\ta\t1:-1700\t11000000`),
+        parseSvStateRow(`chr1\t300\t900\tb\tv:inv\t00vv0000`),
+        parseSvStateRow(`chr1\t1000\t1100\tc\t1:-500\t1100..__`),
+      ],
+      haplotypes,
+      1,
+    ),
+  )!
+  assert.equal(panel.sameLength, 2)
+  assert.equal(
+    headline(panel, 'GRCh38'),
+    '25% of haplotypes here are the same length as GRCh38 (within 50 bp).',
+  )
+  assert.equal(
+    headline({ ...panel, sameLength: 0 }, 'GRCh38'),
+    'No haplotype here is known to be the same length as GRCh38 (within 50 bp).',
   )
 })
 
@@ -385,8 +411,8 @@ test('the headline gives the reference share and names no change', () => {
     ),
   )!
   assert.equal(
-    headline(panel),
-    '30% of haplotypes here have no size change of 50 bp or more.',
+    headline(panel, 'GRCh38'),
+    '30% of haplotypes here are the same length as GRCh38 (within 50 bp).',
   )
 })
 
@@ -538,9 +564,10 @@ test("a form that only bypasses sites is another route, not the reference's", ()
     ],
   )
   assert.equal(panel.reference, 8)
-  assert.match(
-    headline(panel),
-    /40% of haplotypes here have no size change of 50 bp or more/,
+  assert.equal(panel.sameLength, 8)
+  assert.equal(
+    headline(panel, 'GRCh38'),
+    '40% of haplotypes here are the same length as GRCh38 (within 50 bp).',
   )
 })
 

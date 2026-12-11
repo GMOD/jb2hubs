@@ -213,16 +213,27 @@ have no walk file and keep the sidecar.
   than none: at 4 M steps MHC kept 191 haplotypes net-only.
 - **A window the walks cannot answer gets no forms, not the sidecar's**
   (2026-12-11). A window past the budget (`WalkFormsTooLarge`) or past 18 s
-  (`WalkFormsTooSlow`, a slow machine) says "Narrow the window to map its forms
-  here.", and a walk file or worker that fails says the forms could not be read;
-  either way the launches stay. Until then the page answered such a window from
-  the sidecar, whose rows were false at times: at HBA its card read "−α3.7: 15
-  of the 460" where the sidecar's own record has 30 carriers and the walks 30
-  of 459. `regionAnswer` tests all six names (`WALKS_UNREAD`): testing only the
-  unreachable-file three rejected the whole answer, launches included, for a
-  worker that did not load (2026-11-21). MHC class II passes the budget and says
-  so in about 3 s, the plain cut that counts its steps. The box's own deadline
-  is 25 s, past the read's 18 s and the gene lookup before it.
+  (`WalkFormsTooSlow`, a slow machine) says "This window holds too much to map
+  here. Narrow it, or open it in JBrowse." or "Reading this window took too
+  long. Narrow it to map it here, or open it in JBrowse.", and a walk file or
+  worker that fails says "This window could not be read here. Open it in
+  JBrowse."; the live region reads the note too, and the launches stay. Until
+  then the page answered such a window from the sidecar, whose rows were false
+  at times: at HBA its card read "−α3.7: 15 of the 460" where the sidecar's own
+  record has 30 carriers and the walks 30 of 459. `regionAnswer` tests all six
+  names (`WALKS_UNREAD`): testing only the unreachable-file three rejected the
+  whole answer, launches included, for a worker that did not load (2026-11-21).
+  MHC class II passes the budget and says so in about 3 s, the plain cut that
+  counts its steps. The box's own deadline is 25 s, past the read's 18 s and the
+  gene lookup before it.
+- **The HLA example is HLA-DQB1, chr6:32,655,001-32,670,000** (2026-12-11). The
+  tutorial's class II window, HLA-DRB5 through HLA-DRB1, reads its walks in 9 s
+  of laptop wall time and every window over HLA-DRB1 or HLA-DQA1 in 7 s or more,
+  since the read runs on to where their changes end; four times that passes the
+  18 s deadline. DQB1's reads in 3.6 s, 4.5 s for the whole answer in Chrome.
+  Chrome's CPU throttle cannot slow the read: DevTools refuses
+  `Emulation.setCPUThrottlingRate` on a worker, so a 4x run of the page timed
+  8.4 s, unthrottled where it counts.
 - **20 of 19,369 gene windows pass the budget** (2026-10-21), HLA-DRB1 among
   them, and each says so in 0.2–3.2 s. A walk-file `dp` tag would remove the
   budget but does not pay for its rebuild on its own:
@@ -288,23 +299,30 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   it named cattle KIT's repeats "20.6 kb replaced by 37.6 kb". A merged row is
   an insertion only where every record under it is. The map draws a net change
   as a pale band over its site, keyed "shorter sequence here" or "longer
-  sequence here". A gain at a site under 50 bp is drawn as the insertion's tick
-  in the pale purple (`longerAtPoint`), keyed with a tick beside the band under
-  the same words: as a band it was 3 px at 30% opacity, too faint to see. Until
-  then a state was an insertion at a REF under 50 bp, a deletion where it left
-  under 50 bp, and otherwise a replacement, and a deletion and an insertion of
-  one size nearby were a "realigned" shift (`pairShifts`): names the sidecar
-  cannot back.
+  sequence here". A band that would draw under 4 px wide, at the track's
+  measured width, is a solid tick instead (`drawsAsTick`), `#a860a8` longer and
+  `#c86464` shorter, both 3:1 or more against the track and the gene shade and
+  lighter than insertion's `#800080` and deletion's `#e41a1c`; the key shows its
+  tick beside the band under the same words. As a band, a gain at a 1 bp site
+  was 3 px at 30% opacity, too faint to see. Until then a state was an insertion
+  at a REF under 50 bp, a deletion where it left under 50 bp, and otherwise a
+  replacement, and a deletion and an insertion of one size nearby were a
+  "realigned" shift (`pairShifts`): names the sidecar cannot back.
 - **Net changes placed and sized alike share a row as replacements did**: one
   direction, each side within a tenth or 50 bp. Rice PSTOL1's gains of 66–73 kb
   are one row, "66–73 kb longer", as they were one "66–73 kb insertion".
 - **The callset headline counts states within 50 bp of the reference's length**:
-  "33% of haplotypes here have no size change of 50 bp or more", and the
-  reference row reads "No size change of 50 bp or more". State 0 is a size
+  "33% of haplotypes here are the same length as GRCm39 (within 50 bp)", and the
+  reference row reads "Same length as GRCm39 (within 50 bp)". State 0 is a size
   within 50 bp of the reference's, with the sequence not compared, so it is not
-  the reference's structure. A window with no map says the same of a callset's
-  haplotypes (`readingSentence`): "The callset's 47 haplotypes here have no size
-  change of 50 bp or more", where it said they "share AGIS-1.0's structure".
+  the reference's structure, and a reader asked "shorter than what?" of a row
+  that did not name the reference. The headline counts the haplotypes whose form
+  has no size change, no call or other route at any site (`sameLength`), an
+  inversion allowed, and with none says "No haplotype here is known to be the
+  same length as GRCm39 (within 50 bp)": "Every haplotype has a size change" was
+  false of a form with only a no call. A window with no map says the same
+  (`readingSentence`): "The callset's 47 haplotypes here are the same length as
+  AGIS-1.0 (within 50 bp)".
 - **A change over a site far wider than itself is diffuse** (`diffuse`): more
   than twice its size and 10 kb, and never alike with another, since copy
   numbers a repeat apart chain. SMN's 1.6 Mb site has routes 240 kb shorter,

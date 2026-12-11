@@ -206,7 +206,7 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     about:
       "The w¹ allele of white was tied to a transposon near the gene's transcription start, a 4.7 kb Doc element. BDSC_5295, recorded as w¹¹¹⁸, lacks that allele's deletion and instead carries the Doc with a 3.5 kb copia nested inside it.",
     inPanel:
-      'BDSC_5295, with the nested copia. BDSC_6027 has no call here, and the graph draws no insertion here for BDSC_1570, which Samano et al. found carries the Doc',
+      'BDSC_5295, with the nested copia. BDSC_6027 has no call here, and the graph draws nothing longer here for BDSC_1570, which Samano et al. found carries the Doc',
     drawn: [{ gain: true, bp: 8800, label: 'Doc and copia' }],
     citations: [SAMANO_2026],
   },
