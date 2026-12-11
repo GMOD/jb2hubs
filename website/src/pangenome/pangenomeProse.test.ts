@@ -18,6 +18,7 @@ import {
   leftOutTitle,
   percent,
   readingSentence,
+  readingStage,
   referenceRowLabel,
   spoken,
 } from './pangenomeProse.ts'
@@ -25,11 +26,36 @@ import { parseSvStateRow, structuralForms } from './pangenomeSvStates.ts'
 
 import type { Reading, RegionAnswer } from './pangenomeAnswer.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 
 test('sizes read to two figures, in the unit that fits', () => {
   assert.equal(bp(79), '79 bp')
   assert.equal(bp(18_446), '18 kb')
   assert.equal(bp(1_567_699), '1.6 Mb')
+})
+
+test('the reading status names the phase, and the width read where it runs past the window', () => {
+  const heard: (WalkFormsProgress | undefined)[] = [
+    undefined,
+    { stage: 'reading', phase: 'records' },
+    { stage: 'reading', phase: 'fetching' },
+    { stage: 'reading', phase: 'cutting', widenedBp: 114_642 },
+    { stage: 'reading', phase: 'departures', widenedBp: 114_642 },
+    { stage: 'edges', done: 1, total: 2 },
+    { stage: 'placing' },
+  ]
+  assert.deepEqual(
+    heard.map(p => readingStage(p)),
+    [
+      "Reading the haplotypes' walks",
+      "Finding where the window's changes end",
+      "Reading the haplotypes' walks",
+      "Decoding the haplotypes' walks over the 110 kb their changes span",
+      "Tracing each haplotype's walk over the 110 kb their changes span",
+      "Reading past the window's edges, 1 of 2",
+      'Placing the haplotypes',
+    ],
+  )
 })
 
 test('a nonzero share under 1% reads <1%', () => {

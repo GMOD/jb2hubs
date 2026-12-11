@@ -25,7 +25,12 @@ import type {
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
-import type { Departure, HaplotypeDepartures, WalkFile } from '@gmod/gfa-tabix'
+import type {
+  Departure,
+  FormsProgress,
+  HaplotypeDepartures,
+  WalkFile,
+} from '@gmod/gfa-tabix'
 
 export class WalkFormsTooLarge extends Error {
   readonly fitsBp?: number
@@ -42,7 +47,7 @@ export class WalkFormsTooLarge extends Error {
 }
 
 export type WalkFormsProgress =
-  | { stage: 'reading' }
+  | { stage: 'reading'; phase?: FormsProgress['phase']; widenedBp?: number }
   | { stage: 'edges'; done: number; total: number }
   | { stage: 'placing' }
 
@@ -769,6 +774,14 @@ export function formsOfWalks(
   }
 }
 
+const readingProgress = (
+  { phase, start, end }: FormsProgress,
+  asked: Span,
+): WalkFormsProgress =>
+  start < asked.start || end > asked.end
+    ? { stage: 'reading', phase, widenedBp: end - start }
+    : { stage: 'reading', phase }
+
 export async function walkFileForms(
   walks: WalkFile,
   region: ParsedRegion,
@@ -782,6 +795,9 @@ export async function walkFileForms(
       signal,
       maxBp: MAX_DETAIL_WINDOW_BP,
       exclude: EXCLUDED_SAMPLES,
+      onProgress: progress => {
+        onProgress?.(readingProgress(progress, asked))
+      },
     })
     .catch(async (e: unknown) => {
       if (e instanceof MissingSequenceError) {

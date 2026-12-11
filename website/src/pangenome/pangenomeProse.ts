@@ -368,12 +368,26 @@ function countSaid(
       : named([...members])
 }
 
+const readingPhase = ({
+  phase,
+  widenedBp,
+}: Extract<WalkFormsProgress, { stage: 'reading' }>) => {
+  const over = widenedBp ? ` over the ${bp(widenedBp)} their changes span` : ''
+  return phase === 'records'
+    ? "Finding where the window's changes end"
+    : phase === 'cutting'
+      ? `Decoding the haplotypes' walks${over}`
+      : phase === 'departures'
+        ? `Tracing each haplotype's walk${over}`
+        : `Reading the haplotypes' walks${over}`
+}
+
 export const readingStage = (progress?: WalkFormsProgress) =>
   progress?.stage === 'edges'
     ? `Reading past the window's edges, ${progress.done} of ${progress.total}`
     : progress?.stage === 'placing'
       ? 'Placing the haplotypes'
-      : "Reading the haplotypes' walks"
+      : readingPhase(progress ?? { stage: 'reading' })
 
 const seconds = (ms: number) => `${ms / 1000} s`
 

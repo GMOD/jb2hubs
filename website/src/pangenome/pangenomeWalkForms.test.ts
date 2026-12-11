@@ -99,7 +99,7 @@ test('a read past a budget keeps how far to narrow, and a departure read says na
   assert.equal(departures.zoomHelps, false)
 })
 
-test('a read reports its window, its edges one by one, then the placing', async () => {
+test("a read reports its window's phases, widened where it reads past the window, its edges one by one, then the placing", async () => {
   const walks = new WalkFile({
     walksPath: fileURLToPath(
       new URL('fixtures/reach.R.walks.gz', import.meta.url),
@@ -113,6 +113,17 @@ test('a read reports its window, its edges one by one, then the placing', async 
     progress => {
       heard.push(progress)
     },
+  )
+  assert.deepEqual(
+    heard.filter(p => p.stage === 'reading'),
+    [
+      { stage: 'reading' },
+      { stage: 'reading', phase: 'records' },
+      { stage: 'reading', phase: 'records', widenedBp: 5000 },
+      { stage: 'reading', phase: 'fetching', widenedBp: 5000 },
+      { stage: 'reading', phase: 'cutting', widenedBp: 5000 },
+      { stage: 'reading', phase: 'departures', widenedBp: 5000 },
+    ],
   )
   assert.deepEqual(heard[0], { stage: 'reading' })
   assert.deepEqual(heard.at(-1), { stage: 'placing' })
