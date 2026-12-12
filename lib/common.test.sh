@@ -341,6 +341,7 @@ check "rclone_sync_with_indexes reports 0 when nothing changed" 0 "$out"
 
 # --- assert_rclone_hasher ---
 mkdir -p "$rc/old" "$rc/new" "$rc/home/.local/bin"
+# shellcheck disable=SC2016 # the stub's $1 is its own argument
 printf '#!/bin/bash\n[ "$1" = version ] && echo "rclone v1.53.3" || echo "  crypt  Encrypt"\n' >"$rc/old/rclone"
 printf '#!/bin/bash\necho "  hasher  Better checksums for other remotes"\n' >"$rc/new/rclone"
 chmod +x "$rc/old/rclone" "$rc/new/rclone"
