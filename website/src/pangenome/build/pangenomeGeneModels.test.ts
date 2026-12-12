@@ -5,6 +5,7 @@ import {
   MAX_GENE_SPAN,
   bed12,
   catGeneModelReader,
+  gencodeGeneModelReader,
   liftoffGeneModelReader,
   referenceReader,
 } from './pangenomeGeneModels.ts'
@@ -384,6 +385,126 @@ test('GENCODE transcripts are read with their span and canonical tag', () => {
     canonical: true,
   })
   assert.equal(ref.get('ENST00000369831.6')?.canonical, false)
+})
+
+const gencode = (
+  type: string,
+  start: number,
+  end: number,
+  attrs: string,
+  strand = '+',
+) => ['chr6', 'HAVANA', type, start, end, '.', strand, '.', attrs].join('\t')
+
+// GENCODE's order at C4A: the gene, each transcript, then its exons, CDS,
+// UTRs and codons
+const c4 = [
+  '##gff-version 3',
+  gencode('gene', 31982057, 32002681, 'ID=ENSG00000244731.10;gene_name=C4A'),
+  gencode(
+    'transcript',
+    31982057,
+    32002681,
+    'ID=ENST00000428956.7;Parent=ENSG00000244731.10;transcript_id=ENST00000428956.7;tag=basic,Ensembl_canonical,MANE_Select',
+  ),
+  gencode('exon', 31982057, 31982200, 'Parent=ENST00000428956.7'),
+  gencode('CDS', 31982100, 31982200, 'Parent=ENST00000428956.7'),
+  gencode('five_prime_UTR', 31982057, 31982099, 'Parent=ENST00000428956.7'),
+  gencode('exon', 32002000, 32002681, 'Parent=ENST00000428956.7'),
+  gencode('CDS', 32002000, 32002500, 'Parent=ENST00000428956.7'),
+  gencode('stop_codon', 32002498, 32002500, 'Parent=ENST00000428956.7'),
+  gencode(
+    'transcript',
+    31982057,
+    32002681,
+    'ID=ENST00000498271.1;Parent=ENSG00000244731.10;transcript_id=ENST00000498271.1;tag=basic',
+  ),
+  gencode('exon', 31982057, 32002681, 'Parent=ENST00000498271.1'),
+  gencode('CDS', 31982057, 32002681, 'Parent=ENST00000498271.1'),
+  gencode(
+    'gene',
+    31999976,
+    32003521,
+    'ID=ENSG00000233627.2;gene_name=C4A-AS1',
+    '-',
+  ),
+  gencode(
+    'transcript',
+    31999976,
+    32003521,
+    'ID=ENST00000418368.2;Parent=ENSG00000233627.2;transcript_id=ENST00000418368.2;tag=basic,Ensembl_canonical',
+    '-',
+  ),
+  gencode('exon', 31999976, 32003521, 'Parent=ENST00000418368.2', '-'),
+  gencode(
+    'gene',
+    32003600,
+    32003900,
+    'ID=ENSG00000290825.1;gene_name=ENSG00000290825',
+  ),
+  gencode(
+    'transcript',
+    32003600,
+    32003900,
+    'ID=ENST00000456328.2;Parent=ENSG00000290825.1;transcript_id=ENST00000456328.2;tag=basic,Ensembl_canonical',
+  ),
+  gencode('exon', 32003600, 32003900, 'Parent=ENST00000456328.2'),
+]
+
+function readGencode(gff: string[]) {
+  const reader = gencodeGeneModelReader()
+  for (const line of gff) {
+    reader.add(line)
+  }
+  return reader.finish()
+}
+
+test('GRCh38 takes each named gene’s Ensembl canonical transcript, as a haplotype’s CAT projection of it does', () => {
+  const { models: genes, unnamed, canonical } = readGencode(c4)
+  assert.deepEqual(
+    genes.map(t => [t.name, t.id]),
+    [
+      ['C4A', 'ENST00000428956.7'],
+      ['C4A-AS1', 'ENST00000418368.2'],
+    ],
+  )
+  assert.equal(unnamed, 1)
+  assert.equal(canonical, true)
+  assert.deepEqual(
+    genes.map(t => bed12(t)),
+    [
+      'chr6\t31982056\t32002681\tC4A\t0\t+\t31982099\t32002500\t0\t2\t144,682\t0,19943',
+      'chr6\t31999975\t32003521\tC4A-AS1\t0\t-\t31999975\t31999975\t0\t1\t3546\t0',
+    ],
+  )
+})
+
+test('GRCh38 and a haplotype keep the same transcript of a gene', () => {
+  const projected = models(
+    [
+      row('gene', 101, 9000, 'ID=G;gene_name=C4A'),
+      row(
+        'transcript',
+        101,
+        9000,
+        'ID=T1;Parent=G;source_transcript=ENST00000498271.1',
+      ),
+      row(
+        'transcript',
+        101,
+        9000,
+        'ID=T2;Parent=G;source_transcript=ENST00000428956.7',
+      ),
+      row('exon', 101, 9000, 'Parent=T1'),
+      row('CDS', 101, 9000, 'Parent=T1'),
+      row('exon', 101, 300, 'Parent=T2'),
+      row('CDS', 151, 300, 'Parent=T2'),
+    ],
+    reference(c4),
+  )
+  assert.deepEqual(
+    [projected[0]!.source, readGencode(c4).models[0]!.source],
+    ['ENST00000428956.7', 'ENST00000428956.7'],
+  )
 })
 
 const loff = (

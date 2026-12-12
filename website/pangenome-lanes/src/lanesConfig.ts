@@ -1,0 +1,106 @@
+import { addRelativeUris } from '@jbrowse/core/util/addRelativeUris'
+import {
+  checked,
+  isArrayOf,
+  isOptional,
+  isRecord,
+  isShape,
+  isString,
+  isStringArray,
+} from 'hubtools/guards'
+import { lanePitch } from 'hubtools/lanePitch'
+
+import { isUnder } from './urlUnder.ts'
+
+import type { LanesQuery } from './lanesQuery.ts'
+
+const CONFIG_DEADLINE_MS = 15_000
+const PLUGIN_ROOT = 'https://jbrowse.org/plugins/'
+const LANES_DISPLAY = 'MultiWaySyntenyDisplay'
+
+const isConfig = isShape({
+  plugins: isOptional(
+    isArrayOf(isShape({ name: isString, esmUrl: isOptional(isString) })),
+  ),
+  assemblies: isArrayOf(
+    isShape({ name: isString, aliases: isOptional(isStringArray) }),
+  ),
+  tracks: isArrayOf(
+    isShape({
+      trackId: isString,
+      assemblyNames: isStringArray,
+      displays: isOptional(isArrayOf(isShape({ type: isString }))),
+    }),
+  ),
+})
+
+export class ConfigUnreadable extends Error {
+  constructor(url: string, status: number) {
+    super(`${url} answered ${status}`)
+    this.name = 'ConfigUnreadable'
+  }
+}
+
+export async function fetchConfig(url: string) {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(CONFIG_DEADLINE_MS),
+  })
+  if (!res.ok) {
+    throw new ConfigUnreadable(url, res.status)
+  }
+  const json: unknown = await res.json()
+  if (isRecord(json)) {
+    addRelativeUris(json, new URL(url))
+  }
+  return json
+}
+
+export function lanesConfig(json: unknown, query: LanesQuery) {
+  const config = checked(json, isConfig, query.config)
+  const [anchor] = config.assemblies
+  const lanesTrack = config.tracks.find(t => t.trackId === query.trackId)
+  const lanesDisplay = lanesTrack?.displays?.find(d => d.type === LANES_DISPLAY)
+  if (!anchor || !lanesTrack || !lanesDisplay) {
+    throw new Error(
+      `${query.config} has no ${LANES_DISPLAY} on a track ${query.trackId}`,
+    )
+  }
+  const wanted = new Set(query.lanes.map(l => l.haplotype))
+  const laneAssemblies = config.assemblies.filter(a =>
+    [a.name, ...(a.aliases ?? [])].some(n => wanted.has(n)),
+  )
+  const kept = new Set([anchor.name, ...laneAssemblies.map(a => a.name)])
+  const haplotypes = query.lanes.map(l => l.haplotype)
+  return {
+    plugins: (config.plugins ?? []).flatMap(({ name, esmUrl }) =>
+      esmUrl && isUnder(esmUrl, PLUGIN_ROOT) ? [{ name, esmUrl }] : [],
+    ),
+    assemblies: [anchor, ...laneAssemblies],
+    tracks: [
+      ...config.tracks.filter(
+        t =>
+          t !== lanesTrack &&
+          t.assemblyNames.length === 1 &&
+          t.assemblyNames.every(n => kept.has(n)),
+      ),
+      {
+        ...lanesTrack,
+        assemblyNames: [...kept],
+        displays: [
+          {
+            ...lanesDisplay,
+            rows: {
+              kept: haplotypes,
+              labels: Object.fromEntries(
+                query.lanes.map(l => [l.haplotype, l.label]),
+              ),
+              ...(query.first ? { sort: [query.first] } : {}),
+            },
+            height: lanePitch(true) * (haplotypes.length + 1),
+            legend: { show: false },
+          },
+        ],
+      },
+    ],
+  }
+}

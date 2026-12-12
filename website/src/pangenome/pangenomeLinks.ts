@@ -1,6 +1,12 @@
 // JBrowse launch urls for the /pangenomes pages, built from a PangenomeDataset
 // and a region.
 
+import { lanePitch } from 'hubtools/lanePitch'
+
+import {
+  LANES_PAGE_PATH,
+  lanesQueryString,
+} from '../../pangenome-lanes/src/lanesQuery.ts'
 import { specUrl } from '../components/jbrowseLinks.ts'
 import { catalogRows } from './pangenomeCatalogs.ts'
 import { knownAllelesTrack } from './pangenomeKnownAlleles.ts'
@@ -255,6 +261,77 @@ export function graphRegionUrl(
     ],
     [...annotations.sessionTracks, ...(vcfTrack ? [vcfTrack] : [])],
   )
+}
+
+export const MAX_LANES = 10
+
+export interface LaneSpec {
+  haplotype: string
+  alike: number
+  name: string
+}
+
+export const laneLabel = ({ haplotype, alike, name }: LaneSpec) =>
+  [name, haplotype, ...(alike > 1 ? [`1 of ${alike}`] : [])].join(' · ')
+
+export function haplotypeLanesForRegion(
+  dataset: PangenomeDataset,
+  region: GraphRegion,
+  haplotypes: string[],
+  first?: string,
+  labels: Readonly<Record<string, string>> = {},
+) {
+  const graph = dataset.graphBrowser
+  const trackId = graph.haplotypeLanesTrackId
+  const annotations = annotationRows(dataset, region)
+  return trackId && haplotypes.length > 0
+    ? specUrl(
+        graph.configUrl,
+        [
+          {
+            type: 'LinearGenomeView',
+            assembly: dataset.reference.assembly,
+            loc: locOf(region),
+            tracks: [
+              geneRow(graph),
+              ...annotations.tracks,
+              {
+                trackId,
+                type: 'MultiWaySyntenyDisplay',
+                rows: {
+                  kept: haplotypes,
+                  labels: Object.fromEntries(
+                    haplotypes.map(h => [h, labels[h] ?? h]),
+                  ),
+                  ...(first ? { sort: [first] } : {}),
+                },
+                height: lanePitch(true) * (haplotypes.length + 1),
+              },
+            ],
+          },
+        ],
+        annotations.sessionTracks,
+      )
+    : undefined
+}
+
+export function lanesPageUrl(
+  dataset: PangenomeDataset,
+  region: GraphRegion,
+  labelled: { haplotype: string; label: string }[],
+  first?: string,
+) {
+  const graph = dataset.graphBrowser
+  const trackId = graph.haplotypeLanesTrackId
+  return trackId && labelled.length > 0
+    ? `${LANES_PAGE_PATH}index.html?${lanesQueryString({
+        config: graph.configUrl,
+        trackId,
+        loc: locOf(region),
+        lanes: labelled,
+        first,
+      })}`
+    : undefined
 }
 
 export interface LaunchLink {

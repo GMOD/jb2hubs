@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global document -- page.evaluate() bodies run in the browser, not here */
+/* global window, document -- page.evaluate() bodies run in the browser, not here */
 //
 // Opens each HPRC example on a site, clicks every row of its map, and fails
 // where a page breaks the rules of PANGENOME_PAGES.md "A graph page", checked
@@ -22,6 +22,10 @@
 //   and writes no length on it, so the rows give every count and size
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
+//
+// On CFHR and C4 it also opens the haplotype lanes fold and fails where the
+// lanes page posts an error, draws fewer lanes than the fold asks for, or the
+// fold gives way to its link at the deadline.
 //
 // Run by hand against a dev server or production; run.sh does not.
 //
@@ -70,7 +74,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { HPRC_DATASET } = await site('pangenomeDataset.ts')
-const { regionAnswer } = await site('pangenomeAnswer.ts')
+const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
+const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
 const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
@@ -634,6 +639,75 @@ async function checkGraph(page, example, opened, facts) {
   return problems
 }
 
+const LANES_FOLDS = ['cfhr', 'c4']
+
+async function waitForLanes(page, summary) {
+  await page.evaluate(() => {
+    window.lanesMessages = []
+    window.addEventListener('message', e => {
+      if (e.data?.source === 'pangenome-lanes') {
+        window.lanesMessages.push(e.data)
+      }
+    })
+  })
+  await summary.click()
+  return page
+    .waitForFunction(
+      () =>
+        window.lanesMessages.find(m => m.type !== 'height') ??
+        document.querySelector('.ui-lanes-fold .ui-note')?.textContent,
+      { timeout: LANES_DEADLINE_MS + 5000, polling: 250 },
+    )
+    .then(
+      handle => handle.jsonValue(),
+      e => {
+        if (!(e instanceof TimeoutError)) {
+          throw e
+        }
+        return undefined
+      },
+    )
+}
+
+async function lanesOutcome(page) {
+  const summary = await page.$('.ui-lanes-fold > summary')
+  return summary ? waitForLanes(page, summary) : 'no fold'
+}
+
+async function checkLanes(page, example) {
+  const outcome = await lanesOutcome(page)
+  const answer = await regionAnswer(HPRC_DATASET, allExamples, example.region)
+  const lanesWanted = syntenyLanes(answer, HPRC_DATASET.reference.label).length
+  const drawn =
+    outcome?.type === 'ready'
+      ? await (
+          await page.$('.ui-lanes-frame')
+        )
+          ?.contentFrame()
+          .then(frame =>
+            frame.evaluate(
+              () =>
+                window.JBrowseRootModel?.session?.views?.[0]?.tracks?.[0]
+                  ?.displays?.[0]?.rowAssemblies?.length ?? 0,
+            ),
+          )
+      : undefined
+  return outcome === undefined
+    ? [`lanes: neither ready nor a note in ${LANES_DEADLINE_MS / 1000 + 5} s`]
+    : typeof outcome === 'string'
+      ? [`lanes: ${outcome}`]
+      : outcome.type === 'error'
+        ? [`lanes: ${outcome.message}`]
+        : [
+            ...(outcome.height > 0
+              ? []
+              : ['lanes: the frame posted no height']),
+            ...((drawn ?? 0) >= lanesWanted
+              ? []
+              : [`lanes: ${drawn} of ${lanesWanted} haplotype lanes drawn`]),
+          ]
+}
+
 async function checkExample(example) {
   const page = await browser.newPage()
   const pageErrors = []
@@ -655,6 +729,9 @@ async function checkExample(example) {
       : []),
     ...(opened?.src
       ? await checkGraph(page, example, opened, await walkFacts(example))
+      : []),
+    ...(shown && LANES_FOLDS.includes(example.id)
+      ? await checkLanes(page, example)
       : []),
     ...(listed.includes(example.id) ? [] : ['not on the example list']),
     ...pageErrors.map(e => `page error: ${e}`),

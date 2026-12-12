@@ -11,6 +11,7 @@
 //     [--locus-genes <locus-genes.jsonl> --haplotype HG00097#1]
 //   node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <hg002.v1.1.loff.pat.gff.gz>
 //     [--locus-genes <locus-genes.jsonl> --haplotype HG002#1]
+//   node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>
 import fs from 'fs'
 import path from 'path'
 import readline from 'readline'
@@ -30,6 +31,7 @@ import {
   MAX_GENE_SPAN,
   bed12,
   catGeneModelReader,
+  gencodeGeneModelReader,
   liftoffGeneModelReader,
   referenceReader,
 } from './pangenomeGeneModels.ts'
@@ -41,6 +43,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     liftoff: { type: 'string' },
+    reference: { type: 'string' },
     walks: { type: 'string' },
     'locus-genes': { type: 'string' },
     haplotype: { type: 'string' },
@@ -48,16 +51,20 @@ const { values, positionals } = parseArgs({
 })
 const [input, gencode] = positionals
 const { liftoff } = values
+const gencodeOnly = values.reference
 const locusGenes = values['locus-genes']
 if (
-  (liftoff
-    ? positionals.length || values.walks
-    : !input || !gencode || positionals.length > 2) ||
+  (gencodeOnly
+    ? positionals.length || liftoff || values.walks || locusGenes
+    : liftoff
+      ? positionals.length || values.walks
+      : !input || !gencode || positionals.length > 2) ||
   (!values.walks && !locusGenes) !== !values.haplotype
 ) {
   throw new Error(
     'usage: node src/pangenome/build/generatePangenomeGeneModels.ts <cat.gff3.gz> <gencode.v48.gff3.gz> [--walks <walks.gz>] [--locus-genes <locus-genes.jsonl>] [--haplotype <sample#hap>]\n' +
-      '       node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <loff.gff.gz> [--locus-genes <locus-genes.jsonl> --haplotype <sample#hap>]',
+      '       node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <loff.gff.gz> [--locus-genes <locus-genes.jsonl> --haplotype <sample#hap>]\n' +
+      '       node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>',
   )
 }
 
@@ -168,10 +175,27 @@ async function liftoffModels(liftoffGff: string) {
   }
 }
 
-const source = liftoff ?? input!
-const annotated: { models: GeneModel[]; summary: string } = liftoff
-  ? await liftoffModels(liftoff)
-  : await catModels(input!, gencode!)
+async function gencodeModels(gencodeGff: string) {
+  const reader = gencodeGeneModelReader()
+  for await (const line of gunzipLines(gencodeGff)) {
+    reader.add(line)
+  }
+  const { models, unnamed, tooLong, stacked, canonical } = reader.finish()
+  if (!canonical) {
+    throw new Error(`${gencodeGff} tags no transcript Ensembl_canonical`)
+  }
+  return {
+    models,
+    summary: `dropped ${unnamed} unnamed, ${tooLong} over ${MAX_GENE_SPAN / 1e6} Mb, ${stacked} stacked on another gene`,
+  }
+}
+
+const source = gencodeOnly ?? liftoff ?? input!
+const annotated: { models: GeneModel[]; summary: string } = gencodeOnly
+  ? await gencodeModels(gencodeOnly)
+  : liftoff
+    ? await liftoffModels(liftoff)
+    : await catModels(input!, gencode!)
 const locusModels = locusGenes
   ? fs
       .readFileSync(locusGenes, 'utf8')

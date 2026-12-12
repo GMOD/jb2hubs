@@ -33,6 +33,8 @@
 //   node scripts/checkPangenomeLaunches.mjs --host latest   # the newest release
 //   node scripts/checkPangenomeLaunches.mjs --dataset hprc --loci mhc-hla,lpa
 //   node scripts/checkPangenomeLaunches.mjs --local   # working-tree configs
+//   node scripts/checkPangenomeLaunches.mjs --site http://localhost:4321
+//       # the lanes page (/pangenome-lanes/) of a dev server, not production's
 //
 import fs from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -48,6 +50,7 @@ const { values } = parseArgs({
     loci: { type: 'string' },
     timeout: { type: 'string', default: '120000' },
     local: { type: 'boolean', default: false },
+    site: { type: 'string', default: 'https://genomes.jbrowse.org' },
   },
 })
 
@@ -57,7 +60,7 @@ const TIMEOUT = Number(values.timeout)
 // The site's own builders, so this checks the real thing rather than a copy.
 const { HPRC_DATASET, HPRC_GRAPH_BROWSER, PANGENOME_DATASETS } =
   await import('../website/src/pangenome/pangenomeDataset.ts')
-const { regionAnswer } =
+const { lanesFrameUrl, lanesLaunch, regionAnswer, syntenyLanes } =
   await import('../website/src/pangenome/pangenomeAnswer.ts')
 const { pangenomeExamples } =
   await import('../website/src/pangenome/pangenomeExamples.ts')
@@ -150,6 +153,32 @@ for (const dataset of datasets) {
           expectTier: wide || dataset !== HPRC_DATASET ? 'any' : 'fine',
         })
       }
+    }
+    // The header link and the fold's lanes page, which take the same lanes:
+    // one haplotype per row.
+    const expectLanes = syntenyLanes(answer, dataset.reference.label).map(
+      l => l.haplotype,
+    )
+    const lanesDisplays = [
+      { trackId: graph.haplotypeLanesTrackId, type: 'MultiWaySyntenyDisplay' },
+    ]
+    const headerLink = lanesLaunch(dataset, answer)
+    if (headerLink) {
+      launches.push({
+        name: `${dataset.id}/${example.id}: lanes`,
+        url: retarget(headerLink),
+        expectDisplays: lanesDisplays,
+        expectLanes,
+      })
+    }
+    const lanesPage = dataset.walksUrl && lanesFrameUrl(dataset, answer)
+    if (lanesPage) {
+      launches.push({
+        name: `${dataset.id}/${example.id}: lanes page`,
+        url: new URL(lanesPage, values.site).href,
+        expectDisplays: lanesDisplays,
+        expectLanes,
+      })
     }
   }
 
@@ -372,6 +401,7 @@ for (const {
     await page.waitForFunction(
       () =>
         window.JBrowseRootModel?.session !== undefined ||
+        document.querySelector('.lanes-error') !== null ||
         /JBrowse Error|No matching type for union/.test(
           document.body.innerText,
         ),
@@ -382,11 +412,13 @@ for (const {
     await new Promise(r => setTimeout(r, 12_000))
 
     const state = await page.evaluate(() => ({
-      errorText: /JBrowse Error|No matching type for union/.test(
-        document.body.innerText,
-      )
-        ? document.body.innerText.slice(0, 300)
-        : undefined,
+      errorText:
+        document.querySelector('.lanes-error')?.textContent ??
+        (/JBrowse Error|No matching type for union/.test(
+          document.body.innerText,
+        )
+          ? document.body.innerText.slice(0, 300)
+          : undefined),
       views: (window.JBrowseRootModel?.session?.views ?? []).map(v => ({
         type: v.type,
         tracks: (v.tracks ?? []).map(t => ({

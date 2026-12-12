@@ -21,15 +21,18 @@ that way: an override turns it off for the CLI and build-script trees
 (`genark2jbrowse/src`, `ucsc2jbrowse/src`, `website/generate*.ts`, `scripts/`),
 where stdout _is_ the output, and it is on everywhere else.
 
-The one file-scoped override turns off
-`unicorn/require-post-message-target-origin` for
-`website/src/pangenome/pangenomeWorkerClient.ts`: the rule is about
-`window.postMessage`, and a Worker's `postMessage` takes no target origin. Every
-`react/set-state-in-effect` violation so far turned out to need no effect, and
-was fixed with a shared reset-on-change hook, with state derived instead of
-cleared, or with `useUrlState`, a `useSyncExternalStore` over the URL. Reach for
-an override only after finding that the effect really is the synchronization it
-looks like.
+One file-scoped override turns off `unicorn/require-post-message-target-origin`
+for `website/src/pangenome/pangenomeWorkerClient.ts`: the rule is about
+`window.postMessage`, and a Worker's `postMessage` takes no target origin. A
+second turns off `react/iframe-missing-sandbox` for
+`website/src/pangenome/PangenomeLanesFold.tsx`: the lanes page it frames is the
+site's own, and the only sandbox the rule accepts drops `allow-same-origin`,
+which gives the page an opaque origin, so its module scripts, its config fetch
+and the parent's origin check all fail. Every `react/set-state-in-effect`
+violation so far turned out to need no effect, and was fixed with a shared
+reset-on-change hook, with state derived instead of cleared, or with
+`useUrlState`, a `useSyncExternalStore` over the URL. Reach for an override only
+after finding that the effect really is the synchronization it looks like.
 
 The type-aware rules run at the strict set: the `correctness` and `suspicious`
 categories, every `no-unsafe-*` rule and `no-explicit-any`. JSON arrives as

@@ -1,0 +1,58 @@
+import assert from 'node:assert'
+import { test } from 'node:test'
+
+import {
+  BadLanesQuery,
+  lanesQueryString,
+  parseLanesQuery,
+} from './lanesQuery.ts'
+
+const query = {
+  config: 'https://jbrowse.org/pangenome/hprc-grch38/config.json',
+  trackId: 'hprc_v2_1_walk_lanes',
+  loc: 'chr1:196740001-196850000',
+  lanes: [
+    { haplotype: 'HG00126#2', label: '6.4 kb deletion · HG00126#2 · 1 of 217' },
+    { haplotype: 'HG00097#1', label: 'GRCh38 · HG00097#1' },
+  ],
+}
+
+test('a query reads back as written, with and without a picked lane', () => {
+  assert.deepEqual(parseLanesQuery(lanesQueryString(query)), {
+    ...query,
+    first: undefined,
+  })
+  const picked = { ...query, first: 'HG00097#1' }
+  assert.deepEqual(parseLanesQuery(lanesQueryString(picked)), picked)
+})
+
+test('a config off the pangenome bucket, or a query missing a part, is refused', () => {
+  for (const bad of [
+    { ...query, config: 'https://evil.example/config.json' },
+    { ...query, trackId: '' },
+    { ...query, loc: '' },
+    { ...query, lanes: [] },
+  ]) {
+    assert.throws(() => parseLanesQuery(lanesQueryString(bad)), BadLanesQuery)
+  }
+  assert.throws(
+    () => parseLanesQuery(`${lanesQueryString(query)}&lane=HG002%231`),
+    BadLanesQuery,
+  )
+})
+
+test('a config that climbs out of the bucket by dot segments or another origin is refused', () => {
+  for (const config of [
+    'https://jbrowse.org/pangenome/../anything/config.json',
+    'https://jbrowse.org/pangenome/%2e%2e/anything/config.json',
+    'https://jbrowse.org.evil.test/pangenome/config.json',
+    'https://jbrowse.org@evil.test/pangenome/config.json',
+    'http://jbrowse.org/pangenome/config.json',
+  ]) {
+    assert.throws(
+      () => parseLanesQuery(lanesQueryString({ ...query, config })),
+      BadLanesQuery,
+      config,
+    )
+  }
+})

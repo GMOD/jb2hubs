@@ -19,6 +19,10 @@
 # (RefSeq via T2T-CHM13, https://github.com/marbl/HG002), reduced by the same
 # rules with RefSeq's MANE Select in place of Ensembl's canonical.
 #
+# GRCh38.genes.bed.gz, the reference lane's genes, is GENCODE v48 itself
+# reduced by the same rules, so the reference and each haplotype name and draw
+# a gene alike (STK19, where RefSeq says WHR1).
+#
 # Genes GRCh38's primary assembly lacks, which CAT never projects, come from
 # website/src/pangenome/build/generatePangenomeLocusGenes.ts first: for each locus in
 # website/src/pangenome/build/pangenomeLocusGenes.ts it splices GENCODE's
@@ -105,6 +109,35 @@ if [ ! -f "$LOCUS_GENES" ] || [ "$built" != "$BUILD_STAMP" ]; then
   echo "$BUILD_STAMP" >"$WORK/stamps/locus-genes"
 fi
 
+index_genes() {
+  local out=$1
+  # The config names the CSI. A TBI's linear index covers every contig at
+  # 16 kb whatever the file holds, 160 KB a haplotype, which each lane
+  # downloads; a CSI with 256 kb bins is 7 KB. The TBI stays for tabix users.
+  tabix -f -p bed "$out.part"
+  tabix -f --csi -m 18 -p bed "$out.part"
+  if [ -z "$(tabix -l "$out.part")" ]; then
+    echo "${out##*/}: the converter wrote no gene models; not stamping it" >&2
+    return 1
+  fi
+  mv "$out.part.tbi" "$out.tbi"
+  mv "$out.part.csi" "$out.csi"
+  mv "$out.part" "$out"
+}
+export -f index_genes
+
+REFERENCE_GENES="$WORK/genes/GRCh38.genes.bed.gz"
+built=''
+if [ -f "$WORK/stamps/GRCh38.converter" ]; then
+  read -r built <"$WORK/stamps/GRCh38.converter"
+fi
+if [ ! -f "$REFERENCE_GENES" ] || [ "$built" != "$CONVERTER_HASH" ]; then
+  node --no-warnings=ExperimentalWarning "$CONVERTER" --reference "$GENCODE" |
+    LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$REFERENCE_GENES.part"
+  index_genes "$REFERENCE_GENES"
+  echo "$CONVERTER_HASH" >"$WORK/stamps/GRCh38.converter"
+fi
+
 build_genes() {
   set -euo pipefail
   local assembly=$1 source=$2 url=$3
@@ -132,18 +165,7 @@ build_genes() {
     --locus-genes "$LOCUS_GENES" \
     --haplotype "${assembly%.*}#${assembly##*.}" |
     LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$out.part"
-  # The config names the CSI. A TBI's linear index covers every contig at
-  # 16 kb whatever the file holds, 160 KB a haplotype, which each lane
-  # downloads; a CSI with 256 kb bins is 7 KB. The TBI stays for tabix users.
-  tabix -f -p bed "$out.part"
-  tabix -f --csi -m 18 -p bed "$out.part"
-  if [ -z "$(tabix -l "$out.part")" ]; then
-    echo "$assembly: the converter wrote no gene models; not stamping it" >&2
-    return 1
-  fi
-  mv "$out.part.tbi" "$out.tbi"
-  mv "$out.part.csi" "$out.csi"
-  mv "$out.part" "$out"
+  index_genes "$out"
   echo "$BUILD_STAMP" >"$stamp"
 }
 export -f build_genes
@@ -225,6 +247,12 @@ the release CAT projected:
   the better CAT alignment goodness (the GFF3 score column; CAT's default
   there counts as a full match).
 - Genes spanning over 5 Mb are dropped.
+
+GRCh38.genes.bed.gz is GRCh38's own, from the same GENCODE v48 by the same
+rules, each transcript standing as its own source, so the reference lane names
+and draws a gene as the haplotype lanes do. The config draws only the coding
+models of every file here (thickStart < thickEnd); the non-coding ones stay in
+the files.
 
 Genes GRCh38's primary assembly lacks
 -------------------------------------

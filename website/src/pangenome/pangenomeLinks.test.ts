@@ -2,6 +2,10 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
+import {
+  LANES_PAGE_PATH,
+  parseLanesQuery,
+} from '../../pangenome-lanes/src/lanesQuery.ts'
 import { GWAS_CATALOG } from './pangenomeCatalogs.ts'
 import {
   ARABIDOPSIS_DATASET,
@@ -14,6 +18,9 @@ import {
 import {
   graphLanesUrl,
   graphRegionUrl,
+  haplotypeLanesForRegion,
+  laneLabel,
+  lanesPageUrl,
   regionLaunches,
 } from './pangenomeLinks.ts'
 import { PANGENOME_LOCI } from './pangenomeLoci.ts'
@@ -621,4 +628,113 @@ test('every curated locus is a window drawn at segment level', () => {
   for (const l of PANGENOME_LOCI) {
     assert.ok(spanOf(l) <= MAX_DETAIL_WINDOW_BP, `${l.id}: ${spanOf(l)} bp`)
   }
+})
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null
+
+const lanesOf = (url: string | undefined) => {
+  assert.ok(url)
+  const { config, spec } = parseLaunch(url)
+  const tracks = spec.views[0]?.tracks
+  assert.ok(Array.isArray(tracks))
+  const lanes = tracks
+    .filter(isRecord)
+    .find(t => t.type === 'MultiWaySyntenyDisplay')
+  assert.ok(lanes)
+  return { config, lanes }
+}
+
+test('the lanes launch narrows the lane track to the haplotypes given', () => {
+  const { config, lanes } = lanesOf(
+    haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES),
+  )
+  assert.equal(config, HPRC_GRAPH_BROWSER.configUrl)
+  assert.equal(lanes.trackId, HPRC_GRAPH_BROWSER.haplotypeLanesTrackId)
+  assert.ok(isRecord(lanes.rows))
+  assert.deepEqual(lanes.rows.kept, HAPLOTYPES)
+})
+
+test("a lane leads with its row's name, then its haplotype and how many share the form, and a picked one sorts first", () => {
+  const [first = '', second = ''] = HAPLOTYPES
+  const labels = {
+    [first]: laneLabel({
+      haplotype: first,
+      alike: 217,
+      name: '6.4 kb deletion',
+    }),
+    [second]: laneLabel({
+      haplotype: second,
+      alike: 1,
+      name: '33 kb insertion',
+    }),
+  }
+  assert.equal(labels[first], `6.4 kb deletion · ${first} · 1 of 217`)
+  assert.equal(labels[second], `33 kb insertion · ${second}`)
+  const { lanes } = lanesOf(
+    haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES, second, labels),
+  )
+  assert.ok(isRecord(lanes.rows))
+  assert.deepEqual(
+    lanes.rows.labels,
+    Object.fromEntries(HAPLOTYPES.map(h => [h, labels[h] ?? h])),
+  )
+  assert.deepEqual(lanes.rows.sort, [second])
+})
+
+test('the lanes launch is undefined without the lane track or haplotypes', () => {
+  assert.equal(haplotypeLanesForRegion(HPRC_DATASET, cfhr, []), undefined)
+  assert.equal(
+    haplotypeLanesForRegion(
+      {
+        ...HPRC_DATASET,
+        graphBrowser: {
+          ...HPRC_GRAPH_BROWSER,
+          haplotypeLanesTrackId: undefined,
+        },
+      },
+      cfhr,
+      HAPLOTYPES,
+    ),
+    undefined,
+  )
+})
+
+test('the lanes page url carries the config, the window and each lane with its label, in order', () => {
+  const lanes = HAPLOTYPES.map((haplotype, i) => ({
+    haplotype,
+    label: `${i + 1} kb deletion · ${haplotype} · 1 of ${i + 2}`,
+  }))
+  const url = lanesPageUrl(HPRC_DATASET, cfhr, lanes, HAPLOTYPES[2])
+  assert.ok(url?.startsWith(`${LANES_PAGE_PATH}index.html?`))
+  assert.ok(url)
+  assert.deepEqual(parseLanesQuery(new URL(url, 'https://x').search), {
+    config: HPRC_GRAPH_BROWSER.configUrl,
+    trackId: HPRC_GRAPH_BROWSER.haplotypeLanesTrackId,
+    loc: `${cfhr.chrom}:${cfhr.start + 1}-${cfhr.end}`,
+    lanes,
+    first: HAPLOTYPES[2],
+  })
+  assert.equal(lanesPageUrl(HPRC_DATASET, cfhr, []), undefined)
+})
+
+test("the config's lane track draws the gene tracks the dataset declares", () => {
+  const config: unknown = JSON.parse(
+    readFileSync(
+      new URL('../../pangenome-config/hprc-grch38.json', import.meta.url),
+      'utf8',
+    ),
+  )
+  assert.ok(isRecord(config) && Array.isArray(config.tracks))
+  const track = config.tracks
+    .filter(isRecord)
+    .find(t => t.trackId === HPRC_GRAPH_BROWSER.haplotypeLanesTrackId)
+  assert.ok(track && Array.isArray(track.displays))
+  const display = track.displays
+    .filter(isRecord)
+    .find(d => d.type === 'MultiWaySyntenyDisplay')
+  assert.deepEqual(
+    display?.laneGeneTracks,
+    HPRC_GRAPH_BROWSER.laneGenes?.trackIds,
+  )
 })

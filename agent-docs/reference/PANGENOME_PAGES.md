@@ -672,11 +672,60 @@ AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule
 too large to fold whole until they folded from runs on 2026-12-06, and FLNA's
 inversion lights no node the reference row does not), so they are `unlisted` for
 now. A walk-rows page of a fixed panel was built for them on 2026-11-28 and
-dropped the same day: the owner keeps individual walks to a multiway synteny
-view of their own, so no page draws walk rows and none opens the walk lanes
-(`hprc_v2_1_walk_lanes`) either: the Haplotypes launch and a row's own lanes
-launch are gone, and a row click only lights the graph. A typed window over one
-of these loci still gets a map and, where it folds, a graph.
+dropped the same day; since 2026-12-11 every window with a map opens its walk
+lanes in a fold of their own (see "The haplotype lanes fold" below), and a row
+click still only lights the graph. A typed window over one of these loci still
+gets a map and, where it folds, a graph.
+
+### The haplotype lanes fold
+
+Decided 2026-12-11, reversing the 2026-11-28 note that no page draws walk rows
+or opens the walk lanes. Under the graph, a fold titled "One haplotype of each
+row, aligned to GRCh38" draws the lanes JBrowse's `MultiWaySyntenyDisplay` draws
+over `hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
+`MAX_LANES` (10), each labelled in the page's words ("6.4 kb deletion ·
+HG00126#2 · 1 of 217"). The frame opens in the page's row order at the moment
+the fold is opened; the header's "Multiway synteny ↗" opens the same lanes in
+jbrowse-web, with the gene and annotation rows, and puts the picked row first.
+
+- **The lanes are a page of their own, framed.** `website/pangenome-lanes/` is a
+  separate Vite build of `@jbrowse/react-linear-genome-view2`,
+  `@jbrowse/display-ui`'s `TrackStack` and
+  `@jbrowse/plugin-linear-comparative-view` at 5.0.0-beta.25, written to
+  `website/public/pangenome-lanes/` by website's `generate`. The site's pages
+  stay free of `@jbrowse` components (`website/CLAUDE.md`); the frame is the
+  same origin, so neither side needs CORS. Its eager bundle is ~510 KB gzipped,
+  and on 2026-12-11 it drew CFHR, C4, HLA-DQB1 and KIR 1.9–2.2 s after the fold
+  opened, cache off.
+- **It reads the published config** (`HPRC_GRAPH_BROWSER.configUrl`, only under
+  `https://jbrowse.org/pangenome/`), keeps the reference, the lanes' assemblies
+  and their single-assembly tracks, and loads the graph plugin from the config's
+  `esmUrl` (only under `https://jbrowse.org/plugins/`). The window, lanes,
+  labels and pick come in the query (`lanesQuery.ts`).
+- **It posts to its parent, at its own origin**: `ready` with its height once
+  the display's `displayPhase` is `ready`, its walk records and lane data are in
+  (`svgReady`) and that has held for 300 ms; `height` when it changes; `error`
+  from its error boundary or a failed display. The fold (`PangenomeLanesFold`)
+  reads only its own frame's messages from its own origin, mounts the frame when
+  opened and unmounts it on close, shows "Reading the lanes…" until `ready`, and
+  at 18 s (`WALK_FORMS_DEADLINE_MS`) or on `error` puts the header link and a
+  plain note in its place.
+- **Picking a row does not reload the frame**: `LanesFrame` keeps the url it had
+  when the fold was opened (`srcWhenOpened`), so a pick made later does not
+  reach an open frame. Closing and reopening the fold frames the page's order
+  then, and the header link follows every pick.
+- **Every lane draws one coding canonical model per gene, and the fold says
+  so**: the reference lane GENCODE v48's (`hg38_gencode_canonical`), a haplotype
+  lane its CAT genes (HG002's, JHU's Liftoff of RefSeq).
+  `HPRC_GRAPH_BROWSER.laneGenes` is the one place both the note and the config's
+  `laneGeneTracks` come from; `generatePangenomeHaplotypes.ts` declares the
+  track it names (see "The reference lane draws GENCODE by CAT's rules").
+
+A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
+reference, the haplotype's genes carried through them) was built on the
+`multiway-lanes` branch and declined: it reimplemented in ~1,000 lines what the
+display already draws, and every change to the display's lanes, genes or ribbons
+would have had to be copied into it.
 
 **The window is drawn as Bandage does, folded, before any click**
 (`PangenomeGraph.tsx`). The page opens with the graph of the whole window, every
@@ -778,9 +827,9 @@ with a change the graph can place. Clicking a row relights the same drawing.
   rows refuse as on 14.6.0, none new). Re-sweep HLA on any later bump.
 
 - **The cut reads the walk file** (`walksUrl`, `gfa-to-tabix --walks`), the file
-  the Haplotypes launch's lane track reads. `pangenomeWalkCut.ts` cuts it with
-  gfa-tabix's `WalkFile.getGraphForRange` with `contained: true` (walk format
-  8), and bandage-core's `loadGraph` builds the graph from its tables. Only HPRC
+  the lanes fold's track reads. `pangenomeWalkCut.ts` cuts it with gfa-tabix's
+  `WalkFile.getGraphForRange` with `contained: true` (walk format 8), and
+  bandage-core's `loadGraph` builds the graph from its tables. Only HPRC
   publishes a walk file, so only HPRC draws a graph.
 - **An abridged walk loads on demand** (gfa-to-tabix ADR 0004). In a satellite
   chunk the walk file keeps only a summary row for the costliest paths, which
@@ -1269,12 +1318,39 @@ None of these is worth rebuilding as it was:
 ### A locus's haplotypes group by structure, and the callset picks which
 
 The panel is one haplotype per structural **form** in the window, commonest
-first: every form where there are at most 10, and the commonest 8 otherwise. No
-page launch opens the `hprc_v2_1_walk_lanes` track (`GfaWalksSyntenyAdapter`
-over the walk files at `walksUri`); the tutorial figures' saved sessions do, so
-its lanes display names the RefSeq track in `laneGeneTracks`. Unnamed, the
-reference lane would take the first GFF3 on hg38, and a session's own tracks,
-such as the known alleles, are listed before the config's.
+first: every form where there are at most 10, and the commonest 8 otherwise. The
+lanes fold and its header link open the `hprc_v2_1_walk_lanes` track
+(`GfaWalksSyntenyAdapter` over the walk files at `walksUri`), as the tutorial
+figures' saved sessions do, so its lanes display names the reference lane's
+genes in `laneGeneTracks`. Unnamed, the reference lane would take the first GFF3
+on hg38, and a session's own tracks, such as the known alleles, are listed
+before the config's.
+
+**The reference lane draws GENCODE by CAT's rules (2026-12-11).** It drew
+`hg38_ncbiRefSeq_ucsc`, every RefSeq model, against the haplotypes' one CAT
+model per gene, so one gene read under two names (WHR1 on GRCh38, STK19 on every
+haplotype), C4A-AS1 and C4B-AS1 read as gains (CAT projects them, UCSC's RefSeq
+has none), and HLA-DQA1 drew its 18 kb `XM_` model.
+
+- **`hg38_gencode_canonical`** reads `genes/GRCh38.genes.bed.gz`, which
+  `buildHprcGenes.sh` builds from the same GENCODE v48 GFF3 with
+  `generatePangenomeGeneModels.ts --reference`: each transcript is its own
+  source, so the canonical, named-gene and 5 Mb rules pick the transcript CAT
+  projects. 42,742 genes, 19,856 coding names; HG00097#1 shares 19,689 of its
+  19,691.
+- **One filter, coding models only,** on it and on every haplotype gene track:
+  `displayDefaults.filter` `get(feature,'type')=='mRNA'`. BedTabixAdapter types
+  a BED12 row whose thickStart equals thickEnd `transcript`, so no biotype
+  column is needed, and the lane takes its track's filter (`laneGeneFilter`).
+  The non-coding rows stay in the files. v4.3.0 reads only `jexlFilters`, so it
+  draws them; it has no lanes display.
+- **`generatePangenomeHaplotypes.ts` writes all of it**: the track
+  `HPRC_GRAPH_BROWSER.laneGenes` names, the filter and the lanes display's
+  `laneGeneTracks`. The map's own gene row stays RefSeq.
+- **What still differs is real or CAT's:** CFHR3 and CFHR1 where a haplotype
+  carries the deletion, HG01109#1's second TNXA in place of TNXB, the 167 coding
+  names HG00097#1 lacks (chrY's, and copies such as AMY1B), and HG002's Liftoff
+  RefSeq symbols (SKIV2L for SKIC2).
 
 **The forms come from a genome-wide sidecar, not from a per-locus read of the
 callset**, so the box can answer the same question for a window nobody curated.

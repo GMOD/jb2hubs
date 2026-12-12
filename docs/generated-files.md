@@ -8,6 +8,9 @@ Regeneration overwrites hand edits to these:
   merged `removedTracks.json` / `blockedFiles.json` (the latter is the
   blocked-only subset of `fileAccessCache/`)
 - `website/{processedHubJson,public/searchIndex.json,src/recentlyUpdated.json}`
+- `website/public/pangenome-lanes/`, the haplotype lanes page that
+  `pnpm generate-lanes-page` builds from `website/pangenome-lanes/` in website's
+  `generate`
 
 Edit these source-controlled inputs instead:
 

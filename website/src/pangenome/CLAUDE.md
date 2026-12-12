@@ -6,6 +6,11 @@ table and the embedded jbrowse-web were taken out on purpose. The data side is
 
 - **Run `pnpm check-pangenome-launches` after touching `pangenome*` or a graph
   config.** It boots every launch and reads the lanes back, and no CI job does.
+  Its lanes page launches read production's `/pangenome-lanes/` unless `--site`
+  names a dev server.
+- **Run `pnpm --filter website2 generate-lanes-page` before `astro dev`** when
+  `predev` is skipped: the lanes fold frames `public/pangenome-lanes/`, which is
+  built, not committed, and 404s until then.
 - **Run `pnpm check-pangenome-graphs <base url>` after touching the graph, the
   map or a bandage-core bump**, against a dev server and then production. It
   opens each HPRC example and clicks every row; `--out <dir>` keeps the SVGs and

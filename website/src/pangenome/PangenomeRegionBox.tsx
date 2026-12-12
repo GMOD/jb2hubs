@@ -2,16 +2,22 @@ import '../styles/pangenome.css'
 
 import { useEffect, useRef, useState } from 'react'
 
+import { lanePitch } from 'hubtools/lanePitch'
+
 import GeneCombobox from '../components/GeneCombobox.tsx'
 import { useUrlState } from '../hooks/useUrlState.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import PangenomeGraph, { useGraphDrawing } from './PangenomeGraph.tsx'
+import PangenomeLanesFold from './PangenomeLanesFold.tsx'
 import PangenomeMap from './PangenomeMap.tsx'
 import {
   cancelled,
   exampleFor,
+  lanesFrameUrl,
+  lanesLaunch,
   regionAnswer,
   rowsFocusable,
+  syntenyLanes,
 } from './pangenomeAnswer.ts'
 import {
   ANSWER_DEADLINE_MS,
@@ -165,6 +171,10 @@ function Answer({
     ? panel?.rows.find(r => r.haplotype === focus)
     : undefined
   const open = launches[0]?.url
+  const lanesUrl = lanesLaunch(dataset, answer, focused?.haplotype)
+  const lanesFrame = walksUrl
+    ? lanesFrameUrl(dataset, answer, focused?.haplotype)
+    : undefined
   // The window folded with the focused row lit, else the row a visit opens
   // on, so the page shows a graph before any click
   const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
@@ -221,6 +231,16 @@ function Answer({
                 {l.label} ↗
               </a>
             ))}
+            {lanesUrl && (
+              <a
+                href={lanesUrl}
+                title="One lane per row's haplotype against the reference, the picked row's on top"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Multiway synteny ↗
+              </a>
+            )}
           </p>
         ) : (
           <p className="ui-hint">Nothing draws legibly at this window.</p>
@@ -300,6 +320,17 @@ function Answer({
           onExpand={haplotype => {
             setExpand([...expand, haplotype])
           }}
+        />
+      )}
+      {lanesFrame && (
+        <PangenomeLanesFold
+          title={`One haplotype of each row, aligned to ${referenceLabel}`}
+          src={lanesFrame}
+          launchUrl={lanesUrl}
+          expectedHeight={
+            lanePitch(true) * (syntenyLanes(answer, referenceLabel).length + 1)
+          }
+          genesDrawn={dataset.graphBrowser.laneGenes?.drawn}
         />
       )}
     </section>

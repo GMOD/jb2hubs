@@ -63,6 +63,7 @@ interface Track {
     assemblyNameToPanSN?: Record<string, string>
     [key: string]: unknown
   }
+  displays?: { type: string; laneGeneTracks?: string[] }[]
 }
 
 interface Config {
@@ -79,6 +80,14 @@ const isConfig: Guard<Config> = isShape({
       adapter: isShape({
         assemblyNameToPanSN: isOptional(isRecordOf(isString)),
       }),
+      displays: isOptional(
+        isArrayOf(
+          isShape({
+            type: isString,
+            laneGeneTracks: isOptional(isStringArray),
+          }),
+        ),
+      ),
     }),
   ),
 })
@@ -93,7 +102,7 @@ const laneTrack = config.tracks.find(
 )
 const laneMap = laneTrack?.adapter.assemblyNameToPanSN
 const anchor = config.assemblies[0]!.name
-if (!laneMap?.[anchor]) {
+if (!laneTrack || !laneMap?.[anchor]) {
   throw new Error(
     `hprc-grch38.json has no lane track mapping ${anchor}, which must stay the first assembly`,
   )
@@ -148,11 +157,20 @@ for (const haplotype of haplotypes) {
 
 const catTrackId = (assembly: string) => `${assembly}_cat_genes`
 const liftoffTrackId = (assembly: string) => `${assembly}_liftoff_genes`
-const generatedTracks = new Set(
-  config.assemblies
+const laneGeneTracks = HPRC_GRAPH_BROWSER.laneGenes?.trackIds ?? []
+const [referenceGenesTrackId] = laneGeneTracks
+if (!referenceGenesTrackId) {
+  throw new Error('HPRC_GRAPH_BROWSER names no laneGenes track')
+}
+const codingOnly = {
+  filter: [{ field: "jexl:get(feature,'type')=='mRNA'", equal: true }],
+}
+const generatedTracks = new Set([
+  referenceGenesTrackId,
+  ...config.assemblies
     .slice(1)
     .flatMap(a => [catTrackId(a.name), liftoffTrackId(a.name)]),
-)
+])
 const otherTracks = config.tracks.filter(t => !generatedTracks.has(t.trackId))
 const geneTrackIndex = otherTracks.findIndex(
   t => t.trackId === HPRC_GRAPH_BROWSER.geneTrackId,
@@ -162,7 +180,15 @@ if (geneTrackIndex === -1) {
 }
 const geneTrackAt = geneTrackIndex + 1
 
-laneTrack!.adapter.assemblyNameToPanSN = {
+const lanesDisplay = laneTrack.displays?.find(
+  d => d.type === 'MultiWaySyntenyDisplay',
+)
+if (!lanesDisplay) {
+  throw new Error(`${CONFIG}'s lane track has no MultiWaySyntenyDisplay`)
+}
+lanesDisplay.laneGeneTracks = laneGeneTracks
+
+laneTrack.adapter.assemblyNameToPanSN = {
   [anchor]: laneMap[anchor],
   ...Object.fromEntries(written.map(a => [a.assembly, a.haplotype])),
 }
@@ -187,6 +213,18 @@ const out = {
   ],
   tracks: [
     ...otherTracks.slice(0, geneTrackAt),
+    {
+      type: 'FeatureTrack',
+      trackId: referenceGenesTrackId,
+      name: 'GENCODE v48 genes, Ensembl canonical transcript (GRCh38, as the CAT haplotype tracks)',
+      assemblyNames: [anchor],
+      adapter: {
+        type: 'BedTabixAdapter',
+        uri: 'genes/GRCh38.genes.bed.gz',
+        csi: true,
+      },
+      displayDefaults: codingOnly,
+    },
     ...written
       .filter(
         a => catIndex.has(a.haplotype) || LIFTOFF_HAPLOTYPES.has(a.haplotype),
@@ -208,6 +246,7 @@ const out = {
           uri: `genes/${assembly}.genes.bed.gz`,
           csi: true,
         },
+        displayDefaults: codingOnly,
       })),
     ...otherTracks.slice(geneTrackAt),
   ],

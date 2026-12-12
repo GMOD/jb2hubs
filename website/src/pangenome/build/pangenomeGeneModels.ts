@@ -271,7 +271,10 @@ interface GeneModels {
 // 3.3 million rows at once ran node out of heap. That relies on CAT's own
 // order, a gene row, then its transcripts, then their exons and CDS, so a row
 // whose transcript is not in the current gene throws rather than being dropped.
-export function catGeneModelReader(reference: Reference) {
+export function catGeneModelReader(
+  reference: Reference,
+  sourceAttribute = 'source_transcript',
+) {
   const tally = geneTally<CatTranscript>()
   const kept = tally.kept
   let gene = new Map<string, CatTranscript>()
@@ -315,7 +318,7 @@ export function catGeneModelReader(reference: Reference) {
         strand: f[6]!,
         exons: [],
         cds: [],
-        source: gffAttribute(f[8]!, 'source_transcript') ?? '',
+        source: gffAttribute(f[8]!, sourceAttribute) ?? '',
         goodness: goodness(Number(f[5])),
       })
     } else if (type === 'exon' || type === 'CDS') {
@@ -349,6 +352,20 @@ export function catGeneModelReader(reference: Reference) {
     }
   }
   return { add, stackedSources, finish }
+}
+
+export function gencodeGeneModelReader() {
+  const reference = referenceReader()
+  const reader = catGeneModelReader(reference.transcripts, 'transcript_id')
+  const add = (line: string) => {
+    reference.add(line)
+    reader.add(line)
+  }
+  const finish = () => ({
+    ...reader.finish(),
+    canonical: [...reference.transcripts.values()].some(t => t.canonical),
+  })
+  return { add, finish }
 }
 
 // RefSeq's placeholder symbols, `LOC` and a gene id, and the transcript

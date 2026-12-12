@@ -7,8 +7,15 @@
 import { PATIENT_WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
-import { regionLaunches } from './pangenomeLinks.ts'
+import {
+  MAX_LANES,
+  haplotypeLanesForRegion,
+  laneLabel,
+  lanesPageUrl,
+  regionLaunches,
+} from './pangenomeLinks.ts'
 import { leftOutCounts, sidedName, structuralPanel } from './pangenomePanels.ts'
+import { referenceRowLabel } from './pangenomeProse.ts'
 import {
   formatRegion,
   placeRegion,
@@ -366,3 +373,63 @@ export async function regionAnswer(
 // buttons.
 export const rowsFocusable = (dataset: PangenomeDataset) =>
   Boolean(dataset.walksUrl)
+
+export function syntenyLanes(
+  { reading }: RegionAnswer,
+  referenceLabel: string,
+  picked?: string,
+) {
+  const panel = reading?.panel
+  const forms = (panel?.rows ?? []).flatMap(r =>
+    r.haplotype && panel
+      ? [
+          {
+            haplotype: r.haplotype,
+            alike: r.members.length,
+            name: r.label || referenceRowLabel(panel, referenceLabel),
+          },
+        ]
+      : [],
+  )
+  return [
+    ...forms.filter(f => f.haplotype === picked),
+    ...forms.filter(f => f.haplotype !== picked),
+  ].slice(0, MAX_LANES)
+}
+
+const labelledLanes = (
+  dataset: PangenomeDataset,
+  answer: RegionAnswer,
+  picked?: string,
+) =>
+  syntenyLanes(answer, dataset.reference.label, picked).map(l => ({
+    haplotype: l.haplotype,
+    label: laneLabel(l),
+  }))
+
+export function lanesLaunch(
+  dataset: PangenomeDataset,
+  answer: RegionAnswer,
+  picked?: string,
+) {
+  const lanes = labelledLanes(dataset, answer, picked)
+  return haplotypeLanesForRegion(
+    dataset,
+    { ...answer.region, label: answer.title ?? formatRegion(answer.region) },
+    lanes.map(l => l.haplotype),
+    picked,
+    Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
+  )
+}
+
+export const lanesFrameUrl = (
+  dataset: PangenomeDataset,
+  answer: RegionAnswer,
+  picked?: string,
+) =>
+  lanesPageUrl(
+    dataset,
+    answer.region,
+    labelledLanes(dataset, answer, picked),
+    picked,
+  )

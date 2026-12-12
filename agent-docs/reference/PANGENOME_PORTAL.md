@@ -221,11 +221,11 @@ callset comes from mapping each assembly back onto the graph with
 
 ## The walk route
 
-The Haplotypes launch (`hprc_v2_1_walk_lanes`, `GfaWalksSyntenyAdapter`) has
-read the walk file since 9b7c06e, at 5 requests a window where a gbz-base track
-took 23 to 57, and the focused row's graph has cut it since 2026-10-19. The
-config's gbz-base track went the same day. gfa-to-tabix's
-`docs/gbz-comparison.md` compares the two formats on HPRC v2.1.
+The walk lanes track (`hprc_v2_1_walk_lanes`, `GfaWalksSyntenyAdapter`) has read
+the walk file since 9b7c06e, at 5 requests a window where a gbz-base track took
+23 to 57, and the focused row's graph has cut it since 2026-10-19. The config's
+gbz-base track went the same day. gfa-to-tabix's `docs/gbz-comparison.md`
+compares the two formats on HPRC v2.1.
 
 ## Which haplotypes a window opens on
 
