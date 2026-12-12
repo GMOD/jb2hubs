@@ -115,6 +115,10 @@ fi
 
 # Two runs would share one built tree, one bucket and one checkout. The kernel
 # releases the lock when the process dies, however it dies.
+if [ "$DRY_RUN" = false ] && [ "$STAGING" = false ]; then
+  assert_rclone_hasher || exit 1
+fi
+
 exec 9>"$SCRIPT_DIR/.run.lock"
 if ! flock -n 9; then
   echo "Error: another run.sh holds $SCRIPT_DIR/.run.lock"

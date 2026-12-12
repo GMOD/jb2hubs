@@ -277,6 +277,28 @@ upload_if_changed() {
 }
 export -f upload_if_changed
 
+# Both uploadAll.sh scripts sync through hasher remotes, which rclone gained in
+# 1.57. ada's /usr/bin/rclone is 1.53 and the newer one is in ~/.local/bin, which
+# a non-login `ssh ada bash -s` leaves off PATH: twice (2026-11-05, 2026-12-11)
+# a run built and gated everything, then died at its first upload.
+assert_rclone_hasher() {
+  local found
+  found=$(command -v rclone || true)
+  if [ -z "$found" ]; then
+    echo "ERROR: rclone is not on PATH, and every upload needs it." >&2
+    return 1
+  fi
+  if ! rclone help backends 2>/dev/null | grep -qw hasher; then
+    {
+      echo "ERROR: $found ($(rclone version 2>/dev/null | head -1)) has no hasher backend, which every upload syncs through."
+      if [ -x "$HOME/.local/bin/rclone" ] && "$HOME/.local/bin/rclone" help backends 2>/dev/null | grep -qw hasher; then
+        echo "  $HOME/.local/bin/rclone has it but is not first on PATH; launch from a login shell (ssh ada bash -l -s)."
+      fi
+    } >&2
+    return 1
+  fi
+}
+
 # Two-phase rclone sync shared by the upload scripts. First syncs data objects
 # with normal caching (indexes excluded), then the .csi/.tbi indexes with
 # Cache-Control: no-cache. An index stores byte offsets into its .gz; pairing a

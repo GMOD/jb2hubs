@@ -4,8 +4,8 @@
 #
 # Tests for helpers in lib/common.sh: parse_flags,
 # needs_gff_fetch, needs_rebuild / save_rebuild_stamp, source_tree_hash,
-# rclone_sync_with_indexes, rclone_copy_with_indexes, ensure_dir, assert_bgzip_toolchain,
-# run_parallel_reporting and rsync_files_from_chunked.
+# rclone_sync_with_indexes, rclone_copy_with_indexes, assert_rclone_hasher,
+# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting and rsync_files_from_chunked.
 # Run: ./lib/common.test.sh
 #
 
@@ -338,6 +338,24 @@ chmod +x "$rc/rclone"
 
 out=$(PATH="$rc:$PATH" rclone_sync_with_indexes src: dest: 2>/dev/null)
 check "rclone_sync_with_indexes reports 0 when nothing changed" 0 "$out"
+
+# --- assert_rclone_hasher ---
+mkdir -p "$rc/old" "$rc/new" "$rc/home/.local/bin"
+printf '#!/bin/bash\n[ "$1" = version ] && echo "rclone v1.53.3" || echo "  crypt  Encrypt"\n' >"$rc/old/rclone"
+printf '#!/bin/bash\necho "  hasher  Better checksums for other remotes"\n' >"$rc/new/rclone"
+chmod +x "$rc/old/rclone" "$rc/new/rclone"
+cp "$rc/new/rclone" "$rc/home/.local/bin/rclone"
+(PATH="$rc/new:$PATH" assert_rclone_hasher 2>/dev/null)
+check "assert_rclone_hasher passes an rclone with hasher" 0 "$?"
+msg=$(PATH="$rc/old:$PATH" HOME="$rc/home" assert_rclone_hasher 2>&1)
+check "assert_rclone_hasher refuses an rclone without hasher" 1 "$?"
+case "$msg" in
+*"v1.53.3"*"has no hasher"*"$rc/home/.local/bin/rclone has it"*) echo "ok   - assert_rclone_hasher names the version and the rclone that has it" ;;
+*)
+  echo "FAIL - assert_rclone_hasher message (got '$msg')"
+  fail=1
+  ;;
+esac
 
 cat >"$rc/rclone" <<STUB
 #!/bin/bash
