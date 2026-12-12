@@ -50,8 +50,10 @@ range-served:
 ```
 
 - The `.graph.bed.gz` files are gfa-to-tabix's format 2, nodes and links in one
-  file, which the configs read with `"format": 2`. HPRC's graph track reads
-  `.anchored.graph.bed.gz`
+  file, which the configs read with `"format": 2`. HPRC's graph track reads the
+  base-level graph's walk file instead, and past its `coarse` handover the
+  `.fold10000` tier, which is folded from `sv.gfa`, so zooming out past about 1
+  Mb on a 1000 px view swaps the base-level graph for the SV-resolution one
 - The format 1 `.segs.bed.gz` and `.links.bed.gz` pairs moved to
   `s3://jbrowse.org/archive/demos/` on 2026-10-30, in the Deep Archive storage
   class. Each dataset's README in jbrowse-components' `demos/` lists them
@@ -175,7 +177,7 @@ declined.
 
 |             | graph route              | variant route                             | walk route                                       |
 | ----------- | ------------------------ | ----------------------------------------- | ------------------------------------------------ |
-| human       | v2.1 `sv.gfa`            | HPRC `wave`, split and filtered here      | the walk file                                    |
+| human       | the base-level walk file | HPRC `wave`, split and filtered here      | the walk file                                    |
 | bovine      | Leonard et al. minigraph | `vg deconstruct`, run here                | a minigraph walk file, from the graphs' P lines  |
 | mouse       | built here               | `minigraph --call`, run here, unpublished | a minigraph walk file, each assembly mapped back |
 | arabidopsis | built here               | `minigraph --call`, run here, unpublished | none                                             |
@@ -183,9 +185,10 @@ declined.
 | rice        | built here               | `minigraph --call`, run here, unpublished | a minigraph walk file, each assembly mapped back |
 
 The minigraph walk files come from jbrowse-components' build scripts, which
-write them for its tutorials. The four configs' graph tracks read them, so a
-graph launch draws each assembly's path; the datasets carry no `walksUrl`, so
-the page's own graph waits for the Minigraph-Cactus rebuilds
+write them for its tutorials. The four configs' graph tracks read them, and
+HPRC's reads its base-level walk file, so a graph launch draws each assembly's
+path; the datasets carry no `walksUrl`, so the page's own graph waits for the
+Minigraph-Cactus rebuilds
 (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
 
 **The bovine callset** came from `vg convert -g <chr>.gfa -p` and
