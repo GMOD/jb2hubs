@@ -87,7 +87,9 @@ const core = file =>
   import(fromWebsite.resolve(`@jbrowse/bandage-core/${file}`))
 const { loadGraph } = await core('pipeline')
 const { foldThreads } = await core('threadFold')
-const { panSNHaplotype } = await import(fromWebsite.resolve('@gmod/gfa-tabix'))
+const { calledOver, panSNHaplotype } = await import(
+  fromWebsite.resolve('@gmod/gfa-tabix')
+)
 
 const allExamples = pangenomeExamples(HPRC_DATASET)
 const haplotypeOf = name => panSNHaplotype(name) ?? name
@@ -281,7 +283,8 @@ const fits = (cs, marks, tokens) =>
 // haplotype spanning the window whose own departures of 1 kb or more on a
 // side, joined as gfa-tabix joins them or not, pair one to one with its
 // changes, same kind, both sides within a tenth or 50 bp and within 1 kb of
-// it, and no other
+// it, and no other. A haplotype spans the window where gfa-tabix's
+// `calledOver` calls it there, as the page's reader does
 function rowTruths({ rows, departures, region }) {
   const named = rows.flatMap(r =>
     changes(r.marks).flatMap(m =>
@@ -294,15 +297,12 @@ function rowTruths({ rows, departures, region }) {
     ),
   )
   const ways = new Map(
-    [...departures].flatMap(([h, { covered, departures: ds }]) => {
-      const spans = covered.some(
-        ([s, e]) => s <= region.start && e >= region.end,
-      )
-      const inWindow = ds.filter(
+    [...departures].flatMap(([h, haplotype]) => {
+      const inWindow = haplotype.departures.filter(
         d => d.refEnd >= region.start && d.refStart <= region.end,
       )
       const together = joined(inWindow)
-      return spans
+      return calledOver(haplotype, region.start, region.end, region)
         ? [[h, [inWindow.map(piece).filter(big), together.filter(big)]]]
         : []
     }),
