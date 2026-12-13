@@ -66,8 +66,8 @@ const PLACEMENT_SLACK_BP = 1000
 const slackOf = (m: FormMark) =>
   isChange(m) && m.state === undefined ? 0 : PLACEMENT_SLACK_BP
 
-// The same 10% as `similar` in pangenomePanels.ts, which keeps KIT's 6.9 kb
-// long allele apart from its 6.0 kb intermediate one.
+// 10%, which keeps KIT's 6.9 kb long allele apart from its 6.0 kb
+// intermediate one.
 const SIZE_TOLERANCE = 0.1
 
 const gainOf = (m: FormMark) =>

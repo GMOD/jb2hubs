@@ -16,7 +16,6 @@ import {
   formLabel,
   graphRow,
   plainName,
-  similar,
   structuralPanel,
 } from './pangenomePanels.ts'
 import { headline } from './pangenomeProse.ts'
@@ -102,7 +101,6 @@ test('a lane says how many haplotypes it stands for, largest first', () => {
       mark: sizedChange('net', { site: 0, start: 100, end: 200 }, -1700),
       members: ['A#1', 'A#2', 'B#1', 'B#2', 'C#1'],
       carriers: 5,
-      similarCarriers: 5,
     },
   ])
   assert.deepEqual(panel.alleleNames, {})
@@ -238,10 +236,10 @@ test('a gain and a loss of one size at one site are two changes', () => {
     },
   )!
   assert.deepEqual(
-    panel.changes.map(c => [gains(c.mark), c.members, c.similarCarriers]),
+    panel.changes.map(c => [gains(c.mark), c.members]),
     [
-      [true, ['A#1', 'A#2'], 2],
-      [false, ['B#1', 'B#2'], 2],
+      [true, ['A#1', 'A#2']],
+      [false, ['B#1', 'B#2']],
     ],
   )
   assert.deepEqual(Object.values(panel.alleleNames), ['X gain'])
@@ -375,14 +373,6 @@ test("the page names a change in words where changeName's tags read as code", ()
       ' more',
     ),
     '18 kb deletion +1 more',
-  )
-})
-
-test('net changes at a site are alike only in one direction', () => {
-  assert.ok(similar(mark('net', 6900, 100, 101), mark('net', 6400, 100, 101)))
-  assert.ok(!similar(mark('net', 6900, 100, 101), mark('net', -6900, 100, 101)))
-  assert.ok(
-    !similar(mark('replacement', 5000, 100, 6000), shorter(5000, 100, 6000)),
   )
 })
 

@@ -370,12 +370,11 @@ export interface StructuralPanel {
   floorBp?: number
   siteSpans: StructuralFormsResult['informativeSites']
   // every change a form carries, with the haplotypes that carry it over all
-  // forms, commonest first, and how many carry it or a `similar` change
+  // forms, commonest first
   changes: {
     mark: FormMark
     carriers: number
     members: string[]
-    similarCarriers: number
   }[]
   // A known allele's name for each change that is one, by `changeKey`.
   alleleNames: Record<string, string>
@@ -420,23 +419,6 @@ const COUNTED_KINDS = new Set([
   'duplication',
 ])
 
-// One change sized twice: the same kind, sizes within 10%, overlapping sites.
-// GSTT1's insertion is 54 kb on 190 haplotypes and 55 kb on 20. A change over
-// a site far wider than itself is never similar to another, since copy
-// numbers a repeat apart chain. A replacement's direction is part of it, as is
-// a net change's.
-const directed = (m: FormMark) => m.kind === 'replacement' || m.kind === 'net'
-
-export const similar = (a: FormMark, b: FormMark) =>
-  changeKey(a) === changeKey(b) ||
-  (!diffuse(a) &&
-    !diffuse(b) &&
-    a.kind === b.kind &&
-    (!directed(a) || gains(a) === gains(b)) &&
-    Math.abs(sizeOf(a) - sizeOf(b)) <= 0.1 * Math.max(sizeOf(a), sizeOf(b)) &&
-    a.start <= b.end &&
-    b.start <= a.end)
-
 function changesByCarriers(forms: StructuralForm[]) {
   const changes = new Map<string, { mark: FormMark; members: Set<string> }>()
   for (const f of forms) {
@@ -451,15 +433,11 @@ function changesByCarriers(forms: StructuralForm[]) {
       changes.set(placedKey(mark), change)
     }
   }
-  const all = [...changes.values()]
-  return all
+  return [...changes.values()]
     .map(c => ({
       mark: c.mark,
       members: [...c.members],
       carriers: c.members.size,
-      similarCarriers: new Set(
-        all.filter(o => similar(o.mark, c.mark)).flatMap(o => [...o.members]),
-      ).size,
     }))
     .toSorted((a, b) => b.carriers - a.carriers)
 }
@@ -541,6 +519,9 @@ const sidesAlike = (a: FormMark, b: FormMark) =>
     ([x, y]) =>
       Math.abs(x - y) <= Math.max(SIDE_SLACK_BP, PLACED_SLACK * Math.max(x, y)),
   )
+
+// A replacement's direction is part of it, as is a net change's.
+const directed = (m: FormMark) => m.kind === 'replacement' || m.kind === 'net'
 
 const placedAlike = (a: FormMark, b: FormMark) => {
   const slack = PLACED_SLACK * Math.max(sizeOf(a), sizeOf(b))
