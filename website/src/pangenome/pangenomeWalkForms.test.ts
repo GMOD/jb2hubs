@@ -299,6 +299,27 @@ test('a change running past the window not read whole puts its haplotype among t
   )
 })
 
+// chr22:18.78 Mb: HG00126#1's "79,478 bp replaced by 81,072 bp" summed 430
+// small changes over contig the read did not load, the largest a 1,446 bp
+// insertion
+test('a run over contig the read did not load is no row name, and puts its haplotype among those not read whole', () => {
+  const unread: Departure = { ...change(5000, 15_000, 11_000), loaded: false }
+  const haplotypes = [
+    ...many(100, 'REF', [], WIDE),
+    ...many(10, 'DEL', [change(1000, 1600, 0)], WIDE),
+    ...many(5, 'UNREAD', [unread], WIDE),
+    ...many(5, 'BOTH', [change(1000, 1600, 0), unread], WIDE),
+  ]
+  assert.deepEqual(named(haplotypes), [
+    ['', 100],
+    ['~600 bp deletion', 10],
+  ])
+  assert.deepEqual(
+    formsOfWalks(haplotypes, WINDOW).pastEdge.toSorted(),
+    [...many(5, 'BOTH'), ...many(5, 'UNREAD')].map(h => h.haplotype),
+  )
+})
+
 // chr7:73.08 Mb: 380 whose 28 kb deletion starts before the window are not
 // read whole, and the shares left them out: 26 of 61 read "38%"
 test('those not read whole stay among the haplotypes shares are of', () => {

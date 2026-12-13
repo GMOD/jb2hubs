@@ -98,18 +98,20 @@ function joinRun(departures: Departure[]) {
   return runs
 }
 
+const isStructural = (d: Departure) =>
+  d.altLength !== d.refEnd - d.refStart ||
+  d.invertedBp > 0 ||
+  d.repeatedBp > 0 ||
+  d.loaded === false
+
 // A haplotype's departures as gfa-tabix's joinDepartures joins them (which
 // its package does not export): each that changes the reference's length,
-// turns it or walks it again, joined to the run before it where it starts
-// under 50 bp past that run's end, a departure under 50 bp on both sides only
-// to another such, so a repeat's change split into small pieces adds up
+// turns it, walks it again or runs over contig the read did not load, joined
+// to the run before it where it starts under 50 bp past that run's end, a
+// departure under 50 bp on both sides only to another such, so a repeat's
+// change split into small pieces adds up
 function joinedRuns(departures: Departure[]) {
-  const structural = departures.filter(
-    d =>
-      d.altLength !== d.refEnd - d.refStart ||
-      d.invertedBp > 0 ||
-      d.repeatedBp > 0,
-  )
+  const structural = departures.filter(isStructural)
   return joinRun(structural.filter(isSmall))
     .concat(joinRun(structural.filter(d => !isSmall(d))))
     .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
@@ -261,21 +263,18 @@ const ownChange = (
   parts,
 })
 
-const keepsLength = (d: Departure) =>
-  d.altLength === d.refEnd - d.refStart &&
-  d.invertedBp === 0 &&
-  d.repeatedBp === 0
-
 // A departure of the reference's length is no part of a joined run, so it is
 // a run of its own
 const sameLengthRuns = (departures: Departure[]): Run[] =>
-  departures.filter(keepsLength).map(d => ({
-    parts: [d],
-    refStart: d.refStart,
-    refEnd: d.refEnd,
-    delta: 0,
-    invertedBp: 0,
-  }))
+  departures
+    .filter(d => !isStructural(d))
+    .map(d => ({
+      parts: [d],
+      refStart: d.refStart,
+      refEnd: d.refEnd,
+      delta: 0,
+      invertedBp: 0,
+    }))
 
 // A haplotype's changes at the floor: each run touching the window with a side
 // at the floor, written from its summed sides, so a haplotype with none has no
@@ -308,6 +307,10 @@ const readWhole = (
 const crosses = (run: Run, window: Span) =>
   touches(run, window) &&
   (run.refStart < window.start || run.refEnd > window.end)
+
+// A run over contig the read did not load sums what it does there, which may
+// be any number of changes, so no read of it is whole
+const unloaded = (run: Run) => run.parts.some(d => d.loaded === false)
 
 const readWholeIn = (run: Run, covered: [number, number][], window: Span) =>
   readWhole(
@@ -378,9 +381,11 @@ export function edgeReadSpans(haplotypes: HaplotypeDepartures[], window: Span) {
 function edgeRead(h: HaplotypeDepartures, window: Span, reads: EdgeRead[]) {
   const runs = joinedRuns(h.departures)
   const resolved = runs.map(run =>
-    !crosses(run, window) || readWholeIn(run, h.covered, window)
-      ? { run, whole: true }
-      : wholeElsewhere(h.haplotype, run, window, reads),
+    touches(run, window) && unloaded(run)
+      ? { run, whole: false }
+      : !crosses(run, window) || readWholeIn(run, h.covered, window)
+        ? { run, whole: true }
+        : wholeElsewhere(h.haplotype, run, window, reads),
   )
   const bySpan = new Map(
     resolved.map(({ run }) => [
@@ -421,7 +426,8 @@ function wholeElsewhere(
         .filter(w => holds(w, run))
         .map(w => ({
           run: w,
-          whole: bounded(w) && readWholeIn(w, h.covered, window),
+          whole:
+            bounded(w) && !unloaded(w) && readWholeIn(w, h.covered, window),
         })),
     )
     .find(w => w.whole)
@@ -576,10 +582,10 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
 // call over (gfa-tabix's `calledOver`: no covered span holds the place, or it
 // walks reference there twice, as in a tandem copy, unless the place holds the
 // whole copy clear of the window's edges); a form is the haplotypes whose lists are identical. A
-// haplotype with a change running past the window that is not read whole is
-// in no form: it is not read whole here. A mark is drawn where most of its
-// haplotypes make it, its spread is the least and most of their own sides,
-// and `owners` each one's own change
+// haplotype with a change running past the window that is not read whole, or
+// one over contig the read did not load, is in no form: it is not read whole
+// here. A mark is drawn where most of its haplotypes make it, its spread is
+// the least and most of their own sides, and `owners` each one's own change
 export function writtenForms(
   haplotypes: HaplotypeDepartures[],
   placed: ReadonlySet<string>,
