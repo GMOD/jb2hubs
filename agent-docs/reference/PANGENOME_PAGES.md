@@ -350,9 +350,7 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **A change over a site far wider than itself is diffuse** (`diffuse`): more
   than twice its size and 10 kb, and never alike with another, since copy
   numbers a repeat apart chain. SMN's 1.6 Mb site has routes 240 kb shorter,
-  while SMN1 itself is lost on 1–2% of haplotypes. Until 2026-12-11 a restored
-  parent's change was diffuse at any width; only HPRC's sidecar restores
-  parents, and the page no longer reads it.
+  while SMN1 itself is lost on 1–2% of haplotypes.
 - **The map draws a net change over its whole site, then clamps it**, since the
   sidecar records how much a form loses or gains but not which bases. The map
   puts an edge bar on a mark that runs past the window.
@@ -991,16 +989,12 @@ matrix, and KIR draws an almost empty matrix.
   lane**, on any chromosome, and the answer's sentence counts them ("116
   haplotypes are not aligned at any of them and have no lane").
   `structuralForms` returns them as `unplaced`. On chrX they are the 116 male
-  haplotypes without one; at defb they are 390 and at nphp1 5. A deletion
-  spanning a whole window does not count as unplaced: it reads `_` under the
-  restored parent that sizes it, and keeps its lane.
+  haplotypes without one; at defb they are 390 and at nphp1 5.
 - **A lane is labelled with its form.** `describeForm` (`pangenomePanels.ts`)
   reads the form's key against each site's size changes in the sidecar: "as the
   reference", "85 kb deletion", "inversion". The label lists up to two size
   changes and counts the rest with the largest named ("39 size changes, largest
-  a 19 kb deletion" at MHC class II), because a list of sizes is unreadable. A
-  deletion spanning nested sites is a size at its restored parent's row:
-  UGT2B17's 229 haplotypes read "120 kb deletion" and RHD's 86 "70 kb deletion".
+  a 19 kb deletion" at MHC class II), because a list of sizes is unreadable.
   "Not aligned at N sites" marks a `.` in a form with calls elsewhere, and "a
   rarer change at N sites" marks a state under `minCarriers` at a site where
   most haplotypes have no call. Over the 22 examples on 2026-10-08, 6 lanes say
@@ -1154,10 +1148,11 @@ The rules for adding one, after the first set (2026-10-23):
   and say no more than it does. A first reading of KIT's spotting allele had the
   insertion as the derived one; Jivanji et al.'s text puts the deletion on
   Herefords.
-- **Read the span and the carriers off the sidecar**, and say which allele the
-  reference carries. At HP, nonagouti, ASIP and KIT the reference carries the
-  derived allele, so the map draws the ancestral one as a change, and `drawn`
-  names that change: at HP the 1.7 kb deletion is Hp1.
+- **Read the span and the carriers off the walks, or the sidecar for a graph
+  without them**, and say which allele the reference carries. At HP, nonagouti,
+  ASIP and KIT the reference carries the derived allele, so the map draws the
+  ancestral one as a change, and `drawn` names that change: at HP the 1.7 kb
+  deletion is Hp1.
 - **Leave `drawn` empty where the map draws the allele in pieces.** GSTM1's 18
   kb deletion sits beside an 18 kb insertion of a copy on about 80 haplotypes.
 
@@ -1352,34 +1347,24 @@ has none), and HLA-DQA1 drew its 18 kb `XM_` model.
   names HG00097#1 lacks (chrY's, and copies such as AMY1B), and HG002's Liftoff
   RefSeq symbols (SKIV2L for SKIC2).
 
-**The forms come from a genome-wide sidecar, not from a per-locus read of the
-callset**, so the box can answer the same question for a window nobody curated.
-`website/pangenome-config/buildHprcSvStates.sh` publishes one tabix-indexed file
-of every structural record in the callset, 19 MB for the genome. Each row holds
-where the record is, what each state does to the reference's structure, and one
-character per haplotype. `structuralForms` (`pangenomeSvStates.ts`) groups a
-window's haplotypes out of a ranged read of it, a few KB and about 300 ms. The
-box on the page (`PangenomeRegionBox.tsx`) runs it and `structuralPanel`
-(`pangenomePanels.ts`) in the reader's browser for an example, a locstring or a
-gene symbol, over a window of up to 150 kb, and `check-pangenome-launches` runs
-the same two functions over each example before booting it. An example and the
-same window typed in the box therefore get the same answer, because both go
-through the same two functions. `agent-docs/reference/PANGENOME_PORTAL.md`
-records why the panel uses 10 and 8, why it skips the callset's `LV=0` records,
-and the measurements behind each sidecar rule.
+**A graph without a walk file takes its forms from a genome-wide sidecar, not
+from a per-locus read of the callset**, so the box can answer the same question
+for a window nobody curated. A `website/pangenome-config/build*SvStates.sh`
+script publishes one tabix-indexed file of every structural record in the
+dataset's callset (`svStatesUrl`). Each row holds where the record is, what each
+state does to the reference's structure, and one character per haplotype.
+`structuralForms` (`pangenomeSvStates.ts`) groups a window's haplotypes out of a
+ranged read of it. The box on the page (`PangenomeRegionBox.tsx`) runs it and
+`structuralPanel` (`pangenomePanels.ts`) in the reader's browser for an example,
+a locstring or a gene symbol, over a window of up to 150 kb, and
+`check-pangenome-launches` runs the same two functions over each example before
+booting it. An example and the same window typed in the box therefore get the
+same answer, because both go through the same two functions. HPRC has a walk
+file and no `svStatesUrl`. `agent-docs/reference/PANGENOME_PORTAL.md` records
+why the panel uses 10 and 8 and the measurements behind each sidecar rule.
 
-The sidecar's rows since format `v2`:
+The sidecar's rows:
 
-- **The removed parents are rows.** The build reads each from the release's 24
-  GB `raw.vcf.gz` by a ranged query over its children and keeps its allele
-  lengths: 426 snarls, 422 rows. A parent called in fewer than
-  `HPRC_MIN_CARRIERS` haplotypes gets no row, which drops defb's 5.2 Mb one.
-- **A restored row states what its children do not.** Its allele sums every
-  child's, so each haplotype's size change has the changes at the rows directly
-  under it taken out, and what remains under 1 kb (`RESTORED_STRUCTURAL_BP`) is
-  the reference's structure.
-- **`_` is a no call under a snarl that calls the haplotype, `.` one that no
-  snarl above calls.** `_` has no size of its own; the parent's row has it.
 - **A rare state folds into its site's majority, except a call into a no-call
   majority**, which stays apart as `~` and reads "a rarer change".
 - **The object name includes the format** (`…sv-states.v2.tsv.gz`), and the

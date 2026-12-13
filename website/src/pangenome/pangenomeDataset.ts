@@ -130,7 +130,18 @@ export function publishedFiles(
   })
 }
 
-export interface PangenomeDataset {
+// Where the page reads a window's structural forms: the graph's haplotype walks
+// on the reference (`gfa-to-tabix --walks`, its `.idx` directory beside it),
+// which the page's graph also cuts from, or for a graph without them the
+// structural-state sidecar of its callset, built by
+// `pangenome-config/build*SvStates.sh` under its format's version.
+type FormsSource =
+  | { walksUrl: string; svStatesUrl?: undefined }
+  | { walksUrl?: undefined; svStatesUrl: string }
+
+export type PangenomeDataset = PangenomeDatasetFields & FormsSource
+
+interface PangenomeDatasetFields {
   id: string
   heading: string
   reference: PangenomeReference
@@ -146,18 +157,9 @@ export interface PangenomeDataset {
   // under the matrix as a cross-check by another method or on other genomes.
   svTrackIds?: string[]
   graphBrowser: PangenomeGraphBrowser
-  // The graph's haplotype walks on the reference (`gfa-to-tabix --walks`, its
-  // `.idx` directory beside it), which the page's graph cuts from. Only a
-  // graph with haplotype paths has one.
-  walksUrl?: string
   loci: PangenomeLocus[]
   knownAlleles: KnownAllele[]
   catalogs?: CatalogTrack[]
-  // The structural-state sidecar of this graph's callset, built by
-  // `pangenome-config/build*SvStates.sh` under its format's version. The page
-  // reads it for any region asked and groups the haplotypes there into
-  // structural forms.
-  svStatesUrl: string
   // The sidecar spells each strain's `/` as `_` (C57BL_6J).
   underscoreIsSlash?: boolean
   // Haplotypes the lane track draws without gene models
@@ -269,10 +271,6 @@ export const HPRC_DATASET: PangenomeDataset = {
   loci: PANGENOME_LOCI,
   knownAlleles: HUMAN_KNOWN_ALLELES,
   catalogs: [GWAS_CATALOG],
-  svStatesUrl: bucketUrl(
-    HPRC_GRAPH_BROWSER,
-    'sv-states/hprc-v2.1-mc-grch38.sv-states.v3.tsv.gz',
-  ),
   heading: 'Human pangenome (HPRC release 2)',
   filePrefix: 'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38',
   // Measured 2026-10-07 against v2.1, the graph file 2026-10-30. No `.rgfa.gz` or `.vcf.gz` row: the graph

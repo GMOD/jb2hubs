@@ -33,17 +33,18 @@
 # - **vcfwave's INV flag is stated as `SVTYPE=INV`**, the field the display's
 #   `svType` preset reads. Nothing else is added: an allele 50 bp longer or
 #   shorter than REF is an insertion or deletion by the preset's own rule.
-# - **CHM13 is left out**, as the sidecar leaves it: a second reference in the
-#   graph, not a haplotype to compare.
+# - **CHM13 is left out**: a second reference in the graph, not a haplotype to
+#   compare.
 #
 # The object name carries FORMAT, so a change to what a record means publishes
 # beside the file deployed pages still read; the upload copies and never
 # deletes. On the build box, not in run.sh: it reads the 2.3 GB release
-# callset, cached with the sidecar's.
+# callset, cached in HPRC_SV_STATES_DIR.
 #
 # Usage: website/pangenome-config/buildHprcSvCallset.sh
 #   HPRC_SV_CALLSET_DIR  work dir (default /mnt/sdb/cdiesh/hprcSvCallset)
-#   HPRC_SV_STATES_DIR   where buildHprcSvStates.sh caches the release callset
+#   HPRC_SV_STATES_DIR   where the release callset is cached (default
+#                        /mnt/sdb/cdiesh/hprcSvStates)
 #   JOBS                 chromosomes at once (default 12)
 #   PUBLISH=0            build and stop before the upload
 set -euo pipefail

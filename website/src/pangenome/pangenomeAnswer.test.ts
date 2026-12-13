@@ -39,13 +39,13 @@ async function refusingServer() {
   return { base, asked, close: () => server.close() }
 }
 
-test('a walk file the server refuses keeps the launches and never reads the callset', async t => {
+test('a walk file the server refuses keeps the launches', async t => {
   const server = await refusingServer()
   t.after(server.close)
   const dataset = {
     ...HPRC_DATASET,
     walksUrl: `${server.base}/walks.gz`,
-    svStatesUrl: `${server.base}/sv-states.tsv.gz`,
+    svStatesUrl: undefined,
     reference: {
       ...HPRC_DATASET.reference,
       geneGffUrl: `${server.base}/genes.gff3.gz`,
@@ -56,7 +56,6 @@ test('a walk file the server refuses keeps the launches and never reads the call
   assert.equal(answer.reading, undefined)
   assert.ok(answer.launches.length > 0)
   assert.ok(server.asked.some(url => url.startsWith('/walks')))
-  assert.ok(!server.asked.some(url => url.startsWith('/sv-states')))
 })
 
 test('a walk read past a budget says how far to narrow, or that narrowing does not help', () => {

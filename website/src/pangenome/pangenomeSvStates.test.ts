@@ -6,7 +6,6 @@ import { PANGENOME_DATASETS } from './pangenomeDataset.ts'
 import { gains, sizeOf, sizedChange } from './pangenomeMarks.ts'
 import {
   changeKind,
-  formatSvStateRow,
   mergeSplitEvents,
   minCarriersFor,
   parseSvStateRow,
@@ -153,20 +152,6 @@ test('a state inserts only at a REF of 0 bp, and otherwise is net', () => {
   assert.equal(changeKind(13, 16_000), 'net')
   assert.equal(changeKind(1, 6900), 'net')
   assert.equal(changeKind(20_622, 17_000), 'net')
-})
-
-test("a restored parent's row says so, and its replacement is net", () => {
-  const row = parseSvStateRow('chr6\t1000\t31000\t>1>2\t1:+78000\t11110\tr')
-  assert.equal(row.restored, true)
-  assert.equal(
-    parseSvStateRow('chr6\t1000\t31000\t>1>2\t1:+78000\t11110').restored,
-    undefined,
-  )
-  const result = structuralForms([row], ['A#1', 'A#2', 'B#1', 'B#2', 'C#1'], 1)
-  assert.deepEqual(
-    result.forms[0]!.marks.map(m => [m.kind, gains(m)]),
-    [['net', true]],
-  )
 })
 
 test('split records merge into an insertion only where every one inserts', () => {
@@ -346,16 +331,6 @@ test("a site's carriers never pass the haplotypes aligned there", () => {
   assert.equal(result.informativeSites[0]!.aligned, 13)
 })
 
-test('a row reads back as written', () => {
-  for (const line of [
-    'chr6\t1000\t31000\t>1>2\t1:+78000\t11110\tr',
-    'chr1\t100\t200\tdel\t1:-1700\t1100\t.',
-  ]) {
-    assert.equal(formatSvStateRow(parseSvStateRow(line)), line)
-  }
-})
-
-// PANGENOME_PAGES.md: bump FORMAT and the url together, in every sidecar
 test('each sidecar build writes the format its dataset reads', () => {
   const dir = new URL('../../pangenome-config/', import.meta.url)
   const builds = readdirSync(dir).filter(f => /^build\w+\.sh$/.test(f))

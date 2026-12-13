@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and publishes the structural-state sidecar of the Arabidopsis graph, to
 # s3://jbrowse.org/pangenome/arabidopsis-tair10/sv-states/, in the row format
-# buildHprcSvStates.sh writes and `pangenomeSvStates.ts` reads.
+# `pangenomeSvStates.ts` reads.
 #
 # - **The graph records no paths, so the build maps each assembly back onto
 #   it.**

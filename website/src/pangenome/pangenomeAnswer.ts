@@ -140,14 +140,14 @@ async function readCallset(
 // give exact lengths, else from the callset's sidecar. Either reader, and
 // @gmod/tabix with it, loads on the first reading rather than with the page.
 const readStructuralForms = (
-  { walksUrl, svStatesUrl }: PangenomeDataset,
+  dataset: PangenomeDataset,
   region: ParsedRegion,
   signal?: AbortSignal,
   hooks?: ReadHooks,
 ) =>
-  walksUrl
-    ? readWalks(walksUrl, region, signal, hooks)
-    : readCallset(svStatesUrl, region, signal)
+  dataset.walksUrl === undefined
+    ? readCallset(dataset.svStatesUrl, region, signal)
+    : readWalks(dataset.walksUrl, region, signal, hooks)
 
 const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
   isWide(region)

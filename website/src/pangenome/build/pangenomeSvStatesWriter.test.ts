@@ -2,13 +2,8 @@ import assert from 'node:assert'
 import { test } from 'node:test'
 
 import {
-  RESTORED_STRUCTURAL_BP,
-  ancestorChain,
   invertedAlleles,
-  markPlaced,
   packRecord,
-  packResidual,
-  parseParent,
   stateKey,
 } from './pangenomeSvStatesWriter.ts'
 
@@ -86,76 +81,4 @@ test('a minigraph walk against the reference is an inversion', () => {
   assert.deepEqual(invertedAlleles('>s23579,<s23579'), [true])
   assert.deepEqual(invertedAlleles('>s4789,<s188391'), [true])
   assert.deepEqual(invertedAlleles('*,>s143101>s143102>s143103'), [false])
-})
-
-test("a removed parent parses to each haplotype's size change", () => {
-  const parent = parseParent(
-    [
-      'chr4\t68508114\t>1>9\t0\t.\t117314\t1,117200,120200',
-      '0|1',
-      '2|3',
-      '.|1',
-      '0',
-    ].join('\t'),
-    [0, 1, 2],
-  )
-  assert.deepEqual(parent, {
-    chrom: 'chr4',
-    start: 68_508_113,
-    end: 68_625_427,
-    id: '>1>9',
-    parent: '.',
-    deltas: [0, -117_313, -114, 2886, undefined, -117_313],
-  })
-})
-
-test('a restored parent states what its children do not', () => {
-  assert.equal(stateKey(-142, false, RESTORED_STRUCTURAL_BP), '0')
-  assert.equal(stateKey(-117_313, false, RESTORED_STRUCTURAL_BP), '-120000')
-  // the second haplotype's 1.7 kb deletion is a child's, and so is all but 114
-  // bp of the fourth's insertion
-  assert.deepEqual(
-    packResidual(
-      [0, -1716, -117_313, 2886, undefined, -117_313],
-      [0, -1716, 0, 3000, 0, 0],
-    ),
-    { states: '1:-120000', genotypes: '0010.1' },
-  )
-})
-
-test('a no call under a snarl that calls the haplotype is placed', () => {
-  assert.equal(markPlaced('0.1..', []), '0.1..')
-  assert.equal(
-    markPlaced('0.1..', [
-      [0, 0, 5, undefined, undefined],
-      [undefined, undefined, undefined, undefined, 0],
-    ]),
-    '0_1._',
-  )
-})
-
-test('the chain of removed ancestors is nearest first and ends at a gap', () => {
-  const row = (id: string, parent: string) => ({
-    chrom: 'chr1',
-    start: 1,
-    end: 2,
-    id,
-    parent,
-    deltas: [0, 0],
-  })
-  const parents = new Map(
-    [row('top', '.'), row('mid', 'top'), row('orphan', 'absent')].map(p => [
-      p.id,
-      p,
-    ]),
-  )
-  assert.deepEqual(
-    ancestorChain('mid', parents).map(p => p.id),
-    ['mid', 'top'],
-  )
-  assert.deepEqual(
-    ancestorChain('orphan', parents).map(p => p.id),
-    ['orphan'],
-  )
-  assert.deepEqual(ancestorChain('.', parents), [])
 })

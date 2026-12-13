@@ -200,9 +200,9 @@ rename the P line to the PanSN form first (the mapping `gfa_paths_to_rgfa.py`
 applies), and one rule then names both files' sequences. Its genotypes are
 haploid, so `graphVcf.phased` is unset there.
 
-**The map's sidecar needs a per-haplotype callset**, and all six datasets have
-one. The mouse, Arabidopsis, fly and rice graphs record no paths, so their
-callset comes from mapping each assembly back onto the graph with
+**The map's sidecar needs a per-haplotype callset**, and every dataset without a
+walk file has one. The mouse, Arabidopsis, fly and rice graphs record no paths,
+so their callset comes from mapping each assembly back onto the graph with
 `minigraph -cxasm --call`, as jbrowse-components'
 `scripts/build_minigraph_paths.sh` runs it.
 
@@ -233,9 +233,10 @@ compares the two formats on HPRC v2.1.
 ## Which haplotypes a window opens on
 
 `structuralForms` (`pangenomeSvStates.ts`) groups a window's haplotypes by their
-states in the sidecar, and `structuralPanel` (`pangenomePanels.ts`) keeps one
-per form, commonest first: every form where there are at most
-`COMPLETE_PANEL_SIZE` (10), and the commonest `PANEL_SIZE` (8) otherwise.
+states in the walks, or in the sidecar for a graph without a walk file, and
+`structuralPanel` (`pangenomePanels.ts`) keeps one per form, commonest first:
+every form where there are at most `COMPLETE_PANEL_SIZE` (10), and the commonest
+`PANEL_SIZE` (8) otherwise.
 
 **The view's height sets those numbers; load time does not**, measured
 2026-09-17 on ada. Warm AMY1 launches settle in about 5.0 s at 8 and 9 lanes,
@@ -243,119 +244,15 @@ per form, commonest first: every form where there are at most
 the reference end 760 px down a 1440×900 window, and ten end at 865 px, inside a
 1080p window.
 
-**The sidecar does not filter on `LV=0`**, because `LV=0` does not mark the top
-level in the release's callset. vcfbub removed every snarl with an allele over
-100 kb and kept its children, so at `hp` all 448 LV=1 records hang off a snarl
-with no record. They include a 1,716 bp deletion in 190 of 461 haplotypes, while
-the one LV=0 record is a 302 bp deletion in 5. The old per-locus panels, which
-filtered on `LV=0`, gave 15 of the 20 curated loci a panel. The genome-wide
-sidecar gives 19, and rhd, smn, defb and ugt2b17 each gain a panel on the
-deletion the filter hid. srgap2's window holds no structural record at all.
-
 **Any member of a form can stand for it**, since every member draws the same
 structure, so the panel picks the alphabetically first whose lane would draw
 gene models. Every HPRC haplotype has an annotation since HG002 gained Liftoff's
 (2026-10-30), so HPRC declares no `haplotypesWithoutGenes`; the field stays for
 a dataset whose lanes lack some.
 
-## The sidecar's no call is two states
-
-Format `v2` of the sidecar (`buildHprcSvStates.sh`, 2026-10-08) separates `_`, a
-no call under a snarl that calls the haplotype, from `.`, a haplotype no snarl
-above calls. Format v1 wrote `.` alike for a deletion spanning the site, a route
-through a removed parent and a haplotype the graph does not place.
-
-The removed parent is the record that tells these cases apart. Of the 426 snarls
-vcfbub removed, 118 have a reference allele under 100 kb and an alternate over
-it. The release's `raw.vcf.gz` still has them, and at a parent a placed
-haplotype has an allele with a length while an unplaced one is missing. At five
-windows on 2026-10-08:
-
-| Case                                             | Answer                       | Evidence                                                                                                                                                                    |
-| ------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defb, HG00097#1, chr8:7,850,001-7,930,000        | not placed                   | Of the old form's 395 walks, 210 have no reference step in the window, 181 are placed for about 66 kb and stop at 7,916,670, and 4 cross. The 5.2 Mb parent calls 1 of 462. |
-| nphp1, HG00544#1, chr2:110,080,001-110,210,000   | not placed, sequence present | Its walk ends at reference 109,975,357 and resumes at 110,276,210 on one contig: the graph clipped the stretch. Missing at the 346 kb parent.                               |
-| FLNA, HG00126#1, chrX:154,340,001-154,440,000    | not placed, no chrX          | Missing at all 537 top-level raw records, as are all 116 of its form.                                                                                                       |
-| AMY1, form of 255, chr1:103,610,001-103,760,000  | placed, mostly three copies  | At the 176 kb parent 165 are within 142 bp of the reference length, 52 are 94 kb shorter, 12 are missing.                                                                   |
-| UGT2B17, form of 229, chr4:68,530,001-68,680,000 | deletion, 117,313 bp         | All 229 have a -117 kb allele at the 117 kb parent.                                                                                                                         |
-
-Three other sources give a worse answer than the raw callset:
-
-- **The haplotype walks** (`….walks.gz`) give placement exactly and the wrong
-  answer for a deletion. At AMY1, 247 of the 255 step over 94 kb of reference,
-  yet only 52 are 94 kb shorter, because the other copies sit on non-reference
-  nodes.
-- **The MAF summary** (`….summary.bed.gz`, 1.7 MB) reproduces defb's 210 / 181 /
-  4 split in a 9 to 37 KB read, and cannot tell a deletion from a clipped
-  stretch.
-- **The wave and pgbi callsets** hold nothing the sidecar lacks: no `*` allele,
-  no parent.
-
-The build ran on ada:
-
-- **It read 426 removed snarls and restored 422.** The kept rows name 425
-  parents, and those name 1 more; 4 fall under `HPRC_MIN_CARRIERS` called
-  haplotypes. Each read is one `bcftools query` over the span of the parent's
-  children, 4 at a time, and the first 416 took about 13 minutes, which the
-  script caches as allele lengths. vcfwave moves a record, so a read at the
-  first child's position alone missed 10 of the 425.
-- **581,424 of 8,169,115 no-call states are `_`** (7.1%), over 16,671 rows. The
-  file went from 388,147 rows and 18,520,683 bytes to 388,569 and 18,594,890.
-- **A restored row's state is a residual.** With the parent's whole size change
-  as its state, HP's 184 read "1.7 kb deletion, 1.7 kb deletion" and pga's 105
-  "19 kb insertion, 19 kb insertion", once at the child and once at the parent.
-- **The 1 kb floor (`RESTORED_STRUCTURAL_BP`) holds genome-wide.** The median
-  restored row has 448 of 462 haplotypes at the reference's structure, and 248
-  of 422 have no size that 5 haplotypes share. 43 rows have 10 or more such
-  sizes (39 at chr1:16,537,879), loci where size is a continuum; SMN's 1.6 Mb
-  parent is one, with 23.
-
-**The residual assumes that the rows under a parent sum to its allele, and the
-build cache confirms it where the cache can tell.** The counts below cover the
-422 restored parents and count a haplotype only where every row under the parent
-calls it: 143,288 haplotype-parent pairs. The other 26,510 pairs take another
-route, which is the case the residual exists for.
-
-- 132,473 pairs (92.5%) leave a residual under 1 kb, so the parent's row reads
-  as the reference's structure; 209 of the 395 parents with such pairs have no
-  other kind.
-- Of the 37,096 pairs whose rows sum to 1 kb or more, the parent is within 1 kb
-  of the sum at 30,975. At 189 the parent is under 1 kb itself, the one case
-  that shows the rows do not sum, and its row then shows a size the haplotype
-  does not have. 134 of those are at two nested parents on
-  chr8:6,978,932-7,017,149, in the 8p23.1 defensin cluster, and 27 at
-  chr11:89,829,976-90,036,616.
-- The other 5,932 have a parent and rows that are both large and differ. The
-  rows are structural records only, so a route that differs at no such row looks
-  the same as rows that fail to sum, and the cache cannot tell which.
-
-A haplotype counts as not placed only when it has no call at any row of the
-window. The alternative, dropping the form whose key is `.` at every informative
-site, took AMY1's 12, which are missing at the 176 kb parent and called at other
-rows; they form a separate form, "not aligned at 65 sites". Five of the 22
-examples had such haplotypes: defb 390, flna 116, smn 96, nphp1 5 and hba 2.
-
-The table lists what v2 changed at the 22 examples. The 12 not listed (c4, hp,
-cyp2d6, hba, srgap2, mns, cfhr, prss, gstm1, gstt1, pga, flna) kept their lanes.
-
-| Example | v1                                                                  | v2                                                                                            |
-| ------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| ugt2b17 | 232 as the reference, 229 skips 8 sites                             | 232 as the reference, 229 120 kb deletion                                                     |
-| rhd     | 371 as the reference, 86 skips 8 sites, 5 two insertions            | 371 as the reference, 86 70 kb deletion, 5 two insertions                                     |
-| amy1    | 255 skips 64 sites, 107 skips 1 site, 78 79 bp deletion; 5 forms    | 171 as the reference, 52 94 kb deletion, 45 94 kb insertion; 14 forms                         |
-| defb    | 395 skips 1 site (empty lane), 67 as the reference                  | 67 as the reference, 5 a rarer change; 390 no lane                                            |
-| nphp1   | 329 skips 1 site, 67 as the reference; 6 forms, one an empty lane   | 326 not aligned at 2 sites, 43 as the reference, 24 39 kb deletion; 7 forms, 5 no lane        |
-| lpa     | 44 skips 27 sites, 37 11 kb insertion and skips 13; 25 forms        | 20 78 kb insertion, 12 78 kb insertion, 11 78 kb and 11 kb insertions; 27 forms               |
-| kir     | 2 of 8 lanes skip 9 and 40 sites                                    | the same forms, sized: a 15 kb deletion among 6 changes, a 79 kb deletion among 7             |
-| fcgr    | 2 of 8 lanes skip 9 sites                                           | the same forms, each with an 81 kb deletion                                                   |
-| mhc-hla | 3 of 8 lanes skip sites (180, 1, 1); 34 forms                       | 2 of 8 lanes not aligned at 1 site; 34 forms                                                  |
-| smn     | 379 skips 3 sites, 46 as the reference, 31 3.6 kb deletion; 3 forms | 97 a rarer change, 30 and 26 not aligned at 1 site, then 240, 250, 190 kb deletions; 24 forms |
-
-SMN is the one example v2 makes busier. Its three sites sit in a 1.6 Mb snarl
-that 283 haplotypes cross on other routes and 157 are not called at, with routes
-of over 60 sizes. v1's "379 skips 3 sites" put those 283 and the 96 the graph
-does not place under one lane. A restored row wider than the window still
-counts, because a deletion spanning a small window is exactly that case.
+**A haplotype counts as not placed only when it has no call at any row of the
+window.** One missing at some rows and called at others forms a form of its own,
+"not aligned at N sites".
 
 ## Per-haplotype gene models
 

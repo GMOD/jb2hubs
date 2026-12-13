@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and publishes the structural-state sidecar of the cattle callset, to
 # s3://jbrowse.org/pangenome/bovine-arsucd12/sv-states/, in the row format
-# buildHprcSvStates.sh writes and `pangenomeSvStates.ts` reads.
+# `pangenomeSvStates.ts` reads.
 #
 # - **The callset is `vg deconstruct -a` over Leonard et al.'s minigraph
 #   GFAs**, one haploid column per assembly, so each assembly is one

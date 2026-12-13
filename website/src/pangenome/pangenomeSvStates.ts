@@ -1,12 +1,11 @@
 // The structural states of a callset, and the forms a window of them groups the
-// haplotypes into. `buildHprcSvStates.sh` writes one row per structural record
+// haplotypes into. `build*SvStates.sh` writes one row per structural record
 // (chrom, start, end, id, what each state means, one character per haplotype)
 // to a tabix-indexed sidecar, so a window of any size is one small ranged read.
 //
 // An allele within 50 bp of the reference's length is the reference's state,
 // its sequence not compared, which folds a poly-A tract's 46 lengths into one
-// and took RHD from 29 forms to 3 (2026-09-17). Why a no call is two states,
-// `_` and `.`, is in agent-docs/reference/PANGENOME_PORTAL.md.
+// and took RHD from 29 forms to 3 (2026-09-17).
 
 import { formDeltas, sizedChange } from './pangenomeMarks.ts'
 
@@ -57,14 +56,10 @@ export interface SvStateRow {
   genotypes: string
   // set where the row merges several records, whose spans are not one REF
   kinds?: ReadonlyMap<string, ChangeKind>
-  // a restored parent, whose sizes are what its children leave unexplained
-  restored?: true
 }
 
-// Format v3 adds a seventh column, `r` on a restored parent's row; v2 and the
-// cattle and Arabidopsis sidecars, which restore nothing, end at the sixth.
 export function parseSvStateRow(line: string): SvStateRow {
-  const [chrom, start, end, id, states, genotypes, restored] = line.split('\t')
+  const [chrom, start, end, id, states, genotypes] = line.split('\t')
   return {
     chrom: chrom!,
     start: Number(start),
@@ -72,21 +67,8 @@ export function parseSvStateRow(line: string): SvStateRow {
     id: id!,
     states: states!,
     genotypes: genotypes!,
-    ...(restored === 'r' ? { restored: true as const } : {}),
   }
 }
-
-// A format-v3 row, as `restorePangenomeSvStates.ts` writes it
-export const formatSvStateRow = (row: SvStateRow) =>
-  [
-    row.chrom,
-    row.start,
-    row.end,
-    row.id,
-    row.states,
-    row.genotypes,
-    row.restored ? 'r' : '.',
-  ].join('\t')
 
 // The snarl a record belongs to, from its first graph id: vcfwave splits one
 // bubble into records `>163282936>163284855_1`, `_2`, …, anchoring one event at
@@ -115,7 +97,6 @@ export function mergeSplitEvents(rows: SvStateRow[]) {
     const snarl = snarlOf(row.id)
     if (
       snarl &&
-      !row.restored &&
       stateDeltas(row.states).size > 0 &&
       !row.states.includes(`${INVERTED_STATE}:`)
     ) {
