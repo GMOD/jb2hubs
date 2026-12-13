@@ -161,6 +161,20 @@ window in the /protein-browser's shape:
   compared here", read at 92% as if the page could say nothing of the window.
   `pnpm sync` runs gfa-to-tabix's claims gate on the page first
   (`scripts/claimsGate.sh`).
+- **"No call at part of this window" is judged against the placed haplotypes'
+  walks**, read whole or not, and against the rows' own members
+  (`referenceLeftOut`): a haplotype is set apart where its walk leaves out a
+  stretch that most of either walk. Judged against the rows' members alone, a
+  window where nearly every haplotype has a change past its edge read wrongly:
+  at chr5:46,411,820-46,511,820, 449 of 459 are not read whole and the other 10
+  walk only its first 24 kb, so those 10 were their own majority and the page
+  read "10 of the 459 haplotypes the graph calls here have no change of 1 kb or
+  more" of haplotypes with no call over three quarters of the window.
+- **Where every called haplotype is set apart, the reading sentence is their
+  reasons alone** (`readingSentence`): "Of the 459 haplotypes the graph calls
+  here, 10 have no call at part of this window and 449 are not read whole here."
+  With "0 of the 459 … have no change of 1 kb or more" before it, the page read
+  as if every haplotype had a change.
 - **A change running past the window's edge is read whole**
   (`getWholeFormsForRange`): the read widens to its far ends, up to
   `MAX_DETAIL_WINDOW_BP`, and the map is of the window read, with a line naming

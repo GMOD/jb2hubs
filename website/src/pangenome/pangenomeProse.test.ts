@@ -569,6 +569,34 @@ test('a reading with no panel counts apart, in their own words, the haplotypes t
   )
 })
 
+test('a reading with every called haplotype set apart gives their reasons alone', () => {
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `H${i}#1`)
+  assert.equal(
+    readingSentence(
+      reading({
+        haplotypes: 465,
+        pastEdge: 449,
+        leftOut: { inside: 0, past: 0, partly: 10 },
+        floorBp: 1000,
+        matrixRows: { order: [], omitted: names(455) },
+      }),
+      'GRCh38',
+    ),
+    'Of the 459 haplotypes the graph calls here, 10 have no call at part of this window and 449 are not read whole here. The graph has no call for 6.',
+  )
+  assert.equal(
+    readingSentence(
+      reading({
+        pastEdge: 462,
+        floorBp: 1000,
+        matrixRows: { order: [], omitted: names(462) },
+      }),
+      'GRCh38',
+    ),
+    "The graph's 462 haplotypes are not read whole here.",
+  )
+})
+
 test("the graph's caption states the threshold the worker folded under", () => {
   assert.equal(foldCaption(FOLD_BELOW_BP), 'Changes under 1 kb are left out.')
   assert.equal(foldCaption(500), 'Changes under 500 bp are left out.')

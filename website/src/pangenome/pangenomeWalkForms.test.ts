@@ -1125,6 +1125,40 @@ test('a stretch most haplotypes walk and one leaves out sets it apart; one none 
   )
 })
 
+test('a stretch most placed haplotypes walk counts though few of them are read whole', () => {
+  const start: [number, number][] = [[WINDOW.start, 5000]]
+  const forms = formsOfWalks(
+    [
+      ...many(10, 'START', [], start),
+      ...many(30, 'PAST', [change(15_000, 200_000, 0)]),
+    ],
+    WINDOW,
+  )
+  assert.deepEqual(
+    forms.forms.map(f => f.members.length),
+    [10],
+  )
+  assert.deepEqual(
+    forms.leftOut,
+    many(10, 'START').map(h => ({ haplotype: h.haplotype, why: 'partly' })),
+  )
+})
+
+test("a stretch most of the rows' haplotypes walk counts though most placed leave it out", () => {
+  const start: [number, number][] = [[WINDOW.start, 5000]]
+  assert.deepEqual(
+    formsOfWalks(
+      [
+        ...many(15, 'WHOLE'),
+        ...many(4, 'START', [], start),
+        ...many(30, 'PAST', [change(4000, 200_000, 0)], start),
+      ],
+      WINDOW,
+    ).leftOut,
+    many(4, 'START').map(h => ({ haplotype: h.haplotype, why: 'partly' })),
+  )
+})
+
 const drawnRows = (...args: Parameters<typeof panelOf>) =>
   panelOf(...args)!.rows.map(r => [
     r.label,

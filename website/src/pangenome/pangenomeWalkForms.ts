@@ -199,12 +199,15 @@ export function referenceLeftOut(
   forms: StructuralForm[],
   floorBp: number,
   window: Span,
+  placed: ReadonlySet<string>,
 ) {
   const reference = new Set(forms.filter(isReference).flatMap(f => f.members))
-  const placed = new Set(forms.flatMap(f => f.members))
-  const walked = walkedByMost(
-    haplotypes.filter(h => placed.has(h.haplotype)),
-    window,
+  const inRows = new Set(forms.flatMap(f => f.members))
+  const walked = [placed, inRows].flatMap(among =>
+    walkedByMost(
+      haplotypes.filter(h => among.has(h.haplotype)),
+      window,
+    ),
   )
   return haplotypes.flatMap((h): LeftOut[] => {
     const why = reference.has(h.haplotype)
@@ -745,9 +748,10 @@ export function formsOfWalks(
   edgeReads: EdgeRead[] = [],
   result = placing(haplotypes, window),
 ): StructuralFormsResult {
+  const placed = placedBy(result)
   const written = writtenForms(
     haplotypes,
-    placedBy(result),
+    placed,
     result.floorBp,
     window,
     edgeReads,
@@ -768,6 +772,7 @@ export function formsOfWalks(
       written.forms,
       result.floorBp,
       window,
+      placed,
     ),
     otherLeftOut: written.otherLeftOut,
     written: written.window,

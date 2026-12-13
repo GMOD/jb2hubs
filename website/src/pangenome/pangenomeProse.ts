@@ -180,7 +180,8 @@ const count = (n: number, noun: string) =>
 // graph calls 22 of its 462), those the rows would leave out, and those with
 // a structure fewer than 1% share. One set apart is named, with its change
 // where one change sets it apart: at chr5:117.45 Mb, HG04115#2's 2.88 kb
-// deletion inside the window.
+// deletion inside the window. Where every haplotype called is set apart, the
+// sentence is their reasons alone.
 export function readingSentence(reading: Reading, referenceLabel: string) {
   const whose = reading.source === 'walks' ? 'graph' : 'callset'
   const { floorBp, rareCarriers } = reading
@@ -215,20 +216,24 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
       : floorBp === undefined
         ? `${subject}${here} ${has(compared, 'is')} ${sameLengthAs(referenceLabel)}.`
         : `${subject}${here} ${has(compared, 'has')} no change of ${bp(floorBp)} or more.`
+  const counted = nameList(
+    reasons.map(r => `${r.n.toLocaleString('en-US')} ${r.says}`),
+  )
+  const noneCompared = compared === 0 && leftOut > 0
   const apart = [
-    ...(reasons.length > 1
-      ? [
-          `Of the other ${leftOut.toLocaleString('en-US')}, ${nameList(reasons.map(r => `${r.n.toLocaleString('en-US')} ${r.says}`))}.`,
-        ]
-      : reasons.length === 1
-        ? [
-            leftOut === 1 && setApart.length === 1 && one
-              ? `The other, ${one.haplotype}, ${one.change ? hasChange(one.change) : reasons[0]!.says}.`
-              : leftOut === 1
-                ? `The other haplotype ${reasons[0]!.says}.`
-                : `The other ${leftOut.toLocaleString('en-US')} ${reasons[0]!.says}.`,
-          ]
-        : []),
+    ...(noneCompared
+      ? []
+      : reasons.length > 1
+        ? [`Of the other ${leftOut.toLocaleString('en-US')}, ${counted}.`]
+        : reasons.length === 1
+          ? [
+              leftOut === 1 && setApart.length === 1 && one
+                ? `The other, ${one.haplotype}, ${one.change ? hasChange(one.change) : reasons[0]!.says}.`
+                : leftOut === 1
+                  ? `The other haplotype ${reasons[0]!.says}.`
+                  : `The other ${leftOut.toLocaleString('en-US')} ${reasons[0]!.says}.`,
+            ]
+          : []),
     ...(uncalled > 0
       ? [`The ${whose} has no call for ${uncalled.toLocaleString('en-US')}.`]
       : []),
@@ -240,7 +245,11 @@ export function readingSentence(reading: Reading, referenceLabel: string) {
   ]
     .map(s => ` ${s}`)
     .join('')
-  return `${whole}${apart}`
+  const every =
+    reasons.length === 1
+      ? `${whom.charAt(0).toUpperCase()}${whom.slice(1)} ${reasons[0]!.says}.`
+      : `Of ${whom}, ${counted}.`
+  return `${noneCompared ? every : whole}${apart}`
 }
 
 // A panel this small names its carriers; a larger one counts them.
