@@ -143,6 +143,14 @@ test('a row lights its own haplotypes on each route they take, and no others', (
       ['Y#1#c8', ['Y#1#c8'], 1, '1,2'],
     ],
   )
+  assert.deepEqual(
+    split.flatMap(p => ('walk' in p ? [[p.name, p.walk]] : [])),
+    [
+      ['A#1#c1 · 0', 'A#1#c1'],
+      ['A#1#c1 · other', 'A#1#c1'],
+      ['C#1#c3 · 0', 'C#1#c3'],
+    ],
+  )
   assert.deepEqual(lanes, [
     { row: 0, name: 'A#1#c1 · 0', haplotypes: ['A#1', 'B#1'] },
     { row: 0, name: 'C#1#c3 · 0', haplotypes: ['C#1'] },

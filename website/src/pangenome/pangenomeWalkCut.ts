@@ -119,7 +119,8 @@ interface FoldedPath {
 // counting its haplotypes, and one for the rest of the thread. A row then
 // lights its own haplotypes on every route they take, each lane counting
 // those on it, and no others: HBA's deletion row of 30 lights a lane of 29
-// and one of 1. The links name the paths that take them.
+// and one of 1. Each lane follows the thread's walk, which reads its strands.
+// The links name the paths that take them.
 export function splitByRows<
   P extends FoldedPath,
   E extends { pathIds?: string[] },
@@ -154,6 +155,7 @@ export function splitByRows<
           name: row < 0 ? `${path.name} · other` : `${path.name} · ${row}`,
           members: walks,
           count: haplotypes.length,
+          walk: path.name,
         },
       }
     })
