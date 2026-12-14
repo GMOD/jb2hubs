@@ -23,8 +23,7 @@ and investigate the rest later. Two strong sets sit outside NCBI.
   10.64898/2026.10.21.760756): 6 dogs, 12 HiFi haplotypes, 7.99 GB, RagTag
   scaffolded onto canFam4 (`chrN_RagTag` names). Listed at
   http://data.schatz-lab.org/panagram/dogs/, hosted on Dropbox; the page says
-  NCBI deposition is in progress and asks users to cite the study. Raw reads are
-  under SRA PRJNA1544221.
+  NCBI deposition is in progress and asks users to cite the study.
 - **Zhou et al. 2022's tomato assemblies** (Nature, 10.1038/s41586-022-04808-9):
   31 HiFi assemblies against SL5.0, on SGN
   (https://solgenomics.net/ftp/genomes/TGG/genome/), with no stated licence.

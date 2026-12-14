@@ -152,6 +152,22 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
     one-chromosome pilot that measures the clipped fraction per genome and
     decides which members belong
 
+## Panel rulings (2026-12-13)
+
+- **Fly's HiFi chr3 is split, not dropped.** A4_HiFi, SAM_HiFi and GUM_HiFi
+  carry chromosome 3 as one 64–66 Mb `chr3` where dm6 has `chr3L` and `chr3R`,
+  so cactus could not assign it and clipped it. Each is cut at the centromere
+  between its last 3L-aligned and first 3R-aligned block.
+- **Dog's next build drops GreatDane_Zoey and Alfie's second haplotype.** Zoey
+  (`GCA_005444595.1`) has a contig N50 of 4.7 Mb, below the panel's 11 Mb floor.
+  Alfie's `GCA_062019781.1` is an alternate pseudohaplotype, not a phased
+  haplotype, so Alfie is haploid (`Alfie#1`), never `0|0` with it.
+- **The Michigan Husky (Dite) and Chow Chow (Magic) pairs stay out:** their
+  contig N50s are 4.1–9.6 Mb, under the same floor.
+- **Tomato stays on Micro-Tom SLM_r2.1** (`GCF_036512215.1`). It is the one
+  tomato NCBI annotates, and the gene projection needs a reference annotation;
+  Heinz 1706 SL4.0 (`GCA_000188115.5`) has none on NCBI.
+
 ## Gates
 
 A gate refuses to publish on any of these:
