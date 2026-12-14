@@ -85,26 +85,18 @@
     {
       "type": "GraphTrack",
       "trackId": "arabidopsis_minigraph_segments",
-      "name": "1001G+ minigraph pangenome (rGFA segments)",
+      "name": "1001G+ minigraph pangenome, read from the walk file",
       "assemblyNames": ["GCF_000001735.4"],
       "adapter": {
         "type": "GfaTabixAdapter",
-        "uri": "https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-minigraph",
-        "format": 2,
-        "assemblyNameToPanSN": {
-          "GCF_000001735.4": "TAIR10"
-        },
+        "walksUri": "https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-minigraph.TAIR10",
         "coarse": {
           "uri": "https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-minigraph.fold10000",
           "format": 2,
           "aboveBpPerPx": 1000
-        }
-      },
-      "displayDefaults": {
-        "encoding": {
-          "color": {
-            "value": "jexl:get(feature,'rank')==0?'rgb(52,152,219)':'rgb(237,137,44)'"
-          }
+        },
+        "assemblyNameToPanSN": {
+          "GCF_000001735.4": "TAIR10#1"
         }
       },
       "displays": [
