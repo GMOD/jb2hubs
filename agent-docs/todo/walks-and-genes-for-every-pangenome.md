@@ -244,31 +244,31 @@ Each featured locus's expected gene lane, from the review. A panel's genes ship
 only when its rows pass. The last column is what the survey's first method would
 have shown.
 
-| page        | locus                            | expected in a gene lane                    | first method would show                                                                 |
-| ----------- | -------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| mouse       | Nnt                              | 21-exon gene in every strain but B6J       | fails: 17 exons, 835 aa everywhere                                                      |
-| mouse       | Mx1                              | full gene in CAST, WSB, PWK, JF1, NZO, CBA | fails: unnamed in four, truncated in CBA                                                |
-| mouse       | Pde6b rd1                        | nonsense codon in FVB, C3H, CBA            | no status from an import                                                                |
-| mouse       | dilute, nonagouti, rd1 provirus  | gene unchanged, insertion in an intron     | correct, if provirus ORFs are filtered                                                  |
-| Arabidopsis | RPP5 cluster                     | RPP4, SNC1, RPP5 and their copies          | fails: no models in Col-0                                                               |
-| Arabidopsis | RPP1 cluster                     | paralogs, varying in number                | partly: several unnamed                                                                 |
-| Arabidopsis | RPM1, RPS5                       | no gene in the listed accessions           | likely correct; test it                                                                 |
-| Arabidopsis | FLC, MAM1/MAM3                   | gene present                               | correct                                                                                 |
-| fly         | Cyp28d1                          | 2 or 3 copies in A2, B1, B4                | fails without `-copies -sc 0.95`                                                        |
-| fly         | Strn-Mlck c¹, plexus px¹         | disrupted in BDSC_156                      | untested; DM412 pol likely drawn as a novel gene                                        |
-| fly         | garnet, forked, raspberry, white | gene unchanged                             | TE ORFs likely drawn as novel genes                                                     |
-| fly         | CHKov1                           | intact in the 7 strains without the Doc    | likely reversed                                                                         |
-| fly         | Cyp6g1, Bari-Jheh                | no gene-level claim                        | correct                                                                                 |
-| rice        | sd1-d, dep1                      | disrupted in the listed lines              | should work; test it                                                                    |
-| rice        | GL7                              | second copy in SL039 and FNA               | fails without `-copies`                                                                 |
-| rice        | PSTOL1                           | one kinase gene in Kasalath and SL190      | found if Tiberius calls it; unnamed from Swiss-Prot; surrounded by TE ORFs              |
-| rice        | qSW5                             | no gene-level claim                        | correct                                                                                 |
-| tomato      | CSR-D                            | disrupted in Heinz, M82, TS-60, TS-9, VF36 | should work; test it                                                                    |
-| tomato      | ENO promoter                     | no gene-level claim                        | correct                                                                                 |
-| dog         | RSPO2                            | 3' UTR 167 bp longer                       | correct                                                                                 |
-| dog         | FGF4 retrogenes                  | extra intronless FGF4                      | uncertain: LiftOn's rescue has a processed-pseudogene filter; the page found no carrier |
-| cattle      | POLLED, KIT, ASIP                | no gene-level claim                        | correct                                                                                 |
-| cattle      | BoLA, CATHL, DEFB                | copy number varies                         | noisy; needs the copy rule                                                              |
+| page        | locus                            | expected in a gene lane                    | first method would show                                                             |
+| ----------- | -------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| mouse       | Nnt                              | 21-exon gene in every strain but B6J       | fails: 17 exons, 835 aa everywhere                                                  |
+| mouse       | Mx1                              | full gene in CAST, WSB, PWK, JF1, NZO, CBA | fails: unnamed in four, truncated in CBA                                            |
+| mouse       | Pde6b rd1                        | nonsense codon in FVB, C3H, CBA            | no status from an import                                                            |
+| mouse       | dilute, nonagouti, rd1 provirus  | gene unchanged, insertion in an intron     | correct, if provirus ORFs are filtered                                              |
+| Arabidopsis | RPP5 cluster                     | RPP4, SNC1, RPP5 and their copies          | fails: no models in Col-0                                                           |
+| Arabidopsis | RPP1 cluster                     | paralogs, varying in number                | partly: several unnamed                                                             |
+| Arabidopsis | RPM1, RPS5                       | no gene in the listed accessions           | likely correct; test it                                                             |
+| Arabidopsis | FLC, MAM1/MAM3                   | gene present                               | correct                                                                             |
+| fly         | Cyp28d1                          | 2 or 3 copies in A2, B1, B4                | fails without `-copies -sc 0.95`                                                    |
+| fly         | Strn-Mlck c¹, plexus px¹         | disrupted in BDSC_156                      | untested; DM412 pol likely drawn as a novel gene                                    |
+| fly         | garnet, forked, raspberry, white | gene unchanged                             | TE ORFs likely drawn as novel genes                                                 |
+| fly         | CHKov1                           | intact in the 7 strains without the Doc    | likely reversed                                                                     |
+| fly         | Cyp6g1, Bari-Jheh                | no gene-level claim                        | correct                                                                             |
+| rice        | sd1-d, dep1                      | disrupted in the listed lines              | should work; test it                                                                |
+| rice        | GL7                              | second copy in SL039 and FNA               | fails without `-copies`                                                             |
+| rice        | PSTOL1                           | one kinase gene in Kasalath and SL190      | found if Tiberius calls it; unnamed from Swiss-Prot; surrounded by TE ORFs          |
+| rice        | qSW5                             | no gene-level claim                        | correct                                                                             |
+| tomato      | CSR-D                            | disrupted in Heinz, M82, TS-60, TS-9, VF36 | should work; test it                                                                |
+| tomato      | ENO promoter                     | no gene-level claim                        | correct                                                                             |
+| dog         | RSPO2                            | 3' UTR 167 bp longer                       | correct                                                                             |
+| dog         | FGF4 retrogenes                  | extra intronless FGF4                      | uncertain: LiftOn's rescue filters processed pseudogenes; the walks hold 3 carriers |
+| cattle      | POLLED, KIT, ASIP                | no gene-level claim                        | correct                                                                             |
+| cattle      | BoLA, CATHL, DEFB                | copy number varies                         | noisy; needs the copy rule                                                          |
 
 ## Site work, after the data
 

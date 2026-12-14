@@ -175,20 +175,21 @@ declined.
 
 ## Which routes each graph serves
 
-|             | graph route              | variant route                             | walk route                                       |
-| ----------- | ------------------------ | ----------------------------------------- | ------------------------------------------------ |
-| human       | the base-level walk file | HPRC `wave`, split and filtered here      | the walk file                                    |
-| bovine      | Leonard et al. minigraph | `vg deconstruct`, run here                | a minigraph walk file, from the graphs' P lines  |
-| mouse       | built here               | `minigraph --call`, run here, unpublished | a minigraph walk file, each assembly mapped back |
-| arabidopsis | built here               | `minigraph --call`, run here, unpublished | none                                             |
-| fly         | built here               | `minigraph --call`, run here, unpublished | a minigraph walk file, each assembly mapped back |
-| rice        | built here               | `minigraph --call`, run here, unpublished | a minigraph walk file, each assembly mapped back |
+|             | graph route                  | variant route                                   | walk route                                       |
+| ----------- | ---------------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| human       | the base-level walk file     | HPRC `wave`, split and filtered here            | the walk file                                    |
+| bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                      | a minigraph walk file, from the graphs' P lines  |
+| mouse       | built here                   | `minigraph --call`, run here, unpublished       | a minigraph walk file, each assembly mapped back |
+| arabidopsis | built here                   | `minigraph --call`, run here, unpublished       | none                                             |
+| fly         | built here                   | `minigraph --call`, run here, unpublished       | a minigraph walk file, each assembly mapped back |
+| rice        | built here                   | `minigraph --call`, run here, unpublished       | a minigraph walk file, each assembly mapped back |
+| dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here | the walk file                                    |
 
 The minigraph walk files come from jbrowse-components' build scripts, which
 write them for its tutorials. The four configs' graph tracks read them, and
 HPRC's reads its base-level walk file, so a graph launch draws each assembly's
-path; the datasets carry no `walksUrl`, so the page's own graph waits for the
-Minigraph-Cactus rebuilds
+path; those datasets carry no `walksUrl`, so the page's own graph waits for the
+Minigraph-Cactus rebuilds, which dog has had since 2026-12-13
 (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
 
 **The bovine callset** came from `vg convert -g <chr>.gfa -p` and

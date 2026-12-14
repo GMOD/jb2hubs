@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* global window, document -- page.evaluate() bodies run in the browser, not here */
 //
-// Opens each HPRC example on a site, clicks every row of its map, and fails
+// Opens each example of a dataset's page (HPRC's unless --dataset names
+// another), clicks every row of its map, and fails
 // where a page breaks the rules of PANGENOME_PAGES.md "A graph page", checked
 // against the walk file read here in node.
 //
@@ -11,7 +12,7 @@
 // - holds 10% or less of its placed haplotypes in "in no row above"
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
-//   one off GRCh38's route
+//   one off the reference's route
 // - prints each row's count under "haplotypes": the
 //   haplotypes whose own departures in the walk file make exactly the row's
 //   changes, at the sizes its name states to two figures where it states
@@ -33,6 +34,7 @@
 //   pnpm check-pangenome-graphs https://genomes.jbrowse.org
 //   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfhr,c4
 //   pnpm check-pangenome-graphs http://localhost:4321 --layout fmmm
+//   pnpm check-pangenome-graphs http://localhost:4321 --dataset dog
 //
 // With --out, results.json and every drawing's SVG land in <dir>.
 
@@ -52,12 +54,13 @@ const { values, positionals } = parseArgs({
     examples: { type: 'string' },
     timeout: { type: 'string', default: '45000' },
     layout: { type: 'string' },
+    dataset: { type: 'string', default: 'hprc' },
   },
 })
 const [base] = positionals
 if (!base) {
   throw new Error(
-    'usage: check-pangenome-graphs <base url> [--out dir] [--examples id,id] [--timeout ms] [--layout stress|fmmm]',
+    'usage: check-pangenome-graphs <base url> [--out dir] [--examples id,id] [--timeout ms] [--layout stress|fmmm] [--dataset id]',
   )
 }
 const SITE = base.replace(/\/+$/, '')
@@ -73,7 +76,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
-const { HPRC_DATASET } = await site('pangenomeDataset.ts')
+const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
+const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
@@ -91,7 +95,13 @@ const { calledOver, panSNHaplotype } = await import(
   fromWebsite.resolve('@gmod/gfa-tabix')
 )
 
-const allExamples = pangenomeExamples(HPRC_DATASET)
+const DATASET = PANGENOME_DATASETS.find(d => d.id === values.dataset)
+if (!DATASET?.walksUrl) {
+  throw new Error(`no dataset with a walk file is named ${values.dataset}`)
+}
+const REFERENCE = DATASET.reference.label
+const notCompared = new Set([REFERENCE, ...EXCLUDED_SAMPLES])
+const allExamples = pangenomeExamples(DATASET)
 const haplotypeOf = name => panSNHaplotype(name) ?? name
 const sum = xs => xs.reduce((n, x) => n + x, 0)
 const numberOf = text => Number(text.replaceAll(',', ''))
@@ -100,27 +110,27 @@ const numberOf = text => Number(text.replaceAll(',', ''))
 // reader gives them, each member's form, the whole window cut and folded as
 // the worker folds it, and each haplotype's departures
 async function walkFacts(example) {
-  const answer = await regionAnswer(HPRC_DATASET, allExamples, example.region)
+  const answer = await regionAnswer(DATASET, allExamples, example.region)
   const { region, reading } = answer
   const panel = reading?.panel
   const rows = (panel?.rows ?? []).map(r => ({
-    name: r.label === '' ? referenceRowLabel(panel, 'GRCh38') : r.label,
+    name: r.label === '' ? referenceRowLabel(panel, REFERENCE) : r.label,
     members: r.members,
     marks: r.marks,
   }))
   const departures = new Map(
     (
-      await walkFile(HPRC_DATASET.walksUrl).getFormsForRange(
+      await walkFile(DATASET.walksUrl).getFormsForRange(
         region.chrom,
         region.start,
         region.end,
       )
     )
-      .filter(h => !/^(CHM13|GRCh38)#/.test(h.haplotype))
+      .filter(h => !notCompared.has(haplotypeOf(h.haplotype).split('#')[0]))
       .map(h => [h.haplotype, h]),
   )
   const tables = await cutWalks(
-    walkFile(HPRC_DATASET.walksUrl),
+    walkFile(DATASET.walksUrl),
     region,
     [],
     reading?.matrixRows.order ?? [],
@@ -187,7 +197,7 @@ function graphRule({ panel, rows, graph }) {
       : []),
     ...(offRoute.length > 0
       ? [
-          `the reference row lights ${offRoute.length} haplotypes off GRCh38's route, ${offRoute.slice(0, 3).join(', ')} among them`,
+          `the reference row lights ${offRoute.length} haplotypes off ${REFERENCE}'s route, ${offRoute.slice(0, 3).join(', ')} among them`,
         ]
       : []),
   ]
@@ -279,7 +289,7 @@ const fits = (cs, marks, tokens) =>
   })
 
 // Each row's changes against the walk file read raw: a deletion has 0 bp of
-// the haplotype's own, an insertion 0 bp of GRCh38's, and a row holds every
+// the haplotype's own, an insertion 0 bp of the reference's, and a row holds every
 // haplotype spanning the window whose own departures of 1 kb or more on a
 // side, joined as gfa-tabix joins them or not, pair one to one with its
 // changes, same kind, both sides within a tenth or 50 bp and within 1 kb of
@@ -291,7 +301,7 @@ function rowTruths({ rows, departures, region }) {
       (m.kind === 'deletion' && m.altLength !== 0) ||
       (m.kind === 'insertion' && refBp(m) !== 0)
         ? [
-            `row "${r.name}" calls a change a ${m.kind} that has ${m.kind === 'deletion' ? `${m.altLength} bp of its own` : `${refBp(m)} bp of GRCh38's`}`,
+            `row "${r.name}" calls a change a ${m.kind} that has ${m.kind === 'deletion' ? `${m.altLength} bp of its own` : `${refBp(m)} bp of ${REFERENCE}'s`}`,
           ]
         : [],
     ),
@@ -548,7 +558,7 @@ function mapProblems(map, facts) {
   ]
 }
 
-const pangenomePage = `${SITE}/pangenomes/hprc/`
+const pangenomePage = `${SITE}/pangenomes/${DATASET.id}/`
 const browser = await launch({
   executablePath: findChrome(),
   args: ['--no-sandbox'],
@@ -676,8 +686,8 @@ async function lanesOutcome(page) {
 
 async function checkLanes(page, example) {
   const outcome = await lanesOutcome(page)
-  const answer = await regionAnswer(HPRC_DATASET, allExamples, example.region)
-  const lanesWanted = syntenyLanes(answer, HPRC_DATASET.reference.label).length
+  const answer = await regionAnswer(DATASET, allExamples, example.region)
+  const lanesWanted = syntenyLanes(answer, REFERENCE).length
   const drawn =
     outcome?.type === 'ready'
       ? await (

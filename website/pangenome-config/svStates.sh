@@ -2,9 +2,9 @@
 # Sourced by the sidecar builds, after lib/common.sh: the steps they share,
 # writing a sidecar and publishing what a build made, and for
 # buildArabidopsisSvStates.sh, buildMouseSvStates.sh, buildFlySvStates.sh,
-# buildRiceSvStates.sh, buildTomatoSvStates.sh and buildDogSvStates.sh the turn
-# of one `minigraph -cxasm --call` file per assembly into the VCF, and of the
-# VCF into the sidecar rows `pangenomeSvStates.ts` reads. Each function logs
+# buildRiceSvStates.sh and buildTomatoSvStates.sh the turn of one `minigraph
+# -cxasm --call` file per assembly into the VCF, and of the VCF into the
+# sidecar rows `pangenomeSvStates.ts` reads. Each function logs
 # what it counted with `log`.
 
 MGUTILS="${MGUTILS_DIR:-$HOME/src/minigraph/misc}"

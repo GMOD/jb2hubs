@@ -62,9 +62,11 @@ FGF4 section reads the retrogene as two intron deletions at the parent gene
   it.
 - **Ancient-DNA reads:** short fragments and thin coverage at the parent _FGF4_,
   beside the Dog10K records; damage only if Gra1's library was not USER-treated.
-- **Through the pangenome, later:** which dog graph haplotype carries the CFA18
-  insertion is open; the minigraph sidecar could not tell, the Minigraph-Cactus
-  walks (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`) should.
+- **Through the pangenome:** in the Minigraph-Cactus walks Cairn_CA611 and
+  MixedBreed_N25-0066 carry the CFA18 insertion (2,664 bp at chr18:20,723,876)
+  and Beagle_D2023-6-2 the CFA12 one (3,206 bp at chr12:33,934,714); both hold
+  FGF4's exon junctions. The dog page's `fgf4-cfa18` and `fgf4-cfa12` examples
+  show them.
 - **Ancient beside modern:** pseudo-haploid calls we make for the ancient dogs,
   beside Dog10K's modern dogs at a body-size site, rows ordered by age.
 

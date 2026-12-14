@@ -105,6 +105,7 @@ interface PangenomePublishedFile {
 // projections gfa-to-tabix builds, and the callset.
 const GRAPH_FILE_KINDS: { suffix: string; what: string }[] = [
   { suffix: '.rgfa.gz', what: 'the graph itself' },
+  { suffix: '.gfa.gz', what: "the graph itself, with each haplotype's path" },
   {
     suffix: '.anchored.graph.bed.gz',
     what: 'one row per node and per link, filed under the reference interval its bubble hangs from',
@@ -713,6 +714,7 @@ const DOG_GRAPH_BROWSER: PangenomeGraphBrowser = {
   ...inBucket('dog-canfam4'),
   ...minigraphTracks('dog'),
   geneTrackId: 'canFam4_ncbiRefSeq_ucsc',
+  haplotypeLanesTrackId: 'dog_mc_walk_lanes',
   chromosomes: [
     { name: 'chr1', length: 123_556_469 },
     { name: 'chr2', length: 84_979_418 },
@@ -755,11 +757,11 @@ const DOG_GRAPH_BROWSER: PangenomeGraphBrowser = {
     { name: 'chrX', length: 124_992_030 },
   ],
 }
-// 25 NCBI dog, wolf and dingo assemblies on canFam4, aligned with
-// `minigraph -cxggs` (`scripts/build_dog_pangenome.sh` in jbrowse-components),
-// hosted under `demos/dog_pangenome/`. The graph has no paths, so
-// `buildDogSvStates.sh` maps each assembly back with `minigraph --call`, all
-// but the Greenland wolf mCanLor1, which is the GW pair's wolf again.
+// 25 haplotypes from NCBI assemblies of 20 dogs, wolves and dingoes on
+// canFam4, built with Minigraph-Cactus on the build box and hosted under
+// `demos/dog_pangenome/` (its README.txt says how). The page reads the walk
+// file; the callset is `buildDogSvCallset.sh`'s. The Greenland wolf mCanLor1
+// is left out, being the Wolf_GW pair's wolf again.
 export const DOG_DATASET: PangenomeDataset = {
   id: 'dog',
   reference: {
@@ -770,22 +772,27 @@ export const DOG_DATASET: PangenomeDataset = {
     geneIndexUrl: 'https://jbrowse.org/ucsc/canFam4/trix/canFam4',
     geneGffUrl: 'https://jbrowse.org/ucsc/canFam4/ncbiRefSeq.gff.gz',
   },
-  panelDescription: '25 NCBI assemblies of 15 dogs, two wolves and two dingoes',
+  panelDescription: '25 NCBI assemblies of 16 dogs, two wolves and two dingoes',
+  graphVcf: {
+    trackId: 'dog-canfam4-mc-sv-callset',
+    name: 'Dog pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, canFam4)',
+    url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v4.vcf.gz'),
+    phased: true,
+  },
   graphBrowser: DOG_GRAPH_BROWSER,
+  walksUrl:
+    'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.canFam4.walks.gz',
   loci: DOG_PANGENOME_LOCI,
   knownAlleles: DOG_KNOWN_ALLELES,
-  svStatesUrl: bucketUrl(
-    DOG_GRAPH_BROWSER,
-    'sv-states/dog-canfam4-minigraph.sv-states.v2.tsv.gz',
-  ),
   heading: 'Dog pangenome',
-  filePrefix: 'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-minigraph',
-  // Measured 2026-11-15. No `.vcf.gz` row: no callset.
+  filePrefix: 'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc',
+  // Measured 2026-12-13.
   sizes: {
-    '.rgfa.gz': 732_622_109,
-    '.graph.bed.gz': 33_282_515,
-    '.bubbles.bed.gz': 55_052_299,
-    '.fold10000.graph.bed.gz': 348_830,
+    '.gfa.gz': 3_193_857_137,
+    '.graph.bed.gz': 3_453_948_494,
+    '.bubbles.bed.gz': 289_920_622,
+    '.fold10000.graph.bed.gz': 477_783,
+    '.vcf.gz': 977_902_702,
   },
 }
 
