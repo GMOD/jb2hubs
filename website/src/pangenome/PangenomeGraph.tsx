@@ -37,7 +37,7 @@ export function useGraphDrawing(request: GraphRequest | undefined) {
 
 // The window as Bandage draws it once every difference under the worker's
 // threshold is folded into the reference, which the caption states: cut live
-// from the graph's walks with every haplotype the map places, the ones that
+// from the graph's walks with every haplotype of the read, the ones that
 // take one route drawn as one thread, and each lit row's haplotypes
 // highlighted in its colour on every route they take. A walk the file abridged
 // draws a placeholder for each of its runs off the reference: the lit

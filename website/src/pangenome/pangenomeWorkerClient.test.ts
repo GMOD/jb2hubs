@@ -84,6 +84,7 @@ const req = (region: typeof lpa, haplotype?: string) => ({
   layout: 'stress' as const,
   haplotype,
   haplotypes: [],
+  placed: [],
   lit: [],
   expand: [],
   genes: [],

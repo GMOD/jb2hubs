@@ -3,6 +3,7 @@
 
 import { workerClient } from './pangenomeWorkerClient.ts'
 
+import type { MatrixRows } from './pangenomeLinks.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 import type { AbridgedWalk } from './pangenomeWalkCut.ts'
 import type { PangenomeWorker } from './pangenomeWorkerClient.ts'
@@ -42,9 +43,12 @@ export interface GraphRequest {
   genes: WindowGene[]
   // the row whose walk is read in full where the file abridged it
   haplotype?: string
-  // the haplotypes the map's rows are of, the only walks cut beside the
-  // reference's
+  // every haplotype of the read, in a row of the map or not, the only walks
+  // cut beside the reference's
   haplotypes: string[]
+  // those the map's rows are of, drawn alone where the window is too large or
+  // too tangled to draw with every haplotype
+  placed: string[]
   // the rows to light, the reference's first, each by the haplotype that
   // stands for it, in the colour of its place
   lit: { haplotype: string; members: string[] }[]
@@ -64,6 +68,27 @@ export interface Drawn {
   held: string[]
   lit: { haplotype: string; swatch: string; haplotypes: string[] }[]
 }
+
+export const graphHaplotypes = ({ order, omitted }: MatrixRows) => ({
+  haplotypes: order.concat(omitted),
+  placed: order,
+})
+
+export const drawEveryOrPlaced = <T>(
+  draw: (haplotypes: string[]) => Promise<T>,
+  { haplotypes, placed }: Pick<GraphRequest, 'haplotypes' | 'placed'>,
+) =>
+  draw(haplotypes).catch((e: unknown) => {
+    if (
+      e instanceof Error &&
+      'regionTooLarge' in e &&
+      placed.length < haplotypes.length
+    ) {
+      return draw(placed)
+    } else {
+      throw e
+    }
+  })
 
 export const windowKey = (
   walksUrl: string,

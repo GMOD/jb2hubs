@@ -27,7 +27,7 @@ import {
 } from './pangenomeDeadlines.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
-import { graphLayoutOf } from './pangenomeGraphLayout.ts'
+import { graphHaplotypes, graphLayoutOf } from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
 import {
   carriersHere,
@@ -187,7 +187,7 @@ function Answer({
           region,
           layout,
           haplotype: lit.haplotype,
-          haplotypes: reading.matrixRows.order,
+          ...graphHaplotypes(reading.matrixRows),
           lit: litRows(panel, lit, focused !== undefined),
           expand,
           genes,

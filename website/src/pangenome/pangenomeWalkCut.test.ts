@@ -4,12 +4,14 @@ import { fileURLToPath } from 'node:url'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
+import { drawEveryOrPlaced, graphHaplotypes } from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
   cutWalks,
   readWindow,
   splitByRows,
 } from './pangenomeWalkCut.ts'
+import { walkFileForms } from './pangenomeWalkForms.ts'
 
 import type { GraphTables } from '@gmod/gfa-tabix'
 
@@ -30,17 +32,21 @@ const ecoli = walkFileOf('ecoli_pggb.K12.walks.gz')
 const ecoliAbridged = walkFileOf('ecoli_pggb_abridged.K12.walks.gz')
 const ecoliWindow = { chrom: 'chr', start: 1_004_500, end: 1_004_961 }
 
-const walkSteps = ({ nodes, walks }: GraphTables) =>
-  Object.fromEntries(
-    walks.names.map((n, p) => [
-      n,
-      Array.from(
-        walks.steps.slice(walks.offsets[p], walks.offsets[p + 1]),
-        (s, i) =>
-          `${walks.reversed[walks.offsets[p]! + i] ? '<' : '>'}${nodes.names[s]}`,
-      ).join(''),
-    ]),
+const walkPasses = ({ nodes, walks }: GraphTables) =>
+  walks.names.map(
+    (n, p) =>
+      [
+        n,
+        Array.from(
+          walks.steps.slice(walks.offsets[p], walks.offsets[p + 1]),
+          (s, i) =>
+            `${walks.reversed[walks.offsets[p]! + i] ? '<' : '>'}${nodes.names[s]}`,
+        ).join(''),
+      ] as const,
   )
+
+const walkSteps = (tables: GraphTables) =>
+  Object.fromEntries(walkPasses(tables))
 
 test('a cut holds every walk through the window, with its nodes and links', async () => {
   const tables = await cutWalks(bubble(), {
@@ -139,6 +145,53 @@ test('a row lights its own haplotypes on each route they take, and no others', (
   assert.deepEqual(
     links.map(e => e.pathIds),
     [['GRCh38#0#chr1', 'Y#1#c8'], ['A#1#c1 · 0', 'A#1#c1 · other'], undefined],
+  )
+})
+
+// chr16:14,932,805-14,952,805: the haplotypes that walk NPIPA1 twice have no
+// call in any row, and without them the graph's 59 nodes drew as a bar of 7
+test('the graph cuts the walk of a haplotype no row of the map holds', async () => {
+  const copies = walkFileOf('copies.R.walks.gz')()
+  const region = { chrom: 'c', start: 195_000, end: 215_000 }
+  const forms = await walkFileForms(copies, region)
+  const order = forms.forms.flatMap(f => f.members)
+  assert.deepEqual(order, ['DEL#1', 'DEL#2', 'REF#1', 'REF#2'])
+  assert.deepEqual(forms.unplaced, ['COPY#1'])
+  const { haplotypes, placed } = graphHaplotypes({
+    order,
+    omitted: forms.unplaced,
+  })
+  assert.deepEqual(placed, order)
+  assert.deepEqual(
+    walkPasses(await cutWalks(copies, region, [], haplotypes))
+      .filter(([name]) => name === 'COPY#1#c')
+      .map(([, steps]) => steps)
+      .toSorted(),
+    ['<7<13<6', '>6>13>7'],
+  )
+})
+
+test('a window too large to draw with every haplotype draws those of the rows', async () => {
+  const tooLarge = Object.assign(new Error('too large'), {
+    regionTooLarge: true,
+  })
+  const draw = (haplotypes: string[]) =>
+    haplotypes.length > 2
+      ? Promise.reject(tooLarge)
+      : Promise.resolve(haplotypes)
+  const request = { haplotypes: ['A#1', 'B#1', 'C#1'], placed: ['A#1'] }
+  assert.deepEqual(await drawEveryOrPlaced(draw, request), ['A#1'])
+  assert.deepEqual(
+    await drawEveryOrPlaced(draw, { haplotypes: ['A#1'], placed: ['A#1'] }),
+    ['A#1'],
+  )
+  await assert.rejects(
+    drawEveryOrPlaced(draw, { ...request, placed: request.haplotypes }),
+    tooLarge,
+  )
+  await assert.rejects(
+    drawEveryOrPlaced(() => Promise.reject(new Error('unreachable')), request),
+    { message: 'unreachable' },
   )
 })
 

@@ -14,7 +14,11 @@ import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { foldThreadRuns } from '@jbrowse/bandage-core/threadFoldRuns'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 
-import { FOLD_BELOW_BP, windowKey } from './pangenomeGraphLayout.ts'
+import {
+  FOLD_BELOW_BP,
+  drawEveryOrPlaced,
+  windowKey,
+} from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
   readWindow,
@@ -231,16 +235,10 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-async function drawGraph({
-  walksUrl,
-  region,
-  layout,
-  haplotype,
-  haplotypes,
-  lit,
-  expand,
-  genes,
-}: GraphRequest): Promise<Drawn> {
+async function drawWith(
+  { walksUrl, region, layout, haplotype, lit, expand, genes }: GraphRequest,
+  haplotypes: string[],
+): Promise<Drawn> {
   const { tables } = await cutOf(walksUrl, region, [], haplotypes)
   const shown = tables ? abridgedWalks(tables) : []
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
@@ -306,4 +304,6 @@ async function drawGraph({
   }
 }
 
-serve(drawGraph)
+serve((request: GraphRequest) =>
+  drawEveryOrPlaced(haplotypes => drawWith(request, haplotypes), request),
+)
