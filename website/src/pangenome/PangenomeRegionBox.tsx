@@ -327,7 +327,7 @@ function Answer({
       )}
       {lanesFrame && (
         <PangenomeLanesFold
-          title={`One haplotype of each row, aligned to ${referenceLabel}`}
+          title="One haplotype of each row"
           src={lanesFrame}
           launchUrl={lanesUrl}
           expectedHeight={
