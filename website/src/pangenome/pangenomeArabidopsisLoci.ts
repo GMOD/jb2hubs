@@ -16,7 +16,17 @@ import type { PangenomeLocus } from './pangenomeLoci.ts'
 
 export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
   {
-    // A bare visit opens the first example, so it is the clearest map.
+    // A bare visit opens the first example, so it draws its allele whole.
+    id: 'rpm1',
+    gene: 'RPM1',
+    fullName: 'Resistance to P. syringae pv. maculicola 1',
+    // A 3.7 kb deletion at 2,225,720-2,229,594 that removes RPM1
+    // (2,225,855-2,229,555) and nothing else.
+    chrom: 'Chr3',
+    start: 2_205_000,
+    end: 2_250_000,
+  },
+  {
     id: 'flc',
     gene: 'FLC',
     fullName: 'Flowering Locus C',
@@ -47,16 +57,6 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr3',
     start: 16_080_000,
     end: 16_230_000,
-  },
-  {
-    id: 'rpm1',
-    gene: 'RPM1',
-    fullName: 'Resistance to P. syringae pv. maculicola 1',
-    // A 3.7 kb deletion at 2,225,720-2,229,594 that removes RPM1
-    // (2,225,855-2,229,555) and nothing else.
-    chrom: 'Chr3',
-    start: 2_205_000,
-    end: 2_250_000,
   },
   {
     id: 'rps5',

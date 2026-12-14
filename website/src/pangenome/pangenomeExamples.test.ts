@@ -60,8 +60,8 @@ test('a bare visit opens a clear map, not the noisiest', () => {
     {
       hprc: 'cfhr',
       mouse: 'dilute',
-      bovine: 'polled',
-      arabidopsis: 'flc',
+      bovine: 'asip',
+      arabidopsis: 'rpm1',
       fly: 'garnet',
       rice: 'sd1',
       tomato: 'csr',

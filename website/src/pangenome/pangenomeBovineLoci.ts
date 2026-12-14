@@ -19,7 +19,17 @@ import type { PangenomeLocus } from './pangenomeLoci.ts'
 
 export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
   {
-    // A bare visit opens the first example, so it is the clearest map.
+    // A bare visit opens the first example, so it draws its allele whole.
+    id: 'asip',
+    gene: 'ASIP',
+    fullName: 'Agouti signalling protein',
+    // An 8.4 kb deletion at 63,639,812-63,648,215, in the gene's 5' end: the
+    // L1-BT element the reference carries, absent from eight assemblies.
+    chrom: 'chr13',
+    start: 63_600_000,
+    end: 63_700_000,
+  },
+  {
     id: 'polled',
     gene: 'POLLED',
     fullName: 'Celtic polled allele (hornless)',
@@ -41,16 +51,6 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 70_050_000,
     end: 70_200_000,
-  },
-  {
-    id: 'asip',
-    gene: 'ASIP',
-    fullName: 'Agouti signalling protein',
-    // An 8.4 kb deletion at 63,639,812-63,648,215, in the gene's 5' end: the
-    // L1-BT element the reference carries, absent from eight assemblies.
-    chrom: 'chr13',
-    start: 63_600_000,
-    end: 63_700_000,
   },
   {
     id: 'bola-dq',
@@ -97,6 +97,25 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
 // Carriers read off the sidecar on 2026-10-23. ARS-UCD1.2 is a horned
 // Hereford.
 export const BOVINE_KNOWN_ALLELES: KnownAllele[] = [
+  {
+    id: 'asip-l1bt',
+    name: 'L1-BT at ASIP',
+    // UCSC rmsk's L1_BT is 63,639,816-63,647,702.
+    chrom: 'chr13',
+    start: 63_639_811,
+    end: 63_648_215,
+    about:
+      "ARS-UCD1.2 carries a full-length L1-BT retrotransposon in ASIP's 5' region. An L1-BT inserted 5' of ASIP drives extra ASIP transcripts in Normande cattle and may cause their brindle coat (the Abr allele).",
+    inPanel:
+      'Angus, Brahman and Highland carry it; the other eight assemblies lack it',
+    drawn: [{ gain: false, bp: 8400, label: 'no L1-BT at ASIP' }],
+    citations: [
+      {
+        label: 'Girardot et al. 2006, Pigment Cell Res',
+        url: 'https://doi.org/10.1111/j.1600-0749.2006.00312.x',
+      },
+    ],
+  },
   {
     id: 'polled-celtic',
     name: 'Celtic polled (Pc)',
@@ -155,25 +174,6 @@ export const BOVINE_KNOWN_ALLELES: KnownAllele[] = [
       {
         label: 'Milia et al. 2025, Genome Res',
         url: 'https://doi.org/10.1101/gr.279064.124',
-      },
-    ],
-  },
-  {
-    id: 'asip-l1bt',
-    name: 'L1-BT at ASIP',
-    // UCSC rmsk's L1_BT is 63,639,816-63,647,702.
-    chrom: 'chr13',
-    start: 63_639_811,
-    end: 63_648_215,
-    about:
-      "ARS-UCD1.2 carries a full-length L1-BT retrotransposon in ASIP's 5' region. An L1-BT inserted 5' of ASIP drives extra ASIP transcripts in Normande cattle and may cause their brindle coat (the Abr allele).",
-    inPanel:
-      'Angus, Brahman and Highland carry it; the other eight assemblies lack it',
-    drawn: [{ gain: false, bp: 8400, label: 'no L1-BT at ASIP' }],
-    citations: [
-      {
-        label: 'Girardot et al. 2006, Pigment Cell Res',
-        url: 'https://doi.org/10.1111/j.1600-0749.2006.00312.x',
       },
     ],
   },
