@@ -61,6 +61,7 @@ export default function PangenomeGraph({
   layout,
   called,
   notReadWhole,
+  rowsFloorBp,
   onLayout,
   onExpand,
 }: {
@@ -70,6 +71,8 @@ export default function PangenomeGraph({
   // the read's haplotypes with a call here, and those not read whole
   called: string[]
   notReadWhole: string[]
+  // the size the rows split changes out from, where it is the walks'
+  rowsFloorBp?: number
   onLayout: (layout: GraphLayout) => void
   onExpand: (haplotype: string) => void
 }) {
@@ -79,7 +82,7 @@ export default function PangenomeGraph({
   const caption =
     data &&
     [
-      foldCaption(data.foldedBelowBp),
+      foldCaption(data.foldedBelowBp, rowsFloorBp),
       data.threadsShare && THREADS_CAPTION,
       data.rowsOnly && rowsOnlyCaption(data.rowsOnly),
     ]

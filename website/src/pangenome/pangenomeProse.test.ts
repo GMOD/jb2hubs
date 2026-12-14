@@ -629,6 +629,21 @@ test('a reading with every called haplotype set apart gives their reasons alone'
 test("the graph's caption states the threshold the worker folded under", () => {
   assert.equal(foldCaption(FOLD_BELOW_BP), 'Changes under 1 kb are left out.')
   assert.equal(foldCaption(500), 'Changes under 500 bp are left out.')
+  assert.equal(
+    foldCaption(FOLD_BELOW_BP, 1000),
+    'Changes under 1 kb are left out.',
+  )
+})
+
+test('a fold caption names both floors where the rows split changes out at another size', () => {
+  assert.equal(
+    foldCaption(FOLD_BELOW_BP, 50),
+    'The graph leaves out changes under 1 kb, which the rows count from 50 bp.',
+  )
+  assert.equal(
+    foldCaption(FOLD_BELOW_BP, 10_000),
+    'The graph leaves out changes under 1 kb; the rows split out only changes of 10 kb or more.',
+  )
 })
 
 test('a graph nothing was folded in has no fold caption', () => {

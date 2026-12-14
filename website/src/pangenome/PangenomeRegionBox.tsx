@@ -318,6 +318,7 @@ function Answer({
           layout={layout}
           called={reading?.matrixRows.order ?? []}
           notReadWhole={reading?.notReadWhole ?? []}
+          rowsFloorBp={panel?.floorBp}
           onLayout={setLayout}
           onExpand={haplotype => {
             setExpand([...expand, haplotype])

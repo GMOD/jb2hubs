@@ -37,8 +37,16 @@ export function humanBytes(bytes: number) {
     : `${bytes} B`
 }
 
-export const foldCaption = (belowBp: number) =>
-  belowBp > 0 ? `Changes under ${bp(belowBp)} are left out.` : undefined
+// The graph folds at one size and the rows split out changes from the
+// window's own floor, so where the two differ the caption names both
+export const foldCaption = (belowBp: number, rowsFloorBp?: number) =>
+  belowBp <= 0
+    ? undefined
+    : rowsFloorBp === undefined || rowsFloorBp === belowBp
+      ? `Changes under ${bp(belowBp)} are left out.`
+      : rowsFloorBp < belowBp
+        ? `The graph leaves out changes under ${bp(belowBp)}, which the rows count from ${bp(rowsFloorBp)}.`
+        : `The graph leaves out changes under ${bp(belowBp)}; the rows split out only changes of ${bp(rowsFloorBp)} or more.`
 
 export const THREADS_CAPTION =
   'Each thread is one route through the graph and the haplotypes that take it.'
