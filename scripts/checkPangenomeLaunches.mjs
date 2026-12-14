@@ -377,6 +377,52 @@ async function readGraph(page, trackId) {
   return graph
 }
 
+// Every display the launch opened, not only the ones it is about: a side
+// track that error-pages (Arabidopsis's SyRI rows reading a stale index) is a
+// broken launch too. Waits for the displays to paint, up to a bound, and
+// reports each one showing an error with the message on screen.
+const TRACK_SETTLE_MS = 30_000
+async function readTrackErrors(page) {
+  const deadline = Date.now() + Math.min(TIMEOUT, TRACK_SETTLE_MS)
+  const read = () =>
+    page.evaluate(() => {
+      const failed = [
+        ...document.querySelectorAll(
+          '[data-display-phase="error"], [data-display-phase="renderError"]',
+        ),
+      ].map(el => {
+        const id = el.dataset.displayId
+        const display = window.JBrowseRootModel?.session?.views
+          ?.flatMap(v => v.tracks ?? [])
+          .flatMap(t => t.displays ?? [])
+          .find(d => d.configuration?.displayId === id)
+        const message = display?.error ?? el.innerText
+        return `${id ?? 'a display'}: ${`${message}`.trim().slice(0, 200)}`
+      })
+      const loose = [
+        ...document.querySelectorAll('[data-testid="error-message-box"]'),
+      ]
+        .filter(
+          box =>
+            !box.closest(
+              '[data-display-phase="error"], [data-display-phase="renderError"]',
+            ),
+        )
+        .map(box => box.textContent.trim().slice(0, 200))
+      return {
+        errors: [...failed, ...loose],
+        painting:
+          document.querySelector('[data-display-drawn="false"]') !== null,
+      }
+    })
+  let state = await read()
+  while (state.painting && Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 2000))
+    state = await read()
+  }
+  return state.errors
+}
+
 let failures = 0
 for (const {
   name,
@@ -514,6 +560,9 @@ for (const {
             .join(', ')}`,
         )
       }
+    }
+    for (const error of await readTrackErrors(page)) {
+      problems.push(`track error: ${error.replace(/\s+/g, ' ')}`)
     }
     for (const expected of expectDisplays) {
       const track = state.views
