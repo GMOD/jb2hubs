@@ -45,8 +45,7 @@ const signed = (m: FormMark) =>
   m.kind === 'net'
     ? m.delta
     : 0
-const unsized = (m: FormMark) =>
-  m.kind === 'uncalled' || m.kind === 'bypassed' || m.kind === 'rarer'
+const unsized = (m: FormMark) => m.kind === 'uncalled'
 
 for (const line of fs.readFileSync(windowsFile, 'utf8').trim().split('\n')) {
   const [window, chrom = '', s, e] = line.split(/\s+/)

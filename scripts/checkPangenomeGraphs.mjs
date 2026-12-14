@@ -203,8 +203,7 @@ function graphRule({ panel, rows, graph }) {
   ]
 }
 
-const changes = marks =>
-  marks.filter(m => m.kind !== 'uncalled' && m.kind !== 'rarer')
+const changes = marks => marks.filter(m => m.kind !== 'uncalled')
 const refBp = m => m.refLength ?? m.refEnd - m.refStart
 const near = (x, y) => Math.abs(x - y) <= Math.max(50, 0.1 * Math.max(x, y))
 const piece = d => ({

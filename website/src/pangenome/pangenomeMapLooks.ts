@@ -28,9 +28,7 @@ export function markLook(m: FormMark, tick = false) {
       ? tick
         ? `${band} point`
         : band
-      : m.kind === 'bypassed'
-        ? 'uncalled'
-        : m.kind
+      : m.kind
 }
 
 const LEGEND = [
@@ -46,8 +44,7 @@ const LEGEND = [
     look: 'replacement even',
     says: 'about the same length here, sequence not compared',
   },
-  { look: 'rarer', says: 'another change, not named' },
-  { look: 'uncalled', says: 'no call, or another route' },
+  { look: 'uncalled', says: 'no call' },
 ]
 
 // One entry per meaning, with a swatch for each look of it drawn

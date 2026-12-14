@@ -56,10 +56,9 @@ export const ownParts = (o: Owner) =>
     parts: [p],
   }))
 
-// A site where the form says nothing about structure: no call, a state too rare
-// to tell a form apart, or another route through a snarl that calls it.
+// A site where the form says nothing about structure: no call.
 export interface StateMark {
-  kind: 'uncalled' | 'rarer' | 'bypassed'
+  kind: 'uncalled'
   site: number
   start: number
   end: number
@@ -118,13 +117,13 @@ export const diffuse = (m: FormMark) =>
 
 // Where a mark is drawn, in bases. A replacement covers the bases it replaces,
 // the whole site. A deletion is its own length centred in its site, which for
-// a pure deletion is the site. An insertion or a rare change is a point.
+// a pure deletion is the site. An insertion is a point.
 export function drawnSpan(m: FormMark): [number, number] {
   const mid = (m.start + m.end) / 2
   const half = Math.min(sizeOf(m), m.end - m.start) / 2
   return m.kind === 'deletion'
     ? [mid - half, mid + half]
-    : m.kind === 'insertion' || m.kind === 'rarer'
+    : m.kind === 'insertion'
       ? [mid, mid]
       : [m.start, m.end]
 }

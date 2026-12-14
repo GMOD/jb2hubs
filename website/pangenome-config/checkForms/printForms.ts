@@ -47,7 +47,7 @@ for (const line of fs.readFileSync(windowsFile, 'utf8').trim().split('\n')) {
     haplotypes,
     minCarriersFor(haplotypes.length),
   )
-  const panel = structuralPanel(forms, { windowBp: end - start })
+  const panel = structuralPanel(forms)
   process.stdout.write(
     `${JSON.stringify({
       name,
@@ -72,7 +72,7 @@ for (const line of fs.readFileSync(windowsFile, 'utf8').trim().split('\n')) {
           start: m.start,
           end: m.end,
         })),
-        unsized: f.uncalled + f.inversions + f.rarer + f.bypassed,
+        unsized: f.uncalled + f.inversions,
       })),
     })}\n`,
   )

@@ -368,7 +368,7 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   within 50 bp of the reference's, with the sequence not compared, so it is not
   the reference's structure, and a reader asked "shorter than what?" of a row
   that did not name the reference. The headline counts the haplotypes whose form
-  has no size change, no call or other route at any site (`sameLength`), an
+  has neither a size change nor a no call at any site (`sameLength`), an
   inversion allowed, and with none says "No haplotype here is known to be the
   same length as GRCm39 (within 50 bp)": "Every haplotype has a size change" was
   false of a form with only a no call. A window with no map says the same
@@ -381,13 +381,8 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **The map draws a net change over its whole site, then clamps it**, since the
   sidecar records how much a form loses or gains but not which bases. The map
   puts an edge bar on a mark that runs past the window.
-- **A site a form has no call at, or bypasses, is a dashed gap** in the bar over
-  that site alone, keyed "no call, or another route".
-- **A form that only bypasses sites is "another route", not GRCh38's
-  structure**: a restored parent calls it with a residual under its floor, so
-  the length is the reference's but the path is not. AMY1 has two such forms, of
-  171 and 26 haplotypes. The headline's GRCh38 share counts only forms with no
-  mark at all, over every form, drawn or not.
+- **A site a form has no call at is a dashed gap** in the bar over that site
+  alone, keyed "no call".
 - **A form told apart only by changes under 1% has no lane**
   (`structuralPanel`), so the map and the launches agree; its haplotypes are in
   the "other forms" row. At SMN that is the commonest form, 97 of 366.
@@ -1026,25 +1021,10 @@ matrix, and KIR draws an almost empty matrix.
   reference", "85 kb deletion", "inversion". The label lists up to two size
   changes and counts the rest with the largest named ("39 size changes, largest
   a 19 kb deletion" at MHC class II), because a list of sizes is unreadable.
-  "Not aligned at N sites" marks a `.` in a form with calls elsewhere, and "a
-  rarer change at N sites" marks a state under `minCarriers` at a site where
-  most haplotypes have no call. Over the 22 examples on 2026-10-08, 6 lanes say
-  "not aligned" (two each at mhc-hla, smn and nphp1) and 2 say "rarer" (smn,
-  defb).
-- **A lane whose form is a deletion spanning the window draws nothing, which is
-  correct.** The graph has no walk for the haplotype there, so the track opens
-  no row for it: 4 of SMN's 8 lanes, each a 190 to 250 kb deletion in a 1.6 Mb
-  snarl around the 60 kb window. `structuralPanel` lists the lanes of a form
-  that bypasses every site it does not delete and whose deletion is at least the
-  window's length (`lanesMayDrawEmpty`), and `check-pangenome-launches` accepts
-  a missing row only for those, as a note. A shorter deletion leaves a flank, so
-  the check requires a row for UGT2B17's 120 kb in 150 kb, RHD's 70 kb in 85 kb
-  and AMY1's 94 kb in 150 kb.
-- **Only a sidecar reading excuses an empty lane.** A walk reading has no
-  bypassed sites, so on HPRC the check fails any lane that draws nothing. SMN,
-  the one walk-read case, is `unlisted` and gets no launch, so no checked launch
-  meets this (2026-10-27). Write a walk criterion against a real lane if one
-  appears.
+  "Not aligned at N sites" marks a `.` in a form with calls elsewhere.
+- **No launch excuses an empty lane**: `check-pangenome-launches` fails a lane
+  that draws nothing. SMN, whose 190 to 250 kb deletions span its 60 kb window,
+  is `unlisted` and gets no launch.
 - **An example is its locus's window as a locstring**, and the box recognises
   the text to title the answer and to drop the graph launch for a
   `graphCollapsed` locus.
@@ -1397,8 +1377,13 @@ rule.
 
 The sidecar's rows:
 
-- **A rare state folds into its site's majority, except a call into a no-call
-  majority**, which stays apart as `~` and reads "a rarer change".
+- **Every state at an informative site is its own key; none folds into the
+  site's majority.** A form fewer than `minCarriers` share has no row, and its
+  haplotypes count as rare. At 11 to 47 haplotypes `minCarriers` is 1, so the
+  fold and its "another change" never fired, and no published sidecar holds a
+  `~` or a `_` (checked 2026-12-14), so their "another change" and "another
+  route" went too. The build throws on a record of more size states than the
+  sidecar names.
 - **The object name includes the format** (`…sv-states.v2.tsv.gz`), and the
   build copies to the bucket and never syncs, so the file deployed pages read
   stays. Bump `FORMAT` in the script and `svStatesUrl` together whenever a row's

@@ -5,7 +5,6 @@ import {
   EXCLUDED_SAMPLES,
   INVERTED_STATE,
   MISSING_STATE,
-  OTHER_STATE,
   REFERENCE_STATE,
   STRUCTURAL_BP,
 } from '../pangenomeSvStates.ts'
@@ -61,12 +60,13 @@ function packStates(called: string[]) {
   const ranked = [...carriers].toSorted(
     (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1),
   )
-  const symbols = new Map(
-    ranked.map(([key], i) => [key, NAMES[i] ?? OTHER_STATE]),
-  )
-  const states = ranked
-    .filter(([key]) => symbols.get(key) !== OTHER_STATE)
-    .map(([key]) => `${symbols.get(key)}:${key}`)
+  if (ranked.length > NAMES.length) {
+    throw new Error(
+      `a record has ${ranked.length} size states, past the ${NAMES.length} the sidecar names`,
+    )
+  }
+  const symbols = new Map(ranked.map(([key], i) => [key, NAMES[i]!]))
+  const states = ranked.map(([key]) => `${symbols.get(key)}:${key}`)
   if (called.includes(INVERTED_STATE)) {
     states.push(`${INVERTED_STATE}:inv`)
   }

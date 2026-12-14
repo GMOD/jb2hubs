@@ -18,11 +18,10 @@ beyond the window, and over a widened span its whole net.
 Scored apart, since their claims are knowingly loose:
 
 - members of a form with an unsized site, which claims no size there: in the
-  sidecar uncalled, inverted, bypassed, or a rare state under a no-call
-  majority; in the walks no call (`.`) or a rare change that agrees with no
+  sidecar uncalled or inverted; in the walks no call (`.`) or a rare change that agrees with no
   common state (`~`)
-- rare carriers, whose state the form folds into its site's majority, or in
-  the walks into a common state it agrees with
+- rare carriers: in the sidecar a form of their own, and in the walks folded
+  into a common state they agree with
 
 Not scored: members of the walks' `other` form (`"other": true`), which holds
 the haplotypes no common form fits and claims nothing.

@@ -46,7 +46,7 @@ test('a rare no call is not a rare change', () => {
   const row = (genotypes: string) =>
     parseSvStateRow(`chr1\t100\t200\tid\t1:-1700\t${genotypes}`)
   const result = structuralForms(
-    [row('111000'), row('00000.'), row('_00000')],
+    [row('111000'), row('00000.'), row('.00000')],
     haplotypes,
     3,
   )
@@ -111,7 +111,7 @@ test('one size change split over records of one snarl is one record', () => {
   const merged = mergeSplitEvents([
     parseSvStateRow('chr6\t100\t100\t>1>9_1\t1:+26000\t10..0'),
     parseSvStateRow('chr6\t500\t500\t>1>9_2;chr6:501_0\t1:+26000\t01..0'),
-    parseSvStateRow('chr6\t600\t601\t>1>9_3\t1:+33000\t00_.1'),
+    parseSvStateRow('chr6\t600\t601\t>1>9_3\t1:+33000\t00..1'),
     parseSvStateRow('chr6\t700\t900\t>5>6\t1:-1700\t11000'),
   ])
   assert.deepEqual(merged, [
@@ -121,7 +121,7 @@ test('one size change split over records of one snarl is one record', () => {
       end: 500,
       id: '>1>9',
       states: '1:26000',
-      genotypes: '11_.0',
+      genotypes: '11..0',
       kinds: new Map([['1', 'insertion']]),
     },
     {
@@ -130,7 +130,7 @@ test('one size change split over records of one snarl is one record', () => {
       end: 601,
       id: '>1>9',
       states: '1:33000',
-      genotypes: '00_.1',
+      genotypes: '00..1',
       kinds: new Map([['1', 'net']]),
     },
     {
@@ -193,8 +193,6 @@ test('a window with nothing informative is one form', () => {
       deltas: [],
       inversions: 0,
       uncalled: 0,
-      rarer: 0,
-      bypassed: 0,
       marks: [],
     },
   ])
@@ -217,33 +215,7 @@ test('a site the haplotypes share against the reference is counted', () => {
   assert.equal(result.nonReferenceMajority, 2)
 })
 
-// UGT2B17's shape: the deletion carriers bypass every nested site, and the
-// restored parent's row is what gives them a size.
-test('a placed no call is a state of its own with no size', () => {
-  const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2', 'C#1', 'C#2']
-  const row = (states: string, genotypes: string) =>
-    parseSvStateRow(`chr4\t100\t200\tid\t${states}\t${genotypes}`)
-  const result = structuralForms(
-    [
-      row('1:-120000', '00011.'),
-      row('1:+300', '010__.'),
-      row('1:-80', '000__.'),
-    ],
-    haplotypes,
-    1,
-  )
-  assert.deepEqual(
-    result.forms.map(f => [f.key, f.deltas, f.uncalled, f.bypassed]),
-    [
-      ['000', [], 0, 0],
-      ['1__', [-120_000], 0, 2],
-      ['010', [300], 0, 0],
-    ],
-  )
-  assert.deepEqual(result.unplaced, ['C#2'])
-})
-
-test('a rare call under a no-call majority stays apart from it', () => {
+test('a state too few share for a row is a form of its own, its carriers counted rare', () => {
   const haplotypes = Array.from({ length: 12 }, (_, i) => `HG${i}#1`)
   const row = (genotypes: string) =>
     parseSvStateRow(`chr8\t100\t200\tid\t1:-310\t${genotypes}`)
@@ -252,28 +224,11 @@ test('a rare call under a no-call majority stays apart from it', () => {
     result.forms.map(f => [f.key, f.members.length]),
     [
       ['0', 4],
-      ['~', 1],
+      ['1', 1],
     ],
   )
   assert.equal(result.unplaced.length, 7)
-  assert.equal(result.forms[1]!.rarer, 1)
   assert.deepEqual(result.rareCarriers, ['HG11#1'])
-})
-
-test('a rare bypass under a no-call majority is not a rare change', () => {
-  const haplotypes = Array.from({ length: 12 }, (_, i) => `HG${i}#1`)
-  const row = (genotypes: string) =>
-    parseSvStateRow(`chr8\t100\t200\tid\t1:-310\t${genotypes}`)
-  const result = structuralForms([row('.......0000_')], haplotypes, 4)
-  assert.deepEqual(
-    result.forms.map(f => [f.key, f.members, f.rarer]),
-    [
-      ['0', ['HG7#1', 'HG8#1', 'HG9#1', 'HG10#1'], 0],
-      ['.', ['HG11#1'], 0],
-    ],
-  )
-  assert.deepEqual(result.rareCarriers, [])
-  assert.equal(result.informativeSites[0]!.aligned, 4)
 })
 
 // AMY1's 12: missing at the parent and everything under it, called in the flank.
@@ -299,36 +254,15 @@ test('a haplotype with a call at one site is in a form, one with none is not', (
 test('one size change merges only across records near each other', () => {
   const merged = mergeSplitEvents([
     parseSvStateRow('chr1\t1000\t1001\t>1>9_1\t1:+330\t1000'),
-    parseSvStateRow('chr1\t22000\t22001\t>1>9_2\t1:+330\t01~0'),
+    parseSvStateRow('chr1\t22000\t22001\t>1>9_2\t1:+330\t01.0'),
   ])
   assert.deepEqual(
     merged.map(r => [r.start, r.end, r.genotypes]),
     [
-      [1000, 1001, '10~0'],
-      [22000, 22001, '01~0'],
+      [1000, 1001, '1000'],
+      [22000, 22001, '0100'],
     ],
   )
-})
-
-// chr3:90,699,772 has 384 carriers, 74 no calls and 4 bypasses: the 4 fold
-// into the carriers' form, and counted from the raw row the share read 101%.
-test("a site's carriers never pass the haplotypes aligned there", () => {
-  const haplotypes = Array.from({ length: 20 }, (_, i) => `HG${i}#1`)
-  const result = structuralForms(
-    [
-      parseSvStateRow(
-        `chr1\t100\t100\ta\t1:+110\t${'1'.repeat(10)}${'_'.repeat(3)}${'.'.repeat(7)}`,
-      ),
-      parseSvStateRow(`chr1\t200\t201\tb\t1:-2000\t${'0'.repeat(20)}`),
-    ],
-    haplotypes,
-    HPRC_MIN_CARRIERS,
-  )
-  const carriers = result.forms
-    .filter(f => f.marks.some(m => m.kind === 'insertion'))
-    .reduce((n, f) => n + f.members.length, 0)
-  assert.equal(carriers, 13)
-  assert.equal(result.informativeSites[0]!.aligned, 13)
 })
 
 test('each sidecar build writes the format its dataset reads', () => {

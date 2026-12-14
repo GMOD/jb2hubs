@@ -713,8 +713,6 @@ export function writtenForms(
       deltas: formDeltas(marks),
       inversions: marks.filter(m => m.kind === 'inversion').length,
       uncalled: marks.filter(m => m.kind === 'uncalled').length,
-      rarer: 0,
-      bypassed: 0,
       marks,
     }
   })

@@ -12,9 +12,8 @@ import { formDeltas, sizedChange } from './pangenomeMarks.ts'
 import type { FormMark } from './pangenomeMarks.ts'
 
 // 1% of the haplotypes, and at least one: the smallest group worth its own
-// lane, and the threshold under which a state is folded into its site's
-// majority rather than splitting a form off by itself. HPRC's 462 give 5;
-// cattle's 11 assemblies give 1, since yak, bison and gaur each stand alone.
+// lane. HPRC's 462 give 5; cattle's 11 assemblies give 1, since yak, bison and
+// gaur each stand alone.
 export const minCarriersFor = (haplotypes: number) =>
   Math.max(1, Math.round(haplotypes / 100))
 
@@ -27,14 +26,10 @@ export const EXCLUDED_SAMPLES = ['CHM13']
 // Under this, an allele is the reference's state.
 export const STRUCTURAL_BP = 50
 
-// `0` is the reference's structure, `.` not placed, `_` on another route
-// through a parent that calls the haplotype, `v` an inversion, `~` a state past
-// the names, always rare.
+// `0` is the reference's structure, `.` not placed, `v` an inversion.
 export const REFERENCE_STATE = '0'
 export const MISSING_STATE = '.'
-export const PLACED_STATE = '_'
 export const INVERTED_STATE = 'v'
-export const OTHER_STATE = '~'
 
 // What a sidecar knows of a state: its record's REF length exactly and its
 // size change to two figures, not its sequence. A gain at a REF of 0 bp is an
@@ -87,8 +82,7 @@ function snarlOf(id: string) {
 // are two places, and one span over both would draw a placed change as net.
 //
 // A haplotype carries the merged change if it carries it at any of the
-// records, else a rare change if it has one at any, else the reference's
-// structure unless none of them calls it. Two copies of one change read as
+// records, else the reference's structure unless none of them calls it. Two copies of one change read as
 // one. A record with an inversion or with no size change is left alone.
 export function mergeSplitEvents(rows: SvStateRow[]) {
   const bySnarl = new Map<string, SvStateRow[]>()
@@ -134,13 +128,9 @@ export function mergeSplitEvents(rows: SvStateRow[]) {
             (s, j) => inCluster.has(group[j]!) && deltas[j]!.get(s) === size,
           )
             ? '1'
-            : states.includes(OTHER_STATE)
-              ? OTHER_STATE
-              : states.every(s => s === MISSING_STATE)
-                ? MISSING_STATE
-                : states.every(s => s === MISSING_STATE || s === PLACED_STATE)
-                  ? PLACED_STATE
-                  : REFERENCE_STATE
+            : states.every(s => s === MISSING_STATE)
+              ? MISSING_STATE
+              : REFERENCE_STATE
         }
         const inserts = cluster.every(
           r => changeKind(r.end - r.start, size) === 'insertion',
@@ -182,13 +172,9 @@ function siteMark(
     ? sizedChange('inversion', at, 0)
     : state === MISSING_STATE
       ? { ...at, kind: 'uncalled' }
-      : state === PLACED_STATE
-        ? { ...at, kind: 'bypassed' }
-        : state === OTHER_STATE
-          ? { ...at, kind: 'rarer' }
-          : delta === undefined || kind === undefined
-            ? undefined
-            : sizedChange(kind, at, delta)
+      : delta === undefined || kind === undefined
+        ? undefined
+        : sizedChange(kind, at, delta)
 }
 
 export interface StructuralForm {
@@ -196,14 +182,11 @@ export interface StructuralForm {
   members: string[]
   // what they carry, one character per informative site
   key: string
-  // its size changes, largest first, and how many sites it inverts, has no
-  // call at, or carries a rare state at where most haplotypes have no call
+  // its size changes, largest first, and how many sites it inverts or has no
+  // call at
   deltas: number[]
   inversions: number
   uncalled: number
-  rarer: number
-  // sites it bypasses on another route through a snarl that calls it
-  bypassed: number
   // in window order
   marks: FormMark[]
   // the walks' haplotypes no common form fits, which share no structure, so
@@ -228,8 +211,7 @@ export interface StructuralFormsResult {
   // sites where a second state reaches minCarriers; the rest say nothing about
   // how these haplotypes differ
   informative: number
-  // their spans, and how many haplotypes the graph aligns through each: a call
-  // that is not a bypass
+  // their spans, and how many haplotypes the graph calls at each
   informativeSites: { start: number; end: number; aligned: number }[]
   // largest first, over the haplotypes with a call at some site
   forms: StructuralForm[]
@@ -240,7 +222,7 @@ export interface StructuralFormsResult {
   pastEdge: string[]
   // the window read, where changes ran past the asked one's edges
   widened?: { start: number; end: number }
-  // haplotypes carrying a state too rare to define a form of its own
+  // haplotypes carrying a state too rare to define a row of its own
   rareCarriers: string[]
   // sites whose commonest state is not the reference's structure: a deletion
   // most haplotypes carry, or a site most of their paths skip
@@ -284,8 +266,6 @@ export function structuralForms(
     start: number
     end: number
     genotypes: string
-    majority: string
-    common: Set<string>
     deltas: ReadonlyMap<string, number>
     kinds: ReadonlyMap<string, ChangeKind>
   }[] = []
@@ -306,7 +286,6 @@ export function structuralForms(
       if (
         state !== majorityState &&
         state !== MISSING_STATE &&
-        state !== PLACED_STATE &&
         counts.get(state)! < minCarriers
       ) {
         carriesRare.add(haplotypes[i]!)
@@ -318,12 +297,6 @@ export function structuralForms(
         start: row.start,
         end: row.end,
         genotypes: row.genotypes,
-        majority: majorityState,
-        common: new Set(
-          ranked
-            .filter(([state, n]) => n >= minCarriers && state !== OTHER_STATE)
-            .map(([state]) => state),
-        ),
         deltas,
         kinds: new Map(
           [...deltas].map(([state, delta]) => [
@@ -345,31 +318,13 @@ export function structuralForms(
     if (unplaced.has(haplotype)) {
       return
     }
-    const key = informative
-      .map(site => {
-        const state = site.genotypes[i]!
-        // A rare state folds into the majority, except a call into a no-call
-        // majority: at SMN's 1.6 Mb parent 157 haplotypes have no call and 97
-        // carry a size fewer than minCarriers share. A bypass is no call
-        // here either, so it folds.
-        return site.common.has(state)
-          ? state
-          : state !== MISSING_STATE &&
-              state !== PLACED_STATE &&
-              site.majority === MISSING_STATE
-            ? OTHER_STATE
-            : site.majority
-      })
-      .join('')
+    const key = informative.map(site => site.genotypes[i]!).join('')
     byKey.set(key, [...(byKey.get(key) ?? []), haplotype])
   })
-  // Over the folded keys, so a site's carriers, also counted over the forms,
-  // never pass the haplotypes aligned there: a rare no call folded into a
-  // sized majority counts as both.
   const aligned = informative.map(() => 0)
   for (const [key, members] of byKey) {
     for (let i = 0; i < key.length; i++) {
-      if (key[i] !== MISSING_STATE && key[i] !== PLACED_STATE) {
+      if (key[i] !== MISSING_STATE) {
         aligned[i]! += members.length
       }
     }
@@ -394,8 +349,6 @@ export function structuralForms(
           deltas: formDeltas(marks),
           inversions: states.filter(s => s === INVERTED_STATE).length,
           uncalled: states.filter(s => s === MISSING_STATE).length,
-          rarer: states.filter(s => s === OTHER_STATE).length,
-          bypassed: states.filter(s => s === PLACED_STATE).length,
           marks,
         }
       })

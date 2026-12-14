@@ -182,7 +182,6 @@ async function readForms(
     haplotypes,
     panel: structuralPanel(forms, {
       withoutGenes: new Set(dataset.haplotypesWithoutGenes ?? []),
-      windowBp: region.end - region.start,
       alleles,
     }),
     pastEdge: forms.pastEdge.length,

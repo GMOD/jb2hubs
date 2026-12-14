@@ -56,8 +56,6 @@ const sizedMarks = (marks: FormMark[]) =>
 
 const STATE_TAGS: Record<StateMark['kind'], string> = {
   uncalled: 'no call',
-  rarer: 'rarer',
-  bypassed: 'other route',
 }
 
 const signedSize = (n: number) => `${n < 0 ? '-' : '+'}${sizeTag(Math.abs(n))}`
@@ -79,8 +77,6 @@ export const changeName = (m: FormMark) =>
 
 const STATE_WORDS: Record<StateMark['kind'], string> = {
   uncalled: 'no call',
-  rarer: 'another change',
-  bypassed: 'another route',
 }
 
 const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
@@ -263,25 +259,20 @@ export function graphRow(
 }
 
 const changesIn = (marks: FormMark[]) =>
-  marks.filter(m => m.kind !== 'bypassed' && m.kind !== 'uncalled')
+  marks.filter(m => m.kind !== 'uncalled')
 
 // A form with no call at any place it is told apart at, which no launch can
 // show.
 export const notAligned = (marks: FormMark[]) =>
   changesIn(marks).length === 0 && marks.some(m => m.kind === 'uncalled')
 
-// A form's changes, largest first, then those with no size: a site it has no
-// call at is one the graph does not carry the haplotype through, and a rarer
-// change a state too rare to tell a form apart, which in the callset is a call
-// where most have none and in the walks one that agrees with no common state.
-// A form that only bypasses sites takes another route through a snarl the
-// callset calls by a larger record. A cited allele comes first, so a form is named by the allele the
-// page's story tells of.
+// A form's changes, largest first, then the sites it has no call at, which the
+// graph does not carry the haplotype through. A cited allele comes first, so a
+// form is named by the allele the page's story tells of.
 function namedMarks(marks: FormMark[], cited = noneCited) {
   const named = [
     ...sizedMarks(marks),
     ...marks.filter(m => m.kind === 'inversion'),
-    ...marks.filter(m => m.kind === 'rarer'),
     ...marks.filter(m => m.kind === 'uncalled'),
   ]
   return named.length > 0
@@ -340,7 +331,6 @@ export interface PanelRow {
   haplotype?: string
   members: string[]
   shares: number
-  forms: number
   structure: string
   label: string
   marks: FormMark[]
@@ -359,10 +349,6 @@ export interface StructuralPanel {
   laneHaplotypes: string[]
   // how many haplotypes carry each lane haplotype's form, itself included
   laneAlike: Record<string, number>
-  // Those whose form bypasses every site it does not delete, with a deletion
-  // at least the window's length, so the graph may have no walk to draw. A
-  // walk reading has no bypassed sites and never sets it.
-  lanesMayDrawEmpty: string[]
   // haplotypes with no call at any site, which get no lane
   unplaced: number
   // those of them with a change running past the window
@@ -372,7 +358,7 @@ export interface StructuralPanel {
   // structure
   placed: number
   reference: number
-  // those whose form has no size change, no call or other route at any site:
+  // those whose form has neither a size change nor a no call at any site:
   // the reference's length, within 50 bp, wherever the callset calls
   sameLength: number
   // placed, in no row: StructuralFormsResult's leftOut, by why
@@ -624,7 +610,6 @@ function mergeWritten(rows: PanelRow[]) {
             ...held,
             members: held.members.concat(r.members),
             shares: held.shares + r.shares,
-            forms: held.forms + r.forms,
           }
         : r,
     )
@@ -676,7 +661,6 @@ function panelRows(
             haplotype: representative(lead.members, withoutGenes),
             members: forms.flatMap(f => f.members),
             shares: forms.reduce((n, f) => n + f.members.length, 0),
-            forms: forms.length,
             structure: describeForm({ marks }, rowName, ' more', cited),
             // both of two changes named apart, where neither is a cited
             // allele, whose names may hold a comma: GSTM1's "18.4 kb
@@ -705,7 +689,6 @@ function panelRows(
     rows.find(r => r.marks.length === 0) ?? {
       members: reference,
       shares: reference.length,
-      forms: 0,
       structure: 'ref',
       label: '',
       marks: [],
@@ -928,7 +911,6 @@ function writtenRows(
       haplotype: r.haplotype,
       members: r.members,
       shares: r.members.length,
-      forms: 1,
       structure: label,
       label,
       marks: r.marks,
@@ -952,7 +934,6 @@ function writtenRows(
       ...(referenceRow ? { haplotype: referenceRow.haplotype } : {}),
       members: referenceRow?.members ?? reference,
       shares: (referenceRow?.members ?? reference).length,
-      forms: referenceRow ? 1 : 0,
       structure: 'ref',
       label: '',
       marks: [],
@@ -982,13 +963,11 @@ export function structuralPanel(
     size = PANEL_SIZE,
     completeSize = COMPLETE_PANEL_SIZE,
     withoutGenes = new Set<string>(),
-    windowBp = 0,
     alleles = [],
   }: {
     size?: number
     completeSize?: number
     withoutGenes?: ReadonlySet<string>
-    windowBp?: number
     alleles?: readonly KnownAllele[]
   } = {},
 ): StructuralPanel | undefined {
@@ -1003,22 +982,10 @@ export function structuralPanel(
         ? [{ ...f, members: f.members.filter(m => !leftOut.has(m)) }]
         : [],
   )
-  // A form told apart only by changes under 1% is not a lane of its own, and
-  // the walks' `other` form has no structure to draw; their haplotypes are
+  // The walks' `other` form has no structure to draw; its haplotypes are
   // among the rest.
-  const told = forms.filter(
-    f =>
-      !f.other &&
-      (!f.marks.some(m => m.kind === 'rarer') ||
-        f.marks.some(m => m.kind !== 'rarer' && m.kind !== 'bypassed')),
-  )
+  const told = forms.filter(f => !f.other)
   const common = told.filter(f => f.members.length >= result.minCarriers)
-  const mayDrawEmpty = (f: StructuralForm) =>
-    f.bypassed > 0 &&
-    f.deltas.length > 0 &&
-    f.deltas.every(d => d < 0) &&
-    f.bypassed + f.deltas.length === f.key.length &&
-    -f.deltas[0]! >= windowBp
   const known = (m: FormMark) =>
     result.written ? writtenAllele(m, alleles) : drawnChangeOf(m, alleles)
   const marks = result.forms.flatMap(f => f.marks)
@@ -1047,7 +1014,6 @@ export function structuralPanel(
   }))
   const laneHaplotypes = allotLanes(common, LANE_COUNT, withoutGenes)
   const seated = new Set(laneHaplotypes)
-  const empty = new Set(common.filter(mayDrawEmpty).flatMap(f => f.members))
   const reference = forms
     .filter(f => !f.other && f.marks.length === 0)
     .flatMap(f => f.members)
@@ -1087,7 +1053,6 @@ export function structuralPanel(
               .map(m => [m, f.members.length]),
           ),
         ),
-        lanesMayDrawEmpty: laneHaplotypes.filter(h => empty.has(h)),
         unplaced: result.unplaced.length,
         pastEdge: result.pastEdge.length,
         placed:

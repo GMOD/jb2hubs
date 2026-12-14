@@ -127,16 +127,8 @@ function Legend({
   )
 }
 
-const STATE_TITLES = {
-  uncalled: 'No call here',
-  bypassed: 'On another route through a larger variant',
-  rarer: 'Another change here that this row does not name',
-}
-
 const markTitle = (m: FormMark, title: string | undefined) =>
-  m.kind === 'uncalled' || m.kind === 'bypassed' || m.kind === 'rarer'
-    ? STATE_TITLES[m.kind]
-    : title
+  m.kind === 'uncalled' ? 'No call here' : title
 
 function FormRow({
   row,
@@ -172,9 +164,6 @@ function FormRow({
       : `${label}: ${row.structure}`,
     `${row.shares} of ${mapTotal(panel)} haplotypes`,
     ...(row.haplotype ? [`${row.haplotype} among them`] : []),
-    ...(row.forms > 1
-      ? [`${row.forms} versions grouped here, differing by smaller changes`]
-      : []),
   ].join(', ')
   const body = (
     <>

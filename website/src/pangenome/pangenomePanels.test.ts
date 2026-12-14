@@ -188,15 +188,15 @@ test('a window no haplotype matches the reference in says so', () => {
 })
 
 // A form whose only marks are an inversion is the reference's length; one
-// with no call or another route at a site is not known to be
-test('the same-length count takes inversions and leaves out no calls and other routes', () => {
+// with no call at a site is not known to be
+test('the same-length count takes inversions and leaves out no calls', () => {
   const haplotypes = Array.from({ length: 8 }, (_, i) => `H${i}#1`)
   const panel = structuralPanel(
     structuralForms(
       [
         parseSvStateRow(`chr1\t100\t200\ta\t1:-1700\t11000000`),
         parseSvStateRow(`chr1\t300\t900\tb\tv:inv\t00vv0000`),
-        parseSvStateRow(`chr1\t1000\t1100\tc\t1:-500\t1100..__`),
+        parseSvStateRow(`chr1\t1000\t1100\tc\t1:-500\t1100....`),
       ],
       haplotypes,
       1,
@@ -253,7 +253,7 @@ const mark = (
   start = 100,
   end = start + Math.max(bp, 1),
 ) =>
-  kind === 'uncalled' || kind === 'rarer' || kind === 'bypassed'
+  kind === 'uncalled'
     ? { site: 0, start, end, kind }
     : sizedChange(
         kind,
@@ -292,10 +292,6 @@ test('a form is described by its largest changes against the reference', () => {
   assert.equal(
     describeForm({ marks: [mark('inversion'), mark('uncalled')] }),
     'inv 1bp, no call',
-  )
-  assert.equal(
-    describeForm({ marks: [mark('deletion', 3600), mark('rarer')] }),
-    'del 3.6kb, rarer',
   )
 })
 
@@ -366,7 +362,6 @@ test("the page names a change in words where changeName's tags read as code", ()
     '20 kb shorter',
   )
   assert.equal(plainName(mark('uncalled')), 'no call')
-  assert.equal(plainName(mark('bypassed')), 'another route')
   assert.equal(
     formLabel(
       [mark('insertion', 300, 100, 101), mark('deletion', 18_000)],
@@ -379,7 +374,6 @@ test("the page names a change in words where changeName's tags read as code", ()
 
 test("a lane's name is its largest change, and a count of the rest", () => {
   assert.equal(formLabel([]), '')
-  assert.equal(formLabel([mark('bypassed'), mark('bypassed')]), 'other route')
   assert.equal(
     formLabel([mark('insertion', 300, 100, 101), mark('deletion', 18_000)]),
     'del 18kb +1',
@@ -427,41 +421,6 @@ test('the form the graph places at no site gets no lane', () => {
   )
   assert.equal(panel.forms, 2)
   assert.equal(panel.unplaced, 6)
-})
-
-test('a deletion spanning nested sites keeps its lane and says its size', () => {
-  const haplotypes = Array.from({ length: 20 }, (_, i) => `HG${i}#1`)
-  const row = (states: string, genotypes: string) =>
-    parseSvStateRow(`chr4\t100\t200\tsite\t${states}\t${genotypes}`)
-  const structural = structuralForms(
-    [
-      row('1:-120000', '0'.repeat(11) + '1'.repeat(9)),
-      row('1:+300', '0'.repeat(11) + '_'.repeat(9)),
-      row('1:-80', '0'.repeat(11) + '_'.repeat(9)),
-    ],
-    haplotypes,
-    HPRC_MIN_CARRIERS,
-  )
-  const panel = structuralPanel(structural, { windowBp: 60_000 })!
-  assert.deepEqual(
-    panel.lanes.map(l => [l.shares, l.structure]),
-    [
-      [11, 'ref'],
-      [9, '120 kb shorter'],
-    ],
-  )
-  assert.equal(panel.unplaced, 0)
-  const deleted = new Set(haplotypes.slice(11))
-  assert.ok(panel.lanesMayDrawEmpty.length > 0)
-  assert.deepEqual(
-    panel.lanesMayDrawEmpty,
-    panel.laneHaplotypes.filter(h => deleted.has(h)),
-  )
-  // a window longer than the deletion keeps a flank, so the lane has to draw
-  assert.deepEqual(
-    structuralPanel(structural, { windowBp: 150_000 })!.lanesMayDrawEmpty,
-    [],
-  )
 })
 
 test('each lane haplotype counts the haplotypes that share its form', () => {
@@ -530,40 +489,8 @@ test('the lane track maps every haplotype, and every one has gene models', () =>
   )
 })
 
-// AMY1: forms of 171 and 26 haplotypes only bypass sites, and neither is
-// GRCh38's structure.
-test("a form that only bypasses sites is another route, not the reference's", () => {
-  assert.equal(describeForm({ marks: [mark('bypassed')] }), 'other route')
-  const haplotypes = Array.from({ length: 20 }, (_, i) => `HG${i}#1`)
-  const panel = structuralPanel(
-    structuralForms(
-      [
-        parseSvStateRow(
-          `chr1\t100\t4100\tp\t1:-4000\t${'1'.repeat(5)}${'0'.repeat(8)}${'_'.repeat(7)}`,
-        ),
-      ],
-      haplotypes,
-      HPRC_MIN_CARRIERS,
-    ),
-  )!
-  assert.deepEqual(
-    panel.lanes.map(l => [l.label, l.shares]),
-    [
-      ['', 8],
-      ['another route', 7],
-      ['4 kb shorter', 5],
-    ],
-  )
-  assert.equal(panel.reference, 8)
-  assert.equal(panel.sameLength, 8)
-  assert.equal(
-    headline(panel, 'GRCh38'),
-    '40% of haplotypes here are the same length as GRCh38 (within 50 bp).',
-  )
-})
-
-// SMN: the commonest form, 97 of 366, differs only by a rarer change.
-test('a form told apart only by a rarer change has no lane', () => {
+// SMN: forms of 4 and 3 haplotypes, under the 5 a lane needs
+test('a form fewer than minCarriers share has no lane', () => {
   const haplotypes = Array.from({ length: 20 }, (_, i) => `HG${i}#1`)
   const panel = structuralPanel(
     structuralForms(
@@ -583,7 +510,6 @@ test('a form told apart only by a rarer change has no lane', () => {
   assert.deepEqual(panel.rows[0], {
     members: [],
     shares: 0,
-    forms: 0,
     structure: 'ref',
     label: '',
     marks: [],
@@ -624,10 +550,10 @@ test("forms that differ by changes under a tenth of their largest share a row, a
   )!
   assert.equal(panel.lanes.length, 5)
   assert.deepEqual(
-    panel.rows.slice(0, 2).map(r => [r.label, r.shares, r.forms]),
+    panel.rows.slice(0, 2).map(r => [r.label, r.shares]),
     [
-      ['', 4, 1],
-      ['15 kb shorter', 8, 2],
+      ['', 4],
+      ['15 kb shorter', 8],
     ],
   )
   // two rows of one name take their second change into it
@@ -669,7 +595,7 @@ test("a form's graph is cut around its largest placed change", () => {
     mark: mark('deletion', 85_000),
     region: { chrom: 'chr1', start: 0, end: 93_600 },
   })
-  assert.equal(changeWindow([mark('bypassed')], 'chr1'), undefined)
+  assert.equal(changeWindow([mark('uncalled')], 'chr1'), undefined)
   // an inversion gains and loses nothing, and is cut over the stretch it turns
   assert.deepEqual(changeWindow([mark('inversion', 0, 5000, 8000)], 'chr1'), {
     mark: mark('inversion', 0, 5000, 8000),
@@ -682,7 +608,6 @@ test('the row lit before a click carries a cited allele, else is the commonest w
     haplotype,
     members: haplotype ? [haplotype] : [],
     shares: 1,
-    forms: 1,
     structure: '',
     label: '',
     marks,
@@ -712,7 +637,6 @@ test('a lanes launch leads with the picked lane, else the first carrying a cited
     haplotype,
     members: [haplotype],
     shares: 1,
-    forms: 1,
     structure: '',
     label: '',
     marks,
@@ -810,8 +734,6 @@ const walkForm = (haplotypes: string[]): StructuralForm => ({
   deltas: [],
   inversions: 0,
   uncalled: 0,
-  rarer: 0,
-  bypassed: 0,
   marks: [],
 })
 
