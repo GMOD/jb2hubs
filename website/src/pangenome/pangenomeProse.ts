@@ -40,20 +40,6 @@ export function humanBytes(bytes: number) {
 export const foldCaption = (belowBp: number) =>
   belowBp > 0 ? `Changes under ${bp(belowBp)} are left out.` : undefined
 
-const atLeastBp = (n: number) => {
-  const step = n >= 1000 ? 10 ** (Math.floor(Math.log10(n)) - 1) : 1
-  return bp(Math.floor(n / step) * step)
-}
-
-export const longBandKey = ({
-  haplotypes,
-  leastBp,
-}: {
-  haplotypes: number
-  leastBp: number
-}) =>
-  `${count(haplotypes, 'haplotype')} ${haplotypes === 1 ? 'carries' : 'carry'} ${atLeastBp(leastBp)} or more here`
-
 export const THREADS_CAPTION =
   'Each thread is one route through the graph and the haplotypes that take it.'
 

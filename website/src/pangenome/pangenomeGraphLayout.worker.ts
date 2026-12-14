@@ -17,11 +17,9 @@ import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 import {
   FOLD_BELOW_BP,
   drawEveryOrPlaced,
-  paleBands,
   threadsShareANode,
   windowKey,
 } from './pangenomeGraphLayout.ts'
-import { longBandKey } from './pangenomeProse.ts'
 import {
   abridgedWalks,
   readWindow,
@@ -238,22 +236,6 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-// The key's line for a band drawn paler past its shortest lengths, counting
-// the haplotypes of every such band
-const siteSpec = (pale: ReturnType<typeof paleBands>) =>
-  pale
-    ? ({
-        sites: {
-          encoding: {
-            lightness: {
-              field: 'reaching',
-              legend: { title: longBandKey(pale) },
-            },
-          },
-        },
-      } satisfies GraphSpec)
-    : {}
-
 async function drawWith(
   { walksUrl, region, layout, haplotype, lit, expand, genes }: GraphRequest,
   haplotypes: string[],
@@ -279,10 +261,8 @@ async function drawWith(
     rows,
   )
   const split = { ...graph, paths, edges }
-  const pale = paleBands(graph.nodes)
   const spec = {
     ...specOf(layout),
-    ...siteSpec(pale),
     data: { region: dataRegion(region) },
     walks: lanes.map(({ row, name }) => ({
       name,
@@ -299,7 +279,6 @@ async function drawWith(
     region,
     abridged,
     threadsShare: threadsShareANode(paths),
-    ...(pale ? { paleBands: pale } : {}),
     ...(rowsOnly ? { rowsOnly } : {}),
     held: [
       ...new Set(

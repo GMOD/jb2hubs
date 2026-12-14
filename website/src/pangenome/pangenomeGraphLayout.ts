@@ -71,7 +71,6 @@ export interface Drawn {
   held: string[]
   lit: { haplotype: string; swatch: string; haplotypes: string[] }[]
   threadsShare: boolean
-  paleBands?: { haplotypes: number; leastBp: number }
   rowsOnly?: { drawn: number; others: number }
 }
 
@@ -129,29 +128,6 @@ export function threadsShareANode(
     }
   }
   return [...threads.values()].some(n => n > 1)
-}
-
-// The haplotypes of the bands drawn paler past their shortest group of
-// lengths, and the least bp any of them carries there
-export function paleBands(
-  nodes: readonly {
-    siteGroups?: readonly { minLength: number }[]
-    walkedBy?: readonly string[]
-  }[],
-) {
-  const pale = nodes.flatMap(({ siteGroups = [], walkedBy = [] }) => {
-    const [shortest] = siteGroups
-    return shortest && siteGroups.length > 1 ? [{ shortest, walkedBy }] : []
-  })
-  return pale.length > 0
-    ? {
-        haplotypes: new Set(pale.flatMap(n => n.walkedBy)).size,
-        leastBp: pale.reduce(
-          (least, n) => Math.min(least, n.shortest.minLength),
-          Infinity,
-        ),
-      }
-    : undefined
 }
 
 export const windowKey = (

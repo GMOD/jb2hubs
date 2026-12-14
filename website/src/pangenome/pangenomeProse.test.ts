@@ -16,7 +16,6 @@ import {
   carriersHere,
   countRows,
   foldCaption,
-  longBandKey,
   headline,
   leftOutRowName,
   leftOutTitle,
@@ -634,21 +633,6 @@ test("the graph's caption states the threshold the worker folded under", () => {
 
 test('a graph nothing was folded in has no fold caption', () => {
   assert.equal(foldCaption(0), undefined)
-})
-
-test("a long band's key counts its haplotypes and floors their least length, so the bp it gives is one they all carry", () => {
-  assert.equal(
-    longBandKey({ haplotypes: 63, leastBp: 151_658 }),
-    '63 haplotypes carry 150 kb or more here',
-  )
-  assert.equal(
-    longBandKey({ haplotypes: 1, leastBp: 1_999 }),
-    '1 haplotype carries 1.9 kb or more here',
-  )
-  assert.equal(
-    longBandKey({ haplotypes: 2, leastBp: 999 }),
-    '2 haplotypes carry 999 bp or more here',
-  )
 })
 
 test('the threads caption says what a thread is', () => {
