@@ -11,15 +11,16 @@ description:
 
 - **In:** each `abridged` row of a gfa-to-tabix walk file, with a `dp` tag
   listing that path's departures from R
-- **Out:** graph-walks' `formsCut` reads the tag instead of expanding the detail
-  record, so the page drops `STEP_BUDGET` and `WalkFormsTooLarge`
+- **Out:** graph-walks' `structuralForms` reads the tag instead of expanding the
+  detail record, so the page drops `STEP_BUDGET` and `WalkFormsTooLarge`
   (`website/src/pangenome/pangenomeWalkForms.ts`) and reads walks in every
   window
 - **Spec:** graph-walks' `docs/structural-forms.md`, "What a `dp` tag must
   list": departures already joined at `joinBp`, plus the pieces under 50 bp
   inside each change, gated on forms equal to the expanded ones at MHC, KIR,
   LPA, AMY1 and the jb2hubs gate windows. Readers skip unknown tags
-  (`walkChunk.ts`), so the file keeps format 7
+  (`walkChunk.ts`), so the file keeps format 8; a tag is still a format
+  addition, under gfa-to-tabix's ADR 0011 and its three reviews
 
 ## What it would buy
 

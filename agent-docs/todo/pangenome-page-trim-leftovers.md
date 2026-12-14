@@ -27,9 +27,9 @@ thread's record is
   them (`pangenome-page-trim-docs`) is gone.
 - **`scripts/checkPangenomeAssets.mjs` counts any fetch error as transient,** so
   a run with no network passes and prints "every url resolves".
-- **Code the review found:** `regionLaunches` takes six arguments, the dataset
-  table repeats each UCSC reference's urls, and the tag vocabulary
-  (`changeName`, `STATE_TAGS`) is reached only from tests.
+- **Code the review found:** the dataset table repeats each UCSC reference's
+  urls, and the tag vocabulary (`changeName`, `STATE_TAGS`) is reached only from
+  tests.
 - **Taken out by the trim, not put back:** the "panel chosen for diversity, not
   a population sample" caveat, and the carriers table, the keyboard's way to a
   change's carrier count.

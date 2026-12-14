@@ -2,8 +2,8 @@
 name: pangenome-followups
 description:
   'Open /pangenomes data work: defb and nphp1 lanes that read wrong, the
-  callsetBlank flags measured on the old callset, mouse haplotype walks by a
-  cactus rebuild, bovine SM:Z: tooltips, and pangenome-build/ to retire.'
+  callsetBlank flags measured on the old callset, and pangenome-build/ to
+  retire.'
 ---
 
 # Pangenome follow-ups
@@ -31,27 +31,6 @@ None of these is committed. The measurements they rest on are in
   where the walks and the raw callset disagree (260 at AMY1), the haplotype
   index's overview, and a comparison of a vcfwave row's pieces against the raw
   record they were cut from.
-
-## Mouse haplotype walks
-
-`buildMouseSvStates.sh` gave mouse its sidecar by `minigraph --call` on
-2026-10-21, so the map and forms need nothing more. A minigraph-cactus rebuild
-would add haplotype walks for a gfa-to-tabix walk file, which human has from
-upstream's graph; matching human does not argue for it. The rebuild takes
-several days on one box. `~/mousePangenome/createMousePangenome.sh` is the
-design (`cactus-pangenome … --gfa clip filter --vcf --hal`); it never ran. The
-reason to run it now is gene lanes with a threaded graph
-(`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
-
-## Bovine node tooltips
-
-Rebuilding bovine's BEDs through `pggb_gfa_to_bed.py` instead of the rGFA
-producer would put `SM:Z:` into the graph's node tooltips, which human's
-rGFA-derived tracks cannot have. PANGENOME_GRAPHS.md's rule is "pick the
-producer that matches your file", so that is the consistent choice for a
-path-bearing input, but it makes one dataset show something the others do not,
-and the callset already gives the per-breed genotypes. Decide it on its own
-merits, since consistency does not settle it.
 
 ## `pangenome-build/`
 
