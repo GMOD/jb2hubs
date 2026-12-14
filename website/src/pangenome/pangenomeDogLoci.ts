@@ -49,8 +49,9 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'RSPO2',
     names: ['RSPO2'],
     fullName: 'R-spondin 2, the furnishings gene',
-    // The 160 bp insertion folds into the reference, so the graph lights no
-    // row of its own: not a graph page.
+    // The furnishings insertion, 156–165 bp beside a 24 bp deletion in the
+    // walks, folds into the reference, so the graph lights no row of its
+    // own: not a graph page.
     chrom: 'chr13',
     start: 8_821_000,
     end: 8_825_500,
@@ -126,7 +127,7 @@ export const DOG_KNOWN_ALLELES: KnownAllele[] = [
     about:
       "Furnishings, the moustache and eyebrows of wire-haired breeds, come from a 167 bp insertion in RSPO2's 3' UTR that raises its expression. canFam4, a German Shepherd, lacks it.",
     inPanel: 'Cairn_CA611 and MixedBreed_N25-0066',
-    drawn: [{ gain: true, bp: 160, label: 'furnishings' }],
+    drawn: [{ gain: true, bp: 141, label: 'furnishings' }],
     citations: [
       {
         label: 'Cadieu et al. 2009, Science',
