@@ -15,6 +15,7 @@ import {
   describeForm,
   formLabel,
   graphRow,
+  leadHaplotype,
   plainName,
   structuralPanel,
 } from './pangenomePanels.ts'
@@ -704,6 +705,31 @@ test('the row lit before a click carries a cited allele, else is the commonest w
     graphRow({ rows: rows.slice(0, 2), alleleNames: {} }, 'chr1'),
     undefined,
   )
+})
+
+test('a lanes launch leads with the picked lane, else the first carrying a cited allele', () => {
+  const row = (haplotype: string, marks: FormMark[]) => ({
+    haplotype,
+    members: [haplotype],
+    shares: 1,
+    forms: 1,
+    structure: '',
+    label: '',
+    marks,
+    titles: [],
+  })
+  const cited = mark('deletion', 85_000)
+  const panel = {
+    rows: [
+      row('REF#1', []),
+      row('A#1', [mark('insertion', 2100)]),
+      row('B#1', [cited]),
+    ],
+    alleleNames: { [changeKey(cited)]: 'CFHR3–CFHR1 deletion' },
+  }
+  assert.equal(leadHaplotype(panel), 'B#1')
+  assert.equal(leadHaplotype(panel, 'A#1'), 'A#1')
+  assert.equal(leadHaplotype({ ...panel, alleleNames: {} }), undefined)
 })
 
 const members = (n: number, tag: string) =>

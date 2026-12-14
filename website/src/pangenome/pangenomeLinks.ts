@@ -1,7 +1,7 @@
 // JBrowse launch urls for the /pangenomes pages, built from a PangenomeDataset
 // and a region.
 
-import { lanePitch } from 'hubtools/lanePitch'
+import { KEY_ROW, lanePitch } from 'hubtools/lanePitch'
 
 import {
   LANES_PAGE_PATH,
@@ -305,7 +305,7 @@ export function haplotypeLanesForRegion(
                   ),
                   ...(first ? { sort: [first] } : {}),
                 },
-                height: lanePitch(true) * (haplotypes.length + 1),
+                height: lanePitch(true) * (haplotypes.length + 1) + KEY_ROW,
               },
             ],
           },

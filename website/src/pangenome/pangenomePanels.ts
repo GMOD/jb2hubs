@@ -234,6 +234,21 @@ export function changeWindow(marks: FormMark[], chrom: string) {
   return mark && region ? { mark, region } : undefined
 }
 
+const citesAllele = (
+  panel: Pick<StructuralPanel, 'alleleNames'>,
+  row: Pick<PanelRow, 'marks'>,
+) => row.marks.some(m => panel.alleleNames[changeKey(m)] !== undefined)
+
+// The lane a lanes launch opens on: the picked one, else the first row's that
+// carries a cited allele, so the allele the page's card tells of is on top
+export const leadHaplotype = (
+  panel: Pick<StructuralPanel, 'rows' | 'alleleNames'> | undefined,
+  picked?: string,
+) =>
+  picked ??
+  panel?.rows.find(r => r.haplotype !== undefined && citesAllele(panel, r))
+    ?.haplotype
+
 // The row lit in the graph before any is clicked: the commonest that carries a
 // cited allele, else the commonest with a change the graph can place. CFH /
 // CFHR opened on a change 1% carry under a card about a deletion 30% carry.
@@ -244,11 +259,7 @@ export function graphRow(
   const drawable = panel.rows.filter(
     r => r.haplotype !== undefined && changeWindow(r.marks, chrom),
   )
-  return (
-    drawable.find(r =>
-      r.marks.some(m => panel.alleleNames[changeKey(m)] !== undefined),
-    ) ?? drawable[0]
-  )
+  return drawable.find(r => citesAllele(panel, r)) ?? drawable[0]
 }
 
 const changesIn = (marks: FormMark[]) =>

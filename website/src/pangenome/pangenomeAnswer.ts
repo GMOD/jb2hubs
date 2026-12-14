@@ -14,7 +14,12 @@ import {
   lanesPageUrl,
   regionLaunches,
 } from './pangenomeLinks.ts'
-import { leftOutCounts, sidedName, structuralPanel } from './pangenomePanels.ts'
+import {
+  leadHaplotype,
+  leftOutCounts,
+  sidedName,
+  structuralPanel,
+} from './pangenomePanels.ts'
 import { referenceRowLabel } from './pangenomeProse.ts'
 import {
   formatRegion,
@@ -383,6 +388,7 @@ export function syntenyLanes(
   picked?: string,
 ) {
   const panel = reading?.panel
+  const lead = leadHaplotype(panel, picked)
   const forms = (panel?.rows ?? []).flatMap(r =>
     r.haplotype && panel
       ? [
@@ -395,8 +401,8 @@ export function syntenyLanes(
       : [],
   )
   return [
-    ...forms.filter(f => f.haplotype === picked),
-    ...forms.filter(f => f.haplotype !== picked),
+    ...forms.filter(f => f.haplotype === lead),
+    ...forms.filter(f => f.haplotype !== lead),
   ].slice(0, MAX_LANES)
 }
 
@@ -420,7 +426,7 @@ export function lanesLaunch(
     dataset,
     { ...answer.region, label: answer.title ?? formatRegion(answer.region) },
     lanes.map(l => l.haplotype),
-    picked,
+    leadHaplotype(answer.reading?.panel, picked),
     Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
   )
 }
@@ -434,5 +440,5 @@ export const lanesFrameUrl = (
     dataset,
     answer.region,
     labelledLanes(dataset, answer, picked),
-    picked,
+    leadHaplotype(answer.reading?.panel, picked),
   )
