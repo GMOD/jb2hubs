@@ -16,6 +16,7 @@ import {
   abridgedSummary,
   bp,
   foldCaption,
+  readGroupsText,
   rowsOnlyCaption,
 } from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
@@ -80,12 +81,7 @@ export default function PangenomeGraph({
     [
       foldCaption(data.foldedBelowBp),
       data.threadsShare && THREADS_CAPTION,
-      data.rowsOnly &&
-        rowsOnlyCaption({
-          called: data.rowsOnly.drawn,
-          notReadWhole: notReadWhole.length,
-          noCall: data.rowsOnly.others - notReadWhole.length,
-        }),
+      data.rowsOnly && rowsOnlyCaption(data.rowsOnly),
     ]
       .filter(Boolean)
       .join(' ')
@@ -147,14 +143,16 @@ export default function PangenomeGraph({
       )}
       {data && data.abridged.length > 0 && (
         <details className="ui-fold">
-          <summary>
-            {abridgedSummary(
+          <summary
+            title={readGroupsText(
               readGroupsOf(
                 data.abridged.map(w => w.haplotype),
                 called,
                 notReadWhole,
               ),
             )}
+          >
+            {abridgedSummary(data.abridged.length)}
           </summary>
           <p className="ui-hint">
             Click a name to load that haplotype in full.

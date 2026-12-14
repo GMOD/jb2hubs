@@ -22,6 +22,7 @@ import {
   leftOutTitle,
   percent,
   readingSentence,
+  readGroupsText,
   rowsOnlyCaption,
   readingStage,
   referenceRowLabel,
@@ -492,6 +493,29 @@ test('where the rows state a floor, the reference row and headline say no change
   )
 })
 
+// chr16:14,932,805-14,952,805: 62 of 247 placed or not read whole read
+// "25% of haplotypes here", where the map's rows now count 462
+test("the headline's share is of every haplotype the map counts, those with no call among them", () => {
+  const panel = {
+    ...structuralPanel(
+      structuralForms(
+        [parseSvStateRow(`chr1\t100\t200\tid\t1:-1700\t1100`)],
+        ['A#1', 'A#2', 'B#1', 'B#2'],
+        1,
+      ),
+    )!,
+    floorBp: 50,
+    reference: 62,
+    placed: 247,
+    unplaced: 360,
+    pastEdge: 145,
+  }
+  assert.equal(
+    headline(panel, 'GRCh38'),
+    '13% of haplotypes here have no change of 50 bp or more.',
+  )
+})
+
 test('the headline names no change, however many carry it', () => {
   const haplotypes = Array.from({ length: 40 }, (_, i) => `H${i}#1`)
   const panel = structuralPanel(
@@ -615,15 +639,15 @@ test('a graph nothing was folded in has no fold caption', () => {
 test("a long band's key counts its haplotypes and floors their least length, so the bp it gives is one they all carry", () => {
   assert.equal(
     longBandKey({ haplotypes: 63, leastBp: 151_658 }),
-    '63 haplotypes carry 150 kb or more of their own sequence here, paler where only some do',
+    '63 haplotypes carry 150 kb or more here',
   )
   assert.equal(
     longBandKey({ haplotypes: 1, leastBp: 1_999 }),
-    '1 haplotype carries 1.9 kb or more of their own sequence here, paler where only some do',
+    '1 haplotype carries 1.9 kb or more here',
   )
   assert.equal(
     longBandKey({ haplotypes: 2, leastBp: 999 }),
-    '2 haplotypes carry 999 bp or more of their own sequence here, paler where only some do',
+    '2 haplotypes carry 999 bp or more here',
   )
 })
 
@@ -636,30 +660,35 @@ test('the threads caption says what a thread is', () => {
 
 // chr22:18,682,622-18,782,622 holds more steps than the reader cuts at once
 // with all 462 haplotypes, and draws the 119 with a call
-test("a graph of the rows' haplotypes alone says which of the map's haplotypes it leaves out", () => {
+test("a graph of the rows' haplotypes alone says how many it draws of all", () => {
   assert.equal(
-    rowsOnlyCaption({ called: 119, notReadWhole: 341, noCall: 2 }),
-    'Drawn from the 119 haplotypes with a call here, without the 341 not read whole here and the 2 with no call here: with them, the graph is too large to draw.',
+    rowsOnlyCaption({ drawn: 119, others: 343 }),
+    'Drawn from the 119 haplotypes with a call here; with all 462 the graph is too large to draw.',
   )
 })
 
 // chr16:14,932,805-14,952,805: "108 haplotypes are only partly loaded here"
 // beside the map's "not read whole here: 145" read as two counts of one
-// thing; none of the 108 is among the 145
-test("the abridged walks are counted by the map's groups", () => {
+// thing; none of the 108 is among the 145, which the line's hover says
+test("the abridged walks are said to be drawn in part by length, the map's groups in the hover", () => {
   assert.equal(
-    abridgedSummary({ called: 17, notReadWhole: 0, noCall: 91 }),
-    '108 haplotypes are drawn by length alone where they leave the reference: 17 with a call here, 0 not read whole here and 91 with no call here',
+    abridgedSummary(108),
+    '108 haplotypes are drawn in part by length alone',
   )
   assert.equal(
-    abridgedSummary({ called: 0, notReadWhole: 1, noCall: 0 }),
-    '1 haplotype is drawn by length alone where they leave the reference: 0 with a call here, 1 not read whole here and 0 with no call here',
+    abridgedSummary(1),
+    '1 haplotype is drawn in part by length alone',
+  )
+  assert.equal(
+    readGroupsText({ called: 17, notReadWhole: 0, noCall: 91 }),
+    '17 with a call here, 0 not read whole here and 91 with no call here',
   )
 })
 
 // chr16: 62, 31 and 9 placed, 145 not read whole, and "215 with no call
-// here" with no count beside them, so nothing showed the 462
-test("the map's count rows add with its rows to every haplotype of the read", () => {
+// here" with no count beside them, so nothing showed the 462; then shares of
+// the 247 beside a row of 462 read as shares of 462
+test("the map's count rows add with its rows to every haplotype of the read, each a share of all of them", () => {
   const panel = {
     rows: [{ shares: 62 }, { shares: 31 }],
     placed: 247,
@@ -673,9 +702,9 @@ test("the map's count rows add with its rows to every haplotype of the read", ()
   assert.deepEqual(
     rows.map(r => [r.name, r.count, 'share' in r ? r.share : undefined]),
     [
-      ['in no row above', 9, '4%'],
-      ['not read whole here', 145, '59%'],
-      ['with no call here', 215, undefined],
+      ['in no row above', 9, '2%'],
+      ['not read whole here', 145, '31%'],
+      ['with no call here', 215, '47%'],
       ['all haplotypes here', 462, undefined],
     ],
   )

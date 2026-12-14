@@ -15,7 +15,12 @@ import {
 } from './pangenomeMapLayout.ts'
 import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
-import { countRows, percent, referenceRowLabel } from './pangenomeProse.ts'
+import {
+  countRows,
+  mapTotal,
+  percent,
+  referenceRowLabel,
+} from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -165,7 +170,7 @@ function FormRow({
     !row.label || label === row.structure
       ? label
       : `${label}: ${row.structure}`,
-    `${row.shares} of ${panel.placed} haplotypes`,
+    `${row.shares} of ${mapTotal(panel)} haplotypes`,
     ...(row.haplotype ? [`${row.haplotype} among them`] : []),
     ...(row.forms > 1
       ? [`${row.forms} versions grouped here, differing by smaller changes`]
@@ -217,7 +222,9 @@ function FormRow({
         })}
       </span>
       <span className="ui-lane-count">{row.shares}</span>
-      <span className="ui-lane-share">{percent(row.shares, panel.placed)}</span>
+      <span className="ui-lane-share">
+        {percent(row.shares, mapTotal(panel))}
+      </span>
     </>
   )
   return onFocus ? (

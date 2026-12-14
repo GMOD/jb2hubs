@@ -52,7 +52,7 @@ export const longBandKey = ({
   haplotypes: number
   leastBp: number
 }) =>
-  `${count(haplotypes, 'haplotype')} ${haplotypes === 1 ? 'carries' : 'carry'} ${atLeastBp(leastBp)} or more of their own sequence here, paler where only some do`
+  `${count(haplotypes, 'haplotype')} ${haplotypes === 1 ? 'carries' : 'carry'} ${atLeastBp(leastBp)} or more here`
 
 export const THREADS_CAPTION =
   'Each thread is one route through the graph and the haplotypes that take it.'
@@ -65,16 +65,20 @@ export interface ReadGroups {
   noCall: number
 }
 
-const groupsText = ({ called, notReadWhole, noCall }: ReadGroups) =>
+export const readGroupsText = ({ called, notReadWhole, noCall }: ReadGroups) =>
   `${called.toLocaleString('en-US')} with a call here, ${notReadWhole.toLocaleString('en-US')} not read whole here and ${noCall.toLocaleString('en-US')} with no call here`
 
-export const rowsOnlyCaption = ({ called, notReadWhole, noCall }: ReadGroups) =>
-  `Drawn from the ${count(called, 'haplotype')} with a call here, without the ${notReadWhole.toLocaleString('en-US')} not read whole here and the ${noCall.toLocaleString('en-US')} with no call here: with them, the graph is too large to draw.`
+export const rowsOnlyCaption = ({
+  drawn,
+  others,
+}: {
+  drawn: number
+  others: number
+}) =>
+  `Drawn from the ${count(drawn, 'haplotype')} with a call here; with all ${(drawn + others).toLocaleString('en-US')} the graph is too large to draw.`
 
-export const abridgedSummary = (groups: ReadGroups) => {
-  const n = groups.called + groups.notReadWhole + groups.noCall
-  return `${count(n, 'haplotype')} ${n === 1 ? 'is' : 'are'} drawn by length alone where they leave the reference: ${groupsText(groups)}`
-}
+export const abridgedSummary = (n: number) =>
+  `${count(n, 'haplotype')} ${n === 1 ? 'is' : 'are'} drawn in part by length alone`
 
 // One share format for the page: a nonzero share under 1% reads "<1%".
 export const percent = (n: number, of: number) =>
@@ -96,11 +100,17 @@ export const referenceRowLabel = (
 // callset's reference state is a size within 50 bp of the reference's, with
 // the sequence not compared, so its share is of the haplotypes with that
 // state wherever the callset calls them.
+// Every haplotype of the read the map counts, the base of its shares and the
+// headline's: those placed or not read whole, and those with no call
+export const mapTotal = (
+  panel: Pick<StructuralPanel, 'placed' | 'unplaced' | 'pastEdge'>,
+) => panel.placed + panel.unplaced - panel.pastEdge
+
 export function headline(panel: StructuralPanel, referenceLabel: string) {
   const { floorBp } = panel
   const matching = floorBp === undefined ? panel.sameLength : panel.reference
-  const share =
-    matching < panel.placed / 100 ? 'Under 1%' : percent(matching, panel.placed)
+  const total = mapTotal(panel)
+  const share = matching < total / 100 ? 'Under 1%' : percent(matching, total)
   const reference =
     floorBp === undefined
       ? matching === 0
@@ -113,7 +123,7 @@ export function headline(panel: StructuralPanel, referenceLabel: string) {
     reference,
     ...(panel.leftOut > 0
       ? [
-          `${percent(panel.leftOut, panel.placed)} ${leftOutSaid(panel.leftOutWhy, floorBp ?? 0)}.`,
+          `${percent(panel.leftOut, total)} ${leftOutSaid(panel.leftOutWhy, floorBp ?? 0)}.`,
         ]
       : []),
   ].join(' ')
@@ -190,8 +200,8 @@ export const leftOutReasons = (leftOut: Reading['leftOut'], floorBp: number) =>
 
 // The map's rows under its rows of changes, which with them add to every
 // haplotype of the read: those in no row, those left out, those not read
-// whole, each with its share of the haplotypes placed or not read whole, and
-// those with no call, with no share, then all of them
+// whole and those with no call, each with its share of all of them, then all
+// of them
 export function countRows(
   panel: { rows: readonly { shares: number }[] } & Pick<
     StructuralPanel,
@@ -200,7 +210,7 @@ export function countRows(
 ) {
   const { rows, placed, unplaced, pastEdge, leftOut } = panel
   const uncalled = unplaced - pastEdge
-  const total = placed + uncalled
+  const total = mapTotal(panel)
   const other =
     placed - rows.reduce((n, r) => n + r.shares, 0) - leftOut - pastEdge
   return [
@@ -209,7 +219,7 @@ export function countRows(
           {
             name: 'in no row above',
             count: other,
-            share: percent(other, placed),
+            share: percent(other, total),
           },
         ]
       : []),
@@ -218,7 +228,7 @@ export function countRows(
           {
             name: leftOutRowName(panel.leftOutWhy, panel.floorBp ?? 0),
             count: leftOut,
-            share: percent(leftOut, placed),
+            share: percent(leftOut, total),
             title: leftOutTitle(panel),
           },
         ]
@@ -228,7 +238,7 @@ export function countRows(
           {
             name: 'not read whole here',
             count: pastEdge,
-            share: percent(pastEdge, placed),
+            share: percent(pastEdge, total),
             title: `${pastEdge} of ${total} haplotypes have a change reaching beyond the window's edge that was not read whole`,
           },
         ]
@@ -238,7 +248,8 @@ export function countRows(
           {
             name: 'with no call here',
             count: uncalled,
-            title: `No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${placed}`,
+            share: percent(uncalled, total),
+            title: `No call for ${uncalled} of ${total} haplotypes in this window`,
           },
           { name: 'all haplotypes here', count: total },
         ]
