@@ -88,26 +88,18 @@
     {
       "type": "GraphTrack",
       "trackId": "tomato_minigraph_segments",
-      "name": "Tomato pangenome (rGFA segments)",
+      "name": "Tomato pangenome, read from the walk file",
       "assemblyNames": ["GCF_036512215.1"],
       "adapter": {
         "type": "GfaTabixAdapter",
-        "uri": "https://jbrowse.org/demos/tomato_pangenome/tomato-microtom-minigraph",
-        "format": 2,
-        "assemblyNameToPanSN": {
-          "GCF_036512215.1": "MicroTom"
-        },
+        "walksUri": "https://jbrowse.org/demos/tomato_pangenome/tomato-microtom-minigraph.MicroTom",
         "coarse": {
           "uri": "https://jbrowse.org/demos/tomato_pangenome/tomato-microtom-minigraph.fold10000",
           "format": 2,
           "aboveBpPerPx": 1000
-        }
-      },
-      "displayDefaults": {
-        "encoding": {
-          "color": {
-            "value": "jexl:get(feature,'rank')==0?'rgb(52,152,219)':'rgb(237,137,44)'"
-          }
+        },
+        "assemblyNameToPanSN": {
+          "GCF_036512215.1": "MicroTom#1"
         }
       },
       "displays": [

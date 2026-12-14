@@ -190,7 +190,8 @@ Fly and rice publish their `minigraph --call` VCF in the Files table but wire no
 matrix's length filter does not read.
 
 The minigraph walk files come from jbrowse-components' build scripts, which
-write them for its tutorials. The four configs' graph tracks read them, and
+write them for its tutorials. The fly, rice, mouse, cattle and tomato configs'
+graph tracks read them, and
 HPRC's reads its base-level walk file, so a graph launch draws each assembly's
 path; those datasets carry no `walksUrl`, so the page's own graph waits for the
 Minigraph-Cactus rebuilds, which dog has had since 2026-12-13
