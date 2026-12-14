@@ -146,8 +146,11 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
   never deletes the job store.
 - **Order:**
   - fly first, at least a day
-  - Arabidopsis, rice, dog and mouse next; dog and mouse each get a chr1 pilot
-    first to measure peak memory against 125 GB
+  - dog done (`dog-canfam4-mc`, live since 2026-12-13, built by
+    jbrowse-components `scripts/build_dog_pangenome_cactus.sh`)
+  - rice then Arabidopsis, queued behind fly's rebuild (`fly-dm6-mc3`) by ada's
+    `/mnt/sdb/cdiesh/mc/queue_mc_builds.sh`; mouse next, after a chr1 pilot that
+    measures peak memory against 125 GB
   - tomato (seven wild species) and cow (yak, bison, gaur) last, each after a
     one-chromosome pilot that measures the clipped fraction per genome and
     decides which members belong
@@ -158,6 +161,16 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
   carry chromosome 3 as one 64–66 Mb `chr3` where dm6 has `chr3L` and `chr3R`,
   so cactus could not assign it and clipped it. Each is cut at the centromere
   between its last 3L-aligned and first 3R-aligned block.
+- **A molecule that spans two reference chromosomes is split where its alignment
+  switches chromosome**, whether the join is biology or a mis-join, so cactus
+  places all of it: BDSC_662's chr4 (an inverted chr2L duplicate inside it) and
+  Arabidopsis 85-3's Chr3/Chr5 reciprocal translocation. Pieces are named by
+  origin (`chr2L_in_chr4`, `Chr5_in_Chr3`), and
+  `<assembly>.<molecule>.split.tsv` in each panel's `mc/` inputs records the
+  cuts.
+- **Rice's Changxianggeng 1813 carries Nipponbare's chromosome numbers in the
+  cactus inputs**: its GenBank numbers name different chromosomes (its 1 is
+  Nipponbare's 10). The minigraph build keeps NCBI's names.
 - **Dog's next build drops GreatDane_Zoey and Alfie's second haplotype.** Zoey
   (`GCA_005444595.1`) has a contig N50 of 4.7 Mb, below the panel's 11 Mb floor.
   Alfie's `GCA_062019781.1` is an alternate pseudohaplotype, not a phased
