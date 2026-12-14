@@ -1,6 +1,6 @@
 ---
 // One pangenome graph, one page: the region box with the dataset's loci as its
-// examples, and the published files folded under it. Every graph goes through
+// examples, and the published files and the method folded under it. Every graph goes through
 // this route, because they publish the same projections and launch off the
 // same builders; what is per-dataset is the numbers the dataset carries. The
 // region box is the page's only client JavaScript.
@@ -9,6 +9,7 @@ import {
   PANGENOME_DATASETS,
   publishedFiles,
 } from '../../pangenome/pangenomeDataset.ts'
+import { methodLines } from '../../pangenome/pangenomeMethod.ts'
 import { humanBytes } from '../../pangenome/pangenomeProse.ts'
 import PangenomeRegionBox from '../../pangenome/PangenomeRegionBox.tsx'
 import { features } from '../../config/features.ts'
@@ -81,6 +82,21 @@ const { dataset } = Astro.props
           </tbody>
         </table>
       </div>
+    </details>
+
+    <details class="ui-fold">
+      <summary>Method</summary>
+      <dl class="ui-method">
+        {methodLines(dataset).map(line => (
+          <>
+            <dt>{line.term}</dt>
+            <dd>{line.text}</dd>
+          </>
+        ))}
+      </dl>
+      <p>
+        <a href={dataset.build.readmeUrl}>How the graph was built ↗</a>
+      </p>
     </details>
   </Container>
 </Layout>

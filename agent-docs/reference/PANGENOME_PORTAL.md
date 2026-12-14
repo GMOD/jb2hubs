@@ -418,7 +418,8 @@ For any step that processes raw data:
 ## Coverage facts
 
 These are properties of the data that no convention changes. The tutorials
-record them, and the pages have no caveat prose.
+record them, and the pages have no caveat prose; the closed Method fold
+(2026-12-13) names only a sample a build left out, and links the README.
 
 - **Mouse has no chrY.** No strain assembly in the panel has a Y sequence, so
   chrY is a bare reference thread (one segment, zero links). chrX has 18 of 19

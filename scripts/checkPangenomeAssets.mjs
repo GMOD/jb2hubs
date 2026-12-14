@@ -417,6 +417,34 @@ for (const config of configs) {
 
 const inconsistent = configs.filter(c => c.versions.length > 1)
 
+// The page's Method fold: its README link, and the haplotype counts a static
+// build cannot read, against the headers they were generated from
+const { PANGENOME_DATASETS } =
+  await import('../website/src/pangenome/pangenomeDataset.ts')
+const { readHaplotypeCounts } =
+  await import('../website/src/pangenome/pangenomeHaplotypeCounts.ts')
+const methodProblems = []
+for (const dataset of PANGENOME_DATASETS) {
+  const readme = await head(dataset.build.readmeUrl)
+  const served =
+    readme.status === 200 ? readme : await head(dataset.build.readmeUrl)
+  if (served.status !== 200) {
+    methodProblems.push(
+      `${dataset.id}: README ${dataset.build.readmeUrl} answered ${served.why}`,
+    )
+  }
+  const counts = JSON.stringify(
+    await readHaplotypeCounts(dataset).catch(e => ({ unread: String(e) })),
+  )
+  if (counts !== JSON.stringify(dataset.haplotypeCounts)) {
+    methodProblems.push(
+      `${dataset.id}: the header reads ${counts}, the page states ` +
+        `${JSON.stringify(dataset.haplotypeCounts)}; run node ` +
+        `src/pangenome/build/generatePangenomeHaplotypeCounts.ts in website/`,
+    )
+  }
+}
+
 console.log(
   `${refs.length} url(s) across ${configs.length} pangenome config(s)`,
 )
@@ -456,6 +484,9 @@ for (const c of inconsistent) {
     `  MIXED ${c.file.padEnd(26)} names ${c.versions.join(' and ')} in one config`,
   )
 }
+for (const problem of methodProblems) {
+  console.log(`  METHOD ${problem}`)
+}
 for (const s of stale) {
   console.log(
     `  STALE ${s.file.padEnd(26)} pins ${s.pinned}, but ${s.version} is published`,
@@ -476,6 +507,7 @@ if (values.json) {
         broken,
         primaryOnly,
         transient,
+        methodProblems,
       },
       null,
       2,
@@ -487,12 +519,13 @@ const fatalUnpublished = values['allow-unpublished'] ? [] : unpublished
 if (
   broken.length > 0 ||
   inconsistent.length > 0 ||
-  fatalUnpublished.length > 0
+  fatalUnpublished.length > 0 ||
+  methodProblems.length > 0
 ) {
   console.error(
     `\n${broken.length} url(s) gone, ${inconsistent.length} config(s) ` +
       `mixing versions, ${fatalUnpublished.length} config(s) not published as ` +
-      `served.`,
+      `served, ${methodProblems.length} Method fold problem(s).`,
   )
   process.exit(1)
 }

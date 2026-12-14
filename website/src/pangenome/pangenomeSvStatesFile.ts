@@ -20,7 +20,7 @@ interface SvStatesQuery {
 
 // The header names the haplotypes in the order every row's genotypes are
 // packed, so a reader never needs a second file to know whose lane is whose.
-function haplotypesOf(header: string) {
+export function haplotypesOf(header: string) {
   const line = header.split('\n').find(l => l.startsWith('#haplotypes\t'))
   if (!line) {
     throw new Error('the sv-states file has no #haplotypes header')

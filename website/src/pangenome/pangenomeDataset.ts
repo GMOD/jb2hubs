@@ -15,6 +15,7 @@ import { bucketUrl, inBucket } from './pangenomeBucket.ts'
 import { GWAS_CATALOG, omiaCattle } from './pangenomeCatalogs.ts'
 import { DOG_KNOWN_ALLELES, DOG_PANGENOME_LOCI } from './pangenomeDogLoci.ts'
 import { FLY_KNOWN_ALLELES, FLY_PANGENOME_LOCI } from './pangenomeFlyLoci.ts'
+import { HAPLOTYPE_COUNTS } from './pangenomeHaplotypeCounts.generated.ts'
 import { HUMAN_KNOWN_ALLELES, PANGENOME_LOCI } from './pangenomeLoci.ts'
 import {
   MOUSE_KNOWN_ALLELES,
@@ -28,6 +29,7 @@ import {
 
 import type { InBucket } from './pangenomeBucket.ts'
 import type { CatalogTrack } from './pangenomeCatalogs.ts'
+import type { HaplotypeCounts } from './pangenomeHaplotypeCounts.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
 import type { GraphSequence } from './pangenomeRegion.ts'
@@ -135,10 +137,28 @@ export function publishedFiles(
 // on the reference (`gfa-to-tabix --walks`, its `.idx` directory beside it),
 // which the page's graph also cuts from, or for a graph without them the
 // structural-state sidecar of its callset, built by
-// `pangenome-config/build*SvStates.sh` under its format's version.
+// `pangenome-config/build*SvStates.sh` under its format's version from
+// `svStatesCalls`: each assembly mapped back with `minigraph --call`, or
+// `vg deconstruct` over a graph whose paths were published.
 type FormsSource =
-  | { walksUrl: string; svStatesUrl?: undefined }
-  | { walksUrl?: undefined; svStatesUrl: string }
+  | { walksUrl: string; svStatesUrl?: undefined; svStatesCalls?: undefined }
+  | {
+      walksUrl?: undefined
+      svStatesUrl: string
+      svStatesCalls: 'minigraph --call' | 'vg deconstruct'
+    }
+
+// How the graph was made, each value as the build's README states it
+interface PangenomeBuild {
+  tool: string
+  version?: string
+  builtBy: string
+  // Where `reference.assembly` is a UCSC name the README gives an accession for
+  referenceAccession?: string
+  // Samples the build left out, beyond `EXCLUDED_SAMPLES`
+  leftOut?: string
+  readmeUrl: string
+}
 
 export type PangenomeDataset = PangenomeDatasetFields & FormsSource
 
@@ -158,6 +178,10 @@ interface PangenomeDatasetFields {
   // under the matrix as a cross-check by another method or on other genomes.
   svTrackIds?: string[]
   graphBrowser: PangenomeGraphBrowser
+  build: PangenomeBuild
+  // Read from the forms source's header by
+  // `build/generatePangenomeHaplotypeCounts.ts`
+  haplotypeCounts: HaplotypeCounts
   loci: PangenomeLocus[]
   knownAlleles: KnownAllele[]
   catalogs?: CatalogTrack[]
@@ -241,7 +265,7 @@ export const HPRC_DATASET: PangenomeDataset = {
     geneGffUrl: 'https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz',
   },
   panelDescription:
-    '232 phased diploid assemblies from diverse human populations, 464 haplotypes',
+    '231 phased diploid assemblies from diverse human populations',
   graphVcf: {
     trackId: 'hprc-v2.1-mc-grch38-pangenome-vcf',
     name: 'HPRC pangenome structural variants, normalized with vcfwave (minigraph-cactus v2.1, GRCh38)',
@@ -266,6 +290,13 @@ export const HPRC_DATASET: PangenomeDataset = {
     'hg38-hprcArrInvBedV1',
     'hg38-hprcArrDupBedV1',
   ],
+  build: {
+    tool: 'Minigraph-Cactus',
+    version: 'release 2 (v2.1)',
+    builtBy: 'the Human Pangenome Reference Consortium',
+    readmeUrl: 'https://jbrowse.org/demos/hprc/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.hprc,
   graphBrowser: HPRC_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz',
@@ -375,7 +406,7 @@ export const ARABIDOPSIS_GRAPH_BROWSER: PangenomeGraphBrowser = {
 }
 
 // The mouse strain graph: UCSC mm39 plus 18 Mouse Genomes Project strain
-// assemblies, aligned with `minigraph -cxggs` and projected onto GRCm39. Built
+// assemblies (CAST/EiJ twice), aligned with `minigraph -cxggs` and projected onto GRCm39. Built
 // in jbrowse-components (`scripts/build_mouse_pangenome.sh`), hosted under
 // `demos/mouse_pangenome/`. The graph has no `P` or `W` lines, so
 // `buildMouseSvStates.sh` maps each strain back with `minigraph --call`. No
@@ -391,7 +422,16 @@ export const MOUSE_DATASET: PangenomeDataset = {
     geneIndexUrl: 'https://jbrowse.org/ucsc/mm39/trix/mm39',
     geneGffUrl: 'https://jbrowse.org/ucsc/mm39/ncbiRefSeq.gff.gz',
   },
-  panelDescription: '18 inbred and wild-derived Mouse Genomes Project strains',
+  panelDescription:
+    '18 assemblies of 17 inbred and wild-derived Mouse Genomes Project strains',
+  build: {
+    tool: 'minigraph',
+    version: '0.21-r606',
+    builtBy: 'the JBrowse team',
+    readmeUrl: 'https://jbrowse.org/demos/mouse_pangenome/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.mouse,
+  svStatesCalls: 'minigraph --call',
   graphBrowser: MOUSE_GRAPH_BROWSER,
   loci: MOUSE_PANGENOME_LOCI,
   knownAlleles: MOUSE_KNOWN_ALLELES,
@@ -472,6 +512,13 @@ export const BOVINE_DATASET: PangenomeDataset = {
       'https://jbrowse.org/demos/bovine_pangenome/bovine-arsucd12-minigraph.samples.tsv',
     rows: BOVINE_ROWS,
   },
+  build: {
+    tool: 'minigraph',
+    builtBy: 'Leonard et al. 2023',
+    readmeUrl: 'https://jbrowse.org/demos/bovine_pangenome/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.bovine,
+  svStatesCalls: 'vg deconstruct',
   graphBrowser: BOVINE_GRAPH_BROWSER,
   loci: BOVINE_PANGENOME_LOCI,
   knownAlleles: BOVINE_KNOWN_ALLELES,
@@ -511,6 +558,14 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
       'https://jbrowse.org/hubs/genark/GCF/000/001/735/GCF_000001735.4/GCF_000001735.4_TAIR10.1_genomic.gff.gz',
   },
   panelDescription: '26 1001 Genomes Plus Phase 1 accessions',
+  build: {
+    tool: 'minigraph',
+    version: '0.21-r606',
+    builtBy: 'the JBrowse team',
+    readmeUrl: 'https://jbrowse.org/demos/arabidopsis_pangenome/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.arabidopsis,
+  svStatesCalls: 'minigraph --call',
   graphBrowser: ARABIDOPSIS_GRAPH_BROWSER,
   loci: ARABIDOPSIS_PANGENOME_LOCI,
   knownAlleles: ARABIDOPSIS_KNOWN_ALLELES,
@@ -568,6 +623,15 @@ export const FLY_DATASET: PangenomeDataset = {
   },
   panelDescription:
     '29 NCBI assemblies: the DSPR founders and Oregon-R, Bloomington marker stocks, three single-fly HiFi strains and Canton S',
+  build: {
+    tool: 'minigraph',
+    version: '0.21-r606',
+    builtBy: 'the JBrowse team',
+    referenceAccession: 'GCF_000001215.4',
+    readmeUrl: 'https://jbrowse.org/demos/fly_pangenome/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.fly,
+  svStatesCalls: 'minigraph --call',
   graphBrowser: FLY_GRAPH_BROWSER,
   loci: FLY_PANGENOME_LOCI,
   knownAlleles: FLY_KNOWN_ALLELES,
@@ -632,6 +696,14 @@ export const RICE_DATASET: PangenomeDataset = {
   },
   panelDescription:
     '47 NCBI assemblies: cultivated indica, japonica and aus, weedy and wild rice',
+  build: {
+    tool: 'minigraph',
+    version: '0.21-r606',
+    builtBy: 'the JBrowse team',
+    readmeUrl: 'https://jbrowse.org/demos/rice_pangenome/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.rice,
+  svStatesCalls: 'minigraph --call',
   graphBrowser: RICE_GRAPH_BROWSER,
   loci: RICE_PANGENOME_LOCI,
   knownAlleles: RICE_KNOWN_ALLELES,
@@ -694,6 +766,14 @@ export const TOMATO_DATASET: PangenomeDataset = {
   },
   panelDescription:
     '19 NCBI assemblies: six cultivated lines, their red-fruited wild relatives and seven green-fruited wild species',
+  build: {
+    tool: 'minigraph',
+    version: '0.21-r606',
+    builtBy: 'the JBrowse team',
+    readmeUrl: 'https://jbrowse.org/demos/tomato_pangenome/README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.tomato,
+  svStatesCalls: 'minigraph --call',
   graphBrowser: TOMATO_GRAPH_BROWSER,
   loci: TOMATO_PANGENOME_LOCI,
   knownAlleles: TOMATO_KNOWN_ALLELES,
@@ -785,6 +865,15 @@ export const DOG_DATASET: PangenomeDataset = {
     url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v4.vcf.gz'),
     phased: true,
   },
+  build: {
+    tool: 'Minigraph-Cactus',
+    version: '(cactus v4.0.0, patched)',
+    builtBy: 'the JBrowse team',
+    leftOut: 'the Greenland wolf mCanLor1, the same wolf as Wolf_GW',
+    readmeUrl:
+      'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.README.txt',
+  },
+  haplotypeCounts: HAPLOTYPE_COUNTS.dog,
   graphBrowser: DOG_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.canFam4.walks.gz',
