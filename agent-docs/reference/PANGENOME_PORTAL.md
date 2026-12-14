@@ -180,7 +180,7 @@ declined.
 | human       | the base-level walk file     | HPRC `wave`, split and filtered here                   | the walk file                                    |
 | bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                             | a minigraph walk file, from the graphs' P lines  |
 | mouse       | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
-| arabidopsis | built here                   | `minigraph --call`, run here, unpublished              | none                                             |
+| arabidopsis | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
 | fly         | built here                   | `minigraph --call`, run here, published, no `graphVcf` | a minigraph walk file, each assembly mapped back |
 | rice        | built here                   | `minigraph --call`, run here, published, no `graphVcf` | a minigraph walk file, each assembly mapped back |
 | dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
@@ -190,11 +190,12 @@ Fly and rice publish their `minigraph --call` VCF in the Files table but wire no
 matrix's length filter does not read.
 
 The minigraph walk files come from jbrowse-components' build scripts, which
-write them for its tutorials. The fly, rice, mouse, cattle and tomato configs'
-graph tracks read them, and HPRC's reads its base-level walk file, so a graph
-launch draws each assembly's path; those datasets carry no `walksUrl`, so the
-page's own graph waits for the Minigraph-Cactus rebuilds, which dog has had
-since 2026-12-13 (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
+write them for its tutorials. The fly, rice, mouse, cattle, tomato and
+Arabidopsis configs' graph tracks read them, and HPRC's reads its base-level
+walk file, so a graph launch draws each assembly's path; those datasets carry no
+`walksUrl`, so the page's own graph waits for the Minigraph-Cactus rebuilds,
+which dog has had since 2026-12-13
+(`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
 
 **The bovine callset** came from `vg convert -g <chr>.gfa -p` and
 `vg deconstruct -p HER -a` per chromosome. On `25.gfa` (43.9 MB) the two took
