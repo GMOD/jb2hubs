@@ -468,7 +468,9 @@ async function probe(browser, hostVersion, configUrl, declared, localBody) {
         }
         const missing = (group, types) => {
           const known = new Set(
-            pm.getElementTypesInGroup(group).map(t => t.name),
+            pm
+              .getElementTypesInGroup(group)
+              .flatMap(t => [t.name, ...(t.aliases ?? [])]),
           )
           return types.filter(t => !known.has(t))
         }
