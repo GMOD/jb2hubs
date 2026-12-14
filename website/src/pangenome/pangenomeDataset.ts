@@ -553,8 +553,9 @@ const FLY_GRAPH_BROWSER: PangenomeGraphBrowser = {
 // 29 NCBI D. melanogaster assemblies and dm6, aligned with `minigraph -cxggs`
 // (`scripts/build_fly_pangenome.sh` in jbrowse-components), hosted under
 // `demos/fly_pangenome/`. The graph has no paths, so `buildFlySvStates.sh`
-// maps each assembly back with `minigraph --call`. No `graphVcf`: that VCF is
-// not published.
+// maps each assembly back with `minigraph --call`. No `graphVcf`: the VCF is
+// published, but its merge2vcf records carry lengths only in INFO/ALEN, which
+// the matrix's length filter does not read.
 export const FLY_DATASET: PangenomeDataset = {
   id: 'fly',
   reference: {
@@ -576,12 +577,13 @@ export const FLY_DATASET: PangenomeDataset = {
   ),
   heading: 'Drosophila melanogaster pangenome',
   filePrefix: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-minigraph',
-  // Measured 2026-11-14. No `.vcf.gz` row: no callset.
+  // Measured 2026-11-14, the callset 2026-12-13.
   sizes: {
     '.rgfa.gz': 75_298_737,
     '.graph.bed.gz': 6_443_467,
     '.bubbles.bed.gz': 30_396_175,
     '.fold10000.graph.bed.gz': 284_848,
+    '.vcf.gz': 1_498_321,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_fly/',
 }
@@ -613,7 +615,9 @@ const RICE_GRAPH_BROWSER: PangenomeGraphBrowser = {
 // with `minigraph -cxggs` (`scripts/build_rice_pangenome.sh` in
 // jbrowse-components), hosted under `demos/rice_pangenome/`. The graph has no
 // paths, so `buildRiceSvStates.sh` maps each assembly back with
-// `minigraph --call`. No `graphVcf`: that VCF is not published.
+// `minigraph --call`. No `graphVcf`: the VCF is published, but its merge2vcf
+// records carry lengths only in INFO/ALEN, which the matrix's length filter
+// does not read.
 export const RICE_DATASET: PangenomeDataset = {
   id: 'rice',
   reference: {
@@ -637,12 +641,13 @@ export const RICE_DATASET: PangenomeDataset = {
   ),
   heading: 'Rice pangenome',
   filePrefix: 'https://jbrowse.org/demos/rice_pangenome/rice-agis1-minigraph',
-  // Measured 2026-11-15. No `.vcf.gz` row: no callset.
+  // Measured 2026-11-15, the callset 2026-12-13.
   sizes: {
     '.rgfa.gz': 257_494_643,
     '.graph.bed.gz': 23_389_667,
     '.bubbles.bed.gz': 140_191_416,
     '.fold10000.graph.bed.gz': 3_088_911,
+    '.vcf.gz': 5_406_063,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_rice/',
 }
@@ -706,6 +711,7 @@ export const TOMATO_DATASET: PangenomeDataset = {
     '.bubbles.bed.gz': 330_538_866,
     '.fold10000.graph.bed.gz': 6_215_027,
   },
+  tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_tomato/',
 }
 
 // canFam4's chromosomes 1 to 38 and X, under UCSC's names. Three haplotypes
