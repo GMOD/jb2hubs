@@ -3,6 +3,7 @@
 // /pangenomes/<id>, rendered by [dataset].astro.
 import Container from '../../components/Container.astro'
 import { PANGENOME_DATASETS } from '../../pangenome/pangenomeDataset.ts'
+import { leadAllele } from '../../pangenome/pangenomeKnownAlleles.ts'
 import { features } from '../../config/features.ts'
 import Layout from '../../layouts/Layout.astro'
 import '../../styles/pangenome.css'
@@ -23,8 +24,8 @@ if (!features.pangenome) {
         <li>
           <a href={`/pangenomes/${dataset.id}/`}>{dataset.heading}</a>
           <span>
-            {dataset.panelDescription}, as one graph on{' '}
-            {dataset.reference.label}
+            One graph on {dataset.reference.label}, opening on{' '}
+            {leadAllele(dataset)?.name}
           </span>
         </li>
       ))}

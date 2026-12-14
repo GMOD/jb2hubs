@@ -56,14 +56,17 @@ its tutorial, the **Gene or region** box with the dataset's loci in an
 **Examples** select beside it (`PangenomeRegionBox.tsx`,
 `pangenomeExamples.ts`), the file table, folded, and the Method fold, closed. A
 bare visit opens the first example, so the page starts with an answer, and the
-first example is the dataset's clearest map: CFH / CFHR, Myo5a, POLLED and FLC,
-each a few rows with the reference's structure common. Until 2026-11-12 HPRC
-opened on MHC class II (seven near-identical "19 kb shorter +3x more" rows and
-67% "other forms"), mouse on Nlrp1 (no haplotype on GRCm39's structure), cattle
-on KIT (two allele cards over eight "fewer KIT repeats" rows) and Arabidopsis on
-RPP5 (69% "other forms", every row 4%); Colin did not want the noisiest first.
-The page has no whole-chromosome links: their coarse-tier plots read as
-meaningless (2026-10-12).
+first example is the dataset's clearest map: CFH / CFHR, Myo5a, ASIP and RPM1,
+each a few rows with the reference's structure common, and each one a known
+allele's window, which the index names the dataset by (`leadAllele`). Cattle led
+with POLLED and Arabidopsis with FLC until 2026-12-14: the graph folded POLLED's
+202 bp away ("1 site under 300 bp folded"), and FLC has no allele card. Until
+2026-11-12 HPRC opened on MHC class II (seven near-identical "19 kb shorter +3x
+more" rows and 67% "other forms"), mouse on Nlrp1 (no haplotype on GRCm39's
+structure), cattle on KIT (two allele cards over eight "fewer KIT repeats" rows)
+and Arabidopsis on RPP5 (69% "other forms", every row 4%); Colin did not want
+the noisiest first. The page has no whole-chromosome links: their coarse-tier
+plots read as meaningless (2026-10-12).
 
 - **One link, no lede (2026-11-11):** Colin found the panel sentence and the
   line of five links (HPRC, release files, sample assemblies, the projections

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import {
+  ARABIDOPSIS_DATASET,
   BOVINE_DATASET,
   MOUSE_DATASET,
   PANGENOME_DATASETS,
@@ -13,6 +14,7 @@ import {
   knownAllelesFile,
   knownAllelesGff3,
   knownAllelesTrack,
+  leadAllele,
   knownAllelesUrl,
 } from './pangenomeKnownAlleles.ts'
 import { sizedChange } from './pangenomeMarks.ts'
@@ -195,4 +197,15 @@ test('a comma inside a value stays inside it', () => {
     feature,
     'chr1\tjb2hubs\tsequence_alteration\t10\t20\t.\t.\t.\tID=a;Name=A%2C B;Note=x%3D1%3B y;in_panel=one;citation=P https://doi.org/1',
   )
+})
+
+test("each dataset's first example tells of a known allele, which the index names it by", () => {
+  for (const d of PANGENOME_DATASETS) {
+    assert.ok(
+      leadAllele(d),
+      `${d.id}: its first example overlaps no known allele`,
+    )
+  }
+  assert.equal(leadAllele(BOVINE_DATASET)?.id, 'asip-l1bt')
+  assert.equal(leadAllele(ARABIDOPSIS_DATASET)?.id, 'rpm1-null')
 })

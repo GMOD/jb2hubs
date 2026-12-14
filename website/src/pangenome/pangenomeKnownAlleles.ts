@@ -56,6 +56,17 @@ export const overlapsAllele = (
   region: { chrom: string; start: number; end: number },
 ) => a.chrom === region.chrom && a.start < region.end && region.start < a.end
 
+// The allele a bare visit's example tells of, which the index names each
+// dataset by
+export const leadAllele = (
+  dataset: Pick<PangenomeDataset, 'loci' | 'knownAlleles'>,
+) => {
+  const lead = dataset.loci.find(l => !l.unlisted)
+  return lead
+    ? dataset.knownAlleles.find(a => overlapsAllele(a, lead))
+    : undefined
+}
+
 // A haplotype's own walk places an insertion a few bases from where the
 // paper's record does. A sidecar mark is the record itself, so it lies in the
 // allele's span or is another record: at qSW5 a +240 bp insertion 266 bp
