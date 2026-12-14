@@ -51,7 +51,7 @@ test("each panel description's leading count is the header's", () => {
   }
 })
 
-test('HPRC states its haplotypes, CHM13 and the 1% row rule', () => {
+test('HPRC states its haplotypes, CHM13 and the row rule', () => {
   assert.deepEqual(said(methodLines(HPRC_DATASET)), {
     Graph:
       'Minigraph-Cactus release 2 (v2.1), built by the Human Pangenome Reference Consortium',
@@ -60,7 +60,7 @@ test('HPRC states its haplotypes, CHM13 and the 1% row rule', () => {
       '231 phased diploid assemblies from diverse human populations; 462 haplotypes, two per sample',
     Forms: "Read from each haplotype's walk through the graph",
     'Left out': 'CHM13, a second reference',
-    Rows: 'A form fewer than 5 haplotypes (1%) share has no row of its own',
+    Rows: 'A form fewer than 5 haplotypes share has no row of its own',
     Terms:
       'A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of GRCh38',
   })

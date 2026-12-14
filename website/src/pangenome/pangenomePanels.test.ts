@@ -19,7 +19,6 @@ import {
   plainName,
   structuralPanel,
 } from './pangenomePanels.ts'
-import { headline } from './pangenomeProse.ts'
 import {
   HPRC_MIN_CARRIERS,
   minCarriersFor,
@@ -170,46 +169,6 @@ test('a known allele names its row before a larger change beside it', () => {
   assert.deepEqual(
     panel.rows.map(r => r.label),
     ['', 'qSW5, 950 bp deletion +1 more'],
-  )
-})
-
-test('a window no haplotype matches the reference in says so', () => {
-  const panel = structuralPanel(
-    structuralForms(
-      [parseSvStateRow(`chr1\t100\t200\tid\t1:-1700,2:-1600\t1122`)],
-      ['A#1', 'A#2', 'B#1', 'B#2'],
-      1,
-    ),
-  )!
-  assert.equal(
-    headline(panel, 'GRCh38'),
-    'No haplotype here is known to be the same length as GRCh38 (within 50 bp).',
-  )
-})
-
-// A form whose only marks are an inversion is the reference's length; one
-// with no call at a site is not known to be
-test('the same-length count takes inversions and leaves out no calls', () => {
-  const haplotypes = Array.from({ length: 8 }, (_, i) => `H${i}#1`)
-  const panel = structuralPanel(
-    structuralForms(
-      [
-        parseSvStateRow(`chr1\t100\t200\ta\t1:-1700\t11000000`),
-        parseSvStateRow(`chr1\t300\t900\tb\tv:inv\t00vv0000`),
-        parseSvStateRow(`chr1\t1000\t1100\tc\t1:-500\t1100....`),
-      ],
-      haplotypes,
-      1,
-    ),
-  )!
-  assert.equal(panel.sameLength, 2)
-  assert.equal(
-    headline(panel, 'GRCh38'),
-    '25% of haplotypes here are the same length as GRCh38 (within 50 bp).',
-  )
-  assert.equal(
-    headline({ ...panel, sameLength: 0 }, 'GRCh38'),
-    'No haplotype here is known to be the same length as GRCh38 (within 50 bp).',
   )
 })
 
@@ -382,22 +341,25 @@ test("a lane's name is its largest change, and a count of the rest", () => {
   assert.equal(formLabel([mark('uncalled')]), 'no call')
 })
 
-test('the headline gives the reference share and names no change', () => {
-  const haplotypes = Array.from({ length: 20 }, (_, i) => `HG${i}#1`)
+// The page names no inversion, so a form with one has no row
+test('a form with an inversion gets no row', () => {
+  const haplotypes = Array.from({ length: 8 }, (_, i) => `H${i}#1`)
   const panel = structuralPanel(
     structuralForms(
       [
-        parseSvStateRow(
-          `chr1\t100\t18200\tid\t1:-18000\t${'1'.repeat(14)}${'0'.repeat(6)}`,
-        ),
+        parseSvStateRow(`chr1\t100\t200\ta\t1:-1700\t11000000`),
+        parseSvStateRow(`chr1\t300\t900\tb\tv:inv\t00vv0000`),
       ],
       haplotypes,
-      HPRC_MIN_CARRIERS,
+      1,
     ),
   )!
-  assert.equal(
-    headline(panel, 'GRCh38'),
-    '30% of haplotypes here are the same length as GRCh38 (within 50 bp).',
+  assert.deepEqual(
+    panel.rows.map(r => r.members.toSorted()),
+    [
+      ['H4#1', 'H5#1', 'H6#1', 'H7#1'],
+      ['H0#1', 'H1#1'],
+    ],
   )
 })
 

@@ -71,6 +71,8 @@ export interface Drawn {
   held: string[]
   lit: { haplotype: string; swatch: string; haplotypes: string[] }[]
   threadsShare: boolean
+  // the folded graph's, which the page reads as too complex past a count
+  nodes: number
   rowsOnly?: { drawn: number; others: number }
 }
 

@@ -1,7 +1,7 @@
 // A window's structural forms read off the graph's walk file (`gfa-to-tabix
 // --walks`) by @gmod/gfa-tabix, as rows of the haplotypes whose own changes
-// read alike, in the sidecar reader's result shape so the panel, headline and
-// map read either.
+// read alike, in the sidecar reader's result shape so the panel and map read
+// either.
 
 import {
   DepartureReadError,
@@ -12,6 +12,7 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
+import { tooManyUnplaced } from './pangenomeComplex.ts'
 import { formDeltas } from './pangenomeMarks.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
@@ -856,7 +857,11 @@ export async function walkFileForms(
     ),
   )
   onProgress?.({ stage: 'placing' })
-  const forms = formsOfWalks(read.haplotypes, window, edgeReads.flat(), result)
+  const formed = formsOfWalks(read.haplotypes, window, edgeReads.flat(), result)
+  const forms = {
+    ...formed,
+    tooManyUnplaced: tooManyUnplaced(read.haplotypes, formed.unplaced, window),
+  }
   return window.start < asked.start || window.end > asked.end
     ? { ...forms, widened: window }
     : forms

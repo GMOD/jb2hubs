@@ -79,7 +79,7 @@ export function methodLines(dataset: PangenomeDataset) {
       ? [
           {
             term: 'Rows',
-            text: `A form fewer than ${minCarriers} haplotypes (1%) share has no row of its own`,
+            text: `A form fewer than ${minCarriers} haplotypes share has no row of its own`,
           },
         ]
       : []),

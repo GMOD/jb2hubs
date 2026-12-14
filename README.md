@@ -12,6 +12,11 @@ Turns public genome resources into ready-to-open
 - **Builds genomes.jbrowse.org**, a static site for searching assemblies by
   name, accession or taxonomy and launching them, plus a protein browser,
   pangenome pages, and gene and ortholog pages.
+- **Pangenome pages.** For a gene or region, the page draws each whole
+  structural change that haplotypes cross once, with rows of the haplotypes that
+  take it, read from the graph's own walks. Where many haplotypes there have no
+  row, or the graph is too tangled to read, it shows neither and says the
+  region is too complex.
 
 ## Unique features
 

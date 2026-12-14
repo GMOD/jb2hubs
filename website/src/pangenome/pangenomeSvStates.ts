@@ -237,6 +237,8 @@ export interface StructuralFormsResult {
   // walks only: the window whose haplotypes' own changes, read alike, make
   // each form (pangenomeWalkForms.ts)
   written?: { start: number; end: number }
+  // walks only (pangenomeComplex.ts)
+  tooManyUnplaced?: boolean
 }
 
 export interface LeftOut {

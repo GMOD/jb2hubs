@@ -67,8 +67,6 @@
 /* --- Answer ---------------------------------------------------------------- */
 .ui-answer {
   --lane-name: 230px;
-  --lane-share: 40px;
-  --lane-count: 32px;
   --lane-gap: 10px;
   margin-top: 1.5rem;
   font-size: var(--text-md);
@@ -103,8 +101,8 @@
 }
 
 /* --- Lane map -------------------------------------------------------------- */
-/* Rows of blocks over one coordinate span, a name on the left and a share on
-   the right: the pangenome answer's forms. */
+/* Rows of blocks over one coordinate span, a name on the left: the pangenome
+   answer's forms. */
 .ui-lanes {
   display: flex;
   flex-direction: column;
@@ -132,29 +130,6 @@
   margin-right: 5px;
   vertical-align: -1px;
   border-radius: 2px;
-}
-.ui-lane-share,
-.ui-lane-count {
-  flex: 0 0 var(--lane-share);
-  font-size: var(--text-xs);
-  color: var(--muted);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.ui-lane-count {
-  flex-basis: var(--lane-count);
-  color: var(--text);
-}
-/* The count column's name, set right to left from the column's edge over the
-   track, since it is wider than the column. */
-.ui-lane-head .ui-track {
-  background: none;
-}
-.ui-lane-head .ui-lane-count {
-  display: flex;
-  justify-content: flex-end;
-  color: var(--muted);
-  white-space: nowrap;
 }
 .ui-track {
   position: relative;
@@ -263,12 +238,6 @@
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
-.ui-lane-rest .ui-lane-name {
-  font-style: italic;
-}
-.ui-lane-rest .ui-track {
-  background: none;
-}
 /* Colors are the matrix's svType preset, so a change reads the same there. */
 .ui-mark {
   position: absolute;
@@ -351,8 +320,7 @@
   gap: 0.25rem 1rem;
   max-width: none;
   margin: 0 0 0.75rem;
-  padding: 0 calc(var(--lane-count) + var(--lane-share) + 2 * var(--lane-gap)) 0
-    calc(var(--lane-name) + var(--lane-gap));
+  padding: 0 0 0 calc(var(--lane-name) + var(--lane-gap));
   font-size: var(--text-xs);
   color: var(--muted);
   list-style: none;

@@ -15,12 +15,7 @@ import {
 } from './pangenomeMapLayout.ts'
 import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
-import {
-  countRows,
-  mapTotal,
-  percent,
-  referenceRowLabel,
-} from './pangenomeProse.ts'
+import { referenceRowLabel } from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -45,8 +40,6 @@ function Ruler({ region }: { region: ParsedRegion }) {
         ))}
         <span className="ui-tick ui-tick-end">{region.chrom} Mb</span>
       </div>
-      <span className="ui-lane-count" />
-      <span className="ui-lane-share" />
     </div>
   )
 }
@@ -96,8 +89,6 @@ function GeneLanes({
             </span>
           ))}
       </div>
-      <span className="ui-lane-count" />
-      <span className="ui-lane-share" />
     </div>
   ))
 }
@@ -136,7 +127,6 @@ function FormRow({
   region,
   trackPx,
   shade,
-  panel,
   carried,
   lit,
   swatch,
@@ -149,7 +139,6 @@ function FormRow({
   region: ParsedRegion
   trackPx: number
   shade: WindowGene[]
-  panel: StructuralPanel
   carried: ReadonlySet<string>
   lit?: string
   swatch?: Drawn['lit'][number]
@@ -162,7 +151,6 @@ function FormRow({
     !row.label || label === row.structure
       ? label
       : `${label}: ${row.structure}`,
-    `${row.shares} of ${mapTotal(panel)} haplotypes`,
     ...(row.haplotype ? [`${row.haplotype} among them`] : []),
   ].join(', ')
   const body = (
@@ -210,10 +198,6 @@ function FormRow({
           )
         })}
       </span>
-      <span className="ui-lane-count">{row.shares}</span>
-      <span className="ui-lane-share">
-        {percent(row.shares, mapTotal(panel))}
-      </span>
     </>
   )
   return onFocus ? (
@@ -232,52 +216,15 @@ function FormRow({
   )
 }
 
-function CountRow({
-  name,
-  count,
-  share,
-  title,
-}: {
-  name: string
-  count?: number
-  share?: string
-  title?: string
-}) {
-  return (
-    <div
-      className="ui-lane ui-lane-rest"
-      title={title}
-    >
-      <span className="ui-lane-name">{name}</span>
-      <span className="ui-track" />
-      <span className="ui-lane-count">{count}</span>
-      <span className="ui-lane-share">{share}</span>
-    </div>
-  )
-}
-
-function CountHead() {
-  return (
-    <div className="ui-lane ui-lane-head">
-      <span className="ui-lane-name" />
-      <span className="ui-track" />
-      <span className="ui-lane-count">
-        <span>haplotypes</span>
-      </span>
-      <span className="ui-lane-share" />
-    </div>
-  )
-}
-
 // the map's width on a laptop, until the ruler's track is measured
 const TRACK_PX_GUESS = 800
 
 // The reference's structure, then one row per group of structural forms, under
-// a ruler and the window's genes, each with its count and share of the
-// haplotypes placed here, and a row the graph lights in its thread's colour.
+// a ruler and the window's genes, and a row the graph lights in its thread's
+// colour.
 // Given `onFocus`, a row `focusable` names is a button: the focused one is what
 // the launch opens on. Hovering a change lights it in every row that carries
-// it, with how many haplotypes do.
+// it.
 export default function PangenomeMap({
   region,
   genes,
@@ -336,7 +283,6 @@ export default function PangenomeMap({
             named={namedSet}
           />
         )}
-        <CountHead />
         {rows.map(row => {
           const { haplotype } = row
           return (
@@ -347,7 +293,6 @@ export default function PangenomeMap({
               region={region}
               trackPx={trackPx}
               shade={shade}
-              panel={panel}
               carried={carried}
               lit={lit}
               swatch={swatches.find(s => s.haplotype === haplotype)}
@@ -363,12 +308,6 @@ export default function PangenomeMap({
             />
           )
         })}
-        {countRows(panel).map(r => (
-          <CountRow
-            key={r.name}
-            {...r}
-          />
-        ))}
       </div>
       <Legend
         drawn={

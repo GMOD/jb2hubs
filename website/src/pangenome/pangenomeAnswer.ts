@@ -14,12 +14,7 @@ import {
   lanesPageUrl,
   regionLaunches,
 } from './pangenomeLinks.ts'
-import {
-  leadHaplotype,
-  leftOutCounts,
-  sidedName,
-  structuralPanel,
-} from './pangenomePanels.ts'
+import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
 import { referenceRowLabel } from './pangenomeProse.ts'
 import {
   formatRegion,
@@ -49,16 +44,10 @@ export interface Reading {
   pastEdge: number
   // those `pastEdge` counts
   notReadWhole: string[]
-  // the reasons the haplotypes no row could hold are set apart, and those with
-  // a structure fewer than 1% share and no such reason
-  leftOut: ReturnType<typeof leftOutCounts>
-  // those the rows would leave out, each with its one change inside the
-  // window in words where that is what sets it apart
-  setApart: { haplotype: string; change?: string }[]
   floorBp?: number
-  rareCarriers: string[]
-  nonReferenceMajority: number
   matrixRows: MatrixRows
+  // walks only (pangenomeComplex.ts)
+  tooManyUnplaced: boolean
 }
 
 export interface ReadHooks {
@@ -175,8 +164,6 @@ async function readForms(
   )
   const region = forms.widened ? { ...asked, ...forms.widened } : asked
   const alleles = allelesIn(dataset, region)
-  const leftOut = [...(forms.leftOut ?? []), ...(forms.otherLeftOut ?? [])]
-  const said = new Set(leftOut.map(l => l.haplotype))
   const reading: Reading = {
     source,
     haplotypes,
@@ -186,18 +173,8 @@ async function readForms(
     }),
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    leftOut: leftOutCounts(leftOut),
-    setApart: leftOut.map(l =>
-      l.change
-        ? {
-            haplotype: l.haplotype,
-            change: sidedName(l.change.refLength, l.change.altLength),
-          }
-        : { haplotype: l.haplotype },
-    ),
+    tooManyUnplaced: forms.tooManyUnplaced ?? false,
     floorBp: forms.floorBp,
-    rareCarriers: forms.rareCarriers.filter(h => !said.has(h)),
-    nonReferenceMajority: forms.nonReferenceMajority,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),
       omitted: forms.unplaced,

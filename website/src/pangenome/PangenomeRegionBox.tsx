@@ -29,13 +29,8 @@ import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
 import { graphHaplotypes, graphLayoutOf } from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
-import {
-  carriersHere,
-  formsErrorNote,
-  readingSentence,
-  readingStage,
-  spoken,
-} from './pangenomeProse.ts'
+import { COMPLEX_REGION, graphTooComplex } from './pangenomeComplex.ts'
+import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP, isWide } from './pangenomeWindow.ts'
 
@@ -64,26 +59,13 @@ function deadlineMessage(e: unknown, deadlineMs: number) {
       : String(e)
 }
 
-function KnownAlleles({
-  dataset,
-  alleles,
-  panel,
-  panelHaplotypes,
-  notReadWhole,
-}: {
-  dataset: PangenomeDataset
-  alleles: KnownAllele[]
-  panel?: StructuralPanel
-  panelHaplotypes: string[]
-  notReadWhole: number
-}) {
+function KnownAlleles({ alleles }: { alleles: KnownAllele[] }) {
   return alleles.map(a => (
     <p
       key={a.id}
       className="ui-allele"
     >
       <strong>{a.name}.</strong> {a.about}{' '}
-      {carriersHere(dataset, a, panel, panelHaplotypes, notReadWhole)}{' '}
       <span className="ui-cite">
         {a.citations.map((c, i) => (
           <span key={c.url}>
@@ -163,7 +145,8 @@ function Answer({
   const layout = graphLayoutOf(layoutParam)
   const { region, reading, launches } = answer
   const { walksUrl } = dataset
-  const panel = reading?.panel
+  const unplaced = reading?.tooManyUnplaced === true
+  const panel = unplaced ? undefined : reading?.panel
   const located = formatRegion(region)
   const referenceLabel = dataset.reference.label
   const focusable = rowsFocusable(dataset)
@@ -194,6 +177,15 @@ function Answer({
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
+  const complex =
+    unplaced ||
+    graphTooComplex({
+      nodes: drawing.data?.nodes,
+      error: drawing.failed ? drawing.error : undefined,
+    })
+  // the rows wait for a drawing, which may find the window too complex; a
+  // drawing that fails unrefused leaves the window unjudged and its error alone
+  const settled = !graphed || drawing.data !== undefined
   return (
     <section className="ui-answer">
       <div className="ui-answer-head">
@@ -246,95 +238,95 @@ function Answer({
           <p className="ui-hint">Nothing draws legibly at this window.</p>
         )}
       </div>
-      {answer.widenedFrom && (
-        <p className="ui-hint">
-          Haplotypes' changes {answer.title ? `at ${answer.title} ` : ''}run
-          past {formatRegion(answer.widenedFrom)}, so the map reads on to where
-          they end.
-        </p>
-      )}
-      <KnownAlleles
-        dataset={dataset}
-        alleles={answer.alleles}
-        panel={panel}
-        panelHaplotypes={reading?.matrixRows.order ?? []}
-        notReadWhole={reading?.pastEdge ?? 0}
-      />
-      {panel ? (
-        <PangenomeMap
-          region={region}
-          genes={graphGenes(answer)}
-          named={answer.named}
-          referenceLabel={referenceLabel}
-          panel={panel}
-          focus={focus}
-          swatches={drawing.failed ? [] : (drawing.data?.lit ?? [])}
-          focusable={row =>
-            !walksUrl ||
-            (!drawing.failed &&
-              row.members.some(h => drawing.data?.held.includes(h)))
-          }
-          hint={
-            focusable && drawing.data && !drawing.failed
-              ? 'Click a row to light it in the graph'
-              : undefined
-          }
-          onFocus={focusable ? onFocus : undefined}
-        />
+      {complex ? (
+        <p className="ui-note">{COMPLEX_REGION}</p>
       ) : (
-        reading && (
-          <p className="ui-hint">{readingSentence(reading, referenceLabel)}</p>
-        )
-      )}
-      {isWide(region) && (
-        <p className="ui-hint">
-          A window over {MAX_DETAIL_WINDOW_BP / 1000} kb opens in JBrowse only.
-          Narrow it to map its forms here.
-        </p>
-      )}
-      {answer.formsError && (
-        <div className="ui-unread">
-          <p className="ui-note">
-            {formsErrorNote(answer.formsError, patient)}
-          </p>
-          {answer.formsError.name === 'WalkFormsTooSlow' && !patient && (
-            <p className="ui-actions">
-              <button
-                type="button"
-                className="ui-btn-secondary"
-                onClick={onKeepReading}
-              >
-                Keep reading, up to {PATIENT_WALK_FORMS_DEADLINE_MS / 60_000}{' '}
-                min
-              </button>
+        <>
+          {settled && panel && (
+            <>
+              {answer.widenedFrom && (
+                <p className="ui-hint">
+                  Haplotypes' changes{' '}
+                  {answer.title ? `at ${answer.title} ` : ''}run past{' '}
+                  {formatRegion(answer.widenedFrom)}, so the map reads on to
+                  where they end.
+                </p>
+              )}
+              <KnownAlleles alleles={answer.alleles} />
+              <PangenomeMap
+                region={region}
+                genes={graphGenes(answer)}
+                named={answer.named}
+                referenceLabel={referenceLabel}
+                panel={panel}
+                focus={focus}
+                swatches={drawing.failed ? [] : (drawing.data?.lit ?? [])}
+                focusable={row =>
+                  !walksUrl ||
+                  (!drawing.failed &&
+                    row.members.some(h => drawing.data?.held.includes(h)))
+                }
+                hint={
+                  focusable && drawing.data && !drawing.failed
+                    ? 'Click a row to light it in the graph'
+                    : undefined
+                }
+                onFocus={focusable ? onFocus : undefined}
+              />
+            </>
+          )}
+          {isWide(region) && (
+            <p className="ui-hint">
+              A window over {MAX_DETAIL_WINDOW_BP / 1000} kb opens in JBrowse
+              only. Narrow it to map its forms here.
             </p>
           )}
-        </div>
-      )}
-      {graphed && (
-        <PangenomeGraph
-          region={region}
-          drawing={drawing}
-          layout={layout}
-          called={reading?.matrixRows.order ?? []}
-          notReadWhole={reading?.notReadWhole ?? []}
-          rowsFloorBp={panel?.floorBp}
-          onLayout={setLayout}
-          onExpand={haplotype => {
-            setExpand([...expand, haplotype])
-          }}
-        />
-      )}
-      {lanesFrame && (
-        <PangenomeLanesFold
-          title="One haplotype of each row"
-          src={lanesFrame}
-          launchUrl={lanesUrl}
-          expectedHeight={
-            lanePitch(true) * (syntenyLanes(answer, referenceLabel).length + 1)
-          }
-          genesDrawn={dataset.graphBrowser.laneGenes?.drawn}
-        />
+          {answer.formsError && (
+            <div className="ui-unread">
+              <p className="ui-note">
+                {formsErrorNote(answer.formsError, patient)}
+              </p>
+              {answer.formsError.name === 'WalkFormsTooSlow' && !patient && (
+                <p className="ui-actions">
+                  <button
+                    type="button"
+                    className="ui-btn-secondary"
+                    onClick={onKeepReading}
+                  >
+                    Keep reading, up to{' '}
+                    {PATIENT_WALK_FORMS_DEADLINE_MS / 60_000} min
+                  </button>
+                </p>
+              )}
+            </div>
+          )}
+          {graphed && (
+            <PangenomeGraph
+              region={region}
+              drawing={drawing}
+              layout={layout}
+              called={reading?.matrixRows.order ?? []}
+              notReadWhole={reading?.notReadWhole ?? []}
+              rowsFloorBp={panel?.floorBp}
+              onLayout={setLayout}
+              onExpand={haplotype => {
+                setExpand([...expand, haplotype])
+              }}
+            />
+          )}
+          {settled && lanesFrame && (
+            <PangenomeLanesFold
+              title="One haplotype of each row"
+              src={lanesFrame}
+              launchUrl={lanesUrl}
+              expectedHeight={
+                lanePitch(true) *
+                (syntenyLanes(answer, referenceLabel).length + 1)
+              }
+              genesDrawn={dataset.graphBrowser.laneGenes?.drawn}
+            />
+          )}
+        </>
       )}
     </section>
   )
@@ -615,7 +607,7 @@ export default function PangenomeRegionBox({
         aria-live="polite"
         style={SPOKEN_ONLY}
       >
-        {answer && spoken(answer, dataset.reference.label)}
+        {answer && spoken(answer)}
       </p>
 
       {answer && (

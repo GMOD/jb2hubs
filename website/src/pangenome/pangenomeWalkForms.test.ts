@@ -8,13 +8,12 @@ import {
   WalkFile,
 } from '@gmod/gfa-tabix'
 
-import { HPRC_DATASET } from './pangenomeDataset.ts'
 import {
   COMPLETE_PANEL_SIZE,
   asMuchReplaced,
   structuralPanel,
 } from './pangenomePanels.ts'
-import { carriersHere, headline, referenceRowLabel } from './pangenomeProse.ts'
+import { referenceRowLabel } from './pangenomeProse.ts'
 import {
   EDGE_READ_BP,
   WalkFormsTooLarge,
@@ -615,7 +614,7 @@ test('changes split into small pieces add up', () => {
 const HUNDRED_KB = { start: 0, end: 100_000 }
 
 // The review's case: 40,400 bp replaced by 39,600 nets 800 bp
-test('the first row is the haplotypes with no change of the floor or more, and the headline counts them', () => {
+test('the first row is the haplotypes with no change of the floor or more', () => {
   const panel = panelOf(
     [
       ...many(83, 'REF', [], LONG),
@@ -635,10 +634,6 @@ test('the first row is the haplotypes with no change of the floor or more, and t
     ],
   )
   assert.equal(referenceRowLabel(panel, 'GRCh38'), 'No change of 1 kb or more')
-  assert.equal(
-    headline(panel, 'GRCh38'),
-    '83% of haplotypes here have no change of 1 kb or more.',
-  )
 })
 
 // chr2:242.03 Mb: 1 kb replaced by 58 bp in two pieces
@@ -854,8 +849,8 @@ const LOSS: KnownAllele = {
 }
 
 // 30 haplotypes delete 5,552 bp, the allele within a tenth, and 20 delete
-// 5,560 bp, not: both read "5.6 kb deletion", and the card counted 50
-test("the allele card counts each haplotype by its own change, and a row is named for it only where each member's is", () => {
+// 5,560 bp, not: both read "5.6 kb deletion"
+test("a row is named for a cited allele only where each member's change is it", () => {
   const haplotypes = [
     ...many(150, 'REF', [], LONG),
     ...many(30, 'IN', [change(30_000, 35_552, 0)], LONG),
@@ -869,15 +864,6 @@ test("the allele card counts each haplotype by its own change, and a row is name
       ['', 150],
       ['5.6 kb deletion', 50],
     ],
-  )
-  assert.equal(
-    carriersHere(
-      HPRC_DATASET,
-      LOSS,
-      panel,
-      forms.forms.flatMap(f => f.members),
-    ),
-    'Here, the loss: 30 of the 200 haplotypes (15%).',
   )
 })
 
@@ -897,10 +883,9 @@ const NULL: KnownAllele = {
   ],
 }
 
-// GSTM1: the card said "the deletion: 387 of the 461 haplotypes (84%)",
-// counting 82 that also insert a copy beside it; their row reads the two as one
-// change, and the card still counts each of them
-test("the allele card counts each haplotype once, by the set of the allele's changes it makes, a run's parts apart", () => {
+// GSTM1: 82 haplotypes delete the gene and insert a copy beside it; their row
+// reads the two as one change
+test("a haplotype making an allele's changes as one run has its own row", () => {
   const deletion = change(30_000, 48_445, 0)
   const haplotypes = [
     ...many(150, 'REF', [], LONG),
@@ -919,61 +904,11 @@ test("the allele card counts each haplotype once, by the set of the allele's cha
       ['18 kb insertion', 6],
     ],
   )
-  assert.equal(
-    carriersHere(
-      HPRC_DATASET,
-      NULL,
-      panel,
-      forms.forms.flatMap(f => f.members),
-    ),
-    'Here, the deletion alone: 30 of the 206 haplotypes (15%); the deletion with an insertion of a copy beside it: 20 of the 206 haplotypes (10%); an insertion of a copy beside it alone: 6 of the 206 haplotypes (3%).',
-  )
-})
-
-// GSTM1: two haplotypes with an 18 kb insertion read as "an insertion of a
-// copy beside it alone" wherever in the allele's span it lay
-test("an insertion of the allele's size away from the place its entry states is not the allele's", () => {
-  const haplotypes = [
-    ...many(150, 'REF', [], LONG),
-    ...many(20, 'COPY', [change(48_505, 48_505, 18_447)], LONG),
-    ...many(10, 'ELSEWHERE', [change(35_000, 35_000, 18_447)], LONG),
-  ]
-  const forms = formsOfWalks(haplotypes, { start: 0, end: 100_000 })
-  assert.equal(
-    carriersHere(
-      HPRC_DATASET,
-      NULL,
-      structuralPanel(forms, { alleles: [NULL] }),
-      forms.forms.flatMap(f => f.members),
-    ),
-    'Here, an insertion of a copy beside it alone: 20 of the 180 haplotypes (11%).',
-  )
-})
-
-// A deletion starting 200 bp before the window, read whole, is the allele's
-test('the allele card counts a carrier whose change starts before the window and is read whole', () => {
-  const window = { start: 30_200, end: 100_000 }
-  const haplotypes = [
-    ...many(150, 'REF', [], LONG),
-    ...many(40, 'NULL', [change(30_000, 48_445, 0)], LONG),
-  ]
-  const forms = formsOfWalks(haplotypes, window)
-  assert.equal(
-    carriersHere(
-      HPRC_DATASET,
-      NULL,
-      structuralPanel(forms, { alleles: [NULL] }),
-      forms.forms.flatMap(f => f.members),
-      forms.pastEdge.length,
-    ),
-    'Here, the deletion alone: 40 of the 190 haplotypes (21%).',
-  )
 })
 
 // GSTM1 at chr1:109.69 Mb: 82 haplotypes whose deletion and copy beside it
-// read as one change, as in their own window, with the edge it crosses, and
-// the card counts each of them
-test('a run past the edge netting under the floor reads as its parts, as inside the window, and the card counts them', () => {
+// read as one change, as in their own window, with the edge it crosses
+test('a run past the edge netting under the floor reads as its parts, as inside the window', () => {
   const deletion = change(30_000, 48_445, 0)
   const copy = change(48_465, 48_465, 18_447)
   const haplotypes = [
@@ -993,16 +928,6 @@ test('a run past the edge netting under the floor reads as its parts, as inside 
       ['18 kb deletion, starting before this window', 30],
       ['18 kb replaced by 18 kb, starting before this window', 20],
     ],
-  )
-  assert.equal(
-    carriersHere(
-      HPRC_DATASET,
-      { ...NULL, told: [NULL.told![0]!, { ...NULL.told![1]!, at: 48_465 }] },
-      structuralPanel(forms, { alleles: [NULL] }),
-      forms.forms.flatMap(f => f.members),
-      forms.pastEdge.length,
-    ),
-    'Here, the deletion alone: 30 of the 200 haplotypes (15%); the deletion with an insertion of a copy beside it: 20 of the 200 haplotypes (10%).',
   )
 })
 
@@ -1342,37 +1267,23 @@ const COPY_AT: KnownAllele = {
   told: [NULL.told![0]!, { ...NULL.told![1]!, at: 48_465 }],
 }
 
-const ALONE = 'the deletion alone: 30 of the 206 haplotypes (15%)'
-const WITH =
-  'the deletion with an insertion of a copy beside it: 20 of the 206 haplotypes (10%)'
-const COPY_ALONE =
-  'an insertion of a copy beside it alone: 6 of the 206 haplotypes (3%)'
-
 // GSTM1's 82 at chr1:109,680,001-109,715,000, at chr1:109,550,001-109,695,000
 // whose end cuts the deletion, and at chr1:109,702,366-109,850,000 which
-// starts past it: one change in each, the card counting them alike, and those
-// with only a deletion or only a copy where the window holds it
-for (const [name, window, row, card] of [
-  [
-    'the whole',
-    { start: 0, end: 100_000 },
-    '18 kb replaced by 18 kb',
-    [ALONE, WITH, COPY_ALONE],
-  ],
+// starts past it: one change in each
+for (const [name, window, row] of [
+  ['the whole', { start: 0, end: 100_000 }, '18 kb replaced by 18 kb'],
   [
     'its end cutting the deletion',
     { start: 0, end: 40_000 },
     '18 kb replaced by 18 kb, ending after this window',
-    [ALONE, WITH],
   ],
   [
     'starting past the deletion',
     { start: 48_454, end: 150_000 },
     '18 kb replaced by 18 kb, starting before this window',
-    [WITH, COPY_ALONE],
   ],
 ] as const) {
-  test(`a run read whole is one change in a window ${name}, and the card counts its parts`, () => {
+  test(`a run read whole is one change in a window ${name}`, () => {
     const deletion = change(30_000, 48_445, 0)
     const copy = change(48_465, 48_465, 18_447)
     const forms = formsOfWalks(
@@ -1386,16 +1297,6 @@ for (const [name, window, row, card] of [
     )
     const panel = structuralPanel(forms, { alleles: [COPY_AT] })
     assert.ok(panel?.rows.some(r => r.label === row && r.shares === 20))
-    assert.equal(
-      carriersHere(
-        HPRC_DATASET,
-        COPY_AT,
-        panel,
-        forms.forms.flatMap(f => f.members),
-        forms.pastEdge.length,
-      ),
-      `Here, ${card.join('; ')}.`,
-    )
   })
 }
 

@@ -279,6 +279,7 @@ async function drawWith(
     region,
     abridged,
     threadsShare: threadsShareANode(paths),
+    nodes: graph.nodes.length,
     ...(rowsOnly ? { rowsOnly } : {}),
     held: [
       ...new Set(

@@ -9,18 +9,19 @@
 // A graph page:
 // - opens on its whole window as one folded graph, and draws it whole on
 //   every click
-// - holds 10% or less of its placed haplotypes in "in no row above"
+// - holds in its rows all but 10% or less of its placed haplotypes
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off the reference's route
-// - prints each row's count under "haplotypes": the
-//   haplotypes whose own departures in the walk file make exactly the row's
-//   changes, at the sizes its name states to two figures where it states
-//   them all, and no others; and calls a change a deletion or an insertion
-//   only where its other side is 0 bp. The claims sweep in gfa-to-tabix holds
-//   each row's members exactly; this is the browser's looser look
-// - counts no haplotypes in the graph's key, no lane count, depth or links,
-//   and writes no length on it, so the rows give every count and size
+// - holds in each row the haplotypes whose own departures in the walk file
+//   make exactly the row's changes, at the sizes its name states to two
+//   figures where it states them all, and no others; and calls a change a
+//   deletion or an insertion only where its other side is 0 bp. The claims
+//   sweep in gfa-to-tabix holds each row's members exactly; this is the
+//   browser's looser look
+// - counts no haplotypes anywhere: no count or share beside a row, no count
+//   row, none in a row's hover, none in the graph's key, no lane count, depth
+//   or links, and writes no length on the graph, which only the rows give
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
 //
@@ -66,7 +67,6 @@ if (!base) {
 const SITE = base.replace(/\/+$/, '')
 const TIMEOUT = Number(values.timeout)
 const OTHER_MOST = 0.1
-const OTHER_ROW = 'in no row above'
 
 if (values.out) {
   fs.mkdirSync(values.out, { recursive: true })
@@ -104,7 +104,6 @@ const notCompared = new Set([REFERENCE, ...EXCLUDED_SAMPLES])
 const allExamples = pangenomeExamples(DATASET)
 const haplotypeOf = name => panSNHaplotype(name) ?? name
 const sum = xs => xs.reduce((n, x) => n + x, 0)
-const numberOf = text => Number(text.replaceAll(',', ''))
 
 // What the walk file says of an example, read here: its rows as the page's
 // reader gives them, each member's form, the whole window cut and folded as
@@ -187,7 +186,7 @@ function graphRule({ panel, rows, graph }) {
   return [
     ...(other > OTHER_MOST * placed
       ? [
-          `"${OTHER_ROW}" holds ${other} of ${placed} placed haplotypes, over ${OTHER_MOST * 100}%`,
+          `${other} of ${placed} placed haplotypes are in no row, over ${OTHER_MOST * 100}%`,
         ]
       : []),
     ...(beyond.length === 0
@@ -455,8 +454,6 @@ const readMap = page =>
         const square = b.querySelector('.ui-swatch')
         return {
           name: b.querySelector('.ui-lane-name')?.textContent ?? '',
-          count: b.querySelector('.ui-lane-count')?.textContent ?? '',
-          share: b.querySelector('.ui-lane-share')?.textContent ?? '',
           about: b.getAttribute('aria-label') ?? '',
           button: b.matches('button'),
           disabled: b.getAttribute('aria-disabled') === 'true',
@@ -467,14 +464,11 @@ const readMap = page =>
             : undefined,
         }
       }),
-      rest: [...document.querySelectorAll('.ui-lanes .ui-lane-rest')].map(
-        r => ({
-          name: r.querySelector('.ui-lane-name')?.textContent ?? '',
-          count: r.querySelector('.ui-lane-count')?.textContent ?? '',
-        }),
-      ),
-      head:
-        document.querySelector('.ui-lanes .ui-lane-head')?.textContent ?? '',
+      counts: [
+        ...document.querySelectorAll(
+          '.ui-lane-count, .ui-lane-share, .ui-lane-rest, .ui-lane-head',
+        ),
+      ].map(e => e.textContent),
       lanes: !!document.querySelector('.ui-lanes'),
       body: document.querySelector('.ui-answer')?.textContent ?? '',
     }
@@ -487,11 +481,9 @@ function viewProblems(map, state, facts, window) {
   const sameRows =
     rows.length === map.rows.length &&
     rows.every((w, i) => w.name === map.rows[i].name)
-  const counted = map.rows.flatMap((r, i) =>
-    sameRows && numberOf(r.count) !== rows[i].members.length
-      ? [
-          `row "${r.name}" prints ${r.count === '' ? 'no count' : r.count} where the walks put ${rows[i].members.length} in it`,
-        ]
+  const counted = map.rows.flatMap(r =>
+    /\bof [\d,]+ haplotypes\b/.test(r.about)
+      ? [`row "${r.name}" counts haplotypes in its hover: "${r.about}"`]
       : [],
   )
   const lighting = map.rows.flatMap((r, i) => {
@@ -514,12 +506,6 @@ function viewProblems(map, state, facts, window) {
             : []),
         ]
   })
-  const totals = new Set(
-    map.rows.flatMap(r => {
-      const m = /, [\d,]+ of ([\d,]+) haplotypes/.exec(r.about)
-      return m ? [numberOf(m[1])] : []
-    }),
-  )
   return [
     ...(state.alt?.startsWith(`Graph of ${loc},`)
       ? []
@@ -533,27 +519,14 @@ function viewProblems(map, state, facts, window) {
         ]),
     ...counted,
     ...lighting,
-    ...(totals.size > 1 ? [`shares of ${[...totals].join(' and ')}`] : []),
   ]
 }
 
-// The map's own text: the count column's name, the rest's row, and the box
-function mapProblems(map, facts) {
-  const other = map.rest.find(r => r.name === OTHER_ROW)
-  const expected =
-    sum(facts.rows.map(r => r.members.length)) + (facts.panel?.leftOut ?? 0)
-  const placed = facts.panel?.placed ?? 0
-  const countHead = 'haplotypes'
+// The map's own text: no count column or count row, and the box
+function mapProblems(map) {
   return [
-    ...(map.head.includes(countHead)
-      ? []
-      : [`the count column is not named "${countHead}"`]),
+    ...map.counts.map(t => `the map prints a count column or row: "${t}"`),
     ...(/other forms/.test(map.body) ? ['the page says "other forms"'] : []),
-    ...(placed > expected && numberOf(other?.count ?? '0') !== placed - expected
-      ? [
-          `"${OTHER_ROW}" prints ${other === undefined || other.count === '' ? 'nothing' : other.count} where the walks leave ${placed - expected}`,
-        ]
-      : []),
   ]
 }
 
@@ -599,7 +572,7 @@ async function checkGraph(page, example, opened, facts) {
   }
   const map = await readMap(page)
   problems.push(
-    ...mapProblems(map, facts),
+    ...mapProblems(map),
     ...viewProblems(map, opened, facts, facts.region).map(c => `opens: ${c}`),
   )
   const held = new Set(routes(facts.graph).of.keys())

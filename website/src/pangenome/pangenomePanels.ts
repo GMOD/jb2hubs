@@ -358,9 +358,6 @@ export interface StructuralPanel {
   // structure
   placed: number
   reference: number
-  // those whose form has neither a size change nor a no call at any site:
-  // the reference's length, within 50 bp, wherever the callset calls
-  sameLength: number
   // placed, in no row: StructuralFormsResult's leftOut, by why
   leftOut: number
   leftOutWhy: Record<LeftOut['why'], number>
@@ -982,9 +979,11 @@ export function structuralPanel(
         ? [{ ...f, members: f.members.filter(m => !leftOut.has(m)) }]
         : [],
   )
-  // The walks' `other` form has no structure to draw; its haplotypes are
-  // among the rest.
-  const told = forms.filter(f => !f.other)
+  // The walks' `other` form has no structure to draw, and a form with an
+  // inversion no row the page can name; their haplotypes are among the rest.
+  const told = forms.filter(
+    f => !f.other && !f.marks.some(m => m.kind === 'inversion'),
+  )
   const common = told.filter(f => f.members.length >= result.minCarriers)
   const known = (m: FormMark) =>
     result.written ? writtenAllele(m, alleles) : drawnChangeOf(m, alleles)
@@ -1059,9 +1058,6 @@ export function structuralPanel(
           result.forms.reduce((n, f) => n + f.members.length, 0) +
           result.pastEdge.length,
         reference: reference.length,
-        sameLength: forms
-          .filter(f => !f.other && f.marks.every(m => m.kind === 'inversion'))
-          .reduce((n, f) => n + f.members.length, 0),
         leftOut: leftOut.size,
         leftOutWhy: leftOutCounts(result.leftOut ?? []),
         floorBp: result.floorBp,
