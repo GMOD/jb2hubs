@@ -175,15 +175,15 @@ declined.
 
 ## Which routes each graph serves
 
-|             | graph route                  | variant route                                   | walk route                                       |
-| ----------- | ---------------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| human       | the base-level walk file     | HPRC `wave`, split and filtered here            | the walk file                                    |
-| bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                      | a minigraph walk file, from the graphs' P lines  |
-| mouse       | built here                   | `minigraph --call`, run here, unpublished       | a minigraph walk file, each assembly mapped back |
-| arabidopsis | built here                   | `minigraph --call`, run here, unpublished       | none                                             |
+|             | graph route                  | variant route                                          | walk route                                       |
+| ----------- | ---------------------------- | ------------------------------------------------------ | ------------------------------------------------ |
+| human       | the base-level walk file     | HPRC `wave`, split and filtered here                   | the walk file                                    |
+| bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                             | a minigraph walk file, from the graphs' P lines  |
+| mouse       | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
+| arabidopsis | built here                   | `minigraph --call`, run here, unpublished              | none                                             |
 | fly         | built here                   | `minigraph --call`, run here, published, no `graphVcf` | a minigraph walk file, each assembly mapped back |
 | rice        | built here                   | `minigraph --call`, run here, published, no `graphVcf` | a minigraph walk file, each assembly mapped back |
-| dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here | the walk file                                    |
+| dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
 
 Fly and rice publish their `minigraph --call` VCF in the Files table but wire no
 `graphVcf`: its merge2vcf records carry lengths only in INFO/ALEN, which the
