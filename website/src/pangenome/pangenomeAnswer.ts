@@ -42,6 +42,8 @@ export interface Reading {
   // Undefined where nothing in the window tells the haplotypes apart.
   panel?: StructuralPanel
   pastEdge: number
+  // those `pastEdge` counts
+  notReadWhole: string[]
   // the reasons the haplotypes no row could hold are set apart, and those with
   // a structure fewer than 1% share and no such reason
   leftOut: ReturnType<typeof leftOutCounts>
@@ -179,6 +181,7 @@ async function readForms(
       alleles,
     }),
     pastEdge: forms.pastEdge.length,
+    notReadWhole: forms.pastEdge,
     leftOut: leftOutCounts(leftOut),
     setApart: leftOut.map(l =>
       l.change

@@ -15,12 +15,7 @@ import {
 } from './pangenomeMapLayout.ts'
 import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
-import {
-  leftOutRowName,
-  leftOutTitle,
-  percent,
-  referenceRowLabel,
-} from './pangenomeProse.ts'
+import { countRows, percent, referenceRowLabel } from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -330,10 +325,7 @@ export default function PangenomeMap({
   const namedSet = new Set(named)
   const shade = genes.filter(g => namedSet.has(g.symbol))
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
-  const { rows, placed: aligned, unplaced, pastEdge, leftOut } = panel
-  const uncalled = unplaced - pastEdge
-  const total = aligned + uncalled
-  const shown = rows.reduce((n, r) => n + r.shares, 0) + leftOut + pastEdge
+  const { rows } = panel
   return (
     <>
       <div
@@ -375,35 +367,12 @@ export default function PangenomeMap({
             />
           )
         })}
-        {aligned > shown && (
+        {countRows(panel).map(r => (
           <CountRow
-            name="in no row above"
-            count={aligned - shown}
-            share={percent(aligned - shown, aligned)}
+            key={r.name}
+            {...r}
           />
-        )}
-        {leftOut > 0 && (
-          <CountRow
-            name={leftOutRowName(panel.leftOutWhy, panel.floorBp ?? 0)}
-            count={leftOut}
-            share={percent(leftOut, aligned)}
-            title={leftOutTitle(panel)}
-          />
-        )}
-        {unplaced * 100 >= total && uncalled > 0 && (
-          <CountRow
-            name={`${uncalled} with no call here`}
-            title={`No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${aligned}`}
-          />
-        )}
-        {pastEdge > 0 && (
-          <CountRow
-            name="not read whole here"
-            count={pastEdge}
-            share={percent(pastEdge, aligned)}
-            title={`${pastEdge} of ${total} haplotypes have a change reaching beyond the window's edge that was not read whole`}
-          />
-        )}
+        ))}
       </div>
       <Legend
         drawn={

@@ -10,14 +10,19 @@ import {
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { structuralPanel } from './pangenomePanels.ts'
 import {
+  THREADS_CAPTION,
+  abridgedSummary,
   bp,
   carriersHere,
+  countRows,
   foldCaption,
+  longBandKey,
   headline,
   leftOutRowName,
   leftOutTitle,
   percent,
   readingSentence,
+  rowsOnlyCaption,
   readingStage,
   referenceRowLabel,
   spoken,
@@ -287,6 +292,7 @@ const reading = (r: Partial<Reading>): Reading => ({
   source: 'walks',
   haplotypes: 462,
   pastEdge: 0,
+  notReadWhole: [],
   leftOut: { inside: 0, past: 0, partly: 0 },
   setApart: [],
   rareCarriers: [],
@@ -604,4 +610,81 @@ test("the graph's caption states the threshold the worker folded under", () => {
 
 test('a graph nothing was folded in has no fold caption', () => {
   assert.equal(foldCaption(0), undefined)
+})
+
+test("a long band's key counts its haplotypes and floors their least length, so the bp it gives is one they all carry", () => {
+  assert.equal(
+    longBandKey({ haplotypes: 63, leastBp: 151_658 }),
+    '63 haplotypes carry 150 kb or more of their own sequence here, paler where only some do',
+  )
+  assert.equal(
+    longBandKey({ haplotypes: 1, leastBp: 1_999 }),
+    '1 haplotype carries 1.9 kb or more of their own sequence here, paler where only some do',
+  )
+  assert.equal(
+    longBandKey({ haplotypes: 2, leastBp: 999 }),
+    '2 haplotypes carry 999 bp or more of their own sequence here, paler where only some do',
+  )
+})
+
+test('the threads caption says what a thread is', () => {
+  assert.equal(
+    THREADS_CAPTION,
+    'Each thread is one route through the graph and the haplotypes that take it.',
+  )
+})
+
+// chr22:18,682,622-18,782,622 holds more steps than the reader cuts at once
+// with all 462 haplotypes, and draws the 119 with a call
+test("a graph of the rows' haplotypes alone says which of the map's haplotypes it leaves out", () => {
+  assert.equal(
+    rowsOnlyCaption({ called: 119, notReadWhole: 341, noCall: 2 }),
+    'Drawn from the 119 haplotypes with a call here, without the 341 not read whole here and the 2 with no call here: with them, the graph is too large to draw.',
+  )
+})
+
+// chr16:14,932,805-14,952,805: "108 haplotypes are only partly loaded here"
+// beside the map's "not read whole here: 145" read as two counts of one
+// thing; none of the 108 is among the 145
+test("the abridged walks are counted by the map's groups", () => {
+  assert.equal(
+    abridgedSummary({ called: 17, notReadWhole: 0, noCall: 91 }),
+    '108 haplotypes are drawn by length alone where they leave the reference: 17 with a call here, 0 not read whole here and 91 with no call here',
+  )
+  assert.equal(
+    abridgedSummary({ called: 0, notReadWhole: 1, noCall: 0 }),
+    '1 haplotype is drawn by length alone where they leave the reference: 0 with a call here, 1 not read whole here and 0 with no call here',
+  )
+})
+
+// chr16: 62, 31 and 9 placed, 145 not read whole, and "215 with no call
+// here" with no count beside them, so nothing showed the 462
+test("the map's count rows add with its rows to every haplotype of the read", () => {
+  const panel = {
+    rows: [{ shares: 62 }, { shares: 31 }],
+    placed: 247,
+    unplaced: 360,
+    pastEdge: 145,
+    leftOut: 0,
+    leftOutWhy: { inside: 0, past: 0, partly: 0 },
+    floorBp: 50,
+  }
+  const rows = countRows(panel)
+  assert.deepEqual(
+    rows.map(r => [r.name, r.count, 'share' in r ? r.share : undefined]),
+    [
+      ['in no row above', 9, '4%'],
+      ['not read whole here', 145, '59%'],
+      ['with no call here', 215, undefined],
+      ['all haplotypes here', 462, undefined],
+    ],
+  )
+  assert.equal(
+    62 + 31 + rows.slice(0, -1).reduce((n, r) => n + r.count, 0),
+    rows.at(-1)?.count,
+  )
+  assert.deepEqual(
+    countRows({ ...panel, unplaced: 145 }).map(r => r.name),
+    ['in no row above', 'not read whole here'],
+  )
 })

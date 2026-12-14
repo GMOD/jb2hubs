@@ -40,6 +40,42 @@ export function humanBytes(bytes: number) {
 export const foldCaption = (belowBp: number) =>
   belowBp > 0 ? `Changes under ${bp(belowBp)} are left out.` : undefined
 
+const atLeastBp = (n: number) => {
+  const step = n >= 1000 ? 10 ** (Math.floor(Math.log10(n)) - 1) : 1
+  return bp(Math.floor(n / step) * step)
+}
+
+export const longBandKey = ({
+  haplotypes,
+  leastBp,
+}: {
+  haplotypes: number
+  leastBp: number
+}) =>
+  `${count(haplotypes, 'haplotype')} ${haplotypes === 1 ? 'carries' : 'carry'} ${atLeastBp(leastBp)} or more of their own sequence here, paler where only some do`
+
+export const THREADS_CAPTION =
+  'Each thread is one route through the graph and the haplotypes that take it.'
+
+// The haplotypes of the read as the map counts them: those with a call here,
+// in a row or in none, those not read whole and those with no call
+export interface ReadGroups {
+  called: number
+  notReadWhole: number
+  noCall: number
+}
+
+const groupsText = ({ called, notReadWhole, noCall }: ReadGroups) =>
+  `${called.toLocaleString('en-US')} with a call here, ${notReadWhole.toLocaleString('en-US')} not read whole here and ${noCall.toLocaleString('en-US')} with no call here`
+
+export const rowsOnlyCaption = ({ called, notReadWhole, noCall }: ReadGroups) =>
+  `Drawn from the ${count(called, 'haplotype')} with a call here, without the ${notReadWhole.toLocaleString('en-US')} not read whole here and the ${noCall.toLocaleString('en-US')} with no call here: with them, the graph is too large to draw.`
+
+export const abridgedSummary = (groups: ReadGroups) => {
+  const n = groups.called + groups.notReadWhole + groups.noCall
+  return `${count(n, 'haplotype')} ${n === 1 ? 'is' : 'are'} drawn by length alone where they leave the reference: ${groupsText(groups)}`
+}
+
 // One share format for the page: a nonzero share under 1% reads "<1%".
 export const percent = (n: number, of: number) =>
   n > 0 && n < of / 100 ? '<1%' : `${Math.round((100 * n) / of)}%`
@@ -151,6 +187,64 @@ export const leftOutReasons = (leftOut: Reading['leftOut'], floorBp: number) =>
       r => `${r.n.toLocaleString('en-US')} ${r.says}`,
     ),
   )
+
+// The map's rows under its rows of changes, which with them add to every
+// haplotype of the read: those in no row, those left out, those not read
+// whole, each with its share of the haplotypes placed or not read whole, and
+// those with no call, with no share, then all of them
+export function countRows(
+  panel: { rows: readonly { shares: number }[] } & Pick<
+    StructuralPanel,
+    'placed' | 'unplaced' | 'pastEdge' | 'leftOut' | 'leftOutWhy' | 'floorBp'
+  >,
+) {
+  const { rows, placed, unplaced, pastEdge, leftOut } = panel
+  const uncalled = unplaced - pastEdge
+  const total = placed + uncalled
+  const other =
+    placed - rows.reduce((n, r) => n + r.shares, 0) - leftOut - pastEdge
+  return [
+    ...(other > 0
+      ? [
+          {
+            name: 'in no row above',
+            count: other,
+            share: percent(other, placed),
+          },
+        ]
+      : []),
+    ...(leftOut > 0
+      ? [
+          {
+            name: leftOutRowName(panel.leftOutWhy, panel.floorBp ?? 0),
+            count: leftOut,
+            share: percent(leftOut, placed),
+            title: leftOutTitle(panel),
+          },
+        ]
+      : []),
+    ...(pastEdge > 0
+      ? [
+          {
+            name: 'not read whole here',
+            count: pastEdge,
+            share: percent(pastEdge, placed),
+            title: `${pastEdge} of ${total} haplotypes have a change reaching beyond the window's edge that was not read whole`,
+          },
+        ]
+      : []),
+    ...(uncalled > 0
+      ? [
+          {
+            name: 'with no call here',
+            count: uncalled,
+            title: `No call for ${uncalled} of ${total} haplotypes in this window; shares are of the other ${placed}`,
+          },
+          { name: 'all haplotypes here', count: total },
+        ]
+      : []),
+  ]
+}
 
 export const leftOutTitle = (
   panel: Pick<StructuralPanel, 'leftOutWhy' | 'floorBp'>,

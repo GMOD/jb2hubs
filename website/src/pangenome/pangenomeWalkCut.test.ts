@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
-import { drawEveryOrPlaced, graphHaplotypes } from './pangenomeGraphLayout.ts'
+import {
+  drawEveryOrPlaced,
+  graphHaplotypes,
+  paleBands,
+  readGroupsOf,
+  threadsShareANode,
+} from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
   cutWalks,
@@ -193,6 +199,73 @@ test('a window too large to draw with every haplotype draws those of the rows', 
     drawEveryOrPlaced(() => Promise.reject(new Error('unreachable')), request),
     { message: 'unreachable' },
   )
+})
+
+test("a drawing of the rows' haplotypes alone counts those it draws and those it leaves out", async () => {
+  const tooLarge = Object.assign(new Error('too large'), {
+    regionTooLarge: true,
+  })
+  const draw = (haplotypes: string[], rowsOnly?: unknown) =>
+    haplotypes.length > 2 ? Promise.reject(tooLarge) : Promise.resolve(rowsOnly)
+  assert.deepEqual(
+    await drawEveryOrPlaced(draw, {
+      haplotypes: ['A#1', 'B#1', 'C#1'],
+      placed: ['A#1'],
+    }),
+    { drawn: 1, others: 2 },
+  )
+  assert.equal(
+    await drawEveryOrPlaced(draw, { haplotypes: ['A#1'], placed: ['A#1'] }),
+    undefined,
+  )
+})
+
+test("haplotypes are counted by the map's groups, a called one never as not read whole", () => {
+  assert.deepEqual(
+    readGroupsOf(['A#1', 'B#1', 'C#1', 'D#1'], ['A#1', 'D#1'], ['B#1', 'D#1']),
+    { called: 2, notReadWhole: 1, noCall: 1 },
+  )
+})
+
+// chr16:14,932,805-14,952,805 drew a node of the reference with six lanes of
+// the lit rows on it, each passing it once, and no key or caption said why
+test('a node two threads pass is shared, one thread passing a node twice is not', () => {
+  assert.equal(
+    threadsShareANode([
+      { count: 3, nodeIds: ['1', '2'] },
+      { count: 1, nodeIds: ['1', '5'] },
+    ]),
+    true,
+  )
+  assert.equal(
+    threadsShareANode([{ count: 2, nodeIds: ['1', '2', '1'] }]),
+    false,
+  )
+  assert.equal(
+    threadsShareANode([{ nodeIds: ['1', '2'] }, { count: 1, nodeIds: ['1'] }]),
+    false,
+  )
+})
+
+// chr16's band of 63 haplotypes runs 151,658 to 269,281 bp; a band of one
+// group of lengths draws no pale stretch
+test('the pale bands count their haplotypes once and the least bp of any', () => {
+  assert.deepEqual(
+    paleBands([
+      {
+        siteGroups: [{ minLength: 151_658 }, { minLength: 260_000 }],
+        walkedBy: ['A#1', 'B#1'],
+      },
+      {
+        siteGroups: [{ minLength: 2_100 }, { minLength: 3_400 }],
+        walkedBy: ['B#1', 'C#2'],
+      },
+      { siteGroups: [{ minLength: 900 }], walkedBy: ['D#1'] },
+      { walkedBy: ['E#1'] },
+    ]),
+    { haplotypes: 3, leastBp: 2_100 },
+  )
+  assert.equal(paleBands([{ siteGroups: [{ minLength: 900 }] }]), undefined)
 })
 
 test('a contig the walk file lacks is an error, not an empty graph', async () => {

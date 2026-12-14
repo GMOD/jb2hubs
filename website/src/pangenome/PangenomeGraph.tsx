@@ -6,8 +6,18 @@
 import '../styles/pangenome.css'
 
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
-import { GRAPH_LAYOUTS, layoutClient } from './pangenomeGraphLayout.ts'
-import { bp, foldCaption } from './pangenomeProse.ts'
+import {
+  GRAPH_LAYOUTS,
+  layoutClient,
+  readGroupsOf,
+} from './pangenomeGraphLayout.ts'
+import {
+  THREADS_CAPTION,
+  abridgedSummary,
+  bp,
+  foldCaption,
+  rowsOnlyCaption,
+} from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
 
 import type { GraphLayout, GraphRequest } from './pangenomeGraphLayout.ts'
@@ -48,19 +58,37 @@ export default function PangenomeGraph({
   region,
   drawing,
   layout,
+  called,
+  notReadWhole,
   onLayout,
   onExpand,
 }: {
   region: ParsedRegion
   drawing: ReturnType<typeof useGraphDrawing>
   layout: GraphLayout
+  // the read's haplotypes with a call here, and those not read whole
+  called: string[]
+  notReadWhole: string[]
   onLayout: (layout: GraphLayout) => void
   onExpand: (haplotype: string) => void
 }) {
   const { data, error, isLoading, failed } = drawing
   const drawn = data?.region ?? region
   const loc = `${drawn.chrom}:${drawn.start + 1}-${drawn.end}`
-  const caption = data && foldCaption(data.foldedBelowBp)
+  const caption =
+    data &&
+    [
+      foldCaption(data.foldedBelowBp),
+      data.threadsShare && THREADS_CAPTION,
+      data.rowsOnly &&
+        rowsOnlyCaption({
+          called: data.rowsOnly.drawn,
+          notReadWhole: notReadWhole.length,
+          noCall: data.rowsOnly.others - notReadWhole.length,
+        }),
+    ]
+      .filter(Boolean)
+      .join(' ')
   const lit =
     data && data.lit.length > 0
       ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}`
@@ -120,9 +148,13 @@ export default function PangenomeGraph({
       {data && data.abridged.length > 0 && (
         <details className="ui-fold">
           <summary>
-            {data.abridged.length === 1
-              ? '1 haplotype is only partly loaded here'
-              : `${data.abridged.length} haplotypes are only partly loaded here`}
+            {abridgedSummary(
+              readGroupsOf(
+                data.abridged.map(w => w.haplotype),
+                called,
+                notReadWhole,
+              ),
+            )}
           </summary>
           <p className="ui-hint">
             Click a name to load that haplotype in full.

@@ -57,9 +57,12 @@ export interface GraphRequest {
 }
 
 // the drawing's SVG, the differences under how many bp it leaves out (0 where
-// it is unfolded), the walks it draws abridged, the haplotypes in its cut, and
+// it is unfolded), the walks it draws abridged, the haplotypes in its cut,
 // each lit row by the haplotype that stands for it: the CSS colour its lanes
-// are drawn in and the haplotypes they hold
+// are drawn in and the haplotypes they hold, whether a node carries more than
+// one thread, the bands its key counts as drawn paler past their shortest
+// lengths, and, where it draws the rows' haplotypes alone, how many it draws
+// and how many of the read it leaves out
 export interface Drawn {
   image: string
   foldedBelowBp: number
@@ -67,6 +70,29 @@ export interface Drawn {
   abridged: AbridgedWalk[]
   held: string[]
   lit: { haplotype: string; swatch: string; haplotypes: string[] }[]
+  threadsShare: boolean
+  paleBands?: { haplotypes: number; leastBp: number }
+  rowsOnly?: { drawn: number; others: number }
+}
+
+// Haplotypes counted as the map counts the read's: with a call here, not
+// read whole, else with no call
+export function readGroupsOf(
+  haplotypes: readonly string[],
+  called: readonly string[],
+  notReadWhole: readonly string[],
+) {
+  const calledSet = new Set(called)
+  const notWhole = new Set(notReadWhole)
+  const inCalled = haplotypes.filter(h => calledSet.has(h)).length
+  const inNotWhole = haplotypes.filter(
+    h => !calledSet.has(h) && notWhole.has(h),
+  ).length
+  return {
+    called: inCalled,
+    notReadWhole: inNotWhole,
+    noCall: haplotypes.length - inCalled - inNotWhole,
+  }
 }
 
 export const graphHaplotypes = ({ order, omitted }: MatrixRows) => ({
@@ -75,7 +101,7 @@ export const graphHaplotypes = ({ order, omitted }: MatrixRows) => ({
 })
 
 export const drawEveryOrPlaced = <T>(
-  draw: (haplotypes: string[]) => Promise<T>,
+  draw: (haplotypes: string[], rowsOnly?: Drawn['rowsOnly']) => Promise<T>,
   { haplotypes, placed }: Pick<GraphRequest, 'haplotypes' | 'placed'>,
 ) =>
   draw(haplotypes).catch((e: unknown) => {
@@ -84,11 +110,49 @@ export const drawEveryOrPlaced = <T>(
       'regionTooLarge' in e &&
       placed.length < haplotypes.length
     ) {
-      return draw(placed)
+      return draw(placed, {
+        drawn: placed.length,
+        others: haplotypes.length - placed.length,
+      })
     } else {
       throw e
     }
   })
+
+export function threadsShareANode(
+  paths: readonly { count?: number; nodeIds: readonly string[] }[],
+) {
+  const threads = new Map<string, number>()
+  for (const { count, nodeIds } of paths) {
+    for (const id of count === undefined ? [] : new Set(nodeIds)) {
+      threads.set(id, (threads.get(id) ?? 0) + 1)
+    }
+  }
+  return [...threads.values()].some(n => n > 1)
+}
+
+// The haplotypes of the bands drawn paler past their shortest group of
+// lengths, and the least bp any of them carries there
+export function paleBands(
+  nodes: readonly {
+    siteGroups?: readonly { minLength: number }[]
+    walkedBy?: readonly string[]
+  }[],
+) {
+  const pale = nodes.flatMap(({ siteGroups = [], walkedBy = [] }) => {
+    const [shortest] = siteGroups
+    return shortest && siteGroups.length > 1 ? [{ shortest, walkedBy }] : []
+  })
+  return pale.length > 0
+    ? {
+        haplotypes: new Set(pale.flatMap(n => n.walkedBy)).size,
+        leastBp: pale.reduce(
+          (least, n) => Math.min(least, n.shortest.minLength),
+          Infinity,
+        ),
+      }
+    : undefined
+}
 
 export const windowKey = (
   walksUrl: string,

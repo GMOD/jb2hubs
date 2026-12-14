@@ -316,6 +316,8 @@ function Answer({
           region={region}
           drawing={drawing}
           layout={layout}
+          called={reading?.matrixRows.order ?? []}
+          notReadWhole={reading?.notReadWhole ?? []}
           onLayout={setLayout}
           onExpand={haplotype => {
             setExpand([...expand, haplotype])
