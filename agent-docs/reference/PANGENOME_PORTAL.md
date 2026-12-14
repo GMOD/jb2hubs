@@ -310,8 +310,8 @@ their version):
     chromosome in all 327 renames that moved a gene between chromosomes on a
     placed contig (215 of them OR4F5 to OR4F17 on chr19), and matched the IGK
     cluster the copy sits in, judged by distance from IGKC, in 463 of 465.
-  - Goodness decides where the graph places both or neither, or holds no walk of
-    the haplotype (HG00272's two).
+  - Where the graph places both or neither, or holds no walk of the haplotype
+    (HG00272's two), both models stay, named as CAT names them.
 - **A gene GRCh38's primary assembly lacks gets a model from a row in
   `pangenomeLocusGenes.ts`.** CAT projects only GENCODE's primary annotation, so
   GSTT1 and LILRA3, which GENCODE annotates on alt contigs, had no model on any

@@ -191,11 +191,11 @@ function placedHere(t: CatTranscript, placements: Placements | undefined) {
   return shared > (t.end - t.start) / 2 && shared > projected / 2
 }
 
-// Of two stacked genes, the one the graph places here keeps the locus, and
-// failing that the better-aligned one. Goodness alone keeps DRB5 on a
-// haplotype's DRB1, where CAT scores DRB5 at its default of 100 and DRB1 at
-// 92%, and the same scores must keep GSTM2 over GSTM1 at 93.4% where the
-// haplotype lacks GSTM1.
+// Positive when the haplotype's walk places `a` here and not `b`, negative the
+// other way round, and 0 where it places both, neither, or there is no walk
+// data, since CAT's alignment goodness does not tell the copies apart: it
+// scores DRB5 at its default of 100 on a haplotype's DRB1, where DRB1 scores
+// 92%.
 function better(
   a: CatTranscript,
   b: CatTranscript,
@@ -203,12 +203,7 @@ function better(
 ) {
   const pa = placedHere(a, placements)
   const pb = placedHere(b, placements)
-  return (
-    (pa === undefined || pb === undefined ? 0 : Number(pa) - Number(pb)) ||
-    a.goodness - b.goodness ||
-    length(a.cds) - length(b.cds) ||
-    byId(a, b)
-  )
+  return pa === undefined || pb === undefined ? 0 : Number(pa) - Number(pb)
 }
 
 function stackedPairs(models: CatTranscript[], reference: Reference) {
@@ -246,8 +241,9 @@ function unstack(
 ) {
   const dropped = new Set<CatTranscript>()
   for (const [a, b] of stackedPairs(models, reference)) {
-    if (!dropped.has(a) && !dropped.has(b)) {
-      dropped.add(better(a, b, placements) > 0 ? b : a)
+    const order = better(a, b, placements)
+    if (order !== 0 && !dropped.has(a) && !dropped.has(b)) {
+      dropped.add(order > 0 ? b : a)
     }
   }
   return models.filter(t => !dropped.has(t))

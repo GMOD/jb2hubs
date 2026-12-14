@@ -233,25 +233,6 @@ const phantom = (gstm1Score: string, gstm1Ref = 'ENST00000309851.10') => [
   row('CDS', 5001, 5400, 'Parent=T1'),
 ]
 
-test('a gene projected onto another gene’s coding exons is dropped', () => {
-  const result = read(phantom('9340'), gstm)
-  assert.deepEqual(
-    result.models.map(t => t.name),
-    ['GSTM2'],
-  )
-  assert.equal(result.stacked, 1)
-})
-
-test('of two stacked genes, the one CAT aligned better keeps the locus', () => {
-  const realigned = phantom('9340').map(l =>
-    l.includes('ID=T2;') ? l.replace('\t100\t', '\t9200\t') : l,
-  )
-  assert.deepEqual(
-    models(realigned, gstm).map(t => t.name),
-    ['GSTM1'],
-  )
-})
-
 const placed = (spans: Record<string, [number, number][]>): Placements =>
   new Map(
     Object.entries(spans).map(([source, ranges]) => [
@@ -259,6 +240,25 @@ const placed = (spans: Record<string, [number, number][]>): Placements =>
       ranges.map(([start, end]) => ({ refName: 'CM094060.1', start, end })),
     ]),
   )
+
+test('both stay, named as CAT names them, where the walk places both, neither, or there is no walk data', () => {
+  const both = placed({
+    'ENST00000241337.9': [[1000, 8010]],
+    'ENST00000309851.10': [[1000, 8010]],
+  })
+  const neither = placed({
+    'ENST00000241337.9': [],
+    'ENST00000309851.10': [],
+  })
+  for (const placements of [both, neither, undefined]) {
+    const result = read(phantom('9340'), gstm, placements)
+    assert.deepEqual(
+      result.models.map(t => t.name),
+      ['GSTM2', 'GSTM1'],
+    )
+    assert.equal(result.stacked, 0)
+  }
+})
 
 test('of stacked GSTM2 and GSTM1, the graph keeps GSTM2 where the haplotype lacks GSTM1, though CAT aligned GSTM1 better', () => {
   const realigned = phantom('9340').map(l =>

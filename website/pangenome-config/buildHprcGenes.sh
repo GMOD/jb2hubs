@@ -243,9 +243,8 @@ the release CAT projected:
   DRB1). The converter keeps the gene whose source transcript's GRCh38 span
   the haplotype's walk crosses at the model, in the pangenome graph's walk file
   $WALKS_URL.
-  Where the walk crosses both spans there or neither, it keeps the gene with
-  the better CAT alignment goodness (the GFF3 score column; CAT's default
-  there counts as a full match).
+  Where the walk crosses both spans there or neither, both models stay, named
+  as CAT names them.
 - Genes spanning over 5 Mb are dropped.
 
 GRCh38.genes.bed.gz is GRCh38's own, from the same GENCODE v48 by the same
