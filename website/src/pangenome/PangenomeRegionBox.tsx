@@ -19,6 +19,7 @@ import {
   rowsFocusable,
   syntenyLanes,
 } from './pangenomeAnswer.ts'
+import { COMPLEX_REGION, graphTooComplex } from './pangenomeComplex.ts'
 import {
   ANSWER_DEADLINE_MS,
   PATIENT_ANSWER_DEADLINE_MS,
@@ -29,7 +30,6 @@ import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
 import { graphHaplotypes, graphLayoutOf } from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
-import { COMPLEX_REGION, graphTooComplex } from './pangenomeComplex.ts'
 import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP, isWide } from './pangenomeWindow.ts'
