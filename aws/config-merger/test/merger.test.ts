@@ -155,6 +155,42 @@ describe('mergeConfigs', () => {
     ).toEqual(['hg38', 'GCF_000001735.4'])
   })
 
+  it('keeps one text search adapter per index, ixLocation or ixFilePath', () => {
+    const hg38 = 'https://jbrowse.org/ucsc/hg38/'
+    const result = mergeConfigs([
+      {
+        aggregateTextSearchAdapters: [
+          {
+            type: 'TrixTextSearchAdapter',
+            ixFilePath: { uri: 'trix/hg38.ix', baseUri: hg38 },
+            assemblyNames: ['hg38'],
+          },
+        ],
+      },
+      {
+        aggregateTextSearchAdapters: [
+          {
+            type: 'TrixTextSearchAdapter',
+            ixLocation: { uri: `${hg38}trix/hg38.ix` },
+            assemblyNames: ['hg38'],
+          },
+          {
+            type: 'TrixTextSearchAdapter',
+            ixLocation: {
+              uri: 'trix/hg19.ix',
+              baseUri: 'https://jbrowse.org/ucsc/hg19/',
+            },
+            assemblyNames: ['hg19'],
+          },
+        ],
+      },
+    ])
+
+    expect(
+      result.aggregateTextSearchAdapters?.map(a => a.assemblyNames[0]),
+    ).toEqual(['hg38', 'hg19'])
+  })
+
   it('keeps a v4 adapter that names its id', () => {
     const result = mergeConfigs([
       {

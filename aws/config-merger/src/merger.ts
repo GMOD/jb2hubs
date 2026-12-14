@@ -42,10 +42,11 @@ function mergeTracks(configs: JBrowseConfig[]): Track[] {
   )
 }
 
-// Two adapters are one index when their .ix resolves to the same url;
+// Two adapters are one index when their .ix resolves to the same url, whether
+// a v4 config spells it ixFilePath or a v5 text-index writes ixLocation;
 // addRelativeUris has put each config's own url beside a relative one
 function textSearchKey(adapter: AggregateTextSearchAdapter) {
-  const ix = adapter.ixFilePath
+  const ix = adapter.ixLocation ?? adapter.ixFilePath
   const uri = isRecord(ix) && typeof ix.uri === 'string' ? ix.uri : undefined
   const baseUri =
     isRecord(ix) && typeof ix.baseUri === 'string' ? ix.baseUri : undefined
