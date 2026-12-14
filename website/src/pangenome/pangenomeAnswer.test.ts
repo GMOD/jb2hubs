@@ -46,6 +46,7 @@ test('a walk file the server refuses keeps the launches', async t => {
     ...HPRC_DATASET,
     walksUrl: `${server.base}/walks.gz`,
     svStatesUrl: undefined,
+    svStatesCalls: undefined,
     reference: {
       ...HPRC_DATASET.reference,
       geneGffUrl: `${server.base}/genes.gff3.gz`,

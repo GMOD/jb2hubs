@@ -433,9 +433,7 @@ for (const dataset of PANGENOME_DATASETS) {
       `${dataset.id}: README ${dataset.build.readmeUrl} answered ${served.why}`,
     )
   }
-  const counts = JSON.stringify(
-    await readHaplotypeCounts(dataset).catch(e => ({ unread: String(e) })),
-  )
+  const counts = JSON.stringify(await readHaplotypeCounts(dataset))
   if (counts !== JSON.stringify(dataset.haplotypeCounts)) {
     methodProblems.push(
       `${dataset.id}: the header reads ${counts}, the page states ` +
