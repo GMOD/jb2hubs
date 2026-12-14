@@ -8,10 +8,10 @@ export const MIN_MATES = 3
 // the most lanes a star opens on; the lane picker offers every other mate
 const MAX_DEFAULT_LANES = 9
 
-function gcLayer() {
+function gcLaneTrack() {
   return {
     name: 'GC',
-    adapter: { type: 'GCContentAdapter', window: 1000, step: 1000 },
+    fromSequence: { type: 'GCContentAdapter', window: 1000, step: 1000 },
     height: GC_BAND,
     marks: [{ mark: 'bar', encoding: { y: 'score' } }],
   }
@@ -270,7 +270,7 @@ export function multiwayStarTrack({
               10,
           ) * 10,
         ...(geneTrackId ? { laneGeneTracks: [geneTrackId] } : {}),
-        laneLayers: [gcLayer()],
+        laneTracks: [gcLaneTrack()],
       },
     ],
   }

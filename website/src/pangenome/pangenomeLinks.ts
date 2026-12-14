@@ -175,8 +175,8 @@ const GENE_ROW_HEIGHT_PX = 60
 const geneRow = (graph: PangenomeGraphBrowser) => ({
   trackId: graph.geneTrackId,
   type: 'LinearBasicDisplay',
-  geneGlyphMode: 'longestCoding',
-  displayMode: 'compact',
+  transcripts: { mode: 'representative' },
+  compactness: 'compact',
   height: GENE_ROW_HEIGHT_PX,
 })
 

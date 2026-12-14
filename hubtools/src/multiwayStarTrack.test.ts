@@ -125,10 +125,10 @@ describe('multiwayStarTrack', () => {
         displayId: 'hg38_liftOver_multiway-MultiWaySyntenyDisplay',
         height: 200,
         laneGeneTracks: ['hg38-ncbiRefSeq'],
-        laneLayers: [
+        laneTracks: [
           {
             name: 'GC',
-            adapter: {
+            fromSequence: {
               type: 'GCContentAdapter',
               window: 1000,
               step: 1000,

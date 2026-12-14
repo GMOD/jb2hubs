@@ -352,8 +352,8 @@ const GWAS_ROW = {
 const geneRow = {
   trackId: HPRC_GRAPH_BROWSER.geneTrackId,
   type: 'LinearBasicDisplay',
-  geneGlyphMode: 'longestCoding',
-  displayMode: 'compact',
+  transcripts: { mode: 'representative' },
+  compactness: 'compact',
   height: 60,
 }
 

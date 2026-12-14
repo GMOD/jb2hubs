@@ -18,10 +18,10 @@ jbrowse-components first are in
 - **A whole-genome entry point.** The whole-genome ribbon launch is a hairball
   (711 × 61 regions). Three launches over the same merged config and liftOver
   track read well, and none needs a derived file:
-  - a `DotplotView` with `views: [{assembly, displayedRegionNames}, …]` and
+  - a `DotplotView` with `views: [{assembly, regions}, …]` and
     `minAlignmentLength: 100000`, the classic human–mouse figure;
-  - a `CircularView` with `assembly: [a, b]`, per-assembly
-    `displayedRegionNames`, `minAlignmentLength: 1000000` and `autoDiagonalize`;
+  - a `CircularView` with `assembly: [a, b]`, per-assembly `regions`,
+    `minAlignmentLength: 1000000` and `autoDiagonalize`;
   - ribbons narrowed to the main chromosomes, `minAlignmentLength: 100000`, no
     gene tracks.
 
