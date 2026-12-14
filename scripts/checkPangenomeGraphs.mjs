@@ -9,7 +9,8 @@
 // A graph page:
 // - opens on its whole window as one folded graph, and draws it whole on
 //   every click
-// - holds in its rows all but 10% or less of its placed haplotypes
+// - holds in its rows all but 10% or less of its placed haplotypes, those
+//   with an inversion aside, since the page names no inversion
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off the reference's route
@@ -169,10 +170,24 @@ function routes(graph) {
 }
 
 // The rule a graph page meets, read off the walks alone
-function graphRule({ panel, rows, graph }) {
+function graphRule({ panel, rows, graph, departures, region }) {
   const placed = panel?.placed ?? 0
+  const inRows = new Set(rows.flatMap(r => r.members))
+  const inverted = [...departures].filter(
+    ([h, { departures: ds }]) =>
+      !inRows.has(h) &&
+      ds.some(
+        d =>
+          d.invertedBp >= (panel?.floorBp ?? 0) &&
+          d.refEnd > region.start &&
+          d.refStart < region.end,
+      ),
+  ).length
   const other =
-    placed - (panel?.leftOut ?? 0) - sum(rows.map(r => r.members.length))
+    placed -
+    (panel?.leftOut ?? 0) -
+    sum(rows.map(r => r.members.length)) -
+    inverted
   const { reference, of } = routes(graph)
   const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
   const referenceRow = rows[0]
