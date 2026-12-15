@@ -90,9 +90,9 @@ export default function PangenomeGraph({
       .join(' ')
   const lit =
     data && data.lit.length > 0
-      ? `lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}`
-      : 'no row lit'
-  const alt = [`Graph of ${loc}, ${lit}.`, caption].filter(Boolean).join(' ')
+      ? `, lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}`
+      : ''
+  const alt = [`Graph of ${loc}${lit}.`, caption].filter(Boolean).join(' ')
   const notes = [caption, data && !failed && isLoading && 'Redrawing…']
     .filter(Boolean)
     .join(' ')

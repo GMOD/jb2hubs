@@ -19,7 +19,7 @@ import {
   rowsFocusable,
   syntenyLanes,
 } from './pangenomeAnswer.ts'
-import { COMPLEX_REGION, graphTooComplex } from './pangenomeComplex.ts'
+import { SYNTENY_LINK, answerParts } from './pangenomeComplex.ts'
 import {
   ANSWER_DEADLINE_MS,
   PATIENT_ANSWER_DEADLINE_MS,
@@ -28,7 +28,11 @@ import {
 } from './pangenomeDeadlines.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
-import { graphHaplotypes, graphLayoutOf } from './pangenomeGraphLayout.ts'
+import {
+  graphHaplotypes,
+  graphLayoutOf,
+  readWhole,
+} from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
 import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
@@ -154,38 +158,59 @@ function Answer({
     ? panel?.rows.find(r => r.haplotype === focus)
     : undefined
   const open = launches[0]?.url
-  const lanesUrl = lanesLaunch(dataset, answer, focused?.haplotype)
   const lanesFrame = walksUrl
     ? lanesFrameUrl(dataset, answer, focused?.haplotype)
     : undefined
   // The window folded with the focused row lit, else the row a visit opens
-  // on, so the page shows a graph before any click
-  const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
+  // on, so the page shows a graph before any click; a window without rows
+  // lights none
+  const read = reading?.panel
+  const opening = walksUrl && read ? graphRow(read, region.chrom) : undefined
   const lit = focused?.haplotype ? focused : opening
   const genes = graphGenes(answer)
   const graphed: GraphRequest | undefined =
-    reading && panel && lit?.haplotype && walksUrl
+    reading && read && lit?.haplotype && walksUrl
       ? {
           walksUrl,
           region,
           layout,
           haplotype: lit.haplotype,
-          ...graphHaplotypes(reading.matrixRows),
-          lit: litRows(panel, lit, focused !== undefined),
+          ...(panel
+            ? graphHaplotypes(reading.matrixRows)
+            : readWhole(reading.matrixRows, reading.notReadWhole)),
+          lit: panel ? litRows(panel, lit, focused !== undefined) : [],
           expand,
           genes,
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
-  const complex =
-    unplaced ||
-    graphTooComplex({
-      nodes: drawing.data?.nodes,
-      error: drawing.failed ? drawing.error : undefined,
-    })
+  const shows = answerParts({
+    unplaced,
+    nodes: drawing.data?.nodes,
+    error: drawing.failed ? drawing.error : undefined,
+    pending: graphed !== undefined && !drawing.data && !drawing.failed,
+    synteny:
+      open !== undefined &&
+      lanesLaunch(dataset, answer, focused?.haplotype) !== undefined,
+  })
+  const lanesUrl = lanesLaunch(dataset, answer, focused?.haplotype, shows.rows)
   // the rows wait for a drawing, which may find the window too complex; a
   // drawing that fails unrefused leaves the window unjudged and its error alone
   const settled = !graphed || drawing.data !== undefined
+  const graph = graphed && (
+    <PangenomeGraph
+      region={region}
+      drawing={drawing}
+      layout={layout}
+      called={reading?.matrixRows.order ?? []}
+      notReadWhole={reading?.notReadWhole ?? []}
+      rowsFloorBp={shows.rows ? panel?.floorBp : undefined}
+      onLayout={setLayout}
+      onExpand={haplotype => {
+        setExpand([...expand, haplotype])
+      }}
+    />
+  )
   return (
     <section className="ui-answer">
       <div className="ui-answer-head">
@@ -226,11 +251,15 @@ function Answer({
             {lanesUrl && (
               <a
                 href={lanesUrl}
-                title="One lane per row's haplotype against the reference, the picked row's on top"
+                title={
+                  shows.rows
+                    ? "One lane per row's haplotype against the reference, the picked row's on top"
+                    : 'Lanes of some haplotypes against the reference'
+                }
                 target="_blank"
                 rel="noreferrer"
               >
-                Multiway synteny ↗
+                {SYNTENY_LINK} ↗
               </a>
             )}
           </p>
@@ -238,8 +267,11 @@ function Answer({
           <p className="ui-hint">Nothing draws legibly at this window.</p>
         )}
       </div>
-      {complex ? (
-        <p className="ui-note">{COMPLEX_REGION}</p>
+      {!shows.rows ? (
+        <>
+          {shows.note && <p className="ui-note ui-refused">{shows.note}</p>}
+          {shows.graph && graph}
+        </>
       ) : (
         <>
           {settled && panel && (
@@ -300,20 +332,7 @@ function Answer({
               )}
             </div>
           )}
-          {graphed && (
-            <PangenomeGraph
-              region={region}
-              drawing={drawing}
-              layout={layout}
-              called={reading?.matrixRows.order ?? []}
-              notReadWhole={reading?.notReadWhole ?? []}
-              rowsFloorBp={panel?.floorBp}
-              onLayout={setLayout}
-              onExpand={haplotype => {
-                setExpand([...expand, haplotype])
-              }}
-            />
-          )}
+          {graph}
           {settled && lanesFrame && (
             <PangenomeLanesFold
               title="One haplotype of each row"

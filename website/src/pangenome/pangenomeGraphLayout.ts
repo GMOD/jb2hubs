@@ -101,6 +101,18 @@ export const graphHaplotypes = ({ order, omitted }: MatrixRows) => ({
   placed: order,
 })
 
+// A window shown without rows draws the haplotypes read whole there alone
+export const readWhole = (
+  rows: MatrixRows,
+  notReadWhole: readonly string[],
+) => {
+  const cut = new Set(notReadWhole)
+  return {
+    haplotypes: graphHaplotypes(rows).haplotypes.filter(h => !cut.has(h)),
+    placed: rows.order.filter(h => !cut.has(h)),
+  }
+}
+
 export const drawEveryOrPlaced = <T>(
   draw: (haplotypes: string[], rowsOnly?: Drawn['rowsOnly']) => Promise<T>,
   { haplotypes, placed }: Pick<GraphRequest, 'haplotypes' | 'placed'>,

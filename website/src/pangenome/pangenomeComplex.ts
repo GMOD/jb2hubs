@@ -5,14 +5,16 @@ interface Span {
   end: number
 }
 
-// The page shows a window's rows and graph only where it can place nearly
+// The page lists a window's changes as rows only where it can place nearly
 // every haplotype aligned there in a row it shows and its folded graph reads
-// at a glance; else it says it cannot summarize the window and shows neither
+// at a glance. Else it shows no rows and says so, with the graph where it reads
 export const UNPLACED_SHARE = 0.1
 export const READABLE_NODES = 25
 
-export const COMPLEX_REGION =
-  'This region is too complex for this page to summarize.'
+export const SYNTENY_LINK = 'Multiway synteny'
+const NOT_LISTED = 'Changes here are not listed.'
+export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
+export const SYNTENY_NOTE = `${NOT_LISTED} Open ${SYNTENY_LINK} above.`
 
 export const alignedIn = (
   haplotypes: readonly HaplotypeDepartures[],
@@ -48,3 +50,34 @@ export const graphTooComplex = ({
 }) =>
   (error instanceof Error && 'regionTooLarge' in error) ||
   (nodes ?? 0) > READABLE_NODES
+
+// What a window's answer shows: rows only where it is not refused, the graph
+// wherever it reads, and a refused window's note once its drawing has settled
+export function answerParts({
+  unplaced,
+  nodes,
+  error,
+  pending,
+  synteny,
+}: {
+  unplaced: boolean
+  nodes?: number
+  error?: unknown
+  pending: boolean
+  synteny: boolean
+}) {
+  const graph = !graphTooComplex({ nodes, error })
+  const refused = unplaced || !graph
+  return {
+    rows: !refused,
+    graph,
+    note:
+      refused && !pending
+        ? graph && nodes !== undefined && error === undefined
+          ? GRAPH_SHOWN_NOTE
+          : synteny
+            ? SYNTENY_NOTE
+            : NOT_LISTED
+        : undefined,
+  }
+}

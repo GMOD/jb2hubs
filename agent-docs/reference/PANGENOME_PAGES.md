@@ -632,6 +632,14 @@ A window is a graph page where all three hold, else a walk-rows page:
 - a row besides the reference's lights a node or link of the fold the reference
   row does not.
 
+A window where a tenth or more of the haplotypes aligned there would be in no
+row shown, or whose graph is refused or folds to over 25 nodes
+(`pangenomeComplex.ts`), shows no rows, names or counts. Where its graph folds
+to 25 nodes or fewer it shows that graph, of the haplotypes read whole there
+with no row lit, under "Changes here are not listed. The graph shows the paths
+haplotypes take here."; else no graph, under "Changes here are not listed. Open
+Multiway synteny above.", whose lanes are then named by haplotype.
+
 What its map and graph say:
 
 - **A row prints its count beside its share**, under "haplotypes with exactly

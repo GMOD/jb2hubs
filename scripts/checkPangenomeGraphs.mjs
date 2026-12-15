@@ -26,6 +26,14 @@
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
 //
+// A window the page refuses to summarize (pangenomeComplex.ts) shows no rows
+// and one of its notes. The check fails where it shows a row, where its note
+// is not one of those, where its answer names a row or the map, where the
+// walks put a tenth or more of the aligned haplotypes in no row and the page
+// shows rows anyway, and where the graph is not shown exactly when the
+// window's haplotypes read whole fold here to READABLE_NODES or fewer, with
+// the graph's note beside it and no row lit
+//
 // On CFHR and C4 it also opens the haplotype lanes fold and fails where the
 // lanes page posts an error, draws fewer lanes than the fold asks for, or the
 // fold gives way to its link at the deadline.
@@ -78,13 +86,14 @@ const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
-const { UNPLACED_SHARE } = await site('pangenomeComplex.ts')
+const { GRAPH_SHOWN_NOTE, READABLE_NODES, SYNTENY_NOTE, UNPLACED_SHARE } =
+  await site('pangenomeComplex.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
 const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
-const { FOLD_BELOW_BP } = await site('pangenomeGraphLayout.ts')
+const { FOLD_BELOW_BP, readWhole } = await site('pangenomeGraphLayout.ts')
 const fromWebsite = createRequire(
   new URL('../website/package.json', import.meta.url),
 )
@@ -555,7 +564,7 @@ if (examples.length === 0) {
 
 async function mapShown(page) {
   try {
-    await page.waitForSelector('.ui-lanes', {
+    await page.waitForSelector('.ui-lanes, .ui-refused', {
       timeout: TIMEOUT,
     })
     return true
@@ -565,6 +574,70 @@ async function mapShown(page) {
     }
     return false
   }
+}
+
+const refusedNote = page =>
+  page.evaluate(() => document.querySelector('.ui-refused')?.textContent)
+
+// Whether the haplotypes a refused window draws, those read whole there, fold
+// to few enough nodes for the page to show the graph
+async function drawsWithinLimit(example) {
+  const { region, reading } = await regionAnswer(
+    DATASET,
+    allExamples,
+    example.region,
+  )
+  const drawn = reading
+    ? readWhole(reading.matrixRows, reading.notReadWhole).haplotypes
+    : []
+  try {
+    const tables = await cutWalks(walkFile(DATASET.walksUrl), region, [], drawn)
+    const { graph } = foldThreads(
+      loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
+      FOLD_BELOW_BP,
+    )
+    return graph.nodes.length <= READABLE_NODES
+  } catch (e) {
+    if (e instanceof Error && 'regionTooLarge' in e) {
+      return false
+    }
+    throw e
+  }
+}
+
+async function checkRefused(page, example, note) {
+  const seen = await page.evaluate(() => ({
+    rows: document.querySelectorAll('.ui-lanes, .ui-lane-btn').length,
+    text: document.querySelector('.ui-answer')?.textContent ?? '',
+    graph: document.querySelector('figure.ui-graph img') !== null,
+    alt:
+      document.querySelector('figure.ui-graph img')?.getAttribute('alt') ?? '',
+  }))
+  const drawable = await drawsWithinLimit(example)
+  const notes = [GRAPH_SHOWN_NOTE, SYNTENY_NOTE, 'Changes here are not listed.']
+  return [
+    ...(notes.includes(note) ? [] : [`refused with the note "${note}"`]),
+    ...(seen.rows > 0 ? ['refused but shows rows'] : []),
+    ...(/\brows?\b|\bmap\b/i.test(seen.text)
+      ? ['refused but its answer names a row or the map']
+      : []),
+    ...(/\brows?\b/i.test(seen.alt)
+      ? ['refused but its graph lights rows']
+      : []),
+    ...(drawable && !seen.graph
+      ? [
+          `refused with no graph, though it folds to ${READABLE_NODES} nodes or fewer`,
+        ]
+      : []),
+    ...(!drawable && seen.graph
+      ? [
+          `refused with a graph, though it folds to over ${READABLE_NODES} nodes`,
+        ]
+      : []),
+    ...(seen.graph !== (note === GRAPH_SHOWN_NOTE)
+      ? ['the note and the graph disagree']
+      : []),
+  ]
 }
 
 async function checkGraph(page, example, opened, facts) {
@@ -703,18 +776,28 @@ async function checkExample(example) {
     { waitUntil: 'domcontentloaded' },
   )
   const shown = await mapShown(page)
-  const opened = shown ? await settle(page) : undefined
+  const note = shown ? await refusedNote(page) : undefined
+  const refused = note !== undefined
+  const opened =
+    shown && (!refused || note === GRAPH_SHOWN_NOTE)
+      ? await settle(page)
+      : undefined
   saveSvg(`${example.id}__default`, opened?.src)
+  const facts = opened?.src && !refused ? await walkFacts(example) : undefined
   const problems = [
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
+    ...(refused ? await checkRefused(page, example, note) : []),
+    ...(facts?.answer.reading?.tooManyUnplaced
+      ? [
+          'shows rows where a tenth or more of the aligned haplotypes are in no row',
+        ]
+      : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
-    ...(shown && !opened?.src
+    ...(shown && !refused && !opened?.src
       ? [`opens with no drawing in ${TIMEOUT / 1000} s`]
       : []),
-    ...(opened?.src
-      ? await checkGraph(page, example, opened, await walkFacts(example))
-      : []),
-    ...(shown && LANES_FOLDS.includes(example.id)
+    ...(facts ? await checkGraph(page, example, opened, facts) : []),
+    ...(shown && !refused && LANES_FOLDS.includes(example.id)
       ? await checkLanes(page, example)
       : []),
     ...(listed.includes(example.id) ? [] : ['not on the example list']),

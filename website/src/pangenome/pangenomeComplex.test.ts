@@ -2,7 +2,10 @@ import assert from 'node:assert'
 import { test } from 'node:test'
 
 import {
+  GRAPH_SHOWN_NOTE,
+  SYNTENY_NOTE,
   alignedIn,
+  answerParts,
   graphTooComplex,
   tooManyUnplaced,
 } from './pangenomeComplex.ts'
@@ -13,6 +16,10 @@ import type { StructuralForm } from './pangenomeSvStates.ts'
 import type { HaplotypeDepartures } from '@gmod/gfa-tabix'
 
 const window = { start: 100, end: 200 }
+
+const refused = Object.assign(new Error('too large'), {
+  regionTooLarge: true,
+})
 
 const covering = (
   haplotype: string,
@@ -133,12 +140,57 @@ test('a callset window, with no alignment read, is not judged', () => {
 })
 
 test('a graph refused or folded to over 25 nodes is too complex', () => {
-  const refused = Object.assign(new Error('too large'), {
-    regionTooLarge: true,
-  })
   assert.strictEqual(graphTooComplex({ error: refused }), true)
   assert.strictEqual(graphTooComplex({ error: new Error('timed out') }), false)
   assert.strictEqual(graphTooComplex({ nodes: 25 }), false)
   assert.strictEqual(graphTooComplex({ nodes: 26 }), true)
   assert.strictEqual(graphTooComplex({}), false)
+})
+
+test('a window refused for haplotypes in no row shows its graph and no rows', () => {
+  assert.deepStrictEqual(
+    answerParts({ unplaced: true, nodes: 11, pending: false, synteny: true }),
+    { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
+  )
+})
+
+test('a window whose graph is over 25 nodes or refused shows neither graph nor rows', () => {
+  for (const unplaced of [true, false]) {
+    for (const drawing of [{ nodes: 26 }, { error: refused }]) {
+      assert.deepStrictEqual(
+        answerParts({ unplaced, ...drawing, pending: false, synteny: true }),
+        { rows: false, graph: false, note: SYNTENY_NOTE },
+      )
+    }
+  }
+})
+
+test('a refused window says nothing before its drawing settles', () => {
+  assert.strictEqual(
+    answerParts({ unplaced: true, pending: true, synteny: true }).note,
+    undefined,
+  )
+})
+
+test('a refused window whose drawing failed unrefused points to the alignment view', () => {
+  assert.strictEqual(
+    answerParts({
+      unplaced: true,
+      error: new Error('timed out'),
+      pending: false,
+      synteny: true,
+    }).note,
+    SYNTENY_NOTE,
+  )
+  assert.strictEqual(
+    answerParts({ unplaced: true, pending: false, synteny: false }).note,
+    'Changes here are not listed.',
+  )
+})
+
+test('a window not refused shows rows and graph and no note', () => {
+  assert.deepStrictEqual(
+    answerParts({ unplaced: false, nodes: 25, pending: false, synteny: true }),
+    { rows: true, graph: true, note: undefined },
+  )
 })

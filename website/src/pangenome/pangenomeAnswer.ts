@@ -394,10 +394,12 @@ const labelledLanes = (
     label: laneLabel(l),
   }))
 
+// A window shown without rows names its lanes by haplotype, not by row
 export function lanesLaunch(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
+  rowsNamed = true,
 ) {
   const lanes = labelledLanes(dataset, answer, picked)
   return haplotypeLanesForRegion(
@@ -405,7 +407,7 @@ export function lanesLaunch(
     { ...answer.region, label: answer.title ?? formatRegion(answer.region) },
     lanes.map(l => l.haplotype),
     leadHaplotype(answer.reading?.panel, picked),
-    Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
+    rowsNamed ? Object.fromEntries(lanes.map(l => [l.haplotype, l.label])) : {},
   )
 }
 

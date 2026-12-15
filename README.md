@@ -14,9 +14,10 @@ Turns public genome resources into ready-to-open
   pangenome pages, and gene and ortholog pages.
 - **Pangenome pages.** For a gene or region, the page draws each whole
   structural change that haplotypes cross once, with rows of the haplotypes that
-  take it, read from the graph's own walks. Where many haplotypes there have no
-  row, or the graph is too tangled to read, it shows neither and says the region
-  is too complex.
+  take it, read from the graph's own walks. Where many haplotypes there would
+  have no row, or the graph is too tangled to read, it lists no changes and
+  shows the graph alone where it reads, else a link to the haplotypes aligned
+  against the reference.
 
 ## Unique features
 
