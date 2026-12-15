@@ -586,13 +586,13 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/syri_synteny/',
 }
 
-// The graph's sequences, from the tier file's refNames: dm6's eight
-// chromosomes. chrY holds dm6 and one Canton S assembly, chrM dm6 and the 14
-// Chakraborty strains, so either opens with few lanes.
+// The graph's sequences: dm6's eight chromosomes. chrY holds dm6 alone, since
+// cactus left out CantonS_Yunnan's, the panel's one Y.
 const FLY_GRAPH_BROWSER: PangenomeGraphBrowser = {
   ...inBucket('fly-dm6'),
   ...minigraphTracks('fly'),
   geneTrackId: 'dm6_ncbiRefSeq_ucsc',
+  haplotypeLanesTrackId: 'fly_mc_walk_lanes',
   chromosomes: [
     { name: 'chr2L', length: 23_513_712 },
     { name: 'chr2R', length: 25_286_936 },
@@ -605,12 +605,11 @@ const FLY_GRAPH_BROWSER: PangenomeGraphBrowser = {
   ],
 }
 
-// 29 NCBI D. melanogaster assemblies and dm6, aligned with `minigraph -cxggs`
-// (`scripts/build_fly_pangenome.sh` in jbrowse-components), hosted under
-// `demos/fly_pangenome/`. The graph has no paths, so `buildFlySvStates.sh`
-// maps each assembly back with `minigraph --call`. No `graphVcf`: the VCF is
-// published, but its merge2vcf records carry lengths only in INFO/ALEN, which
-// the matrix's length filter does not read.
+// 29 NCBI D. melanogaster assemblies on dm6, built with Minigraph-Cactus on
+// the build box (`scripts/build_fly_pangenome_cactus.sh` in
+// jbrowse-components) and hosted under `demos/fly_pangenome/` (its
+// fly-dm6-mc3.README.txt says how). The page reads the walk file; the callset
+// is `buildFlySvCallset.sh`'s.
 export const FLY_DATASET: PangenomeDataset = {
   id: 'fly',
   reference: {
@@ -623,31 +622,33 @@ export const FLY_DATASET: PangenomeDataset = {
   },
   panelDescription:
     '29 NCBI assemblies: the DSPR founders and Oregon-R, Bloomington marker stocks, three single-fly HiFi strains and Canton S',
+  graphVcf: {
+    trackId: 'fly-dm6-mc3-sv-callset',
+    name: 'Drosophila melanogaster pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, dm6)',
+    url: bucketUrl(FLY_GRAPH_BROWSER, 'sv-callset/fly-dm6-mc3.sv.v4.vcf.gz'),
+  },
   build: {
-    tool: 'minigraph',
-    version: '0.21-r606',
+    tool: 'Minigraph-Cactus',
+    version: '(cactus v4.0.0)',
     builtBy: 'the JBrowse team',
     referenceAccession: 'GCF_000001215.4',
-    readmeUrl: 'https://jbrowse.org/demos/fly_pangenome/README.txt',
+    readmeUrl:
+      'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.README.txt',
   },
   haplotypeCounts: HAPLOTYPE_COUNTS.fly,
-  svStatesCalls: 'minigraph --call',
   graphBrowser: FLY_GRAPH_BROWSER,
+  walksUrl: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.dm6.walks.gz',
   loci: FLY_PANGENOME_LOCI,
   knownAlleles: FLY_KNOWN_ALLELES,
-  svStatesUrl: bucketUrl(
-    FLY_GRAPH_BROWSER,
-    'sv-states/fly-dm6-minigraph.sv-states.v2.tsv.gz',
-  ),
   heading: 'Drosophila melanogaster pangenome',
-  filePrefix: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-minigraph',
-  // Measured 2026-11-14, the callset 2026-12-13.
+  filePrefix: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3',
+  // Measured 2026-12-14.
   sizes: {
-    '.rgfa.gz': 75_298_737,
-    '.graph.bed.gz': 6_443_467,
-    '.bubbles.bed.gz': 30_396_175,
-    '.fold10000.graph.bed.gz': 284_848,
-    '.vcf.gz': 1_498_321,
+    '.gfa.gz': 473_389_309,
+    '.graph.bed.gz': 512_196_413,
+    '.bubbles.bed.gz': 33_837_261,
+    '.fold10000.graph.bed.gz': 331_060,
+    '.vcf.gz': 159_061_804,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_fly/',
 }

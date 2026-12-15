@@ -9,9 +9,8 @@ metadata:
   category: ready
   area: pangenomes
   first_move:
-    "Fly's build finished on 2026-11-22 and its walk file is written (State,
-    below): set the clipped-fraction ceiling from its stats, then check fly's
-    gates."
+    "Fly is live on its Minigraph-Cactus graph (2026-12-14): start the gene
+    half's LiftOn run on one fly member (Genes, below)."
   order: 0
 ---
 
@@ -45,10 +44,15 @@ end state with no interim version shipped first; the section is low-traffic
   line; at `chr29:5,570,001-5,580,000` the node-and-link index draws it as a
   closed ring, not looked into. The Zenodo cactus GFAs extracted in
   `/mnt/sdb/cdiesh/bovinePangenome/Zenodo/cactus/` are unused.
-- **Next:** set the clipped-fraction ceiling from fly's
-  `out/fly-dm6-mc.stats/clipped-by-genome.tsv`; build the carriers-versus-
-  callset gate; render a few windows for Colin; move `build_mc.sh` into
-  jbrowse-components `scripts/` with a README.
+- **Fly's rebuild is live** (2026-12-14): `fly-dm6-mc3`, with the HiFi chr3 and
+  BDSC_662 chr4 splits (Panel rulings), cactus run from ada's scratch
+  `build_mc.sh` in `/mnt/sdb/cdiesh/mc/fly-dm6-mc3/` (7 h 54 min on 20 cores).
+  jbrowse-components `scripts/build_fly_pangenome_cactus.sh` pins its 30 inputs,
+  which `build_fly_pangenome.sh` (FETCH_ONLY=1) reproduces byte for byte, and
+  wrote every file after cactus, finding the finished run's exports in `out/`.
+  Its walks' carriers match the `minigraph --call` callset's at every known
+  allele and at Cyp6g1. The first two builds (`fly-dm6-mc`, `fly-dm6-mc2`) are
+  superseded.
 
 ## The scientific message (draft, for Colin)
 
@@ -145,7 +149,8 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
   work is done, as the smoke test did. The script resumes with `--restart` and
   never deletes the job store.
 - **Order:**
-  - fly first, at least a day
+  - fly done (`fly-dm6-mc3`, live since 2026-12-14, built by jbrowse-components
+    `scripts/build_fly_pangenome_cactus.sh`)
   - dog done (`dog-canfam4-mc`, live since 2026-12-13, built by
     jbrowse-components `scripts/build_dog_pangenome_cactus.sh`)
   - rice done (`rice-agis1-mc`, live since 2026-12-14): cactus ran from ada's
@@ -188,9 +193,9 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
 
 A gate refuses to publish on any of these:
 
-- `<out>.WARNING` exists, or `--validate` fails
+- `--validate` fails, or `<out>.WARNING` names more than the ceiling allows
 - a genome's clipped or unassigned fraction is above the ceiling
-  (`<out>.stats/clipped-by-genome.tsv`), with the ceiling set from fly
+  (`<out>.stats/clipped-by-genome.tsv`)
 - the reference path length differs from the chrom sizes
 - the walk header shows `revisited` other than 0, or a haplotype count that
   differs from the seqfile's or is zero
@@ -199,6 +204,36 @@ A gate refuses to publish on any of these:
 
 `walks-truth.py rebuild` checks the conversion and graph-walks `release-check`
 checks the reader. Renders go to Colin before anything lands.
+
+### The clipped-fraction ceiling: 20% of a genome's input
+
+Ruled 2026-12-14 from fly's `fly-dm6-mc3` stats, and asserted in
+`build_fly_pangenome_cactus.sh`. Cactus's WARNING fires on a genome that loses
+far more than the panel's median (4.1% in fly), which in fly is heterochromatin
+dm6 lacks, not a failed alignment:
+
+- **The flagged genomes lose 12.0% to 15.2%**: SAM_HiFi 12.0%, A4_HiFi 13.3%,
+  GUM_HiFi 13.8%, CantonS_Yunnan 15.2%. Before the chr3 splits the HiFi genomes
+  lost 32–53%.
+- **The clipped stretches are pericentric, telomeric or chr4.** Each was placed
+  on dm6 by its flanking alignments (minimap2 `-x asm5`, primary, mapq 5 or
+  more, 5 kb or more), against dm6's cytobands: the arm's last polytene division
+  (20, 40, 41, 80, 81) and the unbanded stretch past it are pericentric, the 250
+  kb at the tip telomeric. A4_HiFi 96.5% of its clipped bases, GUM_HiFi 92.4%,
+  SAM_HiFi 99.1%, CantonS_Yunnan 99.4% with its chrY; BDSC_1282, a median ONT
+  genome at 4.5%, 89%. A4_HiFi's largest is 10.8 Mb past dm6's chrX end, where
+  its chrX is 34.3 Mb against dm6's 23.5 Mb.
+- **Nearly all of it is tandem repeat**: 96–99% of the HiFi genomes' pericentric
+  clipped bases sit in stretches whose distinct 16-mers are under half their
+  length.
+- **The euchromatic remainder is small and explained**: 0.15–1.6 Mb a genome.
+  A4_HiFi's and GUM_HiFi's hold a ~600 kb tandem array at 2L 21.3–21.5 Mb that
+  dm6 lacks, and GUM_HiFi's two unique stretches (457 kb and 482 kb) sit at 2L
+  2.2–2.7 Mb and 12.7–13.2 Mb, In(2L)t's breakpoints.
+- **CantonS_Yunnan's chrY (6.3 Mb) is unassigned**, though chrY is in
+  `--refContigs`: its 293 alignment blocks to dm6's Y are each under cactus's
+  `minGAFBlockLength` (the longest 208 kb against 250 kb), so the PAF filter
+  dropped them all. It is the panel's one Y.
 
 ## Genes
 

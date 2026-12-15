@@ -1,7 +1,8 @@
-// Curated examples on /pangenomes/fly, on dm6, 0-based half-open; no bubble
-// crosses a window's edge (measured 2026-11-14).
+// Curated examples on /pangenomes/fly, on dm6, 0-based half-open, read off
+// the Minigraph-Cactus walk file on 2026-12-14; only CA1_B2's change at white
+// runs past a window's edge.
 //
-// Declined, since the sidecar does not show the paper's allele:
+// Declined on the minigraph sidecar (2026-11-14), not rechecked on the walks:
 // - cut: no insertion upstream of ct for BDSC_6027, no call for BDSC_1570
 // - yellow: no record of BDSC_6027's 622 bp exon insertion
 // - Drsl5: no bubble for KSA2's (A4's) tandem duplication
@@ -98,8 +99,10 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'Cyp6g1',
     names: ['Cyp6g2', 'DDT-R'],
     fullName: 'Cytochrome P450 6g1, the DDT resistance locus',
-    // No known allele: the Accord insertion falls inside the one bubble, so the
-    // sidecar draws its carriers as the reference.
+    // No known allele: dm6 lacks the Accord insertion 291 bp before Cyp6g1, and
+    // no haplotype carries it alone. RVC3_B4, Wild5B_A6 and SAMry506_AB8 carry
+    // 17 to 44 kb from that site, as the minigraph callset has them, not
+    // matched to Schmidt et al.'s Accord, HMS-Beagle and P alleles.
     chrom: 'chr2R',
     start: 12_180_000,
     end: 12_195_000,
@@ -111,8 +114,9 @@ const SAMANO_2026 = {
   url: 'https://doi.org/10.1101/gr.281434.125',
 }
 
-// Carriers read off the sidecar on 2026-11-14. dm6's own Doc and Bari1 are
-// named by UCSC's RepeatMasker track.
+// Carriers read off the walk file on 2026-12-14, the same as the minigraph
+// callset's at every allele. dm6's own Doc and Bari1 are named by UCSC's
+// RepeatMasker track.
 export const FLY_KNOWN_ALLELES: KnownAllele[] = [
   {
     id: 'garnet-g1',
@@ -129,18 +133,21 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
   {
     id: 'cyp28d1-dups',
     name: 'Cyp28d1 duplications',
+    // From the copies' junction at 5,202,524, where CantonS_Yunnan's copy and
+    // B4's lie, to Cyp28d1's end, past the junction BER1_B1's and BOG1_A2's
+    // copies and A1's TE lie at
     chrom: 'chr2L',
-    start: 5_209_855,
+    start: 5_202_524,
     end: 5_211_833,
     about:
       "DSPR founders carry extra copies of Cyp28d1 and Cyp28d2 at a QTL for nicotine resistance: A2 two copies of a 15 kb segment holding both genes, B1 three copies, B4 a 6 kb tandem duplication. A1 has B4's duplication with a TE inside the second Cyp28d1 copy, and expresses the gene less. A2 and B4 resist nicotine best and express Cyp28d1 most. dm6 has the single-copy allele.",
     inPanel:
       'BOG1_A2 (A2) and CantonS_Yunnan +15 kb, BER1_B1 (B1) +38 kb, RVC3_B4 (B4) +6.1 kb, Canton-S_A1 (A1), BDSC_1282 and BDSC_6027 +11 kb, KSA2 and A4_HiFi +5.3 kb, SAM_HiFi +3.3 kb',
+    // The walks write B1's third copy, B4's duplication and KSA2's (A4's) as
+    // replacements, which no gain names
     drawn: [
-      { gain: true, bp: 15_000, label: 'Cyp28d1–Cyp28d2 duplication' },
-      { gain: true, bp: 38_000, label: 'Cyp28d1–Cyp28d2 copies' },
-      { gain: true, bp: 11_000, label: 'Cyp28d1 duplication and TE' },
-      { gain: true, bp: 6100, label: 'Cyp28d1 duplication' },
+      { gain: true, bp: 15_260, label: 'Cyp28d1–Cyp28d2 duplication' },
+      { gain: true, bp: 4700, label: 'TE inside Cyp28d1' },
     ],
     citations: [
       {

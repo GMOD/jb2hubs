@@ -1,8 +1,9 @@
 # shellcheck shell=bash
-# Sourced by buildHprcSvCallset.sh and buildDogSvCallset.sh: the callset the
-# /pangenomes matrix reads, from a Minigraph-Cactus vcfwave-normalized callset
-# (VCF, cached in CACHE). The caller sets WORK, CACHE, JOBS, FORMAT, DEST, VCF
-# and EXCLUDE (a second reference's sample, or empty), and defines `readme`.
+# Sourced by buildHprcSvCallset.sh, buildDogSvCallset.sh, buildRiceSvCallset.sh
+# and buildFlySvCallset.sh: the callset the /pangenomes matrix reads, from a
+# Minigraph-Cactus vcfwave-normalized callset (VCF, cached in CACHE). The
+# caller sets WORK, CACHE, JOBS, FORMAT, DEST, VCF and EXCLUDE (a second
+# reference's sample, or empty), and defines `readme`.
 #
 # - **One allele per record** (`bcftools norm -m -any`). The release merges
 #   every allele starting at a position into one record, and the matrix's

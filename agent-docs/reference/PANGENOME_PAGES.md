@@ -209,7 +209,7 @@ window in the /protein-browser's shape:
   Three reviews of the first glyph found it drew losses the data does not
   support, which the rules below fix.
 
-**HPRC's, dog's and rice's maps read the graph's walks.**
+**HPRC's, dog's, rice's and fly's maps read the graph's walks.**
 `pangenomeWalkForms.ts` runs @gmod/gfa-tabix's `WalkFile.getFormsForRange` and
 `structuralForms` over the walk file the focused row's graph already cuts, and
 converts the forms to the sidecar's shape, so the panel, headline and map read
@@ -1012,8 +1012,8 @@ with a change the graph can place. Clicking a row relights the same drawing.
 - **The cut reads the walk file** (`walksUrl`, `gfa-to-tabix --walks`), the file
   the lanes fold's track reads. `pangenomeWalkCut.ts` cuts it with gfa-tabix's
   `WalkFile.getGraphForRange` with `contained: true` (walk format 8), and
-  bandage-core's `loadGraph` builds the graph from its tables. Only HPRC, dog
-  and rice publish a walk file, so only they draw a graph.
+  bandage-core's `loadGraph` builds the graph from its tables. Only HPRC, dog,
+  rice and fly publish a walk file, so only they draw a graph.
 - **An abridged walk loads on demand** (gfa-to-tabix ADR 0004). In a satellite
   chunk the walk file keeps only a summary row for the costliest paths, which
   the cut draws as two steps where the walk leaves and rejoins GRCh38. The
@@ -1529,7 +1529,7 @@ ranged read of it. The box on the page (`PangenomeRegionBox.tsx`) runs it and
 a locstring or a gene symbol, over a window of up to 150 kb, and
 `check-pangenome-launches` runs the same two functions over each example before
 booting it. An example and the same window typed in the box therefore get the
-same answer, because both go through the same two functions. HPRC, dog and rice
+same answer, because both go through the same two functions. HPRC, dog, rice and fly
 have a walk file and no `svStatesUrl`.
 `agent-docs/reference/PANGENOME_PORTAL.md` records why the panel uses 10 and 8
 and the measurements behind each sidecar rule.
