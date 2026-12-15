@@ -979,11 +979,9 @@ export function structuralPanel(
         ? [{ ...f, members: f.members.filter(m => !leftOut.has(m)) }]
         : [],
   )
-  // The walks' `other` form has no structure to draw, and a form with an
-  // inversion no row the page can name; their haplotypes are among the rest.
-  const told = forms.filter(
-    f => !f.other && !f.marks.some(m => m.kind === 'inversion'),
-  )
+  // The walks' `other` form has no structure to draw; its haplotypes are
+  // among the rest.
+  const told = forms.filter(f => !f.other)
   const common = told.filter(f => f.members.length >= result.minCarriers)
   const known = (m: FormMark) =>
     result.written ? writtenAllele(m, alleles) : drawnChangeOf(m, alleles)

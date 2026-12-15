@@ -341,8 +341,8 @@ test("a lane's name is its largest change, and a count of the rest", () => {
   assert.equal(formLabel([mark('uncalled')]), 'no call')
 })
 
-// The page names no inversion, so a form with one has no row
-test('a form with an inversion gets no row', () => {
+// An inversion's form is a row like any other, named by the stretch it turns
+test('a form with an inversion gets its own row', () => {
   const haplotypes = Array.from({ length: 8 }, (_, i) => `H${i}#1`)
   const panel = structuralPanel(
     structuralForms(
@@ -358,8 +358,13 @@ test('a form with an inversion gets no row', () => {
     panel.rows.map(r => r.members.toSorted()),
     [
       ['H4#1', 'H5#1', 'H6#1', 'H7#1'],
+      ['H2#1', 'H3#1'],
       ['H0#1', 'H1#1'],
     ],
+  )
+  assert.deepEqual(
+    panel.rows.map(r => r.label),
+    ['', '600 bp inversion', '1.7 kb shorter'],
   )
 })
 

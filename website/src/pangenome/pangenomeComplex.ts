@@ -56,8 +56,8 @@ export const refusedPicks = (
 
 // Whether a tenth or more of the haplotypes aligned in the window are in none
 // of `rows`: the rows the page shows, where no call, not read whole, set apart
-// from the reference row, an inversion's form, a form under minCarriers and
-// the rows past those drawn all leave a haplotype out. A window with no rows
+// from the reference row, a form under minCarriers and the rows past those
+// drawn all leave a haplotype out. A window with no rows
 // to show passes its forms, so only no call or not read whole leaves one out.
 // A window with none aligned, as where the walk file lacks the sequence, is
 // not judged

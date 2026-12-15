@@ -91,19 +91,16 @@ const rowsOf = (forms: StructuralForm[]) =>
 
 const aligned = (forms: StructuralForm[]) => forms.flatMap(f => f.members)
 
-test("an inversion form's haplotypes, in no row the page shows, count as in no row", () => {
+test("an inversion form's haplotypes are in its row, not among those in no row", () => {
   const forms = (inverted: number) => [
     form(members(80, 'REF'), []),
     insertedAt(5000, members(10, 'INS')),
     invertedAt(20_000, members(inverted, 'INV')),
   ]
+  assert.strictEqual(rowsOf(forms(30)).length, 3)
   assert.strictEqual(
-    tooManyUnplaced(aligned(forms(9)), rowsOf(forms(9))),
+    tooManyUnplaced(aligned(forms(30)), rowsOf(forms(30))),
     false,
-  )
-  assert.strictEqual(
-    tooManyUnplaced(aligned(forms(10)), rowsOf(forms(10))),
-    true,
   )
 })
 
