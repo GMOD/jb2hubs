@@ -204,8 +204,10 @@ function Answer({
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
+  // A window whose changes are not listed links to no lanes: their ribbons
+  // join haplotypes by graph node, which pairs AMY1's gene copies wrongly
   const lanesUrl = unplaced
-    ? lanesLaunch(dataset, answer, undefined, picks)
+    ? undefined
     : lanesLaunch(dataset, answer, focused?.haplotype)
   const shows = answerParts({
     unplaced,
@@ -282,11 +284,7 @@ function Answer({
             {lanesUrl && (
               <a
                 href={lanesUrl}
-                title={
-                  shows.rows
-                    ? "One lane per row's haplotype against the reference, the picked row's on top"
-                    : 'Lanes of some haplotypes against the reference'
-                }
+                title="One lane per row's haplotype against the reference, the picked row's on top"
                 target="_blank"
                 rel="noreferrer"
               >

@@ -400,33 +400,22 @@ const labelledLanes = (
     label: laneLabel(l),
   }))
 
-// A window whose changes are not listed passes its `fixed` picks, which open
-// as lanes named by haplotype, the first on top
 export function lanesLaunch(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
-  fixed?: readonly string[],
 ) {
   const lanes = labelledLanes(dataset, answer, picked)
-  const region = {
-    ...answer.region,
-    label: answer.title ?? formatRegion(answer.region),
-  }
-  return fixed
-    ? haplotypeLanesForRegion(
-        dataset,
-        region,
-        fixed.slice(0, MAX_LANES),
-        fixed[0],
-      )
-    : haplotypeLanesForRegion(
-        dataset,
-        region,
-        lanes.map(l => l.haplotype),
-        leadHaplotype(answer.reading?.panel, picked),
-        Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
-      )
+  return haplotypeLanesForRegion(
+    dataset,
+    {
+      ...answer.region,
+      label: answer.title ?? formatRegion(answer.region),
+    },
+    lanes.map(l => l.haplotype),
+    leadHaplotype(answer.reading?.panel, picked),
+    Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
+  )
 }
 
 export const lanesFrameUrl = (

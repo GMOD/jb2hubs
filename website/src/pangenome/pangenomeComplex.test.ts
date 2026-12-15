@@ -9,7 +9,8 @@ import {
   answerParts,
   compared,
   graphLeavesOutMany,
-  graphTooComplex,
+  graphRefused,
+  tooManyNodesAlone,
   refusedPicks,
   showsAlternativePath,
   tooManyUnplaced,
@@ -142,35 +143,40 @@ test('a callset window, with no alignment read, is not judged', () => {
   assert.strictEqual(tooManyUnplaced(undefined, []), false)
 })
 
-test('a graph refused or folded to over 25 nodes is too complex', () => {
-  assert.strictEqual(graphTooComplex({ error: refused }), true)
-  assert.strictEqual(graphTooComplex({ error: new Error('timed out') }), false)
-  assert.strictEqual(graphTooComplex({ nodes: 25 }), false)
-  assert.strictEqual(graphTooComplex({ nodes: 26 }), true)
-  assert.strictEqual(graphTooComplex({}), false)
+test('a graph is refused by its reader or worker, not by a failure', () => {
+  assert.strictEqual(graphRefused(refused), true)
+  assert.strictEqual(graphRefused(new Error('timed out')), false)
+  assert.strictEqual(graphRefused(), false)
 })
 
-test('rows sound and graph within the limit: rows and graph, no note', () => {
-  assert.deepStrictEqual(
-    answerParts({ unplaced: false, nodes: 25, pending: false }),
-    { rows: true, graph: true, note: undefined },
-  )
+test('a graph alone reads to 25 nodes', () => {
+  assert.strictEqual(tooManyNodesAlone(25), false)
+  assert.strictEqual(tooManyNodesAlone(26), true)
+  assert.strictEqual(tooManyNodesAlone(), false)
 })
 
-test('rows sound and graph over the limit or refused: rows, no graph, a note in its place', () => {
-  for (const drawing of [{ nodes: 26 }, { error: refused }]) {
+// KIR's window folds to 43 nodes beside nine rows
+test('rows sound and a graph the worker drew: rows and graph at any node count, no note', () => {
+  for (const nodes of [25, 26, 43, 100]) {
     assert.deepStrictEqual(
-      answerParts({
-        unplaced: false,
-        ...drawing,
-        pending: false,
-      }),
-      { rows: true, graph: false, note: NOT_DRAWN },
+      answerParts({ unplaced: false, nodes, pending: false }),
+      { rows: true, graph: true, note: undefined },
     )
   }
-  assert.strictEqual(
-    answerParts({ unplaced: false, nodes: 26, pending: false }).note,
-    'The graph is not drawn here.',
+})
+
+test('rows sound and graph refused: rows, no graph, a note in its place', () => {
+  assert.deepStrictEqual(
+    answerParts({ unplaced: false, error: refused, pending: false }),
+    { rows: true, graph: false, note: NOT_DRAWN },
+  )
+  assert.strictEqual(NOT_DRAWN, 'The graph is not drawn here.')
+})
+
+test('rows refused and graph over 25 nodes: neither, and changes not listed', () => {
+  assert.deepStrictEqual(
+    answerParts({ unplaced: true, nodes: 26, branches: true, pending: false }),
+    { rows: false, graph: false, note: NOT_LISTED },
   )
 })
 

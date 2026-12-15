@@ -11,9 +11,12 @@ interface Span {
 }
 
 // The page lists a window's changes as rows only where it can place nearly
-// every haplotype aligned there in a row it shows and its folded graph reads
-// at a glance. Else it shows no rows and says so, with the graph where it reads
+// every haplotype aligned there in a row it shows. Else it shows no rows and
+// says so, with the graph where it reads with no row to light it
 export const UNPLACED_SHARE = 0.1
+// The most nodes a folded graph reads at with no rows beside it. Beside rows
+// the worker's own limit holds: KIR's window folds to 43 and reads, each row
+// lighting its route
 export const READABLE_NODES = 25
 
 export const SYNTENY_LINK = 'Multiway synteny'
@@ -83,15 +86,12 @@ const leavesOutATenth = (
   )
 }
 
-// Whether the graph refused the window, or folded it to more nodes than read
-export const graphTooComplex = ({
-  nodes,
-  error,
-}: {
-  nodes?: number
-  error?: unknown
-}) =>
-  (error instanceof Error && 'regionTooLarge' in error) ||
+// Whether the graph's reader or worker refused the window
+export const graphRefused = (error?: unknown) =>
+  error instanceof Error && 'regionTooLarge' in error
+
+// Whether a graph with no rows beside it folded to more nodes than read alone
+export const tooManyNodesAlone = (nodes?: number) =>
   (nodes ?? 0) > READABLE_NODES
 
 // Whether a folded graph offers a haplotype a choice: some node end holds
@@ -139,8 +139,11 @@ export function answerParts({
   pending: boolean
 }) {
   const graph =
-    !graphTooComplex({ nodes, error }) &&
-    !(unplaced && (branches === false || leavesOutMany))
+    !graphRefused(error) &&
+    !(
+      unplaced &&
+      (tooManyNodesAlone(nodes) || branches === false || leavesOutMany)
+    )
   const drawn = graph && nodes !== undefined && error === undefined
   return {
     rows: !unplaced,

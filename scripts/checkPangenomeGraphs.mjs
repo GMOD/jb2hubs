@@ -29,10 +29,11 @@
 // Every example falls in one of four cases (pangenomeComplex.ts), read here
 // off the walk file: rows where under a tenth of the compared haplotypes
 // aligned in the window are in no row of the page's reader (or none are
-// aligned), and the graph where the window, folded as the page's worker folds
-// it, has READABLE_NODES or fewer nodes and, where the rows are withheld,
+// aligned), and the graph where the page's worker folds the window and,
+// where the rows are withheld, the fold has READABLE_NODES or fewer nodes,
 // offers a haplotype a choice and holds all but under a tenth of those
-// aligned haplotypes. The check fails where rows or graph are shown or
+// aligned haplotypes. A window with its rows withheld has no Multiway
+// synteny link. The check fails where rows or graph are shown or
 // withheld against that, where the note is not the case's, where a graph
 // withheld leaves a row a button or a "light it in the graph" hint, and where
 // rows withheld leave an answer that names a row or the map, counts
@@ -602,6 +603,9 @@ const answerState = page =>
       rows: document.querySelectorAll('.ui-lanes .ui-form-row').length,
       buttons: document.querySelectorAll('.ui-lanes .ui-lane-btn').length,
       refused: document.querySelector('.ui-refused')?.textContent,
+      synteny: [...document.querySelectorAll('a')].some(a =>
+        /multiway synteny/i.test(a.textContent ?? ''),
+      ),
       noGraph: document.querySelector('.ui-no-graph')?.textContent,
       text: document.querySelector('.ui-answer')?.textContent ?? '',
       graph: img !== null,
@@ -612,8 +616,8 @@ const answerState = page =>
 // The two tests the page applies, read here: whether a tenth or more of the
 // compared haplotypes aligned in the window are in no row of the page's
 // reader, counted off the walk file, and whether the haplotypes the page then
-// draws fold to READABLE_NODES or fewer and, without rows, branch and leave
-// out under a tenth of the aligned haplotypes
+// draws fold within the worker's limit and, without rows, to READABLE_NODES
+// or fewer, branch and leave out under a tenth of the aligned haplotypes
 async function expectedCase(example) {
   const { region, reading } = await regionAnswer(
     DATASET,
@@ -654,9 +658,9 @@ async function expectedCase(example) {
       : await pageFold(region, requested, opening)
   const shown =
     graph !== undefined &&
-    graph.nodes.length <= READABLE_NODES &&
     (rows ||
-      (showsAlternativePath(graph.edges) &&
+      (graph.nodes.length <= READABLE_NODES &&
+        showsAlternativePath(graph.edges) &&
         !graphLeavesOutMany(aligned, heldOf(graph))))
   return { rows, graph: shown, other, aligned: aligned.length }
 }
@@ -728,12 +732,17 @@ async function checkCase(page, example) {
         ]
       : []),
     ...(want.graph && !seen.graph
-      ? [`shows no graph, though it folds to ${READABLE_NODES} nodes or fewer`]
+      ? [
+          `shows no graph, though the worker folds it and it has rows or ${READABLE_NODES} nodes or fewer`,
+        ]
       : []),
     ...(!want.graph && seen.graph
       ? [
-          `shows a graph, though it folds to over ${READABLE_NODES} nodes, is refused, or without rows offers no choice or leaves out a tenth of the aligned haplotypes`,
+          `shows a graph, though it is refused, or without rows folds to over ${READABLE_NODES} nodes, offers no choice or leaves out a tenth of the aligned haplotypes`,
         ]
+      : []),
+    ...(!want.rows && seen.synteny
+      ? ['rows refused but the page links to Multiway synteny']
       : []),
     ...(!want.rows && !refusedNotes.includes(seen.refused)
       ? [`rows refused with the note "${seen.refused}"`]
