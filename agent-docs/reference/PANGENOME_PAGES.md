@@ -630,19 +630,25 @@ A window is a graph page where all three hold, else a walk-rows page:
 
 The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth or
 more of the compared haplotypes aligned in the window (no GRCh38 or CHM13) would
-be in no row shown, it shows no rows, names or counts. Graph: where the graph is
-refused or folds to over 25 nodes, it draws none. Rows and graph together are a
-summarized window. Rows without a graph show "The graph is not drawn here." in
-the graph's place, and the rows are no buttons. Without rows, a graph that
-offers no haplotype a choice (no node end with two links, no link back to its
-own node), or whose drawing holds fewer than nine tenths of the compared
-haplotypes aligned there, is not drawn either; where the haplotypes asked for
-already fall short, it is not asked for. A graph without rows is drawn from the
-haplotypes read whole there with no row lit, under "Changes here are not listed.
-The graph shows the paths haplotypes take here."; neither shows "Changes here
-are not listed." No note points to another view. Without rows, the graph's
-opening haplotype and the Multiway synteny lanes are the first by name, the
-lanes named by haplotype. A window with no compared haplotype aligned, as on a
+be in no row shown, it shows no rows, names or counts. Graph: beside rows the
+graph is drawn wherever the worker folds the window (its own limit is 100
+folded nodes), so KIR's 43 nodes draw beside its nine rows; where the worker
+refuses it, "The graph is not drawn here." takes the graph's place and the rows
+are no buttons. The rows show as soon as the window is read, whatever the
+drawing is doing; they become buttons, with "Click a row to light it in the
+graph", only once a graph is shown, and beside a drawing that fails unrefused
+they stay, no buttons, under the graph frame's error ("The graph gave no answer
+in 30 s." for a timeout, else "The graph failed to draw."). Without rows, a
+graph that folds to over 25 nodes (`READABLE_NODES`), offers no haplotype a
+choice (no node end with two links, no link back to its own node), or whose
+drawing holds fewer than nine tenths of the compared haplotypes aligned there,
+is not drawn; where the haplotypes asked for already fall short, it is not asked
+for. A graph without rows is drawn from the haplotypes read whole there with no
+row lit, opening on the first of them by name, under "Changes here are not
+listed. The graph shows the paths haplotypes take here."; with no graph the
+note is "Changes here are not listed." alone. A window without rows has no
+Multiway synteny link. No note points to another view. A window with no compared
+haplotype aligned, as on a
 sequence the walk file lacks, is not judged by the row test.
 
 What its map and graph say:

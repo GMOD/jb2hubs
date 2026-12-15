@@ -220,13 +220,11 @@ function Answer({
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
   })
-  // A graph shown lights the rows; with none they light nothing and are no
-  // buttons
+  // The rows show as soon as they are read, whatever the drawing is doing. A
+  // graph shown lights them; until one is, or beside a drawing that failed,
+  // they light nothing and are no buttons
   const graphShown =
     shows.graph && drawing.data !== undefined && !drawing.failed
-  // the rows wait for a drawing or its refusal; a drawing that fails
-  // unrefused leaves the rows waiting and its error alone
-  const settled = !graphed || drawing.data !== undefined || !shows.graph
   const graph = graphed && (
     <PangenomeGraph
       region={region}
@@ -301,7 +299,7 @@ function Answer({
         </>
       ) : (
         <>
-          {settled && panel && (
+          {panel && (
             <>
               {answer.widenedFrom && (
                 <p className="ui-hint">
@@ -362,7 +360,7 @@ function Answer({
           {shows.graph
             ? graph
             : shows.note && <p className="ui-note ui-no-graph">{shows.note}</p>}
-          {settled && lanesFrame && (
+          {lanesFrame && (
             <PangenomeLanesFold
               title="One haplotype of each row"
               src={lanesFrame}
