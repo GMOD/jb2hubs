@@ -115,10 +115,9 @@ link, and launches that work without JavaScript.
 window in the /protein-browser's shape:
 
 - **On screen:** a ruler, the window's genes, then the reference's structure and
-  one row per group of structural forms, each with its share of the placed
-  haplotypes, an "in no row above" row so the shares add up, and a count of the
-  haplotypes it cannot place in the window. Under it, a key names each kind of
-  mark the window draws, and only those.
+  one row per group of structural forms. No row states a count or a share of
+  haplotypes. Under it, a key names each kind of mark the window draws, and
+  only those.
 - **One button:** "Open in JBrowse" opens the first launch, and the others are
   plain links beside it, each with what it draws as its tooltip. Clicking a row
   focuses it: the button then names and opens that row's haplotype as a lane,
