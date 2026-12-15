@@ -17,12 +17,9 @@ export const UNPLACED_SHARE = 0.1
 export const READABLE_NODES = 25
 
 export const SYNTENY_LINK = 'Multiway synteny'
-const NOT_LISTED = 'Changes here are not listed.'
+export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
-const OPEN_SYNTENY = `Open ${SYNTENY_LINK} above.`
-export const SYNTENY_NOTE = `${NOT_LISTED} ${OPEN_SYNTENY}`
-const NOT_DRAWN = 'The graph is not drawn here.'
-export const NOT_DRAWN_NOTE = `${NOT_DRAWN} ${OPEN_SYNTENY}`
+export const NOT_DRAWN = 'The graph is not drawn here.'
 
 export const alignedIn = (
   haplotypes: readonly HaplotypeDepartures[],
@@ -133,7 +130,6 @@ export function answerParts({
   leavesOutMany = false,
   error,
   pending,
-  synteny,
 }: {
   unplaced: boolean
   nodes?: number
@@ -141,7 +137,6 @@ export function answerParts({
   leavesOutMany?: boolean
   error?: unknown
   pending: boolean
-  synteny: boolean
 }) {
   const graph =
     !graphTooComplex({ nodes, error }) &&
@@ -155,13 +150,9 @@ export function answerParts({
       : unplaced
         ? drawn
           ? GRAPH_SHOWN_NOTE
-          : synteny
-            ? SYNTENY_NOTE
-            : NOT_LISTED
+          : NOT_LISTED
         : graph
           ? undefined
-          : synteny
-            ? NOT_DRAWN_NOTE
-            : NOT_DRAWN,
+          : NOT_DRAWN,
   }
 }

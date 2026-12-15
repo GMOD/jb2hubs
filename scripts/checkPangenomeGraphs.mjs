@@ -92,9 +92,9 @@ const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
-  NOT_DRAWN_NOTE,
+  NOT_DRAWN,
+  NOT_LISTED,
   READABLE_NODES,
-  SYNTENY_NOTE,
   UNPLACED_SHARE,
   graphLeavesOutMany,
   refusedPicks,
@@ -715,9 +715,7 @@ const refusedAs = value => e => {
 async function checkCase(page, example) {
   const seen = await answerState(page)
   const want = await expectedCase(example)
-  const refusedNotes = want.graph
-    ? [GRAPH_SHOWN_NOTE]
-    : [SYNTENY_NOTE, 'Changes here are not listed.']
+  const refusedNotes = want.graph ? [GRAPH_SHOWN_NOTE] : [NOT_LISTED]
   return [
     ...(want.rows && seen.rows === 0
       ? [
@@ -743,9 +741,7 @@ async function checkCase(page, example) {
     ...(want.rows && seen.refused !== undefined
       ? [`rows shown beside "${seen.refused}"`]
       : []),
-    ...(want.rows &&
-    !want.graph &&
-    ![NOT_DRAWN_NOTE, 'The graph is not drawn here.'].includes(seen.noGraph)
+    ...(want.rows && !want.graph && seen.noGraph !== NOT_DRAWN
       ? [`graph refused with the note "${seen.noGraph}"`]
       : []),
     ...(want.graph && seen.noGraph !== undefined

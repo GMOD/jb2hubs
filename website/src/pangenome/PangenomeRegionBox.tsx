@@ -219,7 +219,6 @@ function Answer({
         graphLeavesOutMany(reading.aligned, drawing.data.held)),
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
-    synteny: open !== undefined && lanesUrl !== undefined,
   })
   // A graph shown lights the rows; with none they light nothing and are no
   // buttons

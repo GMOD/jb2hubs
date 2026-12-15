@@ -3,8 +3,8 @@ import { test } from 'node:test'
 
 import {
   GRAPH_SHOWN_NOTE,
-  NOT_DRAWN_NOTE,
-  SYNTENY_NOTE,
+  NOT_DRAWN,
+  NOT_LISTED,
   alignedIn,
   answerParts,
   compared,
@@ -155,7 +155,7 @@ test('a graph refused or folded to over 25 nodes is too complex', () => {
 
 test('rows sound and graph within the limit: rows and graph, no note', () => {
   assert.deepStrictEqual(
-    answerParts({ unplaced: false, nodes: 25, pending: false, synteny: true }),
+    answerParts({ unplaced: false, nodes: 25, pending: false }),
     { rows: true, graph: true, note: undefined },
   )
 })
@@ -167,14 +167,12 @@ test('rows sound and graph over the limit or refused: rows, no graph, a note in 
         unplaced: false,
         ...drawing,
         pending: false,
-        synteny: true,
       }),
-      { rows: true, graph: false, note: NOT_DRAWN_NOTE },
+      { rows: true, graph: false, note: NOT_DRAWN },
     )
   }
   assert.strictEqual(
-    answerParts({ unplaced: false, nodes: 26, pending: false, synteny: false })
-      .note,
+    answerParts({ unplaced: false, nodes: 26, pending: false }).note,
     'The graph is not drawn here.',
   )
 })
@@ -186,22 +184,20 @@ test('rows refused and graph within the limit: the graph and no rows', () => {
       nodes: 11,
       branches: true,
       pending: false,
-      synteny: true,
     }),
     { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
   )
 })
 
-test('rows refused and a graph of one path: neither, pointing to the alignment view', () => {
+test('rows refused and a graph of one path: neither, and changes not listed', () => {
   assert.deepStrictEqual(
     answerParts({
       unplaced: true,
       nodes: 2,
       branches: false,
       pending: false,
-      synteny: true,
     }),
-    { rows: false, graph: false, note: SYNTENY_NOTE },
+    { rows: false, graph: false, note: NOT_LISTED },
   )
   assert.deepStrictEqual(
     answerParts({
@@ -209,7 +205,6 @@ test('rows refused and a graph of one path: neither, pointing to the alignment v
       nodes: 4,
       branches: true,
       pending: false,
-      synteny: true,
     }),
     { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
   )
@@ -222,7 +217,6 @@ test('rows sound and a graph of one path: rows and graph, as before', () => {
       nodes: 2,
       branches: false,
       pending: false,
-      synteny: true,
     }),
     { rows: true, graph: true, note: undefined },
   )
@@ -266,7 +260,7 @@ test('a window with no compared haplotypes aligned is not judged by its rows', (
 
 test('rows refused: the graph shows only where it leaves out under a tenth of the aligned haplotypes', () => {
   const walked = members(100, 'A')
-  const fold = { nodes: 4, branches: true, pending: false, synteny: true }
+  const fold = { nodes: 4, branches: true, pending: false }
   const most = graphLeavesOutMany(walked, walked.slice(5))
   const fewer = graphLeavesOutMany(walked, walked.slice(15))
   assert.strictEqual(most, false)
@@ -277,7 +271,7 @@ test('rows refused: the graph shows only where it leaves out under a tenth of th
   )
   assert.deepStrictEqual(
     answerParts({ unplaced: true, ...fold, leavesOutMany: fewer }),
-    { rows: false, graph: false, note: SYNTENY_NOTE },
+    { rows: false, graph: false, note: NOT_LISTED },
   )
   assert.deepStrictEqual(
     answerParts({ unplaced: false, ...fold, leavesOutMany: fewer }),
@@ -285,41 +279,36 @@ test('rows refused: the graph shows only where it leaves out under a tenth of th
   )
 })
 
-test('rows refused and graph refused: neither, pointing to the alignment view', () => {
+test('rows refused and graph refused: neither, and changes not listed', () => {
   for (const drawing of [{ nodes: 26 }, { error: refused }]) {
     assert.deepStrictEqual(
       answerParts({
         unplaced: true,
         ...drawing,
         pending: false,
-        synteny: true,
       }),
-      { rows: false, graph: false, note: SYNTENY_NOTE },
+      { rows: false, graph: false, note: NOT_LISTED },
     )
   }
 })
 
 test('a window says nothing before its drawing settles', () => {
   for (const unplaced of [true, false]) {
-    assert.strictEqual(
-      answerParts({ unplaced, pending: true, synteny: true }).note,
-      undefined,
-    )
+    assert.strictEqual(answerParts({ unplaced, pending: true }).note, undefined)
   }
 })
 
-test('rows refused where the drawing failed unrefused points to the alignment view', () => {
+test('rows refused where the drawing failed unrefused says only that changes are not listed', () => {
   assert.strictEqual(
     answerParts({
       unplaced: true,
       error: new Error('timed out'),
       pending: false,
-      synteny: true,
     }).note,
-    SYNTENY_NOTE,
+    NOT_LISTED,
   )
   assert.strictEqual(
-    answerParts({ unplaced: true, pending: false, synteny: false }).note,
+    answerParts({ unplaced: true, pending: false }).note,
     'Changes here are not listed.',
   )
 })

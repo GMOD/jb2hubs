@@ -632,19 +632,18 @@ The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth or
 more of the compared haplotypes aligned in the window (no GRCh38 or CHM13) would
 be in no row shown, it shows no rows, names or counts. Graph: where the graph is
 refused or folds to over 25 nodes, it draws none. Rows and graph together are a
-summarized window. Rows without a graph show "The graph is not drawn here. Open
-Multiway synteny above." in the graph's place, and the rows are no buttons.
-Without rows, a graph that offers no haplotype a choice (no node end with two
-links, no link back to its own node), or whose drawing holds fewer than nine
-tenths of the compared haplotypes aligned there, is not drawn either; where the
-haplotypes asked for already fall short, it is not asked for. A graph without
-rows is drawn from the haplotypes read whole there with no row lit, under
-"Changes here are not listed. The graph shows the paths haplotypes take here.";
-neither shows "Changes here are not listed. Open Multiway synteny above."
-Without rows, the graph's opening haplotype and the Multiway synteny lanes are
-the first by name, the lanes named by haplotype. A window with no compared
-haplotype aligned, as on a sequence the walk file lacks, is not judged by the
-row test.
+summarized window. Rows without a graph show "The graph is not drawn here." in
+the graph's place, and the rows are no buttons. Without rows, a graph that
+offers no haplotype a choice (no node end with two links, no link back to its
+own node), or whose drawing holds fewer than nine tenths of the compared
+haplotypes aligned there, is not drawn either; where the haplotypes asked for
+already fall short, it is not asked for. A graph without rows is drawn from the
+haplotypes read whole there with no row lit, under "Changes here are not listed.
+The graph shows the paths haplotypes take here."; neither shows "Changes here
+are not listed." No note points to another view. Without rows, the graph's
+opening haplotype and the Multiway synteny lanes are the first by name, the
+lanes named by haplotype. A window with no compared haplotype aligned, as on a
+sequence the walk file lacks, is not judged by the row test.
 
 What its map and graph say:
 

@@ -16,8 +16,7 @@ Turns public genome resources into ready-to-open
   structural change that haplotypes cross once, with rows of the haplotypes that
   take it, read from the graph's own walks. Where many haplotypes there would
   have no row, it lists no changes; where the graph is too tangled to read, it
-  draws no graph. Either way it says so, and points to the haplotypes aligned
-  against the reference where the page links them.
+  draws no graph. Either way it says so.
 
 ## Unique features
 
