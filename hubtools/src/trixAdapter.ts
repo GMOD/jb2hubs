@@ -10,12 +10,15 @@ export function trixAdapter(name: string) {
   }
 }
 
-// An adapter is the index its .ix file is
+// An adapter is the index its .ix file is, however the entry names it: v4's
+// ixFilePath, v5's ixLocation, or the bare `uri` shorthand both expand
 export function trixIndexOf(adapter: Record<string, unknown>) {
-  const ix = adapter.ixFilePath
+  const ix = adapter.ixLocation ?? adapter.ixFilePath
   return typeof ix === 'object' && ix !== null && 'uri' in ix
     ? String(ix.uri)
-    : JSON.stringify(adapter)
+    : typeof adapter.uri === 'string'
+      ? adapter.uri
+      : JSON.stringify(adapter)
 }
 
 // `jbrowse text-index` from the v5 CLI rewrites its adapter without the id, so

@@ -155,7 +155,7 @@ describe('mergeConfigs', () => {
     ).toEqual(['hg38', 'GCF_000001735.4'])
   })
 
-  it('keeps one text search adapter per index, ixLocation or ixFilePath', () => {
+  it('keeps one text search adapter per index, ixLocation, ixFilePath or uri', () => {
     const hg38 = 'https://jbrowse.org/ucsc/hg38/'
     const result = mergeConfigs([
       {
@@ -181,6 +181,17 @@ describe('mergeConfigs', () => {
               baseUri: 'https://jbrowse.org/ucsc/hg19/',
             },
             assemblyNames: ['hg19'],
+          },
+        ],
+      },
+      {
+        aggregateTextSearchAdapters: [
+          {
+            type: 'TrixTextSearchAdapter',
+            textSearchAdapterId: 'hg38-index',
+            uri: 'trix/hg38.ix',
+            baseUri: hg38,
+            assemblyNames: ['hg38'],
           },
         ],
       },

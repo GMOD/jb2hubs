@@ -24,6 +24,18 @@ describe('trixAdapter', () => {
     assert.notEqual(trixIndexOf(trixAdapter('mm39')), trixIndexOf(cli))
   })
 
+  it('reads the .ix off every spelling the CLI has written', () => {
+    for (const entry of [
+      { ixLocation: { uri: 'trix/hg38.ix' } },
+      { textSearchAdapterId: 'hg38-index', uri: 'trix/hg38.ix' },
+    ]) {
+      assert.equal(
+        trixIndexOf({ type: 'TrixTextSearchAdapter', ...entry }),
+        trixIndexOf(trixAdapter('hg38')),
+      )
+    }
+  })
+
   it("puts back the id the CLI's rewrite drops", () => {
     const config: { aggregateTextSearchAdapters: Record<string, unknown>[] } = {
       aggregateTextSearchAdapters: [
