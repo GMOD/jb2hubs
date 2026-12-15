@@ -152,8 +152,15 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
     scratch `build_mc.sh`, and jbrowse-components
     `scripts/build_rice_pangenome_cactus.sh` pins its inputs and wrote every
     file after cactus, finding the finished run's exports in `out/`
-  - Arabidopsis, queued by ada's `/mnt/sdb/cdiesh/mc/queue_mc_builds.sh`; mouse
-    next, after a chr1 pilot that measures peak memory against 125 GB
+  - Arabidopsis done (`arabidopsis-tair10-mc`, built 2026-12-14, live since
+    2026-12-18): cactus ran from ada's scratch `build_mc.sh`, and
+    jbrowse-components `scripts/build_arabidopsis_pangenome_cactus.sh` pins its
+    inputs and wrote every file after cactus, finding the finished run's exports
+    in `out/`. Its gates pass: no WARNING, 3.0% clipped at most (IP-Ven-0), the
+    reference paths TAIR10's lengths, `revisited:i:0` with 26 of 26 accessions,
+    and the walks' carriers at RPM1, RPS5 and FLC's alleles the minigraph
+    callset's
+  - mouse next, after a chr1 pilot that measures peak memory against 125 GB
   - tomato (seven wild species) and cow (yak, bison, gaur) last, each after a
     one-chromosome pilot that measures the clipped fraction per genome and
     decides which members belong

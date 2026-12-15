@@ -1,9 +1,16 @@
-// Curated examples on /pangenomes/arabidopsis, on TAIR10, 0-based half-open.
-// Each window was measured against the published bubble, allele and tier files
-// and the SyRI rows on 2026-10-08, and no bubble crosses either edge. The
-// numbers and the alternates are in agent-docs/reference/PANGENOME_PAGES.md.
+// Curated examples on /pangenomes/arabidopsis, on TAIR10, 0-based half-open,
+// read off the Minigraph-Cactus walk file on 2026-12-15; no walk's change
+// crosses the edge of a listed window the page maps, so none widens. The
+// alternates are in agent-docs/reference/PANGENOME_PAGES.md.
 //
-// Measured and declined:
+// - RPP5, RPP1, the S-locus and MAM draw rows and a graph keeping every
+//   graph-page rule since the refusal keeps the graph in a window whose rows
+//   it withholds (2026-12-18). Col-0.6909 alone keeps TAIR10's structure at
+//   RPP5 and RPP1, as in the minigraph callset.
+// - The knob, at 1.28 Mb, opens in JBrowse only: a window over 150 kb maps no
+//   forms on the page.
+//
+// Measured in the minigraph build and declined:
 // - FRI (Chr4:266,000-274,000): its known lesions are a 16 bp deletion, under
 //   minigraph's size floor, and one in an accession outside the 26.
 // - RPP8 (Chr5:17,450,000-17,480,000): 36 SVs, with bubbles crossing both edges
@@ -20,7 +27,7 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'rpm1',
     gene: 'RPM1',
     fullName: 'Resistance to P. syringae pv. maculicola 1',
-    // A 3.7 kb deletion at 2,225,720-2,229,594 that removes RPM1
+    // 3.9 kb replaced by 186 bp at 2,225,728-2,229,594, which removes RPM1
     // (2,225,855-2,229,555) and nothing else.
     chrom: 'Chr3',
     start: 2_205_000,
@@ -30,8 +37,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'flc',
     gene: 'FLC',
     fullName: 'Flowering Locus C',
-    // Four alleles of 1.2 to 4.8 kb in intron 1. The window's 12.9 kb
-    // insertion is 13 kb outside the gene.
+    // Four alleles of 1.2 to 4.8 kb in intron 1, each in one accession. The
+    // window's 12.9 kb insertion is 13 kb outside the gene.
     chrom: 'Chr5',
     start: 3_165_000,
     end: 3_195_000,
@@ -40,9 +47,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'rpp5',
     gene: 'RPP5',
     fullName: 'RPP5 resistance gene cluster',
-    // RPP4, SNC1, RPP5: one 70 kb bubble of 1,164 segments
-    // (Chr4:9,481,498-9,551,536) whose longest path is 385 kb, and RLM3 beside
-    // it.
+    // RPP4, SNC1, RPP5 and RLM3 beside them, where every accession but
+    // Col-0.6909 replaces tens of kb of TAIR10 with a route of its own.
     chrom: 'Chr4',
     start: 9_475_000,
     end: 9_570_000,
@@ -51,9 +57,9 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'rpp1',
     gene: 'RPP1',
     fullName: 'RPP1 resistance gene cluster',
-    // RPP1 through the last paralog, AT3G44670: a 192-segment bubble and a
-    // 1,323-segment one at 16,192,931. The first paralog, AT3G44400, is in a
-    // separate bubble at 16,038,577 that would take the window to 192 kb.
+    // RPP1 through the last paralog, AT3G44670. The first paralog,
+    // AT3G44400, sits where ET-86.4's 58 kb replacement starts, at
+    // 16,038,577, which would take the window past 150 kb.
     chrom: 'Chr3',
     start: 16_080_000,
     end: 16_230_000,
@@ -62,17 +68,20 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'rps5',
     gene: 'RPS5',
     fullName: 'Resistance to P. syringae 5',
-    // A 3.8 kb deletion at 4,143,735-4,147,853 that removes most of RPS5
-    // (4,144,257-4,147,939), and a 6.1 kb replacement on the same site.
+    // 4 kb replaced by 193 bp at 4,143,735-4,147,725, which removes most of
+    // RPS5 (4,144,257-4,147,939), and TueWa1-2's 6.2 kb replacement beside
+    // it. 25 kb wide, so the rows count changes from 1 kb, as the graph
+    // draws them.
     chrom: 'Chr1',
-    start: 4_135_000,
+    start: 4_132_000,
     end: 4_157_000,
   },
   {
     id: 's-locus',
     gene: 'S-locus',
     fullName: 'Self-incompatibility locus (SRK / SCR)',
-    // One 32.7 kb bubble of 116 segments between PUB8 and ARK3.
+    // Between PUB8 and ARK3, where 35-1 and 85-3 replace 32 kb with 39 kb
+    // and other accessions take routes of their own.
     chrom: 'Chr4',
     start: 11_340_000,
     end: 11_405_000,
@@ -82,8 +91,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'MAM1 / MAM3',
     names: ['MAM1', 'MAM3'],
     fullName: 'Methylthioalkylmalate synthase locus',
-    // A 41-segment bubble inside MAM1 and a 6.7 kb deletion between MAM1 and
-    // MAM3.
+    // Insertions of 2.1 to 8.2 kb and deletions of 2 to 6.7 kb across MAM1
+    // and MAM3, in many combinations.
     chrom: 'Chr5',
     start: 7_690_000,
     end: 7_735_000,
@@ -93,27 +102,27 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'Chr4 knob',
     names: ['knob'],
     fullName: 'Chromosome 4 knob inversion',
-    // SyRI's widest call (Chr4:1,612,605-2,782,621) with flank, cut between
-    // bubbles. At 1.28 Mb the window draws from the coarse tier, and the
-    // inversion shows in the SyRI rows: the graph has no bubble for it.
+    // SyRI's widest call (Chr4:1,612,605-2,782,621) with flank. At 1.28 Mb
+    // the window draws from the coarse tier, where 13 accessions' walks leave
+    // TAIR10 at 1.61 Mb and rejoin it at 2.78 to 3.06 Mb, little of it
+    // aligned inverted; the inversion shows in the SyRI rows.
     chrom: 'Chr4',
     start: 1_558_000,
     end: 2_839_000,
-    graphCollapsed: true,
   },
 ]
 
-// Carriers read off the sidecar on 2026-10-23 (RPS5 on 2026-11-13). TAIR10 is
-// Col-0.
+// Carriers and spans read off the walk file on 2026-12-15, as the minigraph
+// callset has them. TAIR10 is Col-0.
 export const ARABIDOPSIS_KNOWN_ALLELES: KnownAllele[] = [
   {
     id: 'rpm1-null',
     name: 'rpm1-null',
     chrom: 'Chr3',
-    start: 2_225_720,
+    start: 2_225_728,
     end: 2_229_594,
     about:
-      'Accessions without RPM1 resistance to Pseudomonas syringae pv. maculicola lack the whole gene; a 98 bp segment of unknown origin sits in its place. Col-0 keeps RPM1.',
+      'Accessions without RPM1 resistance to Pseudomonas syringae pv. maculicola lack the whole gene; a short segment of unknown origin sits in its place. Col-0 keeps RPM1.',
     inPanel: 'KBS-Mac-74 and Elh-2',
     drawn: [{ gain: false, bp: 3700, label: 'rpm1-null' }],
     citations: [
@@ -128,7 +137,7 @@ export const ARABIDOPSIS_KNOWN_ALLELES: KnownAllele[] = [
     name: 'RPS5 deletion',
     chrom: 'Chr1',
     start: 4_143_735,
-    end: 4_147_853,
+    end: 4_147_725,
     about:
       'Accessions either have the RPS5 resistance gene or lack it, and the two alleles are old: the sequence around the deletion is unusually diverged, the mark of a polymorphism kept by balancing selection. The deletion was repaired by end joining, not unequal crossing over between resistance genes. Col-0 keeps RPS5.',
     inPanel:

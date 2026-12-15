@@ -4,7 +4,7 @@
 # `pangenomeSvStates.ts` reads.
 #
 # - **The graph records no paths, so the build maps each strain back onto
-#   it**, as buildArabidopsisSvStates.sh does: `minigraph -cxasm --call` per
+#   it**, as buildTomatoSvStates.sh does: `minigraph -cxasm --call` per
 #   assembly, then `mgutils.js merge` and `mgutils-es6.js merge2vcf -r0`
 #   (`svStates.sh`).
 # - **The calls run per chromosome**, each strain's chromosome against that

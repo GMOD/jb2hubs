@@ -209,7 +209,7 @@ window in the /protein-browser's shape:
   Three reviews of the first glyph found it drew losses the data does not
   support, which the rules below fix.
 
-**HPRC's, dog's and rice's maps read the graph's walks.**
+**HPRC's, dog's, rice's and Arabidopsis's maps read the graph's walks.**
 `pangenomeWalkForms.ts` runs @gmod/gfa-tabix's `WalkFile.getFormsForRange` and
 `structuralForms` over the walk file the focused row's graph already cuts, and
 converts the forms to the sidecar's shape, so the panel, headline and map read
@@ -717,11 +717,18 @@ Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
 `pnpm check-pangenome-graphs <url> --dataset dog` checks the dog page.
 
-Rice's sd1 and DEP1 are `unlisted` for the same reason: sd1-d (383 bp) and
-dep1 (625 bp) fold into AGIS-1.0. qSW5 is `unlisted` because its rows' members
-do not make exactly the rows' changes. Rice lists GL7 and Pup1, whose window
-drew rows and a graph keeping every rule once the refusal stopped withholding
-both together (2026-12-18).
+Rice's sd1 and DEP1 are `unlisted` for the same reason: sd1-d (383 bp) and dep1
+(625 bp) fold into AGIS-1.0. qSW5 is `unlisted` because its rows' members do not
+make exactly the rows' changes. Rice lists GL7 and Pup1, whose window drew rows
+and a graph keeping every rule once the refusal stopped withholding both
+together (2026-12-18).
+
+Arabidopsis lists all eight of its examples. RPP5, RPP1, the S-locus and MAM
+draw rows and a graph keeping every rule since the refusal stopped withholding
+both together (2026-12-18). Its RPS5 window is 25 kb, so its rows count changes
+from 1 kb, and its knob, at 1.28 Mb, opens in JBrowse only, so
+`pnpm check-pangenome-graphs <url> --dataset arabidopsis` reports it as giving
+no answer.
 
 ### The haplotype lanes fold
 
@@ -1013,7 +1020,7 @@ with a change the graph can place. Clicking a row relights the same drawing.
   the lanes fold's track reads. `pangenomeWalkCut.ts` cuts it with gfa-tabix's
   `WalkFile.getGraphForRange` with `contained: true` (walk format 8), and
   bandage-core's `loadGraph` builds the graph from its tables. Only HPRC, dog
-  and rice publish a walk file, so only they draw a graph.
+  rice and Arabidopsis publish a walk file, so only they draw a graph.
 - **An abridged walk loads on demand** (gfa-to-tabix ADR 0004). In a satellite
   chunk the walk file keeps only a summary row for the costliest paths, which
   the cut draws as two steps where the walk leaves and rejoins GRCh38. The
@@ -1348,7 +1355,8 @@ Declined for want of a source or a single drawn change: C4 and AMY1 (copy number
 over several forms), LPA, Ly49H (the −33 kb site ends inside Klra8 and no paper
 places it), FLC (which intron-1 insertion is the Ler-type one), MAM (whether an
 accession has MAM1 or MAM2 is spread over a 10-allele insertion inside MAM1 and
-a 7-allele deletion beside it), and the Arabidopsis knob (no bubble).
+a 7-allele deletion beside it), and the Arabidopsis knob (its walks align little
+of it inverted).
 
 The windows below were measured the same way and are not offered; any of them
 can swap in. The columns are the bubble index's rows in the window, allele rows
@@ -1405,10 +1413,12 @@ problems were in what the links showed, and each finding below is a rule in
 - **A window over 10 Mb opens no gene lane** (`MAX_GENE_LANE_BP`). The lane was
   a "Too many features" banner on 58 of 78 whole-chromosome launches, and the
   graph labels its own genes at that zoom.
-- **Arabidopsis's knob offers no graph launch** (`graphCollapsed`). The graph
-  has no bubble for the inversion and drew a straight line; the Bubbles launch
-  shows the inversion in SyRI's rows. The flag applies to a wide window only
-  when the locus covers all of it, so Chr4 still opens as a graph.
+- **A `graphCollapsed` locus offers no graph launch**, for a window whose graph
+  draws as a straight line. The flag applies to a wide window only when the
+  locus covers all of it, so a chromosome that holds such a locus still opens as
+  a graph. Arabidopsis's knob needs none: the accessions that carry its
+  inversion leave TAIR10 there in the Minigraph-Cactus walks, so its graph
+  launch draws the coarse tier over SyRI's rows.
 
 Arabidopsis RPP5 (1,207 nodes) and RPP1 (1,130) and cattle DEFB (1,114) draw as
 dense knots; the audit left them as they are.
@@ -1529,8 +1539,8 @@ ranged read of it. The box on the page (`PangenomeRegionBox.tsx`) runs it and
 a locstring or a gene symbol, over a window of up to 150 kb, and
 `check-pangenome-launches` runs the same two functions over each example before
 booting it. An example and the same window typed in the box therefore get the
-same answer, because both go through the same two functions. HPRC, dog and rice
-have a walk file and no `svStatesUrl`.
+same answer, because both go through the same two functions. HPRC, dog, rice and
+Arabidopsis have a walk file and no `svStatesUrl`.
 `agent-docs/reference/PANGENOME_PORTAL.md` records why the panel uses 10 and 8
 and the measurements behind each sidecar rule.
 
@@ -1567,26 +1577,6 @@ Cattle has a sidecar in the same format, from
   into the majority.
 - **A focused row opens no lanes and cuts no graph**: cattle has no lane track
   and no walk file, so "Open in JBrowse" stays on the first launch.
-
-Arabidopsis has a sidecar in the same format, from
-`website/pangenome-config/buildArabidopsisSvStates.sh`
-(`…/arabidopsis-tair10/sv-states/arabidopsis-tair10-minigraph.sv-states.v2.tsv.gz`,
-689 KB, 32,796 rows over 26 accessions, built 2026-10-20):
-
-- **The graph records no paths, so the build maps each accession back onto it**
-  with `minigraph -cxasm --call`, and minigraph's own `mgutils.js merge` and
-  `mgutils-es6.js merge2vcf -r0` turn the 27 call files into one VCF: one row
-  per bubble, one haploid column per accession, TAIR10's column dropped. The 27
-  calls took 80 minutes on ada, two at a time with 6 threads each.
-- **The alleles are symbolic**, so the packer reads each allele's length from
-  `ALEN` (`--symbolic`) and its walk from `AWALK` (`--traversals`): 102
-  inversion rows.
-- **Bubbles do not nest**, so every row is kept. 9 overlap the row before, and
-  each starts at that row's end segment.
-- **Col-0.6909, TAIR10's own accession, is the reference's structure at 32,603
-  rows**, which is the check that the columns line up.
-- **A focused row opens no lanes and cuts no graph**, as on cattle: the SyRI
-  lanes are not a per-haplotype lane track, and there is no walk file.
 
 Mouse has a sidecar in the same format, from
 `website/pangenome-config/buildMouseSvStates.sh`

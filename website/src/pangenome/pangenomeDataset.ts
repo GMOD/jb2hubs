@@ -395,6 +395,7 @@ export const ARABIDOPSIS_GRAPH_BROWSER: PangenomeGraphBrowser = {
   ...inBucket('arabidopsis-tair10'),
   ...minigraphTracks('arabidopsis'),
   geneTrackId: 'GCF_000001735.4-ncbiRefSeqCurated',
+  haplotypeLanesTrackId: 'arabidopsis_mc_walk_lanes',
   rearrangementTrack: { trackId: 'arabidopsis_syri_regions', height: 644 },
   chromosomes: [
     { name: 'Chr1', length: 30_427_671, aliases: ['NC_003070.9'] },
@@ -540,11 +541,11 @@ export const BOVINE_DATASET: PangenomeDataset = {
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_cattle/',
 }
 
-// 26 1001 Genomes Plus Phase 1 accessions and TAIR10, aligned with `minigraph
-// -cxggs` (`scripts/build_arabidopsis_pangenome.sh`), hosted under
-// `demos/arabidopsis_pangenome/`. The graph has no paths, so
-// `buildArabidopsisSvStates.sh` maps each accession back with `minigraph
-// --call`. No `graphVcf`: that VCF is not published.
+// 26 1001 Genomes Plus Phase 1 accessions on TAIR10, built with
+// Minigraph-Cactus (`scripts/build_arabidopsis_pangenome_cactus.sh` in
+// jbrowse-components) and hosted under `demos/arabidopsis_pangenome/` (its
+// arabidopsis-tair10-mc.README.txt says how). The page reads the walk file;
+// the callset is `buildArabidopsisSvCallset.sh`'s.
 export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   id: 'arabidopsis',
   reference: {
@@ -558,30 +559,37 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
       'https://jbrowse.org/hubs/genark/GCF/000/001/735/GCF_000001735.4/GCF_000001735.4_TAIR10.1_genomic.gff.gz',
   },
   panelDescription: '26 1001 Genomes Plus Phase 1 accessions',
+  graphVcf: {
+    trackId: 'arabidopsis-tair10-mc-sv-callset',
+    name: 'Arabidopsis 1001G+ pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, TAIR10)',
+    url: bucketUrl(
+      ARABIDOPSIS_GRAPH_BROWSER,
+      'sv-callset/arabidopsis-tair10-mc.sv.v4.vcf.gz',
+    ),
+  },
   build: {
-    tool: 'minigraph',
-    version: '0.21-r606',
+    tool: 'Minigraph-Cactus',
+    version: '(cactus v4.0.0)',
     builtBy: 'the JBrowse team',
-    readmeUrl: 'https://jbrowse.org/demos/arabidopsis_pangenome/README.txt',
+    readmeUrl:
+      'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.README.txt',
   },
   haplotypeCounts: HAPLOTYPE_COUNTS.arabidopsis,
-  svStatesCalls: 'minigraph --call',
   graphBrowser: ARABIDOPSIS_GRAPH_BROWSER,
+  walksUrl:
+    'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.TAIR10.walks.gz',
   loci: ARABIDOPSIS_PANGENOME_LOCI,
   knownAlleles: ARABIDOPSIS_KNOWN_ALLELES,
-  svStatesUrl: bucketUrl(
-    ARABIDOPSIS_GRAPH_BROWSER,
-    'sv-states/arabidopsis-tair10-minigraph.sv-states.v2.tsv.gz',
-  ),
   heading: 'Arabidopsis 1001 Genomes Plus pangenome',
   filePrefix:
-    'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-minigraph',
-  // Measured 2026-09-25, the graph file 2026-10-30. No `.vcf.gz` row: no callset.
+    'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc',
+  // Measured 2026-12-15.
   sizes: {
-    '.rgfa.gz': 65_317_227,
-    '.graph.bed.gz': 9_282_813,
-    '.bubbles.bed.gz': 27_400_980,
-    '.fold10000.graph.bed.gz': 407_220,
+    '.gfa.gz': 662_243_931,
+    '.graph.bed.gz': 922_933_086,
+    '.bubbles.bed.gz': 47_494_965,
+    '.fold10000.graph.bed.gz': 443_538,
+    '.vcf.gz': 262_410_861,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/syri_synteny/',
 }

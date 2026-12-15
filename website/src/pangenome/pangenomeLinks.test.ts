@@ -316,16 +316,25 @@ test('a typed window over an unlisted locus keeps the locus flags', () => {
 
 // The graph has no bubble for the knob's inversion; SyRI's rows show it.
 test('a wide example the graph draws as a thread offers its lanes alone', () => {
-  const knob = ARABIDOPSIS_DATASET.loci.find(l => l.id === 'knob')!
+  const thread = {
+    id: 'thread',
+    gene: 'thread',
+    fullName: 'A wide window the graph draws as one thread',
+    chrom: 'chr7',
+    start: 1_000_000,
+    end: 2_000_000,
+    graphCollapsed: true,
+  }
+  const dataset = { ...MOUSE_DATASET, loci: [thread] }
   assert.deepEqual(
-    regionLaunches(ARABIDOPSIS_DATASET, knob).map(l => l.kind),
+    regionLaunches(dataset, thread).map(l => l.kind),
     ['bubbles'],
   )
   assert.deepEqual(
-    regionLaunches(ARABIDOPSIS_DATASET, {
-      chrom: 'Chr4',
+    regionLaunches(dataset, {
+      chrom: 'chr7',
       start: 0,
-      end: 18_585_056,
+      end: 144_995_196,
     }).map(l => l.kind),
     ['graph', 'bubbles'],
   )

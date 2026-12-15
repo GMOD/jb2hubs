@@ -58,14 +58,14 @@ range-served:
   `s3://jbrowse.org/archive/demos/` on 2026-10-30, in the Deep Archive storage
   class. Each dataset's README in jbrowse-components' `demos/` lists them
 
-| dataset     | prefix                                                     |
-| ----------- | ---------------------------------------------------------- |
-| human       | `demos/hprc/hprc-v2.1-mc-grch38`                           |
-| mouse       | `demos/mouse_pangenome/mouse-mm39-minigraph`               |
-| bovine      | `demos/bovine_pangenome/bovine-arsucd12-minigraph`         |
-| arabidopsis | `demos/arabidopsis_pangenome/arabidopsis-tair10-minigraph` |
-| fly         | `demos/fly_pangenome/fly-dm6-minigraph`                    |
-| rice        | `demos/rice_pangenome/rice-agis1-mc`                       |
+| dataset     | prefix                                              |
+| ----------- | --------------------------------------------------- |
+| human       | `demos/hprc/hprc-v2.1-mc-grch38`                    |
+| mouse       | `demos/mouse_pangenome/mouse-mm39-minigraph`        |
+| bovine      | `demos/bovine_pangenome/bovine-arsucd12-minigraph`  |
+| arabidopsis | `demos/arabidopsis_pangenome/arabidopsis-tair10-mc` |
+| fly         | `demos/fly_pangenome/fly-dm6-minigraph`             |
+| rice        | `demos/rice_pangenome/rice-agis1-mc`                |
 
 Each graph's build script in jbrowse-components (`build_mouse_pangenome.sh` and
 the like) builds its projections. The `.fold10000` tier is each graph with
@@ -151,10 +151,11 @@ haplotype paths:
   construction order. `~/mousePangenome/createMousePangenome.sh`
   (cactus-pangenome over the same 19 assemblies, which emits paths) never ran:
   its `cactus.log` is 148 bytes from 2026-03-21.
-- **Arabidopsis: no**, for mouse's reason. Its sidecar recovers carriage per
-  bubble by mapping each accession back onto the graph (below).
+- **Arabidopsis: yes.** Its Minigraph-Cactus graph's walk file
+  (`arabidopsis-tair10-mc.TAIR10.walks.gz`) holds all 26 accessions. The
+  minigraph graph beside it has no paths, for mouse's reason.
 - **fly and rice: no**, for mouse's reason, and their sidecars recover carriage
-  the way Arabidopsis's does.
+  by mapping each assembly back onto the graph (below).
 
 ## SV resolution is the target, not base level
 
@@ -180,7 +181,7 @@ declined.
 | human       | the base-level walk file     | HPRC `wave`, split and filtered here                   | the walk file                                    |
 | bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                             | a minigraph walk file, from the graphs' P lines  |
 | mouse       | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
-| arabidopsis | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
+| arabidopsis | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
 | fly         | built here                   | `minigraph --call`, run here, published, no `graphVcf` | a minigraph walk file, each assembly mapped back |
 | rice        | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
 | dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
@@ -190,11 +191,11 @@ Fly publishes its `minigraph --call` VCF in the Files table but wires no
 matrix's length filter does not read.
 
 The minigraph walk files come from jbrowse-components' build scripts, which
-write them for its tutorials. The fly, mouse, cattle, tomato and Arabidopsis
-configs' graph tracks read them, and HPRC's reads its base-level walk file, so a
-graph launch draws each assembly's path; those datasets carry no `walksUrl`, so
-the page's own graph waits for the Minigraph-Cactus rebuilds, which dog has had
-since 2026-12-13 and rice since 2026-12-14
+write them for its tutorials. The fly, mouse, cattle and tomato configs' graph
+tracks read them, and HPRC's reads its base-level walk file, so a graph launch
+draws each assembly's path; those datasets carry no `walksUrl`, so the page's
+own graph waits for the Minigraph-Cactus rebuilds, which dog has had since
+2026-12-13, rice since 2026-12-14 and Arabidopsis since 2026-12-15
 (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
 
 **The bovine callset** came from `vg convert -g <chr>.gfa -p` and
@@ -207,18 +208,18 @@ applies), and one rule then names both files' sequences. Its genotypes are
 haploid, so `graphVcf.phased` is unset there.
 
 **The map's sidecar needs a per-haplotype callset**, and every dataset without a
-walk file has one. The mouse, Arabidopsis, fly and rice graphs record no paths,
-so their callset comes from mapping each assembly back onto the graph with
+walk file has one. The mouse, fly and rice graphs record no paths, so their
+callset comes from mapping each assembly back onto the graph with
 `minigraph -cxasm --call`, as jbrowse-components'
 `scripts/build_minigraph_paths.sh` runs it.
 
-- **Arabidopsis has one.** `buildArabidopsisSvStates.sh` calls the 27 assemblies
-  in `~/1001g/graph/` (about 135 Mb each, 4 minutes each at 8 threads, 6 GB
-  peak) against `1001g.rgfa`, merges them with minigraph's `mgutils.js merge`
-  and `mgutils-es6.js merge2vcf -r0`, and packs the VCF in the cattle path's row
-  format. Its intermediates stay in `/mnt/sdb/cdiesh/arabidopsisSvStates/`
-  (`calls/*.call.bed`, `arabidopsis-tair10-minigraph.vcf.gz`); the VCF is not
-  published.
+- **Arabidopsis's minigraph callset is the walk file's cross-check.**
+  `/mnt/sdb/cdiesh/arabidopsisSvStates/arabidopsis-tair10-minigraph.vcf.gz`
+  holds the 26 accessions mapped back onto the minigraph graph with
+  `minigraph --call`, merged with `mgutils.js merge` and
+  `mgutils-es6.js merge2vcf -r0`; it is not published. Its carriers agree with
+  the walk file's at RPM1, RPS5 and FLC's alleles, and both keep TAIR10's
+  structure at RPP5 and RPP1 in Col-0.6909 alone.
 - **`merge2vcf` writes a header that bcftools cannot sort**: `END` and `AN` go
   undeclared, so htslib reads `END` as a string. The build declares both in the
   `##` lines it hands the merge, which `merge2vcf` passes through.
