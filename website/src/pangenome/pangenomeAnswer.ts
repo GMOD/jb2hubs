@@ -4,6 +4,7 @@
 // asks the same function, so it boots what the page offers; a focused row opens
 // the Haplotypes launch's lanes in another order.
 
+import { tooManyUnplaced } from './pangenomeComplex.ts'
 import { PATIENT_WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
@@ -164,16 +165,17 @@ async function readForms(
   )
   const region = forms.widened ? { ...asked, ...forms.widened } : asked
   const alleles = allelesIn(dataset, region)
+  const panel = structuralPanel(forms, {
+    withoutGenes: new Set(dataset.haplotypesWithoutGenes ?? []),
+    alleles,
+  })
   const reading: Reading = {
     source,
     haplotypes,
-    panel: structuralPanel(forms, {
-      withoutGenes: new Set(dataset.haplotypesWithoutGenes ?? []),
-      alleles,
-    }),
+    panel,
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    tooManyUnplaced: forms.tooManyUnplaced ?? false,
+    tooManyUnplaced: tooManyUnplaced(forms.aligned, panel?.rows ?? forms.forms),
     floorBp: forms.floorBp,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),

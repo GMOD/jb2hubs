@@ -1,8 +1,15 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { graphTooComplex, tooManyUnplaced } from './pangenomeComplex.ts'
+import {
+  alignedIn,
+  graphTooComplex,
+  tooManyUnplaced,
+} from './pangenomeComplex.ts'
+import { sizedChange } from './pangenomeMarks.ts'
+import { structuralPanel } from './pangenomePanels.ts'
 
+import type { StructuralForm } from './pangenomeSvStates.ts'
 import type { HaplotypeDepartures } from '@gmod/gfa-tabix'
 
 const window = { start: 100, end: 200 }
@@ -12,24 +19,117 @@ const covering = (
   covered: [number, number][],
 ): HaplotypeDepartures => ({ haplotype, covered, departures: [] })
 
-const read = (aligned: number, absent: number) => [
-  ...Array.from({ length: aligned }, (_, i) => covering(`A${i}#1`, [[0, 300]])),
-  ...Array.from({ length: absent }, (_, i) =>
-    covering(`B${i}#1`, [[300, 400]]),
-  ),
-]
+const members = (n: number, tag: string) =>
+  Array.from({ length: n }, (_, i) => `${tag}${i}#1`)
 
-test('a tenth of the haplotypes aligned here but unplaced is too many', () => {
-  const haplotypes = read(100, 0)
-  const unplaced = (n: number) => haplotypes.slice(0, n).map(h => h.haplotype)
-  assert.strictEqual(tooManyUnplaced(haplotypes, unplaced(9), window), false)
-  assert.strictEqual(tooManyUnplaced(haplotypes, unplaced(10), window), true)
+test('a tenth of the haplotypes aligned here in no row is too many', () => {
+  const aligned = members(100, 'A')
+  const rows = (n: number) => [{ members: aligned.slice(n) }]
+  assert.strictEqual(tooManyUnplaced(aligned, rows(9)), false)
+  assert.strictEqual(tooManyUnplaced(aligned, rows(10)), true)
 })
 
-test('haplotypes not aligned in the window do not count as unplaced here', () => {
-  const haplotypes = read(80, 20)
-  const absent = haplotypes.slice(80).map(h => h.haplotype)
-  assert.strictEqual(tooManyUnplaced(haplotypes, absent, window), false)
+test('haplotypes not aligned in the window are not counted', () => {
+  const read = [
+    ...members(80, 'A').map(h => covering(h, [[0, 300]])),
+    ...members(20, 'B').map(h => covering(h, [[300, 400]])),
+  ]
+  const aligned = alignedIn(read, window)
+  assert.deepStrictEqual(aligned, members(80, 'A'))
+  assert.strictEqual(
+    tooManyUnplaced(aligned, [{ members: members(80, 'A') }]),
+    false,
+  )
+})
+
+const form = (haplotypes: string[], marks: StructuralForm['marks']) => ({
+  members: haplotypes,
+  key: marks.map(m => `${m.kind}@${m.start}`).join('|'),
+  deltas: [],
+  inversions: 0,
+  uncalled: 0,
+  marks,
+})
+
+const insertedAt = (spot: number, haplotypes: string[]) =>
+  form(haplotypes, [
+    sizedChange('insertion', { site: 0, start: spot, end: spot }, 14_000),
+  ])
+
+const invertedAt = (spot: number, haplotypes: string[]) =>
+  form(haplotypes, [
+    sizedChange('inversion', { site: 0, start: spot, end: spot + 5000 }, 0),
+  ])
+
+const rowsOf = (forms: StructuralForm[]) =>
+  structuralPanel({
+    sites: 1,
+    informative: 1,
+    informativeSites: [{ start: 0, end: 100_000, aligned: 100 }],
+    forms,
+    unplaced: [],
+    pastEdge: [],
+    rareCarriers: [],
+    nonReferenceMajority: 0,
+    minCarriers: 5,
+    floorBp: 50,
+    written: { start: 0, end: 100_000 },
+  })?.rows ?? []
+
+const aligned = (forms: StructuralForm[]) => forms.flatMap(f => f.members)
+
+test("an inversion form's haplotypes, in no row the page shows, count as in no row", () => {
+  const forms = (inverted: number) => [
+    form(members(80, 'REF'), []),
+    insertedAt(5000, members(10, 'INS')),
+    invertedAt(20_000, members(inverted, 'INV')),
+  ]
+  assert.strictEqual(
+    tooManyUnplaced(aligned(forms(9)), rowsOf(forms(9))),
+    false,
+  )
+  assert.strictEqual(
+    tooManyUnplaced(aligned(forms(10)), rowsOf(forms(10))),
+    true,
+  )
+})
+
+test('haplotypes in forms under minCarriers count as in no row', () => {
+  const forms = (rare: number) => [
+    form(members(80, 'REF'), []),
+    insertedAt(5000, members(10, 'INS')),
+    ...Array.from({ length: rare }, (_, i) =>
+      insertedAt(10_000 + i * 1000, members(2, `RARE${i}x`)),
+    ),
+  ]
+  assert.strictEqual(
+    tooManyUnplaced(aligned(forms(4)), rowsOf(forms(4))),
+    false,
+  )
+  assert.strictEqual(tooManyUnplaced(aligned(forms(5)), rowsOf(forms(5))), true)
+})
+
+test('haplotypes in rows past those drawn count as in no row', () => {
+  const forms = (rows: number) => [
+    form(members(40, 'REF'), []),
+    ...Array.from({ length: rows }, (_, i) =>
+      insertedAt(5000 + i * 5000, members(20 - i, `ROW${i}x`)),
+    ),
+  ]
+  assert.strictEqual(rowsOf(forms(10)).length, 11)
+  assert.strictEqual(
+    tooManyUnplaced(aligned(forms(10)), rowsOf(forms(10))),
+    false,
+  )
+  assert.strictEqual(rowsOf(forms(11)).length, 8)
+  assert.strictEqual(
+    tooManyUnplaced(aligned(forms(11)), rowsOf(forms(11))),
+    true,
+  )
+})
+
+test('a callset window, with no alignment read, is not judged', () => {
+  assert.strictEqual(tooManyUnplaced(undefined, []), false)
 })
 
 test('a graph refused or folded to over 25 nodes is too complex', () => {

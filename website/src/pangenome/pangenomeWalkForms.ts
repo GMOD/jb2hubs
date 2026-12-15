@@ -12,7 +12,7 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
-import { tooManyUnplaced } from './pangenomeComplex.ts'
+import { alignedIn } from './pangenomeComplex.ts'
 import { formDeltas } from './pangenomeMarks.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
@@ -858,10 +858,7 @@ export async function walkFileForms(
   )
   onProgress?.({ stage: 'placing' })
   const formed = formsOfWalks(read.haplotypes, window, edgeReads.flat(), result)
-  const forms = {
-    ...formed,
-    tooManyUnplaced: tooManyUnplaced(read.haplotypes, formed.unplaced, window),
-  }
+  const forms = { ...formed, aligned: alignedIn(read.haplotypes, window) }
   return window.start < asked.start || window.end > asked.end
     ? { ...forms, widened: window }
     : forms

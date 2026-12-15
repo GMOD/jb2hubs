@@ -628,7 +628,8 @@ A window is a graph page where all three hold, else a walk-rows page:
 
 - its whole window draws as one folded graph, the only window the worker cuts
   (no per-row cut, no narrower fallback);
-- "in no row above" holds 10% or less of the placed haplotypes;
+- under a tenth of the haplotypes aligned in the window are in no row it
+  shows;
 - a row besides the reference's lights a node or link of the fold the reference
   row does not.
 

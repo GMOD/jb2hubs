@@ -9,8 +9,8 @@
 // A graph page:
 // - opens on its whole window as one folded graph, and draws it whole on
 //   every click
-// - holds in its rows all but 10% or less of its placed haplotypes, those
-//   with an inversion aside, since the page names no inversion
+// - holds in the rows it shows all but under a tenth of the haplotypes
+//   aligned in its window
 // - has a row besides the reference's whose haplotypes take a node or link of
 //   the fold the reference row's do not, and no reference-row haplotype takes
 //   one off the reference's route
@@ -67,7 +67,6 @@ if (!base) {
 }
 const SITE = base.replace(/\/+$/, '')
 const TIMEOUT = Number(values.timeout)
-const OTHER_MOST = 0.1
 
 if (values.out) {
   fs.mkdirSync(values.out, { recursive: true })
@@ -79,6 +78,7 @@ const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
+const { UNPLACED_SHARE } = await site('pangenomeComplex.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
@@ -104,7 +104,6 @@ const REFERENCE = DATASET.reference.label
 const notCompared = new Set([REFERENCE, ...EXCLUDED_SAMPLES])
 const allExamples = pangenomeExamples(DATASET)
 const haplotypeOf = name => panSNHaplotype(name) ?? name
-const sum = xs => xs.reduce((n, x) => n + x, 0)
 
 // What the walk file says of an example, read here: its rows as the page's
 // reader gives them, each member's form, the whole window cut and folded as
@@ -170,24 +169,12 @@ function routes(graph) {
 }
 
 // The rule a graph page meets, read off the walks alone
-function graphRule({ panel, rows, graph, departures, region }) {
-  const placed = panel?.placed ?? 0
+function graphRule({ rows, graph, departures, region }) {
   const inRows = new Set(rows.flatMap(r => r.members))
-  const inverted = [...departures].filter(
-    ([h, { departures: ds }]) =>
-      !inRows.has(h) &&
-      ds.some(
-        d =>
-          d.invertedBp >= (panel?.floorBp ?? 0) &&
-          d.refEnd > region.start &&
-          d.refStart < region.end,
-      ),
-  ).length
-  const other =
-    placed -
-    (panel?.leftOut ?? 0) -
-    sum(rows.map(r => r.members.length)) -
-    inverted
+  const aligned = [...departures.values()].filter(h =>
+    h.covered.some(([a, b]) => a < region.end && b > region.start),
+  )
+  const other = aligned.filter(h => !inRows.has(h.haplotype)).length
   const { reference, of } = routes(graph)
   const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
   const referenceRow = rows[0]
@@ -199,9 +186,9 @@ function graphRule({ panel, rows, graph, departures, region }) {
     .slice(1)
     .filter(r => [...taken(r.members)].some(m => !referenceTakes.has(m)))
   return [
-    ...(other > OTHER_MOST * placed
+    ...(other >= UNPLACED_SHARE * aligned.length
       ? [
-          `${other} of ${placed} placed haplotypes are in no row, over ${OTHER_MOST * 100}%`,
+          `${other} of ${aligned.length} haplotypes aligned here are in no row, a tenth or more`,
         ]
       : []),
     ...(beyond.length === 0
