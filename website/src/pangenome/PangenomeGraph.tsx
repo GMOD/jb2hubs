@@ -83,7 +83,7 @@ export default function PangenomeGraph({
     data &&
     [
       foldCaption(data.foldedBelowBp, rowsFloorBp),
-      data.threadsShare && THREADS_CAPTION,
+      data.threadsShare && data.lit.length > 0 && THREADS_CAPTION,
       data.rowsOnly && rowsOnlyCaption(data.rowsOnly),
     ]
       .filter(Boolean)
