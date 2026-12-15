@@ -604,7 +604,7 @@ const answerState = page =>
       buttons: document.querySelectorAll('.ui-lanes .ui-lane-btn').length,
       refused: document.querySelector('.ui-refused')?.textContent,
       synteny: [...document.querySelectorAll('a')].some(a =>
-        /multiway synteny/i.test(a.textContent ?? ''),
+        /multiway synteny/i.test(a.textContent),
       ),
       noGraph: document.querySelector('.ui-no-graph')?.textContent,
       text: document.querySelector('.ui-answer')?.textContent ?? '',

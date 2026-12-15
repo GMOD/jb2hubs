@@ -187,7 +187,6 @@ function Answer({
   // drawn, and its note shows at once
   const asksTooFew =
     unplaced &&
-    reading !== undefined &&
     requested !== undefined &&
     graphLeavesOutMany(reading.aligned, requested.haplotypes)
   const graphed: GraphRequest | undefined =
@@ -216,7 +215,6 @@ function Answer({
     leavesOutMany:
       asksTooFew ||
       (unplaced &&
-        reading !== undefined &&
         drawing.data !== undefined &&
         graphLeavesOutMany(reading.aligned, drawing.data.held)),
     error: drawing.failed ? drawing.error : undefined,
