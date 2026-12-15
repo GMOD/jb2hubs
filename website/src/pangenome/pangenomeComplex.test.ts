@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
   GRAPH_SHOWN_NOTE,
+  NOT_DRAWN_NOTE,
   SYNTENY_NOTE,
   alignedIn,
   answerParts,
@@ -150,32 +151,63 @@ test('a graph refused or folded to over 25 nodes is too complex', () => {
   assert.strictEqual(graphTooComplex({}), false)
 })
 
-test('a window refused for haplotypes in no row shows its graph and no rows', () => {
+test('rows sound and graph within the limit: rows and graph, no note', () => {
+  assert.deepStrictEqual(
+    answerParts({ unplaced: false, nodes: 25, pending: false, synteny: true }),
+    { rows: true, graph: true, note: undefined },
+  )
+})
+
+test('rows sound and graph over the limit or refused: rows, no graph, a note in its place', () => {
+  for (const drawing of [{ nodes: 26 }, { error: refused }]) {
+    assert.deepStrictEqual(
+      answerParts({
+        unplaced: false,
+        ...drawing,
+        pending: false,
+        synteny: true,
+      }),
+      { rows: true, graph: false, note: NOT_DRAWN_NOTE },
+    )
+  }
+  assert.strictEqual(
+    answerParts({ unplaced: false, nodes: 26, pending: false, synteny: false })
+      .note,
+    'The graph is not drawn here.',
+  )
+})
+
+test('rows refused and graph within the limit: the graph and no rows', () => {
   assert.deepStrictEqual(
     answerParts({ unplaced: true, nodes: 11, pending: false, synteny: true }),
     { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
   )
 })
 
-test('a window whose graph is over 25 nodes or refused shows neither graph nor rows', () => {
-  for (const unplaced of [true, false]) {
-    for (const drawing of [{ nodes: 26 }, { error: refused }]) {
-      assert.deepStrictEqual(
-        answerParts({ unplaced, ...drawing, pending: false, synteny: true }),
-        { rows: false, graph: false, note: SYNTENY_NOTE },
-      )
-    }
+test('rows refused and graph refused: neither, pointing to the alignment view', () => {
+  for (const drawing of [{ nodes: 26 }, { error: refused }]) {
+    assert.deepStrictEqual(
+      answerParts({
+        unplaced: true,
+        ...drawing,
+        pending: false,
+        synteny: true,
+      }),
+      { rows: false, graph: false, note: SYNTENY_NOTE },
+    )
   }
 })
 
-test('a refused window says nothing before its drawing settles', () => {
-  assert.strictEqual(
-    answerParts({ unplaced: true, pending: true, synteny: true }).note,
-    undefined,
-  )
+test('a window says nothing before its drawing settles', () => {
+  for (const unplaced of [true, false]) {
+    assert.strictEqual(
+      answerParts({ unplaced, pending: true, synteny: true }).note,
+      undefined,
+    )
+  }
 })
 
-test('a refused window whose drawing failed unrefused points to the alignment view', () => {
+test('rows refused where the drawing failed unrefused points to the alignment view', () => {
   assert.strictEqual(
     answerParts({
       unplaced: true,
@@ -188,13 +220,6 @@ test('a refused window whose drawing failed unrefused points to the alignment vi
   assert.strictEqual(
     answerParts({ unplaced: true, pending: false, synteny: false }).note,
     'Changes here are not listed.',
-  )
-})
-
-test('a window not refused shows rows and graph and no note', () => {
-  assert.deepStrictEqual(
-    answerParts({ unplaced: false, nodes: 25, pending: false, synteny: true }),
-    { rows: true, graph: true, note: undefined },
   )
 })
 

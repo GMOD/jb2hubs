@@ -632,13 +632,17 @@ A window is a graph page where all three hold, else a walk-rows page:
 - a row besides the reference's lights a node or link of the fold the reference
   row does not.
 
-A window where a tenth or more of the haplotypes aligned there would be in no
-row shown, or whose graph is refused or folds to over 25 nodes
-(`pangenomeComplex.ts`), shows no rows, names or counts. Where its graph folds
-to 25 nodes or fewer it shows that graph, of the haplotypes read whole there
-with no row lit, under "Changes here are not listed. The graph shows the paths
-haplotypes take here."; else no graph, under "Changes here are not listed. Open
-Multiway synteny above.", whose lanes are then named by haplotype.
+The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth
+or more of the compared haplotypes aligned in the window (no GRCh38 or CHM13)
+would be in no row shown, it shows no rows, names or counts. Graph: where the
+graph is refused or folds to over 25 nodes, it draws none. Rows and graph
+together are a summarized window. Rows without a graph show "The graph is not
+drawn here. Open Multiway synteny above." in the graph's place, and the rows
+are no buttons. A graph without rows is drawn from the haplotypes read whole
+there with no row lit, under "Changes here are not listed. The graph shows the
+paths haplotypes take here."; neither shows "Changes here are not listed. Open
+Multiway synteny above." Without rows, the graph's opening haplotype and the
+Multiway synteny lanes are the first by name, the lanes named by haplotype.
 
 What its map and graph say:
 

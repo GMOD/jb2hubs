@@ -26,14 +26,14 @@
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
 //
-// A window the page refuses to summarize (pangenomeComplex.ts) shows no rows
-// and one of its notes. The check fails where it shows a row, where its note
-// is not one of those, where its answer names a row or the map or counts
-// haplotypes, where the
-// walks put a tenth or more of the aligned haplotypes in no row and the page
-// shows rows anyway, and where the graph is not shown exactly when the
-// window's haplotypes read whole fold here to READABLE_NODES or fewer, with
-// the graph's note beside it and no row lit
+// Every example falls in one of four cases (pangenomeComplex.ts), read here
+// off the walk file: rows where under a tenth of the compared haplotypes
+// aligned in the window are in no row of the page's reader, and the graph
+// where the haplotypes the page draws fold to READABLE_NODES or fewer. The
+// check fails where rows or graph are shown or withheld against that, where
+// the note is not the case's, where a graph withheld leaves a row a button or
+// a "light it in the graph" hint, and where rows withheld leave an answer that
+// names a row or the map, counts haplotypes or lights rows in the graph
 //
 // On CFHR and C4 it also opens the haplotype lanes fold and fails where the
 // lanes page posts an error, draws fewer lanes than the fold asks for, or the
@@ -87,8 +87,13 @@ const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
-const { GRAPH_SHOWN_NOTE, READABLE_NODES, SYNTENY_NOTE, UNPLACED_SHARE } =
-  await site('pangenomeComplex.ts')
+const {
+  GRAPH_SHOWN_NOTE,
+  NOT_DRAWN_NOTE,
+  READABLE_NODES,
+  SYNTENY_NOTE,
+  UNPLACED_SHARE,
+} = await site('pangenomeComplex.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
@@ -565,7 +570,7 @@ if (examples.length === 0) {
 
 async function mapShown(page) {
   try {
-    await page.waitForSelector('.ui-lanes, .ui-refused', {
+    await page.waitForSelector('.ui-lanes, .ui-refused, .ui-no-graph', {
       timeout: TIMEOUT,
     })
     return true
@@ -577,71 +582,124 @@ async function mapShown(page) {
   }
 }
 
-const refusedNote = page =>
-  page.evaluate(() => document.querySelector('.ui-refused')?.textContent)
+// What the page answers at an example: the rows, the notes, the graph
+const answerState = page =>
+  page.evaluate(() => {
+    const img = document.querySelector('figure.ui-graph img')
+    return {
+      rows: document.querySelectorAll('.ui-lanes .ui-form-row').length,
+      buttons: document.querySelectorAll('.ui-lanes .ui-lane-btn').length,
+      refused: document.querySelector('.ui-refused')?.textContent,
+      noGraph: document.querySelector('.ui-no-graph')?.textContent,
+      text: document.querySelector('.ui-answer')?.textContent ?? '',
+      graph: img !== null,
+      alt: img?.getAttribute('alt') ?? '',
+    }
+  })
 
-// Whether the haplotypes a refused window draws, those read whole there, fold
-// to few enough nodes for the page to show the graph
-async function drawsWithinLimit(example) {
+// The two tests the page applies, read here: whether a tenth or more of the
+// compared haplotypes aligned in the window are in no row of the page's
+// reader, counted off the walk file, and whether the haplotypes the page then
+// draws fold to READABLE_NODES or fewer
+async function expectedCase(example) {
   const { region, reading } = await regionAnswer(
     DATASET,
     allExamples,
     example.region,
   )
-  const drawn = reading
-    ? readWhole(reading.matrixRows, reading.notReadWhole).haplotypes
-    : []
-  try {
-    const tables = await cutWalks(walkFile(DATASET.walksUrl), region, [], drawn)
-    const { graph } = foldThreads(
-      loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
-      FOLD_BELOW_BP,
+  const departures = (
+    await walkFile(DATASET.walksUrl).getFormsForRange(
+      region.chrom,
+      region.start,
+      region.end,
     )
-    return graph.nodes.length <= READABLE_NODES
-  } catch (e) {
-    if (e instanceof Error && 'regionTooLarge' in e) {
-      return false
-    }
-    throw e
-  }
+  ).filter(h => !notCompared.has(haplotypeOf(h.haplotype).split('#')[0]))
+  const aligned = departures.filter(h =>
+    h.covered.some(([a, b]) => a < region.end && b > region.start),
+  )
+  const inRows = new Set((reading?.panel?.rows ?? []).flatMap(r => r.members))
+  const other = aligned.filter(h => !inRows.has(h.haplotype)).length
+  const rows = other < UNPLACED_SHARE * aligned.length
+  const drawn = reading
+    ? rows
+      ? reading.matrixRows.order.concat(reading.matrixRows.omitted)
+      : readWhole(reading.matrixRows, reading.notReadWhole).haplotypes
+    : []
+  const graph = await cutWalks(walkFile(DATASET.walksUrl), region, [], drawn)
+    .then(
+      tables =>
+        foldThreads(
+          loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
+          FOLD_BELOW_BP,
+        ).graph.nodes.length <= READABLE_NODES,
+    )
+    .catch(e => {
+      if (e instanceof Error && 'regionTooLarge' in e) {
+        return false
+      }
+      throw e
+    })
+  return { rows, graph, other, aligned: aligned.length }
 }
 
-async function checkRefused(page, example, note) {
-  const seen = await page.evaluate(() => ({
-    rows: document.querySelectorAll('.ui-lanes, .ui-lane-btn').length,
-    text: document.querySelector('.ui-answer')?.textContent ?? '',
-    graph: document.querySelector('figure.ui-graph img') !== null,
-    alt:
-      document.querySelector('figure.ui-graph img')?.getAttribute('alt') ?? '',
-  }))
-  const drawable = await drawsWithinLimit(example)
-  const notes = [GRAPH_SHOWN_NOTE, SYNTENY_NOTE, 'Changes here are not listed.']
+// Each of the four cases: rows iff the row test passes, the graph iff the
+// graph tests pass, and the note of the case
+async function checkCase(page, example) {
+  const seen = await answerState(page)
+  const want = await expectedCase(example)
+  const refusedNotes = want.graph
+    ? [GRAPH_SHOWN_NOTE]
+    : [SYNTENY_NOTE, 'Changes here are not listed.']
   return [
-    ...(notes.includes(note) ? [] : [`refused with the note "${note}"`]),
-    ...(seen.rows > 0 ? ['refused but shows rows'] : []),
-    ...(/\brows?\b|\bmap\b/i.test(seen.text)
-      ? ['refused but its answer names a row or the map']
+    ...(want.rows && seen.rows === 0
+      ? [
+          `shows no rows, though ${want.other} of ${want.aligned} aligned haplotypes are in no row`,
+        ]
       : []),
-    ...(/\brows?\b/i.test(seen.alt)
-      ? ['refused but its graph lights rows']
+    ...(!want.rows && seen.rows > 0
+      ? [
+          `shows rows, though ${want.other} of ${want.aligned} aligned haplotypes are in no row`,
+        ]
       : []),
-    ...(/\d[\d,]*\s+(haplotypes?|with a call|not read whole|with no call)\b/i.test(
+    ...(want.graph && !seen.graph
+      ? [`shows no graph, though it folds to ${READABLE_NODES} nodes or fewer`]
+      : []),
+    ...(!want.graph && seen.graph
+      ? [
+          `shows a graph, though it folds to over ${READABLE_NODES} nodes or is refused`,
+        ]
+      : []),
+    ...(!want.rows && !refusedNotes.includes(seen.refused)
+      ? [`rows refused with the note "${seen.refused}"`]
+      : []),
+    ...(want.rows && seen.refused !== undefined
+      ? [`rows shown beside "${seen.refused}"`]
+      : []),
+    ...(want.rows &&
+    !want.graph &&
+    ![NOT_DRAWN_NOTE, 'The graph is not drawn here.'].includes(seen.noGraph)
+      ? [`graph refused with the note "${seen.noGraph}"`]
+      : []),
+    ...(want.graph && seen.noGraph !== undefined
+      ? [`graph shown beside "${seen.noGraph}"`]
+      : []),
+    ...(!want.graph && /light it in the graph/i.test(seen.text)
+      ? ['offers to light a row in a graph that is not drawn']
+      : []),
+    ...(!want.graph && seen.buttons > 0
+      ? ['makes rows buttons with no graph to light']
+      : []),
+    ...(!want.rows && /\brows?\b|\bmap\b/i.test(seen.text)
+      ? ['rows refused but its answer names a row or the map']
+      : []),
+    ...(!want.rows && /\brows?\b/i.test(seen.alt)
+      ? ['rows refused but its graph lights rows']
+      : []),
+    ...(!want.rows &&
+    /\d[\d,]*\s+(haplotypes?|with a call|not read whole|with no call)\b/i.test(
       seen.text,
     )
-      ? ['refused but its answer counts haplotypes']
-      : []),
-    ...(drawable && !seen.graph
-      ? [
-          `refused with no graph, though it folds to ${READABLE_NODES} nodes or fewer`,
-        ]
-      : []),
-    ...(!drawable && seen.graph
-      ? [
-          `refused with a graph, though it folds to over ${READABLE_NODES} nodes`,
-        ]
-      : []),
-    ...(seen.graph !== (note === GRAPH_SHOWN_NOTE)
-      ? ['the note and the graph disagree']
+      ? ['rows refused but its answer counts haplotypes']
       : []),
   ]
 }
@@ -782,28 +840,20 @@ async function checkExample(example) {
     { waitUntil: 'domcontentloaded' },
   )
   const shown = await mapShown(page)
-  const note = shown ? await refusedNote(page) : undefined
-  const refused = note !== undefined
+  const seen = shown ? await answerState(page) : undefined
+  const rows = (seen?.rows ?? 0) > 0
   const opened =
-    shown && (!refused || note === GRAPH_SHOWN_NOTE)
+    shown && (seen?.noGraph === undefined || seen.refused !== undefined)
       ? await settle(page)
       : undefined
   saveSvg(`${example.id}__default`, opened?.src)
-  const facts = opened?.src && !refused ? await walkFacts(example) : undefined
+  const facts = opened?.src && rows ? await walkFacts(example) : undefined
   const problems = [
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
-    ...(refused ? await checkRefused(page, example, note) : []),
-    ...(facts?.answer.reading?.tooManyUnplaced
-      ? [
-          'shows rows where a tenth or more of the aligned haplotypes are in no row',
-        ]
-      : []),
+    ...(shown ? await checkCase(page, example) : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
-    ...(shown && !refused && !opened?.src
-      ? [`opens with no drawing in ${TIMEOUT / 1000} s`]
-      : []),
     ...(facts ? await checkGraph(page, example, opened, facts) : []),
-    ...(shown && !refused && LANES_FOLDS.includes(example.id)
+    ...(rows && LANES_FOLDS.includes(example.id)
       ? await checkLanes(page, example)
       : []),
     ...(listed.includes(example.id) ? [] : ['not on the example list']),

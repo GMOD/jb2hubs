@@ -15,9 +15,9 @@ Turns public genome resources into ready-to-open
 - **Pangenome pages.** For a gene or region, the page draws each whole
   structural change that haplotypes cross once, with rows of the haplotypes that
   take it, read from the graph's own walks. Where many haplotypes there would
-  have no row, or the graph is too tangled to read, it lists no changes and
-  shows the graph alone where it reads, else a link to the haplotypes aligned
-  against the reference.
+  have no row, it lists no changes; where the graph is too tangled to read, it
+  draws no graph. Either way it points to the haplotypes aligned against the
+  reference.
 
 ## Unique features
 

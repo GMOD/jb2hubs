@@ -189,20 +189,23 @@ function Answer({
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
-  const pickedLanes = lanesLaunch(dataset, answer, undefined, picks)
+  const lanesUrl = unplaced
+    ? lanesLaunch(dataset, answer, undefined, picks)
+    : lanesLaunch(dataset, answer, focused?.haplotype)
   const shows = answerParts({
     unplaced,
     nodes: drawing.data?.nodes,
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
-    synteny: open !== undefined && pickedLanes !== undefined,
+    synteny: open !== undefined && lanesUrl !== undefined,
   })
-  const lanesUrl = shows.rows
-    ? lanesLaunch(dataset, answer, focused?.haplotype)
-    : pickedLanes
-  // the rows wait for a drawing, which may find the window too complex; a
-  // drawing that fails unrefused leaves the window unjudged and its error alone
-  const settled = !graphed || drawing.data !== undefined
+  // A graph shown lights the rows; with none they light nothing and are no
+  // buttons
+  const graphShown =
+    shows.graph && drawing.data !== undefined && !drawing.failed
+  // the rows wait for a drawing or its refusal; a drawing that fails
+  // unrefused leaves the rows waiting and its error alone
+  const settled = !graphed || drawing.data !== undefined || !shows.graph
   const graph = graphed && (
     <PangenomeGraph
       region={region}
@@ -299,14 +302,14 @@ function Answer({
                 referenceLabel={referenceLabel}
                 panel={panel}
                 focus={focus}
-                swatches={drawing.failed ? [] : (drawing.data?.lit ?? [])}
+                swatches={graphShown ? (drawing.data?.lit ?? []) : []}
                 focusable={row =>
                   !walksUrl ||
-                  (!drawing.failed &&
+                  (graphShown &&
                     row.members.some(h => drawing.data?.held.includes(h)))
                 }
                 hint={
-                  focusable && drawing.data && !drawing.failed
+                  focusable && graphShown
                     ? 'Click a row to light it in the graph'
                     : undefined
                 }
@@ -339,7 +342,9 @@ function Answer({
               )}
             </div>
           )}
-          {graph}
+          {shows.graph
+            ? graph
+            : shows.note && <p className="ui-note ui-no-graph">{shows.note}</p>}
           {settled && lanesFrame && (
             <PangenomeLanesFold
               title="One haplotype of each row"
