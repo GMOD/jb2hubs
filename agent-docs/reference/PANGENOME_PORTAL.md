@@ -64,7 +64,7 @@ range-served:
 | mouse       | `demos/mouse_pangenome/mouse-mm39-minigraph`        |
 | bovine      | `demos/bovine_pangenome/bovine-arsucd12-minigraph`  |
 | arabidopsis | `demos/arabidopsis_pangenome/arabidopsis-tair10-mc` |
-| fly         | `demos/fly_pangenome/fly-dm6-minigraph`             |
+| fly         | `demos/fly_pangenome/fly-dm6-mc3`                   |
 | rice        | `demos/rice_pangenome/rice-agis1-mc`                |
 
 Each graph's build script in jbrowse-components (`build_mouse_pangenome.sh` and
@@ -154,8 +154,11 @@ haplotype paths:
 - **Arabidopsis: yes.** Its Minigraph-Cactus graph's walk file
   (`arabidopsis-tair10-mc.TAIR10.walks.gz`) holds all 26 accessions. The
   minigraph graph beside it has no paths, for mouse's reason.
-- **fly and rice: no**, for mouse's reason, and their sidecars recover carriage
-  by mapping each assembly back onto the graph (below).
+- **fly: yes**, since its Minigraph-Cactus rebuild (2026-12-14): 29 haplotype
+  walks, which `gfa-to-tabix --walks` indexes on dm6 as
+  `demos/fly_pangenome/fly-dm6-mc3.dm6.walks.gz`.
+- **rice: no**, for mouse's reason, and its sidecar recovers carriage by
+  mapping each assembly back onto the graph (below).
 
 ## SV resolution is the target, not base level
 
@@ -182,7 +185,7 @@ declined.
 | bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                             | a minigraph walk file, from the graphs' P lines  |
 | mouse       | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
 | arabidopsis | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
-| fly         | built here                   | `minigraph --call`, run here, published, no `graphVcf` | a minigraph walk file, each assembly mapped back |
+| fly         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
 | rice        | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
 | dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
 
@@ -191,11 +194,11 @@ Fly publishes its `minigraph --call` VCF in the Files table but wires no
 matrix's length filter does not read.
 
 The minigraph walk files come from jbrowse-components' build scripts, which
-write them for its tutorials. The fly, mouse, cattle and tomato configs' graph
-tracks read them, and HPRC's reads its base-level walk file, so a graph launch
-draws each assembly's path; those datasets carry no `walksUrl`, so the page's
-own graph waits for the Minigraph-Cactus rebuilds, which dog has had since
-2026-12-13, rice since 2026-12-14 and Arabidopsis since 2026-12-15
+write them for its tutorials. The mouse, cattle and tomato configs' graph tracks
+read them, and HPRC's reads its base-level walk file, so a graph launch draws
+each assembly's path; those datasets carry no `walksUrl`, so the page's own
+graph waits for the Minigraph-Cactus rebuilds, which dog has had since
+2026-12-13, rice and fly since 2026-12-14 and Arabidopsis since 2026-12-15
 (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
 
 **The bovine callset** came from `vg convert -g <chr>.gfa -p` and
@@ -208,8 +211,8 @@ applies), and one rule then names both files' sequences. Its genotypes are
 haploid, so `graphVcf.phased` is unset there.
 
 **The map's sidecar needs a per-haplotype callset**, and every dataset without a
-walk file has one. The mouse, fly and rice graphs record no paths, so their
-callset comes from mapping each assembly back onto the graph with
+walk file has one. The mouse and rice graphs record no paths, so their callset
+comes from mapping each assembly back onto the graph with
 `minigraph -cxasm --call`, as jbrowse-components'
 `scripts/build_minigraph_paths.sh` runs it.
 
