@@ -8,6 +8,7 @@ import {
   alignedIn,
   answerParts,
   compared,
+  graphLeavesOutMany,
   graphTooComplex,
   noAlternativePath,
   refusedPicks,
@@ -231,6 +232,27 @@ test('a fold shows no alternative path where it has fewer links than nodes', () 
   assert.strictEqual(noAlternativePath({ nodes: 2, links: 1 }), true)
   assert.strictEqual(noAlternativePath({ nodes: 4, links: 4 }), false)
   assert.strictEqual(noAlternativePath({}), false)
+})
+
+test('rows refused: the graph shows only where it leaves out under a tenth of the aligned haplotypes', () => {
+  const walked = members(100, 'A')
+  const fold = { nodes: 4, links: 4, pending: false, synteny: true }
+  const most = graphLeavesOutMany(walked, walked.slice(5))
+  const fewer = graphLeavesOutMany(walked, walked.slice(15))
+  assert.strictEqual(most, false)
+  assert.strictEqual(fewer, true)
+  assert.deepStrictEqual(
+    answerParts({ unplaced: true, ...fold, leavesOutMany: most }),
+    { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
+  )
+  assert.deepStrictEqual(
+    answerParts({ unplaced: true, ...fold, leavesOutMany: fewer }),
+    { rows: false, graph: false, note: SYNTENY_NOTE },
+  )
+  assert.deepStrictEqual(
+    answerParts({ unplaced: false, ...fold, leavesOutMany: fewer }),
+    { rows: true, graph: true, note: undefined },
+  )
 })
 
 test('rows refused and graph refused: neither, pointing to the alignment view', () => {

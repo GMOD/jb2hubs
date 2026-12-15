@@ -19,7 +19,12 @@ import {
   rowsFocusable,
   syntenyLanes,
 } from './pangenomeAnswer.ts'
-import { SYNTENY_LINK, answerParts, refusedPicks } from './pangenomeComplex.ts'
+import {
+  SYNTENY_LINK,
+  answerParts,
+  graphLeavesOutMany,
+  refusedPicks,
+} from './pangenomeComplex.ts'
 import {
   ANSWER_DEADLINE_MS,
   PATIENT_ANSWER_DEADLINE_MS,
@@ -196,6 +201,13 @@ function Answer({
     unplaced,
     nodes: drawing.data?.nodes,
     links: drawing.data?.links,
+    leavesOutMany:
+      graphed !== undefined &&
+      reading !== undefined &&
+      graphLeavesOutMany(
+        reading.aligned,
+        drawing.data?.rowsOnly ? graphed.placed : graphed.haplotypes,
+      ),
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
     synteny: open !== undefined && lanesUrl !== undefined,

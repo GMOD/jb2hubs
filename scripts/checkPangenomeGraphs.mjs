@@ -30,7 +30,8 @@
 // off the walk file: rows where under a tenth of the compared haplotypes
 // aligned in the window are in no row of the page's reader, and the graph
 // where the haplotypes the page draws fold to READABLE_NODES or fewer and,
-// where the rows are withheld, to at least as many links as nodes. The
+// where the rows are withheld, to at least as many links as nodes from all
+// but under a tenth of those aligned haplotypes. The
 // check fails where rows or graph are shown or withheld against that, where
 // the note is not the case's, where a graph withheld leaves a row a button or
 // a "light it in the graph" hint, and where rows withheld leave an answer that
@@ -601,7 +602,8 @@ const answerState = page =>
 // The two tests the page applies, read here: whether a tenth or more of the
 // compared haplotypes aligned in the window are in no row of the page's
 // reader, counted off the walk file, and whether the haplotypes the page then
-// draws fold to READABLE_NODES or fewer and, without rows, branch
+// draws fold to READABLE_NODES or fewer and, without rows, branch and leave
+// out under a tenth of the aligned haplotypes
 async function expectedCase(example) {
   const { region, reading } = await regionAnswer(
     DATASET,
@@ -626,6 +628,11 @@ async function expectedCase(example) {
       ? reading.matrixRows.order.concat(reading.matrixRows.omitted)
       : readWhole(reading.matrixRows, reading.notReadWhole).haplotypes
     : []
+  const drawnSet = new Set(drawn)
+  const drawsMost =
+    rows ||
+    aligned.filter(h => !drawnSet.has(h.haplotype)).length <
+      UNPLACED_SHARE * aligned.length
   const graph = await cutWalks(walkFile(DATASET.walksUrl), region, [], drawn)
     .then(tables => {
       const { nodes, edges } = foldThreads(
@@ -633,7 +640,9 @@ async function expectedCase(example) {
         FOLD_BELOW_BP,
       ).graph
       return (
-        nodes.length <= READABLE_NODES && (rows || edges.length >= nodes.length)
+        drawsMost &&
+        nodes.length <= READABLE_NODES &&
+        (rows || edges.length >= nodes.length)
       )
     })
     .catch(e => {
@@ -669,7 +678,7 @@ async function checkCase(page, example) {
       : []),
     ...(!want.graph && seen.graph
       ? [
-          `shows a graph, though it folds to over ${READABLE_NODES} nodes, is refused, or without rows shows no alternative path`,
+          `shows a graph, though it folds to over ${READABLE_NODES} nodes, is refused, or without rows shows no alternative path or leaves out a tenth of the aligned haplotypes`,
         ]
       : []),
     ...(!want.rows && !refusedNotes.includes(seen.refused)

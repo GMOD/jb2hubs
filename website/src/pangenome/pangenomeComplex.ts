@@ -66,11 +66,22 @@ export function tooManyUnplaced(
   aligned: readonly string[] | undefined,
   rows: readonly { members: readonly string[] }[],
 ) {
-  const inRows = new Set(rows.flatMap(r => r.members))
   return aligned
-    ? aligned.filter(h => !inRows.has(h)).length >=
-        aligned.length * UNPLACED_SHARE
+    ? leavesOutATenth(
+        aligned,
+        rows.flatMap(r => r.members),
+      )
     : false
+}
+
+const leavesOutATenth = (
+  aligned: readonly string[],
+  kept: readonly string[],
+) => {
+  const held = new Set(kept)
+  return (
+    aligned.filter(h => !held.has(h)).length >= aligned.length * UNPLACED_SHARE
+  )
 }
 
 // Whether the graph refused the window, or folded it to more nodes than read
@@ -94,6 +105,13 @@ export const noAlternativePath = ({
   links?: number
 }) => nodes !== undefined && links !== undefined && links < nodes
 
+// Whether a graph leaves out a tenth or more of the compared haplotypes
+// aligned in the window, by the row test's share
+export const graphLeavesOutMany = (
+  aligned: readonly string[],
+  drawn: readonly string[],
+) => leavesOutATenth(aligned, drawn)
+
 // What a window's answer shows: its rows unless too many haplotypes are in
 // none, its graph unless the graph tests refuse it, and a note where either
 // is withheld, once its drawing has settled
@@ -101,6 +119,7 @@ export function answerParts({
   unplaced,
   nodes,
   links,
+  leavesOutMany = false,
   error,
   pending,
   synteny,
@@ -108,13 +127,14 @@ export function answerParts({
   unplaced: boolean
   nodes?: number
   links?: number
+  leavesOutMany?: boolean
   error?: unknown
   pending: boolean
   synteny: boolean
 }) {
   const graph =
     !graphTooComplex({ nodes, error }) &&
-    !(unplaced && noAlternativePath({ nodes, links }))
+    !(unplaced && (noAlternativePath({ nodes, links }) || leavesOutMany))
   const drawn = graph && nodes !== undefined && error === undefined
   return {
     rows: !unplaced,

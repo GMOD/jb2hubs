@@ -49,6 +49,8 @@ export interface Reading {
   matrixRows: MatrixRows
   // walks only (pangenomeComplex.ts)
   tooManyUnplaced: boolean
+  // walks only: the compared haplotypes aligned in the window
+  aligned: string[]
 }
 
 export interface ReadHooks {
@@ -169,16 +171,17 @@ async function readForms(
     withoutGenes: new Set(dataset.haplotypesWithoutGenes ?? []),
     alleles,
   })
+  const aligned = forms.aligned
+    ? compared(forms.aligned, dataset.reference.label)
+    : undefined
   const reading: Reading = {
     source,
     haplotypes,
     panel,
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    tooManyUnplaced: tooManyUnplaced(
-      forms.aligned && compared(forms.aligned, dataset.reference.label),
-      panel?.rows ?? forms.forms,
-    ),
+    tooManyUnplaced: tooManyUnplaced(aligned, panel?.rows ?? forms.forms),
+    aligned: aligned ?? [],
     floorBp: forms.floorBp,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),
