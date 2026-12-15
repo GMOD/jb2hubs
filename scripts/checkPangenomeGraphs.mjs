@@ -28,7 +28,8 @@
 //
 // A window the page refuses to summarize (pangenomeComplex.ts) shows no rows
 // and one of its notes. The check fails where it shows a row, where its note
-// is not one of those, where its answer names a row or the map, where the
+// is not one of those, where its answer names a row or the map or counts
+// haplotypes, where the
 // walks put a tenth or more of the aligned haplotypes in no row and the page
 // shows rows anyway, and where the graph is not shown exactly when the
 // window's haplotypes read whole fold here to READABLE_NODES or fewer, with
@@ -623,6 +624,11 @@ async function checkRefused(page, example, note) {
       : []),
     ...(/\brows?\b/i.test(seen.alt)
       ? ['refused but its graph lights rows']
+      : []),
+    ...(/\d[\d,]*\s+(haplotypes?|with a call|not read whole|with no call)\b/i.test(
+      seen.text,
+    )
+      ? ['refused but its answer counts haplotypes']
       : []),
     ...(drawable && !seen.graph
       ? [

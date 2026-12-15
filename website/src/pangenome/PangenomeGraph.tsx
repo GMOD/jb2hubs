@@ -62,6 +62,7 @@ export default function PangenomeGraph({
   called,
   notReadWhole,
   rowsFloorBp,
+  listed,
   onLayout,
   onExpand,
 }: {
@@ -73,6 +74,9 @@ export default function PangenomeGraph({
   notReadWhole: string[]
   // the size the rows split changes out from, where it is the walks'
   rowsFloorBp?: number
+  // whether the window's changes are listed; where not, the graph counts no
+  // haplotypes
+  listed: boolean
   onLayout: (layout: GraphLayout) => void
   onExpand: (haplotype: string) => void
 }) {
@@ -84,7 +88,7 @@ export default function PangenomeGraph({
     [
       foldCaption(data.foldedBelowBp, rowsFloorBp),
       data.threadsShare && data.lit.length > 0 && THREADS_CAPTION,
-      data.rowsOnly && rowsOnlyCaption(data.rowsOnly),
+      listed && data.rowsOnly && rowsOnlyCaption(data.rowsOnly),
     ]
       .filter(Boolean)
       .join(' ')
@@ -144,7 +148,7 @@ export default function PangenomeGraph({
       {data && !failed && notes && (
         <figcaption className="ui-hint">{notes}</figcaption>
       )}
-      {data && data.abridged.length > 0 && (
+      {listed && data && data.abridged.length > 0 && (
         <details className="ui-fold">
           <summary
             title={readGroupsText(

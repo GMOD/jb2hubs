@@ -6,9 +6,12 @@ import {
   SYNTENY_NOTE,
   alignedIn,
   answerParts,
+  compared,
   graphTooComplex,
+  refusedPicks,
   tooManyUnplaced,
 } from './pangenomeComplex.ts'
+import { MAX_LANES } from './pangenomeLinks.ts'
 import { sizedChange } from './pangenomeMarks.ts'
 import { structuralPanel } from './pangenomePanels.ts'
 
@@ -192,5 +195,33 @@ test('a window not refused shows rows and graph and no note', () => {
   assert.deepStrictEqual(
     answerParts({ unplaced: false, nodes: 25, pending: false, synteny: true }),
     { rows: true, graph: true, note: undefined },
+  )
+})
+
+test("CHM13's and the reference's walks count neither aligned nor in no row", () => {
+  const inRow = members(82, 'A')
+  const noRow = members(9, 'B')
+  const walked = inRow.concat(noRow, ['CHM13#0'])
+  const rows = [{ members: inRow }]
+  assert.strictEqual(tooManyUnplaced(walked, rows), true)
+  assert.strictEqual(tooManyUnplaced(compared(walked, 'GRCh38'), rows), false)
+  assert.deepStrictEqual(compared(['GRCh38#0', 'A0#1'], 'GRCh38'), ['A0#1'])
+})
+
+test("a refused window's picks are by name, whatever order its rows come in", () => {
+  const order = members(30, 'S').concat(['CHM13#0', 'GRCh38#0'])
+  const notReadWhole = ['S0#1']
+  const picks = (o: string[]) =>
+    refusedPicks(
+      { matrixRows: { order: o, omitted: [] }, notReadWhole },
+      'GRCh38',
+    )
+  const forward = picks(order)
+  const reversed = picks(order.toReversed())
+  assert.deepStrictEqual(forward, reversed)
+  assert.strictEqual(forward[0], 'S1#1')
+  assert.deepStrictEqual(
+    forward.slice(0, MAX_LANES),
+    members(30, 'S').slice(1).toSorted().slice(0, MAX_LANES),
   )
 })

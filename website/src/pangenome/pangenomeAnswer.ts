@@ -4,7 +4,7 @@
 // asks the same function, so it boots what the page offers; a focused row opens
 // the Haplotypes launch's lanes in another order.
 
-import { tooManyUnplaced } from './pangenomeComplex.ts'
+import { compared, tooManyUnplaced } from './pangenomeComplex.ts'
 import { PATIENT_WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
@@ -175,7 +175,10 @@ async function readForms(
     panel,
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    tooManyUnplaced: tooManyUnplaced(forms.aligned, panel?.rows ?? forms.forms),
+    tooManyUnplaced: tooManyUnplaced(
+      forms.aligned && compared(forms.aligned, dataset.reference.label),
+      panel?.rows ?? forms.forms,
+    ),
     floorBp: forms.floorBp,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),
@@ -394,21 +397,33 @@ const labelledLanes = (
     label: laneLabel(l),
   }))
 
-// A window shown without rows names its lanes by haplotype, not by row
+// A window whose changes are not listed passes its `fixed` picks, which open
+// as lanes named by haplotype, the first on top
 export function lanesLaunch(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
-  rowsNamed = true,
+  fixed?: readonly string[],
 ) {
   const lanes = labelledLanes(dataset, answer, picked)
-  return haplotypeLanesForRegion(
-    dataset,
-    { ...answer.region, label: answer.title ?? formatRegion(answer.region) },
-    lanes.map(l => l.haplotype),
-    leadHaplotype(answer.reading?.panel, picked),
-    rowsNamed ? Object.fromEntries(lanes.map(l => [l.haplotype, l.label])) : {},
-  )
+  const region = {
+    ...answer.region,
+    label: answer.title ?? formatRegion(answer.region),
+  }
+  return fixed
+    ? haplotypeLanesForRegion(
+        dataset,
+        region,
+        fixed.slice(0, MAX_LANES),
+        fixed[0],
+      )
+    : haplotypeLanesForRegion(
+        dataset,
+        region,
+        lanes.map(l => l.haplotype),
+        leadHaplotype(answer.reading?.panel, picked),
+        Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
+      )
 }
 
 export const lanesFrameUrl = (

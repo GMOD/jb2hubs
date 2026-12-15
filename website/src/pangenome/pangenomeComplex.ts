@@ -1,3 +1,8 @@
+import { panSNHaplotype } from '@gmod/gfa-tabix'
+
+import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
+
+import type { MatrixRows } from './pangenomeLinks.ts'
 import type { HaplotypeDepartures } from '@gmod/gfa-tabix'
 
 interface Span {
@@ -23,6 +28,31 @@ export const alignedIn = (
   haplotypes
     .filter(h => h.covered.some(([a, b]) => a < window.end && b > window.start))
     .map(h => h.haplotype)
+
+// The haplotypes the page compares: none of the reference's or an excluded
+// sample's, as checkPangenomeGraphs reads them
+export function compared(haplotypes: readonly string[], reference: string) {
+  const left = new Set([reference].concat(EXCLUDED_SAMPLES))
+  return haplotypes.filter(
+    h => !left.has((panSNHaplotype(h) ?? h).split('#')[0] ?? h),
+  )
+}
+
+// A window whose changes are not listed picks its graph's opening haplotype
+// and its lanes by name from the compared haplotypes with a call, read whole,
+// never by its rows
+export const refusedPicks = (
+  {
+    matrixRows,
+    notReadWhole,
+  }: { matrixRows: MatrixRows; notReadWhole: readonly string[] },
+  reference: string,
+) => {
+  const cut = new Set(notReadWhole)
+  return compared(matrixRows.order, reference)
+    .filter(h => !cut.has(h))
+    .toSorted()
+}
 
 // Whether a tenth or more of the haplotypes aligned in the window are in none
 // of `rows`: the rows the page shows, where no call, not read whole, set apart

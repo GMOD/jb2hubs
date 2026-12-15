@@ -19,7 +19,7 @@ import {
   rowsFocusable,
   syntenyLanes,
 } from './pangenomeAnswer.ts'
-import { SYNTENY_LINK, answerParts } from './pangenomeComplex.ts'
+import { SYNTENY_LINK, answerParts, refusedPicks } from './pangenomeComplex.ts'
 import {
   ANSWER_DEADLINE_MS,
   PATIENT_ANSWER_DEADLINE_MS,
@@ -162,38 +162,44 @@ function Answer({
     ? lanesFrameUrl(dataset, answer, focused?.haplotype)
     : undefined
   // The window folded with the focused row lit, else the row a visit opens
-  // on, so the page shows a graph before any click; a window without rows
-  // lights none
-  const read = reading?.panel
-  const opening = walksUrl && read ? graphRow(read, region.chrom) : undefined
+  // on, so the page shows a graph before any click. A window whose changes
+  // are not listed lights none and opens on its first pick
+  const picks = reading ? refusedPicks(reading, referenceLabel) : []
+  const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
   const lit = focused?.haplotype ? focused : opening
+  const openingHaplotype = panel
+    ? lit?.haplotype
+    : unplaced
+      ? picks[0]
+      : undefined
   const genes = graphGenes(answer)
   const graphed: GraphRequest | undefined =
-    reading && read && lit?.haplotype && walksUrl
+    reading && openingHaplotype && walksUrl
       ? {
           walksUrl,
           region,
           layout,
-          haplotype: lit.haplotype,
+          haplotype: openingHaplotype,
           ...(panel
             ? graphHaplotypes(reading.matrixRows)
             : readWhole(reading.matrixRows, reading.notReadWhole)),
-          lit: panel ? litRows(panel, lit, focused !== undefined) : [],
+          lit: panel && lit ? litRows(panel, lit, focused !== undefined) : [],
           expand,
           genes,
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
+  const pickedLanes = lanesLaunch(dataset, answer, undefined, picks)
   const shows = answerParts({
     unplaced,
     nodes: drawing.data?.nodes,
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
-    synteny:
-      open !== undefined &&
-      lanesLaunch(dataset, answer, focused?.haplotype) !== undefined,
+    synteny: open !== undefined && pickedLanes !== undefined,
   })
-  const lanesUrl = lanesLaunch(dataset, answer, focused?.haplotype, shows.rows)
+  const lanesUrl = shows.rows
+    ? lanesLaunch(dataset, answer, focused?.haplotype)
+    : pickedLanes
   // the rows wait for a drawing, which may find the window too complex; a
   // drawing that fails unrefused leaves the window unjudged and its error alone
   const settled = !graphed || drawing.data !== undefined
@@ -205,6 +211,7 @@ function Answer({
       called={reading?.matrixRows.order ?? []}
       notReadWhole={reading?.notReadWhole ?? []}
       rowsFloorBp={shows.rows ? panel?.floorBp : undefined}
+      listed={shows.rows}
       onLayout={setLayout}
       onExpand={haplotype => {
         setExpand([...expand, haplotype])
