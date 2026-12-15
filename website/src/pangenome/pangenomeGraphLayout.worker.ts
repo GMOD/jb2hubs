@@ -14,6 +14,7 @@ import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { foldThreadRuns } from '@jbrowse/bandage-core/threadFoldRuns'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 
+import { showsAlternativePath } from './pangenomeComplex.ts'
 import {
   FOLD_BELOW_BP,
   drawEveryOrPlaced,
@@ -175,7 +176,7 @@ class TooTangled extends Error {
   readonly regionTooLarge = true
   constructor(nodes: number) {
     super(
-      `Even with differences under 1 kb left out, this window's graph has ${nodes} nodes, too tangled to read; the page draws at most ${FOLDED_NODE_LIMIT}. The map above lists its haplotypes' changes.`,
+      `Even with differences under 1 kb left out, this window's graph has ${nodes} nodes, too tangled to read; the page draws at most ${FOLDED_NODE_LIMIT}.`,
     )
     this.name = 'TooTangled'
   }
@@ -280,7 +281,7 @@ async function drawWith(
     abridged,
     threadsShare: threadsShareANode(paths),
     nodes: graph.nodes.length,
-    links: graph.edges.length,
+    branches: showsAlternativePath(graph.edges),
     ...(rowsOnly ? { rowsOnly } : {}),
     held: [
       ...new Set(

@@ -178,16 +178,26 @@ function Answer({
       ? picks[0]
       : undefined
   const genes = graphGenes(answer)
+  const requested = reading
+    ? panel
+      ? graphHaplotypes(reading.matrixRows)
+      : readWhole(reading.matrixRows, reading.notReadWhole)
+    : undefined
+  // Without rows, a graph requested of too few of the aligned haplotypes is not
+  // drawn, and its note shows at once
+  const asksTooFew =
+    unplaced &&
+    reading !== undefined &&
+    requested !== undefined &&
+    graphLeavesOutMany(reading.aligned, requested.haplotypes)
   const graphed: GraphRequest | undefined =
-    reading && openingHaplotype && walksUrl
+    reading && requested && openingHaplotype && walksUrl && !asksTooFew
       ? {
           walksUrl,
           region,
           layout,
           haplotype: openingHaplotype,
-          ...(panel
-            ? graphHaplotypes(reading.matrixRows)
-            : readWhole(reading.matrixRows, reading.notReadWhole)),
+          ...requested,
           lit: panel && lit ? litRows(panel, lit, focused !== undefined) : [],
           expand,
           genes,
@@ -200,14 +210,13 @@ function Answer({
   const shows = answerParts({
     unplaced,
     nodes: drawing.data?.nodes,
-    links: drawing.data?.links,
+    branches: drawing.data?.branches,
     leavesOutMany:
-      graphed !== undefined &&
-      reading !== undefined &&
-      graphLeavesOutMany(
-        reading.aligned,
-        drawing.data?.rowsOnly ? graphed.placed : graphed.haplotypes,
-      ),
+      asksTooFew ||
+      (unplaced &&
+        reading !== undefined &&
+        drawing.data !== undefined &&
+        graphLeavesOutMany(reading.aligned, drawing.data.held)),
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
     synteny: open !== undefined && lanesUrl !== undefined,

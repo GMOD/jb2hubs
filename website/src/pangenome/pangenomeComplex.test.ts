@@ -10,8 +10,8 @@ import {
   compared,
   graphLeavesOutMany,
   graphTooComplex,
-  noAlternativePath,
   refusedPicks,
+  showsAlternativePath,
   tooManyUnplaced,
 } from './pangenomeComplex.ts'
 import { MAX_LANES } from './pangenomeLinks.ts'
@@ -184,7 +184,7 @@ test('rows refused and graph within the limit: the graph and no rows', () => {
     answerParts({
       unplaced: true,
       nodes: 11,
-      links: 14,
+      branches: true,
       pending: false,
       synteny: true,
     }),
@@ -193,20 +193,21 @@ test('rows refused and graph within the limit: the graph and no rows', () => {
 })
 
 test('rows refused and a graph of one path: neither, pointing to the alignment view', () => {
-  for (const fold of [
-    { nodes: 1, links: 0 },
-    { nodes: 2, links: 1 },
-  ]) {
-    assert.deepStrictEqual(
-      answerParts({ unplaced: true, ...fold, pending: false, synteny: true }),
-      { rows: false, graph: false, note: SYNTENY_NOTE },
-    )
-  }
+  assert.deepStrictEqual(
+    answerParts({
+      unplaced: true,
+      nodes: 2,
+      branches: false,
+      pending: false,
+      synteny: true,
+    }),
+    { rows: false, graph: false, note: SYNTENY_NOTE },
+  )
   assert.deepStrictEqual(
     answerParts({
       unplaced: true,
       nodes: 4,
-      links: 4,
+      branches: true,
       pending: false,
       synteny: true,
     }),
@@ -219,7 +220,7 @@ test('rows sound and a graph of one path: rows and graph, as before', () => {
     answerParts({
       unplaced: false,
       nodes: 2,
-      links: 1,
+      branches: false,
       pending: false,
       synteny: true,
     }),
@@ -227,16 +228,45 @@ test('rows sound and a graph of one path: rows and graph, as before', () => {
   )
 })
 
-test('a fold shows no alternative path where it has fewer links than nodes', () => {
-  assert.strictEqual(noAlternativePath({ nodes: 1, links: 0 }), true)
-  assert.strictEqual(noAlternativePath({ nodes: 2, links: 1 }), true)
-  assert.strictEqual(noAlternativePath({ nodes: 4, links: 4 }), false)
-  assert.strictEqual(noAlternativePath({}), false)
+const link = (from: string, to: string, fromStrand?: '-', toStrand?: '-') => ({
+  from,
+  to,
+  ...(fromStrand ? { fromStrand } : {}),
+  ...(toStrand ? { toStrand } : {}),
+})
+
+test('a fold offers a choice only where a node end holds two links or a link returns to its node', () => {
+  const single: ReturnType<typeof link>[] = []
+  const chain = [link('a', 'b')]
+  const fork = [link('a', 'b'), link('a', 'c')]
+  const bubbleAndChain = [
+    link('a', 'b'),
+    link('a', 'c'),
+    link('b', 'd'),
+    link('c', 'd'),
+    link('x', 'y'),
+  ]
+  const twoChains = [link('a', 'b'), link('x', 'y')]
+  const selfLoop = [link('a', 'b'), link('b', 'b')]
+  const reversedChain = [link('a', 'b', undefined, '-'), link('b', 'c', '-')]
+  const parallel = [link('a', 'b'), link('a', 'b')]
+  assert.strictEqual(showsAlternativePath(single), false)
+  assert.strictEqual(showsAlternativePath(chain), false)
+  assert.strictEqual(showsAlternativePath(fork), true)
+  assert.strictEqual(showsAlternativePath(bubbleAndChain), true)
+  assert.strictEqual(showsAlternativePath(twoChains), false)
+  assert.strictEqual(showsAlternativePath(selfLoop), true)
+  assert.strictEqual(showsAlternativePath(reversedChain), false)
+  assert.strictEqual(showsAlternativePath(parallel), true)
+})
+
+test('a window with no compared haplotypes aligned is not judged by its rows', () => {
+  assert.strictEqual(tooManyUnplaced([], []), false)
 })
 
 test('rows refused: the graph shows only where it leaves out under a tenth of the aligned haplotypes', () => {
   const walked = members(100, 'A')
-  const fold = { nodes: 4, links: 4, pending: false, synteny: true }
+  const fold = { nodes: 4, branches: true, pending: false, synteny: true }
   const most = graphLeavesOutMany(walked, walked.slice(5))
   const fewer = graphLeavesOutMany(walked, walked.slice(15))
   assert.strictEqual(most, false)

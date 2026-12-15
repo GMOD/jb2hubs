@@ -61,12 +61,14 @@ export const refusedPicks = (
 // of `rows`: the rows the page shows, where no call, not read whole, set apart
 // from the reference row, an inversion's form, a form under minCarriers and
 // the rows past those drawn all leave a haplotype out. A window with no rows
-// to show passes its forms, so only no call or not read whole leaves one out
+// to show passes its forms, so only no call or not read whole leaves one out.
+// A window with none aligned, as where the walk file lacks the sequence, is
+// not judged
 export function tooManyUnplaced(
   aligned: readonly string[] | undefined,
   rows: readonly { members: readonly string[] }[],
 ) {
-  return aligned
+  return aligned && aligned.length > 0
     ? leavesOutATenth(
         aligned,
         rows.flatMap(r => r.members),
@@ -95,15 +97,24 @@ export const graphTooComplex = ({
   (error instanceof Error && 'regionTooLarge' in error) ||
   (nodes ?? 0) > READABLE_NODES
 
-// Whether a folded graph is one path: a chain has one link fewer than nodes,
-// and a bubble or loop brings its links up to its nodes
-export const noAlternativePath = ({
-  nodes,
-  links,
-}: {
-  nodes?: number
-  links?: number
-}) => nodes !== undefined && links !== undefined && links < nodes
+// Whether a folded graph offers a haplotype a choice: some node end holds
+// more than one link, or a link returns to its own node. Else it is one path,
+// or several unbranched pieces. A link leaves its from node's end (its start
+// where read reversed) and enters its to node's start (its end where reversed)
+export function showsAlternativePath(
+  links: readonly {
+    from: string
+    to: string
+    fromStrand?: '+' | '-'
+    toStrand?: '+' | '-'
+  }[],
+) {
+  const ends = links.flatMap(l => [
+    `${l.from} ${l.fromStrand === '-' ? 'start' : 'end'}`,
+    `${l.to} ${l.toStrand === '-' ? 'end' : 'start'}`,
+  ])
+  return links.some(l => l.from === l.to) || new Set(ends).size < ends.length
+}
 
 // Whether a graph leaves out a tenth or more of the compared haplotypes
 // aligned in the window, by the row test's share
@@ -118,7 +129,7 @@ export const graphLeavesOutMany = (
 export function answerParts({
   unplaced,
   nodes,
-  links,
+  branches,
   leavesOutMany = false,
   error,
   pending,
@@ -126,7 +137,7 @@ export function answerParts({
 }: {
   unplaced: boolean
   nodes?: number
-  links?: number
+  branches?: boolean
   leavesOutMany?: boolean
   error?: unknown
   pending: boolean
@@ -134,7 +145,7 @@ export function answerParts({
 }) {
   const graph =
     !graphTooComplex({ nodes, error }) &&
-    !(unplaced && (noAlternativePath({ nodes, links }) || leavesOutMany))
+    !(unplaced && (branches === false || leavesOutMany))
   const drawn = graph && nodes !== undefined && error === undefined
   return {
     rows: !unplaced,

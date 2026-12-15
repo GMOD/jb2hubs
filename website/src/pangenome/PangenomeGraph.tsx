@@ -129,11 +129,7 @@ export default function PangenomeGraph({
         <p className="ui-error">
           {error instanceof DOMException && error.name === 'TimeoutError'
             ? `The graph gave no answer in ${DEADLINE_MS / 1000} s.`
-            : error instanceof Error && error.name === 'TooTangled'
-              ? error.message
-              : error instanceof Error && 'regionTooLarge' in error
-                ? 'This stretch of the graph is too large to draw.'
-                : 'The graph could not be cut here.'}
+            : 'The graph could not be cut here.'}
         </p>
       ) : data ? (
         <img

@@ -72,9 +72,9 @@ export interface Drawn {
   lit: { haplotype: string; swatch: string; haplotypes: string[] }[]
   threadsShare: boolean
   // the folded graph's, which the page reads as too complex past a count of
-  // nodes, and as showing no alternative path with fewer links than nodes
+  // nodes, and whether it offers any haplotype a choice (pangenomeComplex.ts)
   nodes: number
-  links: number
+  branches: boolean
   rowsOnly?: { drawn: number; others: number }
 }
 

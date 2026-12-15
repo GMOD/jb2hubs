@@ -28,14 +28,15 @@
 //
 // Every example falls in one of four cases (pangenomeComplex.ts), read here
 // off the walk file: rows where under a tenth of the compared haplotypes
-// aligned in the window are in no row of the page's reader, and the graph
-// where the haplotypes the page draws fold to READABLE_NODES or fewer and,
-// where the rows are withheld, to at least as many links as nodes from all
-// but under a tenth of those aligned haplotypes. The
-// check fails where rows or graph are shown or withheld against that, where
-// the note is not the case's, where a graph withheld leaves a row a button or
-// a "light it in the graph" hint, and where rows withheld leave an answer that
-// names a row or the map, counts haplotypes or lights rows in the graph
+// aligned in the window are in no row of the page's reader (or none are
+// aligned), and the graph where the window, folded as the page's worker folds
+// it, has READABLE_NODES or fewer nodes and, where the rows are withheld,
+// offers a haplotype a choice and holds all but under a tenth of those
+// aligned haplotypes. The check fails where rows or graph are shown or
+// withheld against that, where the note is not the case's, where a graph
+// withheld leaves a row a button or a "light it in the graph" hint, and where
+// rows withheld leave an answer that names a row or the map, counts
+// haplotypes or lights rows in the graph
 //
 // On CFHR and C4 it also opens the haplotype lanes fold and fails where the
 // lanes page posts an error, draws fewer lanes than the fold asks for, or the
@@ -95,13 +96,21 @@ const {
   READABLE_NODES,
   SYNTENY_NOTE,
   UNPLACED_SHARE,
+  graphLeavesOutMany,
+  refusedPicks,
+  showsAlternativePath,
 } = await site('pangenomeComplex.ts')
+const { graphRow } = await site('pangenomePanels.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { pangenomeExamples } = await site('pangenomeExamples.ts')
 const { referenceRowLabel } = await site('pangenomeProse.ts')
-const { cutWalks, walkFile } = await site('pangenomeWalkCut.ts')
-const { FOLD_BELOW_BP, readWhole } = await site('pangenomeGraphLayout.ts')
+const { abridgedWalks, cutWalks, readWindow, walkFile } = await site(
+  'pangenomeWalkCut.ts',
+)
+const { FOLD_BELOW_BP, graphHaplotypes, readWhole } = await site(
+  'pangenomeGraphLayout.ts',
+)
 const fromWebsite = createRequire(
   new URL('../website/package.json', import.meta.url),
 )
@@ -109,6 +118,7 @@ const core = file =>
   import(fromWebsite.resolve(`@jbrowse/bandage-core/${file}`))
 const { loadGraph } = await core('pipeline')
 const { foldThreads } = await core('threadFold')
+const { foldThreadRuns } = await core('threadFoldRuns')
 const { calledOver, panSNHaplotype } = await import(
   fromWebsite.resolve('@gmod/gfa-tabix')
 )
@@ -617,41 +627,87 @@ async function expectedCase(example) {
       region.end,
     )
   ).filter(h => !notCompared.has(haplotypeOf(h.haplotype).split('#')[0]))
-  const aligned = departures.filter(h =>
-    h.covered.some(([a, b]) => a < region.end && b > region.start),
+  const aligned = departures
+    .filter(h => h.covered.some(([a, b]) => a < region.end && b > region.start))
+    .map(h => h.haplotype)
+  const inRows = new Set(
+    reading?.panel
+      ? reading.panel.rows.flatMap(r => r.members)
+      : (reading?.matrixRows.order ?? []),
   )
-  const inRows = new Set((reading?.panel?.rows ?? []).flatMap(r => r.members))
-  const other = aligned.filter(h => !inRows.has(h.haplotype)).length
-  const rows = other < UNPLACED_SHARE * aligned.length
-  const drawn = reading
+  const other = aligned.filter(h => !inRows.has(h)).length
+  const rows = aligned.length === 0 || other < UNPLACED_SHARE * aligned.length
+  const requested = reading
     ? rows
-      ? reading.matrixRows.order.concat(reading.matrixRows.omitted)
-      : readWhole(reading.matrixRows, reading.notReadWhole).haplotypes
-    : []
-  const drawnSet = new Set(drawn)
-  const drawsMost =
-    rows ||
-    aligned.filter(h => !drawnSet.has(h.haplotype)).length <
-      UNPLACED_SHARE * aligned.length
-  const graph = await cutWalks(walkFile(DATASET.walksUrl), region, [], drawn)
-    .then(tables => {
-      const { nodes, edges } = foldThreads(
-        loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
-        FOLD_BELOW_BP,
-      ).graph
-      return (
-        drawsMost &&
-        nodes.length <= READABLE_NODES &&
-        (rows || edges.length >= nodes.length)
-      )
-    })
-    .catch(e => {
-      if (e instanceof Error && 'regionTooLarge' in e) {
-        return false
-      }
-      throw e
-    })
-  return { rows, graph, other, aligned: aligned.length }
+      ? graphHaplotypes(reading.matrixRows)
+      : readWhole(reading.matrixRows, reading.notReadWhole)
+    : { haplotypes: [], placed: [] }
+  const opening = reading?.panel
+    ? rows
+      ? graphRow(reading.panel, region.chrom)?.haplotype
+      : refusedPicks(reading, REFERENCE)[0]
+    : undefined
+  const asksTooFew = !rows && graphLeavesOutMany(aligned, requested.haplotypes)
+  const graph =
+    opening === undefined || asksTooFew
+      ? undefined
+      : await pageFold(region, requested, opening)
+  const shown =
+    graph !== undefined &&
+    graph.nodes.length <= READABLE_NODES &&
+    (rows ||
+      (showsAlternativePath(graph.edges) &&
+        !graphLeavesOutMany(aligned, heldOf(graph))))
+  return { rows, graph: shown, other, aligned: aligned.length }
+}
+
+// The haplotypes a folded graph's threads hold, as the page's drawing reports
+const heldOf = graph => [
+  ...new Set(
+    graph.paths.flatMap(p =>
+      p.count === undefined ? [] : (p.members ?? [p.name]).map(haplotypeOf),
+    ),
+  ),
+]
+
+// The window folded as the page's worker folds it: cut, or read as runs where
+// the cut refuses, with the opening haplotype read in full where the cut
+// abridged it, past FOLDED_NODE_LIMIT refused, and on a refusal folded again
+// from the haplotypes with a call alone. Undefined where both are refused
+const FOLDED_NODE_LIMIT = 100
+async function pageFold(region, { haplotypes, placed }, opening) {
+  const name = `${region.chrom}:${region.start}-${region.end}`
+  const file = walkFile(DATASET.walksUrl)
+  const fold = async drawn => {
+    const first = await readWindow(file, region, [], drawn)
+    const abridged = first.tables ? abridgedWalks(first.tables) : []
+    const read = abridged.some(w => w.haplotype === opening)
+      ? await readWindow(file, region, [opening], drawn)
+      : first
+    const runs = read.tables
+      ? undefined
+      : foldThreadRuns(read.runs, FOLD_BELOW_BP, { name })
+    const graph = read.tables
+      ? foldThreads(loadGraph(read.tables, name), FOLD_BELOW_BP).graph
+      : runs?.folded
+        ? runs.graph
+        : undefined
+    return graph && graph.nodes.length <= FOLDED_NODE_LIMIT ? graph : undefined
+  }
+  const all = await fold(haplotypes).catch(refusedAs(undefined))
+  return (
+    all ??
+    (placed.length < haplotypes.length
+      ? fold(placed).catch(refusedAs(undefined))
+      : undefined)
+  )
+}
+
+const refusedAs = value => e => {
+  if (e instanceof Error && 'regionTooLarge' in e) {
+    return value
+  }
+  throw e
 }
 
 // Each of the four cases: rows iff the row test passes, the graph iff the
@@ -678,7 +734,7 @@ async function checkCase(page, example) {
       : []),
     ...(!want.graph && seen.graph
       ? [
-          `shows a graph, though it folds to over ${READABLE_NODES} nodes, is refused, or without rows shows no alternative path or leaves out a tenth of the aligned haplotypes`,
+          `shows a graph, though it folds to over ${READABLE_NODES} nodes, is refused, or without rows offers no choice or leaves out a tenth of the aligned haplotypes`,
         ]
       : []),
     ...(!want.rows && !refusedNotes.includes(seen.refused)

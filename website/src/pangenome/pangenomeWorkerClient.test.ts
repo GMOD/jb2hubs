@@ -99,7 +99,7 @@ const drawn = (image: string) => ({
   lit: [],
   threadsShare: false,
   nodes: 1,
-  links: 0,
+  branches: false,
 })
 
 test('a reply resolves the request it answers', async () => {

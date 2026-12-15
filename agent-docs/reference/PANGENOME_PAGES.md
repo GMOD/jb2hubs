@@ -116,8 +116,8 @@ window in the /protein-browser's shape:
 
 - **On screen:** a ruler, the window's genes, then the reference's structure and
   one row per group of structural forms. No row states a count or a share of
-  haplotypes. Under it, a key names each kind of mark the window draws, and
-  only those.
+  haplotypes. Under it, a key names each kind of mark the window draws, and only
+  those.
 - **One button:** "Open in JBrowse" opens the first launch, and the others are
   plain links beside it, each with what it draws as its tooltip. Clicking a row
   focuses it: the button then names and opens that row's haplotype as a lane,
@@ -152,27 +152,24 @@ window in the /protein-browser's shape:
   insertion on 190 haplotypes and 55 kb on 20. Two rows left with one name take
   their second change into it ("fewer KIT repeats, KIT long (ancestral)"). The
   launches still take the unmerged forms (`lanes`, `laneHaplotypes`).
-- **"N with no call here" and "N not read whole here" are rows, without a
-  share**, since shares are of the placed haplotypes, where together they are 1%
-  or more of the panel. The second counts haplotypes with no call in the window
-  and a change reaching past its edge; "past this window" names only the placed
-  haplotypes of the row below, so the two counts never share words. They were
-  one row, "N not aligned here", which at AMY1A's gene window counted 382
-  haplotypes whose walks are aligned but whose 94 kb copy-number changes run
-  past both its edges.
-- **A row counts the haplotypes the rows leave out**, with a share, since they
-  are placed: those gfa-tabix puts in the reference's form with a change of the
-  floor or more it states nothing of, inside the window or running past its
-  edge, or with no call at part of it. Its name is what is true of each of them
-  (`leftOutRowName`): "change of 1 kb or more, not split out", "no call at part
-  of this window", or "not split into rows" where both hold. Its hover counts
-  each reason, and the headline gives their share. At chr7:73,076,774-73,126,774
-  read over 50 kb they are 414 of 450, which the row "with a change past this
-  window" counted as 414 with a change past the window where 37 carry a 28 kb
-  insertion wholly inside it, and the reference row as 98%. Its first name, "not
-  compared here", read at 92% as if the page could say nothing of the window.
-  `pnpm sync` runs gfa-to-tabix's claims gate on the page first
-  (`scripts/claimsGate.sh`).
+- **"N with no call here" and "N not read whole here" were rows, without a
+  share, until jb2hubs e4b0b7d4**; no row counts haplotypes now. The second
+  counted haplotypes with no call in the window and a change reaching past its
+  edge; "past this window" names only the placed haplotypes of the row below, so
+  the two counts never share words. They were one row, "N not aligned here",
+  which at AMY1A's gene window counted 382 haplotypes whose walks are aligned
+  but whose 94 kb copy-number changes run past both its edges.
+- **The rows leave some placed haplotypes out, and no row names or counts them**
+  (since jb2hubs e4b0b7d4; they count toward the row test,
+  `pangenomeComplex.ts`): those gfa-tabix puts in the reference's form with a
+  change of the floor or more it states nothing of, inside the window or running
+  past its edge, or with no call at part of it. Until then a row named and
+  counted them (`leftOutRowName`). At chr7:73,076,774-73,126,774 read over 50 kb
+  they are 414 of 450, which the row "with a change past this window" counted as
+  414 with a change past the window where 37 carry a 28 kb insertion wholly
+  inside it, and the reference row as 98%. Its first name, "not compared here",
+  read at 92% as if the page could say nothing of the window. `pnpm sync` runs
+  gfa-to-tabix's claims gate on the page first (`scripts/claimsGate.sh`).
 - **"No call at part of this window" is judged against the placed haplotypes'
   walks**, read whole or not, and against the rows' own members
   (`referenceLeftOut`): a haplotype is set apart where its walk leaves out a
@@ -627,37 +624,39 @@ A window is a graph page where all three hold, else a walk-rows page:
 
 - its whole window draws as one folded graph, the only window the worker cuts
   (no per-row cut, no narrower fallback);
-- under a tenth of the haplotypes aligned in the window are in no row it
-  shows;
+- under a tenth of the haplotypes aligned in the window are in no row it shows;
 - a row besides the reference's lights a node or link of the fold the reference
   row does not.
 
-The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth
-or more of the compared haplotypes aligned in the window (no GRCh38 or CHM13)
-would be in no row shown, it shows no rows, names or counts. Graph: where the
-graph is refused or folds to over 25 nodes, it draws none. Rows and graph
-together are a summarized window. Rows without a graph show "The graph is not
-drawn here. Open Multiway synteny above." in the graph's place, and the rows
-are no buttons. Without rows, a graph that shows no alternative path (fewer
-links than nodes), or that leaves out a tenth or more of the compared
-haplotypes aligned there, is not drawn either. A graph without rows is drawn from the
-haplotypes read whole there with no row lit, under "Changes here are not
-listed. The graph shows the paths haplotypes take here."; neither shows
-"Changes here are not listed. Open Multiway synteny above." Without rows, the graph's opening haplotype and the
-Multiway synteny lanes are the first by name, the lanes named by haplotype.
+The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth or
+more of the compared haplotypes aligned in the window (no GRCh38 or CHM13) would
+be in no row shown, it shows no rows, names or counts. Graph: where the graph is
+refused or folds to over 25 nodes, it draws none. Rows and graph together are a
+summarized window. Rows without a graph show "The graph is not drawn here. Open
+Multiway synteny above." in the graph's place, and the rows are no buttons.
+Without rows, a graph that offers no haplotype a choice (no node end with two
+links, no link back to its own node), or whose drawing holds fewer than nine
+tenths of the compared haplotypes aligned there, is not drawn either; where the
+haplotypes asked for already fall short, it is not asked for. A graph without
+rows is drawn from the haplotypes read whole there with no row lit, under
+"Changes here are not listed. The graph shows the paths haplotypes take here.";
+neither shows "Changes here are not listed. Open Multiway synteny above."
+Without rows, the graph's opening haplotype and the Multiway synteny lanes are
+the first by name, the lanes named by haplotype. A window with no compared
+haplotype aligned, as on a sequence the walk file lacks, is not judged by the
+row test.
 
 What its map and graph say:
 
-- **A row prints its count beside its share**, under "haplotypes with exactly
-  these" (or "haplotypes" where the floor is stated). Read off walks, a row is
-  exactly the placed haplotypes whose own changes in the window read alike
-  (`writtenForms`, `writtenRows`): each joined run with a side at the floor is
-  one change written from its summed sides, sizes to two figures ("54 kb
-  insertion", "2.6 kb replaced by 2.6 kb"), at its place (overlapping changes of
-  any haplotype merged), and changes written alike at one place are one only
-  where their starts and their ends lie within 500 bp (`SAME_CHANGE_BP`, truvari
-  bench's default refdist), so breakpoint jitter between assemblies makes no new
-  row (chr7:73.05 Mb's 28 kb deletion, whose start moves by up to 190 bp in a
+- **A row states no count or share.** Read off walks, a row is exactly the
+  placed haplotypes whose own changes in the window read alike (`writtenForms`,
+  `writtenRows`): each joined run with a side at the floor is one change written
+  from its summed sides, sizes to two figures ("54 kb insertion", "2.6 kb
+  replaced by 2.6 kb"), at its place (overlapping changes of any haplotype
+  merged), and changes written alike at one place are one only where their
+  starts and their ends lie within 500 bp (`SAME_CHANGE_BP`, truvari bench's
+  default refdist), so breakpoint jitter between assemblies makes no new row
+  (chr7:73.05 Mb's 28 kb deletion, whose start moves by up to 190 bp in a
   segmental duplication, is one row of 213), while CYP2D6's 14 kb insertion 8.1
   kb right of the common one, at one place through a deletion spanning both, is
   another, as are deletions of two overlapping tandem copies; every row is drawn
@@ -676,10 +675,8 @@ What its map and graph say:
   place ("82 kb insertion at 161.61 Mb", "change running past the window's
   start"); a row whose name would still repeat is drawn in no row. A mark's
   hover gives its members' own sizes to three figures, one where all agree, else
-  least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are "in no row
-  above". A window whose rows draw no change shows the reading sentence. A
-  sidecar reading keeps the older merging (`panelRows`) and its column reads
-  "haplotypes".
+  least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and
+  no row counts them. A sidecar reading keeps the older merging (`panelRows`).
 - **A deletion or an insertion has 0 bp on its other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.
