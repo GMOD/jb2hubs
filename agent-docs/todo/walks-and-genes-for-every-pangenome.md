@@ -148,9 +148,12 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
   - fly first, at least a day
   - dog done (`dog-canfam4-mc`, live since 2026-12-13, built by
     jbrowse-components `scripts/build_dog_pangenome_cactus.sh`)
-  - rice then Arabidopsis, queued behind fly's rebuild (`fly-dm6-mc3`) by ada's
-    `/mnt/sdb/cdiesh/mc/queue_mc_builds.sh`; mouse next, after a chr1 pilot that
-    measures peak memory against 125 GB
+  - rice done (`rice-agis1-mc`, live since 2026-12-14): cactus ran from ada's
+    scratch `build_mc.sh`, and jbrowse-components
+    `scripts/build_rice_pangenome_cactus.sh` pins its inputs and wrote every
+    file after cactus, finding the finished run's exports in `out/`
+  - Arabidopsis, queued by ada's `/mnt/sdb/cdiesh/mc/queue_mc_builds.sh`; mouse
+    next, after a chr1 pilot that measures peak memory against 125 GB
   - tomato (seven wild species) and cow (yak, bison, gaur) last, each after a
     one-chromosome pilot that measures the clipped fraction per genome and
     decides which members belong
@@ -289,7 +292,7 @@ have shown.
 | fly         | CHKov1                           | intact in the 7 strains without the Doc    | likely reversed                                                                     |
 | fly         | Cyp6g1, Bari-Jheh                | no gene-level claim                        | correct                                                                             |
 | rice        | sd1-d, dep1                      | disrupted in the listed lines              | should work; test it                                                                |
-| rice        | GL7                              | second copy in SL039 and FNA               | fails without `-copies`                                                             |
+| rice        | GL7                              | 2 copies in FNA, 3 in SL177, 4 in SL039    | fails without `-copies`                                                             |
 | rice        | PSTOL1                           | one kinase gene in Kasalath and SL190      | found if Tiberius calls it; unnamed from Swiss-Prot; surrounded by TE ORFs          |
 | rice        | qSW5                             | no gene-level claim                        | correct                                                                             |
 | tomato      | CSR-D                            | disrupted in Heinz, M82, TS-60, TS-9, VF36 | should work; test it                                                                |

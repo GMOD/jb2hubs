@@ -4,7 +4,7 @@
 # `pangenomeSvStates.ts` reads.
 #
 # - **The graph records no paths, so the build maps each assembly back onto
-#   it**, as buildRiceSvStates.sh does: `minigraph -cxasm --call` per assembly
+#   it**, as buildFlySvStates.sh does: `minigraph -cxasm --call` per assembly
 #   against the whole-genome graph, then `mgutils.js merge` and
 #   `mgutils-es6.js merge2vcf -r0` (`svStates.sh`).
 # - **The inputs are build_tomato_pangenome.sh's** (jbrowse-components): the

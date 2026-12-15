@@ -63,7 +63,7 @@ test('a bare visit opens a clear map, not the noisiest', () => {
       bovine: 'asip',
       arabidopsis: 'rpm1',
       fly: 'garnet',
-      rice: 'sd1',
+      rice: 'gl7',
       tomato: 'csr',
       dog: 'fgf4-cfa18',
     },

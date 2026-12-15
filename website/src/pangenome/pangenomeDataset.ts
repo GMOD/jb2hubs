@@ -659,6 +659,7 @@ const RICE_GRAPH_BROWSER: PangenomeGraphBrowser = {
   ...inBucket('rice-agis1'),
   ...minigraphTracks('rice'),
   geneTrackId: 'GCF_034140825.1-ncbiRefSeq',
+  haplotypeLanesTrackId: 'rice_mc_walk_lanes',
   chromosomes: [
     { name: 'chr1', length: 43_929_697, aliases: ['NC_089035.1'] },
     { name: 'chr2', length: 36_447_916, aliases: ['NC_089036.1'] },
@@ -675,13 +676,10 @@ const RICE_GRAPH_BROWSER: PangenomeGraphBrowser = {
   ],
 }
 
-// 47 NCBI rice assemblies on the T2T Nipponbare reference AGIS-1.0, aligned
-// with `minigraph -cxggs` (`scripts/build_rice_pangenome.sh` in
-// jbrowse-components), hosted under `demos/rice_pangenome/`. The graph has no
-// paths, so `buildRiceSvStates.sh` maps each assembly back with
-// `minigraph --call`. No `graphVcf`: the VCF is published, but its merge2vcf
-// records carry lengths only in INFO/ALEN, which the matrix's length filter
-// does not read.
+// 47 NCBI rice assemblies on the T2T Nipponbare reference AGIS-1.0, built with
+// Minigraph-Cactus (`scripts/build_rice_pangenome_cactus.sh` in
+// jbrowse-components) and hosted under `demos/rice_pangenome/`. The page reads
+// the walk file; the callset is `buildRiceSvCallset.sh`'s.
 export const RICE_DATASET: PangenomeDataset = {
   id: 'rice',
   reference: {
@@ -696,30 +694,34 @@ export const RICE_DATASET: PangenomeDataset = {
   },
   panelDescription:
     '47 NCBI assemblies: cultivated indica, japonica and aus, weedy and wild rice',
+  graphVcf: {
+    trackId: 'rice-agis1-mc-sv-callset',
+    name: 'Rice pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, AGIS-1.0)',
+    url: bucketUrl(RICE_GRAPH_BROWSER, 'sv-callset/rice-agis1-mc.sv.v4.vcf.gz'),
+    phased: true,
+  },
   build: {
-    tool: 'minigraph',
-    version: '0.21-r606',
+    tool: 'Minigraph-Cactus',
+    version: '(cactus v4.0.0)',
     builtBy: 'the JBrowse team',
-    readmeUrl: 'https://jbrowse.org/demos/rice_pangenome/README.txt',
+    readmeUrl:
+      'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.README.txt',
   },
   haplotypeCounts: HAPLOTYPE_COUNTS.rice,
-  svStatesCalls: 'minigraph --call',
   graphBrowser: RICE_GRAPH_BROWSER,
+  walksUrl:
+    'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.Nipponbare.walks.gz',
   loci: RICE_PANGENOME_LOCI,
   knownAlleles: RICE_KNOWN_ALLELES,
-  svStatesUrl: bucketUrl(
-    RICE_GRAPH_BROWSER,
-    'sv-states/rice-agis1-minigraph.sv-states.v2.tsv.gz',
-  ),
   heading: 'Rice pangenome',
-  filePrefix: 'https://jbrowse.org/demos/rice_pangenome/rice-agis1-minigraph',
-  // Measured 2026-11-15, the callset 2026-12-13.
+  filePrefix: 'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc',
+  // Measured 2026-12-14.
   sizes: {
-    '.rgfa.gz': 257_494_643,
-    '.graph.bed.gz': 23_389_667,
-    '.bubbles.bed.gz': 140_191_416,
-    '.fold10000.graph.bed.gz': 3_088_911,
-    '.vcf.gz': 5_406_063,
+    '.gfa.gz': 2_097_786_680,
+    '.graph.bed.gz': 1_822_763_021,
+    '.bubbles.bed.gz': 93_674_231,
+    '.fold10000.graph.bed.gz': 3_231_056,
+    '.vcf.gz': 1_089_839_265,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_rice/',
 }
