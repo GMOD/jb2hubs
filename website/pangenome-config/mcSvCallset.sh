@@ -34,6 +34,9 @@
 # - **vcfwave's INV flag is stated as `SVTYPE=INV`**, the field the display's
 #   `svType` preset reads. Nothing else is added: an allele 50 bp longer or
 #   shorter than REF is an insertion or deletion by the preset's own rule.
+#   vcfwave 1.0.15 declares INV a Flag, cmdcolin/vcflib's bounded vcfwave a
+#   String (INV=YES), and bcftools refuses `INFO/INV=1` on a String, so the
+#   filter follows the VCF's header.
 
 NAME="$(basename "${VCF%.wave.vcf.gz}").sv.$FORMAT"
 PARTS="$WORK/chroms/$FORMAT/$(basename "$VCF")"
@@ -52,6 +55,11 @@ for suffix in '' .tbi; do
   fi
 done
 tabix -l "$LOCAL_VCF" >"$WORK/chroms.txt"
+# shellcheck disable=SC2089
+case "$(bcftools view -h "$LOCAL_VCF")" in
+  *'##INFO=<ID=INV,Number=0,'*) INV_SET='INFO/INV=1' ;;
+  *) INV_SET='INFO/INV!="."' ;;
+esac
 
 split_chrom() {
   set -euo pipefail
@@ -60,7 +68,7 @@ split_chrom() {
   mkdir -p "$tmp"
   bcftools view -r "$c" ${EXCLUDE:+-s "^$EXCLUDE" --force-samples} -Ou "$LOCAL_VCF" |
     bcftools norm -m -any -Ou |
-    bcftools view -i 'abs(STRLEN(ALT)-STRLEN(REF))>=50 || INFO/INV=1' -Ov |
+    bcftools view -i "abs(STRLEN(ALT)-STRLEN(REF))>=50 || $INV_SET" -Ov |
     awk 'BEGIN { OFS = "\t" }
       /^##INFO=<ID=INV,/ {
         print
@@ -88,7 +96,8 @@ split_chrom() {
   rm -rf "$tmp"
 }
 export -f split_chrom
-export WORK LOCAL_VCF PARTS EXCLUDE
+# shellcheck disable=SC2090
+export WORK LOCAL_VCF PARTS EXCLUDE INV_SET
 
 xargs -P "$JOBS" -n 1 bash -c 'split_chrom "$@"' _ <"$WORK/chroms.txt"
 
