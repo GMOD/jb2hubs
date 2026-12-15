@@ -29,7 +29,8 @@
 // Every example falls in one of four cases (pangenomeComplex.ts), read here
 // off the walk file: rows where under a tenth of the compared haplotypes
 // aligned in the window are in no row of the page's reader, and the graph
-// where the haplotypes the page draws fold to READABLE_NODES or fewer. The
+// where the haplotypes the page draws fold to READABLE_NODES or fewer and,
+// where the rows are withheld, to at least as many links as nodes. The
 // check fails where rows or graph are shown or withheld against that, where
 // the note is not the case's, where a graph withheld leaves a row a button or
 // a "light it in the graph" hint, and where rows withheld leave an answer that
@@ -600,7 +601,7 @@ const answerState = page =>
 // The two tests the page applies, read here: whether a tenth or more of the
 // compared haplotypes aligned in the window are in no row of the page's
 // reader, counted off the walk file, and whether the haplotypes the page then
-// draws fold to READABLE_NODES or fewer
+// draws fold to READABLE_NODES or fewer and, without rows, branch
 async function expectedCase(example) {
   const { region, reading } = await regionAnswer(
     DATASET,
@@ -626,13 +627,15 @@ async function expectedCase(example) {
       : readWhole(reading.matrixRows, reading.notReadWhole).haplotypes
     : []
   const graph = await cutWalks(walkFile(DATASET.walksUrl), region, [], drawn)
-    .then(
-      tables =>
-        foldThreads(
-          loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
-          FOLD_BELOW_BP,
-        ).graph.nodes.length <= READABLE_NODES,
-    )
+    .then(tables => {
+      const { nodes, edges } = foldThreads(
+        loadGraph(tables, `${region.chrom}:${region.start}-${region.end}`),
+        FOLD_BELOW_BP,
+      ).graph
+      return (
+        nodes.length <= READABLE_NODES && (rows || edges.length >= nodes.length)
+      )
+    })
     .catch(e => {
       if (e instanceof Error && 'regionTooLarge' in e) {
         return false
@@ -666,7 +669,7 @@ async function checkCase(page, example) {
       : []),
     ...(!want.graph && seen.graph
       ? [
-          `shows a graph, though it folds to over ${READABLE_NODES} nodes or is refused`,
+          `shows a graph, though it folds to over ${READABLE_NODES} nodes, is refused, or without rows shows no alternative path`,
         ]
       : []),
     ...(!want.rows && !refusedNotes.includes(seen.refused)

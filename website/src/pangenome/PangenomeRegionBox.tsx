@@ -195,6 +195,7 @@ function Answer({
   const shows = answerParts({
     unplaced,
     nodes: drawing.data?.nodes,
+    links: drawing.data?.links,
     error: drawing.failed ? drawing.error : undefined,
     pending: graphed !== undefined && !drawing.data && !drawing.failed,
     synteny: open !== undefined && lanesUrl !== undefined,

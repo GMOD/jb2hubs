@@ -84,23 +84,37 @@ export const graphTooComplex = ({
   (error instanceof Error && 'regionTooLarge' in error) ||
   (nodes ?? 0) > READABLE_NODES
 
+// Whether a folded graph is one path: a chain has one link fewer than nodes,
+// and a bubble or loop brings its links up to its nodes
+export const noAlternativePath = ({
+  nodes,
+  links,
+}: {
+  nodes?: number
+  links?: number
+}) => nodes !== undefined && links !== undefined && links < nodes
+
 // What a window's answer shows: its rows unless too many haplotypes are in
 // none, its graph unless the graph tests refuse it, and a note where either
 // is withheld, once its drawing has settled
 export function answerParts({
   unplaced,
   nodes,
+  links,
   error,
   pending,
   synteny,
 }: {
   unplaced: boolean
   nodes?: number
+  links?: number
   error?: unknown
   pending: boolean
   synteny: boolean
 }) {
-  const graph = !graphTooComplex({ nodes, error })
+  const graph =
+    !graphTooComplex({ nodes, error }) &&
+    !(unplaced && noAlternativePath({ nodes, links }))
   const drawn = graph && nodes !== undefined && error === undefined
   return {
     rows: !unplaced,

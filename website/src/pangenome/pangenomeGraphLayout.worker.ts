@@ -280,6 +280,7 @@ async function drawWith(
     abridged,
     threadsShare: threadsShareANode(paths),
     nodes: graph.nodes.length,
+    links: graph.edges.length,
     ...(rowsOnly ? { rowsOnly } : {}),
     held: [
       ...new Set(

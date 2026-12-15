@@ -9,6 +9,7 @@ import {
   answerParts,
   compared,
   graphTooComplex,
+  noAlternativePath,
   refusedPicks,
   tooManyUnplaced,
 } from './pangenomeComplex.ts'
@@ -179,9 +180,57 @@ test('rows sound and graph over the limit or refused: rows, no graph, a note in 
 
 test('rows refused and graph within the limit: the graph and no rows', () => {
   assert.deepStrictEqual(
-    answerParts({ unplaced: true, nodes: 11, pending: false, synteny: true }),
+    answerParts({
+      unplaced: true,
+      nodes: 11,
+      links: 14,
+      pending: false,
+      synteny: true,
+    }),
     { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
   )
+})
+
+test('rows refused and a graph of one path: neither, pointing to the alignment view', () => {
+  for (const fold of [
+    { nodes: 1, links: 0 },
+    { nodes: 2, links: 1 },
+  ]) {
+    assert.deepStrictEqual(
+      answerParts({ unplaced: true, ...fold, pending: false, synteny: true }),
+      { rows: false, graph: false, note: SYNTENY_NOTE },
+    )
+  }
+  assert.deepStrictEqual(
+    answerParts({
+      unplaced: true,
+      nodes: 4,
+      links: 4,
+      pending: false,
+      synteny: true,
+    }),
+    { rows: false, graph: true, note: GRAPH_SHOWN_NOTE },
+  )
+})
+
+test('rows sound and a graph of one path: rows and graph, as before', () => {
+  assert.deepStrictEqual(
+    answerParts({
+      unplaced: false,
+      nodes: 2,
+      links: 1,
+      pending: false,
+      synteny: true,
+    }),
+    { rows: true, graph: true, note: undefined },
+  )
+})
+
+test('a fold shows no alternative path where it has fewer links than nodes', () => {
+  assert.strictEqual(noAlternativePath({ nodes: 1, links: 0 }), true)
+  assert.strictEqual(noAlternativePath({ nodes: 2, links: 1 }), true)
+  assert.strictEqual(noAlternativePath({ nodes: 4, links: 4 }), false)
+  assert.strictEqual(noAlternativePath({}), false)
 })
 
 test('rows refused and graph refused: neither, pointing to the alignment view', () => {
