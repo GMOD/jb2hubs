@@ -1,7 +1,7 @@
 // Rewrites the JSON files named on stdin in the pipeline's output format
 // (hubtools formatJson), touching only the ones that differ. Used after
-// `jbrowse text-index`, which rewrites config.json in its own layout and drops
-// the Trix adapter's id (addTrixAdapterIds).
+// `jbrowse text-index`, which rewrites config.json in its own layout and in
+// its own release's Trix adapter spelling (v4ReadableTrixAdapters).
 //
 // One copy for both pipelines: ucsc2jbrowse/src/formatConfigs.ts and
 // genark2jbrowse/src/formatConfigs.ts were byte-identical. `hubtools` is
@@ -19,11 +19,11 @@ import {
   isPlainRecord,
   isShape,
 } from '../hubtools/src/guards.ts'
-import { addTrixAdapterIds } from '../hubtools/src/trixAdapter.ts'
+import { v4ReadableTrixAdapters } from '../hubtools/src/trixAdapter.ts'
 
 const rl = readline.createInterface({ input: process.stdin })
 let rewritten = 0
-let added = 0
+let respelled = 0
 for await (const line of rl) {
   const file = line.trim()
   if (file) {
@@ -35,7 +35,7 @@ for await (const line of rl) {
       }),
       file,
     )
-    added += addTrixAdapterIds(config)
+    respelled += v4ReadableTrixAdapters(config)
     const formatted = formatJson(config)
     if (formatted !== text) {
       fs.writeFileSync(file, formatted)
@@ -44,5 +44,5 @@ for await (const line of rl) {
   }
 }
 console.error(
-  `Reformatted ${rewritten} file(s), adding ${added} Trix adapter id(s)`,
+  `Reformatted ${rewritten} file(s), putting ${respelled} Trix adapter(s) in the form v4.3.0 reads`,
 )

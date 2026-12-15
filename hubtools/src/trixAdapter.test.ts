@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { addTrixAdapterIds, trixAdapter, trixIndexOf } from './trixAdapter.ts'
+import {
+  trixAdapter,
+  trixIndexOf,
+  v4ReadableTrixAdapters,
+} from './trixAdapter.ts'
 
 describe('trixAdapter', () => {
   it('carries the id v4.3.0 needs to boot', () => {
@@ -51,10 +55,37 @@ describe('trixAdapter', () => {
         },
       ],
     }
-    assert.equal(addTrixAdapterIds(config), 2)
+    assert.equal(v4ReadableTrixAdapters(config), 2)
     assert.deepEqual(
       config.aggregateTextSearchAdapters.map(a => a.textSearchAdapterId),
       ['hg38-index', 'mm39-index', 'GCF_002263795.3-index'],
     )
+  })
+
+  it("respells 5.0.0-rc.1's location pair as v4's and leaves the shorthand", () => {
+    const rc1 = {
+      type: 'TrixTextSearchAdapter',
+      ixLocation: { uri: 'trix/hg38.ix', locationType: 'UriLocation' },
+      ixxLocation: { uri: 'trix/hg38.ixx', locationType: 'UriLocation' },
+      assemblyNames: ['hg38'],
+    }
+    const shorthand = {
+      type: 'TrixTextSearchAdapter',
+      textSearchAdapterId: 'mm39-index',
+      uri: 'trix/mm39.ix',
+      assemblyNames: ['mm39'],
+    }
+    const config = { aggregateTextSearchAdapters: [rc1, shorthand] }
+    assert.equal(v4ReadableTrixAdapters(config), 1)
+    assert.deepEqual(config.aggregateTextSearchAdapters, [
+      {
+        type: 'TrixTextSearchAdapter',
+        textSearchAdapterId: 'hg38-index',
+        ixFilePath: rc1.ixLocation,
+        ixxFilePath: rc1.ixxLocation,
+        assemblyNames: ['hg38'],
+      },
+      shorthand,
+    ])
   })
 })

@@ -21,26 +21,43 @@ export function trixIndexOf(adapter: Record<string, unknown>) {
       : JSON.stringify(adapter)
 }
 
-// `jbrowse text-index` from the v5 CLI rewrites its adapter without the id, so
-// every config it touches goes back through this
-export function addTrixAdapterIds(config: {
+// `jbrowse text-index` rewrites its adapter in the form the CLI's own release
+// reads: 5.0.0-beta.22 drops the id, and 5.0.0-rc.1 also respells the location
+// pair ixLocation and ixxLocation, which v4.3.0 does not read. Every config it
+// touches goes back through this, into a form both v4.3.0 and v5 load; the
+// `uri` shorthand later CLIs write with an id already is one.
+export function v4ReadableTrixAdapters(config: {
   aggregateTextSearchAdapters?: Record<string, unknown>[]
 }) {
-  let added = 0
+  let changed = 0
   config.aggregateTextSearchAdapters = config.aggregateTextSearchAdapters?.map(
     adapter => {
       const name = /(?:^|\/)trix\/([^/]+)\.ix$/.exec(trixIndexOf(adapter))?.[1]
+      const {
+        type,
+        textSearchAdapterId = `${name}-index`,
+        ixLocation,
+        ixxLocation,
+        ...rest
+      } = adapter
       if (
-        adapter.type !== 'TrixTextSearchAdapter' ||
-        adapter.textSearchAdapterId !== undefined ||
-        name === undefined
+        type !== 'TrixTextSearchAdapter' ||
+        name === undefined ||
+        (adapter.textSearchAdapterId !== undefined &&
+          ixLocation === undefined &&
+          ixxLocation === undefined)
       ) {
         return adapter
       }
-      added++
-      const { type, ...rest } = adapter
-      return { type, textSearchAdapterId: `${name}-index`, ...rest }
+      changed++
+      return {
+        type,
+        textSearchAdapterId,
+        ...(ixLocation === undefined ? {} : { ixFilePath: ixLocation }),
+        ...(ixxLocation === undefined ? {} : { ixxFilePath: ixxLocation }),
+        ...rest,
+      }
     },
   )
-  return added
+  return changed
 }
