@@ -116,7 +116,15 @@ const litRows = (
 ) =>
   [rows[0], picked, ...(focused ? [] : rows.slice(1))]
     .flatMap(r =>
-      r?.haplotype ? [{ haplotype: r.haplotype, members: r.members }] : [],
+      r?.haplotype
+        ? [
+            {
+              haplotype: r.haplotype,
+              members: r.members,
+              inverted: r.marks.some(m => m.kind === 'inversion'),
+            },
+          ]
+        : [],
     )
     .filter(
       (r, i, all) => all.findIndex(o => o.haplotype === r.haplotype) === i,

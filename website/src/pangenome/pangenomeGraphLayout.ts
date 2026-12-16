@@ -51,7 +51,7 @@ export interface GraphRequest {
   placed: string[]
   // the rows to light, the reference's first, each by the haplotype that
   // stands for it, in the colour of its place
-  lit: { haplotype: string; members: string[] }[]
+  lit: { haplotype: string; members: string[]; inverted: boolean }[]
   // abridged haplotypes to read in full, beside `haplotype`
   expand: string[]
 }

@@ -385,39 +385,35 @@ const TURNING = [
 
 const turning = () => anchorGraph(gfaGraph(TURNING), 'ref')
 
-// the lit walk's direction heads and bows, drawn with and without the turn
-function marksOf(walk: string, turn: boolean) {
+// the nodes the lit walk's heads say it reads backwards, with and without the
+// turn
+function readBackwards(walk: string, turn: boolean) {
   const loaded = turning()
   const graph = turn ? turnedContigs(loaded) : loaded
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const d = figureData(graph, layout, {
+  const { arrows } = figureData(graph, layout, {
     spec: {
       layout: { mode: 'ordered' },
       width: 900,
       height: 300,
+      threads: { reversed: 'heads' },
       walks: [{ name: 'ref#0#chr' }, { name: walk }],
     },
   })
-  return {
-    against: d.arrows.node.filter(
-      (_, i) => d.arrows.mark[i] === 'lane' && d.arrows.against[i],
+  return new Set(
+    arrows.node.filter(
+      (_, i) => arrows.mark[i] === 'lane' && arrows.against[i],
     ),
-    bows: d.bows.from.map((from, i) => [from, d.bows.to[i]]),
-  }
+  )
 }
 
-test('a contig lying the other way round, turned, draws no heads and no bow', () => {
-  assert.ok(marksOf('whole#1#c', false).against.length > 0)
-  assert.deepEqual(marksOf('whole#1#c', true), { against: [], bows: [] })
+test('a contig lying the other way round, turned, reads no node backwards', () => {
+  assert.ok(readBackwards('whole#1#c', false).size > 0)
+  assert.deepEqual(readBackwards('whole#1#c', true), new Set())
 })
 
-test('a contig lying the other way round with an inversion inside, turned, draws one bow over the inversion alone', () => {
-  const { against, bows } = marksOf('inside#1#c', true)
-  assert.deepEqual(bows, [['v3+', 'v2+']])
-  assert.deepEqual(
-    against.filter(node => node !== 'v2+' && node !== 'v3+'),
-    [],
-  )
+test('a contig lying the other way round with an inversion inside, turned, reads the inversion alone backwards', () => {
+  assert.deepEqual(readBackwards('inside#1#c', true), new Set(['v2+', 'v3+']))
 })
 
 test('a piece whose ends disagree is not turned, and a turn keeps every path, member and visit count', () => {

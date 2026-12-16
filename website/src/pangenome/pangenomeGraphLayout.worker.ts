@@ -107,8 +107,20 @@ const LIT_COLOURS = (['blue', 'red', 'purple', 'green'] as const).map(
   },
 )
 
+// Where a lit row is inverted, its line lifts off the others under stress and
+// its arrow points back. FMMM bends an inverted stretch into a loop or squashes
+// it, and there `step` marks nothing: the table names it.
 const specOf = (layout: GraphLayout) =>
-  ({ ...SPEC, layout: { engine: layout } }) satisfies GraphSpec
+  ({
+    ...SPEC,
+    layout: { engine: layout },
+    threads: { ...SPEC.threads, reversed: 'step' },
+  }) satisfies GraphSpec
+
+// Beside an inverted row every lit line is at least 3 px wide, so RHD's
+// inversion, 9 of 463 haplotypes, shows; elsewhere a line is as wide as its
+// share of them
+const INVERTED_LEAST_PX = 3
 
 const dataRegion = ({ chrom, start, end }: ParsedRegion) =>
   `${chrom}:${start}-${end}`
@@ -265,8 +277,15 @@ async function drawWith(
     rows,
   )
   const split = { ...turned, paths, edges }
+  const stated = specOf(layout)
   const spec = {
-    ...specOf(layout),
+    ...stated,
+    threads: {
+      ...stated.threads,
+      ...(layout === 'stress' && rows.some(row => row.inverted)
+        ? { minWidth: INVERTED_LEAST_PX }
+        : {}),
+    },
     data: { region: dataRegion(region) },
     walks: lanes.map(({ row, name }) => ({
       name,

@@ -631,24 +631,23 @@ A window is a graph page where all three hold, else a walk-rows page:
 The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth or
 more of the compared haplotypes aligned in the window (no GRCh38 or CHM13) would
 be in no row shown, it shows no rows, names or counts. Graph: beside rows the
-graph is drawn wherever the worker folds the window (its own limit is 100
-folded nodes), so KIR's 43 nodes draw beside its nine rows; where the worker
-refuses it, "The graph is not drawn here." takes the graph's place and the rows
-are no buttons. The rows show as soon as the window is read, whatever the
-drawing is doing; they become buttons, with "Click a row to light it in the
-graph", only once a graph is shown, and beside a drawing that fails unrefused
-they stay, no buttons, under the graph frame's error ("The graph gave no answer
-in 30 s." for a timeout, else "The graph failed to draw."). Without rows, a
-graph that folds to over 25 nodes (`READABLE_NODES`), offers no haplotype a
-choice (no node end with two links, no link back to its own node), or whose
-drawing holds fewer than nine tenths of the compared haplotypes aligned there,
-is not drawn; where the haplotypes asked for already fall short, it is not asked
-for. A graph without rows is drawn from the haplotypes read whole there with no
-row lit, opening on the first of them by name, under "Changes here are not
-listed. The graph shows the paths haplotypes take here."; with no graph the
-note is "Changes here are not listed." alone. A window without rows has no
-Multiway synteny link. No note points to another view. A window with no compared
-haplotype aligned, as on a
+graph is drawn wherever the worker folds the window (its own limit is 100 folded
+nodes), so KIR's 43 nodes draw beside its nine rows; where the worker refuses
+it, "The graph is not drawn here." takes the graph's place and the rows are no
+buttons. The rows show as soon as the window is read, whatever the drawing is
+doing; they become buttons, with "Click a row to light it in the graph", only
+once a graph is shown, and beside a drawing that fails unrefused they stay, no
+buttons, under the graph frame's error ("The graph gave no answer in 30 s." for
+a timeout, else "The graph failed to draw."). Without rows, a graph that folds
+to over 25 nodes (`READABLE_NODES`), offers no haplotype a choice (no node end
+with two links, no link back to its own node), or whose drawing holds fewer than
+nine tenths of the compared haplotypes aligned there, is not drawn; where the
+haplotypes asked for already fall short, it is not asked for. A graph without
+rows is drawn from the haplotypes read whole there with no row lit, opening on
+the first of them by name, under "Changes here are not listed. The graph shows
+the paths haplotypes take here."; with no graph the note is "Changes here are
+not listed." alone. A window without rows has no Multiway synteny link. No note
+points to another view. A window with no compared haplotype aligned, as on a
 sequence the walk file lacks, is not judged by the row test.
 
 What its map and graph say:
@@ -812,6 +811,14 @@ with a change the graph can place. Clicking a row relights the same drawing.
   - What stays unlit is drawn at twice bandage-core's opacity (`liftFade` 0.6,
     bandage-core 14.8.0), so C4's and PGA's rows past the fourth are a visible
     grey at this node width.
+  - **A lit row's inversion** is drawn by lifting its line off the others over
+    the stretch it reads backwards, at that stretch's own length, with small
+    arrows for the way each lit line runs (bandage-core's
+    `threads.reversed: step`). This is under stress, the page's default layout.
+    FMMM bends an inverted stretch into a loop or squashes it, and marks
+    nothing; the table names the inversion either way. A contig that lies the
+    other way round is turned first (`turnedContigs`), so it isn't drawn as one
+    long inversion.
   - **The map marks each lit row with its thread's colour**, a 10 px square
     before the row's name, from what the worker lifted (`litSwatches` over
     bandage-core's `walkLift`), not from the row's place: a thread two lit rows
