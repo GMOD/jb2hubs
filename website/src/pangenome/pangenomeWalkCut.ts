@@ -12,11 +12,15 @@ import {
   WalkFile,
   panSNHaplotype,
 } from '@gmod/gfa-tabix'
+import { isLoadedBackbone } from '@jbrowse/bandage-core/anchoredNodes'
+import { pathWalk } from '@jbrowse/bandage-core/pathAnchoring'
+import { PathVisits } from '@jbrowse/bandage-core/pathVisits'
 
 import { PageFile } from './pangenomeTabix.ts'
 
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type { GraphTables } from '@gmod/gfa-tabix'
+import type { Graph } from '@jbrowse/bandage-core/types'
 
 // bp of the reference's path kept past each end, the context panbandage cuts
 const CONTEXT_BP = 1000
@@ -185,6 +189,82 @@ export function splitByRows<
       ),
     ),
   }
+}
+
+// A walk piece whose first and last reference steps both read the reference
+// backwards lies the other way round on its contig, as GSTT1's "37 kb
+// replaced by 6 bp" haplotype does, and bandage-core would mark its whole
+// length as read backwards. Each such piece is turned round, its steps
+// reversed and each strand flipped, so it reads the reference's way and an
+// inversion inside it reads backwards over the inverted stretch alone. Only
+// the order of the piece's own steps and visits and their strands change:
+// every path, member, count, link and visit is kept. A piece whose two ends
+// disagree is left as it is.
+export function turnedContigs<
+  G extends Pick<Graph, 'nodes' | 'paths' | 'pathVisits'>,
+>(graph: G): G {
+  const visits = graph.pathVisits
+  if (!visits || !graph.paths) {
+    return graph
+  }
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  // each step's visit, replayed in the order bandage-core reads them
+  const next = visits.replay()
+  const visitsOf = graph.paths.map(path => {
+    const walk = visits.pathIndex(pathWalk(visits, path))
+    return path.nodeIds.map(id => {
+      const node = byId.get(id)
+      return node ? next(visits.slot(node.name), walk) : -1
+    })
+  })
+  const reversed = visits.reversed.slice()
+  const start = visits.start.slice()
+  const paths = graph.paths.map((path, r) => {
+    const at = visitsOf[r]!
+    const against = path.nodeIds.flatMap((id, i) => {
+      const node = byId.get(id)
+      return isLoadedBackbone(node) && at[i]! >= 0
+        ? [(visits.reversed[at[i]!] === 1) !== (node.stable.strand === '-')]
+        : []
+    })
+    if (!against[0] || !against.at(-1) || at.some(visit => visit < 0)) {
+      return path
+    }
+    // the piece's visits to each node, in the order it steps them, are
+    // handed out the other way round, each read the other way
+    const byNode = new Map<string, number[]>()
+    path.nodeIds.forEach((id, i) => {
+      const held = byNode.get(id)
+      if (held) {
+        held.push(at[i]!)
+      } else {
+        byNode.set(id, [at[i]!])
+      }
+    })
+    for (const held of byNode.values()) {
+      held.forEach((visit, k) => {
+        const from = held[held.length - 1 - k]!
+        reversed[visit] = 1 - visits.reversed[from]!
+        start[visit] = visits.start[from]!
+      })
+    }
+    return { ...path, nodeIds: path.nodeIds.toReversed() }
+  })
+  return paths.every((path, r) => path === graph.paths![r])
+    ? graph
+    : {
+        ...graph,
+        paths,
+        pathVisits: new PathVisits({
+          segments: visits.segments,
+          offsets: visits.offsets,
+          path: visits.path,
+          start,
+          reversed,
+          paths: visits.paths,
+          samples: visits.samples,
+        }),
+      }
 }
 
 export interface AbridgedWalk {

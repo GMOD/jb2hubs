@@ -3,6 +3,10 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { WalkFile } from '@gmod/gfa-tabix'
+import { figureData } from '@jbrowse/bandage-core/figureData'
+import { gfaGraph } from '@jbrowse/bandage-core/gfa/gfaTables'
+import { layoutModeByValue } from '@jbrowse/bandage-core/layoutModes'
+import { anchorGraph } from '@jbrowse/bandage-core/pathAnchoring'
 
 import {
   drawEveryOrPlaced,
@@ -15,6 +19,7 @@ import {
   cutWalks,
   readWindow,
   splitByRows,
+  turnedContigs,
 } from './pangenomeWalkCut.ts'
 import { walkFileForms } from './pangenomeWalkForms.ts'
 
@@ -353,4 +358,95 @@ test('expanding one haplotype leaves the other abridged', async () => {
   )
   const full = walkSteps(await cutWalks(ecoli(), ecoliWindow))
   assert.equal(walkSteps(tables)['Sakai#1#chr'], full['Sakai#1#chr'])
+})
+
+// The reference reads v1..v5 forward. `whole` is a contig lying the other way
+// round with nothing inverted; `inside` lies the other way round and inverts
+// v2 and v3; `ends` reads v3 and v2 backwards and v4 and v5 forward, so its
+// ends disagree.
+const TURNING = [
+  'S\tv1\t*\tLN:i:400\tSN:Z:ref#0#chr\tSO:i:0\tSR:i:0',
+  'S\tv2\t*\tLN:i:300\tSN:Z:ref#0#chr\tSO:i:400\tSR:i:0',
+  'S\tv3\t*\tLN:i:300\tSN:Z:ref#0#chr\tSO:i:700\tSR:i:0',
+  'S\tv4\t*\tLN:i:400\tSN:Z:ref#0#chr\tSO:i:1000\tSR:i:0',
+  'S\tv5\t*\tLN:i:400\tSN:Z:ref#0#chr\tSO:i:1400\tSR:i:0',
+  'L\tv1\t+\tv2\t+\t0M',
+  'L\tv2\t+\tv3\t+\t0M',
+  'L\tv3\t+\tv4\t+\t0M',
+  'L\tv4\t+\tv5\t+\t0M',
+  'L\tv1\t+\tv3\t-\t0M',
+  'L\tv3\t-\tv2\t-\t0M',
+  'L\tv2\t-\tv4\t+\t0M',
+  'W\tref\t0\tchr\t0\t1800\t>v1>v2>v3>v4>v5',
+  'W\twhole\t1\tc\t0\t1800\t<v5<v4<v3<v2<v1',
+  'W\tinside\t1\tc\t0\t1800\t<v5<v4>v2>v3<v1',
+  'W\tends\t1\tc\t0\t1400\t<v3<v2>v4>v5',
+].join('\n')
+
+const turning = () => anchorGraph(gfaGraph(TURNING), 'ref')
+
+// the lit walk's direction heads and bows, drawn with and without the turn
+function marksOf(walk: string, turn: boolean) {
+  const loaded = turning()
+  const graph = turn ? turnedContigs(loaded) : loaded
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const d = figureData(graph, layout, {
+    spec: {
+      layout: { mode: 'ordered' },
+      width: 900,
+      height: 300,
+      walks: [{ name: 'ref#0#chr' }, { name: walk }],
+    },
+  })
+  return {
+    against: d.arrows.node.filter(
+      (_, i) => d.arrows.mark[i] === 'lane' && d.arrows.against[i],
+    ),
+    bows: d.bows.from.map((from, i) => [from, d.bows.to[i]]),
+  }
+}
+
+test('a contig lying the other way round, turned, draws no heads and no bow', () => {
+  assert.ok(marksOf('whole#1#c', false).against.length > 0)
+  assert.deepEqual(marksOf('whole#1#c', true), { against: [], bows: [] })
+})
+
+test('a contig lying the other way round with an inversion inside, turned, draws one bow over the inversion alone', () => {
+  const { against, bows } = marksOf('inside#1#c', true)
+  assert.deepEqual(bows, [['v3+', 'v2+']])
+  assert.deepEqual(
+    against.filter(node => node !== 'v2+' && node !== 'v3+'),
+    [],
+  )
+})
+
+test('a piece whose ends disagree is not turned, and a turn keeps every path, member and visit count', () => {
+  const graph = turning()
+  const turned = turnedContigs(graph)
+  const strands = (g: typeof graph, name: string) =>
+    g.pathVisits!.paths.flatMap((path, p) =>
+      path === name
+        ? Array.from(g.pathVisits!.reversed).filter(
+            (_, i) => g.pathVisits!.path[i] === p,
+          )
+        : [],
+    )
+  const pathOf = (g: typeof graph, name: string) =>
+    g.paths!.find(path => path.name === name)!
+  for (const name of ['ends#1#c', 'ref#0#chr']) {
+    assert.equal(pathOf(turned, name), pathOf(graph, name))
+    assert.deepEqual(strands(turned, name), strands(graph, name))
+  }
+  assert.deepEqual(
+    pathOf(turned, 'whole#1#c').nodeIds,
+    pathOf(graph, 'whole#1#c').nodeIds.toReversed(),
+  )
+  assert.deepEqual(strands(turned, 'whole#1#c'), [0, 0, 0, 0, 0])
+  assert.deepEqual(
+    turned.paths!.map(p => [p.name, p.members, p.count]),
+    graph.paths!.map(p => [p.name, p.members, p.count]),
+  )
+  assert.deepEqual(turned.pathVisits!.offsets, graph.pathVisits!.offsets)
+  assert.deepEqual(turned.pathVisits!.path, graph.pathVisits!.path)
+  assert.deepEqual(turned.edges, graph.edges)
 })

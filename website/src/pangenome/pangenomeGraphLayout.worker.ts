@@ -25,6 +25,7 @@ import {
   abridgedWalks,
   readWindow,
   splitByRows,
+  turnedContigs,
   walkFile,
 } from './pangenomeWalkCut.ts'
 import { serve } from './pangenomeWorkerClient.ts'
@@ -256,12 +257,14 @@ async function drawWith(
     layOut(walksUrl, region, full, haplotypes, layout),
   )
   const rows = lit.slice(0, LIT_COLOURS.length)
+  // after the layout, which the turn leaves where it was
+  const turned = turnedContigs(graph)
   const { paths, edges, lanes } = splitByRows(
-    graph.paths ?? [],
-    graph.edges,
+    turned.paths ?? [],
+    turned.edges,
     rows,
   )
-  const split = { ...graph, paths, edges }
+  const split = { ...turned, paths, edges }
   const spec = {
     ...specOf(layout),
     data: { region: dataRegion(region) },
