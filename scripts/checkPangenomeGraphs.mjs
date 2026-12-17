@@ -25,6 +25,8 @@
 //   or links, and writes no length on the graph, which only the rows give
 // - lights a row's own haplotypes on every route and none of another row's,
 //   and makes a row a button only where its haplotypes are in the drawing
+// - under stress, on a click of a row with an inversion, lifts its line off the
+//   others there, which the key then names "direction each line runs"
 //
 // Every example falls in one of four cases (pangenomeComplex.ts), read here
 // off the walk file: rows where under a tenth of the compared haplotypes
@@ -552,6 +554,27 @@ function viewProblems(map, state, facts, window) {
   ]
 }
 
+// bandage-core lifts the line of a lit row over its inversion under stress, the
+// page's default layout, where the inversion is drawn 8 px long or more, and
+// the key then says so. An inversion under INVERSION_SHARE of the window may be
+// drawn shorter, and one that also loses or gains sequence may have a change
+// inside it, which draws no lift
+const STEP_KEY = 'direction each line runs'
+const INVERSION_SHARE = 0.0125
+function inversionProblems(src, marks, region) {
+  const wide = marks.filter(
+    m =>
+      m.kind === 'inversion' &&
+      refBp(m) >= INVERSION_SHARE * (region.end - region.start) &&
+      Math.abs(m.altLength - refBp(m)) < 0.05 * refBp(m),
+  )
+  return (values.layout ?? 'stress') === 'stress' &&
+    wide.length > 0 &&
+    !svgTexts(src).includes(STEP_KEY)
+    ? [`its ${refBp(wide[0])} bp inversion is not lifted off the other lines`]
+    : []
+}
+
 // The map's own text: no count column or count row, and the box
 function mapProblems(map) {
   return [
@@ -822,6 +845,11 @@ async function checkGraph(page, example, opened, facts) {
         ...viewProblems(clicked, s, facts, facts.region).map(
           c => `row "${name}": ${c}`,
         ),
+        ...inversionProblems(
+          s.src,
+          facts.rows.find(r => r.name === name)?.marks ?? [],
+          facts.region,
+        ).map(c => `row "${name}": ${c}`),
       )
       if (!(await button.evaluate(b => !!b.querySelector('.ui-swatch')))) {
         problems.push(`row "${name}": drawn, lights nothing`)
