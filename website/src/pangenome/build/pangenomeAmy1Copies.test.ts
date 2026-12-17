@@ -2,19 +2,26 @@ import assert from 'node:assert'
 import { test } from 'node:test'
 
 import {
+  AMY2A_5P,
   BODIES,
+  SEVERAL_CONTIGS,
   againstExpectation,
+  amyp1Withheld,
   callCopies,
   compareS3,
+  cutFlag,
   familyCounts,
+  judgeCopies,
   keptSpan,
+  linesDiffer,
   nRuns,
   parseS3,
   pyRound,
   stretchesOf,
+  unalignedBases,
 } from './pangenomeAmy1Copies.ts'
 
-import type { Body } from './pangenomeAmy1Copies.ts'
+import type { Body, Copy } from './pangenomeAmy1Copies.ts'
 
 const window = { start: 1000, end: 2000 }
 const NAN = Number.NaN
@@ -347,4 +354,181 @@ test('the comparison goes red when one AMY2B copy is dropped', () => {
   )
   assert.equal(broken.length, 2)
   assert.match(broken[1]!, /HG02#2\tswapped\t2\/2\/0\/1\tFalse$/)
+})
+
+// one HSP over body bases 1..n of AMY1A from subject base 1000
+const firstBases = (n: number, pid = 99.5) =>
+  ['AMY1A', pid, n, 1, n, 1000, 1000 + n - 1].join('\t')
+
+test('coverage is called at 0.95 and not under it', () => {
+  // 8,355 of AMY1A's 8,795 bases is 0.94997, 0.95 rounded: called
+  assert.equal(len('AMY1A'), 8795)
+  assert.equal(callCopies(firstBases(8355)).copies.length, 1)
+  // 8,354 is 0.9499: a near miss, not a copy
+  const under = callCopies(firstBases(8354))
+  assert.deepEqual([under.copies.length, under.near.length], [0, 1])
+  // well either side: 0.96 called, 0.94 and 0.81 near misses
+  assert.equal(callCopies(firstBases(8443)).copies[0]!.cov, 0.96)
+  assert.equal(callCopies(firstBases(8267)).copies.length, 0)
+  assert.equal(callCopies(firstBases(7124)).near[0]!.cov, 0.81)
+  // under 0.80 neither
+  assert.deepEqual(
+    [
+      callCopies(firstBases(7000)).copies.length,
+      callCopies(firstBases(7000)).near.length,
+    ],
+    [0, 0],
+  )
+})
+
+// an AMYP1 call over subject [start, start + len - 1] on `strand`, its whole body
+const amyp1 = (start: number, strand: '+' | '-'): Copy => ({
+  family: 'AMYP1',
+  body: 'AMYP1',
+  start,
+  end: start + len('AMYP1') - 1,
+  strand,
+  cov: 1,
+  ident: 99.9,
+  qFrom: 1,
+  qTo: len('AMYP1'),
+  bodies: 'AMYP1',
+})
+
+test("an AMYP1 call is withheld where AMY2A's 5' part could not be seen", () => {
+  const p = amyp1(5000, '+')
+  // on +, AMY2A's 5' part would lie at 5000 - 2127 .. 4999
+  assert.equal(amyp1Withheld(p, { length: 20000, nRuns: [] }), undefined)
+  assert.equal(
+    amyp1Withheld(amyp1(AMY2A_5P + 1, '+'), { length: 20000, nRuns: [] }),
+    undefined,
+  )
+  assert.match(
+    amyp1Withheld(amyp1(AMY2A_5P, '+'), { length: 20000, nRuns: [] })!,
+    /past the stretch's end/,
+  )
+  assert.match(
+    amyp1Withheld(p, { length: 20000, nRuns: [[4000, 4100]] })!,
+    /in a run of N \(4000-4100\)/,
+  )
+  // a run of N clear of it does not matter
+  assert.equal(
+    amyp1Withheld(p, { length: 20000, nRuns: [[1000, 2000]] }),
+    undefined,
+  )
+  // on -, it would lie past the body's end: HG02055#2's AMYP1 ends 827 bp
+  // before its stretch does, and is withheld
+  const m = amyp1(1000, '-')
+  assert.match(
+    amyp1Withheld(m, { length: m.end + 827, nRuns: [], at: 100 })!,
+    new RegExp(
+      `lie at ${100 + m.end}-${100 + m.end + AMY2A_5P}, past the stretch's end \\(100-${100 + m.end + 827}\\)`,
+    ),
+  )
+  assert.equal(
+    amyp1Withheld(m, { length: m.end + AMY2A_5P, nRuns: [] }),
+    undefined,
+  )
+  // other families are never withheld
+  assert.equal(
+    amyp1Withheld(
+      { ...p, family: 'AMY1', body: 'AMY1A' },
+      { length: 1, nRuns: [] },
+    ),
+    undefined,
+  )
+  const judged = judgeCopies([p, m], { length: m.end + 827, nRuns: [] })
+  assert.deepEqual(
+    [judged.shown.map(c => c.strand), judged.withheld.map(w => w.copy.strand)],
+    [['+'], ['-']],
+  )
+})
+
+test('a copy missing part of its body at a stretch end or a run of N is cut', () => {
+  const l = len('AMY1A')
+  // body bases 300 onward on +: its first 299 would lie at 701-999
+  const c: Copy = {
+    family: 'AMY1',
+    body: 'AMY1A',
+    start: 1000,
+    end: 1000 + l - 300,
+    strand: '+',
+    cov: 0.966,
+    ident: 99.5,
+    qFrom: 300,
+    qTo: l,
+    bodies: 'AMY1A',
+  }
+  assert.equal(cutFlag(c, { length: 20000, nRuns: [] }), 'whole')
+  assert.equal(cutFlag(c, { length: 20000, nRuns: [[900, 950]] }), 'cut')
+  assert.equal(cutFlag(c, { length: 20000, nRuns: [[100, 600]] }), 'whole')
+  // the stretch starts within the missing part
+  assert.equal(
+    cutFlag(
+      { ...c, start: 200, end: 200 + l - 300 },
+      { length: 20000, nRuns: [] },
+    ),
+    'cut',
+  )
+  // on -, the missing 5' part lies past the copy's end
+  const m = { ...c, strand: '-' as const }
+  assert.equal(cutFlag(m, { length: c.end + 299, nRuns: [] }), 'whole')
+  assert.equal(cutFlag(m, { length: c.end + 100, nRuns: [] }), 'cut')
+  // a run of N inside the copy
+  assert.equal(
+    cutFlag(
+      { ...c, qFrom: 1, qTo: l },
+      { length: 20000, nRuns: [[3000, 3300]] },
+    ),
+    'cut',
+  )
+  // the whole body is never cut
+  assert.equal(
+    cutFlag({ ...c, cov: 1, qFrom: 1 }, { length: c.end, nRuns: [[900, 950]] }),
+    'whole',
+  )
+})
+
+test('a haplotype on several contigs has no total and is not compared', () => {
+  const paper = parseS3(S3)
+  const ours = ourCopies(false)
+  ours.delete('HG01#2')
+  const rows = compareS3(paper, ours, new Set(['HG01#2']))
+  assert.deepEqual(
+    rows.map(r => [r.haplotype, r.ours, r.match, r.group]),
+    [
+      ['HG01#1', '3/1/1/1', true, 'compared'],
+      ['HG01#2', '', undefined, SEVERAL_CONTIGS],
+      ['HG02#1', '3/1/1/1', true, 'compared'],
+      ['HG02#2', '2/2/0/2', true, 'compared'],
+    ],
+  )
+})
+
+test('the homology guard counts non-N bases no alignment covers', () => {
+  const subject = { length: 1000, nRuns: [[100, 300]] as [number, number][] }
+  assert.equal(
+    unalignedBases(subject, [
+      [0, 100],
+      [300, 1000],
+    ]),
+    0,
+  )
+  assert.equal(
+    unalignedBases(subject, [
+      [0, 50],
+      [300, 900],
+    ]),
+    150,
+  )
+  assert.equal(unalignedBases(subject, []), 800)
+})
+
+test('the snapshot check goes red on any changed line', () => {
+  const head = '# c\nhaplotype\tkind\n'
+  assert.deepEqual(linesDiffer(`${head}a\nb\n`, `${head}b\na\n`), [])
+  assert.deepEqual(linesDiffer(`${head}a\nc\n`, `${head}a\nb\n`), [
+    'expected: b',
+    'got:      c',
+  ])
 })

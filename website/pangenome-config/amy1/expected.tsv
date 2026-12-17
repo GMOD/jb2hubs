@@ -1,14 +1,14 @@
-# Each Bolognini et al. 2024 Table S3 row against generatePangenomeAmy1Copies.ts: the first five columns must equal its comparison
+# Each Bolognini et al. 2024 Table S3 row against generatePangenomeAmy1Copies.ts: the first five columns must equal its comparison. A haplotype on several contigs has no total and is not compared.
 paper_row	our_haplotype	pairing	ours_over_whole_stretch_AMY1/AMY2A/AMYP1/AMY2B	match	expected
 HG00438#1#JAHBCB010000015.1_33474867_33954171_0	HG00438#1	direct	4/2/1/1	True	match
 HG00438#2#JAHBCA010000012.1_51513023_51826723_0	HG00438#2	direct	1/1/0/1	True	match
 HG005#1#JAHEPO010000002.1_51519219_51926067_0	HG005#1	direct	3/1/1/1	True	match
-HG005#2#JAHEPN010000023.1_51542210_51950070_0	HG005#2	direct	5/1/2/1	False	miss: second contig - JAHEPN020000054.1 repeats 97 kb of GRCh38 (103,633,399-103,730,432) that JAHEPN020000002.1 also spans, adding AMY1 x2 and AMYP1; JAHEPN020000002.1 alone is 3/1/1/1
+HG005#2#JAHEPN010000023.1_51542210_51950070_0	HG005#2	direct			not compared: several contigs, no total - JAHEPN020000054.1 lies inside JAHEPN020000002.1 at 99.97% (blastn of one against the other), so a sum of the two would count its AMY1 x2 and AMYP1 twice; JAHEPN020000002.1 alone is 3/1/1/1, S3's count
 HG00621#1#JAHBCD010000034.1_2122997_2624098_1	HG00621#1	direct	5/1/2/1	True	match
 HG00621#2#JAHBCC010000031.1_16669999_17077865_0	HG00621#2	direct	3/1/1/1	True	match
 AV_HG00673#haplotype1#0000019:16627360-17129375	HG00673#2	swapped	5/1/2/1	True	not compared: paper reassembled the sample
 AV_HG00673#haplotype2#0001165:24014011-24421797	HG00673#1	swapped	3/1/1/1	True	not compared: paper reassembled the sample
-HG00733#1#JAHEPQ010000019.1_46106835_46420495_0	HG00733#1	direct	7/1/3/1	False	miss: release 2 assembly differs - S3 counts release 1 JAHEPQ010000019.1 as H1; release 2 JAHEPQ020000005.1 is 7/1/3/1 and the other haplotype 3/1/1/1, neither H1
+HG00733#1#JAHEPQ010000019.1_46106835_46420495_0	HG00733#1	direct	7/1/3/1	False	miss: release 2 assembly differs - S3's own release 1 interval JAHEPQ010000019.1:46106835-46420495 gives 1/1/0/1 under this rule, S3's count (release1-counts.tsv); release 2 JAHEPQ020000005.1 is 7/1/3/1
 HG00741#1#JAHALY010000007.1_18781197_19307680_1	HG00741#1	direct	4/2/1/2	True	match
 HG00741#2#JAHALX010000013.1_51574319_51981226_0	HG00741#2	direct	3/1/1/1	True	match
 HG01071#1#JAHBCF010000053.1_26607100_27108065_1	HG01071#1	direct	5/1/2/1	True	match
@@ -33,13 +33,13 @@ HG01978#1#JAGYVS010000002.1_51519970_52021951_0	HG01978#1	direct	5/1/2/1	True	ma
 HG01978#2#JAGYVR010000007.1_51532241_51939176_0	HG01978#2	direct	3/1/1/1	True	match
 HG02004.verkko_filt_mat.fa:haplotype1-0000022_97828542_98235483_0	HG02004#2	direct	3/1/1/1	True	match
 HG02004.verkko_filt_pat.fa:haplotype2-0000813_139386576_140076845_1	HG02004#1	direct	9/1/4/1	True	match
-HG02055#2#JAHEPJ010000017.1_24870122_25298560_1	HG02055#2	direct	3/2/1/3	False	miss: locus split over two contigs - JAHEPJ020000063.1 (1/1/0/1) and reversed JAHEPJ020000082.1 (2/1/1/2) overlap 60 kb of GRCh38 (103,558,289-103,618,726); HMM-Flagger calls 19 kb of the second Dup
+HG02055#2#JAHEPJ010000017.1_24870122_25298560_1	HG02055#2	direct			not compared: several contigs, no total - JAHEPJ020000063.1 (1/1/0/1) and JAHEPJ020000082.1 share 53 kb at 99.99%, an AMY2B in it; 082's AMYP1 at 232,619-238,733 is withheld (AMY2A's 5' part would lie past the stretch's end) and 082 alone with that copy as the cut AMY2A it is gives 2/2/0/2, S3's count
 HG02071.verkko_filt_mat.fa:haplotype1-0000041_103610513_104018399_0	HG02071#2	direct	3/1/1/1	True	match
-HG02071.verkko_filt_pat.fa:haplotype2-0000736_102745972_103248026_0	HG02071#1	direct	4/1/1/1	False	miss: assembly gap - 101,760 N at CM088256.1:103,924,797-104,026,557 inside the stretch; the AMY1 and AMYP1 S3 counts beyond 4/1/1/1 fall in it
+HG02071.verkko_filt_pat.fa:haplotype2-0000736_102745972_103248026_0	HG02071#1	direct	4/1/1/1	False	miss: assembly gap - 101,760 N at CM088256.1:103,924,797-104,026,557 inside the stretch; the AMY1 and AMYP1 S3 counts beyond 4/1/1/1 probably lie in it; the AMY1 at 104,026,557 abuts it and is flagged cut
 HG02080#1#JAHEOW010000048.1_16689583_17097287_0	HG02080#1	direct	3/1/1/1	True	match
 HG02080#2#JAHEOV010000017.1_16662177_17164189_0	HG02080#2	direct	5/1/2/1	True	match
 HG02109#1#JAHEPG010000026.1_16673035_17080816_0	HG02109#1	direct	3/1/1/1	True	match
-HG02109#2#JAHEPF010000078.1_16678387_16991144_0	HG02109#2	direct	3/1/1/1	False	miss: release 2 assembly differs - S3 counts release 1 JAHEPF010000078.1 as H1; release 2 JAHEPF020000038.1 is 3/1/1/1, as is the other haplotype
+HG02109#2#JAHEPF010000078.1_16678387_16991144_0	HG02109#2	direct	3/1/1/1	False	miss: release 2 assembly differs - S3's own release 1 interval JAHEPF010000078.1:16678387-16991144 gives 1/1/0/1 under this rule, S3's count (release1-counts.tsv); release 2 JAHEPF020000038.1 is 3/1/1/1
 HG02145#1#JAHKSG010000134.1_2102465_2647653_1	HG02145#1	direct	3/3/0/3	True	match
 HG02145#2#JAHKSF010000206.1_1005292_1413195_1	HG02145#2	direct	3/1/1/1	True	match
 AV_HG02148#haplotype2#0002863:16304803-16712699	HG02148#2	direct	8/4/2/1	False	not compared: paper reassembled the sample (AV assembly is 3/1/1/1, release 2 8/4/2/1)
@@ -60,7 +60,7 @@ HG02647.verkko_filt_mat.fa:haplotype1-0000002_103892584_104321036_0	HG02647#2	di
 HG02647.verkko_filt_pat.fa:haplotype2-0000857_103738150_104051769_0	HG02647#1	direct	1/1/0/1	True	match
 HG02717#1#JAHAOS010000015.1_16660311_17067250_0	HG02717#1	direct	3/1/1/1	True	match
 HG02717#2#JAHAOR010000006.1_19663827_20070693_1	HG02717#2	direct	3/1/1/1	True	match
-HG02723#2#JAHEOT010000034.1_19776337_20321518_1	HG02723#2	direct	4/4/0/4	False	miss: release 2 assembly differs - JAHEOT020000031.1 holds one more AMY1/AMY2A/AMY2B unit than S3 3/3/0/3 counts, its AMY2A copy at 103,833,020 inside the 35,875 bp Minigraph-Cactus clipped between its pieces
+HG02723#2#JAHEOT010000034.1_19776337_20321518_1	HG02723#2	direct	4/4/0/4	False	miss: release 2 assembly differs - S3's own release 1 interval JAHEOT010000034.1:19776337-20321518 gives 3/3/0/3 under this rule, S3's count (release1-counts.tsv); release 2 JAHEOT020000031.1 holds one more AMY1/AMY2A/AMY2B unit, its AMY2A at 103,833,020 inside the 35,875 bp Minigraph-Cactus clipped between its pieces
 HG02809.verkko_filt_mat.fa:haplotype1-0000023_94161320_94589755_0	HG02809#2	direct	2/2/0/2	True	match
 HG02809.verkko_filt_pat.fa:haplotype2-0001251_103421111_103827972_0	HG02809#1	direct	3/1/1/1	True	match
 HG02818#1#JAHEOS010000101.1_89626_496613_0	HG02818#1	direct	3/1/1/1	True	match

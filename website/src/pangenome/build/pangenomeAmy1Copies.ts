@@ -44,8 +44,8 @@ export const GRCH38_COUNTS: Record<Family, number> = {
 // HSPs, clustered on one strand with gaps under 3 kb, cover >= 95% of it at
 // length-weighted identity >= 97%; a near miss is coverage 80-95% at >= 97%
 // or coverage >= 95% at 93-97%.
-const COV = 0.95
-const IDENT = 97
+export const COV = 0.95
+export const IDENT = 97
 const GAP = 3000
 
 // The blastn the rows come from
@@ -240,6 +240,9 @@ export interface Cluster {
   hsps: Hsp[]
   cov: number
   ident: number
+  // the least and greatest body base its HSPs cover, 1-based
+  qFrom: number
+  qTo: number
   called: boolean
   near: boolean
 }
@@ -252,6 +255,11 @@ export interface Copy {
   strand: '+' | '-'
   cov: number
   ident: number
+  // the least and greatest base of the called body its HSPs cover, 1-based
+  qFrom: number
+  qTo: number
+  // the body called and every body called over the locus
+  body: Body
   bodies: string
 }
 
@@ -315,6 +323,8 @@ export function callCopies(blastRows: string) {
             hsps: [h],
             cov: 0,
             ident: 0,
+            qFrom: 0,
+            qTo: 0,
             called: false,
             near: false,
           }
@@ -326,6 +336,8 @@ export function callCopies(blastRows: string) {
   for (const c of clusters) {
     const covered = new Uint8Array(qlen(c.q) + 2)
     let n = 0
+    c.qFrom = Math.min(...c.hsps.map(h => h[3]))
+    c.qTo = Math.max(...c.hsps.map(h => h[4]))
     for (const h of c.hsps) {
       for (let p = h[3]; p <= h[4]; p++) {
         if (!covered[p]) {
@@ -382,6 +394,9 @@ export function callCopies(blastRows: string) {
       strand: rep.strand,
       cov: rep.cov,
       ident: rep.ident,
+      qFrom: rep.qFrom,
+      qTo: rep.qTo,
+      body: rep.q,
       bodies: [...qs].toSorted().join('+'),
     }
   })
@@ -399,6 +414,111 @@ export function familyCounts(copies: { family: Family }[]) {
     counts[c.family]++
   }
   return counts
+}
+
+// ------------------------------------------------- what the sequence shows
+
+// AMYP1's body is AMY2A's from AMY2A body base 2128 on (blastn of the two
+// bodies; the driver checks it): AMY2A's 5' 2,127 bp are the part of its
+// body AMYP1's lacks
+export const AMY2A_5P = 2127
+
+// The bases a stretch holds, as the copy rule's subject: its length, its
+// runs of N (0-based half-open), and where it starts on its contig
+export interface Subject {
+  length: number
+  nRuns: [number, number][]
+  at?: number
+}
+
+// Whether 1-based closed [a, b] runs off the subject or meets a run of N
+const unseen = (subject: Subject, a: number, b: number) =>
+  a < 1 ||
+  b > subject.length ||
+  subject.nRuns.some(([s, e]) => s < b && a - 1 < e)
+
+// Where a copy's body bases short of `qFrom` (5') and past `qTo` (3') would
+// lie on the subject, 1-based closed; empty where none is missing
+function missingFlanks(c: Copy, qlen: number) {
+  const lead = c.qFrom - 1
+  const trail = qlen - c.qTo
+  const before = (n: number): [number, number] => [c.start - n, c.start - 1]
+  const after = (n: number): [number, number] => [c.end + 1, c.end + n]
+  return {
+    lead: c.strand === '+' ? before(lead) : after(lead),
+    trail: c.strand === '+' ? after(trail) : before(trail),
+  }
+}
+
+export type CopyFlag = 'cut' | 'whole'
+
+// A called copy is cut where part of its body is missing (coverage under 1)
+// and that part would lie past the stretch's end or in a run of N, or a run
+// of N lies inside it: the view marks it. Else whole.
+export function cutFlag(c: Copy, subject: Subject): CopyFlag {
+  if (c.cov >= 1) {
+    return 'whole'
+  }
+  const qlen = BODIES[c.body][1] - BODIES[c.body][0]
+  const { lead, trail } = missingFlanks(c, qlen)
+  return (lead[0] <= lead[1] && unseen(subject, ...lead)) ||
+    (trail[0] <= trail[1] && unseen(subject, ...trail)) ||
+    subject.nRuns.some(([s, e]) => s < c.end && c.start - 1 < e)
+    ? 'cut'
+    : 'whole'
+}
+
+// An AMYP1 call stands only where AMY2A's 5' part could have been seen: the
+// subject holds, without N, the bases where it would lie given the call's
+// strand (before the body's first base on +, after it on -). Else AMY2A cut
+// by an end or a gap cannot be told from AMYP1, and the call is withheld.
+export function amyp1Withheld(c: Copy, subject: Subject) {
+  if (c.family !== 'AMYP1') {
+    return undefined
+  }
+  // the subject base AMYP1's body base 1 lies on, from the bases covered
+  const first =
+    c.strand === '+' ? c.start - (c.qFrom - 1) : c.end + (c.qFrom - 1)
+  const [a, b] =
+    c.strand === '+'
+      ? [first - AMY2A_5P, first - 1]
+      : [first + 1, first + AMY2A_5P]
+  // reported 0-based half-open on the contig
+  const at = subject.at ?? 0
+  const where = `AMY2A's 5' ${AMY2A_5P} bp would lie at ${at + a - 1}-${at + b}`
+  if (a < 1 || b > subject.length) {
+    return `${where}, past the stretch's end (${at}-${at + subject.length})`
+  }
+  const gap = subject.nRuns.find(([s, e]) => s < b && a - 1 < e)
+  return gap
+    ? `${where}, in a run of N (${at + gap[0]}-${at + gap[1]})`
+    : undefined
+}
+
+// The copies a subject shows, each flagged cut or whole, and the AMYP1 calls
+// withheld with their reason
+export function judgeCopies(copies: Copy[], subject: Subject) {
+  const shown: (Copy & { flag: CopyFlag })[] = []
+  const withheld: { copy: Copy; reason: string }[] = []
+  for (const c of copies) {
+    const reason = amyp1Withheld(c, subject)
+    if (reason) {
+      withheld.push({ copy: c, reason })
+    } else {
+      shown.push({ ...c, flag: cutFlag(c, subject) })
+    }
+  }
+  return { shown, withheld }
+}
+
+// The non-N bases of a subject that no alignment covers. `aligned` are
+// 0-based half-open spans on the subject.
+export function unalignedBases(subject: Subject, aligned: [number, number][]) {
+  const covered = new Uint8Array(subject.length)
+  for (const [a, b] of [...aligned, ...subject.nRuns]) {
+    covered.fill(1, Math.max(0, a), Math.min(subject.length, b))
+  }
+  return covered.reduce((n, x) => n + (x ? 0 : 1), 0)
 }
 
 export const countsText = (c: Record<Family, number>) =>
@@ -478,22 +598,34 @@ export interface ComparisonRow {
   pairing: 'direct' | 'swapped' | 'absent from walk file'
   ours: string
   match: boolean | undefined
-  group: 'compared' | 'assembly differs (paper reassembled)' | ''
+  group:
+    | 'compared'
+    | 'assembly differs (paper reassembled)'
+    | typeof SEVERAL_CONTIGS
+    | ''
 }
+
+// A haplotype whose stretches lie on more than one contig has no total: its
+// contigs may overlap, and are drawn apart
+export const SEVERAL_CONTIGS = 'several contigs, no total'
 
 // Each S3 row against our counts over its haplotype's whole stretch. A
 // verkko row's pat is #1 and mat #2; a sample with two rows and two of our
-// haplotypes is swapped where swapping matches more rows.
+// haplotypes is swapped where swapping matches more rows. A haplotype in
+// `severalContigs` has no count: its rows are in a group of their own.
 export function compareS3(
   paper: PaperRow[],
   ours: Map<string, Record<Family, number>>,
+  severalContigs = new Set<string>(),
 ): ComparisonRow[] {
   const same = (a: Record<Family, number>, b: Record<Family, number>) =>
     FAMILIES.every(f => a[f] === b[f])
   const rows: ComparisonRow[] = []
   for (const s of [...new Set(paper.map(p => p.sample))].toSorted()) {
     const theirs = paper.filter(p => p.sample === s)
-    const mine = ['1', '2'].filter(k => ours.has(`${s}#${k}`))
+    const mine = ['1', '2'].filter(
+      k => ours.has(`${s}#${k}`) || severalContigs.has(`${s}#${k}`),
+    )
     const toOurs = (p: PaperRow, swap: boolean) => {
       const direct: Record<string, string> = { pat: '1', mat: '2' }
       const swapped: Record<string, string> = {
@@ -523,23 +655,31 @@ export function compareS3(
         haplotype: h,
       }
       rows.push(
-        c
+        severalContigs.has(h)
           ? {
               ...base,
               pairing: swap ? 'swapped' : 'direct',
-              ours: countsText(c),
-              match: same(c, p.counts),
-              group: REASSEMBLED.has(s)
-                ? 'assembly differs (paper reassembled)'
-                : 'compared',
-            }
-          : {
-              ...base,
-              pairing: 'absent from walk file',
               ours: '',
               match: undefined,
-              group: '',
-            },
+              group: SEVERAL_CONTIGS,
+            }
+          : c
+            ? {
+                ...base,
+                pairing: swap ? 'swapped' : 'direct',
+                ours: countsText(c),
+                match: same(c, p.counts),
+                group: REASSEMBLED.has(s)
+                  ? 'assembly differs (paper reassembled)'
+                  : 'compared',
+              }
+            : {
+                ...base,
+                pairing: 'absent from walk file',
+                ours: '',
+                match: undefined,
+                group: '',
+              },
       )
     }
   }
@@ -608,5 +748,40 @@ export function againstExpectation(rows: ComparisonRow[], expectation: string) {
   return [
     ...missing.map(m => `expected: ${m}`),
     ...extra.map(e => `got:      ${e}`),
+  ]
+}
+
+// ---------------------------------------------------------------- snapshot
+
+// Every haplotype's stretches and copies, one line each, as committed in
+// `pangenome-config/amy1/snapshot.tsv`: the standing check holds the
+// driver's output to it
+export const SNAPSHOT_HEADER = [
+  'haplotype',
+  'kind',
+  'contig',
+  'start',
+  'end',
+  'family',
+  'strand',
+  'flag',
+]
+
+const bodyLines = (t: string) =>
+  t
+    .trim()
+    .split('\n')
+    .filter(l => l && !l.startsWith('#'))
+    .slice(1)
+
+// The lines in one text and not the other, comments and header aside
+export function linesDiffer(got: string, committed: string) {
+  const g = bodyLines(got)
+  const c = bodyLines(committed)
+  const gs = new Set(g)
+  const cs = new Set(c)
+  return [
+    ...c.filter(l => !gs.has(l)).map(l => `expected: ${l}`),
+    ...g.filter(l => !cs.has(l)).map(l => `got:      ${l}`),
   ]
 }
