@@ -24,11 +24,10 @@
 // that would join the chain and raise its score (2 kb at 95%, a positive
 // asm5 score), but for the non-adjacent ones listed by name in
 // `pangenome-config/amy1/chain-gap-pieces-not-drawn.tsv`, each as measured;
-// forward in place under blue: no blue ribbon of any pair has 2 kb at 95% of
-// one of its stretches aligning forward, by blastn afresh, on its other
-// stretch, but for those listed by name in
-// `pangenome-config/amy1/forward-under-blue.tsv`, each as measured; the rows
-// and ribbons equal
+// forward in place under blue: no blue ribbon has 40% or more of both its
+// stretches joined to each other by the best colinear forward chain of its
+// pair's full rows (blastn afresh, hits of 2 kb at 95%), with no exemption by
+// name; the rows and ribbons equal
 // `pangenome-config/amy1/ribbons-snapshot.tsv`. Reported, not failed: the
 // ribbons that differ from `--prototype`'s PAF and from this rule ranked by
 // length, what moves when each pair is drawn with its rows swapped, and
@@ -89,7 +88,12 @@ import {
   flipReason,
   flipRun,
   flipVerdict,
-  forwardInPlace,
+  forwardChain,
+  forwardHitsOfBlast,
+  inPlaceShare,
+  BLUE_IN_PLACE_MAX,
+  FULL_ROW_BLASTN_ARGS,
+  type ForwardHit,
   gapHitsOfBlast,
   lineAlignment,
   orderRows,
@@ -144,7 +148,6 @@ const CONFIG = path.join(
 )
 const exec = promisify(execFile)
 const CHAIN_GAP_LIST = 'chain-gap-pieces-not-drawn.tsv'
-const FORWARD_UNDER_BLUE_LIST = 'forward-under-blue.tsv'
 const JOBS = Math.max(1, Math.min(10, os.cpus().length - 2))
 
 function writeAtomically(file: string, text: string) {
@@ -909,19 +912,14 @@ async function lineChecks(
   )
 }
 
-const blast = async (q: string, t: string) =>
-  (
-    await exec('blastn', ['-query', q, '-subject', t, ...GAP_BLASTN_ARGS], {
-      maxBuffer: 1 << 28,
-    })
-  ).stdout
+const pct = (v: number) => `${(100 * v).toFixed(1)}%`
 
-// The gate "forward in place under blue": each blue ribbon on every pair has
-// its two stretches aligned afresh by blastn, each against the other (not
-// minimap2, not the build's candidates). A same-direction hit of MIN_LEN at
-// MIN_ID means a stretch drawn blue also matches the ribbon's other stretch
-// forward, in place. Those found must be exactly the ones listed by name in
-// FORWARD_UNDER_BLUE_LIST, each with the same hits. Returns the problems.
+// The gate "forward in place under blue" (inPlaceShare): for each pair with
+// a blue ribbon, its two full rows aligned afresh by blastn (not minimap2,
+// not the build's candidates) and their best colinear forward chain taken;
+// each blue ribbon fails where that chain joins BLUE_IN_PLACE_MAX or more of
+// its upper and of its lower stretch to each other. No ribbon is exempt by
+// name. Returns the number failed.
 async function forwardUnderBlue(
   lines: string[],
   nameOf: Map<string, Row>,
@@ -934,66 +932,57 @@ async function forwardUnderBlue(
   if (!blues.length) {
     throw new Error('no blue ribbon to check; refusing an empty answer')
   }
-  const found: { name: string; measured: string; most: boolean }[] = []
-  await mapWithConcurrency(blues, JOBS, async (x, n) => {
+  const pairs = [...new Set(blues.map(x => `${x[0]}\t${x[5]}`))].map(k =>
+    k.split('\t').map(n => nameOf.get(n)!),
+  )
+  const chains = new Map<string, ForwardHit[]>()
+  await mapWithConcurrency(pairs, JOBS, async ([a, b], n) => {
+    const fa = path.join(dir, `${n}.upper.fa`)
+    const fb = path.join(dir, `${n}.lower.fa`)
+    fs.writeFileSync(fa, `>u\n${seq.get(a!.name)!}\n`)
+    fs.writeFileSync(fb, `>l\n${seq.get(b!.name)!}\n`)
+    const { stdout } = await exec(
+      'blastn',
+      ['-query', fa, '-subject', fb, ...FULL_ROW_BLASTN_ARGS],
+      { maxBuffer: 1 << 28 },
+    )
+    chains.set(
+      `${panSN(a!)}\t${panSN(b!)}`,
+      forwardChain(forwardHitsOfBlast(stdout)),
+    )
+  })
+  const measured = blues.map(x => {
     const a = nameOf.get(x[0]!)!
     const b = nameOf.get(x[5]!)!
-    const g = {
+    const share = inPlaceShare(chains.get(`${x[0]}\t${x[5]}`)!, {
       qs: Number(x[2]) - a.start,
       qe: Number(x[3]) - a.start,
       ts: Number(x[7]) - b.start,
       te: Number(x[8]) - b.start,
-    }
-    const up = path.join(dir, `${n}.upper.fa`)
-    const lo = path.join(dir, `${n}.lower.fa`)
-    fs.writeFileSync(up, `>u\n${seq.get(a.name)!.slice(g.qs, g.qe)}\n`)
-    fs.writeFileSync(lo, `>l\n${seq.get(b.name)!.slice(g.ts, g.te)}\n`)
-    const hits = [
-      ...forwardInPlace(await blast(up, lo), g).map(h => ({
-        ...h,
-        from: 'upper',
-      })),
-      ...forwardInPlace(await blast(lo, up), g, true).map(h => ({
-        ...h,
-        from: 'lower',
-      })),
-    ]
-    if (!hits.length) {
-      return
-    }
-    const covered = unionLength(hits.map(h => [h.qs, h.qe]))
-    found.push({
-      name: `${a.name} ${x[2]}-${x[3]} - ${b.name} ${x[7]}-${x[8]}`,
-      measured: `${Math.round((100 * covered) / (g.qe - g.qs))}% of the upper stretch; ${hits
-        .toSorted((p, q) => p.from.localeCompare(q.from) || p.qs - q.qs)
-        .map(
-          h =>
-            `${h.from} as query: ${a.start + h.qs}-${a.start + h.qe} / ${b.start + h.ts}-${b.start + h.te} at ${(h.identity * 100).toFixed(2)}%`,
-        )
-        .join(', ')}`,
-      // one forward alignment over most of the stretch: the blue is not the
-      // better reading there
-      most: hits.some(h => 2 * (h.qe - h.qs) > g.qe - g.qs),
     })
+    return {
+      name: `${a.name} ${x[2]}-${x[3]} - ${b.name} ${x[7]}-${x[8]}`,
+      share,
+    }
   })
-  found.sort((p, q) => p.name.localeCompare(q.name))
-  const listed = readNamedList(
-    fs.readFileSync(path.join(CONFIG, FORWARD_UNDER_BLUE_LIST), 'utf8'),
-    FORWARD_UNDER_BLUE_LIST,
-  )
-  for (const f of found) {
+  measured.sort((p, q) => q.share - p.share || p.name.localeCompare(q.name))
+  const failed = measured.filter(m => m.share >= BLUE_IN_PLACE_MAX)
+  for (const m of failed) {
     console.error(
-      `${listed.has(f.name) ? 'forward in place under blue, listed' : 'FORWARD IN PLACE UNDER BLUE'}${f.most ? ' (ONE ALIGNMENT OVER MOST OF THE STRETCH)' : ''}: ${f.name} (${f.measured})`,
+      `FORWARD IN PLACE UNDER BLUE: ${m.name}: the pair's forward chain joins ${pct(m.share)} of its stretches in place`,
     )
   }
-  const problems = namedGate(found, listed)
-  for (const p of problems) {
-    console.error(`FORWARD-UNDER-BLUE GATE: ${p}`)
+  for (const m of measured
+    .filter(x => x.share < BLUE_IN_PLACE_MAX)
+    .slice(0, 3)) {
+    console.error(
+      `forward in place under blue, highest passing: ${m.name}: ${pct(m.share)}`,
+    )
   }
   console.error(
-    `forward in place under blue, all pairs: ${blues.length} blue ribbons aligned afresh by blastn, ${found.length} with ${MIN_LEN} bp at ${MIN_ID * 100}% forward on the ribbon's other stretch, ${listed.size} listed by name in ${FORWARD_UNDER_BLUE_LIST}; ${problems.length} problems`,
+    `forward in place under blue, all pairs: ${blues.length} blue ribbons on ${pairs.length} pairs, each pair's full rows aligned afresh by blastn and chained forward (${MIN_LEN} bp at ${MIN_ID * 100}%); the most any ribbon's stretches are joined in place: ${pct(measured[0]!.share)}; ${failed.length} at ${BLUE_IN_PLACE_MAX * 100}% or more`,
   )
-  return problems.length
+  return failed.length
 }
 
 // Each opposite-direction ribbon on an adjacent pair, and the same-direction

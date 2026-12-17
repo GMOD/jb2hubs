@@ -25,7 +25,10 @@ import {
   flipReason,
   flipRun,
   flipVerdict,
-  forwardInPlace,
+  BLUE_IN_PLACE_MAX,
+  forwardChain,
+  forwardHitsOfBlast,
+  inPlaceShare,
   gapHitsOfBlast,
   geneString,
   lineAlignment,
@@ -1076,27 +1079,104 @@ test('a list of findings allowed by name fails on one not listed, one gone, or o
   )
 })
 
-test('forward in place under blue keeps same-direction hits of 2 kb at 95%, placed on the pair, upper first', () => {
-  const g = { qs: 1000, qe: 80_000, ts: 5000, te: 84_000 }
-  const arm = 'A'.repeat(3000)
-  const rows =
-    `1\t3000\t101\t3100\tplus\t${arm}\t${arm}\n` +
-    `1\t3000\t3100\t101\tminus\t${arm}\t${arm}\n` +
-    `1\t1900\t1\t1900\tplus\t${'A'.repeat(1900)}\t${'A'.repeat(1900)}\n` +
-    `1\t2000\t1\t2000\tplus\t${'A'.repeat(2000)}\t${'A'.repeat(1890) + 'C'.repeat(110)}\n`
-  const up = forwardInPlace(rows, g)
-  assert.deepEqual(
-    up.map(h => [h.strand, h.qs, h.qe, h.ts, h.te]),
-    [['+', 1000, 4000, 5100, 8100]],
+// blastn rows (FULL_ROW_BLASTN_ARGS) from 0-based half-open hits
+const blastRow = (
+  qs: number,
+  qe: number,
+  ts: number,
+  te: number,
+  strand = 'plus',
+  pid = 99.9,
+) =>
+  strand === 'plus'
+    ? `${qs + 1}\t${qe}\t${ts + 1}\t${te}\tplus\t${pid}`
+    : `${qs + 1}\t${qe}\t${te}\t${ts + 1}\tminus\t${pid}`
+
+test('the full rows keep forward hits of 2 kb at 95%, and chain the best colinear ones, overlaps subtracted', () => {
+  const hits = forwardHitsOfBlast(
+    [
+      blastRow(0, 10_000, 0, 10_000),
+      blastRow(9000, 30_000, 9000, 30_000),
+      // crosses the first two: not colinear
+      blastRow(20_000, 25_000, 2000, 7000),
+      // dropped: reverse, short, under 95%
+      blastRow(30_000, 40_000, 30_000, 40_000, 'minus'),
+      blastRow(40_000, 41_900, 40_000, 41_900),
+      blastRow(40_000, 50_000, 40_000, 50_000, 'plus', 94.9),
+    ].join('\n'),
   )
-  // the lower stretch as the query: the same hit, upper first
-  const lo = forwardInPlace(
-    `101\t3100\t1\t3000\tplus\t${arm}\t${arm}\n`,
-    g,
-    true,
+  assert.equal(hits.length, 3)
+  assert.deepEqual(
+    forwardChain(hits).map(h => [h.qs, h.qe, h.ts, h.te]),
+    [
+      [0, 10_000, 0, 10_000],
+      [9000, 30_000, 9000, 30_000],
+    ],
+  )
+  assert.deepEqual(forwardChain([]), [])
+})
+
+test('forward in place under blue: a reversed middle that splits a forward in-place match fails', () => {
+  // the upper and lower rows match forward in place but for a reversed
+  // 6 kb middle at 22-28 kb, drawn blue over 10-40 kb on both rows
+  const chain = forwardChain(
+    forwardHitsOfBlast(
+      [
+        blastRow(0, 22_000, 0, 22_000),
+        blastRow(22_000, 28_000, 22_000, 28_000, 'minus'),
+        blastRow(28_000, 60_000, 28_000, 60_000),
+      ].join('\n'),
+    ),
+  )
+  const g = { qs: 10_000, qe: 40_000, ts: 10_000, te: 40_000 }
+  const share = inPlaceShare(chain, g)
+  assert.equal(share, 0.8)
+  assert.ok(share >= BLUE_IN_PLACE_MAX)
+  // the largest single forward hit under the blue is 40% of it: the old
+  // measure's "most" never fired here
+  assert.ok(
+    Math.max(...chain.map(h => Math.min(h.qe, g.qe) - Math.max(h.qs, g.qs))) /
+      30_000 <
+      0.5,
+  )
+})
+
+test('forward in place under blue: an extra unit with no in-place partner passes', () => {
+  // upper row: unit U at 0-20 kb, then a tail at 20-40 kb; lower row: U at
+  // 0-20 kb, an extra unit at 20-40 kb (U with its middle reversed), the
+  // tail at 40-60 kb. Blue: upper U on the lower extra unit. U's arms match
+  // the extra unit forward, but the chain pairs U with the lower U.
+  const chain = forwardChain(
+    forwardHitsOfBlast(
+      [
+        blastRow(0, 20_000, 0, 20_000),
+        blastRow(0, 8000, 20_000, 28_000),
+        blastRow(8000, 12_000, 28_000, 32_000, 'minus'),
+        blastRow(12_000, 20_000, 32_000, 40_000),
+        blastRow(20_000, 40_000, 40_000, 60_000),
+      ].join('\n'),
+    ),
   )
   assert.deepEqual(
-    lo.map(h => [h.qs, h.qe, h.ts, h.te]),
-    [[1000, 4000, 5100, 8100]],
+    chain.map(h => [h.qs, h.ts]),
+    [
+      [0, 0],
+      [20_000, 40_000],
+    ],
+  )
+  assert.equal(
+    inPlaceShare(chain, { qs: 0, qe: 20_000, ts: 20_000, te: 40_000 }),
+    0,
+  )
+  // the smaller share is taken: a chain hit that joins all of the upper
+  // stretch to half of the lower one is 50%
+  assert.equal(
+    inPlaceShare([{ qs: 0, qe: 10_000, ts: 0, te: 10_000, identity: 1 }], {
+      qs: 0,
+      qe: 10_000,
+      ts: 0,
+      te: 20_000,
+    }),
+    0.5,
   )
 })

@@ -1399,8 +1399,7 @@ export function flipGate(
 }
 
 // A committed list of findings allowed by name (`name`, what was measured,
-// why it is allowed): the chain-gap pieces not drawn, the forward matches in
-// place under blue. The gate: every finding is listed with the same
+// why it is allowed): the chain-gap pieces not drawn. The gate: every finding is listed with the same
 // measurement, and every listed one is found.
 export const NAMED_HEADER = ['name', 'measured', 'reason']
 export function readNamedList(text: string, what: string) {
@@ -1440,24 +1439,118 @@ export function namedGate(
   return problems
 }
 
-// Forward in place under blue: a blue ribbon's two stretches aligned afresh
-// by blastn (GAP_BLASTN_ARGS), each against the other; a same-direction hit
-// of MIN_LEN at MIN_ID means the stretch also matches the ribbon's other
-// stretch forward. `out` is blastn's rows for the upper stretch (`g.qs`-
-// `g.qe`) as the query or, with `lowerAsQuery`, the lower one; hits come
-// back over the pair's rows, upper first.
-export function forwardInPlace(out: string, g: Gap, lowerAsQuery = false) {
-  const swapped = lowerAsQuery ? { qs: g.ts, qe: g.te, ts: g.qs, te: g.qe } : g
-  return gapHitsOfBlast(out, swapped)
-    .filter(
-      h =>
-        h.strand === '+' &&
-        Math.min(h.qe - h.qs, h.te - h.ts) >= MIN_LEN &&
-        h.identity >= MIN_ID,
-    )
-    .map(h =>
-      lowerAsQuery ? { ...h, qs: h.ts, qe: h.te, ts: h.qs, te: h.qe } : h,
-    )
+// Forward in place under blue. A blue ribbon is false where its two
+// stretches are joined forward, in place, by the best forward reading of the
+// whole pair, and an inverted middle splits that forward match into arms, so
+// no single forward hit shows it. The measure: the two full rows aligned by
+// blastn (FULL_ROW_BLASTN_ARGS); the forward hits of MIN_LEN at MIN_ID; the
+// highest-scoring chain of them colinear on both rows, overlaps subtracted
+// (forwardChain); for each blue ribbon, the share of its upper stretch and of
+// its lower stretch that the chain joins to each other, the smaller of the
+// two (inPlaceShare). The gate fails at BLUE_IN_PLACE_MAX or more, with no
+// exemption by name.
+export const FULL_ROW_BLASTN_ARGS = [
+  '-dust',
+  'no',
+  '-soft_masking',
+  'false',
+  '-evalue',
+  '1e-20',
+  '-outfmt',
+  '6 qstart qend sstart send sstrand pident',
+]
+export const BLUE_IN_PLACE_MAX = 0.4
+export interface ForwardHit {
+  qs: number
+  qe: number
+  ts: number
+  te: number
+  identity: number
+}
+// blastn's rows (FULL_ROW_BLASTN_ARGS) for one full row against another,
+// the forward hits of MIN_LEN at MIN_ID kept, over the rows' own coordinates
+export function forwardHitsOfBlast(out: string): ForwardHit[] {
+  const hits: ForwardHit[] = []
+  for (const l of out.split('\n')) {
+    if (!l.trim()) {
+      continue
+    }
+    const [qa, qb, sa, sb, ss, pid] = l.split('\t')
+    if (pid === undefined) {
+      throw new Error(`a blastn row without its identity: ${l}`)
+    }
+    const h = {
+      qs: Number(qa) - 1,
+      qe: Number(qb),
+      ts: Math.min(Number(sa), Number(sb)) - 1,
+      te: Math.max(Number(sa), Number(sb)),
+      identity: Number(pid) / 100,
+    }
+    if (
+      ss === 'plus' &&
+      Math.min(h.qe - h.qs, h.te - h.ts) >= MIN_LEN &&
+      h.identity >= MIN_ID
+    ) {
+      hits.push(h)
+    }
+  }
+  return hits
+}
+// The highest-scoring chain of forward hits colinear on both rows: each
+// hit scores its length times its identity; a hit follows another that
+// starts and ends before it on both rows, less their overlap on either row,
+// which must be less than the shorter of the two
+export function forwardChain(hits: ForwardHit[]): ForwardHit[] {
+  const h = hits.toSorted((a, b) => a.qs - b.qs || a.ts - b.ts)
+  const best: number[] = []
+  const prev: number[] = []
+  for (const [i, x] of h.entries()) {
+    const len = x.qe - x.qs
+    const s = len * x.identity
+    best.push(s)
+    prev.push(-1)
+    for (let j = 0; j < i; j++) {
+      const y = h[j]!
+      if (y.qs < x.qs && y.ts < x.ts && y.qe < x.qe && y.te < x.te) {
+        const ov = Math.max(0, y.qe - x.qs, y.te - x.ts)
+        if (ov < Math.min(len, y.qe - y.qs) && best[j]! + s - ov > best[i]!) {
+          best[i] = best[j]! + s - ov
+          prev[i] = j
+        }
+      }
+    }
+  }
+  if (!h.length) {
+    return []
+  }
+  let i = best.indexOf(Math.max(...best))
+  const out: ForwardHit[] = []
+  while (i >= 0) {
+    out.push(h[i]!)
+    i = prev[i]!
+  }
+  return out.toReversed()
+}
+// The share of a blue ribbon's upper stretch (g.qs-g.qe) and of its lower
+// one (g.ts-g.te) that the forward chain joins to each other, the smaller of
+// the two: each chain hit cut along its diagonal to the part with both ends
+// inside the ribbon
+export function inPlaceShare(chain: ForwardHit[], g: Gap) {
+  const up: Iv[] = []
+  const lo: Iv[] = []
+  for (const h of chain) {
+    const r = (h.te - h.ts) / (h.qe - h.qs)
+    const s = Math.max(h.qs, g.qs, h.qs + (g.ts - h.ts) / r)
+    const e = Math.min(h.qe, g.qe, h.qs + (g.te - h.ts) / r)
+    if (e > s) {
+      up.push([s, e])
+      lo.push([h.ts + (s - h.qs) * r, h.ts + (e - h.qs) * r])
+    }
+  }
+  return Math.min(
+    total(union(up)) / (g.qe - g.qs),
+    total(union(lo)) / (g.te - g.ts),
+  )
 }
 
 export function extraVerdict(p: Plant, drawn: Run[]) {

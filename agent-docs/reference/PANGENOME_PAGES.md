@@ -799,20 +799,60 @@ any other, the 13 adjacent ones reported apart. Four pieces on non-adjacent
 pairs, each 2,161 bp at 95.24% that would raise the chain's asm5 score by 11,
 are allowed by name (`pangenome-config/amy1/chain-gap-pieces-not-drawn.tsv`):
 minimap2 keeps only the exact last 1,356 bp of each, under the 2 kb minimum. The
-gate "forward in place under blue" aligns both stretches of every blue ribbon on
-all 91 pairs afresh with blastn and fails where 2 kb at 95% of one aligns
-forward on the other. The 24 it finds on rib5, one adjacent (HG02922#2 ->
-HG01969#1, reviewed), are one kind: forward arms at most 38% of the stretch
-around a 16-19 kb middle that does not match forward, an inverted middle between
-inverted repeats. They are listed by name
-(`pangenome-config/amy1/forward-under-blue.tsv`); rib4 fails the gate on nine
-ribbons, among them the four adjacent pairs rib5 repaired. Both lists fail on a
-finding not listed, a listed one gone, or one measured differently. Planted
-flips are gated on a named list (`pangenome-config/amy1/flips-not-drawn.tsv`) of
-those not drawn opposite at their size, each with its reason, not on a count.
-The bands are not a way to tell copies apart, and the caption says to count
-copies from the genes, that blue does not prove an inversion and that its
-absence does not rule one out.
+gate "forward in place under blue" aligns the two full rows of every pair with a
+blue ribbon afresh with blastn, keeps the forward hits of 2 kb at 95%, takes the
+highest-scoring chain of them colinear on both rows (overlaps subtracted), and
+fails a blue ribbon where that chain joins 40% or more of its upper stretch and
+of its lower stretch to each other (the smaller share). Nothing is exempt by
+name. An inverted middle splits a forward in-place match into arms, so the
+largest single forward hit (the gate's first form, with a list of 24 ribbons
+exempt by name) missed every rib4 fault, at 31-34%. rib5's highest over its 248
+blue ribbons is 33.4%. rib4 fails on seven ribbons: the four adjacent pairs rib5
+repaired (62-68%), and HG02922#2 -> HG00329#1 (68%), HG00438#1 -> NA18943#2
+(48%) and NA19036#2 -> NA18960#1 (48%), which rib5 also redrew (Fable's review,
+`fable-23`, 2026-12-17). A 50% threshold would miss the last two.
+
+The 24 blue ribbons on rib5 with forward hits under them were reviewed by hand
+and are all true, kind A: the lower stretch is an extra unit (no pink on the
+pair touches it), and the upper stretch is already paired by pink elsewhere on
+the lower row (99-100% of it; 78% in 20 and 82% in 23). Blue is one unbroken
+opposite alignment at 99.84-99.94%. Their middles are not one size: ribbon 5 has
+40 kb and 19 kb with no forward match, and ribbon 6 has 16 kb and 19 kb. A unit
+is AMY1−, AMYP1±, AMY1+, U1-U3 count the lower row's units from the left, and "X
+pairs with Uk" names the upper stretch's pink partner.
+
+| #   | Ribbon (upper - lower)                                                   | Verdict                                                                                                                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | GRCh38 103654606-103748744 - NA18960#1 104645536-104739667               | A. The blue covers a 94 kb insertion; pink resumes on both sides of it.                                                                                                                                                                                                                      |
+| 2   | GRCh38 103684092-103750244 - HG01969#1 103927539-103993679               | A. The P+ unit pairs with U3 (99.93%); blue is on extra U2, P−.                                                                                                                                                                                                                              |
+| 3   | GRCh38 103684092-103760871 - HG00329#1 11975577-12052355                 | A. P+ pairs with U1 and U3; blue is on U2, P−.                                                                                                                                                                                                                                               |
+| 4   | GRCh38 103690321-103760871 - NA19036#2 102136309-102206850               | A. P+ pairs with U1 (99.87%); blue is on U2, P−.                                                                                                                                                                                                                                             |
+| 5   | HG00097#1 104100651-104173273 - NA19036#2 102063896-102136522            | A. P− pairs with U2; blue is on U1, P+. Only 18% matches forward.                                                                                                                                                                                                                            |
+| 6   | HG00097#1 104108182-104190410 - HG00329#1 11883132-11965356              | A. P− pairs with U2 (99.93%); blue is on U1, P+.                                                                                                                                                                                                                                             |
+| 7   | HG00097#1 104123854-104194986 - HG01969#1 104011039-104082168            | A. P− pairs with U1 and U2; blue is on U3, P+.                                                                                                                                                                                                                                               |
+| 8   | HG00097#1 104126025-104194986 - HG00329#1 12072616-12141590              | A. P− pairs with U2; blue is on U3, P+.                                                                                                                                                                                                                                                      |
+| 9   | HG00438#1 103706512-103776849 - HG00329#1 12072616-12142958              | A. P− pairs with U2 (99.92%); blue is on U3, P+.                                                                                                                                                                                                                                             |
+| 10  | HG00438#1 103708566-103776849 - HG01969#1 104011039-104079314            | A. P− pairs with U2 (99.88%); blue is on U3, P+.                                                                                                                                                                                                                                             |
+| 11  | HG00544#2 103965462-104059598 - NA18960#1 104644037-104738168            | A. Same 94 kb insertion as 1.                                                                                                                                                                                                                                                                |
+| 12  | HG00544#2 103993450-104070080 - HG01969#1 103917056-103993679            | A. P+ pairs with U3 (99.95%); blue is on U2, P−.                                                                                                                                                                                                                                             |
+| 13  | HG00544#2 103993450-104070226 - HG00329#1 11975577-12052355              | A. P+ pairs with U1 and U3; blue is on U2, P−.                                                                                                                                                                                                                                               |
+| 14  | HG00544#2 103999523-104070080 - HG01969#1 103822928-103893478            | A, the closest call. U1 sits at the same offset and its arms match forward, but its middle is reversed. U3 matches forward over 100% at 99.94%.                                                                                                                                              |
+| 15  | HG00544#2 103999678-104070226 - NA19036#2 102136309-102206850            | A. P+ pairs with U1 (99.87%); blue is on U2, P−.                                                                                                                                                                                                                                             |
+| 16  | HG01786#2 104134405-104200977 - NA18960#1 104689192-104755779            | A. The AMY1+/AMY1− junction pairs with the first such junction (99.87%); blue is on the extra second one.                                                                                                                                                                                    |
+| 17  | HG01786#2 104179988-104251822 - HG00329#1 11883477-11955323              | A. P− pairs with U2 (99.90%); blue is on U1, P+.                                                                                                                                                                                                                                             |
+| 18  | HG01786#2 104185623-104256744 - HG01969#1 104011039-104082169            | A. P− pairs with U1 and U2; blue is on U3, P+.                                                                                                                                                                                                                                               |
+| 19  | HG01786#2 104187796-104256744 - HG00329#1 12072616-12141589              | A. P− pairs with U2; blue is on U3, P+.                                                                                                                                                                                                                                                      |
+| 20  | HG02922#2 104097372-104183907 - HG00329#1 12061433-12147971              | A. Upper U1 and U2 pair with lower U1 and U2; blue is on extra U3. Pink covers 78% of the upper stretch; U1's reversed middle is the rest.                                                                                                                                                   |
+| 21  | NA18943#2 103866474-103953471 - HG00329#1 11965359-12052355              | A. Both P+ units pair with U1 and U3; blue is on U2, P−.                                                                                                                                                                                                                                     |
+| 22  | NA18960#1 104632265-104710182 - HG00329#1 11877413-11955323              | A. P−, P+ pair with U2, U3 (99.88%); blue is on U1, P+.                                                                                                                                                                                                                                      |
+| 23  | NA18960#1 104710028-104803166 - HG01969#1 103916910-104010050            | A. P−, P+ pair with U1, U3; blue is on U2, P−. Pink covers 82% of the upper stretch.                                                                                                                                                                                                         |
+| 24  | HG02922#2 104097373-104173733 - HG01969#1 104010026-104086390 (adjacent) | A. HG01969#1 has an extra 94 kb unit the upper row lacks; blue reads AMY1−, AMYP1+, AMY1+ below and AMY1−, AMYP1−, AMY1+ above, one opposite alignment of 76,370 bp at 99.90%. The upper stretch's pink partner is HG01969#1 103,833-103,909 kb, the unit before the extra one (fable-rib5). |
+
+Planted flips are gated on a named list
+(`pangenome-config/amy1/flips-not-drawn.tsv`) of those not drawn opposite at
+their size, each with its reason, not on a count. The bands are not a way to
+tell copies apart, and the caption says to count copies from the genes, that
+blue does not prove an inversion and that its absence does not rule one out.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the
