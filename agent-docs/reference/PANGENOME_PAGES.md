@@ -879,6 +879,15 @@ their size, each with its reason, not on a count. The bands are not a way to
 tell copies apart, and the caption says to count copies from the genes, that
 blue does not prove an inversion and that its absence does not rule one out.
 
+Known limits, as launched on 17 December. Ties between near-equal chains are
+settled by which row is upper: with the rows swapped, 44 of 91 pairs draw
+differently, 5 of them adjacent (HG02145#1 to HG00438#1 and HG00438#1 to
+NA19036#2 visibly), and one adjacent pair moves under a 0.1% length jitter. At
+400 px wide the row labels crowd (C4's are cut short, AMY1's run over their
+rows). A BED that fails to load shows "Failed to load" on its row without naming
+the file. A browser holding a config from before AMY1 shows the raw lanesConfig
+error in the fold (todo `lanes-failure-plain-reload`).
+
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the
 `multiway-lanes` branch and declined: it reimplemented in ~1,000 lines what the
