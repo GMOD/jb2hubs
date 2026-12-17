@@ -35,8 +35,31 @@
 //   node scripts/checkPangenomeLaunches.mjs --local   # working-tree configs
 //   node scripts/checkPangenomeLaunches.mjs --site http://localhost:4321
 //       # the lanes page (/pangenome-lanes/) of a dev server, not production's
+//   node scripts/checkPangenomeLaunches.mjs --loci amy1 \
+//       --site http://localhost:8701 --bucket http://localhost:8701/pangenome
+//       # AMY1's own lanes against a local stand-in for the bucket (below)
 //
+// AMY1's own lanes (`--loci amy1`, and every run without --loci) are held to
+// the committed data, read by `pangenomeAmy1Expected.ts`, not to anything
+// served: the rows in rows.tsv's order, the reference's span and each row's,
+// each row's gene track holding exactly its committed copies, the ribbons
+// between each pair of adjacent rows exactly the snapshot's, no notice and no
+// error on the track; and the served PAF and BEDs (with their .tbi) equal to
+// what the committed build writes: each BED bgzipped and indexed here from
+// the committed copies and compared byte for byte, and the PAF's lines, as
+// the snapshot keeps them (its first nine fields and rk tag), equal to the
+// snapshot's in order. The snapshot does not keep the CIGARs, so the PAF is
+// compared byte for byte only against a build's own output, `--amy1-build
+// <ribbon build work dir>` (its ribbons.paf). By default every url is the
+// hosted one (production's lanes page, https://jbrowse.org/pangenome);
+// `--bucket` reads the config and files from another root, rewriting the
+// page's config url to it, as a local server standing in for the bucket
+// needs. bgzip and tabix must be on PATH.
+//
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { launch } from 'puppeteer-core'
@@ -51,8 +74,11 @@ const { values } = parseArgs({
     timeout: { type: 'string', default: '120000' },
     local: { type: 'boolean', default: false },
     site: { type: 'string', default: 'https://genomes.jbrowse.org' },
+    bucket: { type: 'string', default: 'https://jbrowse.org/pangenome' },
+    'amy1-build': { type: 'string' },
   },
 })
+const HOSTED_BUCKET = 'https://jbrowse.org/pangenome'
 
 const HOST = `https://jbrowse.org/code/jb2/${values.host}`
 const TIMEOUT = Number(values.timeout)
@@ -60,7 +86,7 @@ const TIMEOUT = Number(values.timeout)
 // The site's own builders, so this checks the real thing rather than a copy.
 const { HPRC_DATASET, HPRC_GRAPH_BROWSER, PANGENOME_DATASETS } =
   await import('../website/src/pangenome/pangenomeDataset.ts')
-const { lanesFrameUrl, lanesLaunch, regionAnswer, syntenyLanes } =
+const { lanesFold, lanesFrameUrl, lanesLaunch, regionAnswer, syntenyLanes } =
   await import('../website/src/pangenome/pangenomeAnswer.ts')
 const { pangenomeExamples } =
   await import('../website/src/pangenome/pangenomeExamples.ts')
@@ -423,6 +449,352 @@ async function readTrackErrors(page) {
   return state.errors
 }
 
+// ---------------------------------------------------------------- AMY1
+
+const { amy1Expected, copiesBedText, pafRibbonFields } =
+  await import('../website/src/pangenome/build/pangenomeAmy1Expected.ts')
+const { AMY1_RIBBONS_FILE, assemblyOfRow, copiesFile } =
+  await import('../website/src/pangenome/build/pangenomeAmy1Page.ts')
+const { unlistedExamples } =
+  await import('../website/src/pangenome/pangenomeExamples.ts')
+
+const runAmy1 =
+  datasets.includes(HPRC_DATASET) && (!wanted || wanted.includes('amy1'))
+const committed = f =>
+  fs.readFileSync(
+    new URL(`../website/pangenome-config/amy1/${f}`, import.meta.url),
+    'utf8',
+  )
+const fetchDeadline = () => AbortSignal.timeout(Math.min(TIMEOUT, 60_000))
+const rebased = url =>
+  url.startsWith(HOSTED_BUCKET)
+    ? `${values.bucket}${url.slice(HOSTED_BUCKET.length)}`
+    : url
+
+// The served files against the committed build's: each BED and its index
+// rebuilt here from the committed copies, the PAF's lines against the
+// snapshot's, and its bytes against --amy1-build's ribbons.paf
+async function checkAmy1Files(expected, configUrl) {
+  const problems = []
+  const notes = []
+  const anchor = hprcConfig.assemblies[0].name
+  const read = async name => {
+    const url = new URL(name, configUrl).href
+    const res = await fetch(url, { signal: fetchDeadline() })
+    if (!res.ok) {
+      problems.push(`${url} answered ${res.status}`)
+      return undefined
+    }
+    return Buffer.from(await res.arrayBuffer())
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'amy1-check-'))
+  for (const row of expected.rows) {
+    const name = copiesFile(assemblyOfRow(row, anchor))
+    const gz = execFileSync('bgzip', ['-c'], { input: copiesBedText(row) })
+    fs.writeFileSync(path.join(tmp, name), gz)
+    execFileSync('tabix', ['-f', '-p', 'bed', path.join(tmp, name)])
+    const tbi = fs.readFileSync(path.join(tmp, `${name}.tbi`))
+    for (const { file, want } of [
+      { file: name, want: gz },
+      { file: `${name}.tbi`, want: tbi },
+    ]) {
+      const got = await read(file)
+      if (got && !got.equals(want)) {
+        problems.push(
+          `${file} served is not what the committed build writes (${got.length} bytes, wanted ${want.length})`,
+        )
+      }
+    }
+  }
+  fs.rmSync(tmp, { recursive: true, force: true })
+  const paf = await read(AMY1_RIBBONS_FILE)
+  if (paf) {
+    const got = paf.toString('utf8').trimEnd().split('\n').map(pafRibbonFields)
+    const want = expected.ribbons.map(r => r.fields)
+    const missing = want.filter(l => !got.includes(l))
+    const extra = got.filter(l => !want.includes(l))
+    if (missing.length || extra.length || got.join('\n') !== want.join('\n')) {
+      problems.push(
+        `${AMY1_RIBBONS_FILE} served holds ${got.length} ribbons, the snapshot ${want.length}: ${missing.length} missing, ${extra.length} not in the snapshot${missing.length || extra.length ? '' : ', in another order'}; first missing: ${missing[0] ?? 'none'}`,
+      )
+    }
+    if (values['amy1-build']) {
+      const built = fs.readFileSync(
+        path.join(values['amy1-build'], 'ribbons.paf'),
+      )
+      if (!paf.equals(built)) {
+        problems.push(
+          `${AMY1_RIBBONS_FILE} served is not byte-equal to ${values['amy1-build']}/ribbons.paf`,
+        )
+      }
+    } else {
+      notes.push(
+        `${AMY1_RIBBONS_FILE}: lines checked against the snapshot; bytes not compared (no --amy1-build)`,
+      )
+    }
+  }
+  return { problems, notes }
+}
+
+// The drawn view, read off the display once every row's genes and every
+// adjacent pair's ribbons have landed or failed
+async function readAmy1View(page, lanes) {
+  const deadline = Date.now() + TIMEOUT
+  let view
+  while (Date.now() < deadline) {
+    view = await page.evaluate(want => {
+      const d = window.JBrowseRootModel?.session?.views
+        ?.flatMap(v => v.tracks ?? [])
+        .map(t => t.displays?.[0])
+        .find(x => x?.type === 'MultiWaySyntenyDisplay')
+      if (!d) {
+        return {
+          errorText:
+            document.querySelector('.lanes-error')?.textContent ?? undefined,
+        }
+      }
+      const key = a => d.laneKey(a)
+      const genes = {}
+      const geneErrors = {}
+      for (const a of want) {
+        const held = d.laneGenes.held.get(key(a))
+        if (held?.error !== undefined) {
+          geneErrors[a] = `${held.error}`.split('\n')[0]
+        } else if (held) {
+          genes[a] = held.genes.map(({ feature: f }) => [
+            f.get('start'),
+            f.get('end'),
+            f.get('strand') === -1 ? '-' : '+',
+            f.get('name'),
+            f.get('copy'),
+          ])
+        }
+      }
+      const links = {}
+      const linkErrors = {}
+      for (const [i, a] of want.entries()) {
+        const b = want[i + 1]
+        if (b === undefined) {
+          continue
+        }
+        if (i === 0) {
+          if (d.anchorRecordsLoaded) {
+            links[`${a}|${b}`] = d.features
+              .filter(f => key(f.get('mate')?.assemblyName ?? '') === key(b))
+              .map(f => [
+                f.get('start'),
+                f.get('end'),
+                f.get('strand') === -1 ? '-' : '+',
+                f.get('mate').start,
+                f.get('mate').end,
+              ])
+          }
+          continue
+        }
+        const held = d.laneLinks.held.get(`${key(a)}|${key(b)}`)
+        if (held?.error !== undefined) {
+          linkErrors[`${a}|${b}`] = `${held.error}`.split('\n')[0]
+        } else if (held) {
+          links[`${a}|${b}`] = held.links.map(f => [
+            f.get('start'),
+            f.get('end'),
+            f.get('strand') === -1 ? '-' : '+',
+            f.get('mate').start,
+            f.get('mate').end,
+          ])
+        }
+      }
+      return {
+        error: d.error ? `${d.error}`.split('\n')[0] : undefined,
+        notices: [...(d.notices ?? [])],
+        rows: [d.anchorAssemblyName, ...d.rowAssemblies],
+        spans: Object.fromEntries(
+          want.map(a => {
+            const s = d.rowSpans.get(key(a))
+            const frame = d.rowFrames.get(key(a))?.span
+            return [
+              a,
+              s && {
+                refName: s.refName,
+                start: s.start,
+                end: s.end,
+                reversed: s.reversed,
+                frame: a === d.anchorAssemblyName ? undefined : frame,
+              },
+            ]
+          }),
+        ),
+        genes,
+        geneErrors,
+        links,
+        linkErrors,
+      }
+    }, lanes)
+    const landed = v =>
+      lanes.every(
+        a => v.genes[a] !== undefined || v.geneErrors[a] !== undefined,
+      ) &&
+      lanes
+        .slice(1)
+        .every(
+          (b, i) =>
+            v.links[`${lanes[i]}|${b}`] !== undefined ||
+            v.linkErrors[`${lanes[i]}|${b}`] !== undefined,
+        )
+    const settled =
+      view !== undefined &&
+      (view.error !== undefined ||
+        view.errorText !== undefined ||
+        (view.rows !== undefined && landed(view)))
+    if (settled) {
+      return view
+    }
+    await new Promise(r => setTimeout(r, 2000))
+  }
+  return view
+}
+
+// the first item one list holds and the other does not, either way
+function firstOff(got, want) {
+  const g = new Set(got.map(String))
+  const w = new Set(want.map(String))
+  const missing = want.find(x => !g.has(String(x)))
+  const extra = got.find(x => !w.has(String(x)))
+  return missing
+    ? `committed ${missing} not drawn`
+    : extra
+      ? `drawn ${extra} not committed`
+      : 'the same items, counted differently'
+}
+
+const sameRows = (a, b) =>
+  JSON.stringify(a.map(String).toSorted()) ===
+  JSON.stringify(b.map(String).toSorted())
+
+async function checkAmy1() {
+  const expected = amy1Expected(
+    committed('ribbons-snapshot.tsv'),
+    committed('snapshot.tsv'),
+  )
+  const anchor = hprcConfig.assemblies[0].name
+  const lanes = expected.rows.map(r => assemblyOfRow(r, anchor))
+  const example = unlistedExamples(HPRC_DATASET).find(e => e.id === 'amy1')
+  const answer = await regionAnswer(
+    HPRC_DATASET,
+    [...pangenomeExamples(HPRC_DATASET), ...unlistedExamples(HPRC_DATASET)],
+    example.region,
+  )
+  // the fold the page frames, as PangenomeRegionBox asks for it
+  const fold = lanesFold(HPRC_DATASET, answer, { unplaced: true })
+  const problems = []
+  const notes = []
+  if (!fold?.withoutRows) {
+    return { problems: ["AMY1's example opens no lanes of its own"], notes }
+  }
+  const frame = fold.src
+  const pageUrl = new URL(frame, values.site)
+  const configUrl = rebased(pageUrl.searchParams.get('config') ?? '')
+  pageUrl.searchParams.set('config', configUrl)
+  // a file that cannot be read at all fails the case, as a launch's does
+  let files
+  try {
+    files = await checkAmy1Files(expected, configUrl)
+  } catch (e) {
+    files = {
+      problems: [`reading the served files: ${String(e).split('\n')[0]}`],
+      notes: [],
+    }
+  }
+  problems.push(...files.problems)
+  notes.push(...files.notes)
+
+  const page = await browser.newPage()
+  await page.setViewport({ width: 1400, height: 1400 })
+  try {
+    await page.goto(pageUrl.href, {
+      waitUntil: 'domcontentloaded',
+      timeout: TIMEOUT,
+    })
+    const view = await readAmy1View(page, lanes)
+    if (!view) {
+      problems.push('no lanes display came up')
+    } else if (view.errorText || !view.rows) {
+      problems.push(`lanes page: ${view.errorText ?? 'no display'}`)
+    } else {
+      if (view.error) {
+        problems.push(`track error: ${view.error}`)
+      }
+      if (view.notices.length) {
+        problems.push(`notices on the track: ${view.notices.join(' | ')}`)
+      }
+      if (view.rows.join(',') !== lanes.join(',')) {
+        problems.push(
+          `rows drawn ${view.rows.join(', ')}; rows.tsv's order is ${lanes.join(', ')}`,
+        )
+      }
+      for (const [i, row] of expected.rows.entries()) {
+        const a = lanes[i]
+        const s = view.spans[a]
+        const want = {
+          refName: row.contig,
+          start: row.start,
+          end: row.end,
+          reversed: row.direction === '-',
+        }
+        if (
+          !s ||
+          s.refName !== want.refName ||
+          s.start !== want.start ||
+          s.end !== want.end ||
+          s.reversed !== want.reversed ||
+          (i > 0 && (s.frame?.start !== row.start || s.frame?.end !== row.end))
+        ) {
+          problems.push(
+            `${row.name}: spanned ${s ? `${s.refName}:${s.start}-${s.end}${s.reversed ? ' reversed' : ''}, drawn ${s.frame ? `${s.frame.start}-${s.frame.end}` : 'nowhere'}` : 'nowhere'}; committed ${want.refName}:${want.start}-${want.end}${want.reversed ? ' reversed' : ''}`,
+          )
+        }
+        const wantGenes = row.copies.map(c => [
+          c.start,
+          c.end,
+          c.strand,
+          c.family,
+          c.flag,
+        ])
+        if (view.geneErrors[a]) {
+          problems.push(`${row.name}: gene track failed: ${view.geneErrors[a]}`)
+        } else if (!view.genes[a]) {
+          problems.push(`${row.name}: gene track never loaded`)
+        } else if (!sameRows(view.genes[a], wantGenes)) {
+          problems.push(
+            `${row.name}: gene track holds ${view.genes[a].length} copies, committed ${wantGenes.length}; first off: ${firstOff(view.genes[a], wantGenes)}`,
+          )
+        }
+      }
+      for (const [i, pair] of expected.adjacent.entries()) {
+        const k = `${lanes[i]}|${lanes[i + 1]}`
+        const name = `${pair.upper.name} -> ${pair.lower.name}`
+        const want = pair.ribbons.map(r => [r.qs, r.qe, r.strand, r.ts, r.te])
+        if (view.linkErrors[k]) {
+          problems.push(`${name}: ribbons failed: ${view.linkErrors[k]}`)
+        } else if (!view.links[k]) {
+          problems.push(`${name}: ribbons never loaded`)
+        } else if (!sameRows(view.links[k], want)) {
+          problems.push(
+            `${name}: ${view.links[k].length} ribbons drawn, the snapshot holds ${want.length}; first off: ${firstOff(view.links[k], want)}`,
+          )
+        }
+      }
+      notes.push(
+        `${lanes.length} rows, ${expected.adjacent.reduce((n, p) => n + p.ribbons.length, 0)} ribbons on ${expected.adjacent.length} adjacent pairs, ${expected.rows.reduce((n, r) => n + r.copies.length, 0)} copies, all from the committed snapshot`,
+      )
+    }
+  } catch (e) {
+    problems.push(String(e).split('\n')[0])
+  }
+  await page.close()
+  return { problems, notes }
+}
+
 let failures = 0
 for (const {
   name,
@@ -595,10 +967,24 @@ for (const {
   }
 }
 
+let checked = launches.length
+if (runAmy1) {
+  checked += 1
+  const { problems, notes } = await checkAmy1()
+  console.log(`${problems.length ? 'FAIL' : 'ok  '} hprc/amy1: its own lanes`)
+  for (const p of problems) {
+    console.log(`       ${p}`)
+  }
+  for (const n of notes) {
+    console.log(`       ${n}`)
+  }
+  failures += problems.length ? 1 : 0
+}
+
 await browser.close()
 console.log(
   failures
-    ? `\n${failures}/${launches.length} launches failed on ${HOST}`
-    : `\nall ${launches.length} launches boot on ${HOST}`,
+    ? `\n${failures}/${checked} launches failed on ${HOST}`
+    : `\nall ${checked} launches boot on ${HOST}`,
 )
 process.exit(failures ? 1 : 0)
