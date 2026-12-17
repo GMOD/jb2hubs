@@ -1,6 +1,7 @@
 import { Component, useEffect } from 'react'
 
 import { EmbedProvider, TrackStack } from '@jbrowse/display-ui/embed'
+import ComparativeAdaptersPlugin from '@jbrowse/plugin-comparative-adapters'
 import LinearComparativeViewPlugin from '@jbrowse/plugin-linear-comparative-view'
 import {
   createViewStateAsync,
@@ -29,8 +30,14 @@ async function buildLanes(query: LanesQuery) {
   const plugins = await loadPlugins(config.plugins, {
     fetchESM: url => import(/* @vite-ignore */ url),
   })
+  // The AMY1 ribbons track is a SyntenyTrack over a PAFAdapter; the
+  // comparative-adapters plugin registers both, the comparative view neither.
   return createViewStateAsync({
-    plugins: [LinearComparativeViewPlugin, ...plugins],
+    plugins: [
+      ComparativeAdaptersPlugin,
+      LinearComparativeViewPlugin,
+      ...plugins,
+    ],
     assemblies: config.assemblies,
     tracks: config.tracks,
     view: { loc: query.loc, tracks: [query.trackId] },

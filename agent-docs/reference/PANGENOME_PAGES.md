@@ -729,8 +729,10 @@ jbrowse-web, with the gene and annotation rows, and puts the picked row first.
 
 - **The lanes are a page of their own, framed.** `website/pangenome-lanes/` is a
   separate Vite build of `@jbrowse/react-linear-genome-view2`,
-  `@jbrowse/display-ui`'s `TrackStack` and
-  `@jbrowse/plugin-linear-comparative-view` at 5.0.0-beta.25, written to
+  `@jbrowse/display-ui`'s `TrackStack`,
+  `@jbrowse/plugin-linear-comparative-view` and
+  `@jbrowse/plugin-comparative-adapters` (the AMY1 ribbons' `SyntenyTrack` and
+  `PAFAdapter`) at 5.0.0-rc.2, pinned exactly, written to
   `website/public/pangenome-lanes/` by website's `generate`. The site's pages
   stay free of `@jbrowse` components (`website/CLAUDE.md`); the frame is the
   same origin, so neither side needs CORS. Its eager bundle is ~510 KB gzipped,
