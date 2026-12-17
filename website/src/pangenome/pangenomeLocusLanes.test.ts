@@ -2,6 +2,8 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
+import { KEY_ROW } from 'hubtools/lanePitch'
+
 import { parseLanesQuery } from '../../pangenome-lanes/src/lanesQuery.ts'
 import { parseRowsTsv, rowsModule } from './build/pangenomeAmy1Page.ts'
 import { AMY1_ROWS } from './pangenomeAmy1Rows.ts'
@@ -269,4 +271,44 @@ test('a window typed over AMY1 that is not its example gets the walk lanes, as b
   assert.ok(!lanesFold(HPRC_DATASET, answer, { unplaced: true })?.withoutRows)
   assert.equal(formatRegion(answer.region), formatRegion(amy1))
   assert.ok(!lanesLaunch(HPRC_DATASET, answer)?.includes('hprc_amy1_ribbons'))
+})
+
+test('AMY1 alone gets rows of 50 px: its frame query, its fold and its launch; no other locus sets a row height', () => {
+  assert.equal(own.rowHeight, 50)
+  const answer = answerFor(HPRC_DATASET, 'amy1')
+  const fold = lanesFold(HPRC_DATASET, answer, { unplaced: true })
+  assert.ok(fold)
+  assert.equal(
+    parseLanesQuery(fold.src.slice(fold.src.indexOf('?'))).rowHeight,
+    50,
+  )
+  assert.equal(fold.expectedHeight, 50 * AMY1_ROWS.length)
+  const launch = lanesLaunch(HPRC_DATASET, answer)
+  assert.ok(launch)
+  const lanes = parseLaunch(launch).views[0]?.tracks.find(
+    t => typeof t === 'object' && t.trackId === 'hprc_amy1_ribbons',
+  )
+  assert.equal(
+    lanes && typeof lanes === 'object' && 'height' in lanes
+      ? lanes.height
+      : undefined,
+    50 * AMY1_ROWS.length + KEY_ROW,
+  )
+  // the walk lanes' page url (lanesPageUrl) writes no row height; only a
+  // locus's own lanes carry one, and no other locus sets it
+  let others = 0
+  for (const dataset of PANGENOME_DATASETS) {
+    for (const locus of dataset.loci) {
+      if (dataset === HPRC_DATASET && locus.id === 'amy1') {
+        continue
+      }
+      others += 1
+      assert.equal(
+        locus.lanes?.rowHeight,
+        undefined,
+        `${dataset.id} ${locus.id}`,
+      )
+    }
+  }
+  assert.ok(others > 0, 'no other locus')
 })

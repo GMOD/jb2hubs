@@ -123,7 +123,7 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
           {
             ...lanesDisplay,
             rows,
-            height: lanePitch(true) * (wanted.size + 1),
+            height: (query.rowHeight ?? lanePitch(true)) * (wanted.size + 1),
             legend: { show: false },
           },
         ],

@@ -773,7 +773,10 @@ the view's own row, named only in `rows.spans`, under the page's assembly name
 rows setting the page sends (`lanesConfig.ts`), and refuses a span naming
 neither a lane nor the reference. "AMY1" typed opens the example before the gene
 lookup (`featuredExample`), since NCBI files it as a synonym of AMY1A; AMY1A, or
-any other window typed over AMY1, still gets the walk-lanes rules.
+any other window typed over AMY1, still gets the walk-lanes rules. Its rows are
+50 px each (`rowHeight`), not the display's 34 px (`lanePitch`), so a reader can
+follow a band between rows: the lanes page reads it from its query's
+`rowheight`, the launch from the locus, and no other example sets it.
 `pnpm check-pangenome-launches --loci amy1` holds the lanes page to the
 committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order, every
 span, each row's genes, the ribbons on each adjacent pair, no notice, and the

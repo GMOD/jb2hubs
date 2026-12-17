@@ -90,6 +90,9 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     lanes: {
       trackId: 'hprc_amy1_ribbons',
       rows: AMY1_ROWS,
+      // rows about 50 px: at the display's 34 px the ribbons between rows
+      // are too thin to follow
+      rowHeight: 50,
       // the caption last, directly above the figure
       about: [
         'The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown.',

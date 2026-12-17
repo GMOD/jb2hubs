@@ -292,6 +292,7 @@ function lanesLaunchUrl(
   trackId: string,
   rows: LanesRows,
   laneCount: number,
+  rowHeight = lanePitch(true),
 ) {
   const graph = dataset.graphBrowser
   const annotations = annotationRows(dataset, region)
@@ -309,7 +310,7 @@ function lanesLaunchUrl(
             trackId,
             type: 'MultiWaySyntenyDisplay',
             rows,
-            height: lanePitch(true) * (laneCount + 1) + KEY_ROW,
+            height: rowHeight * (laneCount + 1) + KEY_ROW,
           },
         ],
       },
@@ -371,6 +372,7 @@ export const locusLanesUrl = (dataset: PangenomeDataset, own: LocusLanes) =>
     own.trackId,
     locusLanesRows(own, dataset.reference.assembly),
     own.rows.length - 1,
+    own.rowHeight,
   )
 
 export function locusLanesPageUrl(dataset: PangenomeDataset, own: LocusLanes) {
@@ -388,6 +390,7 @@ export function locusLanesPageUrl(dataset: PangenomeDataset, own: LocusLanes) {
     })),
     sort,
     spans,
+    rowHeight: own.rowHeight,
   })}`
 }
 

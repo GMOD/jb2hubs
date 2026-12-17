@@ -3,6 +3,8 @@ import { isUnder } from './urlUnder.ts'
 export const LANES_PAGE_PATH = '/pangenome-lanes/'
 
 const CONFIG_ROOT = 'https://jbrowse.org/pangenome/'
+const MIN_ROW_HEIGHT = 10
+const MAX_ROW_HEIGHT = 200
 
 export interface Lane {
   haplotype: string
@@ -20,6 +22,8 @@ export interface LanesQuery {
   // `rows.spans`: a lane's stretch of its contig, by lane name, or the
   // reference's by the config's name for it (`lanesConfig` checks which)
   spans?: Record<string, string>
+  // px per row, in place of the display's own pitch (lanesConfig)
+  rowHeight?: number
 }
 
 export function lanesQueryString({
@@ -30,6 +34,7 @@ export function lanesQueryString({
   first,
   sort,
   spans,
+  rowHeight,
 }: LanesQuery) {
   const params = new URLSearchParams({ config, track: trackId, loc })
   for (const { haplotype, label } of lanes) {
@@ -44,6 +49,9 @@ export function lanesQueryString({
   }
   for (const [lane, span] of Object.entries(spans ?? {})) {
     params.append('span', `${lane}=${span}`)
+  }
+  if (rowHeight !== undefined) {
+    params.set('rowheight', String(rowHeight))
   }
   return params.toString()
 }
@@ -70,6 +78,8 @@ export function parseLanesQuery(search: string): LanesQuery {
     return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s, '']
   })
   const named = new Set(haplotypes)
+  const rowHeightParam = params.get('rowheight')
+  const rowHeight = rowHeightParam === null ? undefined : Number(rowHeightParam)
   const problem = !isUnder(config, CONFIG_ROOT)
     ? `config must be a config under ${CONFIG_ROOT}`
     : !trackId
@@ -84,7 +94,14 @@ export function parseLanesQuery(search: string): LanesQuery {
               ? 'a span names no lane, or no stretch'
               : sort.find(lane => !named.has(lane))
                 ? 'the order names a lane not asked for'
-                : undefined
+                : rowHeight !== undefined &&
+                    !(
+                      Number.isInteger(rowHeight) &&
+                      rowHeight >= MIN_ROW_HEIGHT &&
+                      rowHeight <= MAX_ROW_HEIGHT
+                    )
+                  ? `a row height must be a whole number of px from ${MIN_ROW_HEIGHT} to ${MAX_ROW_HEIGHT}`
+                  : undefined
   if (problem) {
     throw new BadLanesQuery(problem)
   }
@@ -99,5 +116,6 @@ export function parseLanesQuery(search: string): LanesQuery {
     first,
     ...(sort.length > 0 ? { sort } : {}),
     ...(spanned.length > 0 ? { spans: Object.fromEntries(spanned) } : {}),
+    ...(rowHeight !== undefined ? { rowHeight } : {}),
   }
 }

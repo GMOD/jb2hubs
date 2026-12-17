@@ -22,6 +22,10 @@ export interface LocusLanes {
   // how to read the lanes and what they leave out, a paragraph each,
   // printed above them where they show as they open
   about: readonly string[]
+  // px each row is given, where the display's own pitch (lanePitch) is too
+  // tight for what the rows draw; carried to the lanes page in its query and
+  // to the launch's display height
+  rowHeight?: number
 }
 
 // A row's `rows.spans` value: a 1-based locstring, `[rev]` for a row drawn

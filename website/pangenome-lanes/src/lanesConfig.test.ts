@@ -7,6 +7,8 @@ import { lanePitch } from 'hubtools/lanePitch'
 
 import { lanesConfig } from './lanesConfig.ts'
 
+import type { LanesQuery } from './lanesQuery.ts'
+
 const CONFIG_URL = 'https://jbrowse.org/pangenome/hprc-grch38/config.json'
 
 const served = () => {
@@ -235,4 +237,14 @@ test('a span names a lane asked for or the reference, by any of its names', () =
       }),
     /a span names HG00001#1, neither a lane asked for nor hg38/,
   )
+})
+
+test("a query's row height sets the display's height per row, and none keeps the display's pitch", () => {
+  const heightOf = (q: LanesQuery) => {
+    const [display] = lanesConfig(served(), q).tracks.at(-1)?.displays ?? []
+    return display && 'height' in display ? display.height : undefined
+  }
+  assert.equal(heightOf({ ...amy1Query, rowHeight: 50 }), 50 * 3)
+  assert.equal(heightOf(amy1Query), lanePitch(true) * 3)
+  assert.equal(heightOf(query), lanePitch(true) * 3)
 })
