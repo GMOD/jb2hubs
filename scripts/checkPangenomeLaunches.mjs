@@ -38,6 +38,8 @@
 //   node scripts/checkPangenomeLaunches.mjs --loci amy1 \
 //       --site http://localhost:8701 --bucket http://localhost:8701/pangenome
 //       # AMY1's own lanes against a local stand-in for the bucket (below)
+//   node scripts/checkPangenomeLaunches.mjs --loci amy1-multiway
+//       # only AMY1's "Multiway synteny" link, as the config canary runs it
 //
 // AMY1's page (`--site`'s /pangenomes/hprc/) opens its lanes fold on load,
 // with no click, and draws the frame at the height of the lanes it holds.
@@ -58,6 +60,17 @@
 // `--bucket` reads the config and files from another root, rewriting the
 // page's config url to it, as a local server standing in for the bucket
 // needs. bgzip and tabix must be on PATH.
+//
+// AMY1's "Multiway synteny" link (`--loci amy1-multiway`, and every run without
+// --loci) is read off AMY1's page on `--site`, as a reader would follow it, not
+// rebuilt here, and opened as it is. Its rows carry `rows.spans`, so the
+// reference lane's header reads the 250 kb the page frames (Kbp as the display
+// prints it), every row is drawn at the reference's scale, its width in px its
+// span over the reference's bp per px, and each row is labelled by its
+// haplotype alone: no change label. A site whose AMY1 page has no lanes fold
+// yet (production before AMY1 is deployed) is reported as skipped, not failed,
+// so the config canary can run it before then; once the fold is there, a
+// missing link fails. Needs no bgzip.
 //
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -468,6 +481,9 @@ const { unlistedExamples } =
 
 const runAmy1 =
   datasets.includes(HPRC_DATASET) && (!wanted || wanted.includes('amy1'))
+const runAmy1Multiway =
+  datasets.includes(HPRC_DATASET) &&
+  (!wanted || wanted.includes('amy1-multiway'))
 const committed = f =>
   fs.readFileSync(
     new URL(`../website/pangenome-config/amy1/${f}`, import.meta.url),
@@ -861,6 +877,201 @@ async function checkAmy1Fold(region, expectedHeight) {
   return { problems, notes }
 }
 
+// ------------------------------------------------- AMY1's Multiway link
+
+const { SYNTENY_LINK } =
+  await import('../website/src/pangenome/pangenomeComplex.ts')
+const AMY1_REFERENCE_HEADER = '250Kbp'
+// the words a change label is made of ("6.4 kb deletion · HG00126#2 · 1 of
+// 217", "No change of 1 kb"); a row labelled by its haplotype holds none
+const CHANGE_LABEL =
+  /\b(change|deletion|insertion|duplication|inversion|gain|loss|kb|of \d)\b|·/i
+// a row may be off the reference's scale by this share before it fails:
+// the widths are px of a ~1600 px view, so 1% is well under a pixel a kb
+const SCALE_SLACK = 0.01
+
+async function checkAmy1Multiway() {
+  const problems = []
+  const notes = []
+  const example = unlistedExamples(HPRC_DATASET).find(e => e.id === 'amy1')
+  const pageUrl = new URL(
+    `/pangenomes/${HPRC_DATASET.id}/?region=${encodeURIComponent(example.label)}`,
+    values.site,
+  )
+  const page = await browser.newPage()
+  await page.setViewport({ width: 1400, height: 1400 })
+  let href
+  try {
+    await page.goto(pageUrl.href, {
+      waitUntil: 'networkidle2',
+      timeout: TIMEOUT,
+    })
+    await page.waitForSelector('.ui-answer', { timeout: TIMEOUT })
+    const read = await page.evaluate(
+      label => ({
+        fold: document.querySelector('details.ui-lanes-fold') !== null,
+        href: [...document.querySelectorAll('.ui-answer a')].find(a =>
+          a.textContent.trim().startsWith(label),
+        )?.href,
+      }),
+      SYNTENY_LINK,
+    )
+    if (!read.fold) {
+      await page.close()
+      return {
+        skipped: `${pageUrl.href} has no lanes fold: AMY1's page is not on this site yet`,
+        problems,
+        notes,
+      }
+    }
+    href = read.href
+    if (!href) {
+      problems.push(`${pageUrl.href}: no "${SYNTENY_LINK}" link`)
+    }
+  } catch (e) {
+    problems.push(`page ${pageUrl.href}: ${String(e).split('\n')[0]}`)
+  }
+  await page.close()
+  if (!href) {
+    return { problems, notes }
+  }
+
+  const tab = await browser.newPage()
+  await tab.setViewport({ width: 1600, height: 1400 })
+  try {
+    await tab.goto(href, { waitUntil: 'domcontentloaded', timeout: TIMEOUT })
+    const deadline = Date.now() + TIMEOUT
+    let got
+    while (Date.now() < deadline) {
+      got = await tab.evaluate(() => {
+        const views = window.JBrowseRootModel?.session?.views ?? []
+        const view = views.find(v =>
+          v.tracks?.some(
+            t => t.displays?.[0]?.type === 'MultiWaySyntenyDisplay',
+          ),
+        )
+        const d = view?.tracks
+          .map(t => t.displays[0])
+          .find(x => x.type === 'MultiWaySyntenyDisplay')
+        if (!d) {
+          return {
+            errorPage: /JBrowse Error|No matching type/.test(
+              document.body.innerText,
+            )
+              ? document.body.innerText.slice(0, 300)
+              : undefined,
+          }
+        }
+        if (d.error) {
+          return { error: `${d.error}`.split('\n')[0] }
+        }
+        const pairs = d.lanePairs ?? []
+        const landed =
+          d.displayPhase === 'ready' &&
+          pairs.every(p => d.laneLinks.held.get(p.key) !== undefined)
+        const el = document.querySelector(
+          '[data-testid="multiway-synteny-display"]',
+        )
+        // the lane headers' lengths, top to bottom: the first is the reference's
+        const headers = [...(el?.querySelectorAll('*') ?? [])]
+          .filter(
+            x =>
+              x.children.length === 0 &&
+              /^\s*[\d.,]+\s*[KMG]?bp\s*$/.test(x.textContent),
+          )
+          .map(x => ({
+            text: x.textContent.trim(),
+            top: x.getBoundingClientRect().top,
+          }))
+          .toSorted((a, b) => a.top - b.top)
+        const rows = [...d.rowAssemblies]
+        return {
+          landed,
+          notices: [...(d.notices ?? [])],
+          width: view.width,
+          bpPerPx: view.bpPerPx,
+          referenceHeader: headers[0]?.text,
+          rows: rows.map(a => {
+            const frame = d.rowFrames.get(d.laneKey(a))
+            const span = frame?.span
+            return {
+              assembly: a,
+              bp: span ? span.end - span.start : undefined,
+              // the row's own scale: its frame's bp across the view's px
+              px:
+                span && frame.max > frame.min
+                  ? ((span.end - span.start) * view.width) /
+                    (frame.max - frame.min)
+                  : undefined,
+              label: d.laneLabel(a),
+              // what shows: the label, then the row's locus
+              shown: document
+                .querySelector(
+                  `[data-testid="multiway-lane-label-${CSS.escape(a)}"]`,
+                )
+                ?.textContent.trim(),
+            }
+          }),
+        }
+      })
+      if (got.errorPage || got.error || got.landed) {
+        break
+      }
+      await new Promise(r => setTimeout(r, 2000))
+    }
+    if (!got) {
+      problems.push('no lanes display came up')
+    } else if (got.errorPage) {
+      problems.push(`error page: ${got.errorPage}`)
+    } else if (got.error) {
+      problems.push(`track error: ${got.error}`)
+    } else if (!got.rows) {
+      problems.push('no lanes display came up')
+    } else {
+      if (!got.landed) {
+        problems.push('the lanes never finished drawing')
+      }
+      if (got.notices.length) {
+        problems.push(`notices on the track: ${got.notices.join(' | ')}`)
+      }
+      if (got.referenceHeader !== AMY1_REFERENCE_HEADER) {
+        problems.push(
+          `the reference header reads ${got.referenceHeader ?? 'nothing'}, wanted ${AMY1_REFERENCE_HEADER}`,
+        )
+      }
+      // the reference's px per bp; a row drawn at its span is at the same
+      const scale = 1 / got.bpPerPx
+      for (const r of got.rows) {
+        if (r.bp === undefined || r.px === undefined) {
+          problems.push(`${r.assembly}: drawn at no span`)
+        } else if (Math.abs(r.px / r.bp / scale - 1) > SCALE_SLACK) {
+          problems.push(
+            `${r.assembly}: ${r.bp} bp drawn ${Math.round(r.px)} px wide, ${Math.round(r.bp * scale)} px at the reference's scale`,
+          )
+        }
+        if (
+          r.label !== r.assembly.replace('.', '#') ||
+          CHANGE_LABEL.test(r.shown ?? '')
+        ) {
+          problems.push(
+            `${r.assembly}: labelled "${r.label}", showing "${r.shown ?? 'nothing'}"`,
+          )
+        }
+      }
+      const widths = got.rows
+        .filter(r => r.px !== undefined)
+        .map(r => `${Math.round(r.bp / 1000)} kb ${Math.round(r.px)} px`)
+      notes.push(
+        `reference ${got.referenceHeader}; ${got.rows.length} rows at ${Math.round(got.bpPerPx)} bp/px: ${widths.join(', ')}`,
+      )
+    }
+  } catch (e) {
+    problems.push(String(e).split('\n')[0])
+  }
+  await tab.close()
+  return { problems, notes }
+}
+
 let failures = 0
 for (const {
   name,
@@ -1046,11 +1257,30 @@ if (runAmy1) {
   }
   failures += problems.length ? 1 : 0
 }
+if (runAmy1Multiway) {
+  const { skipped, problems, notes } = await checkAmy1Multiway()
+  const name = `hprc/amy1: the "${SYNTENY_LINK}" link`
+  if (skipped) {
+    console.log(`skip ${name}\n       ${skipped}`)
+  } else {
+    checked += 1
+    console.log(`${problems.length ? 'FAIL' : 'ok  '} ${name}`)
+    for (const p of problems) {
+      console.log(`       ${p}`)
+    }
+    for (const n of notes) {
+      console.log(`       ${n}`)
+    }
+    failures += problems.length ? 1 : 0
+  }
+}
 
 await browser.close()
 console.log(
   failures
     ? `\n${failures}/${checked} launches failed on ${HOST}`
-    : `\nall ${checked} launches boot on ${HOST}`,
+    : checked
+      ? `\nall ${checked} launches boot on ${HOST}`
+      : '\nnothing to check',
 )
 process.exit(failures ? 1 : 0)

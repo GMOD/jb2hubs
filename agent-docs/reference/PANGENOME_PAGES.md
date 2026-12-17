@@ -786,7 +786,13 @@ served BEDs (rebuilt and compared byte for byte) and PAF (its lines against the
 snapshot; its sha256 against `pangenome-config/amy1/amy1-ribbons.paf.sha256`,
 which the ribbon build writes and fails on, as it does the snapshot, so the
 CIGARs the snapshot leaves out are held too). It reads the hosted urls unless
-`--site` and `--bucket` name a local stand-in.
+`--site` and `--bucket` name a local stand-in. `--loci amy1-multiway` opens the
+"Multiway synteny" link AMY1's page offers, read off the page, on hosted main:
+the reference lane's header must read 250Kbp, every row be drawn at the
+reference's scale (its px against its span), and no row show a change label.
+Without `rows.spans` in the link the header reads 449Kbp and no row has a span,
+and it fails. The config canary runs it every 6 h; while AMY1's live page has no
+lanes fold (before it is deployed) it says `skip` and exits 0.
 
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%

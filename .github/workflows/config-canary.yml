@@ -78,11 +78,21 @@ jobs:
               # not the full matrix: see OFFLINE_VERSIONS for why.
               node scripts/checkConfigCompat.mjs --offline-ucsc
               echo "offline exit=$?"
+              echo
+              echo "### AMY1 multiway link"
+              # The "Multiway synteny" link AMY1's live page offers, opened
+              # on hosted main as a reader would: the reference reads 250Kbp,
+              # every row drawn at its span, no change labels. It breaks with
+              # nothing pushed here when main's display stops honouring
+              # rows.spans. Until AMY1's page is deployed its page has no lanes
+              # fold, and the check says "skip" and exits 0.
+              node scripts/checkPangenomeLaunches.mjs --loci amy1-multiway
+              echo "amy1 exit=$?"
             } 2>&1
           }
 
           probe >canary.log
-          if grep -qE '^(urls|compat|offline) exit=[^0]' canary.log; then
+          if grep -qE '^(urls|compat|offline|amy1) exit=[^0]' canary.log; then
             # One retry before alerting. A canary that reports a transient CDN
             # blip as an outage gets muted, and a muted canary is worse than
             # none, so a failure has to survive twice to count.
@@ -91,14 +101,14 @@ jobs:
             sleep 120
             probe >canary-retry.log
             cat canary-retry.log >>canary.log
-            if grep -qE '^(urls|compat|offline) exit=[^0]' canary-retry.log; then
+            if grep -qE '^(urls|compat|offline|amy1) exit=[^0]' canary-retry.log; then
               echo "status=broken" >>"$GITHUB_OUTPUT"
               # Which section broke, so the rolling issue can say what kind of
-              # failure this is. The three have different causes and different
+              # failure this is. The four have different causes and different
               # fixes, and a body that only ever says "a config is broken"
               # makes the reader open the log to learn which.
               echo "failed_checks=$(
-                grep -oE '^(urls|compat|offline) exit=[^0]' canary-retry.log \
+                grep -oE '^(urls|compat|offline|amy1) exit=[^0]' canary-retry.log \
                   | cut -d' ' -f1 | sort -u | paste -sd, -
               )" >>"$GITHUB_OUTPUT"
             else
@@ -131,6 +141,14 @@ jobs:
                 echo "buildConfigs.ts has regressed and a config is naming an"
                 echo "upstream chrom.sizes/chromAlias/cytoBand again. See ADR 0003"
                 echo "and check-sidecar-urls' MUST_BE_LOCAL."
+                ;;
+              amy1)
+                echo "AMY1's \"Multiway synteny\" link no longer draws as the page"
+                echo "promises on hosted main: the reference header is not 250Kbp,"
+                echo "a row is off the reference's scale, or a row shows a change"
+                echo "label. Likeliest cause: main's MultiWaySyntenyDisplay stopped"
+                echo "reading rows.spans. Rerun locally with"
+                echo "\`pnpm check-pangenome-launches --loci amy1-multiway\`."
                 ;;
               *)
                 echo "A shipped config is failing to boot on a hosted JBrowse release."
