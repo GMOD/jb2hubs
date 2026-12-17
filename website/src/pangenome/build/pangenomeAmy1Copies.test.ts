@@ -462,6 +462,14 @@ test('a copy missing part of its body at a stretch end or a run of N is cut', ()
   assert.equal(cutFlag(c, { length: 20000, nRuns: [] }), 'whole')
   assert.equal(cutFlag(c, { length: 20000, nRuns: [[900, 950]] }), 'cut')
   assert.equal(cutFlag(c, { length: 20000, nRuns: [[100, 600]] }), 'whole')
+  // a short run of N inside a copy blastn covered whole still cuts it
+  assert.equal(
+    cutFlag(
+      { ...c, cov: 1, qFrom: 1 },
+      { length: 20000, nRuns: [[2000, 2020]] },
+    ),
+    'cut',
+  )
   // the stretch starts within the missing part
   assert.equal(
     cutFlag(

@@ -438,14 +438,17 @@ export type CopyFlag = 'cut' | 'whole'
 // and that part would lie past the stretch's end or in a run of N, or a run
 // of N lies inside it: the view marks it. Else whole.
 export function cutFlag(c: Copy, subject: Subject): CopyFlag {
+  // a run of N inside the copy cuts it, even a short one blastn aligns through
+  if (subject.nRuns.some(([s, e]) => s < c.end && c.start - 1 < e)) {
+    return 'cut'
+  }
   if (c.cov >= 1) {
     return 'whole'
   }
   const qlen = BODIES[c.body][1] - BODIES[c.body][0]
   const { lead, trail } = missingFlanks(c, qlen)
   return (lead[0] <= lead[1] && unseen(subject, ...lead)) ||
-    (trail[0] <= trail[1] && unseen(subject, ...trail)) ||
-    subject.nRuns.some(([s, e]) => s < c.end && c.start - 1 < e)
+    (trail[0] <= trail[1] && unseen(subject, ...trail))
     ? 'cut'
     : 'whole'
 }
