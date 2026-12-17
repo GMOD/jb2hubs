@@ -773,9 +773,20 @@ the view's own row, named only in `rows.spans`, under the page's assembly name
 rows setting the page sends (`lanesConfig.ts`), and refuses a span naming
 neither a lane nor the reference. "AMY1" typed opens the example before the gene
 lookup (`featuredExample`), since NCBI files it as a synonym of AMY1A; AMY1A, or
-any other window typed over AMY1, still gets the walk-lanes rules. Ribbons a
-review found doubtful are blanked by name in
-`pangenome-config/amy1/ribbons-excluded.tsv`, each with its reason.
+any other window typed over AMY1, still gets the walk-lanes rules.
+
+**An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
+another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%
+was found there. The rule: minimap2's pieces (cut at 1 kb indels, kept at 2 kb
+and 95%) plus a search of each stretch they leave uncovered, then the best
+same-direction chain by alignment score, then, longest first, whatever newly
+covers either row. The strict rule it replaced (row-unique 31-mers, a copy rule,
+a competing-forward test and a list of ribbons blanked by name) answered "is
+this copy that copy", which the page no longer claims, and its blanks hid real
+alignment: 2,806 of rib3's 3,084 kb of white aligns at 95% or more. The build
+fails a ribbon whose CIGAR is not 95% over 2 kb on the bases, and a white
+stretch of 2 kb that a search on its own matches; the bands are not a way to
+tell copies apart, and the caption says to count copies from the genes.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the

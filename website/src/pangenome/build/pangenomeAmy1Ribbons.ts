@@ -1,19 +1,21 @@
 // Alignment ribbons between the AMY1 locus rows: GRCh38 and one haplotype
 // for each arrangement of amylase genes that five or more HPRC haplotypes
 // carry. These are the pure parts `generatePangenomeAmy1Ribbons.ts` runs: the
-// pick and order of the rows from their gene strings, the ribbon rule over
-// minimap2's alignments in both directions, the 31-mer tests the rule draws
-// by, and the PAF lines it writes. The rule is the spike's (alignments cut at
-// 1 kb indels, a collinear chain on the flanks' strand), then the strict
-// steps: kept only where both alignment directions agree, a forward ribbon
-// only where 31-mers unique in both rows lie on its line, and in each gap
-// between forward ribbons at most one opposite-direction ribbon, the longest
-// piece of either alignment direction, held to 31-mers unique within that gap
-// and vetoed by the rows' own, and blanked where a forward run of about its
-// identity competes with it; of all that, only what the rule run with the
-// rows swapped draws too; and of that, nothing that carries a gene copy onto
-// another family, the wrong strand or no copy, and no opposite-direction
-// ribbon without support from 31-mers unique in both rows.
+// pick and order of the rows from their gene strings, the ribbon rule, the
+// checks on what it draws, the plants, and the PAF lines it writes.
+//
+// A ribbon is an alignment between two rows; white means no alignment of
+// MIN_LEN at MIN_ID was found there. It does not say which copy is which.
+// The rule, per pair of rows (the upper row the query):
+// 1. Candidates: minimap2's alignments of the query to the target, cut at
+//    every indel of SPLIT or more, each piece kept at MIN_LEN in both rows
+//    and MIN_ID; then each stretch of either row those leave uncovered,
+//    searched on its own against the other row, its hits cut and kept alike.
+// 2. The best same-direction chain: pieces in order on both rows, each
+//    trimmed where it overlaps the one before, ranked by alignment score
+//    (minimap2's asm5 scoring recomputed over the piece's bases).
+// 3. Then, longest first, each candidate's runs that newly cover either row.
+// Every drawn run is held again to MIN_LEN and MIN_ID after its trimming.
 import type { Family } from './pangenomeAmy1Copies.ts'
 
 // --------------------------------------------------------------- rows
@@ -240,17 +242,15 @@ export function orderRows(grch38: Row, picked: Row[]) {
   ).map(i => all[i]!)
 }
 
-// ----------------------------------------------------- alignment pieces
+// ------------------------------------------------------------ alignments
 
-// Fixed in the spike before any rerun (ribbons4.py): alignments of block >=
-// 2 kb at 1 - de >= 0.95, cut at every indel >= 1 kb into pieces >= 2 kb in
-// both rows; the flank strand from each row end's 10 kb; samples every 50 bp
+// A piece is cut at every indel of SPLIT or more, and kept, as drawn, at
+// MIN_LEN in both rows and MIN_ID gap-compressed identity
 export const MIN_LEN = 2000
 export const MIN_ID = 0.95
-export const END = 10_000
 export const SPLIT = 1000
-export const STEP = 50
-// minimap2 as the spike and plan ran it, target then query
+// minimap2 as the ribbon builds have run it, target then query; the same
+// for the search of an uncovered stretch
 export const MINIMAP2_ARGS = [
   '-c',
   '-x',
@@ -261,987 +261,682 @@ export const MINIMAP2_ARGS = [
   '-p',
   '0.5',
 ]
+// minimap2's asm5 scoring (-A1 -B19 -O39,81 -E3,1): a gap of k bases costs
+// the lesser of 39 + 3k and 81 + k
+export const MATCH = 1
+export const MISMATCH = 19
+export const gapCost = (k: number) => Math.min(39 + 3 * k, 81 + k)
 
-// [query position, target position], each an aligned base
-export type Sample = [number, number]
-
-export interface Piece {
+export type Op = 'M' | 'I' | 'D'
+// One CIGAR step; on M, the offsets within it where the two bases differ
+// (`annotate` fills them in)
+export interface Step {
+  n: number
+  op: Op
+  mm?: number[]
+}
+// An alignment between a query row and a target row, half-open, in each
+// row's own coordinates. Its steps run along the target; on '-' the query
+// is read backward from qe, as in minimap2's PAF.
+export interface Run {
+  strand: Strand
   qs: number
   qe: number
   ts: number
   te: number
-  strand: Strand
-  samples: Sample[]
-  qlen: number
-  tlen: number
-  primary: boolean
-  // the PAF line the piece was cut from
-  cigar: string
-  lineQ: number
-  lineT: number
+  steps: Step[]
 }
+export interface Scored extends Run {
+  score: number
+  identity: number
+}
+export type Kind = 'chain' | 'cover'
+export interface Drawn extends Scored {
+  kind: Kind
+}
+export type Iv = [number, number]
 
-const CIGAR_OP = /(\d+)([MIDNX=])/g
+const BIG = 1e15
+const CIGAR_OP = /(\d+)([MIDX=])/g
 
-// An alignment's aligned (q, t) samples every STEP bp and its pieces, cut
-// at indels >= SPLIT, of >= MIN_LEN in both rows
-export function piecesOf(x: string[], tags: Record<string, string>): Piece[] {
-  const strand = asStrand(x[4])
-  let t = Number(x[7])
-  const q0 = strand === '+' ? Number(x[2]) : Number(x[3])
-  let q = q0
-  const cigar = tags.cg ?? ''
-  type Cur = {
-    samples: Sample[]
-    q0: number
-    t0: number
-    q1: number
-    t1: number
-  }
-  const out: Cur[] = []
-  let cur: Cur | undefined
-  for (const [, ns, op] of cigar.matchAll(CIGAR_OP)) {
+export function parseCigar(cg: string): Step[] {
+  const out: Step[] = []
+  let read = 0
+  for (const [all, ns, op0] of cg.matchAll(CIGAR_OP)) {
+    read += all.length
+    const op: Op = op0 === 'I' ? 'I' : op0 === 'D' ? 'D' : 'M'
     const n = Number(ns)
-    if (op === 'M' || op === '=' || op === 'X') {
-      cur ??= { samples: [], q0: q, t0: t, q1: q, t1: t }
-      for (let i = 0; i < n; i += STEP) {
-        cur.samples.push([strand === '+' ? q + i : q - i - 1, t + i])
-      }
-      t += n
-      q = strand === '+' ? q + n : q - n
-      cur.q1 = q
-      cur.t1 = t
-    } else {
-      if (n >= SPLIT && cur) {
-        out.push(cur)
-        cur = undefined
-      }
-      if (op === 'I') {
-        q = strand === '+' ? q + n : q - n
-      } else {
-        t += n
-      }
+    const last = out.at(-1)
+    if (last?.op === op) {
+      last.n += n
+    } else if (n > 0) {
+      out.push({ n, op })
     }
   }
-  if (cur) {
-    out.push(cur)
+  if (read !== cg.length) {
+    throw new Error(`a CIGAR with ops other than M, I, D, = and X: ${cg}`)
   }
-  return out.flatMap(c => {
-    const qs = Math.min(c.q0, c.q1)
-    const qe = Math.max(c.q0, c.q1)
-    return qe - qs >= MIN_LEN && c.t1 - c.t0 >= MIN_LEN
-      ? [
-          {
-            qs,
-            qe,
-            ts: c.t0,
-            te: c.t1,
-            strand,
-            samples: c.samples,
-            qlen: Number(x[1]),
-            tlen: Number(x[6]),
-            primary: tags.tp === 'P',
-            cigar,
-            lineQ: q0,
-            lineT: Number(x[7]),
-          },
-        ]
-      : []
-  })
+  return out
 }
 
-// minimap2's PAF to pieces, keeping alignments of block >= MIN_LEN and
-// identity >= MIN_ID
-export function readPaf(text: string): Piece[] {
-  const ps: Piece[] = []
-  for (const l of text.split('\n')) {
-    if (!l) {
+export const cigarOf = (r: Run) => r.steps.map(s => `${s.n}${s.op}`).join('')
+
+// Each step, with the query and target position before it
+export function* walk(r: Run) {
+  const d = r.strand === '+' ? 1 : -1
+  let q = d > 0 ? r.qs : r.qe
+  let t = r.ts
+  for (const s of r.steps) {
+    yield { s, q, t }
+    q += s.op === 'D' ? 0 : d * s.n
+    t += s.op === 'I' ? 0 : s.n
+  }
+}
+
+// A run from steps starting at query position q0 (the high end on '-') and
+// target position t0, without the indels at either end
+function build(
+  strand: Strand,
+  q0: number,
+  t0: number,
+  steps0: Step[],
+): Run | undefined {
+  const d = strand === '+' ? 1 : -1
+  let q = q0
+  let t = t0
+  let i = 0
+  while (i < steps0.length && steps0[i]!.op !== 'M') {
+    const s = steps0[i]!
+    q += s.op === 'I' ? d * s.n : 0
+    t += s.op === 'D' ? s.n : 0
+    i++
+  }
+  let j = steps0.length
+  while (j > i && steps0[j - 1]!.op !== 'M') {
+    j--
+  }
+  if (i >= j) {
+    return undefined
+  }
+  const steps = steps0.slice(i, j)
+  let q1 = q
+  let t1 = t
+  for (const s of steps) {
+    q1 += s.op === 'D' ? 0 : d * s.n
+    t1 += s.op === 'I' ? 0 : s.n
+  }
+  return d > 0
+    ? { strand, qs: q, qe: q1, ts: t, te: t1, steps }
+    : { strand, qs: q1, qe: q, ts: t, te: t1, steps }
+}
+
+const tagOf = (x: string[], tag: string) =>
+  x
+    .slice(12)
+    .find(f => f.startsWith(`${tag}:`))
+    ?.slice(5)
+
+// A PAF line's alignment cut at every indel of `split` or more, in the
+// line's own coordinates
+export function cutAlignment(line: string, split = SPLIT): Run[] {
+  const x = line.split('\t')
+  const strand = asStrand(x[4])
+  const cg = tagOf(x, 'cg')
+  if (cg === undefined) {
+    throw new Error(`a PAF line without a CIGAR: ${x.slice(0, 9).join(' ')}`)
+  }
+  const d = strand === '+' ? 1 : -1
+  let q = d > 0 ? Number(x[2]) : Number(x[3])
+  let t = Number(x[7])
+  let q0 = q
+  let t0 = t
+  let cur: Step[] = []
+  const out: Run[] = []
+  const flush = () => {
+    const r = build(strand, q0, t0, cur)
+    if (r) {
+      out.push(r)
+    }
+    cur = []
+  }
+  for (const s of parseCigar(cg)) {
+    if (s.op !== 'M' && s.n >= split) {
+      flush()
+      q += s.op === 'I' ? d * s.n : 0
+      t += s.op === 'D' ? s.n : 0
+      q0 = q
+      t0 = t
       continue
     }
-    const x = l.split('\t')
-    const tags = Object.fromEntries(
-      x.slice(12).map(t => [t.slice(0, 2), t.slice(5)]),
-    )
-    if (Number(x[10]) >= MIN_LEN && 1 - Number(tags.de ?? '1') >= MIN_ID) {
-      ps.push(...piecesOf(x, tags))
-    }
+    cur.push(s)
+    q += s.op === 'D' ? 0 : d * s.n
+    t += s.op === 'I' ? 0 : s.n
   }
-  return ps
-}
-
-// overlaps of STEP bp or less are the sampling's resolution, not overlap
-export function ov(a: number, b: number, c: number, d: number) {
-  const o = Math.max(0, Math.min(b, d) - Math.max(a, c))
-  return o > STEP ? o : 0
-}
-
-// Runs of consecutive samples that `keep` holds, split where the query jumps
-// over 2 STEP, of >= minLen in both rows
-export function runs(
-  samples: Sample[],
-  keep: (p: Sample) => boolean,
-  minLen: number,
-) {
-  const out: Sample[][] = []
-  let cur: Sample[] = []
-  for (const p of samples) {
-    if (keep(p)) {
-      if (cur.length && Math.abs(p[0] - cur.at(-1)![0]) > 2 * STEP) {
-        out.push(cur)
-        cur = []
-      }
-      cur.push(p)
-    } else if (cur.length) {
-      out.push(cur)
-      cur = []
-    }
-  }
-  if (cur.length) {
-    out.push(cur)
-  }
-  return out.filter(r => {
-    const [qs, qe, ts, te] = span(r)
-    return qe - 1 - qs >= minLen && te - 1 - ts >= minLen
-  })
-}
-
-// [qs, qe, ts, te] of a run, half-open
-export function span(r: Sample[]): [number, number, number, number] {
-  let qs = Infinity
-  let qe = -Infinity
-  let ts = Infinity
-  let te = -Infinity
-  for (const [q, t] of r) {
-    qs = Math.min(qs, q)
-    qe = Math.max(qe, q)
-    ts = Math.min(ts, t)
-    te = Math.max(te, t)
-  }
-  return [qs, qe + 1, ts, te + 1]
-}
-
-export interface Ribbon {
-  kind: string
-  strand: Strand
-  samples: Sample[]
-  piece: Piece
-}
-
-const maxBy = <T>(xs: T[], key: (x: T) => number[]) => {
-  let best: T | undefined
-  let bk: number[] = []
-  for (const x of xs) {
-    const k = key(x)
-    if (best === undefined || pathGreater(k, bk)) {
-      best = x
-      bk = k
-    }
-  }
-  return best
-}
-const pathGreater = (a: number[], b: number[]) => {
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) {
-      return a[i]! > b[i]!
-    }
-  }
-  return false
-}
-
-// The spike's rule (ribbons4.py `rule`): the flank strand, the collinear
-// chain on it, its unambiguous members, extras inside its gaps and reverse
-// pieces clipped to them
-export function spikeRule(ps: Piece[]) {
-  if (!ps.length) {
-    return {
-      drawn: [] as Ribbon[],
-      how: 'no kept alignment',
-      chain: [] as Piece[],
-    }
-  }
-  const { qlen, tlen } = ps[0]!
-  const endStrand = (lo: number, hi: number) =>
-    maxBy(
-      ps.filter(a => a.qs <= lo && a.qe >= hi),
-      a => [a.qe - a.qs],
-    )?.strand
-  const left = endStrand(0, END)
-  const right = endStrand(qlen - END, qlen)
-  let strand: Strand
-  let how: string
-  if (left && left === right) {
-    strand = left
-    how = `flank ends agree (${left})`
-  } else {
-    const tot = new Map<Strand, number>()
-    for (const a of ps) {
-      tot.set(a.strand, (tot.get(a.strand) ?? 0) + a.qe - a.qs)
-    }
-    strand = maxBy([...tot], ([, n]) => [n])![0]
-    how = `flank ends ${left}/${right}: most aligned bases (${strand})`
-  }
-  const cand = ps
-    .filter(a => a.strand === strand)
-    .toSorted((a, b) => a.qs - b.qs || a.ts - b.ts)
-  const best: number[] = []
-  const prev: number[] = []
-  cand.forEach((a, i) => {
-    const w = a.qe - a.qs
-    best.push(w)
-    prev.push(-1)
-    let opt: number[] | undefined
-    for (let j = 0; j < i; j++) {
-      const c = cand[j]!
-      if (c.qe <= a.qs && (strand === '+' ? c.te <= a.ts : a.te <= c.ts)) {
-        const o = [best[j]! + w, -c.qe, -j, j]
-        if (!opt || pathGreater(o, opt)) {
-          opt = o
-        }
-      }
-    }
-    if (opt) {
-      best[i] = opt[0]!
-      prev[i] = opt[3]!
-    }
-  })
-  let i = cand.length
-    ? maxBy(
-        cand.map((_, k) => k),
-        k => [best[k]!, -cand[k]!.qs],
-      )!
-    : -1
-  const chain: Piece[] = []
-  while (i >= 0) {
-    chain.push(cand[i]!)
-    i = prev[i]!
-  }
-  chain.reverse()
-  const drawn: Ribbon[] = []
-  for (const m of chain) {
-    const o = ps.filter(b => b !== m)
-    const amb = o.some(
-      b =>
-        ov(m.qs, m.qe, b.qs, b.qe) >= 0.5 * (m.qe - m.qs) ||
-        ov(m.ts, m.te, b.ts, b.te) >= 0.5 * (m.te - m.ts),
-    )
-    if (!amb) {
-      drawn.push({
-        kind: 'chain',
-        strand: m.strand,
-        samples: m.samples,
-        piece: m,
-      })
-    } else if (
-      m.qs <= 1000 ||
-      m.qe >= qlen - 1000 ||
-      m.ts <= 1000 ||
-      m.te >= tlen - 1000
-    ) {
-      const free = (p: Sample) =>
-        !o.some(
-          b => (b.qs <= p[0] && p[0] < b.qe) || (b.ts <= p[1] && p[1] < b.te),
-        )
-      for (const r of runs(m.samples, free, 1000)) {
-        drawn.push({
-          kind: 'chain flank part',
-          strand: m.strand,
-          samples: r,
-          piece: m,
-        })
-      }
-    }
-  }
-  const BIG = 10 ** 12
-  const qc: number[][] = [
-    [-1, -1, -1, -1],
-    ...chain.map(c => [c.qs, c.qe, c.ts, c.te]),
-    [BIG, BIG, BIG, BIG],
-  ]
-  const gaps: number[][] = []
-  for (let k = 0; k < qc.length - 1; k++) {
-    const a = qc[k]!
-    const b = qc[k + 1]!
-    gaps.push(
-      strand === '+'
-        ? [a[1]!, b[0]!, a[3]!, b[2]!]
-        : [a[1]!, b[0]!, b[3]! < BIG ? b[3]! : -1, a[2]! >= 0 ? a[2]! : BIG],
+  flush()
+  if (q !== (d > 0 ? Number(x[3]) : Number(x[2])) || t !== Number(x[8])) {
+    throw new Error(
+      `a CIGAR that does not span its line: ${x.slice(0, 9).join(' ')}`,
     )
   }
-  const inGap = (p: Sample) =>
-    gaps.some(
-      g => g[0]! <= p[0] && p[0] < g[1]! && g[2]! <= p[1] && p[1] < g[3]!,
-    )
-  const inChain = new Set(chain)
-  for (const a of ps) {
-    if (inChain.has(a)) {
-      continue
-    }
-    const o = ps.filter(b => b !== a)
-    const one2one = o.every(
-      b => ov(a.qs, a.qe, b.qs, b.qe) === 0 && ov(a.ts, a.te, b.ts, b.te) === 0,
-    )
-    if (one2one && a.samples.every(inGap)) {
-      drawn.push({
-        kind: 'extra',
-        strand: a.strand,
-        samples: a.samples,
-        piece: a,
-      })
-    } else if (a.strand !== strand) {
-      for (const r of runs(a.samples, inGap, MIN_LEN)) {
-        const [qs, qe, ts, te] = span(r)
-        if (!o.some(b => ov(qs, qe, b.qs, b.qe) || ov(ts, te, b.ts, b.te))) {
-          drawn.push({
-            kind: 'reverse clip',
-            strand: a.strand,
-            samples: r,
-            piece: a,
-          })
-        }
-      }
-    }
-  }
-  return { drawn, how, chain }
+  return out
 }
 
-// --------------------------------------------------------------- 31-mers
+export const shiftRun = (r: Run, dq: number, dt: number): Run => ({
+  ...r,
+  qs: r.qs + dq,
+  qe: r.qe + dq,
+  ts: r.ts + dt,
+  te: r.te + dt,
+})
 
-export const K = 31
-const RC: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A', N: 'N' }
+// A run read the other way: query and target swapped, insertions and
+// deletions swapped, and on '-' the steps (and each M's offsets) reversed
+export function flipRun<T extends Run>(r: T): T {
+  const steps = r.steps.map(s => ({
+    ...s,
+    op: s.op === 'I' ? ('D' as const) : s.op === 'D' ? ('I' as const) : s.op,
+    mm:
+      s.mm && r.strand === '-' ? s.mm.map(o => s.n - 1 - o).toReversed() : s.mm,
+  }))
+  return {
+    ...r,
+    qs: r.ts,
+    qe: r.te,
+    ts: r.qs,
+    te: r.qe,
+    steps: r.strand === '-' ? steps.toReversed() : steps,
+  }
+}
 
+const COMP: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
 export function revcomp(s: string) {
   let out = ''
   for (let i = s.length - 1; i >= 0; i--) {
-    out += RC[s[i]!] ?? 'N'
+    out += COMP[s[i]!.toUpperCase()] ?? 'N'
   }
   return out
 }
 
-// Each 31-mer occurring once in `seq` (either strand), to its position and
-// its orientation (1 where the 31-mer read forward is the canonical one)
-export type Unique = Map<string, number>
-const packed = (pos: number, st: number) => pos * 2 + (st > 0 ? 1 : 0)
-const posOf = (v: number) => Math.floor(v / 2)
-const stOf = (v: number) => (v % 2 ? 1 : -1)
+// The query base aligned at offset i of an M step at query position q
+const queryBase = (qSeq: string, strand: Strand, q: number, i: number) =>
+  strand === '+'
+    ? qSeq[q + i]!.toUpperCase()
+    : (COMP[qSeq[q - 1 - i]!.toUpperCase()] ?? 'N')
+const same = (a: string, b: string) => a === b && a !== 'N'
 
-export function uniqueKmers(seq: string): Unique {
-  const s = seq.toUpperCase()
-  const r = revcomp(s)
-  const L = s.length
-  const seen = new Map<string, number>()
-  for (let i = 0; i + K <= L; i++) {
-    const k = s.slice(i, i + K)
-    if (k.includes('N')) {
+// The run with each M step's differing offsets read off the bases
+export function annotate(r: Run, qSeq: string, tSeq: string): Run {
+  const steps: Step[] = []
+  for (const { s, q, t } of walk(r)) {
+    if (s.op !== 'M') {
+      steps.push({ n: s.n, op: s.op })
       continue
     }
-    const rk = r.slice(L - i - K, L - i)
-    const [key, st] = k < rk ? [k, 1] : [rk, -1]
-    seen.set(key, seen.has(key) ? -1 : packed(i, st))
-  }
-  for (const [k, v] of seen) {
-    if (v < 0) {
-      seen.delete(k)
-    }
-  }
-  return seen
-}
-
-// 31-mers unique in both rows: [query position, target position, +1 where
-// they read the same way, -1 where opposite]
-export type Anchor = [number, number, number]
-
-export function anchors(u: Unique, v: Unique, qOff = 0, tOff = 0): Anchor[] {
-  const out: Anchor[] = []
-  for (const [k, p] of u) {
-    const w = v.get(k)
-    if (w !== undefined) {
-      out.push([posOf(p) + qOff, posOf(w) + tOff, stOf(p) * stOf(w)])
-    }
-  }
-  return out.toSorted((a, b) => a[0] - b[0])
-}
-
-const lowerBound = (xs: number[], x: number) => {
-  let lo = 0
-  let hi = xs.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (xs[mid]! < x) {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  return lo
-}
-
-// The anchors whose query base lies in a ribbon: on its line (target within
-// 1 kb of the ribbon's sample at that query base) and strand, or off it.
-// `anc` sorted by query position.
-export function tally(
-  rb: { strand: Strand; samples: Sample[] },
-  anc: Anchor[],
-) {
-  const [qs, qe] = span(rb.samples)
-  const rr = rb.samples.toSorted((a, b) => a[0] - b[0] || a[1] - b[1])
-  const qq = rr.map(p => p[0])
-  const sign = rb.strand === '+' ? 1 : -1
-  let good = 0
-  let bad = 0
-  const aq = anc.map(a => a[0])
-  for (let k = lowerBound(aq, qs); k < anc.length && anc[k]![0] < qe; k++) {
-    const [q, t, s] = anc[k]!
-    const i = Math.min(lowerBound(qq, q), rr.length - 1)
-    if (s === sign && Math.abs(rr[i]![1] - t) <= 1000) {
-      good++
-    } else {
-      bad++
-    }
-  }
-  return { good, bad }
-}
-
-// at least 20 unique 31-mers on the ribbon's line, and at most 2% as many off
-export const MIN_ON_LINE = 20
-export const MAX_OFF_LINE = 0.02
-export function judge(
-  rb: { strand: Strand; samples: Sample[] },
-  anc: Anchor[],
-) {
-  const { good, bad } = tally(rb, anc)
-  return good >= MIN_ON_LINE && bad <= MAX_OFF_LINE * good
-}
-
-// a ribbon the rows' own 31-mers contradict: more off its line than on
-export function contradicted(
-  rb: { strand: Strand; samples: Sample[] },
-  anc: Anchor[],
-) {
-  const { good, bad } = tally(rb, anc)
-  return bad > good
-}
-
-// ------------------------------------------------------- the strict rule
-
-// An alignment piece read the other way: query and target swapped, its
-// CIGAR's insertions and deletions swapped, and an opposite-direction
-// piece's ops in reverse
-export function flipPiece(p: Piece): Piece {
-  const ops = [...p.cigar.matchAll(CIGAR_OP)].map(
-    ([, n, op]) => `${n}${op === 'I' ? 'D' : op === 'D' ? 'I' : op}`,
-  )
-  let qEnd = p.lineQ
-  if (p.strand === '-') {
-    // the old target's end: the line's target start plus its target bases
-    qEnd = p.lineT
-    for (const [, n, op] of p.cigar.matchAll(CIGAR_OP)) {
-      qEnd += op === 'I' ? 0 : Number(n)
-    }
-  }
-  return {
-    ...p,
-    qs: p.ts,
-    qe: p.te,
-    ts: p.qs,
-    te: p.qe,
-    qlen: p.tlen,
-    tlen: p.qlen,
-    // target ascending, as piecesOf gives them
-    samples: (p.strand === '-' ? p.samples.toReversed() : p.samples).map(
-      ([q, t]) => [t, q] as Sample,
-    ),
-    cigar: (p.strand === '-' ? ops.toReversed() : ops).join(''),
-    lineQ: p.strand === '-' ? qEnd : p.lineT,
-    lineT: p.strand === '-' ? p.lineQ - lineQueryBases(p.cigar) : p.lineQ,
-  }
-}
-const lineQueryBases = (cigar: string) => {
-  let n = 0
-  for (const [, k, op] of cigar.matchAll(CIGAR_OP)) {
-    n += op === 'D' ? 0 : Number(k)
-  }
-  return n
-}
-
-// Swap a ribbon's rows
-export function flipRibbon(r: Ribbon): Ribbon {
-  return { ...r, samples: r.samples.map(([q, t]) => [t, q] as Sample) }
-}
-
-// The runs of `d1`'s samples within 150 bp of a sample of `d2` on the same
-// strand and within a 100 bp bin of the query, both of one pair, of >= 1 kb
-export function agree(d1: Ribbon[], d2: Ribbon[]) {
-  const idx = new Map<string, number[]>()
-  for (const r of d2) {
-    for (const [q, t] of r.samples) {
-      const k = `${r.strand}${Math.floor(q / 100)}`
-      const v = idx.get(k)
-      if (v) {
-        v.push(t)
-      } else {
-        idx.set(k, [t])
+    const mm: number[] = []
+    for (let i = 0; i < s.n; i++) {
+      if (!same(queryBase(qSeq, r.strand, q, i), tSeq[t + i]!.toUpperCase())) {
+        mm.push(i)
       }
     }
+    steps.push({ n: s.n, op: 'M', mm })
   }
-  const out: Ribbon[] = []
-  for (const r of d1) {
-    const near = (p: Sample) =>
-      [-1, 0, 1].some(i =>
-        (idx.get(`${r.strand}${Math.floor(p[0] / 100) + i}`) ?? []).some(
-          t => Math.abs(t - p[1]) <= 150,
-        ),
-      )
-    for (const run of runs(r.samples, near, 1000)) {
-      out.push({ ...r, samples: run })
-    }
-  }
-  return out
+  return { ...r, steps }
 }
 
-export interface PairInput {
-  // query's and target's bases, and query-to-target and target-to-query PAF
-  qSeq: string
-  tSeq: string
-  forward: string
-  reverse: string
-  // each row's unique 31-mers, if already counted
-  qUnique?: Unique
-  tUnique?: Unique
-  // where the gap step's longest piece comes from: the query-to-target
-  // alignment, or both directions'
-  gapPool?: 'one' | 'both'
-  // each row's gene copies, in the row's own coordinates (0 at its first
-  // base), for the copy rule
-  qCopies: RowCopy[]
-  tCopies: RowCopy[]
-}
-
-// What the rule blanked after drawing, and why
-export type Blank = 'copy' | 'competing forward' | 'no evidence'
-export interface Blanked {
-  why: Blank
-  ribbon: Ribbon
-  detail: string
-}
-
-// The strict rule over one pair, then kept only where the rule run with
-// the rows swapped draws the same. Run one way, as the plan's experiment
-// did, 20 of 91 real pairs differed by over 1 kb swapped, mostly a gap
-// ribbon one alignment direction's longest piece gave and the other's did
-// not; kept where both ways agree but each gap's piece from one direction,
-// the plants' flips drawn fell from 104 to 84; with each gap's longest piece
-// from both directions' alignments (`gapPool: 'both'`, the default) they
-// are 112, none with over 2 kb false. `spike` is the spike rule's
-// drawing of the query-to-target alignment, for the plants to compare
-// against.
-// Of what both ways agree on, a ribbon is then blanked where it carries a
-// gene copy onto another family, the wrong strand or no copy
-// (`copyBreaks`), and an opposite-direction ribbon is blanked where 31-mers
-// unique in both rows do not support it (`judge`; none at all is no
-// support).
-export function strictRibbons(input0: PairInput) {
-  const input: PairInput = { gapPool: 'both', ...input0 }
-  const qUnique = input.qUnique ?? uniqueKmers(input.qSeq)
-  const tUnique = input.tUnique ?? uniqueKmers(input.tSeq)
-  const ab = strictOneWay({ ...input, qUnique, tUnique })
-  const ba = strictOneWay({
-    qSeq: input.tSeq,
-    tSeq: input.qSeq,
-    forward: input.reverse,
-    reverse: input.forward,
-    qUnique: tUnique,
-    tUnique: qUnique,
-    gapPool: input.gapPool,
-    qCopies: input.tCopies,
-    tCopies: input.qCopies,
-  })
-  const agreed = agree(ab.ribbons, ba.ribbons.map(flipRibbon))
-  const blanked: Blanked[] = [
-    ...ab.blanked,
-    ...ba.blanked.map(b => ({ ...b, ribbon: flipRibbon(b.ribbon) })),
-  ]
-  const ribbons: Ribbon[] = []
-  for (const rb of agreed) {
-    const br = copyBreaks(rb, input.qCopies, input.tCopies)
-    if (br.length) {
-      blanked.push({ why: 'copy', ribbon: rb, detail: describeBreaks(br) })
-      continue
-    }
-    if (rb.strand === '-' && !judge(rb, ab.anchors)) {
-      const { good, bad } = tally(rb, ab.anchors)
-      blanked.push({
-        why: 'no evidence',
-        ribbon: rb,
-        detail: `row-unique 31-mers ${good} for, ${bad} against`,
-      })
-      continue
-    }
-    ribbons.push(rb)
-  }
-  return {
-    ribbons,
-    spike: ab.spike,
-    blanked,
-    vetoed: [...ab.vetoed, ...ba.vetoed.map(flipRibbon)],
-    oneWay: ab.ribbons,
-    anchors: ab.anchors,
-  }
-}
-
-// The strict rule with the query's alignment to the target leading
-export function strictOneWay(input: PairInput) {
-  const { qSeq, tSeq } = input
-  const ps = readPaf(input.forward)
-  const d1 = spikeRule(ps).drawn
-  const d2 = spikeRule(readPaf(input.reverse)).drawn
-  const d = agree(d1, d2.map(flipRibbon))
-  const anc = anchors(
-    input.qUnique ?? uniqueKmers(qSeq),
-    input.tUnique ?? uniqueKmers(tSeq),
-  )
-  // forward ribbons on their line, each starting past every earlier one's
-  // target end
-  const fw0 = d
-    .filter(x => x.strand === '+' && judge(x, anc))
-    .map(x => ({ x, s: span(x.samples) }))
-    .toSorted((a, b) => {
-      for (let i = 0; i < 4; i++) {
-        if (a.s[i] !== b.s[i]) {
-          return a.s[i]! - b.s[i]!
-        }
-      }
-      return 0
-    })
-  const fw = fw0.filter((a, i) =>
-    fw0.slice(0, i).every(b => b.s[3] <= a.s[2] + 100),
-  )
-  const out: Ribbon[] = fw.map(a => ({ ...a.x, kind: 'forward' }))
-  const vetoed: Ribbon[] = []
-  const blanked: Blanked[] = []
-  for (let k = 0; k + 1 < fw.length; k++) {
-    const a = fw[k]!.s
-    const b = fw[k + 1]!.s
-    const g = [a[1], b[0], a[3], b[2]] as const
-    if (g[1] - g[0] < MIN_LEN || g[3] - g[2] < MIN_LEN) {
-      continue
-    }
-    const inG = (p: Sample) =>
-      g[0] <= p[0] && p[0] < g[1] && g[2] <= p[1] && p[1] < g[3]
-    const pool =
-      input.gapPool === 'both'
-        ? [...ps, ...readPaf(input.reverse).map(flipPiece)]
-        : ps
-    const rs = pool.flatMap(x =>
-      runs(x.samples, inG, 1000).map(r => ({
-        strand: x.strand,
-        samples: r,
-        piece: x,
-      })),
-    )
-    if (!rs.length) {
-      continue
-    }
-    const L = maxBy(rs, r => [r.samples.length])!
-    if (L.strand !== '-') {
-      continue
-    }
-    const rbL: Ribbon = {
-      kind: 'gap',
-      strand: '-',
-      samples: L.samples,
-      piece: L.piece,
-    }
-    const idL = identity(rbL, qSeq, tSeq)
-    const [lqs, lqe, lts, lte] = span(L.samples)
-    const rival = rs.find(r => {
-      if (r.strand !== '+') {
-        return false
-      }
-      const [qs, qe, ts, te] = span(r.samples)
-      return (
-        ov(qs, qe, lqs, lqe) >= COMPETE_OVERLAP * (lqe - lqs) &&
-        ov(ts, te, lts, lte) >= COMPETE_OVERLAP * (lte - lts) &&
-        identity({ ...r, kind: 'forward' }, qSeq, tSeq) >=
-          idL - COMPETE_IDENTITY
-      )
-    })
-    if (rival) {
-      const [qs, qe, ts, te] = span(rival.samples)
-      blanked.push({
-        why: 'competing forward',
-        ribbon: rbL,
-        detail: `forward ${qs}-${qe} on ${ts}-${te} at ${identity({ ...rival, kind: 'forward' }, qSeq, tSeq).toFixed(4)}, inverted at ${idL.toFixed(4)}`,
-      })
-      continue
-    }
-    const local = anchors(
-      uniqueKmersAll(qSeq.slice(g[0], g[1])),
-      uniqueKmersAll(tSeq.slice(g[2], g[3])),
-      g[0],
-      g[2],
-    )
-    if (judge(rbL, local)) {
-      if (contradicted(rbL, anc)) {
-        vetoed.push(rbL)
-      } else {
-        out.push(rbL)
-      }
-    }
-  }
-  return { ribbons: out, spike: d1, vetoed, blanked, anchors: anc }
-}
-
-// Unique 31-mers counting those with N too, as the planner's gap test did
-export function uniqueKmersAll(seq: string): Unique {
-  const s = seq.toUpperCase()
-  const r = revcomp(s)
-  const L = s.length
-  const seen = new Map<string, number>()
-  for (let i = 0; i + K <= L; i++) {
-    const k = s.slice(i, i + K)
-    const rk = r.slice(L - i - K, L - i)
-    const [key, st] = k < rk ? [k, 1] : [rk, -1]
-    seen.set(key, seen.has(key) ? -1 : packed(i, st))
-  }
-  for (const [k, v] of seen) {
-    if (v < 0) {
-      seen.delete(k)
-    }
-  }
-  return seen
-}
-
-// --------------------------------------------- competing forward, copies
-
-// An opposite-direction gap ribbon is blanked where a forward run in the same
-// gap overlaps 25% or more of it in both rows at an identity no more than
-// 0.001 below its own
-export const COMPETE_OVERLAP = 0.25
-export const COMPETE_IDENTITY = 0.001
-
-// A ribbon's gap-compressed identity over its clipped CIGAR, from the bases:
-// matches over aligned columns plus indel events, as minimap2's `de`
-export function identity(rb: Ribbon, qSeq: string, tSeq: string) {
-  const c = clipCigar(rb)
-  const qb =
-    rb.strand === '+' ? qSeq.slice(c.qs, c.qe) : revcomp(qSeq.slice(c.qs, c.qe))
-  let i = 0
-  let j = c.ts
-  let matches = 0
+// Score and gap-compressed identity (matches over aligned columns plus
+// indel events, as minimap2's `de`) of an annotated run
+export function measure(r: Run) {
   let cols = 0
-  for (const [n, op] of c.ops) {
-    if (op === 'M') {
-      for (let k = 0; k < n; k++) {
-        matches += qb[i + k] === tSeq[j + k]!.toUpperCase() ? 1 : 0
+  let diff = 0
+  let events = 0
+  let gapBases = 0
+  let score = 0
+  for (const s of r.steps) {
+    if (s.op === 'M') {
+      if (!s.mm) {
+        throw new Error('measure needs an annotated run')
       }
-      cols += n
-      i += n
-      j += n
+      cols += s.n
+      diff += s.mm.length
+      score += (s.n - s.mm.length) * MATCH - s.mm.length * MISMATCH
     } else {
-      cols += 1
-      if (op === 'I') {
-        i += n
-      } else {
-        j += n
-      }
+      events++
+      gapBases += s.n
+      score -= gapCost(s.n)
     }
   }
-  return cols ? matches / cols : 0
+  const matches = cols - diff
+  return {
+    matches,
+    block: cols + gapBases,
+    identity: cols ? matches / (cols + events) : 0,
+    score,
+  }
 }
 
-// A ribbon's aligned blocks: query [qs, qe) on target [ts, te), the query
-// read backward on '-'
-export type Block = [number, number, number, number]
-export function blocksOf(rb: Ribbon): Block[] {
-  const c = clipCigar(rb)
-  const out: Block[] = []
-  let t = c.ts
-  let q = rb.strand === '+' ? c.qs : c.qe
-  for (const [n, op] of c.ops) {
-    if (op === 'M') {
-      out.push(rb.strand === '+' ? [q, q + n, t, t + n] : [q - n, q, t, t + n])
-      q += rb.strand === '+' ? n : -n
-      t += n
-    } else if (op === 'I') {
-      q += rb.strand === '+' ? n : -n
+export const scored = (r: Run): Scored => {
+  const m = measure(r)
+  return { ...r, score: m.score, identity: m.identity }
+}
+
+export const passes = (r: Scored) =>
+  Math.min(r.qe - r.qs, r.te - r.ts) >= MIN_LEN && r.identity >= MIN_ID
+
+// The pieces of minimap2's alignments kept as candidates: cut, placed in
+// the pair's coordinates by `place`, read off the bases, and kept at MIN_LEN
+// and MIN_ID
+export function candidatesOf(
+  paf: string,
+  qSeq: string,
+  tSeq: string,
+  place: (r: Run) => Run = r => r,
+): Scored[] {
+  return paf
+    .split('\n')
+    .filter(l => l.trim())
+    .flatMap(l => cutAlignment(l))
+    .map(r => scored(annotate(place(r), qSeq, tSeq)))
+    .filter(passes)
+}
+
+// ------------------------------------------------------------- intervals
+
+export function union(v: Iv[]): Iv[] {
+  const out: Iv[] = []
+  for (const [a, b] of v.toSorted((x, y) => x[0] - y[0] || x[1] - y[1])) {
+    if (b <= a) {
+      continue
+    }
+    const last = out.at(-1)
+    if (last && a <= last[1]) {
+      last[1] = Math.max(last[1], b)
     } else {
-      t += n
+      out.push([a, b])
     }
   }
   return out
 }
 
-// [s, e) of one row lifted through the blocks onto the other (side 0: from
-// the query)
-export function lift(
-  blocks: Block[],
-  strand: Strand,
-  s: number,
-  e: number,
-  side: 0 | 1,
-) {
-  const out: [number, number][] = []
-  for (const [qs, qe, ts, te] of blocks) {
-    const [a, b, c, d] = side === 0 ? [qs, qe, ts, te] : [ts, te, qs, qe]
-    const lo = Math.max(a, s)
-    const hi = Math.min(b, e)
-    if (lo < hi) {
-      out.push(
-        strand === '+'
-          ? [c + lo - a, c + hi - a]
-          : [d - (hi - a), d - (lo - a)],
-      )
-    }
-  }
-  return out
-}
-
-const overlapBp = (iv: [number, number][], s: number, e: number) =>
-  iv.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, e) - Math.max(a, s)), 0)
-
-// A copy counts once a ribbon covers 500 bp of it; it is carried wrong onto
-// another family's copy or the wrong strand of its own family's (relative to
-// the ribbon's direction) by 200 bp or more (lift.py's floor), or onto no
-// copy where less than half of what is covered lands on one
-export const COPY_COVER = 500
-export const COPY_WRONG = 200
-export type BreakKind = 'family' | 'strand' | 'non-copy'
-export interface CopyBreak {
-  side: 0 | 1
-  copy: RowCopy
-  covered: number
-  kind: BreakKind
-  onto?: RowCopy
-}
-export function copyBreaks(
-  rb: Ribbon,
-  qCopies: RowCopy[],
-  tCopies: RowCopy[],
-): CopyBreak[] {
-  if (!qCopies.length && !tCopies.length) {
-    return []
-  }
-  const bl = blocksOf(rb)
-  const out: CopyBreak[] = []
-  for (const side of [0, 1] as const) {
-    const [mine, theirs] = side === 0 ? [qCopies, tCopies] : [tCopies, qCopies]
-    for (const c of mine) {
-      const iv = lift(bl, rb.strand, c.start, c.end, side)
-      const covered = iv.reduce((n, [a, b]) => n + b - a, 0)
-      if (covered < COPY_COVER) {
+export function subtract(a: Iv[], b: Iv[]): Iv[] {
+  const out: Iv[] = []
+  const bs = union(b)
+  for (const [s0, e] of a) {
+    let s = s0
+    for (const [x, y] of bs) {
+      if (y <= s || x >= e) {
         continue
       }
-      let onCopy = 0
-      let worst: { kind: BreakKind; onto: RowCopy; bp: number } | undefined
-      for (const o of theirs) {
-        const bp = overlapBp(iv, o.start, o.end)
-        onCopy += bp
-        const kind: BreakKind | undefined =
-          o.family !== c.family
-            ? 'family'
-            : (o.strand === c.strand) !== (rb.strand === '+')
-              ? 'strand'
-              : undefined
-        if (kind && bp >= COPY_WRONG && (!worst || bp > worst.bp)) {
-          worst = { kind, onto: o, bp }
+      if (x > s) {
+        out.push([s, x])
+      }
+      s = Math.max(s, y)
+      if (s >= e) {
+        break
+      }
+    }
+    if (s < e) {
+      out.push([s, e])
+    }
+  }
+  return out
+}
+
+export const total = (v: Iv[]) => v.reduce((s, [a, b]) => s + b - a, 0)
+const inIv = (v: Iv[], p: number) => v.some(([a, b]) => a <= p && p < b)
+export const qSpan = (r: Run): Iv => [r.qs, r.qe]
+export const tSpan = (r: Run): Iv => [r.ts, r.te]
+
+const long = (v: Iv[]) => v.filter(([a, b]) => b - a >= MIN_LEN)
+// The stretches of MIN_LEN or more of each row `runs` leave uncovered
+export function white(runs: Run[], qLen: number, tLen: number) {
+  return {
+    q: long(subtract([[0, qLen]], runs.map(qSpan))),
+    t: long(subtract([[0, tLen]], runs.map(tSpan))),
+  }
+}
+
+// ------------------------------------------------------------- the rule
+
+// The parts of a run where `keep` holds of (query base free, target base
+// free), cut at the ends of the free intervals; a run is broken where a base
+// is dropped, and keeps the indels between the bases it keeps
+export function clip(
+  r: Run,
+  qFree: Iv[],
+  tFree: Iv[],
+  keep: (inQ: boolean, inT: boolean) => boolean,
+): Run[] {
+  const d = r.strand === '+' ? 1 : -1
+  const out: Run[] = []
+  let cur: Step[] = []
+  let q0 = 0
+  let t0 = 0
+  const flush = () => {
+    const b = build(r.strand, q0, t0, cur)
+    if (b) {
+      out.push(b)
+    }
+    cur = []
+  }
+  for (const { s, q, t } of walk(r)) {
+    if (s.op !== 'M') {
+      if (cur.length) {
+        cur.push({ n: s.n, op: s.op })
+      }
+      continue
+    }
+    const cuts = new Set([0, s.n])
+    for (const [a, b] of qFree) {
+      for (const p of [a, b]) {
+        const i = d > 0 ? p - q : q - p
+        if (i > 0 && i < s.n) {
+          cuts.add(i)
         }
       }
-      if (worst) {
-        out.push({ side, copy: c, covered, kind: worst.kind, onto: worst.onto })
-      } else if (onCopy < covered / 2) {
-        out.push({ side, copy: c, covered, kind: 'non-copy' })
+    }
+    for (const [a, b] of tFree) {
+      for (const p of [a, b]) {
+        if (p - t > 0 && p - t < s.n) {
+          cuts.add(p - t)
+        }
+      }
+    }
+    const cs = [...cuts].toSorted((x, y) => x - y)
+    for (let k = 0; k + 1 < cs.length; k++) {
+      const x = cs[k]!
+      const y = cs[k + 1]!
+      const qBase = d > 0 ? q + x : q - 1 - x
+      if (!keep(inIv(qFree, qBase), inIv(tFree, t + x))) {
+        flush()
+        continue
+      }
+      if (!cur.length) {
+        q0 = d > 0 ? q + x : q - x
+        t0 = t + x
+      }
+      const mm = s.mm?.filter(o => o >= x && o < y).map(o => o - x)
+      const last = cur.at(-1)
+      if (last?.op === 'M') {
+        last.n += y - x
+        if (last.mm && mm) {
+          last.mm.push(...mm.map(o => o + last.n - (y - x)))
+        }
+      } else {
+        cur.push(mm ? { n: y - x, op: 'M', mm } : { n: y - x, op: 'M' })
+      }
+    }
+  }
+  flush()
+  return out
+}
+
+const both = (a: boolean, b: boolean) => a && b
+const either = (a: boolean, b: boolean) => a || b
+
+// `b` after `a` in order on both rows, the same direction: on '+' both rows
+// run up, on '-' the query runs down
+const follows = (a: Run, b: Run) =>
+  b.ts > a.ts &&
+  b.te > a.te &&
+  (a.strand === '+' ? b.qs > a.qs && b.qe > a.qe : b.qs < a.qs && b.qe < a.qe)
+
+// What of `b` lies past `a` on both rows, if it still passes
+function tail(a: Run, b: Scored): Scored | undefined {
+  const q: Iv = a.strand === '+' ? [a.qe, BIG] : [-BIG, a.qs]
+  const [r] = clip(b, [q], [[a.te, BIG]], both)
+  const s = r && scored(r)
+  return s && passes(s) ? s : undefined
+}
+
+export type Rank = 'score' | 'length'
+const worth = (r: Scored, rank: Rank) =>
+  rank === 'score' ? r.score : Math.min(r.qe - r.qs, r.te - r.ts)
+
+// The best chain of one direction's candidates, in order on both rows, each
+// trimmed past the one before, by the sum of `rank` over what is drawn; of
+// chains equally good, the one ending earliest in sort order
+export function bestChain(cands: Scored[], strand: Strand, rank: Rank) {
+  const F = cands
+    .filter(c => c.strand === strand)
+    .toSorted((a, b) =>
+      strand === '+'
+        ? a.qs - b.qs || a.ts - b.ts || a.qe - b.qe || a.te - b.te
+        : a.ts - b.ts || b.qe - a.qe || a.te - b.te || b.qs - a.qs,
+    )
+  const best: { v: number; prev: number; run: Scored }[] = []
+  for (const [k, c] of F.entries()) {
+    let b = { v: worth(c, rank), prev: -1, run: c }
+    for (let j = 0; j < k; j++) {
+      if (!follows(F[j]!, c)) {
+        continue
+      }
+      const tl = tail(F[j]!, c)
+      if (tl && best[j]!.v + worth(tl, rank) > b.v) {
+        b = { v: best[j]!.v + worth(tl, rank), prev: j, run: tl }
+      }
+    }
+    best.push(b)
+  }
+  let k = -1
+  for (const [i, b] of best.entries()) {
+    if (k < 0 || b.v > best[k]!.v) {
+      k = i
+    }
+  }
+  const runs: Scored[] = []
+  const value = k < 0 ? 0 : best[k]!.v
+  while (k >= 0) {
+    runs.push(best[k]!.run)
+    k = best[k]!.prev
+  }
+  return { runs: runs.toReversed(), value }
+}
+
+const extent = (r: Run) => r.qe - r.qs + r.te - r.ts
+// Steps 2 and 3 of the rule over a pair's candidates
+export function drawPair(
+  cands: Scored[],
+  qLen: number,
+  tLen: number,
+  rank: Rank = 'score',
+): Drawn[] {
+  const plus = bestChain(cands, '+', rank)
+  const minus = bestChain(cands, '-', rank)
+  const chain = minus.value > plus.value ? minus : plus
+  let qFree: Iv[] = [[0, qLen]]
+  let tFree: Iv[] = [[0, tLen]]
+  const out: Drawn[] = []
+  const put = (r: Scored, kind: Kind) => {
+    out.push({ ...r, kind })
+    qFree = subtract(qFree, [qSpan(r)])
+    tFree = subtract(tFree, [tSpan(r)])
+  }
+  for (const r of chain.runs) {
+    put(r, 'chain')
+  }
+  for (const c of cands.toSorted(
+    (a, b) =>
+      extent(b) - extent(a) ||
+      b.score - a.score ||
+      a.qs - b.qs ||
+      a.ts - b.ts ||
+      cmp(a.strand, b.strand),
+  )) {
+    for (const r of clip(c, qFree, tFree, either)) {
+      const s = scored(r)
+      if (passes(s)) {
+        put(s, 'cover')
       }
     }
   }
   return out
 }
 
-export const describeBreaks = (br: CopyBreak[]) =>
-  br
-    .map(
-      b =>
-        `${b.side === 0 ? 'query' : 'target'} ${b.copy.family}${b.copy.strand} ${b.copy.start}-${b.copy.end} (${b.covered} bp covered) onto ${b.onto ? `${b.onto.family}${b.onto.strand} ${b.onto.start}-${b.onto.end}` : 'no copy'}: ${b.kind}`,
-    )
-    .join('; ')
-
-// A row's copies moved to its own coordinates
-export const copiesIn = (r: { start: number; copies: RowCopy[] }) =>
-  r.copies.map(c => ({ ...c, start: c.start - r.start, end: c.end - r.start }))
-
-// ------------------------------------------------------------- PAF out
-
-// The ribbon's CIGAR: its piece's alignment from the ribbon's first sample's
-// target base to its last's, with the query span that covers
-export function clipCigar(rb: Ribbon) {
-  const { piece } = rb
-  const strand = piece.strand
-  const tA = rb.samples[0]![1]
-  const tB = rb.samples.at(-1)![1]
-  if (tB < tA) {
-    throw new Error(
-      `a ribbon's samples run backward on the target: ${tA}-${tB}`,
-    )
-  }
-  const ops: [number, string][] = []
-  const push = (n: number, op: string) => {
-    if (n <= 0) {
-      return
-    }
-    const last = ops.at(-1)
-    if (last?.[1] === op) {
-      last[0] += n
-    } else {
-      ops.push([n, op])
+// A pair's candidates (step 1): the alignments' pieces, and the hits of
+// each stretch of either row they leave uncovered, searched on its own.
+// `search(side, s, e)` returns minimap2's PAF of that row's [s, e) (the
+// query) against the other row (the target).
+export type Search = (side: 'q' | 't', s: number, e: number) => Promise<string>
+export async function searchWhite(
+  cover: Run[],
+  qSeq: string,
+  tSeq: string,
+  search: Search,
+) {
+  const w = white(cover, qSeq.length, tSeq.length)
+  const hits: Scored[] = []
+  let searched = 0
+  for (const side of ['q', 't'] as const) {
+    for (const [s, e] of w[side]) {
+      searched++
+      const paf = await search(side, s, e)
+      hits.push(
+        ...candidatesOf(paf, qSeq, tSeq, r =>
+          side === 'q' ? shiftRun(r, s, 0) : flipRun(shiftRun(r, s, 0)),
+        ),
+      )
     }
   }
-  let t = piece.lineT
-  let q = piece.lineQ
-  let qFirst: number | undefined
-  for (const [, ns, op0] of piece.cigar.matchAll(CIGAR_OP)) {
+  return { hits, searched, white: w }
+}
+
+export async function candidatesFor(
+  paf: string,
+  qSeq: string,
+  tSeq: string,
+  search: Search,
+) {
+  const aligned = candidatesOf(paf, qSeq, tSeq)
+  const found = await searchWhite(aligned, qSeq, tSeq, search)
+  return { aligned, found: found.hits, all: [...aligned, ...found.hits] }
+}
+
+// --------------------------------------------------------------- checks
+
+// A written line's alignment recomputed from the two rows' bases, apart
+// from the rule's own bookkeeping: its CIGAR must span its coordinates,
+// and its gap-compressed identity is read base by base. `qStart` and
+// `tStart` are the rows' contig starts.
+export function lineAlignment(
+  line: string,
+  qSeq: string,
+  tSeq: string,
+  qStart: number,
+  tStart: number,
+) {
+  const x = line.split('\t')
+  const strand = asStrand(x[4])
+  const qs = Number(x[2]) - qStart
+  const qe = Number(x[3]) - qStart
+  const ts = Number(x[7]) - tStart
+  const te = Number(x[8]) - tStart
+  const cg = tagOf(x, 'cg') ?? ''
+  const problem =
+    qs < 0 || ts < 0 || qe > qSeq.length || te > tSeq.length
+      ? 'lies outside its rows'
+      : undefined
+  let q = strand === '+' ? qs : qe
+  let t = ts
+  let cols = 0
+  let matches = 0
+  let events = 0
+  for (const [, ns, op] of cg.matchAll(CIGAR_OP)) {
     const n = Number(ns)
-    const op = op0 === '=' || op0 === 'X' ? 'M' : op0!
-    if (op === 'M') {
-      const a = Math.max(t, tA)
-      const b = Math.min(t + n, tB + 1)
-      if (a < b) {
-        qFirst ??= strand === '+' ? q + (a - t) : q - (a - t) - 1
-        push(b - a, 'M')
-      }
+    if (op === 'I') {
+      events++
+      q += strand === '+' ? n : -n
+    } else if (op === 'D') {
+      events++
       t += n
-      q = strand === '+' ? q + n : q - n
-    } else if (op === 'I') {
-      if (tA < t && t <= tB) {
-        push(n, 'I')
-      }
-      q = strand === '+' ? q + n : q - n
     } else {
-      if (tA < t && t + n - 1 < tB) {
-        push(n, 'D')
+      for (let i = 0; i < (problem ? 0 : n); i++) {
+        const a =
+          strand === '+'
+            ? (qSeq[q + i] ?? 'N').toUpperCase()
+            : (COMP[(qSeq[q - 1 - i] ?? 'N').toUpperCase()] ?? 'N')
+        matches += same(a, (tSeq[t + i] ?? 'N').toUpperCase()) ? 1 : 0
       }
+      cols += n
+      q += strand === '+' ? n : -n
       t += n
     }
   }
-  if (qFirst === undefined) {
-    throw new Error(`a ribbon at target ${tA}-${tB} lies outside its alignment`)
-  }
-  const qLen = ops.reduce((s, [n, op]) => s + (op === 'D' ? 0 : n), 0)
-  const tLen = ops.reduce((s, [n, op]) => s + (op === 'I' ? 0 : n), 0)
-  if (tLen !== tB + 1 - tA) {
-    throw new Error(
-      `clipped CIGAR spans ${tLen} target bases, not ${tB + 1 - tA}`,
-    )
-  }
-  const [qs, qe] =
-    strand === '+' ? [qFirst, qFirst + qLen] : [qFirst + 1 - qLen, qFirst + 1]
+  const spans = (strand === '+' ? q === qe : q === qs) && t === te
+  const identity = cols ? matches / (cols + events) : 0
+  const length = Math.min(qe - qs, te - ts)
+  const why =
+    problem ??
+    (!spans
+      ? 'its CIGAR does not span its coordinates'
+      : identity < MIN_ID
+        ? `identity ${identity.toFixed(4)} below ${MIN_ID}`
+        : length < MIN_LEN
+          ? `${length} bp, below ${MIN_LEN}`
+          : undefined)
+  return { identity, length, why }
+}
+
+// A written line back to a run over its rows (contig starts `qStart`,
+// `tStart`)
+export function runOfLine(line: string, qStart: number, tStart: number) {
+  const [r] = cutAlignment(line, Infinity)
+  return shiftRun(r!, -qStart, -tStart)
+}
+
+// Ribbons as boxes, to compare two drawings of the same rows
+export interface Box {
+  q: string
+  t: string
+  strand: Strand
+  qs: number
+  qe: number
+  ts: number
+  te: number
+}
+export function boxOfLine(line: string): Box {
+  const x = line.split('\t')
   return {
-    cigar: ops.map(([n, op]) => `${n}${op}`).join(''),
-    qs,
-    qe,
-    ts: tA,
-    te: tB + 1,
-    ops,
+    q: x[0]!,
+    t: x[5]!,
+    strand: asStrand(x[4]),
+    qs: Number(x[2]),
+    qe: Number(x[3]),
+    ts: Number(x[7]),
+    te: Number(x[8]),
   }
 }
+const near = (a: Box, b: Box, tol: number) =>
+  a.q === b.q &&
+  a.t === b.t &&
+  a.strand === b.strand &&
+  Math.abs(a.qs - b.qs) <= tol &&
+  Math.abs(a.qe - b.qe) <= tol &&
+  Math.abs(a.ts - b.ts) <= tol &&
+  Math.abs(a.te - b.te) <= tol
+// The boxes of each drawing with no box of the other within `tol` at all
+// four ends
+export function boxesDiffer(a: Box[], b: Box[], tol = 1000) {
+  return {
+    onlyA: a.filter(x => !b.some(y => near(x, y, tol))),
+    onlyB: b.filter(y => !a.some(x => near(x, y, tol))),
+  }
+}
+
+// The bp of each row two drawings of one pair cover differently, by strand
+export function coverMoved(a: Run[], b: Run[]) {
+  const moved = (span: (r: Run) => Iv) => {
+    let n = 0
+    for (const st of ['+', '-'] as const) {
+      const x = union(a.filter(r => r.strand === st).map(span))
+      const y = union(b.filter(r => r.strand === st).map(span))
+      n += total(subtract(x, y)) + total(subtract(y, x))
+    }
+    return n
+  }
+  return { q: moved(qSpan), t: moved(tSpan) }
+}
+
+// ------------------------------------------------------------- PAF out
 
 export interface PafRow {
   name: string
@@ -1253,350 +948,140 @@ export interface PafRow {
 export const panSN = (row: { name: string; contig: string }) =>
   `${row.name === GRCH38_NAME ? GRCH38_PANSN : row.name}#${row.contig}`
 
-// One PAF line for a ribbon, in contig coordinates and PanSN names; matches
-// counted from the bases
-export function pafLine(
-  rb: Ribbon,
-  q: PafRow,
-  t: PafRow,
-  qSeq: string,
-  tSeq: string,
-) {
-  const c = clipCigar(rb)
-  const qb =
-    rb.strand === '+' ? qSeq.slice(c.qs, c.qe) : revcomp(qSeq.slice(c.qs, c.qe))
-  let i = 0
-  let j = c.ts
-  let matches = 0
-  let block = 0
-  for (const [n, op] of c.ops) {
-    block += n
-    if (op === 'M') {
-      for (let k = 0; k < n; k++) {
-        if (qb[i + k]!.toUpperCase() === tSeq[j + k]!.toUpperCase()) {
-          matches++
-        }
-      }
-      i += n
-      j += n
-    } else if (op === 'I') {
-      i += n
-    } else {
-      j += n
-    }
-  }
+// One PAF line for a drawn run, in contig coordinates and PanSN names; its
+// matches, block and score from the bases
+export function pafLine(r: Drawn, q: PafRow, t: PafRow) {
+  const m = measure(r)
   return [
     panSN(q),
     q.length,
-    q.start + c.qs,
-    q.start + c.qe,
-    rb.strand,
+    q.start + r.qs,
+    q.start + r.qe,
+    r.strand,
     panSN(t),
     t.length,
-    t.start + c.ts,
-    t.start + c.te,
-    matches,
-    block,
+    t.start + r.ts,
+    t.start + r.te,
+    m.matches,
+    m.block,
     255,
-    `rk:Z:${rb.kind}`,
-    `cg:Z:${c.cigar}`,
+    `rk:Z:${r.kind}`,
+    `AS:i:${m.score}`,
+    `cg:Z:${cigarOf(r)}`,
   ].join('\t')
 }
 
-// A written PAF line back to a ribbon over the rows' stretches: samples
-// every STEP bp of its CIGAR, as piecesOf takes them
-export function ribbonOfLine(
-  line: string,
-  qStart: number,
-  tStart: number,
-): Ribbon {
-  const x = line.split('\t')
-  const tags = Object.fromEntries(
-    x.slice(12).map(t => [t.slice(0, 2), t.slice(5)]),
-  )
-  const strand = asStrand(x[4])
-  const shifted = [...x]
-  shifted[2] = String(Number(x[2]) - qStart)
-  shifted[3] = String(Number(x[3]) - qStart)
-  shifted[7] = String(Number(x[7]) - tStart)
-  shifted[8] = String(Number(x[8]) - tStart)
-  let t = Number(shifted[7])
-  let q = strand === '+' ? Number(shifted[2]) : Number(shifted[3])
-  const samples: Sample[] = []
-  for (const [, ns, op] of (tags.cg ?? '').matchAll(CIGAR_OP)) {
-    const n = Number(ns)
-    if (op === 'M') {
-      for (let i = 0; i < n; i += STEP) {
-        samples.push([strand === '+' ? q + i : q - i - 1, t + i])
-      }
-      t += n
-      q = strand === '+' ? q + n : q - n
-    } else if (op === 'I') {
-      q = strand === '+' ? q + n : q - n
-    } else {
-      t += n
-    }
-  }
-  const piece: Piece = {
-    qs: Number(shifted[2]),
-    qe: Number(shifted[3]),
-    ts: Number(shifted[7]),
-    te: Number(shifted[8]),
-    strand,
-    samples,
-    qlen: Number(x[1]),
-    tlen: Number(x[6]),
-    primary: true,
-    cigar: tags.cg ?? '',
-    lineQ: strand === '+' ? Number(shifted[2]) : Number(shifted[3]),
-    lineT: Number(shifted[7]),
-  }
-  return { kind: tags.rk ?? '', strand, samples, piece }
-}
-
-// The bases of each row a set of ribbons covers, by strand, in STEP bins:
-// what "the same result with rows swapped" compares
-export function coverBins(rbs: Ribbon[], side: 0 | 1) {
-  const out = new Set<string>()
-  for (const r of rbs) {
-    for (const p of r.samples) {
-      out.add(`${r.strand}${Math.floor(p[side] / STEP)}`)
-    }
-  }
-  return out
-}
-
-// The bp by which two ribbon sets differ on either row: bins one covers and
-// the other does not, on either strand, times STEP, the larger row's
-export function swapDifference(ab: Ribbon[], baFlipped: Ribbon[]) {
-  let worst = 0
-  for (const side of [0, 1] as const) {
-    const x = coverBins(ab, side)
-    const y = coverBins(baFlipped, side)
-    let n = 0
-    for (const k of x) {
-      n += y.has(k) ? 0 : 1
-    }
-    for (const k of y) {
-      n += x.has(k) ? 0 : 1
-    }
-    worst = Math.max(worst, n * STEP)
-  }
-  return worst
-}
-// rows swapped may move a ribbon's ends by a sample or two; more than this
-// on either row is a different result
-export const SWAP_LIMIT = 1000
-
 // ------------------------------------------------------------- plants
 
-export type PlantKind = 'flip' | 'deletion' | 'replace-fwd' | 'replace-inv'
+// A planted flip (a stretch read backward in place) or extra copy (one
+// repeat unit [lo, lo + size) repeated right after itself), the planted
+// row drawn as the query against the row unchanged
+export type PlantKind = 'flip' | 'extra'
 export interface Plant {
   row: string
   kind: PlantKind
   lo: number
   size: number
-  // a replacement: where the segment [lo, lo + size) goes, and where the
-  // row resumes after it
-  to?: number
-  resume?: number
 }
 
-// The planner's 380: in each picked haplotype, from 15 kb every 37 kb to 50
-// kb short of its end, a 16.2 kb and a 30 kb flip and deletion, the row then
-// drawn against itself unchanged
-export function plantsOf(rows: { name: string; length: number }[]): Plant[] {
-  const out: Plant[] = []
-  for (const r of rows) {
-    for (let lo = 15_000; lo < r.length - 50_000; lo += 37_000) {
-      for (const size of [16_200, 30_000]) {
-        for (const kind of ['flip', 'deletion'] as const) {
-          out.push({ row: r.name, kind, lo, size })
-        }
-      }
-    }
-  }
-  return out
-}
+// A row's copies moved to its own coordinates
+export const copiesIn = (r: { start: number; copies: RowCopy[] }) =>
+  r.copies.map(c => ({ ...c, start: c.start - r.start, end: c.end - r.start }))
 
-// The review's replacements (amy1-fable3 plants.mjs): at the same places and
-// sizes, the segment put 60 or 100 kb further on, forward or inverted, in
-// place of as many bases there (to 15 kb short of the end), where that lies
-// 20 kb or more short of the end
-export function replacementPlantsOf(
+// The planner's flips: in each picked haplotype, from 15 kb every 37 kb to
+// 50 kb short of its end, one of 16.2 kb and one of 30 kb
+export function flipPlantsOf(
   rows: { name: string; length: number }[],
 ): Plant[] {
   const out: Plant[] = []
   for (const r of rows) {
     for (let lo = 15_000; lo < r.length - 50_000; lo += 37_000) {
       for (const size of [16_200, 30_000]) {
-        for (const to of [lo + 60_000, lo + 100_000]) {
-          if (to >= r.length - 20_000) {
-            continue
-          }
-          const resume = Math.min(to + size, r.length - 15_000)
-          for (const kind of ['replace-inv', 'replace-fwd'] as const) {
-            out.push({ row: r.name, kind, lo, size, to, resume })
-          }
-        }
+        out.push({ row: r.name, kind: 'flip', lo, size })
       }
     }
   }
   return out
 }
 
-// The planted row as [start, end, strand] segments of the row, in order
-type Segment = [number, number, 1 | -1]
-export function plantSegments(p: Plant, length: number): Segment[] {
-  const hi = p.lo + p.size
-  switch (p.kind) {
-    case 'flip':
-      return [
-        [0, p.lo, 1],
-        [p.lo, hi, -1],
-        [hi, length, 1],
-      ]
-    case 'deletion':
-      return [
-        [0, p.lo, 1],
-        [hi, length, 1],
-      ]
-    default:
-      return [
-        [0, p.to!, 1],
-        [p.lo, hi, p.kind === 'replace-inv' ? -1 : 1],
-        [p.resume!, length, 1],
-      ]
+// A repeat unit: from a copy's start to the start of the next copy of its
+// family on its strand, within UNIT_MAX; one extra-copy plant for each
+export const UNIT_MAX = 150_000
+export function extraPlantsOf(
+  rows: {
+    name: string
+    copies: { start: number; family: string; strand: Strand }[]
+  }[],
+): Plant[] {
+  const out: Plant[] = []
+  for (const r of rows) {
+    const cs = r.copies.toSorted((a, b) => a.start - b.start)
+    for (const [i, c] of cs.entries()) {
+      const next = cs
+        .slice(i + 1)
+        .find(x => x.family === c.family && x.strand === c.strand)
+      if (next && next.start - c.start <= UNIT_MAX) {
+        out.push({
+          row: r.name,
+          kind: 'extra',
+          lo: c.start,
+          size: next.start - c.start,
+        })
+      }
+    }
   }
+  return out
 }
 
 export function planted(seq: string, p: Plant) {
-  return plantSegments(p, seq.length)
-    .map(([a, b, st]) => (st > 0 ? seq.slice(a, b) : revcomp(seq.slice(a, b))))
-    .join('')
+  const hi = p.lo + p.size
+  return p.kind === 'flip'
+    ? seq.slice(0, p.lo) + revcomp(seq.slice(p.lo, hi)) + seq.slice(hi)
+    : seq.slice(0, hi) + seq.slice(p.lo, hi) + seq.slice(hi)
 }
 
-// The row's copies as they lie in the planted row: a copy a segment's end
-// cuts keeps the part inside, and one read backward changes strand
-export function plantedCopies(copies: RowCopy[], p: Plant, length: number) {
-  const out: RowCopy[] = []
-  let q = 0
-  for (const [a, b, st] of plantSegments(p, length)) {
-    for (const c of copies) {
-      const lo = Math.max(a, c.start)
-      const hi = Math.min(b, c.end)
-      if (lo < hi) {
-        out.push(
-          st > 0
-            ? { ...c, start: q + lo - a, end: q + hi - a }
-            : {
-                ...c,
-                start: q + b - hi,
-                end: q + b - lo,
-                strand: c.strand === '+' ? '-' : '+',
-              },
-        )
-      }
-    }
-    q += b - a
-  }
-  return out
-}
+// Within END_SLACK at each end on both rows; covering more than
+// FORWARD_SLACK of a flip is a forward ribbon over it
+export const END_SLACK = 1000
+export const FORWARD_SLACK = 1000
 
-// Each planted base's true place in the row unchanged, and its strand
-export function plantTruth(p: Plant, length: number) {
-  const segs = plantSegments(p, length)
-  return (a: number): [number, Strand] => {
-    let q = 0
-    for (const [s, e, st] of segs) {
-      if (a < q + e - s) {
-        return st > 0 ? [s + a - q, '+'] : [e - 1 - (a - q), '-']
-      }
-      q += e - s
-    }
-    return [Number.NaN, '+']
-  }
-}
-
-// False ribbon (bp off the true line of each planted base), bp drawn
-// inverted on the true line, and bp of copies a ribbon carries onto another
-// family, the wrong strand or no copy (`copyBreaks`, the planted row's
-// copies placed by `plantedCopies`), over ribbons of the planted row (query)
-// against the row unchanged (target)
-export function plantScore(
-  p: Plant,
-  drawn: Ribbon[],
-  length = Infinity,
-  copies: RowCopy[] = [],
-) {
-  const truth = plantTruth(p, length)
-  let bad = 0
-  let inv = 0
-  let badInv = 0
-  for (const r of drawn) {
-    for (const [a, b] of r.samples) {
-      const [t, st] = truth(a)
-      const ok = Math.abs(b - t) <= 1000 && r.strand === st
-      bad += ok ? 0 : 1
-      badInv += !ok && r.strand === '-' ? 1 : 0
-      inv += ok && st === '-' ? 1 : 0
-    }
-  }
-  const qCopies = plantedCopies(copies, p, length)
-  let copyBp = 0
-  const kinds = new Set<string>()
-  for (const r of drawn) {
-    for (const br of copyBreaks(r, qCopies, copies)) {
-      copyBp += br.covered
-      kinds.add(br.kind)
-    }
-  }
-  return {
-    falseBp: bad * STEP,
-    falseInvertedBp: badInv * STEP,
-    invertedBp: inv * STEP,
-    copyBp,
-    copyKinds: [...kinds].toSorted().join(','),
-  }
-}
-
-// What the plants must show: no flip or deletion with over 2 kb of false
-// ribbon, no plant of any kind with over 2 kb of copies carried onto another
-// family, the wrong strand or no copy, and at least PLANT_MIN_INVERTED flips
-// drawn inverted over half their length or more. A replacement drawn onto
-// copies of its own family is false by origin but is reported, not failed.
-// The floor was 104 (the planner's count), measured 112 before the copy,
-// competing-forward and evidence steps; with them 90, every flip lost to
-// the evidence step: 22 flipped segments with no row-unique 31-mer.
-export const PLANT_FALSE_LIMIT = 2000
-export const PLANT_COPY_LIMIT = 2000
-export const PLANT_MIN_INVERTED = 90
-export function plantVerdict<
-  T extends {
-    plant: Plant
-    falseBp: number
-    invertedBp: number
-    copyBp?: number
-  },
->(results: T[]) {
-  const overFalse = results.filter(
+// A flip is drawn as one opposite-direction ribbon at its own size: its
+// ends within END_SLACK of the flip's on the planted row, and as long within
+// 2 END_SLACK on the other, which need not be the flip's own place there
+// (the row's copies are alike, and a ribbon does not say which copy is
+// which; `inPlace` says whether it is); and no forward ribbon covers more
+// than FORWARD_SLACK of it on the planted row
+const close = (a: number, b: number) => Math.abs(a - b) <= END_SLACK
+export function flipVerdict(p: Plant, drawn: Run[]) {
+  const hi = p.lo + p.size
+  const sized = drawn.filter(
     r =>
-      (r.plant.kind === 'flip' || r.plant.kind === 'deletion') &&
-      r.falseBp > PLANT_FALSE_LIMIT,
+      r.strand === '-' &&
+      close(r.qs, p.lo) &&
+      close(r.qe, hi) &&
+      Math.abs(r.te - r.ts - p.size) <= 2 * END_SLACK,
   )
-  const overCopy = results.filter(r => (r.copyBp ?? 0) > PLANT_COPY_LIMIT)
-  const flipsDrawn = results.filter(
-    r => r.plant.kind === 'flip' && r.invertedBp >= r.plant.size / 2,
-  ).length
+  const forwardBp = Math.max(
+    0,
+    ...drawn
+      .filter(r => r.strand === '+')
+      .map(r => Math.max(0, Math.min(r.qe, hi) - Math.max(r.qs, p.lo))),
+  )
   return {
-    overFalse,
-    overCopy,
-    flipsDrawn,
-    pass:
-      overFalse.length === 0 &&
-      overCopy.length === 0 &&
-      flipsDrawn >= PLANT_MIN_INVERTED,
+    atSize: sized.length > 0,
+    inPlace: sized.some(r => close(r.ts, p.lo) && close(r.te, hi)),
+    forwardBp,
+    pass: sized.length > 0 && forwardBp <= FORWARD_SLACK,
   }
+}
+
+// What the plants must show: every flip and every extra copy passing
+export const PLANT_MIN_PASS = { flip: 167, extra: 39 }
+
+export function extraVerdict(p: Plant, drawn: Run[]) {
+  const s = p.lo + p.size
+  const whiteBp = total(subtract([[s, s + p.size]], drawn.map(qSpan)))
+  return { whiteBp, pass: whiteBp <= END_SLACK }
 }
 
 // ------------------------------------------------------------ snapshot
@@ -1629,97 +1114,4 @@ export function snapshotLines(rows: Row[], paf: string[]) {
       ),
     ].join('\n') + '\n'
   )
-}
-
-// ---------------------------------------------------------- exclusions
-
-// Ribbons blanked by name after review (`pangenome-config/amy1/
-// ribbons-excluded.tsv`): a pair of rows, in either order, and the offset of
-// the ribbon's start on the first-named row from that row's start, as its
-// written PAF line gives it; each with the length it had and the reason
-export interface Exclusion {
-  first: string
-  second: string
-  offset: number
-  length: number
-  reason: string
-}
-export const EXCLUSIONS_HEADER = [
-  'first',
-  'second',
-  'offset',
-  'length',
-  'reason',
-]
-
-export function parseExclusions(text: string): Exclusion[] {
-  const lines = text.split('\n').filter(l => l.trim() && !l.startsWith('#'))
-  if (lines[0]?.split('\t').join() !== EXCLUSIONS_HEADER.join()) {
-    throw new Error(
-      `the exclusion list's header is not ${EXCLUSIONS_HEADER.join(' ')}`,
-    )
-  }
-  return lines.slice(1).map(l => {
-    const [first, second, offset, length, reason] = l.split('\t')
-    if (
-      !first ||
-      !second ||
-      !/^\d+$/.test(offset ?? '') ||
-      !/^\d+$/.test(length ?? '') ||
-      !reason?.trim()
-    ) {
-      throw new Error(`a malformed exclusion: ${l}`)
-    }
-    return {
-      first,
-      second,
-      offset: Number(offset),
-      length: Number(length),
-      reason: reason.trim(),
-    }
-  })
-}
-
-// The exclusion a written ribbon falls under, if any: its rows `q` (query)
-// and `t` (target) with its start's offset from each row's start
-export function excludedBy(
-  list: Exclusion[],
-  q: { name: string; offset: number },
-  t: { name: string; offset: number },
-) {
-  return list.find(
-    e =>
-      (e.first === q.name && e.second === t.name && e.offset === q.offset) ||
-      (e.first === t.name && e.second === q.name && e.offset === t.offset),
-  )
-}
-
-// The same, read off a written PAF line and the rows' starts
-export function lineExcludedBy(
-  list: Exclusion[],
-  line: string,
-  q: { name: string; start: number },
-  t: { name: string; start: number },
-) {
-  const x = line.split('\t')
-  return excludedBy(
-    list,
-    { name: q.name, offset: Number(x[2]) - q.start },
-    { name: t.name, offset: Number(x[7]) - t.start },
-  )
-}
-
-const overHalf = (s: number, e: number, s2: number, e2: number) =>
-  ov(s, e, s2, e2) >= 0.5 * Math.min(e - s, e2 - s2)
-
-// Whether ribbon `b` is ribbon `a` found again (the run with rows swapped
-// moves its ends a little): the same strand, overlapping half of either on
-// both rows
-export function sameRibbon(a: Ribbon, b: Ribbon) {
-  if (a.strand !== b.strand) {
-    return false
-  }
-  const [aqs, aqe, ats, ate] = span(a.samples)
-  const [bqs, bqe, bts, bte] = span(b.samples)
-  return overHalf(aqs, aqe, bqs, bqe) && overHalf(ats, ate, bts, bte)
 }

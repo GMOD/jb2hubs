@@ -1,33 +1,36 @@
 // Alignment ribbons between the AMY1 locus rows (`pangenomeAmy1Ribbons.ts`):
 // GRCh38 and one haplotype per gene string five or more eligible haplotypes
-// carry, ordered by gene-string edits from GRCh38, every pair aligned both
-// ways by minimap2 and drawn by the strict rule. It reads the gene-copy
-// build's work directory (`generatePangenomeAmy1Copies.ts`: snapshot.tsv,
-// stretches.tsv, seq/) and writes
-//   <work>/ribbons.paf          one line per drawn piece, all pairs, PanSN
+// carry, ordered by gene-string edits from GRCh38, every pair drawn by the
+// ribbon rule (each pair's upper row the query). A ribbon is an alignment
+// between two rows; white means no alignment of 2 kb at 95% was found
+// there. It reads the gene-copy build's work directory
+// (`generatePangenomeAmy1Copies.ts`: snapshot.tsv, stretches.tsv, seq/) and
+// writes
+//   <work>/ribbons.paf          one line per drawn run, all pairs, PanSN
 //                               names (GRCh38 as GRCh38#0#chr1), contig
 //                               coordinates, strand '-' for opposite direction
 //   <work>/rows.tsv             the rows in order: name, contig, span,
 //                               direction, gene string
 //   <work>/beds/<name>.amy1.bed each row's copies, BED6 plus `cut`/`whole`
 //   <work>/snapshot.tsv         rows and ribbons
-// Its standing checks, each failing the run: the copy build's snapshot
-// equals the committed one; GRCh38's copies by blastn equal GRCH38_COPIES;
-// no written ribbon is contradicted by 31-mers unique in both rows; no
-// written ribbon carries a gene copy onto another family, the wrong strand or
-// no copy; every opposite-direction line has row-unique 31-mer support; every
-// pair gives the same ribbons with its rows swapped (within SWAP_LIMIT); the
-// rows and ribbons equal `pangenome-config/amy1/ribbons-snapshot.tsv`. The
-// ribbons listed in `pangenome-config/amy1/ribbons-excluded.tsv` are blanked
-// by pair and offset, each with its reason; the run fails if a listed ribbon
-// is drawn or a list entry matches no ribbon.
-// AMY1_RIBBONS_BREAK=strand reverses one written line's strand, =drop drops
-// one, =listed draws the listed ribbons, =unmatched adds a list entry naming
-// no ribbon, to show the checks fail. --plants also runs the 380 planted flips and
-// deletions and the review's 612 replacements (about five minutes), which
-// the strict rule must pass and the spike's rule must fail.
+// Its checks, each failing the run: the copy build's snapshot equals the
+// committed one; GRCh38's copies by blastn equal GRCH38_COPIES; every written
+// ribbon is a real alignment (its CIGAR's identity recomputed from the two
+// rows' bases, 95% or more over 2 kb or more); no white stretch of 2 kb or
+// more on either row of an adjacent pair has a 2 kb, 95% match in the other
+// row when searched on its own; the rows and ribbons equal
+// `pangenome-config/amy1/ribbons-snapshot.tsv`. Reported, not failed: the
+// ribbons that differ from `--prototype`'s PAF and from this rule ranked by
+// length, and what moves when each pair is drawn with its rows swapped.
+// AMY1_RIBBONS_BREAK=shift moves one written ribbon 3 kb along its target,
+// =drop drops one, to show the checks fail; --judge <paf> runs the two
+// line checks on another build's ribbons over these rows instead.
+// --plants also runs the planted flips and extra copies, each planted row
+// drawn against itself unchanged; AMY1_RIBBONS_BREAK=plants draws only
+// their chains, to show the plants' gate fails.
 //   node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta hg38.fa
-//     --copies <copy build work dir> --work <dir> [--plants]
+//     --copies <copy build work dir> --work <dir> [--prototype <paf>]
+//     [--plants] [--judge <paf>]
 import { execFile } from 'child_process'
 import fs from 'fs'
 import os from 'os'
@@ -49,39 +52,32 @@ import {
 import {
   GRCH38_COPIES,
   GRCH38_NAME,
+  FORWARD_SLACK,
   MINIMAP2_ARGS,
+  PLANT_MIN_PASS,
   ROWS_HEADER,
-  SWAP_LIMIT,
-  anchors,
   asStrand,
-  contradicted,
+  boxOfLine,
+  boxesDiffer,
+  candidatesFor,
   copiesIn,
-  copyBreaks,
-  describeBreaks,
-  lineExcludedBy,
-  parseExclusions,
-  sameRibbon,
-  flipRibbon,
-  judge,
+  coverMoved,
+  drawPair,
+  extraPlantsOf,
+  extraVerdict,
+  flipPlantsOf,
+  flipRun,
+  flipVerdict,
+  lineAlignment,
   orderRows,
   pafLine,
+  panSN,
   pickRows,
   planted,
-  plantScore,
-  PLANT_COPY_LIMIT,
-  PLANT_FALSE_LIMIT,
-  plantedCopies,
-  plantsOf,
-  plantVerdict,
-  replacementPlantsOf,
-  tally,
-  ribbonOfLine,
   rowLine,
+  runOfLine,
+  searchWhite,
   snapshotLines,
-  span,
-  strictRibbons,
-  swapDifference,
-  uniqueKmers,
 } from './pangenomeAmy1Ribbons.ts'
 import {
   ASSEMBLY_INDEX,
@@ -90,6 +86,16 @@ import {
 } from './pangenomeHprcIndex.ts'
 
 import type { Family } from './pangenomeAmy1Copies.ts'
+import type {
+  Box,
+  Candidate,
+  Drawn,
+  Plant,
+  Rank,
+  Row,
+  RowCopy,
+  Search,
+} from './pangenomeAmy1Ribbons.ts'
 
 const isFamily = (f: string | undefined): f is Family =>
   FAMILIES.some(x => x === f)
@@ -99,13 +105,6 @@ function asFamily(f: string | undefined): Family {
   }
   return f
 }
-import type {
-  Candidate,
-  Plant,
-  Row,
-  RowCopy,
-  Unique,
-} from './pangenomeAmy1Ribbons.ts'
 
 const CONFIG = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -190,19 +189,50 @@ function candidatesOf(snapshot: string, stretches: string): Candidate[] {
   return out
 }
 
+// The minimap2 search of one row's stretch [s, e) on its own against another
+// row, its FASTA and PAF kept in `dir` under the stretch's name
+function searcher(
+  dir: string,
+  q: { key: string; seq: string; fa: string },
+  t: { key: string; seq: string; fa: string },
+): Search {
+  return async (side, s, e) => {
+    const [from, other] = side === 'q' ? [q, t] : [t, q]
+    const name = `${from.key}_${s}_${e}__${other.key}`
+    const fa = path.join(dir, `${name}.fa`)
+    if (!fs.existsSync(fa)) {
+      writeAtomically(fa, `>${from.key}_${s}_${e}\n${from.seq.slice(s, e)}\n`)
+    }
+    return minimap2(other.fa, fa, path.join(dir, `${name}.paf`))
+  }
+}
+
+const byStart = (x: Drawn, y: Drawn) =>
+  x.qs - y.qs || x.ts - y.ts || x.qe - y.qe || x.te - y.te
+
+const sizeOf = (l: string) => {
+  const x = l.split('\t')
+  return Math.max(Number(x[3]) - Number(x[2]), Number(x[8]) - Number(x[7]))
+}
+
+const showMoved = (x: Box) =>
+  `${x.strand} ${x.qs}-${x.qe}/${x.ts}-${x.te} (${Math.round(Math.max(x.qe - x.qs, x.te - x.ts) / 100) / 10} kb)`
+
 async function main() {
   const { values } = parseArgs({
     options: {
       fasta: { type: 'string' },
       copies: { type: 'string' },
       work: { type: 'string' },
+      prototype: { type: 'string' },
+      judge: { type: 'string' },
       plants: { type: 'boolean', default: false },
     },
   })
-  const { fasta, copies, work, plants } = values
+  const { fasta, copies, work, plants, prototype, judge } = values
   if (!fasta || !copies || !work) {
     throw new Error(
-      'usage: node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta <GRCh38.fa> --copies <copy build work dir> --work <dir> [--plants]',
+      'usage: node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta <GRCh38.fa> --copies <copy build work dir> --work <dir> [--prototype <paf>] [--plants] [--judge <paf>]',
     )
   }
   let red = false
@@ -354,220 +384,197 @@ async function main() {
       ),
     )
   })
-  const unique = new Map<string, Unique>(
-    rows.map(r => [r.name, uniqueKmers(seq.get(r.name)!)]),
-  )
 
-  // ribbons over every pair, the upper row the query
   const pafRow = (r: Row) => ({
     name: r.name,
     contig: r.contig,
     start: r.start,
     length: lengths.get(r.name)!,
   })
-  const lines: string[] = []
-  const pairs: {
+  const searchDir = path.join(work, 'search')
+  const searchOf = (q: Row, t: Row) =>
+    searcher(
+      searchDir,
+      { key: fileName(q.name), seq: seq.get(q.name)!, fa: faOf.get(q.name)! },
+      { key: fileName(t.name), seq: seq.get(t.name)!, fa: faOf.get(t.name)! },
+    )
+  const nameOf = new Map(rows.map(r => [panSN(r), r]))
+  const adjacent = rows.slice(1).map((b, i) => [rows[i]!, b] as const)
+
+  // --judge: only the two line checks, on another build's ribbons
+  if (judge) {
+    const judged = fs
+      .readFileSync(judge, 'utf8')
+      .split('\n')
+      .filter(l => l.trim())
+    const bad = await lineChecks(judged, adjacent, nameOf, seq, searchOf)
+    console.error(`${judge}: ${bad ? 'FAILS' : 'passes'} the line checks`)
+    process.exit(bad ? 1 : 0)
+  }
+
+  // the rule over every pair, each way, and ranked by length
+  type PairResult = {
     a: Row
     b: Row
-    swapped: ReturnType<typeof strictRibbons>['ribbons']
-  }[] = []
-  let inverted = 0
-  let vetoed = 0
-  const blankedBy = new Map<string, number>()
-  const exclusions = parseExclusions(
-    fs.readFileSync(path.join(CONFIG, 'ribbons-excluded.tsv'), 'utf8'),
-  )
-  if (process.env.AMY1_RIBBONS_BREAK === 'unmatched') {
-    exclusions.push({
-      first: rows[1]!.name,
-      second: rows[2]!.name,
-      offset: 1,
-      length: 1,
-      reason: 'planted break',
-    })
+    ab: Drawn[]
+    ba: Drawn[]
+    byLength: Drawn[]
+    aligned: number
+    found: number
   }
-  const blanking = process.env.AMY1_RIBBONS_BREAK === 'listed' ? [] : exclusions
-  const matched = new Set<(typeof exclusions)[number]>()
-  for (let i = 0; i < rows.length; i++) {
-    for (let j = i + 1; j < rows.length; j++) {
-      const a = rows[i]!
-      const b = rows[j]!
-      const pair = (q: Row, t: Row) =>
-        strictRibbons({
-          qSeq: seq.get(q.name)!,
-          tSeq: seq.get(t.name)!,
-          forward: paf.get(`${q.name} ${t.name}`)!,
-          reverse: paf.get(`${t.name} ${q.name}`)!,
-          qUnique: unique.get(q.name),
-          tUnique: unique.get(t.name),
-          qCopies: copiesIn(q),
-          tCopies: copiesIn(t),
-        })
-      const ab = pair(a, b)
-      vetoed += ab.vetoed.length
-      for (const v of ab.vetoed) {
-        console.error(
-          `  vetoed by the rows' 31-mers: ${a.name} ${b.name} ${span(v.samples).join(' ')}`,
-        )
-      }
-      for (const x of ab.blanked) {
-        const [qs, qe, ts, te] = span(x.ribbon.samples)
-        blankedBy.set(x.why, (blankedBy.get(x.why) ?? 0) + 1)
-        console.error(
-          `  blanked (${x.why}): ${a.name} ${a.start + qs}-${a.start + qe} ${x.ribbon.strand} ${b.name} ${b.start + ts}-${b.start + te} (${qe - qs} bp): ${x.detail}`,
-        )
-      }
-      // the listed ribbons, blanked here and in the run with rows swapped
-      const listed: typeof ab.ribbons = []
-      const kept = ab.ribbons.filter(rb => {
-        const l = pafLine(
-          rb,
-          pafRow(a),
-          pafRow(b),
-          seq.get(a.name)!,
-          seq.get(b.name)!,
-        )
-        const e = lineExcludedBy(blanking, l, a, b)
-        if (!e) {
-          return true
-        }
-        const x = l.split('\t')
-        matched.add(e)
-        listed.push(rb)
-        blankedBy.set('listed', (blankedBy.get('listed') ?? 0) + 1)
-        console.error(
-          `  blanked (listed): ${a.name} ${x[2]}-${x[3]} ${x[4]} ${b.name} ${x[7]}-${x[8]} (${Number(x[3]) - Number(x[2])} bp): ${e.reason}`,
-        )
-        return false
-      })
-      inverted += kept.filter(x => x.strand === '-').length
-      for (const rb of kept.toSorted(
-        (x, y) => x.samples[0]![0] - y.samples[0]![0],
-      )) {
-        lines.push(
-          pafLine(rb, pafRow(a), pafRow(b), seq.get(a.name)!, seq.get(b.name)!),
-        )
-      }
-      pairs.push({
-        a,
-        b,
-        swapped: pair(b, a)
-          .ribbons.map(flipRibbon)
-          .filter(rb => !listed.some(x => sameRibbon(x, rb))),
-      })
+  const results: PairResult[] = []
+  const pairList = rows.flatMap((a, i) =>
+    rows.slice(i + 1).map(b => [a, b] as const),
+  )
+  const rule = async (q: Row, t: Row) => {
+    const c = await candidatesFor(
+      paf.get(`${q.name} ${t.name}`)!,
+      seq.get(q.name)!,
+      seq.get(t.name)!,
+      searchOf(q, t),
+    )
+    return {
+      ...c,
+      drawn: (rank: Rank) =>
+        drawPair(c.all, q.end - q.start, t.end - t.start, rank),
     }
   }
+  await mapWithConcurrency(pairList, JOBS, async ([a, b]) => {
+    const ab = await rule(a, b)
+    const ba = await rule(b, a)
+    results.push({
+      a,
+      b,
+      ab: ab.drawn('score'),
+      ba: ba.drawn('score').map(flipRun),
+      byLength: ab.drawn('length'),
+      aligned: ab.aligned.length,
+      found: ab.found.length,
+    })
+  })
+  const order = new Map(rows.map((r, i) => [r.name, i]))
+  results.sort(
+    (x, y) =>
+      order.get(x.a.name)! - order.get(y.a.name)! ||
+      order.get(x.b.name)! - order.get(y.b.name)!,
+  )
+  const lines = results.flatMap(({ a, b, ab }) =>
+    ab.toSorted(byStart).map(r => pafLine(r, pafRow(a), pafRow(b))),
+  )
   if (!lines.length) {
     throw new Error('no ribbon over any pair; refusing an empty answer')
   }
+  const isAdjacent = (l: string) => {
+    const x = l.split('\t')
+    const gap =
+      order.get(nameOf.get(x[5]!)!.name)! - order.get(nameOf.get(x[0]!)!.name)!
+    return gap === 1
+  }
   const brk = process.env.AMY1_RIBBONS_BREAK
-  if (brk === 'strand' || brk === 'drop') {
+  if (brk === 'shift' || brk === 'drop') {
     const k = lines.findIndex(
       l =>
+        isAdjacent(l) &&
         l.split('\t')[4] === '+' &&
-        l.split('\t')[0] !== l.split('\t')[5] &&
-        Number(l.split('\t')[3]) - Number(l.split('\t')[2]) > 20_000,
+        Number(l.split('\t')[3]) - Number(l.split('\t')[2]) > 20_000 &&
+        // room to move along the target, so the shift reads other bases
+        Number(l.split('\t')[8]) + 3000 <= nameOf.get(l.split('\t')[5]!)!.end,
     )
     console.error(
-      `planted break: ${brk === 'strand' ? 'reversing the strand of' : 'dropping'} ${lines[k]!.split('\t').slice(0, 9).join(' ')}`,
+      `planted break: ${brk === 'shift' ? 'moving 3 kb along its target' : 'dropping'} ${lines[k]!.split('\t').slice(0, 9).join(' ')}`,
     )
-    if (brk === 'strand') {
+    if (brk === 'shift') {
       const x = lines[k]!.split('\t')
-      x[4] = '-'
+      x[7] = String(Number(x[7]) + 3000)
+      x[8] = String(Number(x[8]) + 3000)
       lines[k] = x.join('\t')
     } else {
       lines.splice(k, 1)
     }
   }
-
-  // the exclusion list: every entry blanks a ribbon
-  const unmatched = blanking.filter(e => !matched.has(e))
-  for (const e of unmatched) {
+  console.error(
+    `ribbons ${lines.length} over ${results.length} pairs, ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction; ${lines.filter(l => l.includes('rk:Z:chain')).length} in chains, ${lines.filter(l => l.includes('rk:Z:cover')).length} covering; candidates ${results.reduce((s, r) => s + r.aligned, 0)} aligned, ${results.reduce((s, r) => s + r.found, 0)} found by searching uncovered stretches`,
+  )
+  for (const { a, b, ab } of results.filter(r =>
+    adjacent.some(([x, y]) => x === r.a && y === r.b),
+  )) {
+    const w = (span: (r: Drawn) => [number, number], len: number) =>
+      len - unionLength(ab.map(span))
     console.error(
-      `A LISTED RIBBON MATCHES NOTHING: ${e.first} ${e.second} at ${e.offset}`,
+      `  ${a.name} -> ${b.name}: ${ab.length} ribbons, ${ab.filter(r => r.strand === '-').length} opposite; white ${Math.round(w(r => [r.qs, r.qe], a.end - a.start) / 1000)} kb above, ${Math.round(w(r => [r.ts, r.te], b.end - b.start) / 1000)} kb below`,
     )
   }
-  red ||= unmatched.length > 0
 
-  // the checks, on the lines as written
-  const nameOf = new Map(
-    rows.map(r => [
-      `${r.name === GRCH38_NAME ? 'GRCh38#0' : r.name}#${r.contig}`,
-      r,
-    ]),
-  )
-  const byPair = new Map<string, ReturnType<typeof ribbonOfLine>[]>()
-  let against = 0
-  let copyBroken = 0
-  let unsupported = 0
-  let listedDrawn = 0
-  for (const l of lines) {
-    const x = l.split('\t')
-    const q = nameOf.get(x[0]!)!
-    const t = nameOf.get(x[5]!)!
-    const e = lineExcludedBy(exclusions, l, q, t)
-    if (e) {
-      listedDrawn++
-      console.error(
-        `A LISTED RIBBON IS DRAWN: ${x.slice(0, 9).join(' ')}: ${e.reason}`,
-      )
+  // the two line checks
+  red = (await lineChecks(lines, adjacent, nameOf, seq, searchOf)) || red
+
+  // reported: the prototype's ribbons, and this rule ranked by length
+  const show = (b: Box) =>
+    `${nameOf.get(b.q)!.name} ${b.qs}-${b.qe} ${b.strand} ${nameOf.get(b.t)!.name} ${b.ts}-${b.te} (${Math.round((b.qe - b.qs) / 100) / 10} by ${Math.round((b.te - b.ts) / 100) / 10} kb)`
+  const report = (
+    scope: string,
+    mine: string[],
+    label: string,
+    other: string[],
+  ) => {
+    const d = boxesDiffer(mine.map(boxOfLine), other.map(boxOfLine), 0)
+    console.error(
+      `ribbons of ${scope} differing from ${label} (not the same at all four ends): ${d.onlyA.length} of ${mine.length} only here, ${d.onlyB.length} of ${other.length} only there`,
+    )
+    for (const b of d.onlyA) {
+      console.error(`  only here:  ${show(b)}`)
     }
-    const rb = ribbonOfLine(l, q.start, t.start)
-    const anc = anchors(unique.get(q.name)!, unique.get(t.name)!)
-    if (contradicted(rb, anc)) {
-      against++
-      console.error(
-        `CONTRADICTED by unique 31-mers: ${x.slice(0, 9).join(' ')}`,
-      )
+    for (const b of d.onlyB) {
+      console.error(`  only there: ${show(b)}`)
     }
-    const br = copyBreaks(rb, copiesIn(q), copiesIn(t))
-    if (br.length) {
-      copyBroken++
-      console.error(
-        `CARRIES A COPY ONTO ANOTHER FAMILY, THE WRONG STRAND OR NO COPY: ${x.slice(0, 9).join(' ')}: ${describeBreaks(br)}`,
-      )
-    }
-    if (rb.strand === '-' && !judge(rb, anc)) {
-      unsupported++
-      const { good, bad } = tally(rb, anc)
-      console.error(
-        `OPPOSITE DIRECTION WITHOUT 31-MER SUPPORT (${good} for, ${bad} against): ${x.slice(0, 9).join(' ')}`,
-      )
-    }
-    const key = `${q.name} ${t.name}`
-    byPair.set(key, [...(byPair.get(key) ?? []), rb])
   }
-  let asym = 0
-  let worst = 0
-  for (const { a, b, swapped } of pairs) {
-    const d = swapDifference(byPair.get(`${a.name} ${b.name}`) ?? [], swapped)
-    worst = Math.max(worst, d)
-    if (d > SWAP_LIMIT) {
-      asym++
-      console.error(`ROWS SWAPPED DIFFER by ${d} bp: ${a.name} ${b.name}`)
+  if (prototype) {
+    report(
+      'the 13 adjacent pairs',
+      lines.filter(isAdjacent),
+      prototype,
+      fs
+        .readFileSync(prototype, 'utf8')
+        .split('\n')
+        .filter(l => l.trim()),
+    )
+  }
+  report(
+    `all ${results.length} pairs`,
+    lines,
+    'this rule with its chain ranked by length',
+    results.flatMap(({ a, b, byLength }) =>
+      byLength.toSorted(byStart).map(r => pafLine(r, pafRow(a), pafRow(b))),
+    ),
+  )
+
+  // reported: what moves with rows swapped
+  let movedPairs = 0
+  let movedBp = 0
+  for (const { a, b, ab, ba } of results) {
+    const m = coverMoved(ab, ba)
+    const box = (r: Drawn): Box => ({
+      q: a.name,
+      t: b.name,
+      strand: r.strand,
+      qs: r.qs,
+      qe: r.qe,
+      ts: r.ts,
+      te: r.te,
+    })
+    const d = boxesDiffer(ab.map(box), ba.map(box))
+    if (!m.q && !m.t && !d.onlyA.length && !d.onlyB.length) {
+      continue
     }
+    movedPairs++
+    movedBp += m.q + m.t
+    console.error(
+      `  rows swapped, ${a.name} ${b.name}: cover moves ${m.q} bp on ${a.name}, ${m.t} bp on ${b.name}; ribbons only one way ${d.onlyA.map(showMoved).join(', ') || 'none'}; only swapped ${d.onlyB.map(showMoved).join(', ') || 'none'}`,
+    )
   }
   console.error(
-    `ribbons ${lines.length} over ${pairs.length} pairs (${pairs.filter(p => byPair.has(`${p.a.name} ${p.b.name}`)).length} with any), ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction (${inverted} drawn by the rule); gap ribbons vetoed by the rows' 31-mers ${vetoed}; blanked ${[...blankedBy].map(([k, n]) => `${n} (${k})`).join(', ') || 'none'}; contradicted by unique 31-mers ${against}; carrying a copy wrong ${copyBroken}; opposite direction without 31-mer support ${unsupported}; listed ribbons drawn ${listedDrawn} (list ${exclusions.length}, matched ${matched.size}); pairs differing with rows swapped ${asym} (most ${worst} bp, limit ${SWAP_LIMIT})`,
+    `rows swapped: ${movedPairs} of ${results.length} pairs move, ${Math.round(movedBp / 1000)} kb of cover in all`,
   )
-  for (let i = 0; i + 1 < rows.length; i++) {
-    const a = rows[i]!
-    const b = rows[i + 1]!
-    const rbs = byPair.get(`${a.name} ${b.name}`) ?? []
-    const covered = rbs.reduce((s, r) => {
-      const [qs, qe, ts, te] = span(r.samples)
-      return s + qe - qs + te - ts
-    }, 0)
-    console.error(
-      `  ${a.name} -> ${b.name}: ${rbs.length} ribbons, ${rbs.filter(r => r.strand === '-').length} opposite, joined ${(covered / (a.end - a.start + b.end - b.start)).toFixed(2)}`,
-    )
-  }
-  red ||=
-    against > 0 ||
-    asym > 0 ||
-    copyBroken > 0 ||
-    unsupported > 0 ||
-    listedDrawn > 0
 
   // outputs
   fs.rmSync(path.join(work, 'beds'), { recursive: true, force: true })
@@ -603,141 +610,179 @@ async function main() {
   } else {
     console.error('the rows and ribbons equal the committed snapshot')
   }
+  console.error(`largest ribbon ${Math.max(...lines.map(sizeOf))} bp`)
 
   if (plants) {
     red =
-      (await runPlants(
-        rows.slice(1),
-        seq,
-        unique,
-        path.join(work, 'plants'),
-      )) || red
+      (await runPlants(rows.slice(1), seq, path.join(work, 'plants'))) || red
   }
   if (red) {
     process.exit(1)
   }
 }
 
-type PlantResult = { plant: Plant } & ReturnType<typeof plantScore>
-const plantName = (p: Plant) =>
-  `${p.row} ${p.kind} ${p.lo} +${p.size}${p.to === undefined ? '' : ` to ${p.to}`}`
+function unionLength(v: [number, number][]) {
+  let n = 0
+  let end = -Infinity
+  for (const [a, b] of v.toSorted((x, y) => x[0] - y[0])) {
+    if (b > end) {
+      n += b - Math.max(a, end)
+      end = b
+    }
+  }
+  return n
+}
 
-// The planted flips and deletions, and the review's replacements: each
-// picked row, changed, against itself
-async function runPlants(
-  rows: Row[],
+// Every line a real alignment, and no white stretch of an adjacent pair
+// with a match when searched on its own; true when either fails
+async function lineChecks(
+  lines: string[],
+  adjacent: (readonly [Row, Row])[],
+  nameOf: Map<string, Row>,
   seq: Map<string, string>,
-  unique: Map<string, Unique>,
-  dir: string,
+  searchOf: (q: Row, t: Row) => Search,
 ) {
+  let notReal = 0
+  for (const l of lines) {
+    const x = l.split('\t')
+    const q = nameOf.get(x[0]!)
+    const t = nameOf.get(x[5]!)
+    if (!q || !t) {
+      throw new Error(`a ribbon naming no row: ${x.slice(0, 9).join(' ')}`)
+    }
+    const a = lineAlignment(
+      l,
+      seq.get(q.name)!,
+      seq.get(t.name)!,
+      q.start,
+      t.start,
+    )
+    if (a.why) {
+      notReal++
+      console.error(
+        `NOT A REAL ALIGNMENT (${a.why}): ${x.slice(0, 9).join(' ')}`,
+      )
+    }
+  }
+  let whiteHits = 0
+  let searched = 0
+  let whiteKb = 0
+  for (const [a, b] of adjacent) {
+    const runs = lines
+      .filter(
+        l => l.split('\t')[0] === panSN(a) && l.split('\t')[5] === panSN(b),
+      )
+      .map(l => runOfLine(l, a.start, b.start))
+    const w = await searchWhite(
+      runs,
+      seq.get(a.name)!,
+      seq.get(b.name)!,
+      searchOf(a, b),
+    )
+    searched += w.searched
+    whiteKb +=
+      [...w.white.q, ...w.white.t].reduce((s, [x, y]) => s + y - x, 0) / 1000
+    for (const h of w.hits) {
+      whiteHits++
+      console.error(
+        `WHITE THAT ALIGNS: ${a.name} ${a.start + h.qs}-${a.start + h.qe} ${h.strand} ${b.name} ${b.start + h.ts}-${b.start + h.te} (${Math.max(h.qe - h.qs, h.te - h.ts)} bp at ${(h.identity * 100).toFixed(1)}%)`,
+      )
+    }
+  }
+  console.error(
+    `line checks: ${lines.length} ribbons, ${notReal} not a real alignment of 2 kb at 95%; ${searched} white stretches of 2 kb or more on adjacent pairs (${Math.round(whiteKb)} kb), ${whiteHits} matches found searching them on their own`,
+  )
+  return notReal > 0 || whiteHits > 0
+}
+
+const plantName = (p: Plant) => `${p.row} ${p.kind} ${p.lo} +${p.size}`
+
+// The planted flips and extra copies: each picked row, changed, drawn as
+// the query against itself unchanged
+async function runPlants(rows: Row[], seq: Map<string, string>, dir: string) {
   const lengths = rows.map(r => ({ name: r.name, length: r.end - r.start }))
-  const all = [...plantsOf(lengths), ...replacementPlantsOf(lengths)]
-  const copiesOf = new Map(rows.map(r => [r.name, copiesIn(r)]))
+  const all = [
+    ...flipPlantsOf(lengths),
+    ...extraPlantsOf(rows.map(r => ({ name: r.name, copies: copiesIn(r) }))),
+  ]
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const spike: PlantResult[] = []
-  const strict: PlantResult[] = []
-  const onePool: PlantResult[] = []
-  let vetoed = 0
+  const chainOnly = process.env.AMY1_RIBBONS_BREAK === 'plants'
+  const res: {
+    plant: Plant
+    pass: boolean
+    detail: string
+    inPlace?: boolean
+    forward?: boolean
+  }[] = []
   await mapWithConcurrency(all, JOBS, async (p, n) => {
     const s = seq.get(p.row)!
     const q = planted(s, p)
-    const qa = path.join(dir, `q${n}.fa`)
-    const ta = path.join(dir, `t${n}.fa`)
+    const sub = path.join(dir, String(n))
+    fs.mkdirSync(sub)
+    const qa = path.join(sub, 'q.fa')
+    const ta = path.join(sub, 't.fa')
     fs.writeFileSync(qa, `>q\n${q}\n`)
     fs.writeFileSync(ta, `>t\n${s}\n`)
-    const forward = await minimap2(ta, qa, path.join(dir, `f${n}.paf`))
-    const reverse = await minimap2(qa, ta, path.join(dir, `r${n}.paf`))
-    const copies = copiesOf.get(p.row)!
-    const input = {
-      qSeq: q,
-      tSeq: s,
-      forward,
-      reverse,
-      tUnique: unique.get(p.row),
-      qCopies: plantedCopies(copies, p, s.length),
-      tCopies: copies,
-    }
-    const r = strictRibbons(input)
-    vetoed += r.vetoed.length
-    for (const v of r.vetoed) {
-      console.error(
-        `  plant ${plantName(p)}: vetoed by the rows' 31-mers ${span(v.samples).join(' ')}`,
-      )
-    }
-    spike.push({ plant: p, ...plantScore(p, r.spike, s.length, copies) })
-    strict.push({ plant: p, ...plantScore(p, r.ribbons, s.length, copies) })
-    if (p.kind.startsWith('replace')) {
-      const one = strictRibbons({ ...input, gapPool: 'one' })
-      onePool.push({
+    const paf = await minimap2(ta, qa, path.join(sub, 'f.paf'))
+    const c = await candidatesFor(
+      paf,
+      q,
+      s,
+      searcher(sub, { key: 'q', seq: q, fa: qa }, { key: 't', seq: s, fa: ta }),
+    )
+    const drawn = drawPair(c.all, q.length, s.length).filter(
+      r => !chainOnly || r.kind === 'chain',
+    )
+    if (p.kind === 'flip') {
+      const v = flipVerdict(p, drawn)
+      res.push({
         plant: p,
-        ...plantScore(p, one.ribbons, s.length, copies),
+        pass: v.pass,
+        inPlace: v.inPlace,
+        forward: v.forwardBp > FORWARD_SLACK,
+        detail: `${v.atSize ? `drawn opposite at its size${v.inPlace ? ' in its own place' : ' elsewhere'}` : 'NOT drawn opposite at its size'}; most forward over it ${v.forwardBp} bp; opposite ribbons over it ${
+          drawn
+            .filter(
+              r => r.strand === '-' && r.qe > p.lo && r.qs < p.lo + p.size,
+            )
+            .map(r => `${r.qs}-${r.qe}/${r.ts}-${r.te} ${r.kind}`)
+            .join(', ') || 'none'
+        }`,
+      })
+    } else {
+      const v = extraVerdict(p, drawn)
+      res.push({
+        plant: p,
+        pass: v.pass,
+        detail: `${v.whiteBp} bp of it white`,
       })
     }
-    for (const f of [
-      qa,
-      ta,
-      path.join(dir, `f${n}.paf`),
-      path.join(dir, `r${n}.paf`),
-    ]) {
-      fs.rmSync(f)
-    }
+    fs.rmSync(sub, { recursive: true, force: true })
   })
   fs.rmSync(dir, { recursive: true, force: true })
   let red = false
-  for (const [name, res] of [
-    ['spike rule', spike],
-    ['strict rule', strict],
-  ] as const) {
-    const v = plantVerdict(res)
-    for (const kind of ['flip', 'deletion', 'replace-fwd', 'replace-inv']) {
-      const x = res.filter(r => r.plant.kind === kind)
-      console.error(
-        `plants, ${name}: ${x.length} ${kind}s, ${x.filter(r => r.falseBp > PLANT_FALSE_LIMIT).length} with over 2 kb false ribbon (${x.filter(r => r.falseInvertedBp > PLANT_FALSE_LIMIT).length} inverted), ${Math.round(x.reduce((s, r) => s + r.falseBp, 0) / 1000)} kb false in all, ${x.filter(r => r.copyBp > PLANT_COPY_LIMIT).length} carrying over 2 kb of copy wrong${kind === 'flip' ? `; drawn inverted over half or more ${v.flipsDrawn}` : ''}`,
-      )
-    }
-    for (const r of [...v.overFalse, ...v.overCopy]
-      .toSorted((a, b) => b.falseBp - a.falseBp)
-      .slice(0, 8)) {
-      console.error(
-        `  ${name} false ${r.falseBp} bp, copies carried wrong ${r.copyBp} bp (${r.copyKinds}): ${plantName(r.plant)}`,
-      )
-    }
-    if (name === 'strict rule') {
-      // replacements false by origin but within one family: reported
-      for (const r of res.filter(
-        x =>
-          x.plant.kind.startsWith('replace') &&
-          x.falseBp > PLANT_FALSE_LIMIT &&
-          x.copyBp <= PLANT_COPY_LIMIT,
+  for (const kind of ['flip', 'extra'] as const) {
+    const x = res.filter(r => r.plant.kind === kind)
+    const passed = x.filter(r => r.pass).length
+    const floor = PLANT_MIN_PASS[kind]
+    console.error(
+      `plants: ${x.length} ${kind === 'flip' ? 'flips' : 'extra copies'}, ${passed} pass (gate ${floor})${kind === 'flip' ? `; drawn at its size in its own place ${x.filter(r => r.inPlace).length}; under a forward ribbon over more than ${FORWARD_SLACK} bp ${x.filter(r => r.forward).length}` : ''}`,
+    )
+    for (const r of x
+      .filter(y => !y.pass)
+      .toSorted((a, b) =>
+        plantName(a.plant).localeCompare(plantName(b.plant)),
       )) {
-        console.error(
-          `  reported, not failed: ${plantName(r.plant)} false by origin ${r.falseBp} bp (${r.falseInvertedBp} inverted), no copy carried wrong`,
-        )
-      }
-      if (!v.pass) {
-        console.error('THE STRICT RULE FAILS THE PLANTS')
-        red = true
-      }
+      console.error(`  fails: ${plantName(r.plant)}: ${r.detail}`)
     }
-    if (name === 'spike rule' && v.pass) {
-      console.error(
-        'THE SPIKE RULE PASSES THE PLANTS: the test cannot tell the rules apart',
-      )
+    if (!x.length || passed < floor) {
+      console.error(`THE ${kind.toUpperCase()} PLANTS FAIL`)
       red = true
     }
   }
-  const falseInv = (res: PlantResult[]) =>
-    res.filter(
-      r =>
-        r.plant.kind.startsWith('replace') &&
-        r.falseInvertedBp > PLANT_FALSE_LIMIT,
-    ).length
-  console.error(
-    `replacement plants with over 2 kb false inverted ribbon: gap pool both ${falseInv(strict)}, one ${falseInv(onePool)}; one pool carrying over 2 kb of copy wrong ${onePool.filter(r => r.copyBp > PLANT_COPY_LIMIT).length}; gap ribbons vetoed by the rows' 31-mers on all plants ${vetoed}`,
-  )
   if (!red) {
-    console.error('the plants pass the strict rule and fail the spike rule')
+    console.error('the plants pass')
   }
   return red
 }
