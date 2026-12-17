@@ -99,7 +99,7 @@ test('the 13 haplotype rows are kept and sorted in order, labelled by name; ever
 test('the notes: what the rows leave out, then the caption directly above the figure', () => {
   assert.deepEqual(own.about, [
     'The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown.',
-    "Bands join stretches that align closely: pink in the same direction, blue in the opposite one. Blue alone does not show an inversion, because copies within a row face both ways. Not every match is drawn. White along a row means no close match was found; past a row's end no sequence is shown. Bands do not show which copy is which; count copies from the genes.",
+    "Bands join stretches that align closely: pink in the same direction, blue in the opposite one. Blue does not prove an inversion, and its absence does not rule one out, because copies within a row face both ways. Not every match is drawn. White along a row means no close match was found; past a row's end no sequence is shown. Bands do not show which copy is which; count copies from the genes.",
   ])
   for (const paragraph of own.about) {
     assert.ok(!/\b\d+\b/.test(paragraph), 'no counts')
