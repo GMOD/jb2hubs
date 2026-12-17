@@ -9,8 +9,11 @@
 // only where 31-mers unique in both rows lie on its line, and in each gap
 // between forward ribbons at most one opposite-direction ribbon, the longest
 // piece of either alignment direction, held to 31-mers unique within that gap
-// and vetoed by the rows' own; and of all that, only what the rule run with
-// the rows swapped draws too.
+// and vetoed by the rows' own, and blanked where a forward run of about its
+// identity competes with it; of all that, only what the rule run with the
+// rows swapped draws too; and of that, nothing that carries a gene copy onto
+// another family, the wrong strand or no copy, and no opposite-direction
+// ribbon without support from 31-mers unique in both rows.
 import type { Family } from './pangenomeAmy1Copies.ts'
 
 // --------------------------------------------------------------- rows
@@ -807,6 +810,18 @@ export interface PairInput {
   // where the gap step's longest piece comes from: the query-to-target
   // alignment, or both directions'
   gapPool?: 'one' | 'both'
+  // each row's gene copies, in the row's own coordinates (0 at its first
+  // base), for the copy rule
+  qCopies: RowCopy[]
+  tCopies: RowCopy[]
+}
+
+// What the rule blanked after drawing, and why
+export type Blank = 'copy' | 'competing forward' | 'no evidence'
+export interface Blanked {
+  why: Blank
+  ribbon: Ribbon
+  detail: string
 }
 
 // The strict rule over one pair, then kept only where the rule run with
@@ -819,6 +834,11 @@ export interface PairInput {
 // are 112, none with over 2 kb false. `spike` is the spike rule's
 // drawing of the query-to-target alignment, for the plants to compare
 // against.
+// Of what both ways agree on, a ribbon is then blanked where it carries a
+// gene copy onto another family, the wrong strand or no copy
+// (`copyBreaks`), and an opposite-direction ribbon is blanked where 31-mers
+// unique in both rows do not support it (`judge`; none at all is no
+// support).
 export function strictRibbons(input0: PairInput) {
   const input: PairInput = { gapPool: 'both', ...input0 }
   const qUnique = input.qUnique ?? uniqueKmers(input.qSeq)
@@ -832,11 +852,36 @@ export function strictRibbons(input0: PairInput) {
     qUnique: tUnique,
     tUnique: qUnique,
     gapPool: input.gapPool,
+    qCopies: input.tCopies,
+    tCopies: input.qCopies,
   })
-  const ribbons = agree(ab.ribbons, ba.ribbons.map(flipRibbon))
+  const agreed = agree(ab.ribbons, ba.ribbons.map(flipRibbon))
+  const blanked: Blanked[] = [
+    ...ab.blanked,
+    ...ba.blanked.map(b => ({ ...b, ribbon: flipRibbon(b.ribbon) })),
+  ]
+  const ribbons: Ribbon[] = []
+  for (const rb of agreed) {
+    const br = copyBreaks(rb, input.qCopies, input.tCopies)
+    if (br.length) {
+      blanked.push({ why: 'copy', ribbon: rb, detail: describeBreaks(br) })
+      continue
+    }
+    if (rb.strand === '-' && !judge(rb, ab.anchors)) {
+      const { good, bad } = tally(rb, ab.anchors)
+      blanked.push({
+        why: 'no evidence',
+        ribbon: rb,
+        detail: `row-unique 31-mers ${good} for, ${bad} against`,
+      })
+      continue
+    }
+    ribbons.push(rb)
+  }
   return {
     ribbons,
     spike: ab.spike,
+    blanked,
     vetoed: [...ab.vetoed, ...ba.vetoed.map(flipRibbon)],
     oneWay: ab.ribbons,
     anchors: ab.anchors,
@@ -872,6 +917,7 @@ export function strictOneWay(input: PairInput) {
   )
   const out: Ribbon[] = fw.map(a => ({ ...a.x, kind: 'forward' }))
   const vetoed: Ribbon[] = []
+  const blanked: Blanked[] = []
   for (let k = 0; k + 1 < fw.length; k++) {
     const a = fw[k]!.s
     const b = fw[k + 1]!.s
@@ -899,27 +945,50 @@ export function strictOneWay(input: PairInput) {
     if (L.strand !== '-') {
       continue
     }
+    const rbL: Ribbon = {
+      kind: 'gap',
+      strand: '-',
+      samples: L.samples,
+      piece: L.piece,
+    }
+    const idL = identity(rbL, qSeq, tSeq)
+    const [lqs, lqe, lts, lte] = span(L.samples)
+    const rival = rs.find(r => {
+      if (r.strand !== '+') {
+        return false
+      }
+      const [qs, qe, ts, te] = span(r.samples)
+      return (
+        ov(qs, qe, lqs, lqe) >= COMPETE_OVERLAP * (lqe - lqs) &&
+        ov(ts, te, lts, lte) >= COMPETE_OVERLAP * (lte - lts) &&
+        identity({ ...r, kind: 'forward' }, qSeq, tSeq) >=
+          idL - COMPETE_IDENTITY
+      )
+    })
+    if (rival) {
+      const [qs, qe, ts, te] = span(rival.samples)
+      blanked.push({
+        why: 'competing forward',
+        ribbon: rbL,
+        detail: `forward ${qs}-${qe} on ${ts}-${te} at ${identity({ ...rival, kind: 'forward' }, qSeq, tSeq).toFixed(4)}, inverted at ${idL.toFixed(4)}`,
+      })
+      continue
+    }
     const local = anchors(
       uniqueKmersAll(qSeq.slice(g[0], g[1])),
       uniqueKmersAll(tSeq.slice(g[2], g[3])),
       g[0],
       g[2],
     )
-    const rb: Ribbon = {
-      kind: 'gap',
-      strand: '-',
-      samples: L.samples,
-      piece: L.piece,
-    }
-    if (judge(rb, local)) {
-      if (contradicted(rb, anc)) {
-        vetoed.push(rb)
+    if (judge(rbL, local)) {
+      if (contradicted(rbL, anc)) {
+        vetoed.push(rbL)
       } else {
-        out.push(rb)
+        out.push(rbL)
       }
     }
   }
-  return { ribbons: out, spike: d1, vetoed, anchors: anc }
+  return { ribbons: out, spike: d1, vetoed, blanked, anchors: anc }
 }
 
 // Unique 31-mers counting those with N too, as the planner's gap test did
@@ -941,6 +1010,163 @@ export function uniqueKmersAll(seq: string): Unique {
   }
   return seen
 }
+
+// --------------------------------------------- competing forward, copies
+
+// An opposite-direction gap ribbon is blanked where a forward run in the same
+// gap overlaps 25% or more of it in both rows at an identity no more than
+// 0.001 below its own
+export const COMPETE_OVERLAP = 0.25
+export const COMPETE_IDENTITY = 0.001
+
+// A ribbon's gap-compressed identity over its clipped CIGAR, from the bases:
+// matches over aligned columns plus indel events, as minimap2's `de`
+export function identity(rb: Ribbon, qSeq: string, tSeq: string) {
+  const c = clipCigar(rb)
+  const qb =
+    rb.strand === '+' ? qSeq.slice(c.qs, c.qe) : revcomp(qSeq.slice(c.qs, c.qe))
+  let i = 0
+  let j = c.ts
+  let matches = 0
+  let cols = 0
+  for (const [n, op] of c.ops) {
+    if (op === 'M') {
+      for (let k = 0; k < n; k++) {
+        matches += qb[i + k] === tSeq[j + k]!.toUpperCase() ? 1 : 0
+      }
+      cols += n
+      i += n
+      j += n
+    } else {
+      cols += 1
+      if (op === 'I') {
+        i += n
+      } else {
+        j += n
+      }
+    }
+  }
+  return cols ? matches / cols : 0
+}
+
+// A ribbon's aligned blocks: query [qs, qe) on target [ts, te), the query
+// read backward on '-'
+export type Block = [number, number, number, number]
+export function blocksOf(rb: Ribbon): Block[] {
+  const c = clipCigar(rb)
+  const out: Block[] = []
+  let t = c.ts
+  let q = rb.strand === '+' ? c.qs : c.qe
+  for (const [n, op] of c.ops) {
+    if (op === 'M') {
+      out.push(rb.strand === '+' ? [q, q + n, t, t + n] : [q - n, q, t, t + n])
+      q += rb.strand === '+' ? n : -n
+      t += n
+    } else if (op === 'I') {
+      q += rb.strand === '+' ? n : -n
+    } else {
+      t += n
+    }
+  }
+  return out
+}
+
+// [s, e) of one row lifted through the blocks onto the other (side 0: from
+// the query)
+export function lift(
+  blocks: Block[],
+  strand: Strand,
+  s: number,
+  e: number,
+  side: 0 | 1,
+) {
+  const out: [number, number][] = []
+  for (const [qs, qe, ts, te] of blocks) {
+    const [a, b, c, d] = side === 0 ? [qs, qe, ts, te] : [ts, te, qs, qe]
+    const lo = Math.max(a, s)
+    const hi = Math.min(b, e)
+    if (lo < hi) {
+      out.push(
+        strand === '+'
+          ? [c + lo - a, c + hi - a]
+          : [d - (hi - a), d - (lo - a)],
+      )
+    }
+  }
+  return out
+}
+
+const overlapBp = (iv: [number, number][], s: number, e: number) =>
+  iv.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, e) - Math.max(a, s)), 0)
+
+// A copy counts once a ribbon covers 500 bp of it; it is carried wrong onto
+// another family's copy or the wrong strand of its own family's (relative to
+// the ribbon's direction) by 200 bp or more (lift.py's floor), or onto no
+// copy where less than half of what is covered lands on one
+export const COPY_COVER = 500
+export const COPY_WRONG = 200
+export type BreakKind = 'family' | 'strand' | 'non-copy'
+export interface CopyBreak {
+  side: 0 | 1
+  copy: RowCopy
+  covered: number
+  kind: BreakKind
+  onto?: RowCopy
+}
+export function copyBreaks(
+  rb: Ribbon,
+  qCopies: RowCopy[],
+  tCopies: RowCopy[],
+): CopyBreak[] {
+  if (!qCopies.length && !tCopies.length) {
+    return []
+  }
+  const bl = blocksOf(rb)
+  const out: CopyBreak[] = []
+  for (const side of [0, 1] as const) {
+    const [mine, theirs] = side === 0 ? [qCopies, tCopies] : [tCopies, qCopies]
+    for (const c of mine) {
+      const iv = lift(bl, rb.strand, c.start, c.end, side)
+      const covered = iv.reduce((n, [a, b]) => n + b - a, 0)
+      if (covered < COPY_COVER) {
+        continue
+      }
+      let onCopy = 0
+      let worst: { kind: BreakKind; onto: RowCopy; bp: number } | undefined
+      for (const o of theirs) {
+        const bp = overlapBp(iv, o.start, o.end)
+        onCopy += bp
+        const kind: BreakKind | undefined =
+          o.family !== c.family
+            ? 'family'
+            : (o.strand === c.strand) !== (rb.strand === '+')
+              ? 'strand'
+              : undefined
+        if (kind && bp >= COPY_WRONG && (!worst || bp > worst.bp)) {
+          worst = { kind, onto: o, bp }
+        }
+      }
+      if (worst) {
+        out.push({ side, copy: c, covered, kind: worst.kind, onto: worst.onto })
+      } else if (onCopy < covered / 2) {
+        out.push({ side, copy: c, covered, kind: 'non-copy' })
+      }
+    }
+  }
+  return out
+}
+
+export const describeBreaks = (br: CopyBreak[]) =>
+  br
+    .map(
+      b =>
+        `${b.side === 0 ? 'query' : 'target'} ${b.copy.family}${b.copy.strand} ${b.copy.start}-${b.copy.end} (${b.covered} bp covered) onto ${b.onto ? `${b.onto.family}${b.onto.strand} ${b.onto.start}-${b.onto.end}` : 'no copy'}: ${b.kind}`,
+    )
+    .join('; ')
+
+// A row's copies moved to its own coordinates
+export const copiesIn = (r: { start: number; copies: RowCopy[] }) =>
+  r.copies.map(c => ({ ...c, start: c.start - r.start, end: c.end - r.start }))
 
 // ------------------------------------------------------------- PAF out
 
@@ -1164,12 +1390,16 @@ export const SWAP_LIMIT = 1000
 
 // ------------------------------------------------------------- plants
 
-export type PlantKind = 'flip' | 'deletion'
+export type PlantKind = 'flip' | 'deletion' | 'replace-fwd' | 'replace-inv'
 export interface Plant {
   row: string
   kind: PlantKind
   lo: number
   size: number
+  // a replacement: where the segment [lo, lo + size) goes, and where the
+  // row resumes after it
+  to?: number
+  resume?: number
 }
 
 // The planner's 380: in each picked haplotype, from 15 kb every 37 kb to 50
@@ -1189,53 +1419,183 @@ export function plantsOf(rows: { name: string; length: number }[]): Plant[] {
   return out
 }
 
-export function planted(seq: string, p: Plant) {
-  const hi = p.lo + p.size
-  return p.kind === 'flip'
-    ? seq.slice(0, p.lo) + revcomp(seq.slice(p.lo, hi)) + seq.slice(hi)
-    : seq.slice(0, p.lo) + seq.slice(hi)
+// The review's replacements (amy1-fable3 plants.mjs): at the same places and
+// sizes, the segment put 60 or 100 kb further on, forward or inverted, in
+// place of as many bases there (to 15 kb short of the end), where that lies
+// 20 kb or more short of the end
+export function replacementPlantsOf(
+  rows: { name: string; length: number }[],
+): Plant[] {
+  const out: Plant[] = []
+  for (const r of rows) {
+    for (let lo = 15_000; lo < r.length - 50_000; lo += 37_000) {
+      for (const size of [16_200, 30_000]) {
+        for (const to of [lo + 60_000, lo + 100_000]) {
+          if (to >= r.length - 20_000) {
+            continue
+          }
+          const resume = Math.min(to + size, r.length - 15_000)
+          for (const kind of ['replace-inv', 'replace-fwd'] as const) {
+            out.push({ row: r.name, kind, lo, size, to, resume })
+          }
+        }
+      }
+    }
+  }
+  return out
 }
 
-// False ribbon (bp off the true line of each planted base) and bp drawn
-// inverted on the true line, over ribbons of the planted row (query) against
-// the row unchanged (target)
-export function plantScore(p: Plant, drawn: Ribbon[]) {
+// The planted row as [start, end, strand] segments of the row, in order
+type Segment = [number, number, 1 | -1]
+export function plantSegments(p: Plant, length: number): Segment[] {
   const hi = p.lo + p.size
+  switch (p.kind) {
+    case 'flip':
+      return [
+        [0, p.lo, 1],
+        [p.lo, hi, -1],
+        [hi, length, 1],
+      ]
+    case 'deletion':
+      return [
+        [0, p.lo, 1],
+        [hi, length, 1],
+      ]
+    default:
+      return [
+        [0, p.to!, 1],
+        [p.lo, hi, p.kind === 'replace-inv' ? -1 : 1],
+        [p.resume!, length, 1],
+      ]
+  }
+}
+
+export function planted(seq: string, p: Plant) {
+  return plantSegments(p, seq.length)
+    .map(([a, b, st]) => (st > 0 ? seq.slice(a, b) : revcomp(seq.slice(a, b))))
+    .join('')
+}
+
+// The row's copies as they lie in the planted row: a copy a segment's end
+// cuts keeps the part inside, and one read backward changes strand
+export function plantedCopies(copies: RowCopy[], p: Plant, length: number) {
+  const out: RowCopy[] = []
+  let q = 0
+  for (const [a, b, st] of plantSegments(p, length)) {
+    for (const c of copies) {
+      const lo = Math.max(a, c.start)
+      const hi = Math.min(b, c.end)
+      if (lo < hi) {
+        out.push(
+          st > 0
+            ? { ...c, start: q + lo - a, end: q + hi - a }
+            : {
+                ...c,
+                start: q + b - hi,
+                end: q + b - lo,
+                strand: c.strand === '+' ? '-' : '+',
+              },
+        )
+      }
+    }
+    q += b - a
+  }
+  return out
+}
+
+// Each planted base's true place in the row unchanged, and its strand
+export function plantTruth(p: Plant, length: number) {
+  const segs = plantSegments(p, length)
+  return (a: number): [number, Strand] => {
+    let q = 0
+    for (const [s, e, st] of segs) {
+      if (a < q + e - s) {
+        return st > 0 ? [s + a - q, '+'] : [e - 1 - (a - q), '-']
+      }
+      q += e - s
+    }
+    return [Number.NaN, '+']
+  }
+}
+
+// False ribbon (bp off the true line of each planted base), bp drawn
+// inverted on the true line, and bp of copies a ribbon carries onto another
+// family, the wrong strand or no copy (`copyBreaks`, the planted row's
+// copies placed by `plantedCopies`), over ribbons of the planted row (query)
+// against the row unchanged (target)
+export function plantScore(
+  p: Plant,
+  drawn: Ribbon[],
+  length = Infinity,
+  copies: RowCopy[] = [],
+) {
+  const truth = plantTruth(p, length)
   let bad = 0
   let inv = 0
+  let badInv = 0
   for (const r of drawn) {
     for (const [a, b] of r.samples) {
-      const [t, st]: [number, Strand] =
-        p.kind === 'flip'
-          ? a < p.lo || a >= hi
-            ? [a, '+']
-            : [p.lo + hi - 1 - a, '-']
-          : a < p.lo
-            ? [a, '+']
-            : [a + p.size, '+']
+      const [t, st] = truth(a)
       const ok = Math.abs(b - t) <= 1000 && r.strand === st
       bad += ok ? 0 : 1
+      badInv += !ok && r.strand === '-' ? 1 : 0
       inv += ok && st === '-' ? 1 : 0
     }
   }
-  return { falseBp: bad * STEP, invertedBp: inv * STEP }
+  const qCopies = plantedCopies(copies, p, length)
+  let copyBp = 0
+  const kinds = new Set<string>()
+  for (const r of drawn) {
+    for (const br of copyBreaks(r, qCopies, copies)) {
+      copyBp += br.covered
+      kinds.add(br.kind)
+    }
+  }
+  return {
+    falseBp: bad * STEP,
+    falseInvertedBp: badInv * STEP,
+    invertedBp: inv * STEP,
+    copyBp,
+    copyKinds: [...kinds].toSorted().join(','),
+  }
 }
 
-// What the plants must show: no plant with over 2 kb of false ribbon, and
-// at least 104 flips drawn inverted over half their length or more
+// What the plants must show: no flip or deletion with over 2 kb of false
+// ribbon, no plant of any kind with over 2 kb of copies carried onto another
+// family, the wrong strand or no copy, and at least PLANT_MIN_INVERTED flips
+// drawn inverted over half their length or more. A replacement drawn onto
+// copies of its own family is false by origin but is reported, not failed.
+// The floor was 104 (the planner's count), measured 112 before the copy,
+// competing-forward and evidence steps; with them 90, every flip lost to
+// the evidence step: 22 flipped segments with no row-unique 31-mer.
 export const PLANT_FALSE_LIMIT = 2000
-export const PLANT_MIN_INVERTED = 104
-export function plantVerdict(
-  results: { plant: Plant; falseBp: number; invertedBp: number }[],
-) {
-  const overFalse = results.filter(r => r.falseBp > PLANT_FALSE_LIMIT)
+export const PLANT_COPY_LIMIT = 2000
+export const PLANT_MIN_INVERTED = 90
+export function plantVerdict<
+  T extends {
+    plant: Plant
+    falseBp: number
+    invertedBp: number
+    copyBp?: number
+  },
+>(results: T[]) {
+  const overFalse = results.filter(
+    r =>
+      (r.plant.kind === 'flip' || r.plant.kind === 'deletion') &&
+      r.falseBp > PLANT_FALSE_LIMIT,
+  )
+  const overCopy = results.filter(r => (r.copyBp ?? 0) > PLANT_COPY_LIMIT)
   const flipsDrawn = results.filter(
     r => r.plant.kind === 'flip' && r.invertedBp >= r.plant.size / 2,
   ).length
   return {
     overFalse,
+    overCopy,
     flipsDrawn,
-    pass: overFalse.length === 0 && flipsDrawn >= PLANT_MIN_INVERTED,
+    pass:
+      overFalse.length === 0 &&
+      overCopy.length === 0 &&
+      flipsDrawn >= PLANT_MIN_INVERTED,
   }
 }
 

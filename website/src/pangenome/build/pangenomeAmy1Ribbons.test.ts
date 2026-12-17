@@ -4,9 +4,12 @@ import { test } from 'node:test'
 import { linesDiffer } from './pangenomeAmy1Copies.ts'
 import {
   GRCH38_COPIES,
+  PLANT_MIN_INVERTED,
   SWAP_LIMIT,
   anchors,
+  blocksOf,
   clipCigar,
+  copyBreaks,
   contradicted,
   direction,
   editCost,
@@ -15,6 +18,7 @@ import {
   flipRibbon,
   geneString,
   judge,
+  lift,
   orderRows,
   pafLine,
   pickRows,
@@ -23,12 +27,16 @@ import {
   plantVerdict,
   plantsOf,
   planted,
+  plantedCopies,
+  plantTruth,
   readPaf,
+  replacementPlantsOf,
   revcomp,
   ribbonOfLine,
   shortestPath,
   snapshotLines,
   span,
+  strictOneWay,
   strictRibbons,
   swapDifference,
   uniqueKmers,
@@ -250,6 +258,27 @@ test('pieces are cut at an indel of 1 kb and kept at 2 kb in both rows', () => {
   assert.equal(readPaf(line(20_000, 0, 1500, '+', 20_000, 0, 1500)).length, 0)
 })
 
+// no gene copies in either row
+const none = { qCopies: [] as RowCopy[], tCopies: [] as RowCopy[] }
+
+// a PAF line read with its rows swapped
+function swapLine(l: string) {
+  const x = l.split('\t')
+  return [
+    x[5],
+    x[6],
+    x[7],
+    x[8],
+    x[4],
+    x[0],
+    x[1],
+    x[2],
+    x[3],
+    ...x.slice(9),
+  ].join('\t')
+}
+const swapPaf = (paf: string) => paf.split('\n').map(swapLine).join('\n')
+
 // q = F1 + rc(X) + F2 against t = F1 + X + F2, perfect alignments both ways
 function flipPair() {
   const f1 = bases(30_000, 1)
@@ -270,7 +299,7 @@ function flipPair() {
 
 test('the strict rule draws a planted flip as opposite direction, the flanks forward', () => {
   const { q, t, forward, reverse } = flipPair()
-  const r = strictRibbons({ qSeq: q, tSeq: t, forward, reverse })
+  const r = strictRibbons({ qSeq: q, tSeq: t, forward, reverse, ...none })
   const got = r.ribbons.map(x => [x.kind, x.strand, ...span(x.samples)])
   assert.equal(got.length, 3)
   assert.deepEqual(
@@ -310,23 +339,8 @@ test("a gap ribbon its gap's 31-mers pass but the rows' own contradict is vetoed
     line(q.length, g, h, '-', t.length, g, h),
     line(q.length, h, q.length, '+', t.length, h, h + 30_000),
   ].join('\n')
-  const swapLine = (l: string) => {
-    const x = l.split('\t')
-    return [
-      x[5],
-      x[6],
-      x[7],
-      x[8],
-      x[4],
-      x[0],
-      x[1],
-      x[2],
-      x[3],
-      ...x.slice(9),
-    ].join('\t')
-  }
-  const reverse = forward.split('\n').map(swapLine).join('\n')
-  const r = strictRibbons({ qSeq: q, tSeq: t, forward, reverse })
+  const reverse = swapPaf(forward)
+  const r = strictRibbons({ qSeq: q, tSeq: t, forward, reverse, ...none })
   assert.ok(
     r.vetoed.length >= 1,
     'the gap ribbon passed its gap test and was vetoed',
@@ -401,12 +415,13 @@ test('a written line carries its CIGAR and reads back to its ribbon', () => {
 
 test('the real-pair checks go red on a line whose strand is reversed', () => {
   const { q, t, forward, reverse } = flipPair()
-  const r = strictRibbons({ qSeq: q, tSeq: t, forward, reverse })
+  const r = strictRibbons({ qSeq: q, tSeq: t, forward, reverse, ...none })
   const swapped = strictRibbons({
     qSeq: t,
     tSeq: q,
     forward: reverse,
     reverse: forward,
+    ...none,
   })
   const row = { name: 'A#1', contig: 'c', start: 0, length: q.length }
   const lines = r.ribbons.map(x =>
@@ -455,7 +470,7 @@ test('plants: positions, the planted sequence, and the verdict', () => {
     },
   ]
   assert.equal(plantScore(flip, wrong).falseBp, 5000)
-  const res = Array.from({ length: 104 }, () => ({
+  const res = Array.from({ length: PLANT_MIN_INVERTED }, () => ({
     plant: flip,
     falseBp: 0,
     invertedBp: 8100,
@@ -464,6 +479,25 @@ test('plants: positions, the planted sequence, and the verdict', () => {
   assert.ok(!plantVerdict(res.slice(1)).pass)
   assert.ok(
     !plantVerdict([...res, { plant: flip, falseBp: 2050, invertedBp: 0 }]).pass,
+  )
+  // a replacement fails on copies carried wrong, not on false bases alone
+  const rep: Plant = {
+    ...flip,
+    kind: 'replace-inv',
+    to: 80_000,
+    resume: 96_200,
+  }
+  assert.ok(
+    plantVerdict([
+      ...res,
+      { plant: rep, falseBp: 9000, invertedBp: 0, copyBp: 0 },
+    ]).pass,
+  )
+  assert.ok(
+    !plantVerdict([
+      ...res,
+      { plant: rep, falseBp: 0, invertedBp: 0, copyBp: 2050 },
+    ]).pass,
   )
 })
 
@@ -536,4 +570,285 @@ test("a piece read the other way equals the reverse alignment's piece", () => {
     piece: rm[0]!,
   })
   assert.deepEqual(c, native)
+})
+
+// ------------------------------------------------ one test per strict step
+
+const inverted = (rbs: Ribbon[]) => rbs.filter(x => x.strand === '-')
+
+test('2% limit: a forward ribbon with 2% or more of its unique 31-mers off its line is blank', () => {
+  // anchors as judged: 100 on the line, then 3 off it
+  const samples = Array.from(
+    { length: 200 },
+    (_, i) => [i * 50, i * 50] as [number, number],
+  )
+  const on = Array.from(
+    { length: 100 },
+    (_, i) => [i * 90, i * 90, 1] as [number, number, number],
+  )
+  const off = [1, 2, 3].map(
+    i => [i * 1000, 9000, 1] as [number, number, number],
+  )
+  assert.ok(judge({ strand: '+', samples }, on))
+  assert.ok(
+    judge(
+      { strand: '+', samples },
+      [...on, off[0]!, off[1]!].toSorted((a, b) => a[0] - b[0]),
+    ),
+  )
+  assert.ok(
+    !judge(
+      { strand: '+', samples },
+      [...on, ...off].toSorted((a, b) => a[0] - b[0]),
+    ),
+  )
+  // in the rule: q is t with 1.5 kb from t's end set into its middle, and an
+  // alignment claims q on t forward end to end
+  const x = bases(25_000, 51)
+  const z = bases(1500, 52)
+  const t = x + z
+  const q = x.slice(0, 12_000) + z + x.slice(13_500)
+  const forward = line(q.length, 0, q.length, '+', t.length, 0, q.length)
+  const r = strictRibbons({
+    qSeq: q,
+    tSeq: t,
+    forward,
+    reverse: swapPaf(forward),
+    ...none,
+  })
+  assert.equal(r.ribbons.length, 0, '6% of its 31-mers lie off its line')
+  // the same claim with z where it belongs is drawn
+  const ok = strictRibbons({
+    qSeq: x,
+    tSeq: t,
+    forward,
+    reverse: swapPaf(forward),
+    ...none,
+  })
+  assert.equal(ok.ribbons.length, 1)
+})
+
+test('both-direction agreement: a ribbon only one alignment direction draws is blank', () => {
+  const { q, t, forward } = flipPair()
+  // the target-to-query alignment lacks F2
+  const reverse = forward.split('\n').slice(0, 2).join('\n')
+  const r = strictOneWay({ qSeq: q, tSeq: t, forward, reverse, ...none })
+  assert.equal(r.ribbons.length, 1, 'F1 alone')
+  assert.ok(
+    r.ribbons[0]!.strand === '+' && span(r.ribbons[0]!.samples)[1] <= 30_000,
+  )
+})
+
+test('rows-swapped agreement: a gap ribbon only one way finds is blank', () => {
+  const { q, t, forward } = flipPair()
+  // the target-to-query alignment lacks the flip, and the gap step takes
+  // its piece from the leading direction only: run one way, the query leads
+  // and finds it, run swapped, the target leads and does not
+  const reverse = [forward.split('\n')[0], forward.split('\n')[2]].join('\n')
+  const one = strictRibbons({
+    qSeq: q,
+    tSeq: t,
+    forward,
+    reverse,
+    gapPool: 'one',
+    ...none,
+  })
+  assert.equal(inverted(one.oneWay).length, 1, 'one way draws it')
+  assert.equal(inverted(one.ribbons).length, 0, 'swapped does not')
+  // the both-direction pool finds it from either side
+  const both = strictRibbons({ qSeq: q, tSeq: t, forward, reverse, ...none })
+  assert.equal(inverted(both.ribbons).length, 1)
+})
+
+test("gap 31-mer test: a gap ribbon off the line of the gap's own 31-mers is blank", () => {
+  // the gap holds rc(X) + W in q and W + X in t, and an alignment claims
+  // it all opposite: X fits, W reads the same way in both rows. W also lies
+  // in both rows' left flank, so only the gap's own 31-mers see it.
+  const w = bases(2000, 61)
+  const f1 = bases(28_000, 62) + w
+  const X = bases(10_000, 63)
+  const f2 = bases(30_000, 64)
+  const q = f1 + revcomp(X) + w + f2
+  const t = f1 + w + X + f2
+  const L = q.length
+  const forward = [
+    line(L, 0, 30_000, '+', L, 0, 30_000),
+    line(L, 30_000, 42_000, '-', L, 30_000, 42_000),
+    line(L, 42_000, L, '+', L, 42_000, L),
+  ].join('\n')
+  const r = strictRibbons({
+    qSeq: q,
+    tSeq: t,
+    forward,
+    reverse: swapPaf(forward),
+    ...none,
+  })
+  assert.equal(r.ribbons.length, 2)
+  assert.equal(inverted(r.ribbons).length, 0)
+})
+
+test('copy rule: a ribbon carrying a copy onto another family, the wrong strand or no copy is blank', () => {
+  const { q, t, forward, reverse } = flipPair()
+  // the flip maps q 32-38 kb onto t 34-40 kb, read backward
+  const run = (qCopies: RowCopy[], tCopies: RowCopy[]) =>
+    strictRibbons({ qSeq: q, tSeq: t, forward, reverse, qCopies, tCopies })
+  const c = (
+    start: number,
+    family: RowCopy['family'],
+    strand: '+' | '-',
+  ): RowCopy => ({
+    start,
+    end: start + 6000,
+    family,
+    strand,
+  })
+  const same = run([c(32_000, 'AMY1', '-')], [c(34_000, 'AMY1', '+')])
+  assert.equal(
+    inverted(same.ribbons).length,
+    1,
+    'same family, opposite strand: drawn',
+  )
+  for (const [qc, tc, kind] of [
+    [c(32_000, 'AMYP1', '-'), c(34_000, 'AMY2A', '+'), 'family'],
+    [c(32_000, 'AMY1', '+'), c(34_000, 'AMY1', '+'), 'strand'],
+    [c(32_000, 'AMY1', '-'), undefined, 'non-copy'],
+  ] as const) {
+    const r = run([qc], tc ? [tc] : [])
+    assert.equal(inverted(r.ribbons).length, 0, kind)
+    assert.ok(
+      r.blanked.some(b => b.why === 'copy' && b.detail.includes(kind)),
+      kind,
+    )
+    assert.equal(r.ribbons.length, 2, 'the flanks stay')
+  }
+  // and the lift itself: q 32-38 kb onto t 34-40 kb
+  const rb = inverted(same.ribbons)[0]!
+  assert.deepEqual(
+    lift(blocksOf(rb), '-', 32_000, 38_000, 0).reduce<[number, number]>(
+      (s, [a, b]) => [Math.min(s[0], a), Math.max(s[1], b)],
+      [Infinity, -Infinity],
+    ),
+    [34_000, 40_000],
+  )
+  assert.equal(
+    copyBreaks(rb, [c(32_000, 'AMY1', '-')], [c(34_000, 'AMY1', '+')]).length,
+    0,
+  )
+})
+
+test('competing forward: a gap ribbon a forward run of equal identity overlaps by 25% is blank', () => {
+  // the gap holds rc(A + Y + rc(Y)) = Y + rc(Y) + rc(A) in q and A + Y +
+  // rc(Y) in t: all of it aligns opposite, 8 of its 12 kb forward as well
+  const A = bases(4000, 71)
+  const Y = bases(4000, 72)
+  const G = A + Y + revcomp(Y)
+  const f1 = bases(30_000, 73)
+  const f2 = bases(30_000, 74)
+  const q = f1 + revcomp(G) + f2
+  const t = f1 + G + f2
+  const L = q.length
+  const flanks = [
+    line(L, 0, 30_000, '+', L, 0, 30_000),
+    line(L, 42_000, L, '+', L, 42_000, L),
+  ]
+  const opposite = line(L, 30_000, 42_000, '-', L, 30_000, 42_000)
+  const rival = line(L, 30_000, 38_000, '+', L, 34_000, 42_000)
+  const run = (ls: string[]) => {
+    const forward = ls.join('\n')
+    return strictRibbons({
+      qSeq: q,
+      tSeq: t,
+      forward,
+      reverse: swapPaf(forward),
+      ...none,
+    })
+  }
+  assert.equal(
+    inverted(run([...flanks, opposite]).ribbons).length,
+    1,
+    'alone: drawn',
+  )
+  const r = run([...flanks, opposite, rival])
+  assert.equal(inverted(r.ribbons).length, 0)
+  assert.ok(r.blanked.some(b => b.why === 'competing forward'))
+})
+
+test('no evidence: an opposite ribbon no row-unique 31-mer supports is blank', () => {
+  // the flipped X lies again, forward, past F2 in both rows: unique within
+  // the gap, so the gap test passes, but not within either row
+  const f1 = bases(30_000, 81)
+  const X = bases(12_000, 84)
+  const f2 = bases(30_000, 83)
+  const q = f1 + revcomp(X) + f2 + X
+  const t = f1 + X + f2 + X
+  const L = q.length
+  const forward = [
+    line(L, 0, 30_000, '+', L, 0, 30_000),
+    line(L, 30_000, 42_000, '-', L, 30_000, 42_000),
+    line(L, 42_000, 72_000, '+', L, 42_000, 72_000),
+    line(L, 72_000, L, '+', L, 72_000, L),
+  ].join('\n')
+  const r = strictRibbons({
+    qSeq: q,
+    tSeq: t,
+    forward,
+    reverse: swapPaf(forward),
+    ...none,
+  })
+  assert.equal(inverted(r.ribbons).length, 0)
+  assert.ok(
+    r.blanked.some(
+      b => b.why === 'no evidence' && b.detail.includes('0 for, 0 against'),
+    ),
+  )
+  assert.equal(inverted(r.oneWay).length, 1, 'the gap step drew it')
+})
+
+test('replacement plants: places, planted copies, and truth', () => {
+  const ps = replacementPlantsOf([{ name: 'a', length: 200_000 }])
+  // lo 15, 52, 89, 126 kb (< 150 kb); to lo + 60 or + 100 kb, < 180 kb
+  assert.deepEqual(
+    [...new Set(ps.map(p => `${p.lo}>${p.to}`))],
+    [
+      '15000>75000',
+      '15000>115000',
+      '52000>112000',
+      '52000>152000',
+      '89000>149000',
+    ],
+  )
+  assert.equal(ps.length, 5 * 2 * 2)
+  const p: Plant = {
+    row: 'a',
+    kind: 'replace-inv',
+    lo: 10,
+    size: 20,
+    to: 50,
+    resume: 70,
+  }
+  const s = bases(100, 91)
+  const q = planted(s, p)
+  assert.equal(q, s.slice(0, 50) + revcomp(s.slice(10, 30)) + s.slice(70))
+  const copies: RowCopy[] = [
+    { start: 12, end: 18, family: 'AMY1', strand: '+' },
+    { start: 60, end: 66, family: 'AMY2A', strand: '+' },
+    { start: 80, end: 90, family: 'AMYP1', strand: '-' },
+  ]
+  assert.deepEqual(
+    plantedCopies(copies, p, 100).map(c => [
+      c.start,
+      c.end,
+      c.family,
+      c.strand,
+    ]),
+    [
+      [12, 18, 'AMY1', '+'],
+      [62, 68, 'AMY1', '-'],
+      [80, 90, 'AMYP1', '-'],
+    ],
+  )
+  const truth = plantTruth(p, 100)
+  assert.deepEqual(truth(5), [5, '+'])
+  assert.deepEqual(truth(50), [29, '-'])
+  assert.deepEqual(truth(75), [75, '+'])
 })

@@ -13,13 +13,15 @@
 //   <work>/snapshot.tsv         rows and ribbons
 // Its standing checks, each failing the run: the copy build's snapshot
 // equals the committed one; GRCh38's copies by blastn equal GRCH38_COPIES;
-// no written ribbon is contradicted by 31-mers unique in both rows; every
+// no written ribbon is contradicted by 31-mers unique in both rows; no
+// written ribbon carries a gene copy onto another family, the wrong strand or
+// no copy; every opposite-direction line has row-unique 31-mer support; every
 // pair gives the same ribbons with its rows swapped (within SWAP_LIMIT); the
 // rows and ribbons equal `pangenome-config/amy1/ribbons-snapshot.tsv`.
 // AMY1_RIBBONS_BREAK=strand reverses one written line's strand, =drop drops
 // one, to show the checks fail. --plants also runs the 380 planted flips and
-// deletions (several minutes), which the strict rule must pass and the
-// spike's rule must fail.
+// deletions and the review's 612 replacements (about five minutes), which
+// the strict rule must pass and the spike's rule must fail.
 //   node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta hg38.fa
 //     --copies <copy build work dir> --work <dir> [--plants]
 import { execFile } from 'child_process'
@@ -49,14 +51,23 @@ import {
   anchors,
   asStrand,
   contradicted,
+  copiesIn,
+  copyBreaks,
+  describeBreaks,
   flipRibbon,
+  judge,
   orderRows,
   pafLine,
   pickRows,
   planted,
   plantScore,
+  PLANT_COPY_LIMIT,
+  PLANT_FALSE_LIMIT,
+  plantedCopies,
   plantsOf,
   plantVerdict,
+  replacementPlantsOf,
+  tally,
   ribbonOfLine,
   rowLine,
   snapshotLines,
@@ -355,6 +366,7 @@ async function main() {
   }[] = []
   let inverted = 0
   let vetoed = 0
+  const blankedBy = new Map<string, number>()
   for (let i = 0; i < rows.length; i++) {
     for (let j = i + 1; j < rows.length; j++) {
       const a = rows[i]!
@@ -367,9 +379,23 @@ async function main() {
           reverse: paf.get(`${t.name} ${q.name}`)!,
           qUnique: unique.get(q.name),
           tUnique: unique.get(t.name),
+          qCopies: copiesIn(q),
+          tCopies: copiesIn(t),
         })
       const ab = pair(a, b)
       vetoed += ab.vetoed.length
+      for (const v of ab.vetoed) {
+        console.error(
+          `  vetoed by the rows' 31-mers: ${a.name} ${b.name} ${span(v.samples).join(' ')}`,
+        )
+      }
+      for (const x of ab.blanked) {
+        const [qs, qe, ts, te] = span(x.ribbon.samples)
+        blankedBy.set(x.why, (blankedBy.get(x.why) ?? 0) + 1)
+        console.error(
+          `  blanked (${x.why}): ${a.name} ${a.start + qs}-${a.start + qe} ${x.ribbon.strand} ${b.name} ${b.start + ts}-${b.start + te} (${qe - qs} bp): ${x.detail}`,
+        )
+      }
       inverted += ab.ribbons.filter(x => x.strand === '-').length
       for (const rb of ab.ribbons.toSorted(
         (x, y) => x.samples[0]![0] - y.samples[0]![0],
@@ -413,6 +439,8 @@ async function main() {
   )
   const byPair = new Map<string, ReturnType<typeof ribbonOfLine>[]>()
   let against = 0
+  let copyBroken = 0
+  let unsupported = 0
   for (const l of lines) {
     const x = l.split('\t')
     const q = nameOf.get(x[0]!)!
@@ -423,6 +451,20 @@ async function main() {
       against++
       console.error(
         `CONTRADICTED by unique 31-mers: ${x.slice(0, 9).join(' ')}`,
+      )
+    }
+    const br = copyBreaks(rb, copiesIn(q), copiesIn(t))
+    if (br.length) {
+      copyBroken++
+      console.error(
+        `CARRIES A COPY ONTO ANOTHER FAMILY, THE WRONG STRAND OR NO COPY: ${x.slice(0, 9).join(' ')}: ${describeBreaks(br)}`,
+      )
+    }
+    if (rb.strand === '-' && !judge(rb, anc)) {
+      unsupported++
+      const { good, bad } = tally(rb, anc)
+      console.error(
+        `OPPOSITE DIRECTION WITHOUT 31-MER SUPPORT (${good} for, ${bad} against): ${x.slice(0, 9).join(' ')}`,
       )
     }
     const key = `${q.name} ${t.name}`
@@ -439,7 +481,7 @@ async function main() {
     }
   }
   console.error(
-    `ribbons ${lines.length} over ${pairs.length} pairs (${pairs.filter(p => byPair.has(`${p.a.name} ${p.b.name}`)).length} with any), ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction (${inverted} drawn by the rule); gap ribbons vetoed by the rows' 31-mers ${vetoed}; contradicted by unique 31-mers ${against}; pairs differing with rows swapped ${asym} (most ${worst} bp, limit ${SWAP_LIMIT})`,
+    `ribbons ${lines.length} over ${pairs.length} pairs (${pairs.filter(p => byPair.has(`${p.a.name} ${p.b.name}`)).length} with any), ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction (${inverted} drawn by the rule); gap ribbons vetoed by the rows' 31-mers ${vetoed}; blanked ${[...blankedBy].map(([k, n]) => `${n} (${k})`).join(', ') || 'none'}; contradicted by unique 31-mers ${against}; carrying a copy wrong ${copyBroken}; opposite direction without 31-mer support ${unsupported}; pairs differing with rows swapped ${asym} (most ${worst} bp, limit ${SWAP_LIMIT})`,
   )
   for (let i = 0; i + 1 < rows.length; i++) {
     const a = rows[i]!
@@ -453,7 +495,7 @@ async function main() {
       `  ${a.name} -> ${b.name}: ${rbs.length} ribbons, ${rbs.filter(r => r.strand === '-').length} opposite, joined ${(covered / (a.end - a.start + b.end - b.start)).toFixed(2)}`,
     )
   }
-  red ||= against > 0 || asym > 0
+  red ||= against > 0 || asym > 0 || copyBroken > 0 || unsupported > 0
 
   // outputs
   fs.rmSync(path.join(work, 'beds'), { recursive: true, force: true })
@@ -504,20 +546,27 @@ async function main() {
   }
 }
 
-// The planted flips and deletions: each picked row, changed, against itself
+type PlantResult = { plant: Plant } & ReturnType<typeof plantScore>
+const plantName = (p: Plant) =>
+  `${p.row} ${p.kind} ${p.lo} +${p.size}${p.to === undefined ? '' : ` to ${p.to}`}`
+
+// The planted flips and deletions, and the review's replacements: each
+// picked row, changed, against itself
 async function runPlants(
   rows: Row[],
   seq: Map<string, string>,
   unique: Map<string, Unique>,
   dir: string,
 ) {
-  const all = plantsOf(
-    rows.map(r => ({ name: r.name, length: r.end - r.start })),
-  )
+  const lengths = rows.map(r => ({ name: r.name, length: r.end - r.start }))
+  const all = [...plantsOf(lengths), ...replacementPlantsOf(lengths)]
+  const copiesOf = new Map(rows.map(r => [r.name, copiesIn(r)]))
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const spike: { plant: Plant; falseBp: number; invertedBp: number }[] = []
-  const strict: typeof spike = []
+  const spike: PlantResult[] = []
+  const strict: PlantResult[] = []
+  const onePool: PlantResult[] = []
+  let vetoed = 0
   await mapWithConcurrency(all, JOBS, async (p, n) => {
     const s = seq.get(p.row)!
     const q = planted(s, p)
@@ -527,15 +576,32 @@ async function runPlants(
     fs.writeFileSync(ta, `>t\n${s}\n`)
     const forward = await minimap2(ta, qa, path.join(dir, `f${n}.paf`))
     const reverse = await minimap2(qa, ta, path.join(dir, `r${n}.paf`))
-    const r = strictRibbons({
+    const copies = copiesOf.get(p.row)!
+    const input = {
       qSeq: q,
       tSeq: s,
       forward,
       reverse,
       tUnique: unique.get(p.row),
-    })
-    spike.push({ plant: p, ...plantScore(p, r.spike) })
-    strict.push({ plant: p, ...plantScore(p, r.ribbons) })
+      qCopies: plantedCopies(copies, p, s.length),
+      tCopies: copies,
+    }
+    const r = strictRibbons(input)
+    vetoed += r.vetoed.length
+    for (const v of r.vetoed) {
+      console.error(
+        `  plant ${plantName(p)}: vetoed by the rows' 31-mers ${span(v.samples).join(' ')}`,
+      )
+    }
+    spike.push({ plant: p, ...plantScore(p, r.spike, s.length, copies) })
+    strict.push({ plant: p, ...plantScore(p, r.ribbons, s.length, copies) })
+    if (p.kind.startsWith('replace')) {
+      const one = strictRibbons({ ...input, gapPool: 'one' })
+      onePool.push({
+        plant: p,
+        ...plantScore(p, one.ribbons, s.length, copies),
+      })
+    }
     for (const f of [
       qa,
       ta,
@@ -552,22 +618,35 @@ async function runPlants(
     ['strict rule', strict],
   ] as const) {
     const v = plantVerdict(res)
-    for (const kind of ['flip', 'deletion']) {
+    for (const kind of ['flip', 'deletion', 'replace-fwd', 'replace-inv']) {
       const x = res.filter(r => r.plant.kind === kind)
       console.error(
-        `plants, ${name}: ${x.length} ${kind}s, ${x.filter(r => r.falseBp > 2000).length} with over 2 kb false ribbon, ${Math.round(x.reduce((s, r) => s + r.falseBp, 0) / 1000)} kb false in all${kind === 'flip' ? `; drawn inverted over half or more ${v.flipsDrawn}` : ''}`,
+        `plants, ${name}: ${x.length} ${kind}s, ${x.filter(r => r.falseBp > PLANT_FALSE_LIMIT).length} with over 2 kb false ribbon (${x.filter(r => r.falseInvertedBp > PLANT_FALSE_LIMIT).length} inverted), ${Math.round(x.reduce((s, r) => s + r.falseBp, 0) / 1000)} kb false in all, ${x.filter(r => r.copyBp > PLANT_COPY_LIMIT).length} carrying over 2 kb of copy wrong${kind === 'flip' ? `; drawn inverted over half or more ${v.flipsDrawn}` : ''}`,
       )
     }
-    for (const r of v.overFalse
+    for (const r of [...v.overFalse, ...v.overCopy]
       .toSorted((a, b) => b.falseBp - a.falseBp)
-      .slice(0, 5)) {
+      .slice(0, 8)) {
       console.error(
-        `  ${name} false ${r.falseBp} bp: ${r.plant.row} ${r.plant.kind} ${r.plant.lo} +${r.plant.size}`,
+        `  ${name} false ${r.falseBp} bp, copies carried wrong ${r.copyBp} bp (${r.copyKinds}): ${plantName(r.plant)}`,
       )
     }
-    if (name === 'strict rule' && !v.pass) {
-      console.error('THE STRICT RULE FAILS THE PLANTS')
-      red = true
+    if (name === 'strict rule') {
+      // replacements false by origin but within one family: reported
+      for (const r of res.filter(
+        x =>
+          x.plant.kind.startsWith('replace') &&
+          x.falseBp > PLANT_FALSE_LIMIT &&
+          x.copyBp <= PLANT_COPY_LIMIT,
+      )) {
+        console.error(
+          `  reported, not failed: ${plantName(r.plant)} false by origin ${r.falseBp} bp (${r.falseInvertedBp} inverted), no copy carried wrong`,
+        )
+      }
+      if (!v.pass) {
+        console.error('THE STRICT RULE FAILS THE PLANTS')
+        red = true
+      }
     }
     if (name === 'spike rule' && v.pass) {
       console.error(
@@ -576,6 +655,15 @@ async function runPlants(
       red = true
     }
   }
+  const falseInv = (res: PlantResult[]) =>
+    res.filter(
+      r =>
+        r.plant.kind.startsWith('replace') &&
+        r.falseInvertedBp > PLANT_FALSE_LIMIT,
+    ).length
+  console.error(
+    `replacement plants with over 2 kb false inverted ribbon: gap pool both ${falseInv(strict)}, one ${falseInv(onePool)}; one pool carrying over 2 kb of copy wrong ${onePool.filter(r => r.copyBp > PLANT_COPY_LIMIT).length}; gap ribbons vetoed by the rows' 31-mers on all plants ${vetoed}`,
+  )
   if (!red) {
     console.error('the plants pass the strict rule and fail the spike rule')
   }
