@@ -65,12 +65,31 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
       `${query.config} has no ${LANES_DISPLAY} on a track ${query.trackId}`,
     )
   }
-  const wanted = new Set(query.lanes.map(l => l.haplotype))
-  const laneAssemblies = config.assemblies.filter(a =>
-    [a.name, ...(a.aliases ?? [])].some(n => wanted.has(n)),
+  const anchorNames = new Set([anchor.name, ...(anchor.aliases ?? [])])
+  const haplotypes = query.lanes.map(l => l.haplotype)
+  const wanted = new Set(haplotypes.filter(h => !anchorNames.has(h)))
+  const laneAssemblies = config.assemblies.filter(
+    a =>
+      a !== anchor && [a.name, ...(a.aliases ?? [])].some(n => wanted.has(n)),
   )
   const kept = new Set([anchor.name, ...laneAssemblies.map(a => a.name)])
-  const haplotypes = query.lanes.map(l => l.haplotype)
+  // The display's own rows, then every rows setting the page sends: its
+  // lanes, labels, order and spans. A lane naming the anchor counts once.
+  const ownRows =
+    'rows' in lanesDisplay && isRecord(lanesDisplay.rows)
+      ? lanesDisplay.rows
+      : {}
+  const rows = {
+    ...ownRows,
+    kept: haplotypes,
+    labels: Object.fromEntries(query.lanes.map(l => [l.haplotype, l.label])),
+    ...(query.sort
+      ? { sort: query.sort }
+      : query.first
+        ? { sort: [query.first] }
+        : {}),
+    ...(query.spans ? { spans: query.spans } : {}),
+  }
   return {
     plugins: (config.plugins ?? []).flatMap(({ name, esmUrl }) =>
       esmUrl && isUnder(esmUrl, PLUGIN_ROOT) ? [{ name, esmUrl }] : [],
@@ -89,14 +108,8 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
         displays: [
           {
             ...lanesDisplay,
-            rows: {
-              kept: haplotypes,
-              labels: Object.fromEntries(
-                query.lanes.map(l => [l.haplotype, l.label]),
-              ),
-              ...(query.first ? { sort: [query.first] } : {}),
-            },
-            height: lanePitch(true) * (haplotypes.length + 1),
+            rows,
+            height: lanePitch(true) * (wanted.size + 1),
             legend: { show: false },
           },
         ],

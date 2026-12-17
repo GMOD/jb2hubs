@@ -4,6 +4,8 @@
 // asks the same function, so it boots what the page offers; a focused row opens
 // the Haplotypes launch's lanes in another order.
 
+import { lanePitch } from 'hubtools/lanePitch'
+
 import { compared, tooManyUnplaced } from './pangenomeComplex.ts'
 import { PATIENT_WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
@@ -13,6 +15,8 @@ import {
   haplotypeLanesForRegion,
   laneLabel,
   lanesPageUrl,
+  locusLanesPageUrl,
+  locusLanesUrl,
   regionLaunches,
 } from './pangenomeLinks.ts'
 import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
@@ -400,11 +404,21 @@ const labelledLanes = (
     label: laneLabel(l),
   }))
 
+// The lanes of the locus the answer is the example of, where it has its own
+export const locusLanesOf = (
+  dataset: PangenomeDataset,
+  { example }: Pick<RegionAnswer, 'example'>,
+) => (example ? dataset.loci.find(l => l.id === example.id)?.lanes : undefined)
+
 export function lanesLaunch(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
 ) {
+  const own = locusLanesOf(dataset, answer)
+  if (own) {
+    return locusLanesUrl(dataset, own)
+  }
   const lanes = labelledLanes(dataset, answer, picked)
   return haplotypeLanesForRegion(
     dataset,
@@ -418,14 +432,56 @@ export function lanesLaunch(
   )
 }
 
-export const lanesFrameUrl = (
+export function lanesFrameUrl(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
-) =>
-  lanesPageUrl(
-    dataset,
-    answer.region,
-    labelledLanes(dataset, answer, picked),
-    leadHaplotype(answer.reading?.panel, picked),
-  )
+) {
+  const own = locusLanesOf(dataset, answer)
+  return own
+    ? locusLanesPageUrl(dataset, own)
+    : lanesPageUrl(
+        dataset,
+        answer.region,
+        labelledLanes(dataset, answer, picked),
+        leadHaplotype(answer.reading?.panel, picked),
+      )
+}
+
+// The lanes fold under an answer, and its header link. A locus with lanes of
+// its own shows them even where its rows are withheld (`withoutRows`); any
+// other window shows the walk lanes beside its rows, and where its changes
+// are not listed links to none, since their ribbons join haplotypes by graph
+// node, which pairs AMY1's gene copies wrongly.
+export function lanesFold(
+  dataset: PangenomeDataset,
+  answer: RegionAnswer,
+  { unplaced, picked }: { unplaced: boolean; picked?: string },
+) {
+  const own = locusLanesOf(dataset, answer)
+  if (own) {
+    return {
+      title: 'One haplotype of each common arrangement',
+      src: locusLanesPageUrl(dataset, own),
+      launchUrl: locusLanesUrl(dataset, own),
+      expectedHeight: lanePitch(true) * own.rows.length,
+      note: own.about,
+      withoutRows: true,
+    }
+  }
+  const src = dataset.walksUrl
+    ? lanesFrameUrl(dataset, answer, picked)
+    : undefined
+  return src
+    ? {
+        title: 'One haplotype of each row',
+        src,
+        launchUrl: unplaced ? undefined : lanesLaunch(dataset, answer, picked),
+        expectedHeight:
+          lanePitch(true) *
+          (syntenyLanes(answer, dataset.reference.label).length + 1),
+        note: dataset.graphBrowser.laneGenes?.drawn,
+        withoutRows: false,
+      }
+    : undefined
+}

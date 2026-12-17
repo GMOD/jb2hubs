@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { addRelativeUris } from '@jbrowse/core/util/addRelativeUris'
+import { lanePitch } from 'hubtools/lanePitch'
 
 import { lanesConfig } from './lanesConfig.ts'
 
@@ -117,4 +118,89 @@ test('a plugin loads only from under the plugin bucket', () => {
     config.plugins.map(p => p.name),
     ['Kept'],
   )
+})
+
+const amy1Query = {
+  config: CONFIG_URL,
+  trackId: 'hprc_amy1_ribbons',
+  loc: 'chr1:103550001-104000000',
+  lanes: [
+    { haplotype: 'GRCh38', label: 'GRCh38' },
+    { haplotype: 'HG00544#2', label: 'HG00544#2' },
+    { haplotype: 'HG00329#1', label: 'HG00329#1' },
+  ],
+  sort: ['GRCh38', 'HG00544#2', 'HG00329#1'],
+  spans: {
+    GRCh38: 'chr1:103550001-103800000',
+    'HG00544#2': 'CM089383.1:103859431-104109631',
+    'HG00329#1': 'JBIRDP010000050.1:11740480-12187641',
+  },
+}
+
+test('the rows a page sends are kept whole: lanes, labels, order and spans', () => {
+  const lanes = lanesConfig(served(), amy1Query).tracks.at(-1)
+  assert.equal(lanes?.trackId, 'hprc_amy1_ribbons')
+  const [display] = lanes?.displays ?? []
+  assert.deepEqual(display && 'rows' in display ? display.rows : undefined, {
+    kept: ['GRCh38', 'HG00544#2', 'HG00329#1'],
+    labels: {
+      GRCh38: 'GRCh38',
+      'HG00544#2': 'HG00544#2',
+      'HG00329#1': 'HG00329#1',
+    },
+    sort: amy1Query.sort,
+    spans: amy1Query.spans,
+  })
+})
+
+test('a lane naming the reference keeps it once, and the copy tracks come along', () => {
+  const config = lanesConfig(served(), amy1Query)
+  assert.deepEqual(
+    config.assemblies.map(a => a.name),
+    ['hg38', 'HG00329.1', 'HG00544.2'],
+  )
+  const ids = config.tracks.map(t => t.trackId)
+  for (const id of [
+    'hg38_amy1_copies',
+    'HG00544.2_amy1_copies',
+    'HG00329.1_amy1_copies',
+  ]) {
+    assert.ok(ids.includes(id), id)
+  }
+  const [display] = config.tracks.at(-1)?.displays ?? []
+  // two haplotype lanes under the reference's
+  assert.equal(
+    display && 'height' in display ? display.height : undefined,
+    lanePitch(true) * 3,
+  )
+})
+
+test("the display's own rows settings stay under the page's", () => {
+  const base = {
+    assemblies: [{ name: 'hg38' }],
+    tracks: [
+      {
+        trackId: 'lanes',
+        assemblyNames: ['hg38'],
+        displays: [
+          {
+            type: 'MultiWaySyntenyDisplay',
+            rows: { field: 'piece', sort: ['old'] },
+          },
+        ],
+      },
+    ],
+  }
+  const [display] =
+    lanesConfig(base, {
+      ...amy1Query,
+      trackId: 'lanes',
+    }).tracks.at(-1)?.displays ?? []
+  const rows =
+    display && 'rows' in display
+      ? (display.rows as Record<string, unknown>)
+      : {}
+  assert.equal(rows.field, 'piece')
+  assert.deepEqual(rows.sort, amy1Query.sort)
+  assert.deepEqual(rows.spans, amy1Query.spans)
 })

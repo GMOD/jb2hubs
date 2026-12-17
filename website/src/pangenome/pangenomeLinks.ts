@@ -10,12 +10,14 @@ import {
 import { specUrl } from '../components/jbrowseLinks.ts'
 import { catalogRows } from './pangenomeCatalogs.ts'
 import { knownAllelesTrack } from './pangenomeKnownAlleles.ts'
+import { locusLanesRows, locusLanesWindow } from './pangenomeLocusLanes.ts'
 import { isWide } from './pangenomeWindow.ts'
 
 import type {
   PangenomeDataset,
   PangenomeGraphBrowser,
 } from './pangenomeDataset.ts'
+import type { LocusLanes } from './pangenomeLocusLanes.ts'
 
 // 0-based half-open. `label` names the graph view.
 export interface GraphRegion {
@@ -274,6 +276,48 @@ export interface LaneSpec {
 export const laneLabel = ({ haplotype, alike, name }: LaneSpec) =>
   [name, haplotype, ...(alike > 1 ? [`1 of ${alike}`] : [])].join(' · ')
 
+// A lanes display's rows as a launch sends them
+export interface LanesRows {
+  kept: string[]
+  labels: Record<string, string>
+  sort?: string[]
+  spans?: Record<string, string>
+}
+
+// The lanes over a region in jbrowse-web, under the window's genes, `lanes`
+// lanes besides the reference's high
+function lanesLaunchUrl(
+  dataset: PangenomeDataset,
+  region: GraphRegion,
+  trackId: string,
+  rows: LanesRows,
+  laneCount: number,
+) {
+  const graph = dataset.graphBrowser
+  const annotations = annotationRows(dataset, region)
+  return specUrl(
+    graph.configUrl,
+    [
+      {
+        type: 'LinearGenomeView',
+        assembly: dataset.reference.assembly,
+        loc: locOf(region),
+        tracks: [
+          geneRow(graph),
+          ...annotations.tracks,
+          {
+            trackId,
+            type: 'MultiWaySyntenyDisplay',
+            rows,
+            height: lanePitch(true) * (laneCount + 1) + KEY_ROW,
+          },
+        ],
+      },
+    ],
+    annotations.sessionTracks,
+  )
+}
+
 export function haplotypeLanesForRegion(
   dataset: PangenomeDataset,
   region: GraphRegion,
@@ -281,36 +325,18 @@ export function haplotypeLanesForRegion(
   first?: string,
   labels: Readonly<Record<string, string>> = {},
 ) {
-  const graph = dataset.graphBrowser
-  const trackId = graph.haplotypeLanesTrackId
-  const annotations = annotationRows(dataset, region)
+  const trackId = dataset.graphBrowser.haplotypeLanesTrackId
   return trackId && haplotypes.length > 0
-    ? specUrl(
-        graph.configUrl,
-        [
-          {
-            type: 'LinearGenomeView',
-            assembly: dataset.reference.assembly,
-            loc: locOf(region),
-            tracks: [
-              geneRow(graph),
-              ...annotations.tracks,
-              {
-                trackId,
-                type: 'MultiWaySyntenyDisplay',
-                rows: {
-                  kept: haplotypes,
-                  labels: Object.fromEntries(
-                    haplotypes.map(h => [h, labels[h] ?? h]),
-                  ),
-                  ...(first ? { sort: [first] } : {}),
-                },
-                height: lanePitch(true) * (haplotypes.length + 1) + KEY_ROW,
-              },
-            ],
-          },
-        ],
-        annotations.sessionTracks,
+    ? lanesLaunchUrl(
+        dataset,
+        region,
+        trackId,
+        {
+          kept: haplotypes,
+          labels: Object.fromEntries(haplotypes.map(h => [h, labels[h] ?? h])),
+          ...(first ? { sort: [first] } : {}),
+        },
+        haplotypes.length,
       )
     : undefined
 }
@@ -332,6 +358,34 @@ export function lanesPageUrl(
         first,
       })}`
     : undefined
+}
+
+// A locus's own lanes (`pangenomeLocusLanes.ts`): its track, its rows in the
+// build's order, each fixed to its span, over the window the longest fits.
+// The reference's row is kept, sorted and spanned with the rest; a lane count
+// leaves it out.
+export const locusLanesUrl = (dataset: PangenomeDataset, own: LocusLanes) =>
+  lanesLaunchUrl(
+    dataset,
+    locusLanesWindow(own),
+    own.trackId,
+    locusLanesRows(own),
+    own.rows.length - 1,
+  )
+
+export function locusLanesPageUrl(dataset: PangenomeDataset, own: LocusLanes) {
+  const { kept, labels, sort, spans } = locusLanesRows(own)
+  return `${LANES_PAGE_PATH}index.html?${lanesQueryString({
+    config: dataset.graphBrowser.configUrl,
+    trackId: own.trackId,
+    loc: locOf(locusLanesWindow(own)),
+    lanes: kept.map(haplotype => ({
+      haplotype,
+      label: labels[haplotype] ?? haplotype,
+    })),
+    sort,
+    spans,
+  })}`
 }
 
 export interface LaunchLink {

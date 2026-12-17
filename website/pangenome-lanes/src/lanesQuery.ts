@@ -15,6 +15,10 @@ export interface LanesQuery {
   loc: string
   lanes: Lane[]
   first?: string
+  // the lanes' stacking order, in place of `first` alone
+  sort?: string[]
+  // `rows.spans`: a lane's stretch of its contig, by lane name
+  spans?: Record<string, string>
 }
 
 export function lanesQueryString({
@@ -23,6 +27,8 @@ export function lanesQueryString({
   loc,
   lanes,
   first,
+  sort,
+  spans,
 }: LanesQuery) {
   const params = new URLSearchParams({ config, track: trackId, loc })
   for (const { haplotype, label } of lanes) {
@@ -31,6 +37,12 @@ export function lanesQueryString({
   }
   if (first) {
     params.set('first', first)
+  }
+  for (const lane of sort ?? []) {
+    params.append('sort', lane)
+  }
+  for (const [lane, span] of Object.entries(spans ?? {})) {
+    params.append('span', `${lane}=${span}`)
   }
   return params.toString()
 }
@@ -50,6 +62,13 @@ export function parseLanesQuery(search: string): LanesQuery {
   const haplotypes = params.getAll('lane')
   const labels = params.getAll('label')
   const first = params.get('first') ?? undefined
+  const sort = params.getAll('sort')
+  // a lane name holds no `=`, so the first one ends it
+  const spanned = params.getAll('span').map((s): [string, string] => {
+    const at = s.indexOf('=')
+    return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s, '']
+  })
+  const named = new Set(haplotypes)
   const problem = !isUnder(config, CONFIG_ROOT)
     ? `config must be a config under ${CONFIG_ROOT}`
     : !trackId
@@ -60,7 +79,11 @@ export function parseLanesQuery(search: string): LanesQuery {
           ? 'no lane named'
           : labels.length !== haplotypes.length
             ? `${haplotypes.length} lanes with ${labels.length} labels`
-            : undefined
+            : spanned.find(([lane, span]) => !span || !named.has(lane))
+              ? 'a span names no lane, or no stretch'
+              : sort.find(lane => !named.has(lane))
+                ? 'the order names a lane not asked for'
+                : undefined
   if (problem) {
     throw new BadLanesQuery(problem)
   }
@@ -73,5 +96,7 @@ export function parseLanesQuery(search: string): LanesQuery {
       label: labels[i] ?? haplotype,
     })),
     first,
+    ...(sort.length > 0 ? { sort } : {}),
+    ...(spanned.length > 0 ? { spans: Object.fromEntries(spanned) } : {}),
   }
 }

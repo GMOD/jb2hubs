@@ -4,7 +4,10 @@
 // `check-pangenome-launches --loci` filters on. The human loci are below, on
 // GRCh38; the other graphs' are in `pangenome{Mouse,Bovine,Arabidopsis}Loci.ts`.
 
+import { AMY1_ROWS } from './pangenomeAmy1Rows.ts'
+
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
+import type { LocusLanes } from './pangenomeLocusLanes.ts'
 
 export interface PangenomeLocus {
   id: string
@@ -31,6 +34,9 @@ export interface PangenomeLocus {
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
+  // Lanes of the locus's own, opened where its window's rows are withheld:
+  // rows a build picked, aligned to each other rather than read off the walks.
+  lanes?: LocusLanes
 }
 
 export const PANGENOME_LOCI: PangenomeLocus[] = [
@@ -77,9 +83,16 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // bubble's parent has no record.
     callsetBlank: true,
     // Off the example list: the window fails a graph page's rule
-    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
-    // multiway synteny view, not this page (2026-11-28).
+    // (PANGENOME_PAGES.md, "A graph page"). Its walks pair gene copies by
+    // graph node, wrongly, so the page opens the ribbon build's rows instead
+    // (generatePangenomeAmy1Ribbons.ts, generatePangenomeAmy1Page.ts).
     unlisted: true,
+    lanes: {
+      trackId: 'hprc_amy1_ribbons',
+      rows: AMY1_ROWS,
+      about:
+        "Each haplotype's genes are placed by aligning GRCh38's genes to it. The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown.",
+    },
   },
   {
     id: 'c4',

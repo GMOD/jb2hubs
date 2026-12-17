@@ -2,8 +2,6 @@ import '../styles/pangenome.css'
 
 import { useEffect, useRef, useState } from 'react'
 
-import { lanePitch } from 'hubtools/lanePitch'
-
 import GeneCombobox from '../components/GeneCombobox.tsx'
 import { useUrlState } from '../hooks/useUrlState.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
@@ -13,11 +11,11 @@ import PangenomeMap from './PangenomeMap.tsx'
 import {
   cancelled,
   exampleFor,
-  lanesFrameUrl,
+  lanesFold,
   lanesLaunch,
+  locusLanesOf,
   regionAnswer,
   rowsFocusable,
-  syntenyLanes,
 } from './pangenomeAnswer.ts'
 import {
   SYNTENY_LINK,
@@ -171,9 +169,10 @@ function Answer({
     ? panel?.rows.find(r => r.haplotype === focus)
     : undefined
   const open = launches[0]?.url
-  const lanesFrame = walksUrl
-    ? lanesFrameUrl(dataset, answer, focused?.haplotype)
-    : undefined
+  const fold = lanesFold(dataset, answer, {
+    unplaced,
+    picked: focused?.haplotype,
+  })
   // The window folded with the focused row lit, else the row a visit opens
   // on, so the page shows a graph before any click. A window whose changes
   // are not listed lights none and opens on its first pick
@@ -211,11 +210,12 @@ function Answer({
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
-  // A window whose changes are not listed links to no lanes: their ribbons
-  // join haplotypes by graph node, which pairs AMY1's gene copies wrongly
-  const lanesUrl = unplaced
-    ? undefined
-    : lanesLaunch(dataset, answer, focused?.haplotype)
+  // A window whose changes are not listed links to no walk lanes (lanesFold),
+  // only to lanes of its locus's own
+  const lanesUrl =
+    unplaced && !locusLanesOf(dataset, answer)
+      ? undefined
+      : lanesLaunch(dataset, answer, focused?.haplotype)
   const shows = answerParts({
     unplaced,
     nodes: drawing.data?.nodes,
@@ -233,6 +233,15 @@ function Answer({
   // they light nothing and are no buttons
   const graphShown =
     shows.graph && drawing.data !== undefined && !drawing.failed
+  const lanes = fold && (
+    <PangenomeLanesFold
+      title={fold.title}
+      src={fold.src}
+      launchUrl={fold.launchUrl}
+      expectedHeight={fold.expectedHeight}
+      genesDrawn={fold.note}
+    />
+  )
   const graph = graphed && (
     <PangenomeGraph
       region={region}
@@ -304,6 +313,7 @@ function Answer({
         <>
           {shows.note && <p className="ui-note ui-refused">{shows.note}</p>}
           {shows.graph && graph}
+          {fold?.withoutRows && lanes}
         </>
       ) : (
         <>
@@ -368,18 +378,7 @@ function Answer({
           {shows.graph
             ? graph
             : shows.note && <p className="ui-note ui-no-graph">{shows.note}</p>}
-          {lanesFrame && (
-            <PangenomeLanesFold
-              title="One haplotype of each row"
-              src={lanesFrame}
-              launchUrl={lanesUrl}
-              expectedHeight={
-                lanePitch(true) *
-                (syntenyLanes(answer, referenceLabel).length + 1)
-              }
-              genesDrawn={dataset.graphBrowser.laneGenes?.drawn}
-            />
-          )}
+          {lanes}
         </>
       )}
     </section>

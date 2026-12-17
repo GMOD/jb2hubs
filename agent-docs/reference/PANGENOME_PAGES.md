@@ -760,6 +760,17 @@ jbrowse-web, with the gene and annotation rows, and puts the picked row first.
   `laneGeneTracks` come from; `generatePangenomeHaplotypes.ts` declares the
   track it names (see "The reference lane draws GENCODE by CAT's rules").
 
+**A locus may name lanes of its own (`PangenomeLocus.lanes`,
+`pangenomeLocusLanes.ts`), and AMY1 does.** Its walks pair gene copies by graph
+node, wrongly, and its rows are withheld, so its example's fold and header link
+open `hprc_amy1_ribbons` instead: GRCh38 and the ribbon build's rows
+(`pangenomeAmy1Rows.ts`, generated from that build's `rows.tsv` by
+`generatePangenomeAmy1Page.ts`, which also writes the config's tracks and the
+files to host), each fixed to its stretch by `rows.spans` over a window as wide
+as the longest row. The fold shows under the refused graph; the lanes page keeps
+every rows setting the page sends (`lanesConfig.ts`). A window typed over AMY1
+that is not its example still gets the walk-lanes rules.
+
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the
 `multiway-lanes` branch and declined: it reimplemented in ~1,000 lines what the

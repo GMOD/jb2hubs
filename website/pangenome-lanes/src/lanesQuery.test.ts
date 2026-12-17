@@ -7,6 +7,8 @@ import {
   parseLanesQuery,
 } from './lanesQuery.ts'
 
+import type { LanesQuery } from './lanesQuery.ts'
+
 const query = {
   config: 'https://jbrowse.org/pangenome/hprc-grch38/config.json',
   trackId: 'hprc_v2_1_walk_lanes',
@@ -53,6 +55,36 @@ test('a config that climbs out of the bucket by dot segments or another origin i
       () => parseLanesQuery(lanesQueryString({ ...query, config })),
       BadLanesQuery,
       config,
+    )
+  }
+})
+
+test('an order and spans read back as written', () => {
+  const spanned = {
+    ...query,
+    sort: ['HG00097#1', 'HG00126#2'],
+    spans: {
+      'HG00126#2': 'CM089383.1:103859431-104109631',
+      'HG00097#1': 'CM094060.1:104056620-104234395[rev]',
+    },
+  }
+  assert.deepEqual(parseLanesQuery(lanesQueryString(spanned)), {
+    ...spanned,
+    first: undefined,
+  })
+})
+
+test('a span or an order naming a lane not asked for is refused', () => {
+  const bads: LanesQuery[] = [
+    { ...query, spans: { 'HG00001#1': 'c:1-2' } },
+    { ...query, spans: { 'HG00126#2': '' } },
+    { ...query, sort: ['HG00001#1'] },
+  ]
+  for (const bad of bads) {
+    assert.throws(
+      () => parseLanesQuery(lanesQueryString(bad)),
+      BadLanesQuery,
+      JSON.stringify(bad),
     )
   }
 })
