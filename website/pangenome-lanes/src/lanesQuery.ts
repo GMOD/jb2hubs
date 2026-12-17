@@ -17,7 +17,8 @@ export interface LanesQuery {
   first?: string
   // the lanes' stacking order, in place of `first` alone
   sort?: string[]
-  // `rows.spans`: a lane's stretch of its contig, by lane name
+  // `rows.spans`: a lane's stretch of its contig, by lane name, or the
+  // reference's by the config's name for it (`lanesConfig` checks which)
   spans?: Record<string, string>
 }
 
@@ -79,7 +80,7 @@ export function parseLanesQuery(search: string): LanesQuery {
           ? 'no lane named'
           : labels.length !== haplotypes.length
             ? `${haplotypes.length} lanes with ${labels.length} labels`
-            : spanned.find(([lane, span]) => !span || !named.has(lane))
+            : spanned.find(([lane, span]) => !lane || !span)
               ? 'a span names no lane, or no stretch'
               : sort.find(lane => !named.has(lane))
                 ? 'the order names a lane not asked for'

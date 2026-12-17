@@ -80,22 +80,37 @@ test('the window opens 450 kb wide from the reference row, so the longest row fi
   }
 })
 
-test('every row is kept, sorted and spanned in order, labelled by its name alone', () => {
-  const rows = locusLanesRows(own)
-  assert.deepEqual(rows.kept, NAMES)
-  assert.deepEqual(rows.sort, NAMES)
-  assert.deepEqual(Object.keys(rows.spans), NAMES)
+test('the 13 haplotype rows are kept and sorted in order, labelled by name; every row is spanned, the reference under hg38', () => {
+  const rows = locusLanesRows(own, HPRC_DATASET.reference.assembly)
+  const haplotypes = NAMES.slice(1)
+  assert.equal(haplotypes.length, 13)
+  assert.ok(!haplotypes.includes('GRCh38'))
+  assert.deepEqual(rows.kept, haplotypes)
+  assert.deepEqual(rows.sort, haplotypes)
+  assert.deepEqual(Object.keys(rows.spans), ['hg38', ...haplotypes])
+  assert.equal(rows.spans.hg38, 'chr1:103550001-103800000')
+  assert.ok(!('GRCh38' in rows.spans))
+  assert.deepEqual(Object.keys(rows.labels), haplotypes)
   for (const [lane, label] of Object.entries(rows.labels)) {
     assert.equal(label, lane)
   }
 })
 
 test('the limits line names what is left out, in one or two sentences', () => {
-  assert.ok(own.about.includes("aligning GRCh38's genes"))
+  assert.ok(own.about.includes("aligning GRCh38's gene bodies"))
   assert.ok(own.about.includes('rarer'))
   assert.ok(own.about.includes('split across contigs'))
-  assert.ok((own.about.match(/[.;]/g) ?? []).length <= 3)
+  assert.ok((own.about.match(/\.(\s|$)/g) ?? []).length <= 2, 'two sentences')
   assert.ok(!/\b\d+\b/.test(own.about), 'no counts')
+})
+
+test('the limits line reads a band as alignment, a blank as no clear match', () => {
+  assert.ok(own.about.includes('where two rows align'))
+  assert.ok(own.about.includes('within one gene family'))
+  assert.ok(own.about.includes('no clear match'))
+  assert.ok(own.about.includes('not that the rows are unalike'))
+  // a band is not a claim that two gene copies are one and the same
+  assert.ok(!/same (gene|copy)|\bcopy\b|copies|joins|ribbon/i.test(own.about))
 })
 
 const answerFor = (dataset: PangenomeDataset, id: string): RegionAnswer => {
@@ -136,7 +151,10 @@ test("AMY1's launch opens its own track over the wide window, with every row's o
     t => typeof t === 'object' && t.trackId === 'hprc_amy1_ribbons',
   )
   assert.ok(lanes && typeof lanes === 'object')
-  assert.deepEqual(lanes.rows, locusLanesRows(own))
+  assert.deepEqual(
+    lanes.rows,
+    locusLanesRows(own, HPRC_DATASET.reference.assembly),
+  )
 })
 
 test("AMY1's frame sends the same rows, and a picked row does not reorder them", () => {
@@ -144,7 +162,7 @@ test("AMY1's frame sends the same rows, and a picked row does not reorder them",
   const src = lanesFrameUrl(HPRC_DATASET, answer, 'HG00329#1')
   assert.ok(src)
   const query = parseLanesQuery(src.slice(src.indexOf('?')))
-  const rows = locusLanesRows(own)
+  const rows = locusLanesRows(own, HPRC_DATASET.reference.assembly)
   assert.equal(query.trackId, 'hprc_amy1_ribbons')
   assert.equal(query.loc, 'chr1:103550001-104000000')
   assert.deepEqual(

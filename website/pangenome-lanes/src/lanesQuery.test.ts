@@ -74,9 +74,10 @@ test('an order and spans read back as written', () => {
   })
 })
 
-test('a span or an order naming a lane not asked for is refused', () => {
+// a span keyed by something other than a lane may be the reference's, which
+// only the config names: lanesConfig refuses one that is neither
+test('a span with no stretch, or an order naming a lane not asked for, is refused', () => {
   const bads: LanesQuery[] = [
-    { ...query, spans: { 'HG00001#1': 'c:1-2' } },
     { ...query, spans: { 'HG00126#2': '' } },
     { ...query, sort: ['HG00001#1'] },
   ]

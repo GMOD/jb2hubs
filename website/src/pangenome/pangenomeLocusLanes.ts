@@ -45,14 +45,26 @@ export function locusLanesWindow({ rows }: LocusLanes) {
   }
 }
 
-// The display's rows: every row kept and stacked in the build's order, each
-// fixed to its span and labelled by its name alone.
-export function locusLanesRows({ rows }: LocusLanes) {
-  const names = rows.map(r => r.name)
+// The display's rows: the haplotype rows kept and stacked in the build's
+// order, each labelled by its name alone, and every row fixed to its span.
+// The reference's row is the view's own, so it is neither kept nor sorted;
+// its span is keyed by the page's assembly name (`referenceAssembly`).
+export function locusLanesRows(
+  { rows }: LocusLanes,
+  referenceAssembly: string,
+) {
+  const [reference, ...haplotypes] = rows
+  if (!reference) {
+    throw new Error('a locus lanes entry needs its reference row')
+  }
+  const names = haplotypes.map(r => r.name)
   return {
     kept: names,
     sort: names,
-    spans: Object.fromEntries(rows.map(r => [r.name, rowSpan(r)])),
+    spans: Object.fromEntries<string>([
+      [referenceAssembly, rowSpan(reference)],
+      ...haplotypes.map((r): [string, string] => [r.name, rowSpan(r)]),
+    ]),
     labels: Object.fromEntries(names.map(n => [n, n])),
   }
 }

@@ -362,19 +362,22 @@ export function lanesPageUrl(
 
 // A locus's own lanes (`pangenomeLocusLanes.ts`): its track, its rows in the
 // build's order, each fixed to its span, over the window the longest fits.
-// The reference's row is kept, sorted and spanned with the rest; a lane count
-// leaves it out.
+// The reference's row is the view's own: spanned under the page's assembly
+// name, neither kept nor sorted.
 export const locusLanesUrl = (dataset: PangenomeDataset, own: LocusLanes) =>
   lanesLaunchUrl(
     dataset,
     locusLanesWindow(own),
     own.trackId,
-    locusLanesRows(own),
+    locusLanesRows(own, dataset.reference.assembly),
     own.rows.length - 1,
   )
 
 export function locusLanesPageUrl(dataset: PangenomeDataset, own: LocusLanes) {
-  const { kept, labels, sort, spans } = locusLanesRows(own)
+  const { kept, labels, sort, spans } = locusLanesRows(
+    own,
+    dataset.reference.assembly,
+  )
   return `${LANES_PAGE_PATH}index.html?${lanesQueryString({
     config: dataset.graphBrowser.configUrl,
     trackId: own.trackId,

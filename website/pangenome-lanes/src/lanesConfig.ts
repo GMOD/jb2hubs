@@ -67,6 +67,14 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
   }
   const anchorNames = new Set([anchor.name, ...(anchor.aliases ?? [])])
   const haplotypes = query.lanes.map(l => l.haplotype)
+  const stray = Object.keys(query.spans ?? {}).find(
+    lane => !anchorNames.has(lane) && !haplotypes.includes(lane),
+  )
+  if (stray !== undefined) {
+    throw new Error(
+      `a span names ${stray}, neither a lane asked for nor ${anchor.name}`,
+    )
+  }
   const wanted = new Set(haplotypes.filter(h => !anchorNames.has(h)))
   const laneAssemblies = config.assemblies.filter(
     a =>
