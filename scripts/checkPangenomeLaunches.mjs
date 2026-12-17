@@ -39,6 +39,8 @@
 //       --site http://localhost:8701 --bucket http://localhost:8701/pangenome
 //       # AMY1's own lanes against a local stand-in for the bucket (below)
 //
+// AMY1's page (`--site`'s /pangenomes/hprc/) opens its lanes fold on load,
+// with no click, and draws the frame at the height of the lanes it holds.
 // AMY1's own lanes (`--loci amy1`, and every run without --loci) are held to
 // the committed data, read by `pangenomeAmy1Expected.ts`, not to anything
 // served: the rows in rows.tsv's order, the reference's span and each row's,
@@ -789,6 +791,71 @@ async function checkAmy1() {
     }
   } catch (e) {
     problems.push(String(e).split('\n')[0])
+  }
+  await page.close()
+  // by its name: a locus off the list opens by name, not by its window
+  const opened = await checkAmy1Fold(example.label, fold.expectedHeight)
+  problems.push(...opened.problems)
+  notes.push(...opened.notes)
+  return { problems, notes }
+}
+
+// AMY1's page shows nothing but its lanes, so their fold is open on load,
+// with no click, and its frame drawn at the height of what it holds
+async function checkAmy1Fold(region, expectedHeight) {
+  const problems = []
+  const notes = []
+  const url = new URL(
+    `/pangenomes/${HPRC_DATASET.id}/?region=${encodeURIComponent(region)}`,
+    values.site,
+  )
+  const page = await browser.newPage()
+  await page.setViewport({ width: 1400, height: 1400 })
+  try {
+    await page.goto(url.href, {
+      waitUntil: 'domcontentloaded',
+      timeout: TIMEOUT,
+    })
+    const fold = await page.waitForSelector('details.ui-lanes-fold', {
+      timeout: TIMEOUT,
+    })
+    if (!(await fold.evaluate(d => d.open))) {
+      problems.push(`page ${url.href}: the lanes fold is closed on load`)
+    } else {
+      await page.waitForFunction(
+        () =>
+          ['ready', 'failed'].includes(
+            document.querySelector('iframe.ui-lanes-frame')?.dataset.phase,
+          ) || document.querySelector('.ui-lanes-fold .ui-note'),
+        { timeout: TIMEOUT },
+      )
+      const got = await page.evaluate(() => {
+        const frame = document.querySelector('iframe.ui-lanes-frame')
+        return {
+          phase: frame?.dataset.phase,
+          note: document.querySelector('.ui-lanes-fold .ui-note')?.textContent,
+          height: Math.round(frame?.getBoundingClientRect().height ?? 0),
+          // as the lanes page measures itself (LanesPage.tsx)
+          holds: Math.ceil(
+            frame?.contentDocument?.documentElement.getBoundingClientRect()
+              .height ?? 0,
+          ),
+        }
+      })
+      if (got.phase !== 'ready') {
+        problems.push(`page: the open fold's lanes ${got.note ?? 'never drew'}`)
+      } else if (!got.holds || Math.abs(got.height - got.holds) > 1) {
+        problems.push(
+          `page: the open fold's frame is ${got.height} px for ${got.holds} px of lanes`,
+        )
+      } else {
+        notes.push(
+          `page: the fold is open on load, its frame ${got.height} px for ${got.holds} px of lanes (${expectedHeight} px before they drew)`,
+        )
+      }
+    }
+  } catch (e) {
+    problems.push(`page ${url.href}: ${String(e).split('\n')[0]}`)
   }
   await page.close()
   return { problems, notes }
