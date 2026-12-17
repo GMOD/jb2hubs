@@ -1,13 +1,17 @@
 // What the AMY1 view must show and what its host files must hold, read only
 // from the committed data: `pangenome-config/amy1/ribbons-snapshot.tsv` (the
-// ribbon build's rows.tsv, row for row, and each ribbon's PAF fields) and
+// ribbon build's rows.tsv, row for row, and each ribbon's PAF fields),
+// `pangenome-config/amy1/amy1-ribbons.paf.sha256` (the PAF's bytes, CIGARs
+// included, which the snapshot does not keep) and
 // `pangenome-config/amy1/snapshot.tsv` (each haplotype's copies; GRCh38's are
 // GRCH38_COPIES, which the ribbon build checks by blastn). No count here is
 // typed, and nothing is read from a served file.
 // `scripts/checkPangenomeLaunches.mjs --amy1` holds the drawn view and the
 // served files to it.
 
-import { parseRowsTsv } from './pangenomeAmy1Page.ts'
+import { createHash } from 'node:crypto'
+
+import { AMY1_RIBBONS_FILE, parseRowsTsv } from './pangenomeAmy1Page.ts'
 import {
   GRCH38_COPIES,
   GRCH38_NAME,
@@ -52,6 +56,25 @@ export interface Amy1Expected {
     lower: ExpectedRow
     ribbons: ExpectedRibbon[]
   }[]
+}
+
+// The PAF's sha256, in sha256sum's form under the served name, as the ribbon
+// build writes it beside ribbons.paf and holds it to the committed copy beside
+// ribbons-snapshot.tsv; `sha256sum -c` in a directory holding the served file
+// reads it
+export const AMY1_PAF_SHA256_FILE = `${AMY1_RIBBONS_FILE}.sha256`
+export const sha256Of = (bytes: Uint8Array | string) =>
+  createHash('sha256').update(bytes).digest('hex')
+export const pafSha256Line = (paf: Uint8Array | string) =>
+  `${sha256Of(paf)}  ${AMY1_RIBBONS_FILE}\n`
+export function pafSha256(line: string) {
+  const m = /^([0-9a-f]{64}) {2}(\S+)\n$/.exec(line)
+  if (m?.[2] !== AMY1_RIBBONS_FILE) {
+    throw new Error(
+      `${AMY1_PAF_SHA256_FILE} does not read as one sha256sum line for ${AMY1_RIBBONS_FILE}: ${JSON.stringify(line.slice(0, 100))}`,
+    )
+  }
+  return m[1]!
 }
 
 const ROWS_TSV_HEADER =

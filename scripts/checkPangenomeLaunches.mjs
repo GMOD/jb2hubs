@@ -48,9 +48,10 @@
 // what the committed build writes: each BED bgzipped and indexed here from
 // the committed copies and compared byte for byte, and the PAF's lines, as
 // the snapshot keeps them (its first nine fields and rk tag), equal to the
-// snapshot's in order. The snapshot does not keep the CIGARs, so the PAF is
-// compared byte for byte only against a build's own output, `--amy1-build
-// <ribbon build work dir>` (its ribbons.paf). By default every url is the
+// snapshot's in order, and its sha256 equal to the one the ribbon build
+// commits beside the snapshot (`pangenome-config/amy1/amy1-ribbons.paf.sha256`;
+// the snapshot keeps no CIGAR, the hash every byte), on every run, hosted
+// included. By default every url is the
 // hosted one (production's lanes page, https://jbrowse.org/pangenome);
 // `--bucket` reads the config and files from another root, rewriting the
 // page's config url to it, as a local server standing in for the bucket
@@ -75,7 +76,6 @@ const { values } = parseArgs({
     local: { type: 'boolean', default: false },
     site: { type: 'string', default: 'https://genomes.jbrowse.org' },
     bucket: { type: 'string', default: 'https://jbrowse.org/pangenome' },
-    'amy1-build': { type: 'string' },
   },
 })
 const HOSTED_BUCKET = 'https://jbrowse.org/pangenome'
@@ -451,8 +451,14 @@ async function readTrackErrors(page) {
 
 // ---------------------------------------------------------------- AMY1
 
-const { amy1Expected, copiesBedText, pafRibbonFields } =
-  await import('../website/src/pangenome/build/pangenomeAmy1Expected.ts')
+const {
+  AMY1_PAF_SHA256_FILE,
+  amy1Expected,
+  copiesBedText,
+  pafRibbonFields,
+  pafSha256,
+  sha256Of,
+} = await import('../website/src/pangenome/build/pangenomeAmy1Expected.ts')
 const { AMY1_RIBBONS_FILE, assemblyOfRow, copiesFile } =
   await import('../website/src/pangenome/build/pangenomeAmy1Page.ts')
 const { unlistedExamples } =
@@ -473,7 +479,7 @@ const rebased = url =>
 
 // The served files against the committed build's: each BED and its index
 // rebuilt here from the committed copies, the PAF's lines against the
-// snapshot's, and its bytes against --amy1-build's ribbons.paf
+// snapshot's, and its bytes against the committed sha256
 async function checkAmy1Files(expected, configUrl) {
   const problems = []
   const notes = []
@@ -518,18 +524,11 @@ async function checkAmy1Files(expected, configUrl) {
         `${AMY1_RIBBONS_FILE} served holds ${got.length} ribbons, the snapshot ${want.length}: ${missing.length} missing, ${extra.length} not in the snapshot${missing.length || extra.length ? '' : ', in another order'}; first missing: ${missing[0] ?? 'none'}`,
       )
     }
-    if (values['amy1-build']) {
-      const built = fs.readFileSync(
-        path.join(values['amy1-build'], 'ribbons.paf'),
-      )
-      if (!paf.equals(built)) {
-        problems.push(
-          `${AMY1_RIBBONS_FILE} served is not byte-equal to ${values['amy1-build']}/ribbons.paf`,
-        )
-      }
-    } else {
-      notes.push(
-        `${AMY1_RIBBONS_FILE}: lines checked against the snapshot; bytes not compared (no --amy1-build)`,
+    const want256 = pafSha256(committed(AMY1_PAF_SHA256_FILE))
+    const got256 = sha256Of(paf)
+    if (got256 !== want256) {
+      problems.push(
+        `${AMY1_RIBBONS_FILE} served has sha256 ${got256}, the committed ${AMY1_PAF_SHA256_FILE} ${want256}`,
       )
     }
   }

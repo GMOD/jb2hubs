@@ -778,8 +778,10 @@ any other window typed over AMY1, still gets the walk-lanes rules.
 committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order, every
 span, each row's genes, the ribbons on each adjacent pair, no notice, and the
 served BEDs (rebuilt and compared byte for byte) and PAF (its lines against the
-snapshot; its bytes against `--amy1-build <work>`). It reads the hosted urls
-unless `--site` and `--bucket` name a local stand-in.
+snapshot; its sha256 against `pangenome-config/amy1/amy1-ribbons.paf.sha256`,
+which the ribbon build writes and fails on, as it does the snapshot, so the
+CIGARs the snapshot leaves out are held too). It reads the hosted urls unless
+`--site` and `--bucket` name a local stand-in.
 
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%

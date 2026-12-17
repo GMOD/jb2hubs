@@ -4,9 +4,13 @@ import { test } from 'node:test'
 
 import { AMY1_ROWS } from '../pangenomeAmy1Rows.ts'
 import {
+  AMY1_PAF_SHA256_FILE,
   amy1Expected,
   copiesBedText,
   pafRibbonFields,
+  pafSha256,
+  pafSha256Line,
+  sha256Of,
 } from './pangenomeAmy1Expected.ts'
 
 const committed = (f: string) =>
@@ -63,4 +67,20 @@ test('an empty snapshot, or a row with no copies, is refused', () => {
     () => amy1Expected(committed('ribbons-snapshot.tsv'), 'haplotype\tkind\n'),
     /no copies for HG00544#2/,
   )
+})
+
+test("the committed PAF sha256 reads as sha256sum's line; one CIGAR changed changes it", () => {
+  const sha = pafSha256(committed(AMY1_PAF_SHA256_FILE))
+  assert.match(sha, /^[0-9a-f]{64}$/)
+  const paf =
+    'GRCh38#0#chr1\t9\t1\t5\t-\tHG1#1#c\t9\t2\t6\t4\t4\t255\trk:Z:cover\tAS:i:4\tcg:Z:4M\n'
+  const line = pafSha256Line(paf)
+  assert.equal(line, `${sha256Of(paf)}  amy1-ribbons.paf\n`)
+  assert.equal(pafSha256(line), sha256Of(paf))
+  const cigar = paf.replace('cg:Z:4M', 'cg:Z:2M1I1M')
+  assert.equal(pafRibbonFields(cigar.trimEnd()), pafRibbonFields(paf.trimEnd()))
+  assert.notEqual(sha256Of(cigar), sha256Of(paf))
+  assert.throws(() => pafSha256(line.replace('amy1-ribbons.paf', 'x.paf')))
+  assert.throws(() => pafSha256(line.trimEnd()))
+  assert.throws(() => pafSha256(`${line}${line}`))
 })

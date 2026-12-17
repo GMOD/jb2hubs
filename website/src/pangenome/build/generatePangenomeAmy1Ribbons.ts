@@ -13,6 +13,8 @@
 //                               direction, gene string
 //   <work>/beds/<name>.amy1.bed each row's copies, BED6 plus `cut`/`whole`
 //   <work>/snapshot.tsv         rows and ribbons
+//   <work>/amy1-ribbons.paf.sha256  ribbons.paf's sha256, as sha256sum
+//                               writes it under the served name
 // Its checks, each failing the run: the copy build's snapshot equals the
 // committed one; GRCh38's copies by blastn equal GRCH38_COPIES; every written
 // ribbon is a real alignment (its CIGAR's identity recomputed from the two
@@ -28,7 +30,10 @@
 // stretches joined to each other by the best colinear forward chain of its
 // pair's full rows (blastn afresh, hits of 2 kb at 95%), with no exemption by
 // name; the rows and ribbons equal
-// `pangenome-config/amy1/ribbons-snapshot.tsv`. Reported, not failed: the
+// `pangenome-config/amy1/ribbons-snapshot.tsv`, and ribbons.paf's sha256 the
+// one committed beside it, `pangenome-config/amy1/amy1-ribbons.paf.sha256`
+// (the snapshot keeps no CIGAR; the hash holds every byte, and
+// check-pangenome-launches holds the served PAF to it). Reported, not failed: the
 // ribbons that differ from `--prototype`'s PAF and from this rule ranked by
 // length, what moves when each pair is drawn with its rows swapped, and
 // each opposite-direction ribbon on an adjacent pair with the
@@ -63,6 +68,7 @@ import {
   judgeCopies,
   linesDiffer,
 } from './pangenomeAmy1Copies.ts'
+import { AMY1_PAF_SHA256_FILE, pafSha256Line } from './pangenomeAmy1Expected.ts'
 import {
   FLIPS_HEADER,
   GAP_BLASTN_ARGS,
@@ -705,6 +711,21 @@ async function main() {
     path.join(work, 'rows.tsv'),
     [ROWS_HEADER.join('\t'), ...rows.map(rowLine)].join('\n') + '\n',
   )
+  // the PAF's bytes, CIGARs included, held as the snapshot is
+  const sha = pafSha256Line(lines.join('\n') + '\n')
+  writeAtomically(path.join(work, AMY1_PAF_SHA256_FILE), sha)
+  const committedSha = path.join(CONFIG, AMY1_PAF_SHA256_FILE)
+  if (
+    !fs.existsSync(committedSha) ||
+    fs.readFileSync(committedSha, 'utf8') !== sha
+  ) {
+    console.error(
+      `ribbons.paf's sha256 DIFFERS FROM ${committedSha} (this run's: ${sha.trimEnd()})`,
+    )
+    red = true
+  } else {
+    console.error(`ribbons.paf's sha256 equals the committed one`)
+  }
   const snap = snapshotLines(rows, lines)
   writeAtomically(path.join(work, 'snapshot.tsv'), snap)
   const committed = path.join(CONFIG, 'ribbons-snapshot.tsv')
