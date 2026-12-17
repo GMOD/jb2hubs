@@ -42,6 +42,8 @@ import {
   searchWhite,
   shortestPath,
   snapshotLines,
+  adjacentPairs,
+  rowPairs,
   white,
   writtenChainGaps,
 } from './pangenomeAmy1Ribbons.ts'
@@ -819,6 +821,29 @@ test('the chain-gap check reads the written chain, and blastn hits that would jo
   assert.equal(at95.score, 1900 - 1900)
   assert.ok(!raisesChain(at95, '+'))
   assert.throws(() => gapHitsOfBlast('1\t10\t1\t10\tplus\n', gaps[0]!))
+})
+
+test('the chain-gap check can cover every pair, each with its upper row the query', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => i)
+  const all = rowPairs(rows)
+  const adjacent = adjacentPairs(rows)
+  assert.equal(all.length, 91)
+  assert.equal(adjacent.length, 13)
+  assert.ok(all.every(([a, b]) => a < b))
+  assert.equal(new Set(all.map(([a, b]) => `${a} ${b}`)).size, 91)
+  assert.ok(
+    adjacent.every(([a, b]) => all.some(([x, y]) => x === a && y === b)),
+  )
+  assert.deepEqual(rowPairs(['a', 'b', 'c']), [
+    ['a', 'b'],
+    ['a', 'c'],
+    ['b', 'c'],
+  ])
+  assert.deepEqual(adjacentPairs(['a', 'b', 'c']), [
+    ['a', 'b'],
+    ['b', 'c'],
+  ])
+  assert.deepEqual(rowPairs(['a']), [])
 })
 
 test('the flip list: a flip off it must pass, a listed one must fail for its reason', () => {

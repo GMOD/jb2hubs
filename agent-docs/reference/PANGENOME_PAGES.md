@@ -794,7 +794,11 @@ white aligns at 95% or more. The build fails a ribbon whose CIGAR is not 95%
 over 2 kb on the bases, a white stretch of 2 kb that a search on its own
 matches, and a gap of the written chain where blastn, run afresh on the two
 rows' bases, finds a same-direction alignment that would raise the chain's
-score. Planted flips are gated on a named list
+score. That check covers the 13 adjacent pairs. `--all-pairs` runs it over all
+91, since a reader can drag any row next to any other. rib5's PAF fails it on
+four pieces of three non-adjacent pairs, each 2,161 bp at 95.24% that would
+raise the chain's asm5 score by 11. The gap search had searched those gaps;
+minimap2 keeps only the exact last 1,356 bp of each, under 2 kb. Planted flips are gated on a named list
 (`pangenome-config/amy1/flips-not-drawn.tsv`) of those not drawn opposite at
 their size, each with its reason, not on a count. The bands are not a way to
 tell copies apart, and the caption says to count copies from the genes and that

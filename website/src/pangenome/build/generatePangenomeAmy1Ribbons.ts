@@ -19,7 +19,8 @@
 // rows' bases, 95% or more over 2 kb or more); no white stretch of 2 kb or
 // more on either row of an adjacent pair has a 2 kb, 95% match in the other
 // row when searched on its own; no gap of an adjacent pair's written chain
-// holds an alignment, found afresh by blastn from the two rows' bases, that
+// (with --all-pairs, of any of the 91 pairs' chains, as a reader can drag any
+// row next to any other; the adjacent ones reported apart) holds an alignment, found afresh by blastn from the two rows' bases, that
 // would join the chain and raise its score (2 kb at 95%, a positive asm5
 // score); the rows and ribbons equal
 // `pangenome-config/amy1/ribbons-snapshot.tsv`. Reported, not failed: the
@@ -30,6 +31,8 @@
 // AMY1_RIBBONS_BREAK=shift moves one written ribbon 3 kb along its target,
 // =drop drops one, to show the checks fail; --judge <paf> runs the two
 // line checks on another build's ribbons over these rows instead.
+// --all-pairs extends the chain-gap check from the 13 adjacent pairs to all
+// 91; rib5's PAF fails it on four marginal pieces of non-adjacent pairs.
 // --plants also runs the planted flips and extra copies, each planted row
 // drawn against itself unchanged: every extra copy must be covered, and the
 // flips not drawn opposite at their size must be exactly those named in
@@ -38,7 +41,7 @@
 // plants draws only their chains, to show the plants' gate fails.
 //   node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta hg38.fa
 //     --copies <copy build work dir> --work <dir> [--prototype <paf>]
-//     [--plants] [--judge <paf>]
+//     [--plants] [--judge <paf>] [--all-pairs]
 import { execFile } from 'child_process'
 import fs from 'fs'
 import os from 'os'
@@ -97,6 +100,8 @@ import {
   shiftRun,
   snapshotLines,
   writtenChainGaps,
+  adjacentPairs,
+  rowPairs,
 } from './pangenomeAmy1Ribbons.ts'
 import {
   ASSEMBLY_INDEX,
@@ -275,12 +280,14 @@ async function main() {
       prototype: { type: 'string' },
       judge: { type: 'string' },
       plants: { type: 'boolean', default: false },
+      'all-pairs': { type: 'boolean', default: false },
     },
   })
   const { fasta, copies, work, plants, prototype, judge } = values
+  const allPairsChecked = values['all-pairs']
   if (!fasta || !copies || !work) {
     throw new Error(
-      'usage: node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta <GRCh38.fa> --copies <copy build work dir> --work <dir> [--prototype <paf>] [--plants] [--judge <paf>]',
+      'usage: node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta <GRCh38.fa> --copies <copy build work dir> --work <dir> [--prototype <paf>] [--plants] [--judge <paf>] [--all-pairs]',
     )
   }
   let red = false
@@ -454,7 +461,10 @@ async function main() {
     )
   const checkDir = path.join(work, 'gapcheck')
   const nameOf = new Map(rows.map(r => [panSN(r), r]))
-  const adjacent = rows.slice(1).map((b, i) => [rows[i]!, b] as const)
+  const adjacent = adjacentPairs(rows)
+  // --all-pairs: the chain-gap check over all 91 pairs, not only the 13
+  // adjacent ones
+  const gapPairs = allPairsChecked ? rowPairs(rows) : adjacent
 
   // --judge: only the two line checks, on another build's ribbons
   if (judge) {
@@ -465,6 +475,7 @@ async function main() {
     const bad = await lineChecks(
       judged,
       adjacent,
+      gapPairs,
       nameOf,
       seq,
       searchOf,
@@ -574,7 +585,15 @@ async function main() {
 
   // the two line checks
   red =
-    (await lineChecks(lines, adjacent, nameOf, seq, searchOf, checkDir)) || red
+    (await lineChecks(
+      lines,
+      adjacent,
+      gapPairs,
+      nameOf,
+      seq,
+      searchOf,
+      checkDir,
+    )) || red
 
   // reported: each opposite-direction ribbon left on an adjacent pair, with
   // every same-direction alignment of either of its stretches (searched on
@@ -694,6 +713,9 @@ async function main() {
   }
 }
 
+const gapCheckSaid = (scope: string, g: number, u: number) =>
+  `chain-gap check, ${scope}: ${g} chain gaps of ${MIN_LEN} bp or more aligned afresh by blastn, ${u} alignments in them of ${MIN_LEN} bp at ${MIN_ID * 100}% or more that would raise the chain's score`
+
 function unionLength(v: [number, number][]) {
   let n = 0
   let end = -Infinity
@@ -711,6 +733,7 @@ function unionLength(v: [number, number][]) {
 async function lineChecks(
   lines: string[],
   adjacent: (readonly [Row, Row])[],
+  gapPairs: (readonly [Row, Row])[],
   nameOf: Map<string, Row>,
   seq: Map<string, string>,
   searchOf: (q: Row, t: Row) => Search,
@@ -767,14 +790,18 @@ async function lineChecks(
     `line checks: ${lines.length} ribbons, ${notReal} not a real alignment of 2 kb at 95%; ${searched} white stretches of 2 kb or more on adjacent pairs (${Math.round(whiteKb)} kb), ${whiteHits} matches found searching them on their own`,
   )
 
-  // the chain-gap check: each gap of each adjacent pair's written chain
-  // aligned afresh by blastn
-  let gapsSearched = 0
-  let undrawn = 0
+  // the chain-gap check: each gap of each pair's written chain aligned
+  // afresh by blastn, over the adjacent pairs or (--all-pairs) every pair, as
+  // a reader can drag any row next to any other; the adjacent pairs are
+  // counted apart
+  const isAdjacent = (a: Row, b: Row) =>
+    adjacent.some(([x, y]) => x === a && y === b)
+  const gapsSearched = { adjacent: 0, all: 0 }
+  const undrawn = { adjacent: 0, all: 0 }
   fs.rmSync(checkDir, { recursive: true, force: true })
   fs.mkdirSync(checkDir, { recursive: true })
-  const found: string[][] = []
-  await mapWithConcurrency(adjacent, JOBS, async ([a, b], n) => {
+  const found: { adjacent: boolean; lines: string[] }[] = []
+  await mapWithConcurrency(gapPairs, JOBS, async ([a, b], n) => {
     const qSeq = seq.get(a.name)!
     const tSeq = seq.get(b.name)!
     const chain = lines
@@ -796,8 +823,12 @@ async function lineChecks(
       })
     const { strand, gaps } = writtenChainGaps(chain, qSeq.length, tSeq.length)
     const out: string[] = []
+    const adj = isAdjacent(a, b)
     for (const [k, g] of gaps.entries()) {
-      gapsSearched++
+      gapsSearched.all++
+      if (adj) {
+        gapsSearched.adjacent++
+      }
       const qa = path.join(checkDir, `${n}_${k}.q.fa`)
       const ta = path.join(checkDir, `${n}_${k}.t.fa`)
       fs.writeFileSync(qa, `>q\n${qSeq.slice(g.qs, g.qe)}\n`)
@@ -810,21 +841,39 @@ async function lineChecks(
       for (const h of gapHitsOfBlast(stdout, g)) {
         if (raisesChain(h, strand)) {
           out.push(
-            `UNDRAWN CHAIN PIECE: ${a.name} ${a.start + h.qs}-${a.start + h.qe} ${h.strand} ${b.name} ${b.start + h.ts}-${b.start + h.te} (${Math.max(h.qe - h.qs, h.te - h.ts)} bp at ${(h.identity * 100).toFixed(2)}%, asm5 score ${h.score}) in the chain gap ${a.start + g.qs}-${a.start + g.qe} / ${b.start + g.ts}-${b.start + g.te}`,
+            `UNDRAWN CHAIN PIECE${adj ? '' : ' (not adjacent)'}: ${a.name} ${a.start + h.qs}-${a.start + h.qe} ${h.strand} ${b.name} ${b.start + h.ts}-${b.start + h.te} (${Math.max(h.qe - h.qs, h.te - h.ts)} bp at ${(h.identity * 100).toFixed(2)}%, asm5 score ${h.score}) in the chain gap ${a.start + g.qs}-${a.start + g.qe} / ${b.start + g.ts}-${b.start + g.te}`,
           )
         }
       }
     }
-    found[n] = out
+    found[n] = { adjacent: adj, lines: out }
   })
-  for (const l of found.flat()) {
-    undrawn++
-    console.error(l)
+  for (const f of found) {
+    for (const l of f.lines) {
+      undrawn.all++
+      if (f.adjacent) {
+        undrawn.adjacent++
+      }
+      console.error(l)
+    }
   }
   console.error(
-    `chain-gap check: ${gapsSearched} chain gaps of ${MIN_LEN} bp or more on adjacent pairs aligned afresh by blastn, ${undrawn} alignments in them of ${MIN_LEN} bp at ${MIN_ID * 100}% or more that would raise the chain's score`,
+    gapCheckSaid(
+      `the ${adjacent.length} adjacent pairs`,
+      gapsSearched.adjacent,
+      undrawn.adjacent,
+    ),
   )
-  return notReal > 0 || whiteHits > 0 || undrawn > 0
+  if (gapPairs.length > adjacent.length) {
+    console.error(
+      gapCheckSaid(
+        `all ${gapPairs.length} pairs`,
+        gapsSearched.all,
+        undrawn.all,
+      ),
+    )
+  }
+  return notReal > 0 || whiteHits > 0 || undrawn.all > 0
 }
 
 // Each opposite-direction ribbon on an adjacent pair, and the same-direction

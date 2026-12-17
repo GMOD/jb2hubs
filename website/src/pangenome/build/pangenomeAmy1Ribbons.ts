@@ -242,6 +242,16 @@ export function orderRows(grch38: Row, picked: Row[]) {
   ).map(i => all[i]!)
 }
 
+// Every pair of rows as the PAF draws it, the upper row the query: on the
+// page a reader can drag any row next to any other, so any pair can be seen
+export function rowPairs<T>(rows: T[]) {
+  return rows.flatMap((a, i) => rows.slice(i + 1).map(b => [a, b] as const))
+}
+// The pairs adjacent in the rows' order
+export function adjacentPairs<T>(rows: T[]) {
+  return rows.slice(1).map((b, i) => [rows[i]!, b] as const)
+}
+
 // ------------------------------------------------------------ alignments
 
 // A piece is cut at every indel of SPLIT or more, and kept, as drawn, at
