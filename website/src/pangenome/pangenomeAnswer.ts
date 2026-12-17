@@ -471,6 +471,19 @@ export function lanesFrameUrl(
       )
 }
 
+// The header link's hover. A locus with lanes of its own has no rows to pick
+// and its bands join neighbouring rows, not the reference
+export const ROWS_SYNTENY_TITLE =
+  "One lane per row's haplotype against the reference, the picked row's on top"
+export const OWN_SYNTENY_TITLE = 'The same rows in JBrowse'
+
+export function syntenyLinkTitle(
+  dataset: PangenomeDataset,
+  answer: RegionAnswer,
+) {
+  return locusLanesOf(dataset, answer) ? OWN_SYNTENY_TITLE : ROWS_SYNTENY_TITLE
+}
+
 // The lanes fold under an answer, and its header link. A locus with lanes of
 // its own shows them even where its rows are withheld (`withoutRows`); any
 // other window shows the walk lanes beside its rows, and where its changes
@@ -491,6 +504,8 @@ export function lanesFold(
       about: own.about,
       note: undefined,
       withoutRows: true,
+      // nothing else on the page to see, so it starts open
+      startsOpen: true,
     }
   }
   const src = dataset.walksUrl
@@ -507,6 +522,7 @@ export function lanesFold(
         about: undefined,
         note: dataset.graphBrowser.laneGenes?.drawn,
         withoutRows: false,
+        startsOpen: false,
       }
     : undefined
 }

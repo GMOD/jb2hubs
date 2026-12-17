@@ -16,6 +16,7 @@ import {
   locusLanesOf,
   regionAnswer,
   rowsFocusable,
+  syntenyLinkTitle,
 } from './pangenomeAnswer.ts'
 import {
   SYNTENY_LINK,
@@ -241,6 +242,7 @@ function Answer({
       expectedHeight={fold.expectedHeight}
       about={fold.about}
       genesDrawn={fold.note}
+      startsOpen={fold.startsOpen}
     />
   )
   const graph = graphed && (
@@ -298,7 +300,7 @@ function Answer({
             {lanesUrl && (
               <a
                 href={lanesUrl}
-                title="One lane per row's haplotype against the reference, the picked row's on top"
+                title={syntenyLinkTitle(dataset, answer)}
                 target="_blank"
                 rel="noreferrer"
               >

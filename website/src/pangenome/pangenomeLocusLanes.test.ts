@@ -5,7 +5,14 @@ import { test } from 'node:test'
 import { parseLanesQuery } from '../../pangenome-lanes/src/lanesQuery.ts'
 import { parseRowsTsv, rowsModule } from './build/pangenomeAmy1Page.ts'
 import { AMY1_ROWS } from './pangenomeAmy1Rows.ts'
-import { lanesFold, lanesFrameUrl, lanesLaunch } from './pangenomeAnswer.ts'
+import {
+  OWN_SYNTENY_TITLE,
+  ROWS_SYNTENY_TITLE,
+  lanesFold,
+  lanesFrameUrl,
+  lanesLaunch,
+  syntenyLinkTitle,
+} from './pangenomeAnswer.ts'
 import { PANGENOME_DATASETS, HPRC_DATASET } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import {
@@ -196,6 +203,62 @@ test('the fold shows with withheld rows for AMY1 only, with its limits line and 
       }
     }
   }
+})
+
+// One read row, so a window without lanes of its own gets the walk lanes
+const withOneRow = (answer: RegionAnswer): RegionAnswer => ({
+  ...answer,
+  reading: {
+    panel: {
+      rows: [{ haplotype: 'H#1', members: ['H#1'], label: 'a', marks: [] }],
+      alleleNames: {},
+    },
+  } as unknown as RegionAnswer['reading'],
+})
+
+test('the synteny link says "The same rows in JBrowse" and the fold starts open only where a locus has its own lanes', () => {
+  assert.equal(OWN_SYNTENY_TITLE, 'The same rows in JBrowse')
+  assert.equal(
+    ROWS_SYNTENY_TITLE,
+    "One lane per row's haplotype against the reference, the picked row's on top",
+  )
+  let owned = 0
+  let rows = 0
+  for (const dataset of PANGENOME_DATASETS) {
+    for (const locus of dataset.loci) {
+      const answer = withOneRow(answerFor(dataset, locus.id))
+      const fold = lanesFold(dataset, answer, {
+        unplaced: false,
+        picked: 'H#1',
+      })
+      const withoutRows = fold?.withoutRows ?? false
+      const at = `${dataset.id} ${locus.id}`
+      assert.equal(
+        syntenyLinkTitle(dataset, answer),
+        withoutRows ? OWN_SYNTENY_TITLE : ROWS_SYNTENY_TITLE,
+        at,
+      )
+      if (fold) {
+        assert.equal(fold.startsOpen, withoutRows, at)
+        if (withoutRows) {
+          owned++
+        } else {
+          rows++
+        }
+      }
+    }
+  }
+  assert.ok(owned >= 1 && rows >= 1, `${owned} own, ${rows} with rows`)
+  const typed = withOneRow({
+    ...answerFor(HPRC_DATASET, 'amy1'),
+    example: undefined,
+  })
+  assert.equal(syntenyLinkTitle(HPRC_DATASET, typed), ROWS_SYNTENY_TITLE)
+  assert.equal(
+    lanesFold(HPRC_DATASET, typed, { unplaced: false, picked: 'H#1' })
+      ?.startsOpen,
+    false,
+  )
 })
 
 test('a window typed over AMY1 that is not its example gets the walk lanes, as before', () => {

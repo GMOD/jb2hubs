@@ -78,16 +78,19 @@ export default function PangenomeLanesFold({
   title,
   about,
   genesDrawn,
+  startsOpen = false,
   ...frame
 }: LanesFrameProps & {
   title: string
   about?: readonly string[]
   genesDrawn?: string
+  startsOpen?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startsOpen)
   return (
     <details
       className="ui-fold ui-lanes-fold"
+      open={open}
       onToggle={e => {
         setOpen(e.currentTarget.open)
       }}
