@@ -138,6 +138,21 @@ export function amy1Tracks(
           encoding: { color: AMY1_FAMILY_COLOR },
           axis: { show: false },
           rows: { labels: { [anchor]: 'GRCh38' } },
+          ribbons: {
+            encoding: {
+              color: {
+                field: 'strand',
+                scale: {
+                  domain: ['1', '-1'],
+                  names: [
+                    'Aligns in the same direction',
+                    'Aligns in the opposite direction',
+                  ],
+                  range: ['tomato', 'cornflowerblue'],
+                },
+              },
+            },
+          },
         },
       ],
     },

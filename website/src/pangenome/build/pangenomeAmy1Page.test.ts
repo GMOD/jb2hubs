@@ -24,6 +24,7 @@ interface Track {
     encoding?: unknown
     axis?: unknown
     rows?: unknown
+    ribbons?: unknown
   }[]
 }
 const config = JSON.parse(
@@ -75,6 +76,22 @@ test('the ribbons track maps each row to its assembly as the walk lanes do, and 
   assert.deepEqual(display?.encoding, { color: AMY1_FAMILY_COLOR })
   assert.deepEqual(display?.axis, { show: false })
   assert.deepEqual(display?.rows, { labels: { hg38: 'GRCh38' } })
+  // ribbons by strand, in the default colours, the key naming each direction
+  assert.deepEqual(display?.ribbons, {
+    encoding: {
+      color: {
+        field: 'strand',
+        scale: {
+          domain: ['1', '-1'],
+          names: [
+            'Aligns in the same direction',
+            'Aligns in the opposite direction',
+          ],
+          range: ['tomato', 'cornflowerblue'],
+        },
+      },
+    },
+  })
   for (const assembly of ribbons.assemblyNames) {
     const genes = config.tracks.find(t => t.trackId === copiesTrackId(assembly))
     assert.deepEqual(genes?.assemblyNames, [assembly])
