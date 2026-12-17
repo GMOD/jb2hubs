@@ -767,9 +767,15 @@ open `hprc_amy1_ribbons` instead: GRCh38 and the ribbon build's rows
 (`pangenomeAmy1Rows.ts`, generated from that build's `rows.tsv` by
 `generatePangenomeAmy1Page.ts`, which also writes the config's tracks and the
 files to host), each fixed to its stretch by `rows.spans` over a window as wide
-as the longest row. The fold shows under the refused graph; the lanes page keeps
-every rows setting the page sends (`lanesConfig.ts`). A window typed over AMY1
-that is not its example still gets the walk-lanes rules.
+as the longest row. The 13 haplotypes are `rows.kept` and `rows.sort`; GRCh38 is
+the view's own row, named only in `rows.spans`, under the page's assembly name
+(`hg38`). The fold shows under the refused graph; the lanes page keeps every
+rows setting the page sends (`lanesConfig.ts`), and refuses a span naming
+neither a lane nor the reference. "AMY1" typed opens the example before the gene
+lookup (`featuredExample`), since NCBI files it as a synonym of AMY1A; AMY1A, or
+any other window typed over AMY1, still gets the walk-lanes rules. Ribbons a
+review found doubtful are blanked by name in
+`pangenome-config/amy1/ribbons-excluded.tsv`, each with its reason.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the

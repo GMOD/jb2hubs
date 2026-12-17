@@ -255,6 +255,26 @@ export function exampleFor(examples: PangenomeExample[], text: string) {
   )
 }
 
+// The example a typed name opens before any gene lookup: a listed one, or,
+// by its name and not its window, a locus off the list with lanes of its own
+// (`regionAnswer`)
+export function featuredExample(
+  dataset: PangenomeDataset,
+  examples: PangenomeExample[],
+  text: string,
+) {
+  const own = exampleFor(
+    unlistedExamples(dataset).filter(e =>
+      dataset.loci.some(l => l.id === e.id && l.lanes),
+    ),
+    text,
+  )
+  return (
+    exampleFor(examples, text) ??
+    (own && own.region !== text.trim() ? own : undefined)
+  )
+}
+
 function formsErrorOf(e: Error): FormsError {
   return {
     name: e.name,
@@ -274,7 +294,10 @@ export async function regionAnswer(
 ): Promise<RegionAnswer> {
   // A sequence name as the file writes it first, so no example's name can
   // stand in front of one; in any other case only after no gene has the name,
-  // and no locus off the example list.
+  // and no locus off the example list. A locus off the list with lanes of its
+  // own (AMY1) answers to its own name before the gene lookup, as a listed
+  // example does: NCBI files "AMY1" as a synonym of AMY1A, which would
+  // otherwise take the name, so the locus's lanes could not be asked for.
   const sequences = dataset.graphBrowser.chromosomes
   const resolve = (typed: string) =>
     resolveRegion(typed, symbol =>
@@ -283,7 +306,7 @@ export async function regionAnswer(
       ),
     )
   const whole = wholeSequence(text, sequences, typedRefName)
-  const featured = whole ? undefined : exampleFor(examples, text)
+  const featured = whole ? undefined : featuredExample(dataset, examples, text)
   const named = whole ?? (await resolve(featured?.region ?? text))
   const unlisted = named
     ? undefined

@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 
-import { exampleFor, regionAnswer } from './pangenomeAnswer.ts'
+import { exampleFor, featuredExample, regionAnswer } from './pangenomeAnswer.ts'
 import {
   ARABIDOPSIS_DATASET,
   BOVINE_DATASET,
@@ -153,4 +153,20 @@ test('a sequence name opens the sequence, not an example', async () => {
     assert.equal(answer.region.chrom, chrom)
     assert.equal(answer.region.start, 0)
   }
+})
+
+test('AMY1, a locus off the list with lanes of its own, answers to its name before the gene lookup; AMY1A and HLA do not', () => {
+  const examples = pangenomeExamples(HPRC_DATASET)
+  assert.equal(exampleFor(examples, 'AMY1'), undefined)
+  assert.equal(featuredExample(HPRC_DATASET, examples, 'AMY1')?.id, 'amy1')
+  assert.equal(featuredExample(HPRC_DATASET, examples, 'amy1')?.id, 'amy1')
+  for (const text of [
+    'AMY1A',
+    'AMY1C',
+    'HLA',
+    'chr1:103,610,001-103,760,000',
+  ]) {
+    assert.equal(featuredExample(HPRC_DATASET, examples, text), undefined, text)
+  }
+  assert.equal(featuredExample(HPRC_DATASET, examples, 'CFHR')?.id, 'cfhr')
 })
