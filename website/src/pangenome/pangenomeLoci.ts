@@ -90,9 +90,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     lanes: {
       trackId: 'hprc_amy1_ribbons',
       rows: AMY1_ROWS,
+      // the caption last, directly above the figure
       about: [
-        'White between rows means no clear match was found, often because the copies are too alike to tell apart. It does not mean the sequence is missing.',
-        "The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown. Genes are placed by aligning GRCh38's gene bodies.",
+        'The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown.',
+        'Bands join stretches that align: pink in the same direction, blue in the opposite one. Overlapping bands mean a stretch matches more than one place. White along a row means no match was found. Bands do not show which copy is which; count copies from the genes.',
       ],
     },
   },

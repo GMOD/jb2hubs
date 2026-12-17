@@ -96,16 +96,16 @@ test('the 13 haplotype rows are kept and sorted in order, labelled by name; ever
   }
 })
 
-test('the reading notes: white as no clear match, then what is left out', () => {
+test('the notes: what the rows leave out, then the caption directly above the figure', () => {
   assert.deepEqual(own.about, [
-    'White between rows means no clear match was found, often because the copies are too alike to tell apart. It does not mean the sequence is missing.',
-    "The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown. Genes are placed by aligning GRCh38's gene bodies.",
+    'The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown.',
+    'Bands join stretches that align: pink in the same direction, blue in the opposite one. Overlapping bands mean a stretch matches more than one place. White along a row means no match was found. Bands do not show which copy is which; count copies from the genes.',
   ])
   for (const paragraph of own.about) {
     assert.ok(!/\b\d+\b/.test(paragraph), 'no counts')
-    // a band is not a claim that two gene copies are one and the same
-    assert.ok(!/same (gene|copy)|joins|ribbon/i.test(paragraph))
   }
+  // a band is an alignment, not a claim that two gene copies are one
+  assert.match(own.about.at(-1)!, /do not show which copy is which/)
 })
 
 const answerFor = (dataset: PangenomeDataset, id: string): RegionAnswer => {
