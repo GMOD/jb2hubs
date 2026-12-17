@@ -145,6 +145,7 @@ test('the rows a page sends are kept whole: lanes, labels, order and spans', () 
   assert.deepEqual(display && 'rows' in display ? display.rows : undefined, {
     kept: ['HG00544#2', 'HG00329#1'],
     labels: {
+      hg38: 'GRCh38',
       'HG00544#2': 'HG00544#2',
       'HG00329#1': 'HG00329#1',
     },
@@ -178,7 +179,7 @@ test('a lane naming the reference keeps it once, and the copy tracks come along'
   )
 })
 
-test("the display's own rows settings stay under the page's", () => {
+test("the display's own rows settings stay under the page's, its labels merged", () => {
   const base = {
     assemblies: [{ name: 'hg38' }],
     tracks: [
@@ -188,7 +189,11 @@ test("the display's own rows settings stay under the page's", () => {
         displays: [
           {
             type: 'MultiWaySyntenyDisplay',
-            rows: { field: 'piece', sort: ['old'] },
+            rows: {
+              field: 'piece',
+              sort: ['old'],
+              labels: { hg38: 'GRCh38', 'HG00544#2': 'old' },
+            },
           },
         ],
       },
@@ -204,6 +209,11 @@ test("the display's own rows settings stay under the page's", () => {
       ? (display.rows as Record<string, unknown>)
       : {}
   assert.equal(rows.field, 'piece')
+  assert.deepEqual(rows.labels, {
+    hg38: 'GRCh38',
+    'HG00544#2': 'HG00544#2',
+    'HG00329#1': 'HG00329#1',
+  })
   assert.deepEqual(rows.sort, amy1Query.sort)
   assert.deepEqual(rows.spans, amy1Query.spans)
 })

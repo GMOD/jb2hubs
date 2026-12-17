@@ -16615,7 +16615,25 @@
         {
           "type": "MultiWaySyntenyDisplay",
           "displayId": "hprc_amy1_ribbons-MultiWaySyntenyDisplay",
-          "laneGeneTracks": ["{assembly}_amy1_copies"]
+          "laneGeneTracks": ["{assembly}_amy1_copies"],
+          "encoding": {
+            "color": {
+              "field": "name",
+              "scale": {
+                "type": "ordinal",
+                "domain": ["AMY1", "AMY2A", "AMY2B", "AMYP1"],
+                "range": ["#E6AB02", "#009E73", "#762A83", "#8C510A"]
+              }
+            }
+          },
+          "axis": {
+            "show": false
+          },
+          "rows": {
+            "labels": {
+              "hg38": "GRCh38"
+            }
+          }
         }
       ]
     },

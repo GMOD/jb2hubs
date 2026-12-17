@@ -7,6 +7,7 @@ import { HPRC_GRAPH_BROWSER } from '../pangenomeDataset.ts'
 import {
   AMY1_RIBBONS_TRACK_ID,
   amy1Tracks,
+  AMY1_FAMILY_COLOR,
   copiesTrackId,
   isAmy1Track,
   parseRowsTsv,
@@ -17,7 +18,13 @@ interface Track {
   trackId: string
   assemblyNames: string[]
   adapter: { type: string; assemblyNameToPanSN?: Record<string, string> }
-  displays?: { type: string; laneGeneTracks?: string[] }[]
+  displays?: {
+    type: string
+    laneGeneTracks?: string[]
+    encoding?: unknown
+    axis?: unknown
+    rows?: unknown
+  }[]
 }
 const config = JSON.parse(
   readFileSync(
@@ -64,6 +71,10 @@ test('the ribbons track maps each row to its assembly as the walk lanes do, and 
   }
   const [display] = ribbons.displays ?? []
   assert.deepEqual(display?.laneGeneTracks, [copiesTrackId('{assembly}')])
+  // each family its own fill, no lane ticks, and the reference named GRCh38
+  assert.deepEqual(display?.encoding, { color: AMY1_FAMILY_COLOR })
+  assert.deepEqual(display?.axis, { show: false })
+  assert.deepEqual(display?.rows, { labels: { hg38: 'GRCh38' } })
   for (const assembly of ribbons.assemblyNames) {
     const genes = config.tracks.find(t => t.trackId === copiesTrackId(assembly))
     assert.deepEqual(genes?.assemblyNames, [assembly])

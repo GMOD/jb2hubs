@@ -82,15 +82,21 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
   )
   const kept = new Set([anchor.name, ...laneAssemblies.map(a => a.name)])
   // The display's own rows, then every rows setting the page sends: its
-  // lanes, labels, order and spans. A lane naming the anchor counts once.
+  // lanes, labels, order and spans. A lane naming the anchor counts once. The
+  // display's own labels stay where the page sends none, so a config can name
+  // the reference's row, which the page never lists.
   const ownRows =
     'rows' in lanesDisplay && isRecord(lanesDisplay.rows)
       ? lanesDisplay.rows
       : {}
+  const ownLabels = isRecord(ownRows.labels) ? ownRows.labels : {}
   const rows = {
     ...ownRows,
     kept: haplotypes,
-    labels: Object.fromEntries(query.lanes.map(l => [l.haplotype, l.label])),
+    labels: {
+      ...ownLabels,
+      ...Object.fromEntries(query.lanes.map(l => [l.haplotype, l.label])),
+    },
     ...(query.sort
       ? { sort: query.sort }
       : query.first

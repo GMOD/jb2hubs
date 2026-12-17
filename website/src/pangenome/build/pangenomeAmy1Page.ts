@@ -21,6 +21,17 @@ export const COPY_COLUMNS = [
   'copy',
 ]
 
+// Each gene family its own fill, by the copy BED's name: the colours of the
+// amy1-spans figure
+export const AMY1_FAMILY_COLOR = {
+  field: 'name',
+  scale: {
+    type: 'ordinal',
+    domain: ['AMY1', 'AMY2A', 'AMY2B', 'AMYP1'],
+    range: ['#E6AB02', '#009E73', '#762A83', '#8C510A'],
+  },
+}
+
 const HEADER = 'order\tname\tcontig\tstart\tend\tdirection\tgenes'
 
 // rows.tsv's columns before its count of haplotypes, which the page does not
@@ -124,6 +135,9 @@ export function amy1Tracks(
           type: 'MultiWaySyntenyDisplay',
           displayId: `${AMY1_RIBBONS_TRACK_ID}-MultiWaySyntenyDisplay`,
           laneGeneTracks: [copiesTrackId('{assembly}')],
+          encoding: { color: AMY1_FAMILY_COLOR },
+          axis: { show: false },
+          rows: { labels: { [anchor]: 'GRCh38' } },
         },
       ],
     },
