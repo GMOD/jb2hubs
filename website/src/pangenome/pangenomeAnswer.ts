@@ -488,7 +488,8 @@ export function lanesFold(
       src: locusLanesPageUrl(dataset, own),
       launchUrl: locusLanesUrl(dataset, own),
       expectedHeight: lanePitch(true) * own.rows.length,
-      note: own.about,
+      about: own.about,
+      note: undefined,
       withoutRows: true,
     }
   }
@@ -503,6 +504,7 @@ export function lanesFold(
         expectedHeight:
           lanePitch(true) *
           (syntenyLanes(answer, dataset.reference.label).length + 1),
+        about: undefined,
         note: dataset.graphBrowser.laneGenes?.drawn,
         withoutRows: false,
       }

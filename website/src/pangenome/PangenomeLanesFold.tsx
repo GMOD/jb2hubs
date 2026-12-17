@@ -76,9 +76,14 @@ function LanesFrame({ src, launchUrl, expectedHeight }: LanesFrameProps) {
 
 export default function PangenomeLanesFold({
   title,
+  about,
   genesDrawn,
   ...frame
-}: LanesFrameProps & { title: string; genesDrawn?: string }) {
+}: LanesFrameProps & {
+  title: string
+  about?: readonly string[]
+  genesDrawn?: string
+}) {
   const [open, setOpen] = useState(false)
   return (
     <details
@@ -88,6 +93,15 @@ export default function PangenomeLanesFold({
       }}
     >
       <summary>{title}</summary>
+      {open &&
+        about?.map(paragraph => (
+          <p
+            key={paragraph}
+            className="ui-hint ui-lanes-about"
+          >
+            {paragraph}
+          </p>
+        ))}
       {open && <LanesFrame {...frame} />}
       {open && genesDrawn && <p className="ui-hint">{genesDrawn}</p>}
     </details>

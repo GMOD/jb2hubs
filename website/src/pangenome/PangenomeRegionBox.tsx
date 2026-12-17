@@ -239,6 +239,7 @@ function Answer({
       src={fold.src}
       launchUrl={fold.launchUrl}
       expectedHeight={fold.expectedHeight}
+      about={fold.about}
       genesDrawn={fold.note}
     />
   )

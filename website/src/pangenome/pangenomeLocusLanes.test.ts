@@ -96,21 +96,16 @@ test('the 13 haplotype rows are kept and sorted in order, labelled by name; ever
   }
 })
 
-test('the limits line names what is left out, in one or two sentences', () => {
-  assert.ok(own.about.includes("aligning GRCh38's gene bodies"))
-  assert.ok(own.about.includes('rarer'))
-  assert.ok(own.about.includes('split across contigs'))
-  assert.ok((own.about.match(/\.(\s|$)/g) ?? []).length <= 2, 'two sentences')
-  assert.ok(!/\b\d+\b/.test(own.about), 'no counts')
-})
-
-test('the limits line reads a band as alignment, a blank as no clear match', () => {
-  assert.ok(own.about.includes('where two rows align'))
-  assert.ok(own.about.includes('within one gene family'))
-  assert.ok(own.about.includes('no clear match'))
-  assert.ok(own.about.includes('not that the rows are unalike'))
-  // a band is not a claim that two gene copies are one and the same
-  assert.ok(!/same (gene|copy)|\bcopy\b|copies|joins|ribbon/i.test(own.about))
+test('the reading notes: white as no clear match, then what is left out', () => {
+  assert.deepEqual(own.about, [
+    'White between rows means no clear match was found, often because the copies are too alike to tell apart. It does not mean the sequence is missing.',
+    "The rows are the common arrangements; rarer ones, and assemblies split across contigs, are not shown. Genes are placed by aligning GRCh38's gene bodies.",
+  ])
+  for (const paragraph of own.about) {
+    assert.ok(!/\b\d+\b/.test(paragraph), 'no counts')
+    // a band is not a claim that two gene copies are one and the same
+    assert.ok(!/same (gene|copy)|joins|ribbon/i.test(paragraph))
+  }
 })
 
 const answerFor = (dataset: PangenomeDataset, id: string): RegionAnswer => {
@@ -183,7 +178,8 @@ test('the fold shows with withheld rows for AMY1 only, with its limits line and 
     unplaced: true,
   })
   assert.ok(fold?.withoutRows)
-  assert.equal(fold.note, own.about)
+  assert.deepEqual(fold.about, own.about)
+  assert.equal(fold.note, undefined)
   assert.ok(fold.launchUrl)
   for (const dataset of PANGENOME_DATASETS) {
     for (const locus of dataset.loci) {

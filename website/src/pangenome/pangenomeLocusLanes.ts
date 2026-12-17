@@ -19,8 +19,9 @@ export interface LocusLanes {
   // the lanes track in the graph config, reading the rows' alignments
   trackId: string
   rows: readonly LocusRow[]
-  // what the lanes leave out, printed under them
-  about: string
+  // how to read the lanes and what they leave out, a paragraph each,
+  // printed above them where they show as they open
+  about: readonly string[]
 }
 
 // A row's `rows.spans` value: a 1-based locstring, `[rev]` for a row drawn
