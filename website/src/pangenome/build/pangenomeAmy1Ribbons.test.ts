@@ -25,16 +25,19 @@ import {
   flipReason,
   flipRun,
   flipVerdict,
+  forwardInPlace,
   gapHitsOfBlast,
   geneString,
   lineAlignment,
   measure,
+  namedGate,
   orderRows,
   pafLine,
   pickRows,
   planted,
   raisesChain,
   readFlipList,
+  readNamedList,
   revcomp,
   runOfLine,
   scored,
@@ -1033,4 +1036,67 @@ test('the snapshot goes red on one line dropped', () => {
   const snap = snapshotLines([row], paf)
   assert.deepEqual(linesDiffer(snap, snap), [])
   assert.equal(linesDiffer(snapshotLines([row], paf.slice(1)), snap).length, 1)
+})
+
+test('a list of findings allowed by name fails on one not listed, one gone, or one measured differently', () => {
+  const listed = readNamedList(
+    'name\tmeasured\treason\na 1-2\t2161 bp at 95.24%\tclipped by minimap2\nb 3-4\t28 kb\tarms\n',
+    'test',
+  )
+  assert.deepEqual(
+    namedGate(
+      [
+        { name: 'a 1-2', measured: '2161 bp at 95.24%' },
+        { name: 'b 3-4', measured: '28 kb' },
+      ],
+      listed,
+    ),
+    [],
+  )
+  assert.deepEqual(
+    namedGate(
+      [
+        { name: 'a 1-2', measured: '2161 bp at 95.25%' },
+        { name: 'c 5-6', measured: '3 kb' },
+      ],
+      listed,
+    ),
+    [
+      'a 1-2: listed as 2161 bp at 95.24%, now 2161 bp at 95.25%',
+      'c 5-6: 3 kb, not listed',
+      'b 3-4: listed, but no longer found',
+    ],
+  )
+  assert.throws(() => readNamedList('name\tmeasured\na\tb\n', 'test'))
+  assert.throws(() =>
+    readNamedList('name\tmeasured\treason\na\t1 kb\t\n', 'test'),
+  )
+  assert.throws(() =>
+    readNamedList('name\tmeasured\treason\na\t1 kb\tx\na\t1 kb\tx\n', 'test'),
+  )
+})
+
+test('forward in place under blue keeps same-direction hits of 2 kb at 95%, placed on the pair, upper first', () => {
+  const g = { qs: 1000, qe: 80_000, ts: 5000, te: 84_000 }
+  const arm = 'A'.repeat(3000)
+  const rows =
+    `1\t3000\t101\t3100\tplus\t${arm}\t${arm}\n` +
+    `1\t3000\t3100\t101\tminus\t${arm}\t${arm}\n` +
+    `1\t1900\t1\t1900\tplus\t${'A'.repeat(1900)}\t${'A'.repeat(1900)}\n` +
+    `1\t2000\t1\t2000\tplus\t${'A'.repeat(2000)}\t${'A'.repeat(1890) + 'C'.repeat(110)}\n`
+  const up = forwardInPlace(rows, g)
+  assert.deepEqual(
+    up.map(h => [h.strand, h.qs, h.qe, h.ts, h.te]),
+    [['+', 1000, 4000, 5100, 8100]],
+  )
+  // the lower stretch as the query: the same hit, upper first
+  const lo = forwardInPlace(
+    `101\t3100\t1\t3000\tplus\t${arm}\t${arm}\n`,
+    g,
+    true,
+  )
+  assert.deepEqual(
+    lo.map(h => [h.qs, h.qe, h.ts, h.te]),
+    [[1000, 4000, 5100, 8100]],
+  )
 })

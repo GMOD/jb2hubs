@@ -794,15 +794,25 @@ white aligns at 95% or more. The build fails a ribbon whose CIGAR is not 95%
 over 2 kb on the bases, a white stretch of 2 kb that a search on its own
 matches, and a gap of the written chain where blastn, run afresh on the two
 rows' bases, finds a same-direction alignment that would raise the chain's
-score. That check covers the 13 adjacent pairs. `--all-pairs` runs it over all
-91, since a reader can drag any row next to any other. rib5's PAF fails it on
-four pieces of three non-adjacent pairs, each 2,161 bp at 95.24% that would
-raise the chain's asm5 score by 11. The gap search had searched those gaps;
-minimap2 keeps only the exact last 1,356 bp of each, under 2 kb. Planted flips are gated on a named list
-(`pangenome-config/amy1/flips-not-drawn.tsv`) of those not drawn opposite at
-their size, each with its reason, not on a count. The bands are not a way to
-tell copies apart, and the caption says to count copies from the genes and that
-blue alone is not an inversion.
+score. That check covers all 91 pairs, since a reader can drag any row next to
+any other, the 13 adjacent ones reported apart. Four pieces on non-adjacent
+pairs, each 2,161 bp at 95.24% that would raise the chain's asm5 score by 11,
+are allowed by name (`pangenome-config/amy1/chain-gap-pieces-not-drawn.tsv`):
+minimap2 keeps only the exact last 1,356 bp of each, under the 2 kb minimum. The
+gate "forward in place under blue" aligns both stretches of every blue ribbon on
+all 91 pairs afresh with blastn and fails where 2 kb at 95% of one aligns
+forward on the other. The 24 it finds on rib5, one adjacent (HG02922#2 ->
+HG01969#1, reviewed), are one kind: forward arms at most 38% of the stretch
+around a 16-19 kb middle that does not match forward, an inverted middle between
+inverted repeats. They are listed by name
+(`pangenome-config/amy1/forward-under-blue.tsv`); rib4 fails the gate on nine
+ribbons, among them the four adjacent pairs rib5 repaired. Both lists fail on a
+finding not listed, a listed one gone, or one measured differently. Planted
+flips are gated on a named list (`pangenome-config/amy1/flips-not-drawn.tsv`) of
+those not drawn opposite at their size, each with its reason, not on a count.
+The bands are not a way to tell copies apart, and the caption says to count
+copies from the genes, that blue does not prove an inversion and that its
+absence does not rule one out.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the

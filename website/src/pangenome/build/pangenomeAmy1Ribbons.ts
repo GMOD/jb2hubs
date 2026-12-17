@@ -1398,6 +1398,68 @@ export function flipGate(
   return problems
 }
 
+// A committed list of findings allowed by name (`name`, what was measured,
+// why it is allowed): the chain-gap pieces not drawn, the forward matches in
+// place under blue. The gate: every finding is listed with the same
+// measurement, and every listed one is found.
+export const NAMED_HEADER = ['name', 'measured', 'reason']
+export function readNamedList(text: string, what: string) {
+  const lines = text.trim().split('\n')
+  if (lines[0] !== NAMED_HEADER.join('\t')) {
+    throw new Error(`${what}: the header is not ${NAMED_HEADER.join(' ')}`)
+  }
+  const out = new Map<string, string>()
+  for (const l of lines.slice(1)) {
+    const [name, measured, reason] = l.split('\t')
+    if (!name || !measured || !reason || out.has(name)) {
+      throw new Error(`${what}: a line without a reason, or twice: ${l}`)
+    }
+    out.set(name, measured)
+  }
+  return out
+}
+export function namedGate(
+  found: { name: string; measured: string }[],
+  listed: Map<string, string>,
+) {
+  const problems: string[] = []
+  const names = new Set(found.map(f => f.name))
+  for (const { name, measured } of found) {
+    const want = listed.get(name)
+    if (want === undefined) {
+      problems.push(`${name}: ${measured}, not listed`)
+    } else if (want !== measured) {
+      problems.push(`${name}: listed as ${want}, now ${measured}`)
+    }
+  }
+  for (const name of listed.keys()) {
+    if (!names.has(name)) {
+      problems.push(`${name}: listed, but no longer found`)
+    }
+  }
+  return problems
+}
+
+// Forward in place under blue: a blue ribbon's two stretches aligned afresh
+// by blastn (GAP_BLASTN_ARGS), each against the other; a same-direction hit
+// of MIN_LEN at MIN_ID means the stretch also matches the ribbon's other
+// stretch forward. `out` is blastn's rows for the upper stretch (`g.qs`-
+// `g.qe`) as the query or, with `lowerAsQuery`, the lower one; hits come
+// back over the pair's rows, upper first.
+export function forwardInPlace(out: string, g: Gap, lowerAsQuery = false) {
+  const swapped = lowerAsQuery ? { qs: g.ts, qe: g.te, ts: g.qs, te: g.qe } : g
+  return gapHitsOfBlast(out, swapped)
+    .filter(
+      h =>
+        h.strand === '+' &&
+        Math.min(h.qe - h.qs, h.te - h.ts) >= MIN_LEN &&
+        h.identity >= MIN_ID,
+    )
+    .map(h =>
+      lowerAsQuery ? { ...h, qs: h.ts, qe: h.te, ts: h.qs, te: h.qe } : h,
+    )
+}
+
 export function extraVerdict(p: Plant, drawn: Run[]) {
   const s = p.lo + p.size
   const whiteBp = total(subtract([[s, s + p.size]], drawn.map(qSpan)))

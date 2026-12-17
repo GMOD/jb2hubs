@@ -18,11 +18,17 @@
 // ribbon is a real alignment (its CIGAR's identity recomputed from the two
 // rows' bases, 95% or more over 2 kb or more); no white stretch of 2 kb or
 // more on either row of an adjacent pair has a 2 kb, 95% match in the other
-// row when searched on its own; no gap of an adjacent pair's written chain
-// (with --all-pairs, of any of the 91 pairs' chains, as a reader can drag any
-// row next to any other; the adjacent ones reported apart) holds an alignment, found afresh by blastn from the two rows' bases, that
-// would join the chain and raise its score (2 kb at 95%, a positive asm5
-// score); the rows and ribbons equal
+// row when searched on its own; no gap of any of the 91 pairs' written chains
+// (a reader can drag any row next to any other; the adjacent ones reported
+// apart) holds an alignment, found afresh by blastn from the two rows' bases,
+// that would join the chain and raise its score (2 kb at 95%, a positive
+// asm5 score), but for the non-adjacent ones listed by name in
+// `pangenome-config/amy1/chain-gap-pieces-not-drawn.tsv`, each as measured;
+// forward in place under blue: no blue ribbon of any pair has 2 kb at 95% of
+// one of its stretches aligning forward, by blastn afresh, on its other
+// stretch, but for those listed by name in
+// `pangenome-config/amy1/forward-under-blue.tsv`, each as measured; the rows
+// and ribbons equal
 // `pangenome-config/amy1/ribbons-snapshot.tsv`. Reported, not failed: the
 // ribbons that differ from `--prototype`'s PAF and from this rule ranked by
 // length, what moves when each pair is drawn with its rows swapped, and
@@ -31,8 +37,6 @@
 // AMY1_RIBBONS_BREAK=shift moves one written ribbon 3 kb along its target,
 // =drop drops one, to show the checks fail; --judge <paf> runs the two
 // line checks on another build's ribbons over these rows instead.
-// --all-pairs extends the chain-gap check from the 13 adjacent pairs to all
-// 91; rib5's PAF fails it on four marginal pieces of non-adjacent pairs.
 // --plants also runs the planted flips and extra copies, each planted row
 // drawn against itself unchanged: every extra copy must be covered, and the
 // flips not drawn opposite at their size must be exactly those named in
@@ -41,7 +45,7 @@
 // plants draws only their chains, to show the plants' gate fails.
 //   node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta hg38.fa
 //     --copies <copy build work dir> --work <dir> [--prototype <paf>]
-//     [--plants] [--judge <paf>] [--all-pairs]
+//     [--plants] [--judge <paf>]
 import { execFile } from 'child_process'
 import fs from 'fs'
 import os from 'os'
@@ -85,6 +89,7 @@ import {
   flipReason,
   flipRun,
   flipVerdict,
+  forwardInPlace,
   gapHitsOfBlast,
   lineAlignment,
   orderRows,
@@ -94,6 +99,8 @@ import {
   planted,
   raisesChain,
   readFlipList,
+  readNamedList,
+  namedGate,
   rowLine,
   runOfLine,
   searchWhite,
@@ -136,6 +143,8 @@ const CONFIG = path.join(
   '../../../pangenome-config/amy1',
 )
 const exec = promisify(execFile)
+const CHAIN_GAP_LIST = 'chain-gap-pieces-not-drawn.tsv'
+const FORWARD_UNDER_BLUE_LIST = 'forward-under-blue.tsv'
 const JOBS = Math.max(1, Math.min(10, os.cpus().length - 2))
 
 function writeAtomically(file: string, text: string) {
@@ -280,14 +289,12 @@ async function main() {
       prototype: { type: 'string' },
       judge: { type: 'string' },
       plants: { type: 'boolean', default: false },
-      'all-pairs': { type: 'boolean', default: false },
     },
   })
   const { fasta, copies, work, plants, prototype, judge } = values
-  const allPairsChecked = values['all-pairs']
   if (!fasta || !copies || !work) {
     throw new Error(
-      'usage: node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta <GRCh38.fa> --copies <copy build work dir> --work <dir> [--prototype <paf>] [--plants] [--judge <paf>] [--all-pairs]',
+      'usage: node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta <GRCh38.fa> --copies <copy build work dir> --work <dir> [--prototype <paf>] [--plants] [--judge <paf>]',
     )
   }
   let red = false
@@ -462,9 +469,9 @@ async function main() {
   const checkDir = path.join(work, 'gapcheck')
   const nameOf = new Map(rows.map(r => [panSN(r), r]))
   const adjacent = adjacentPairs(rows)
-  // --all-pairs: the chain-gap check over all 91 pairs, not only the 13
-  // adjacent ones
-  const gapPairs = allPairsChecked ? rowPairs(rows) : adjacent
+  // the chain-gap check over all 91 pairs, as a reader can drag any row next
+  // to any other; the 13 adjacent ones reported apart
+  const gapPairs = rowPairs(rows)
 
   // --judge: only the two line checks, on another build's ribbons
   if (judge) {
@@ -791,7 +798,7 @@ async function lineChecks(
   )
 
   // the chain-gap check: each gap of each pair's written chain aligned
-  // afresh by blastn, over the adjacent pairs or (--all-pairs) every pair, as
+  // afresh by blastn, over every pair, as
   // a reader can drag any row next to any other; the adjacent pairs are
   // counted apart
   const isAdjacent = (a: Row, b: Row) =>
@@ -800,7 +807,10 @@ async function lineChecks(
   const undrawn = { adjacent: 0, all: 0 }
   fs.rmSync(checkDir, { recursive: true, force: true })
   fs.mkdirSync(checkDir, { recursive: true })
-  const found: { adjacent: boolean; lines: string[] }[] = []
+  const found: {
+    adjacent: boolean
+    pieces: { name: string; measured: string }[]
+  }[] = []
   await mapWithConcurrency(gapPairs, JOBS, async ([a, b], n) => {
     const qSeq = seq.get(a.name)!
     const tSeq = seq.get(b.name)!
@@ -822,7 +832,7 @@ async function lineChecks(
         }
       })
     const { strand, gaps } = writtenChainGaps(chain, qSeq.length, tSeq.length)
-    const out: string[] = []
+    const out: { name: string; measured: string }[] = []
     const adj = isAdjacent(a, b)
     for (const [k, g] of gaps.entries()) {
       gapsSearched.all++
@@ -840,22 +850,34 @@ async function lineChecks(
       )
       for (const h of gapHitsOfBlast(stdout, g)) {
         if (raisesChain(h, strand)) {
-          out.push(
-            `UNDRAWN CHAIN PIECE${adj ? '' : ' (not adjacent)'}: ${a.name} ${a.start + h.qs}-${a.start + h.qe} ${h.strand} ${b.name} ${b.start + h.ts}-${b.start + h.te} (${Math.max(h.qe - h.qs, h.te - h.ts)} bp at ${(h.identity * 100).toFixed(2)}%, asm5 score ${h.score}) in the chain gap ${a.start + g.qs}-${a.start + g.qe} / ${b.start + g.ts}-${b.start + g.te}`,
-          )
+          out.push({
+            name: `${a.name} ${a.start + h.qs}-${a.start + h.qe} ${h.strand} ${b.name} ${b.start + h.ts}-${b.start + h.te}`,
+            measured: `${Math.max(h.qe - h.qs, h.te - h.ts)} bp at ${(h.identity * 100).toFixed(2)}%, asm5 score ${h.score}, in the chain gap ${a.start + g.qs}-${a.start + g.qe} / ${b.start + g.ts}-${b.start + g.te}`,
+          })
         }
       }
     }
-    found[n] = { adjacent: adj, lines: out }
+    found[n] = { adjacent: adj, pieces: out }
   })
+  const pieces = found.flatMap(f => f.pieces)
+  const listedPieces = readNamedList(
+    fs.readFileSync(path.join(CONFIG, CHAIN_GAP_LIST), 'utf8'),
+    CHAIN_GAP_LIST,
+  )
   for (const f of found) {
-    for (const l of f.lines) {
+    for (const p of f.pieces) {
       undrawn.all++
       if (f.adjacent) {
         undrawn.adjacent++
       }
-      console.error(l)
+      console.error(
+        `${listedPieces.has(p.name) ? 'undrawn chain piece, listed' : 'UNDRAWN CHAIN PIECE'}${f.adjacent ? '' : ' (not adjacent)'}: ${p.name} (${p.measured})`,
+      )
     }
+  }
+  const pieceProblems = namedGate(pieces, listedPieces)
+  for (const p of pieceProblems) {
+    console.error(`CHAIN-GAP GATE: ${p}`)
   }
   console.error(
     gapCheckSaid(
@@ -873,7 +895,105 @@ async function lineChecks(
       ),
     )
   }
-  return notReal > 0 || whiteHits > 0 || undrawn.all > 0
+  console.error(
+    `chain-gap gate, all ${gapPairs.length} pairs: ${undrawn.all} pieces, ${listedPieces.size} listed by name in ${CHAIN_GAP_LIST}; ${pieceProblems.length} problems`,
+  )
+
+  const blueProblems = await forwardUnderBlue(lines, nameOf, seq, checkDir)
+  return (
+    notReal > 0 ||
+    whiteHits > 0 ||
+    undrawn.adjacent > 0 ||
+    pieceProblems.length > 0 ||
+    blueProblems > 0
+  )
+}
+
+const blast = async (q: string, t: string) =>
+  (
+    await exec('blastn', ['-query', q, '-subject', t, ...GAP_BLASTN_ARGS], {
+      maxBuffer: 1 << 28,
+    })
+  ).stdout
+
+// The gate "forward in place under blue": each blue ribbon on every pair has
+// its two stretches aligned afresh by blastn, each against the other (not
+// minimap2, not the build's candidates). A same-direction hit of MIN_LEN at
+// MIN_ID means a stretch drawn blue also matches the ribbon's other stretch
+// forward, in place. Those found must be exactly the ones listed by name in
+// FORWARD_UNDER_BLUE_LIST, each with the same hits. Returns the problems.
+async function forwardUnderBlue(
+  lines: string[],
+  nameOf: Map<string, Row>,
+  seq: Map<string, string>,
+  checkDir: string,
+) {
+  const dir = path.join(checkDir, 'blue')
+  fs.mkdirSync(dir, { recursive: true })
+  const blues = lines.map(l => l.split('\t')).filter(x => x[4] === '-')
+  if (!blues.length) {
+    throw new Error('no blue ribbon to check; refusing an empty answer')
+  }
+  const found: { name: string; measured: string; most: boolean }[] = []
+  await mapWithConcurrency(blues, JOBS, async (x, n) => {
+    const a = nameOf.get(x[0]!)!
+    const b = nameOf.get(x[5]!)!
+    const g = {
+      qs: Number(x[2]) - a.start,
+      qe: Number(x[3]) - a.start,
+      ts: Number(x[7]) - b.start,
+      te: Number(x[8]) - b.start,
+    }
+    const up = path.join(dir, `${n}.upper.fa`)
+    const lo = path.join(dir, `${n}.lower.fa`)
+    fs.writeFileSync(up, `>u\n${seq.get(a.name)!.slice(g.qs, g.qe)}\n`)
+    fs.writeFileSync(lo, `>l\n${seq.get(b.name)!.slice(g.ts, g.te)}\n`)
+    const hits = [
+      ...forwardInPlace(await blast(up, lo), g).map(h => ({
+        ...h,
+        from: 'upper',
+      })),
+      ...forwardInPlace(await blast(lo, up), g, true).map(h => ({
+        ...h,
+        from: 'lower',
+      })),
+    ]
+    if (!hits.length) {
+      return
+    }
+    const covered = unionLength(hits.map(h => [h.qs, h.qe]))
+    found.push({
+      name: `${a.name} ${x[2]}-${x[3]} - ${b.name} ${x[7]}-${x[8]}`,
+      measured: `${Math.round((100 * covered) / (g.qe - g.qs))}% of the upper stretch; ${hits
+        .toSorted((p, q) => p.from.localeCompare(q.from) || p.qs - q.qs)
+        .map(
+          h =>
+            `${h.from} as query: ${a.start + h.qs}-${a.start + h.qe} / ${b.start + h.ts}-${b.start + h.te} at ${(h.identity * 100).toFixed(2)}%`,
+        )
+        .join(', ')}`,
+      // one forward alignment over most of the stretch: the blue is not the
+      // better reading there
+      most: hits.some(h => 2 * (h.qe - h.qs) > g.qe - g.qs),
+    })
+  })
+  found.sort((p, q) => p.name.localeCompare(q.name))
+  const listed = readNamedList(
+    fs.readFileSync(path.join(CONFIG, FORWARD_UNDER_BLUE_LIST), 'utf8'),
+    FORWARD_UNDER_BLUE_LIST,
+  )
+  for (const f of found) {
+    console.error(
+      `${listed.has(f.name) ? 'forward in place under blue, listed' : 'FORWARD IN PLACE UNDER BLUE'}${f.most ? ' (ONE ALIGNMENT OVER MOST OF THE STRETCH)' : ''}: ${f.name} (${f.measured})`,
+    )
+  }
+  const problems = namedGate(found, listed)
+  for (const p of problems) {
+    console.error(`FORWARD-UNDER-BLUE GATE: ${p}`)
+  }
+  console.error(
+    `forward in place under blue, all pairs: ${blues.length} blue ribbons aligned afresh by blastn, ${found.length} with ${MIN_LEN} bp at ${MIN_ID * 100}% forward on the ribbon's other stretch, ${listed.size} listed by name in ${FORWARD_UNDER_BLUE_LIST}; ${problems.length} problems`,
+  )
+  return problems.length
 }
 
 // Each opposite-direction ribbon on an adjacent pair, and the same-direction
