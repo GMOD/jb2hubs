@@ -810,11 +810,11 @@ exempt by name) missed every rib4 fault, at 31-34%. rib5's highest over its 248
 blue ribbons is 33.4%. rib4 fails on seven ribbons: the four adjacent pairs rib5
 repaired (62-68%), and HG02922#2 -> HG00329#1 (68%), HG00438#1 -> NA18943#2
 (48%) and NA19036#2 -> NA18960#1 (48%), which rib5 also redrew (Fable's review,
-`fable-23`, 2026-12-17). A 50% threshold would miss the last two. 40% sits
-in a gap of this data (33.4% true, 48% faulty), not a proven boundary: the run
-prints every blue ribbon at 25% or more and whether the table below holds it,
-and after any data change one at 25% or more that it does not hold needs a
-person to look at it. rib5 has 11 there, all in the table; rib4 has 20, 9 not.
+`fable-23`, 2026-12-17). A 50% threshold would miss the last two. 40% sits in a
+gap of this data (33.4% true, 48% faulty), not a proven boundary: the run prints
+every blue ribbon at 25% or more and whether the table below holds it, and after
+any data change one at 25% or more that it does not hold needs a person to look
+at it. rib5 has 11 there, all in the table; rib4 has 20, 9 not.
 
 The 24 blue ribbons on rib5 with forward hits under them were reviewed by hand
 and are all true, kind A: the lower stretch is an extra unit (no pink on the
