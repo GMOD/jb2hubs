@@ -1,8 +1,13 @@
 import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { linesDiffer } from './pangenomeAmy1Copies.ts'
 import {
+  excludedBy,
+  lineExcludedBy,
+  parseExclusions,
+  sameRibbon,
   GRCH38_COPIES,
   PLANT_MIN_INVERTED,
   SWAP_LIMIT,
@@ -851,4 +856,127 @@ test('replacement plants: places, planted copies, and truth', () => {
   assert.deepEqual(truth(5), [5, '+'])
   assert.deepEqual(truth(50), [29, '-'])
   assert.deepEqual(truth(75), [75, '+'])
+})
+
+// ---------------------------------------------------------- exclusions
+
+const EXCLUDED = readFileSync(
+  new URL(
+    '../../../pangenome-config/amy1/ribbons-excluded.tsv',
+    import.meta.url,
+  ),
+  'utf8',
+)
+
+test('the committed exclusion list names the three reviewed ribbons, each with its reason', () => {
+  const list = parseExclusions(EXCLUDED)
+  assert.deepEqual(
+    list.map(e => `${e.first} ${e.second} ${e.offset} ${e.length}`),
+    [
+      'HG00544#2 HG01969#1 111730 15428',
+      'HG00639#2 NA18943#2 78304 22948',
+      'HG00639#2 NA19036#2 98593 7401',
+    ],
+  )
+  for (const e of list) {
+    assert.ok(e.reason.length > 20, e.first)
+  }
+  assert.throws(() => parseExclusions('a\tb\n'), /header/)
+  assert.throws(
+    () =>
+      parseExclusions('first\tsecond\toffset\tlength\treason\nA\tB\t1\t2\t\n'),
+    /malformed/,
+  )
+})
+
+test('an exclusion matches by pair and offset, in either row order', () => {
+  const list = parseExclusions(EXCLUDED)
+  const [e] = list
+  // as written: the first-named row the query
+  assert.equal(
+    excludedBy(
+      list,
+      { name: 'HG00544#2', offset: 111_730 },
+      { name: 'HG01969#1', offset: 205_859 },
+    ),
+    e,
+  )
+  // rows the other way round: the offset read on the target
+  assert.equal(
+    excludedBy(
+      list,
+      { name: 'HG01969#1', offset: 205_859 },
+      { name: 'HG00544#2', offset: 111_730 },
+    ),
+    e,
+  )
+  // another offset, or another pair, is not listed
+  assert.equal(
+    excludedBy(
+      list,
+      { name: 'HG00544#2', offset: 111_731 },
+      { name: 'HG01969#1', offset: 205_859 },
+    ),
+    undefined,
+  )
+  assert.equal(
+    excludedBy(
+      list,
+      { name: 'HG00544#2', offset: 111_730 },
+      { name: 'HG00329#1', offset: 0 },
+    ),
+    undefined,
+  )
+  // read off a PAF line in contig coordinates
+  const paf = [
+    'HG00544#2#CM089383.1',
+    242187752,
+    103971160,
+    103986588,
+    '+',
+    'HG01969#1#CM088683.1',
+    240464641,
+    103893478,
+    103908908,
+    15423,
+    15430,
+    255,
+  ].join('\t')
+  assert.equal(
+    lineExcludedBy(
+      list,
+      paf,
+      { name: 'HG00544#2', start: 103_859_430 },
+      { name: 'HG01969#1', start: 103_687_619 },
+    ),
+    e,
+  )
+  assert.equal(
+    lineExcludedBy(
+      list,
+      paf,
+      { name: 'HG00544#2', start: 103_859_431 },
+      { name: 'HG01969#1', start: 103_687_619 },
+    ),
+    undefined,
+  )
+})
+
+test('a listed ribbon found again with rows swapped is the same ribbon; a neighbour is not', () => {
+  const rb = (
+    q0: number,
+    t0: number,
+    n: number,
+    strand: '+' | '-' = '+',
+  ): Ribbon => ({
+    kind: 'forward',
+    strand,
+    samples: Array.from({ length: n }, (_, i) => [q0 + i * 50, t0 + i * 50]),
+    piece: undefined!,
+  })
+  const listed = rb(10_000, 200_000, 300)
+  assert.ok(sameRibbon(listed, rb(10_100, 200_100, 298)))
+  assert.ok(!sameRibbon(listed, rb(10_100, 200_100, 298, '-')))
+  assert.ok(!sameRibbon(listed, rb(30_000, 220_000, 300)))
+  assert.ok(!sameRibbon(listed, rb(10_000, 100_000, 300)))
 })

@@ -17,9 +17,13 @@
 // written ribbon carries a gene copy onto another family, the wrong strand or
 // no copy; every opposite-direction line has row-unique 31-mer support; every
 // pair gives the same ribbons with its rows swapped (within SWAP_LIMIT); the
-// rows and ribbons equal `pangenome-config/amy1/ribbons-snapshot.tsv`.
+// rows and ribbons equal `pangenome-config/amy1/ribbons-snapshot.tsv`. The
+// ribbons listed in `pangenome-config/amy1/ribbons-excluded.tsv` are blanked
+// by pair and offset, each with its reason; the run fails if a listed ribbon
+// is drawn or a list entry matches no ribbon.
 // AMY1_RIBBONS_BREAK=strand reverses one written line's strand, =drop drops
-// one, to show the checks fail. --plants also runs the 380 planted flips and
+// one, =listed draws the listed ribbons, =unmatched adds a list entry naming
+// no ribbon, to show the checks fail. --plants also runs the 380 planted flips and
 // deletions and the review's 612 replacements (about five minutes), which
 // the strict rule must pass and the spike's rule must fail.
 //   node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta hg38.fa
@@ -54,6 +58,9 @@ import {
   copiesIn,
   copyBreaks,
   describeBreaks,
+  lineExcludedBy,
+  parseExclusions,
+  sameRibbon,
   flipRibbon,
   judge,
   orderRows,
@@ -367,6 +374,20 @@ async function main() {
   let inverted = 0
   let vetoed = 0
   const blankedBy = new Map<string, number>()
+  const exclusions = parseExclusions(
+    fs.readFileSync(path.join(CONFIG, 'ribbons-excluded.tsv'), 'utf8'),
+  )
+  if (process.env.AMY1_RIBBONS_BREAK === 'unmatched') {
+    exclusions.push({
+      first: rows[1]!.name,
+      second: rows[2]!.name,
+      offset: 1,
+      length: 1,
+      reason: 'planted break',
+    })
+  }
+  const blanking = process.env.AMY1_RIBBONS_BREAK === 'listed' ? [] : exclusions
+  const matched = new Set<(typeof exclusions)[number]>()
   for (let i = 0; i < rows.length; i++) {
     for (let j = i + 1; j < rows.length; j++) {
       const a = rows[i]!
@@ -396,15 +417,44 @@ async function main() {
           `  blanked (${x.why}): ${a.name} ${a.start + qs}-${a.start + qe} ${x.ribbon.strand} ${b.name} ${b.start + ts}-${b.start + te} (${qe - qs} bp): ${x.detail}`,
         )
       }
-      inverted += ab.ribbons.filter(x => x.strand === '-').length
-      for (const rb of ab.ribbons.toSorted(
+      // the listed ribbons, blanked here and in the run with rows swapped
+      const listed: typeof ab.ribbons = []
+      const kept = ab.ribbons.filter(rb => {
+        const l = pafLine(
+          rb,
+          pafRow(a),
+          pafRow(b),
+          seq.get(a.name)!,
+          seq.get(b.name)!,
+        )
+        const e = lineExcludedBy(blanking, l, a, b)
+        if (!e) {
+          return true
+        }
+        const x = l.split('\t')
+        matched.add(e)
+        listed.push(rb)
+        blankedBy.set('listed', (blankedBy.get('listed') ?? 0) + 1)
+        console.error(
+          `  blanked (listed): ${a.name} ${x[2]}-${x[3]} ${x[4]} ${b.name} ${x[7]}-${x[8]} (${Number(x[3]) - Number(x[2])} bp): ${e.reason}`,
+        )
+        return false
+      })
+      inverted += kept.filter(x => x.strand === '-').length
+      for (const rb of kept.toSorted(
         (x, y) => x.samples[0]![0] - y.samples[0]![0],
       )) {
         lines.push(
           pafLine(rb, pafRow(a), pafRow(b), seq.get(a.name)!, seq.get(b.name)!),
         )
       }
-      pairs.push({ a, b, swapped: pair(b, a).ribbons.map(flipRibbon) })
+      pairs.push({
+        a,
+        b,
+        swapped: pair(b, a)
+          .ribbons.map(flipRibbon)
+          .filter(rb => !listed.some(x => sameRibbon(x, rb))),
+      })
     }
   }
   if (!lines.length) {
@@ -430,6 +480,15 @@ async function main() {
     }
   }
 
+  // the exclusion list: every entry blanks a ribbon
+  const unmatched = blanking.filter(e => !matched.has(e))
+  for (const e of unmatched) {
+    console.error(
+      `A LISTED RIBBON MATCHES NOTHING: ${e.first} ${e.second} at ${e.offset}`,
+    )
+  }
+  red ||= unmatched.length > 0
+
   // the checks, on the lines as written
   const nameOf = new Map(
     rows.map(r => [
@@ -441,10 +500,18 @@ async function main() {
   let against = 0
   let copyBroken = 0
   let unsupported = 0
+  let listedDrawn = 0
   for (const l of lines) {
     const x = l.split('\t')
     const q = nameOf.get(x[0]!)!
     const t = nameOf.get(x[5]!)!
+    const e = lineExcludedBy(exclusions, l, q, t)
+    if (e) {
+      listedDrawn++
+      console.error(
+        `A LISTED RIBBON IS DRAWN: ${x.slice(0, 9).join(' ')}: ${e.reason}`,
+      )
+    }
     const rb = ribbonOfLine(l, q.start, t.start)
     const anc = anchors(unique.get(q.name)!, unique.get(t.name)!)
     if (contradicted(rb, anc)) {
@@ -481,7 +548,7 @@ async function main() {
     }
   }
   console.error(
-    `ribbons ${lines.length} over ${pairs.length} pairs (${pairs.filter(p => byPair.has(`${p.a.name} ${p.b.name}`)).length} with any), ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction (${inverted} drawn by the rule); gap ribbons vetoed by the rows' 31-mers ${vetoed}; blanked ${[...blankedBy].map(([k, n]) => `${n} (${k})`).join(', ') || 'none'}; contradicted by unique 31-mers ${against}; carrying a copy wrong ${copyBroken}; opposite direction without 31-mer support ${unsupported}; pairs differing with rows swapped ${asym} (most ${worst} bp, limit ${SWAP_LIMIT})`,
+    `ribbons ${lines.length} over ${pairs.length} pairs (${pairs.filter(p => byPair.has(`${p.a.name} ${p.b.name}`)).length} with any), ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction (${inverted} drawn by the rule); gap ribbons vetoed by the rows' 31-mers ${vetoed}; blanked ${[...blankedBy].map(([k, n]) => `${n} (${k})`).join(', ') || 'none'}; contradicted by unique 31-mers ${against}; carrying a copy wrong ${copyBroken}; opposite direction without 31-mer support ${unsupported}; listed ribbons drawn ${listedDrawn} (list ${exclusions.length}, matched ${matched.size}); pairs differing with rows swapped ${asym} (most ${worst} bp, limit ${SWAP_LIMIT})`,
   )
   for (let i = 0; i + 1 < rows.length; i++) {
     const a = rows[i]!
@@ -495,7 +562,12 @@ async function main() {
       `  ${a.name} -> ${b.name}: ${rbs.length} ribbons, ${rbs.filter(r => r.strand === '-').length} opposite, joined ${(covered / (a.end - a.start + b.end - b.start)).toFixed(2)}`,
     )
   }
-  red ||= against > 0 || asym > 0 || copyBroken > 0 || unsupported > 0
+  red ||=
+    against > 0 ||
+    asym > 0 ||
+    copyBroken > 0 ||
+    unsupported > 0 ||
+    listedDrawn > 0
 
   // outputs
   fs.rmSync(path.join(work, 'beds'), { recursive: true, force: true })

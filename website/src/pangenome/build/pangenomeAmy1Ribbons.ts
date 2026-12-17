@@ -1630,3 +1630,96 @@ export function snapshotLines(rows: Row[], paf: string[]) {
     ].join('\n') + '\n'
   )
 }
+
+// ---------------------------------------------------------- exclusions
+
+// Ribbons blanked by name after review (`pangenome-config/amy1/
+// ribbons-excluded.tsv`): a pair of rows, in either order, and the offset of
+// the ribbon's start on the first-named row from that row's start, as its
+// written PAF line gives it; each with the length it had and the reason
+export interface Exclusion {
+  first: string
+  second: string
+  offset: number
+  length: number
+  reason: string
+}
+export const EXCLUSIONS_HEADER = [
+  'first',
+  'second',
+  'offset',
+  'length',
+  'reason',
+]
+
+export function parseExclusions(text: string): Exclusion[] {
+  const lines = text.split('\n').filter(l => l.trim() && !l.startsWith('#'))
+  if (lines[0]?.split('\t').join() !== EXCLUSIONS_HEADER.join()) {
+    throw new Error(
+      `the exclusion list's header is not ${EXCLUSIONS_HEADER.join(' ')}`,
+    )
+  }
+  return lines.slice(1).map(l => {
+    const [first, second, offset, length, reason] = l.split('\t')
+    if (
+      !first ||
+      !second ||
+      !/^\d+$/.test(offset ?? '') ||
+      !/^\d+$/.test(length ?? '') ||
+      !reason?.trim()
+    ) {
+      throw new Error(`a malformed exclusion: ${l}`)
+    }
+    return {
+      first,
+      second,
+      offset: Number(offset),
+      length: Number(length),
+      reason: reason.trim(),
+    }
+  })
+}
+
+// The exclusion a written ribbon falls under, if any: its rows `q` (query)
+// and `t` (target) with its start's offset from each row's start
+export function excludedBy(
+  list: Exclusion[],
+  q: { name: string; offset: number },
+  t: { name: string; offset: number },
+) {
+  return list.find(
+    e =>
+      (e.first === q.name && e.second === t.name && e.offset === q.offset) ||
+      (e.first === t.name && e.second === q.name && e.offset === t.offset),
+  )
+}
+
+// The same, read off a written PAF line and the rows' starts
+export function lineExcludedBy(
+  list: Exclusion[],
+  line: string,
+  q: { name: string; start: number },
+  t: { name: string; start: number },
+) {
+  const x = line.split('\t')
+  return excludedBy(
+    list,
+    { name: q.name, offset: Number(x[2]) - q.start },
+    { name: t.name, offset: Number(x[7]) - t.start },
+  )
+}
+
+const overHalf = (s: number, e: number, s2: number, e2: number) =>
+  ov(s, e, s2, e2) >= 0.5 * Math.min(e - s, e2 - s2)
+
+// Whether ribbon `b` is ribbon `a` found again (the run with rows swapped
+// moves its ends a little): the same strand, overlapping half of either on
+// both rows
+export function sameRibbon(a: Ribbon, b: Ribbon) {
+  if (a.strand !== b.strand) {
+    return false
+  }
+  const [aqs, aqe, ats, ate] = span(a.samples)
+  const [bqs, bqe, bts, bte] = span(b.samples)
+  return overHalf(aqs, aqe, bqs, bqe) && overHalf(ats, ate, bts, bte)
+}
