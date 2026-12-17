@@ -10,10 +10,14 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 minimumReleaseAgeExclude:
+  - '@jbrowse/add-track-core@5.0.0-rc.1'
+  - '@jbrowse/cigar-utils@5.0.0-rc.1'
+  - '@jbrowse/cli@5.0.0-rc.1'
+  - '@jbrowse/launch-args@5.0.0-rc.1'
+  - '@jbrowse/text-indexing-core@5.0.0-rc.1'
   - '@jbrowse/add-track-core@5.0.0-rc.2'
   - '@jbrowse/alignments-core@5.0.0-rc.2'
   - '@jbrowse/cigar-utils@5.0.0-rc.2'
-  - '@jbrowse/cli@5.0.0-rc.2'
   - '@jbrowse/core@5.0.0-rc.2'
   - '@jbrowse/display-kit@5.0.0-rc.2'
   - '@jbrowse/display-ui@5.0.0-rc.2'
@@ -45,7 +49,6 @@ minimumReleaseAgeExclude:
   - '@jbrowse/render-core@5.0.0-rc.2'
   - '@jbrowse/sv-core@5.0.0-rc.2'
   - '@jbrowse/synteny-core@5.0.0-rc.2'
-  - '@jbrowse/text-indexing-core@5.0.0-rc.2'
   - '@jbrowse/tree-sidebar@5.0.0-rc.2'
   - '@jbrowse/wiggle-core@5.0.0-rc.2'
   - p2s_mapper@2.0.0 || 2.4.0
@@ -58,4 +61,10 @@ minimumReleaseAgeExclude:
   - '@jbrowse/graph-fmmm-layout@1.2.1'
   - '@gmod/ucsc-hub@2.2.0'
 overrides:
-  '@jbrowse/cli@5.0.0-rc.2>@jbrowse/text-indexing-core': 5.0.0-rc.2
+  '@jbrowse/cli@5.0.0-rc.1>@jbrowse/add-track-core': 5.0.0-rc.1
+  '@jbrowse/cli@5.0.0-rc.1>@jbrowse/cigar-utils': 5.0.0-rc.1
+  '@jbrowse/cli@5.0.0-rc.1>@jbrowse/launch-args': 5.0.0-rc.1
+  '@jbrowse/cli@5.0.0-rc.1>@jbrowse/text-indexing-core': 5.0.0-rc.1
+  '@jbrowse/launch-args@5.0.0-rc.1>@jbrowse/add-track-core': 5.0.0-rc.1
+  '@jbrowse/launch-args@5.0.0-rc.1>@jbrowse/cigar-utils': 5.0.0-rc.1
+  '@jbrowse/text-indexing-core@5.0.0-rc.1>@jbrowse/add-track-core': 5.0.0-rc.1

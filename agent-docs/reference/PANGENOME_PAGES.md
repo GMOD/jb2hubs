@@ -775,24 +775,26 @@ the view's own row, named only in `rows.spans`, under the page's assembly name
 rows setting the page sends (`lanesConfig.ts`), and refuses a span naming
 neither a lane nor the reference. "AMY1" typed opens the example before the gene
 lookup (`featuredExample`), since NCBI files it as a synonym of AMY1A; AMY1A, or
-any other window typed over AMY1, still gets the walk-lanes rules. Its rows are
-50 px each (`rowHeight`), not the display's 34 px (`lanePitch`), so a reader can
+any other window typed over AMY1, still gets the walk-lanes rules. It sets
+`rowHeight` to 50 rather than the display's 34 (`lanePitch`), so a reader can
 follow a band between rows: the lanes page reads it from its query's
-`rowheight`, the launch from the locus, and no other example sets it.
-`pnpm check-pangenome-launches --loci amy1` holds the lanes page to the
-committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order, every
-span, each row's genes, the ribbons on each adjacent pair, no notice, and the
-served BEDs (rebuilt and compared byte for byte) and PAF (its lines against the
-snapshot; its sha256 against `pangenome-config/amy1/amy1-ribbons.paf.sha256`,
-which the ribbon build writes and fails on, as it does the snapshot, so the
-CIGARs the snapshot leaves out are held too). It reads the hosted urls unless
-`--site` and `--bucket` name a local stand-in. `--loci amy1-multiway` opens the
-"Multiway synteny" link AMY1's page offers, read off the page, on hosted main:
-the reference lane's header must read 250Kbp, every row be drawn at the
-reference's scale (its px against its span), and no row show a change label.
-Without `rows.spans` in the link the header reads 449Kbp and no row has a span,
-and it fails. The config canary runs it every 6 h; while AMY1's live page has no
-lanes fold (before it is deployed) it says `skip` and exits 0.
+`rowheight`, the launch from the locus, and no other example sets it. The
+display shares the height as (H − 17)/(rows − ½), so the rows sit about 50.6 px
+apart, not exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the
+lanes page to the committed data (`pangenomeAmy1Expected.ts`): the rows in
+rows.tsv's order, every span, each row's genes, the ribbons on each adjacent
+pair, no notice, and the served BEDs (rebuilt and compared byte for byte) and
+PAF (its lines against the snapshot; its sha256 against
+`pangenome-config/amy1/amy1-ribbons.paf.sha256`, which the ribbon build writes
+and fails on, as it does the snapshot, so the CIGARs the snapshot leaves out are
+held too). It reads the hosted urls unless `--site` and `--bucket` name a local
+stand-in. `--loci amy1-multiway` opens the "Multiway synteny" link AMY1's page
+offers, read off the page, on hosted main: the reference lane's header must read
+250Kbp, every row be drawn at the reference's scale (its px against its span),
+and no row show a change label. Without `rows.spans` in the link the header
+reads 449Kbp and no row has a span, and it fails. The config canary runs it
+every 6 h; while AMY1's live page has no lanes fold (before it is deployed) it
+says `skip` and exits 0.
 
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%
