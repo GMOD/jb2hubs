@@ -16,7 +16,7 @@ import {
   linesDiffer,
   nRuns,
   parseS3,
-  pyRound,
+  round,
   stretchesOf,
   unalignedBases,
 } from './pangenomeAmy1Copies.ts'
@@ -186,11 +186,11 @@ test('runs of N are found', () => {
   assert.deepEqual(nRuns('ACGT'), [])
 })
 
-test("rounding follows Python's round", () => {
-  assert.equal(pyRound(97.125, 2), 97.12)
-  assert.equal(pyRound(97.135, 2), 97.14)
-  assert.equal(pyRound(0.94996, 4), 0.95)
-  assert.equal(pyRound(1, 4), 1)
+test('coverage and identity are rounded before the thresholds', () => {
+  assert.equal(round(0.94996, 4), 0.95)
+  assert.equal(round(0.94984, 4), 0.9498)
+  assert.equal(round(96.996, 2), 97)
+  assert.equal(round(1, 4), 1)
 })
 
 const len = (q: Body) => BODIES[q][1] - BODIES[q][0]

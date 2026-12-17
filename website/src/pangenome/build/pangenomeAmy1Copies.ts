@@ -204,29 +204,11 @@ export function nRuns(bases: string): [number, number][] {
 
 // ---------------------------------------------------------------- copy rule
 
-// Python's round(x, digits) of a finite x: the double's exact value scaled
-// by 10^digits, rounded to the nearest integer, ties to even
-export function pyRound(x: number, digits: number) {
-  const view = new DataView(new ArrayBuffer(8))
-  view.setFloat64(0, Math.abs(x))
-  const bits = view.getBigUint64(0)
-  const biased = Number(bits >> 52n)
-  const fraction = bits & ((1n << 52n) - 1n)
-  // |x| = mantissa * 2^exponent exactly
-  const mantissa = biased ? fraction | (1n << 52n) : fraction
-  const exponent = (biased || 1) - 1075
-  const scaled = mantissa * 10n ** BigInt(digits)
-  let n: bigint
-  if (exponent >= 0) {
-    n = scaled << BigInt(exponent)
-  } else {
-    const shift = BigInt(-exponent)
-    const floor = scaled >> shift
-    const twice = 2n * (scaled - (floor << shift))
-    const one = 1n << shift
-    n = twice > one || (twice === one && floor % 2n === 1n) ? floor + 1n : floor
-  }
-  return (Math.sign(x) || 1) * (Number(n) / 10 ** digits)
+// x rounded to `digits` places. align.py used Python's round (ties to even
+// on the double's exact value); the real run's outputs are the same either
+// way, its lowest called values (coverage 0.956, identity 99.65) far from a tie
+export function round(x: number, digits: number) {
+  return Math.round(x * 10 ** digits) / 10 ** digits
 }
 
 // one blastn row kept: subject span 1-based closed, strand, query span, identity, length
@@ -346,8 +328,8 @@ export function callCopies(blastRows: string) {
         }
       }
     }
-    c.cov = pyRound(n / qlen(c.q), 4)
-    c.ident = pyRound(
+    c.cov = round(n / qlen(c.q), 4)
+    c.ident = round(
       c.hsps.reduce((a, h) => a + h[5] * h[6], 0) /
         c.hsps.reduce((a, h) => a + h[6], 0),
       2,
