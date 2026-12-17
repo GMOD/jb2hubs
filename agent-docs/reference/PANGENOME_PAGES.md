@@ -778,15 +778,27 @@ any other window typed over AMY1, still gets the walk-lanes rules.
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%
 was found there. The rule: minimap2's pieces (cut at 1 kb indels, kept at 2 kb
-and 95%) plus a search of each stretch they leave uncovered, then the best
-same-direction chain by alignment score, then, longest first, whatever newly
-covers either row. The strict rule it replaced (row-unique 31-mers, a copy rule,
-a competing-forward test and a list of ribbons blanked by name) answered "is
-this copy that copy", which the page no longer claims, and its blanks hid real
-alignment: 2,806 of rib3's 3,084 kb of white aligns at 95% or more. The build
-fails a ribbon whose CIGAR is not 95% over 2 kb on the bases, and a white
-stretch of 2 kb that a search on its own matches; the bands are not a way to
-tell copies apart, and the caption says to count copies from the genes.
+and 95%) plus a search of each stretch they leave uncovered, plus a search of
+each gap of the main chain at `-p 0.1`, repeated on the smaller gaps a new piece
+leaves until every gap of the chain has been searched; then the best
+same-direction chain by alignment score over all of them, then, longest first,
+whatever newly covers either row. The gap search is there because at `-p 0.5`
+minimap2 drops an overlapping match scoring under half the best one, so a long
+opposite-direction match hid a shorter same-direction one in the same place:
+rib4 drew four adjacent pairs with large blue bands over sequence that aligns
+forward in place at 99.9% (Fable's review, 2026-12-17). The strict rule it
+replaced (row-unique 31-mers, a copy rule, a competing-forward test and a list
+of ribbons blanked by name) answered "is this copy that copy", which the page no
+longer claims, and its blanks hid real alignment: 2,806 of rib3's 3,084 kb of
+white aligns at 95% or more. The build fails a ribbon whose CIGAR is not 95%
+over 2 kb on the bases, a white stretch of 2 kb that a search on its own
+matches, and a gap of the written chain where blastn, run afresh on the two
+rows' bases, finds a same-direction alignment that would raise the chain's
+score. Planted flips are gated on a named list
+(`pangenome-config/amy1/flips-not-drawn.tsv`) of those not drawn opposite at
+their size, each with its reason, not on a count. The bands are not a way to
+tell copies apart, and the caption says to count copies from the genes and that
+blue alone is not an inversion.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the

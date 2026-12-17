@@ -18,16 +18,24 @@
 // ribbon is a real alignment (its CIGAR's identity recomputed from the two
 // rows' bases, 95% or more over 2 kb or more); no white stretch of 2 kb or
 // more on either row of an adjacent pair has a 2 kb, 95% match in the other
-// row when searched on its own; the rows and ribbons equal
+// row when searched on its own; no gap of an adjacent pair's written chain
+// holds an alignment, found afresh by blastn from the two rows' bases, that
+// would join the chain and raise its score (2 kb at 95%, a positive asm5
+// score); the rows and ribbons equal
 // `pangenome-config/amy1/ribbons-snapshot.tsv`. Reported, not failed: the
 // ribbons that differ from `--prototype`'s PAF and from this rule ranked by
-// length, and what moves when each pair is drawn with its rows swapped.
+// length, what moves when each pair is drawn with its rows swapped, and
+// each opposite-direction ribbon on an adjacent pair with the
+// same-direction alignments of its stretches (<work>/blue.txt).
 // AMY1_RIBBONS_BREAK=shift moves one written ribbon 3 kb along its target,
 // =drop drops one, to show the checks fail; --judge <paf> runs the two
 // line checks on another build's ribbons over these rows instead.
 // --plants also runs the planted flips and extra copies, each planted row
-// drawn against itself unchanged; AMY1_RIBBONS_BREAK=plants draws only
-// their chains, to show the plants' gate fails.
+// drawn against itself unchanged: every extra copy must be covered, and the
+// flips not drawn opposite at their size must be exactly those named in
+// `pangenome-config/amy1/flips-not-drawn.tsv`, each for its listed reason
+// (<work>/flips-not-drawn.tsv is the run's own list); AMY1_RIBBONS_BREAK=
+// plants draws only their chains, to show the plants' gate fails.
 //   node src/pangenome/build/generatePangenomeAmy1Ribbons.ts --fasta hg38.fa
 //     --copies <copy build work dir> --work <dir> [--prototype <paf>]
 //     [--plants] [--judge <paf>]
@@ -50,34 +58,45 @@ import {
   linesDiffer,
 } from './pangenomeAmy1Copies.ts'
 import {
+  FLIPS_HEADER,
+  GAP_BLASTN_ARGS,
+  GAP_MINIMAP2_ARGS,
   GRCH38_COPIES,
   GRCH38_NAME,
-  FORWARD_SLACK,
+  MIN_ID,
+  MIN_LEN,
   MINIMAP2_ARGS,
-  PLANT_MIN_PASS,
   ROWS_HEADER,
   asStrand,
   boxOfLine,
   boxesDiffer,
   candidatesFor,
+  candidatesOf as piecesOf,
   copiesIn,
   coverMoved,
   drawPair,
   extraPlantsOf,
   extraVerdict,
+  flipGate,
   flipPlantsOf,
+  flipReason,
   flipRun,
   flipVerdict,
+  gapHitsOfBlast,
   lineAlignment,
   orderRows,
   pafLine,
   panSN,
   pickRows,
   planted,
+  raisesChain,
+  readFlipList,
   rowLine,
   runOfLine,
   searchWhite,
+  shiftRun,
   snapshotLines,
+  writtenChainGaps,
 } from './pangenomeAmy1Ribbons.ts'
 import {
   ASSEMBLY_INDEX,
@@ -90,6 +109,7 @@ import type {
   Box,
   Candidate,
   Drawn,
+  GapSearch,
   Plant,
   Rank,
   Row,
@@ -119,13 +139,18 @@ function writeAtomically(file: string, text: string) {
   fs.renameSync(`${file}.part`, file)
 }
 
-async function minimap2(target: string, query: string, out: string) {
+async function minimap2(
+  target: string,
+  query: string,
+  out: string,
+  args = MINIMAP2_ARGS,
+) {
   if (fs.existsSync(out)) {
     return fs.readFileSync(out, 'utf8')
   }
   const { stdout } = await exec(
     'minimap2',
-    [...MINIMAP2_ARGS, '-t', '1', target, query],
+    [...args, '-t', '1', target, query],
     { maxBuffer: 1 << 28 },
   )
   writeAtomically(out, stdout)
@@ -204,6 +229,29 @@ function searcher(
       writeAtomically(fa, `>${from.key}_${s}_${e}\n${from.seq.slice(s, e)}\n`)
     }
     return minimap2(other.fa, fa, path.join(dir, `${name}.paf`))
+  }
+}
+
+// The minimap2 search (GAP_MINIMAP2_ARGS) of one chain gap: one row's
+// stretch of it against the other row's, kept in `dir` under the gap's name
+function gapSearcher(
+  dir: string,
+  q: { key: string; seq: string },
+  t: { key: string; seq: string },
+): GapSearch {
+  return async (g, side) => {
+    const name = `${q.key}_${g.qs}_${g.qe}__${t.key}_${g.ts}_${g.te}`
+    const qa = path.join(dir, `${name}.q.fa`)
+    const ta = path.join(dir, `${name}.t.fa`)
+    if (!fs.existsSync(qa)) {
+      writeAtomically(qa, `>q_${g.qs}_${g.qe}\n${q.seq.slice(g.qs, g.qe)}\n`)
+    }
+    if (!fs.existsSync(ta)) {
+      writeAtomically(ta, `>t_${g.ts}_${g.te}\n${t.seq.slice(g.ts, g.te)}\n`)
+    }
+    return side === 'q'
+      ? minimap2(ta, qa, path.join(dir, `${name}.q.paf`), GAP_MINIMAP2_ARGS)
+      : minimap2(qa, ta, path.join(dir, `${name}.t.paf`), GAP_MINIMAP2_ARGS)
   }
 }
 
@@ -398,6 +446,13 @@ async function main() {
       { key: fileName(q.name), seq: seq.get(q.name)!, fa: faOf.get(q.name)! },
       { key: fileName(t.name), seq: seq.get(t.name)!, fa: faOf.get(t.name)! },
     )
+  const gapsOf = (q: Row, t: Row) =>
+    gapSearcher(
+      path.join(work, 'gaps'),
+      { key: fileName(q.name), seq: seq.get(q.name)! },
+      { key: fileName(t.name), seq: seq.get(t.name)! },
+    )
+  const checkDir = path.join(work, 'gapcheck')
   const nameOf = new Map(rows.map(r => [panSN(r), r]))
   const adjacent = rows.slice(1).map((b, i) => [rows[i]!, b] as const)
 
@@ -407,7 +462,14 @@ async function main() {
       .readFileSync(judge, 'utf8')
       .split('\n')
       .filter(l => l.trim())
-    const bad = await lineChecks(judged, adjacent, nameOf, seq, searchOf)
+    const bad = await lineChecks(
+      judged,
+      adjacent,
+      nameOf,
+      seq,
+      searchOf,
+      checkDir,
+    )
     console.error(`${judge}: ${bad ? 'FAILS' : 'passes'} the line checks`)
     process.exit(bad ? 1 : 0)
   }
@@ -421,6 +483,8 @@ async function main() {
     byLength: Drawn[]
     aligned: number
     found: number
+    inGaps: number
+    gapRounds: number
   }
   const results: PairResult[] = []
   const pairList = rows.flatMap((a, i) =>
@@ -432,6 +496,7 @@ async function main() {
       seq.get(q.name)!,
       seq.get(t.name)!,
       searchOf(q, t),
+      gapsOf(q, t),
     )
     return {
       ...c,
@@ -450,6 +515,8 @@ async function main() {
       byLength: ab.drawn('length'),
       aligned: ab.aligned.length,
       found: ab.found.length,
+      inGaps: ab.inGaps.length,
+      gapRounds: ab.gapRounds,
     })
   })
   const order = new Map(rows.map((r, i) => [r.name, i]))
@@ -493,7 +560,7 @@ async function main() {
     }
   }
   console.error(
-    `ribbons ${lines.length} over ${results.length} pairs, ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction; ${lines.filter(l => l.includes('rk:Z:chain')).length} in chains, ${lines.filter(l => l.includes('rk:Z:cover')).length} covering; candidates ${results.reduce((s, r) => s + r.aligned, 0)} aligned, ${results.reduce((s, r) => s + r.found, 0)} found by searching uncovered stretches`,
+    `ribbons ${lines.length} over ${results.length} pairs, ${lines.filter(l => l.split('\t')[4] === '-').length} opposite direction; ${lines.filter(l => l.includes('rk:Z:chain')).length} in chains, ${lines.filter(l => l.includes('rk:Z:cover')).length} covering; candidates ${results.reduce((s, r) => s + r.aligned, 0)} aligned, ${results.reduce((s, r) => s + r.found, 0)} found by searching uncovered stretches, ${results.reduce((s, r) => s + r.inGaps, 0)} by searching chain gaps (most rounds in a pair ${Math.max(...results.map(r => r.gapRounds))})`,
   )
   for (const { a, b, ab } of results.filter(r =>
     adjacent.some(([x, y]) => x === r.a && y === r.b),
@@ -501,12 +568,19 @@ async function main() {
     const w = (span: (r: Drawn) => [number, number], len: number) =>
       len - unionLength(ab.map(span))
     console.error(
-      `  ${a.name} -> ${b.name}: ${ab.length} ribbons, ${ab.filter(r => r.strand === '-').length} opposite; white ${Math.round(w(r => [r.qs, r.qe], a.end - a.start) / 1000)} kb above, ${Math.round(w(r => [r.ts, r.te], b.end - b.start) / 1000)} kb below`,
+      `  ${a.name} -> ${b.name}: ${ab.length} ribbons, ${ab.filter(r => r.strand === '-').length} opposite (${Math.round(ab.filter(r => r.strand === '-').reduce((s, r) => s + r.qe - r.qs, 0) / 1000)} kb above, ${Math.round(ab.filter(r => r.strand === '-').reduce((s, r) => s + r.te - r.ts, 0) / 1000)} kb below); white ${Math.round(w(r => [r.qs, r.qe], a.end - a.start) / 1000)} kb above, ${Math.round(w(r => [r.ts, r.te], b.end - b.start) / 1000)} kb below`,
     )
   }
 
   // the two line checks
-  red = (await lineChecks(lines, adjacent, nameOf, seq, searchOf)) || red
+  red =
+    (await lineChecks(lines, adjacent, nameOf, seq, searchOf, checkDir)) || red
+
+  // reported: each opposite-direction ribbon left on an adjacent pair, with
+  // every same-direction alignment of either of its stretches (searched on
+  // its own against the other row, GAP_MINIMAP2_ARGS)
+  const blue = await blueReport(lines, adjacent, nameOf, seq, faOf, work)
+  writeAtomically(path.join(work, 'blue.txt'), blue)
 
   // reported: the prototype's ribbons, and this rule ranked by length
   const show = (b: Box) =>
@@ -613,8 +687,7 @@ async function main() {
   console.error(`largest ribbon ${Math.max(...lines.map(sizeOf))} bp`)
 
   if (plants) {
-    red =
-      (await runPlants(rows.slice(1), seq, path.join(work, 'plants'))) || red
+    red = (await runPlants(rows.slice(1), seq, work)) || red
   }
   if (red) {
     process.exit(1)
@@ -641,6 +714,7 @@ async function lineChecks(
   nameOf: Map<string, Row>,
   seq: Map<string, string>,
   searchOf: (q: Row, t: Row) => Search,
+  checkDir: string,
 ) {
   let notReal = 0
   for (const l of lines) {
@@ -692,14 +766,172 @@ async function lineChecks(
   console.error(
     `line checks: ${lines.length} ribbons, ${notReal} not a real alignment of 2 kb at 95%; ${searched} white stretches of 2 kb or more on adjacent pairs (${Math.round(whiteKb)} kb), ${whiteHits} matches found searching them on their own`,
   )
-  return notReal > 0 || whiteHits > 0
+
+  // the chain-gap check: each gap of each adjacent pair's written chain
+  // aligned afresh by blastn
+  let gapsSearched = 0
+  let undrawn = 0
+  fs.rmSync(checkDir, { recursive: true, force: true })
+  fs.mkdirSync(checkDir, { recursive: true })
+  const found: string[][] = []
+  await mapWithConcurrency(adjacent, JOBS, async ([a, b], n) => {
+    const qSeq = seq.get(a.name)!
+    const tSeq = seq.get(b.name)!
+    const chain = lines
+      .filter(
+        l =>
+          l.split('\t')[0] === panSN(a) &&
+          l.split('\t')[5] === panSN(b) &&
+          l.split('\t').includes('rk:Z:chain'),
+      )
+      .map(l => {
+        const x = l.split('\t')
+        return {
+          strand: asStrand(x[4]),
+          qs: Number(x[2]) - a.start,
+          qe: Number(x[3]) - a.start,
+          ts: Number(x[7]) - b.start,
+          te: Number(x[8]) - b.start,
+        }
+      })
+    const { strand, gaps } = writtenChainGaps(chain, qSeq.length, tSeq.length)
+    const out: string[] = []
+    for (const [k, g] of gaps.entries()) {
+      gapsSearched++
+      const qa = path.join(checkDir, `${n}_${k}.q.fa`)
+      const ta = path.join(checkDir, `${n}_${k}.t.fa`)
+      fs.writeFileSync(qa, `>q\n${qSeq.slice(g.qs, g.qe)}\n`)
+      fs.writeFileSync(ta, `>t\n${tSeq.slice(g.ts, g.te)}\n`)
+      const { stdout } = await exec(
+        'blastn',
+        ['-query', qa, '-subject', ta, ...GAP_BLASTN_ARGS],
+        { maxBuffer: 1 << 28 },
+      )
+      for (const h of gapHitsOfBlast(stdout, g)) {
+        if (raisesChain(h, strand)) {
+          out.push(
+            `UNDRAWN CHAIN PIECE: ${a.name} ${a.start + h.qs}-${a.start + h.qe} ${h.strand} ${b.name} ${b.start + h.ts}-${b.start + h.te} (${Math.max(h.qe - h.qs, h.te - h.ts)} bp at ${(h.identity * 100).toFixed(2)}%, asm5 score ${h.score}) in the chain gap ${a.start + g.qs}-${a.start + g.qe} / ${b.start + g.ts}-${b.start + g.te}`,
+          )
+        }
+      }
+    }
+    found[n] = out
+  })
+  for (const l of found.flat()) {
+    undrawn++
+    console.error(l)
+  }
+  console.error(
+    `chain-gap check: ${gapsSearched} chain gaps of ${MIN_LEN} bp or more on adjacent pairs aligned afresh by blastn, ${undrawn} alignments in them of ${MIN_LEN} bp at ${MIN_ID * 100}% or more that would raise the chain's score`,
+  )
+  return notReal > 0 || whiteHits > 0 || undrawn > 0
 }
+
+// Each opposite-direction ribbon on an adjacent pair, and the same-direction
+// alignments of its stretch of either row, searched on its own against the
+// other row
+async function blueReport(
+  lines: string[],
+  adjacent: (readonly [Row, Row])[],
+  nameOf: Map<string, Row>,
+  seq: Map<string, string>,
+  faOf: Map<string, string>,
+  work: string,
+) {
+  const dir = path.join(work, 'blue')
+  fs.mkdirSync(dir, { recursive: true })
+  const isAdj = (x: string[]) =>
+    adjacent.some(([a, b]) => panSN(a) === x[0] && panSN(b) === x[5])
+  const placed = lines
+    .map(l => l.split('\t'))
+    .filter(isAdj)
+    .map(x => {
+      const a = nameOf.get(x[0]!)!
+      const b = nameOf.get(x[5]!)!
+      return {
+        x,
+        a,
+        b,
+        strand: x[4],
+        qs: Number(x[2]) - a.start,
+        qe: Number(x[3]) - a.start,
+        ts: Number(x[7]) - b.start,
+        te: Number(x[8]) - b.start,
+      }
+    })
+  const out: string[] = []
+  let withForward = 0
+  let inPlaceN = 0
+  const blues = placed.filter(r => r.strand === '-')
+  for (const { x, a, b, qs, qe, ts, te } of blues) {
+    out.push(
+      `${a.name} ${x[2]}-${x[3]} - ${b.name} ${x[7]}-${x[8]} (${Math.round((qe - qs) / 100) / 10} kb, ${x[12]!.slice(5)})`,
+    )
+    let fwd = 0
+    let inPlaceHere = false
+    for (const [side, from, other, s, e, oS, oE] of [
+      ['upper', a, b, qs, qe, ts, te],
+      ['lower', b, a, ts, te, qs, qe],
+    ] as const) {
+      const pink = unionLength(
+        placed
+          .filter(r => r.a === a && r.b === b && r.strand === '+')
+          .map(r =>
+            side === 'upper'
+              ? ([Math.max(r.qs, s), Math.min(r.qe, e)] as [number, number])
+              : ([Math.max(r.ts, s), Math.min(r.te, e)] as [number, number]),
+          )
+          .filter(([y, z]) => z > y),
+      )
+      out.push(
+        `    ${side} row's stretch, already drawn pink: ${Math.round((100 * pink) / (e - s))}%`,
+      )
+      const key = `${fileName(from.name)}_${s}_${e}__${fileName(other.name)}`
+      const fa = path.join(dir, `${key}.fa`)
+      writeAtomically(fa, `>s\n${seq.get(from.name)!.slice(s, e)}\n`)
+      const paf = await minimap2(
+        faOf.get(other.name)!,
+        fa,
+        path.join(dir, `${key}.paf`),
+        GAP_MINIMAP2_ARGS,
+      )
+      const hits = piecesOf(paf, seq.get(from.name)!, seq.get(other.name)!, r =>
+        shiftRun(r, s, 0),
+      ).filter(r => r.strand === '+')
+      for (const r of hits.toSorted((p, q) => q.qe - q.qs - (p.qe - p.qs))) {
+        const over = Math.min(r.te, oE) - Math.max(r.ts, oS)
+        const inPlace = over >= MIN_LEN
+        fwd++
+        inPlaceHere ||= inPlace
+        out.push(
+          `    ${side} row's stretch, forward: ${from.name} ${from.start + r.qs}-${from.start + r.qe} to ${other.name} ${other.start + r.ts}-${other.start + r.te}, ${Math.round((r.qe - r.qs) / 100) / 10} kb (${Math.round((100 * (r.qe - r.qs)) / (e - s))}% of the stretch) at ${(r.identity * 100).toFixed(2)}%${inPlace ? `, IN PLACE (${Math.round(over / 100) / 10} kb of it on the ribbon's other stretch)` : ', elsewhere'}`,
+        )
+      }
+    }
+    withForward += fwd ? 1 : 0
+    inPlaceN += inPlaceHere ? 1 : 0
+    if (!fwd) {
+      out.push('    no forward alignment of either stretch')
+    }
+  }
+  const summary = `blue ribbons on adjacent pairs: ${blues.length}, ${withForward} with a forward alignment of the same stretch somewhere, ${inPlaceN} of them in place (2 kb or more of it on the ribbon's other stretch)`
+  console.error(summary)
+  return [summary, ...out].join('\n') + '\n'
+}
+
+const byName = (a: { plant: Plant }, b: { plant: Plant }) =>
+  a.plant.row.localeCompare(b.plant.row) ||
+  a.plant.lo - b.plant.lo ||
+  a.plant.size - b.plant.size
 
 const plantName = (p: Plant) => `${p.row} ${p.kind} ${p.lo} +${p.size}`
 
 // The planted flips and extra copies: each picked row, changed, drawn as
-// the query against itself unchanged
-async function runPlants(rows: Row[], seq: Map<string, string>, dir: string) {
+// the query against itself unchanged. Flips are gated on the committed list
+// of those not drawn opposite at their size (`flipGate`); every extra copy
+// must be covered. `<work>/flips-not-drawn.tsv` is this run's list.
+async function runPlants(rows: Row[], seq: Map<string, string>, work: string) {
+  const dir = path.join(work, 'plants')
   const lengths = rows.map(r => ({ name: r.name, length: r.end - r.start }))
   const all = [
     ...flipPlantsOf(lengths),
@@ -712,8 +944,8 @@ async function runPlants(rows: Row[], seq: Map<string, string>, dir: string) {
     plant: Plant
     pass: boolean
     detail: string
+    reason?: string
     inPlace?: boolean
-    forward?: boolean
   }[] = []
   await mapWithConcurrency(all, JOBS, async (p, n) => {
     const s = seq.get(p.row)!
@@ -730,25 +962,31 @@ async function runPlants(rows: Row[], seq: Map<string, string>, dir: string) {
       q,
       s,
       searcher(sub, { key: 'q', seq: q, fa: qa }, { key: 't', seq: s, fa: ta }),
+      gapSearcher(sub, { key: 'q', seq: q }, { key: 't', seq: s }),
     )
     const drawn = drawPair(c.all, q.length, s.length).filter(
       r => !chainOnly || r.kind === 'chain',
     )
     if (p.kind === 'flip') {
       const v = flipVerdict(p, drawn)
+      const hi = p.lo + p.size
+      const over = (st: '+' | '-') =>
+        drawn
+          .filter(
+            r =>
+              r.strand === st && Math.min(r.qe, hi) - Math.max(r.qs, p.lo) > 0,
+          )
+          .map(
+            r =>
+              `${r.qs}-${r.qe}/${r.ts}-${r.te} (${Math.round((r.qe - r.qs) / 100) / 10} kb ${r.kind})`,
+          )
+          .join(', ') || 'none'
       res.push({
         plant: p,
         pass: v.pass,
-        inPlace: v.inPlace,
-        forward: v.forwardBp > FORWARD_SLACK,
-        detail: `${v.atSize ? `drawn opposite at its size${v.inPlace ? ' in its own place' : ' elsewhere'}` : 'NOT drawn opposite at its size'}; most forward over it ${v.forwardBp} bp; opposite ribbons over it ${
-          drawn
-            .filter(
-              r => r.strand === '-' && r.qe > p.lo && r.qs < p.lo + p.size,
-            )
-            .map(r => `${r.qs}-${r.qe}/${r.ts}-${r.te} ${r.kind}`)
-            .join(', ') || 'none'
-        }`,
+        reason: flipReason(p, drawn),
+        inPlace: v.pass && v.inPlace,
+        detail: `forward over it: ${over('+')}; opposite over it: ${over('-')}`,
       })
     } else {
       const v = extraVerdict(p, drawn)
@@ -762,24 +1000,61 @@ async function runPlants(rows: Row[], seq: Map<string, string>, dir: string) {
   })
   fs.rmSync(dir, { recursive: true, force: true })
   let red = false
-  for (const kind of ['flip', 'extra'] as const) {
-    const x = res.filter(r => r.plant.kind === kind)
-    const passed = x.filter(r => r.pass).length
-    const floor = PLANT_MIN_PASS[kind]
+
+  const flips = res.filter(r => r.plant.kind === 'flip').toSorted(byName)
+  const notDrawn = flips.filter(r => r.reason !== undefined)
+  writeAtomically(
+    path.join(work, 'flips-not-drawn.tsv'),
+    [
+      FLIPS_HEADER.join('\t'),
+      ...notDrawn.map(r =>
+        [r.plant.row, r.plant.lo, r.plant.size, r.reason, r.detail].join('\t'),
+      ),
+    ].join('\n') + '\n',
+  )
+  const reasons = new Map<string, number>()
+  for (const r of notDrawn) {
+    reasons.set(r.reason!, (reasons.get(r.reason!) ?? 0) + 1)
+  }
+  console.error(
+    `plants: ${flips.length} flips; drawn opposite at their size ${flips.length - notDrawn.length}, of them in their own place ${flips.filter(r => r.inPlace).length} and elsewhere ${flips.filter(r => r.pass && !r.inPlace).length}; not ${notDrawn.length} (${[...reasons].map(([k, v]) => `${v} ${k}`).join(', ')})`,
+  )
+  for (const r of flips.filter(x => x.pass && !x.inPlace)) {
+    console.error(`  drawn elsewhere: ${plantName(r.plant)}: ${r.detail}`)
+  }
+  for (const r of notDrawn) {
     console.error(
-      `plants: ${x.length} ${kind === 'flip' ? 'flips' : 'extra copies'}, ${passed} pass (gate ${floor})${kind === 'flip' ? `; drawn at its size in its own place ${x.filter(r => r.inPlace).length}; under a forward ribbon over more than ${FORWARD_SLACK} bp ${x.filter(r => r.forward).length}` : ''}`,
+      `  not drawn at its size: ${plantName(r.plant)}: ${r.reason}; ${r.detail}`,
     )
-    for (const r of x
-      .filter(y => !y.pass)
-      .toSorted((a, b) =>
-        plantName(a.plant).localeCompare(plantName(b.plant)),
-      )) {
-      console.error(`  fails: ${plantName(r.plant)}: ${r.detail}`)
-    }
-    if (!x.length || passed < floor) {
-      console.error(`THE ${kind.toUpperCase()} PLANTS FAIL`)
-      red = true
-    }
+  }
+  const listFile = path.join(CONFIG, 'flips-not-drawn.tsv')
+  const problems = flipGate(
+    flips,
+    readFlipList(
+      fs.existsSync(listFile)
+        ? fs.readFileSync(listFile, 'utf8')
+        : FLIPS_HEADER.join('\t'),
+    ),
+  )
+  for (const p of problems) {
+    console.error(`FLIP GATE: ${p}`)
+  }
+  if (!flips.length || problems.length) {
+    console.error(`THE FLIP PLANTS FAIL against ${listFile}`)
+    red = true
+  }
+
+  const extras = res.filter(r => r.plant.kind === 'extra').toSorted(byName)
+  const failed = extras.filter(r => !r.pass)
+  console.error(
+    `plants: ${extras.length} extra copies, ${extras.length - failed.length} covered`,
+  )
+  for (const r of failed) {
+    console.error(`  fails: ${plantName(r.plant)}: ${r.detail}`)
+  }
+  if (!extras.length || failed.length) {
+    console.error('THE EXTRA-COPY PLANTS FAIL')
+    red = true
   }
   if (!red) {
     console.error('the plants pass')

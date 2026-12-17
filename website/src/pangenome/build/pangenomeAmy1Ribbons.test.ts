@@ -9,6 +9,7 @@ import {
   boxesDiffer,
   candidatesFor,
   candidatesOf,
+  chainGaps,
   cigarOf,
   clip,
   coverMoved,
@@ -19,9 +20,12 @@ import {
   eligible,
   extraPlantsOf,
   extraVerdict,
+  flipGate,
   flipPlantsOf,
+  flipReason,
   flipRun,
   flipVerdict,
+  gapHitsOfBlast,
   geneString,
   lineAlignment,
   measure,
@@ -29,18 +33,23 @@ import {
   pafLine,
   pickRows,
   planted,
+  raisesChain,
+  readFlipList,
   revcomp,
   runOfLine,
   scored,
+  searchGaps,
   searchWhite,
   shortestPath,
   snapshotLines,
   white,
+  writtenChainGaps,
 } from './pangenomeAmy1Ribbons.ts'
 
 import type {
   Candidate,
   Drawn,
+  GapSearch,
   Plant,
   Row,
   RowCopy,
@@ -360,6 +369,7 @@ test('the uncovered stretches of each row are searched on their own and placed o
     q,
     t,
     search,
+    () => Promise.resolve(''),
   )
   assert.deepEqual(asked, ['q 10000 15000', 't 10000 18000'])
   assert.deepEqual(c.aligned.map(span), [[0, 10_000, 0, 10_000]])
@@ -368,6 +378,135 @@ test('the uncovered stretches of each row are searched on their own and placed o
     [10_000, 15_000, 13_000, 18_000],
   ])
   assert.ok(c.found.every(r => r.identity === 1))
+})
+
+test('a chain leaves gaps between its pieces and at each end, both rows 2 kb or more', () => {
+  const plus = [run(0, 10_000, 0, 10_000), run(20_000, 30_000, 15_000, 25_000)]
+  assert.deepEqual(
+    chainGaps(plus, 40_000, 26_000),
+    [
+      { qs: 10_000, qe: 20_000, ts: 10_000, te: 15_000 },
+      { qs: 30_000, qe: 40_000, ts: 25_000, te: 26_000 },
+    ].filter(g => g.te - g.ts >= 2000),
+  )
+  // on '-' the query runs down as the target runs up
+  const minus = [
+    run(30_000, 40_000, 0, 10_000, '-'),
+    run(5000, 20_000, 14_000, 29_000, '-'),
+  ]
+  assert.deepEqual(chainGaps(minus, 40_000, 32_000), [
+    { qs: 20_000, qe: 30_000, ts: 10_000, te: 14_000 },
+    { qs: 0, qe: 5000, ts: 29_000, te: 32_000 },
+  ])
+  assert.deepEqual(chainGaps([], 5000, 6000), [
+    { qs: 0, qe: 5000, ts: 0, te: 6000 },
+  ])
+})
+
+test('each chain gap is searched on both rows, and the smaller gaps a new piece leaves in turn', async () => {
+  // q = A X Y B, t = A X Y B; the candidates hold only A and B, so the
+  // chain's one gap is X Y; its search finds X only, leaving Y's gap, whose
+  // own search finds Y
+  const A = bases(10_000, 51)
+  const X = bases(6000, 52)
+  const Y = bases(4000, 53)
+  const B = bases(10_000, 54)
+  const q = A + X + Y + B
+  const t = q
+  const asked: string[] = []
+  const search: GapSearch = (g, side) => {
+    asked.push(`${side} ${g.qs}-${g.qe}/${g.ts}-${g.te}`)
+    if (side !== 'q') {
+      return Promise.resolve('')
+    }
+    const L = g.qe - g.qs
+    // in the gap's own coordinates
+    return Promise.resolve(
+      g.qs === 10_000 && g.qe === 20_000
+        ? line(L, 0, 6000, '+', g.te - g.ts, 0, 6000)
+        : g.qs === 16_000 && g.qe === 20_000
+          ? line(L, 0, 4000, '+', g.te - g.ts, 0, 4000)
+          : '',
+    )
+  }
+  const cands = candidatesOf(
+    [
+      line(q.length, 0, 10_000, '+', t.length, 0, 10_000),
+      line(q.length, 20_000, 30_000, '+', t.length, 20_000, 30_000),
+    ].join('\n'),
+    q,
+    t,
+  )
+  const g = await searchGaps(cands, q, t, search)
+  assert.deepEqual(asked, [
+    'q 10000-20000/10000-20000',
+    't 10000-20000/10000-20000',
+    'q 16000-20000/16000-20000',
+    't 16000-20000/16000-20000',
+  ])
+  assert.deepEqual(g.found.map(span), [
+    [10_000, 16_000, 10_000, 16_000],
+    [16_000, 20_000, 16_000, 20_000],
+  ])
+  assert.equal(g.rounds, 2)
+  assert.deepEqual(
+    drawPair(g.all, q.length, t.length)
+      .filter(r => r.kind === 'chain')
+      .map(span),
+    [
+      [0, 10_000, 0, 10_000],
+      [10_000, 16_000, 10_000, 16_000],
+      [16_000, 20_000, 16_000, 20_000],
+      [20_000, 30_000, 20_000, 30_000],
+    ],
+  )
+  // the target row's side is placed on the pair too
+  const tSide: GapSearch = (gap, side) =>
+    Promise.resolve(
+      side === 't' && gap.qs === 10_000
+        ? line(gap.te - gap.ts, 0, 10_000, '+', gap.qe - gap.qs, 0, 10_000)
+        : '',
+    )
+  const g2 = await searchGaps(cands, q, t, tSide)
+  assert.deepEqual(g2.found.map(span), [[10_000, 20_000, 10_000, 20_000]])
+})
+
+test('a long opposite match hiding a forward one in place: the gap search puts it in the chain', async () => {
+  // q = A X B, t = A X B, but X also matches backward over a longer stretch;
+  // the pair's own candidates hold A, B and the backward X only
+  const A = bases(10_000, 61)
+  const X = bases(8000, 62)
+  const B = bases(10_000, 63)
+  const q = A + X + B
+  const t = A + X + revcomp(X) + B
+  const cands = candidatesOf(
+    [
+      line(q.length, 0, 10_000, '+', t.length, 0, 10_000),
+      line(q.length, 10_000, 18_000, '-', t.length, 18_000, 26_000),
+      line(q.length, 18_000, 28_000, '+', t.length, 26_000, 36_000),
+    ].join('\n'),
+    q,
+    t,
+  )
+  const before = drawPair(cands, q.length, t.length)
+  assert.ok(before.some(r => r.strand === '-' && r.kind === 'cover'))
+  const search: GapSearch = (g, side) =>
+    Promise.resolve(
+      side === 'q' && g.qs === 10_000 && g.qe === 18_000
+        ? line(8000, 0, 8000, '+', g.te - g.ts, 0, 8000)
+        : '',
+    )
+  const g = await searchGaps(cands, q, t, search)
+  const after = drawPair(g.all, q.length, t.length)
+  assert.deepEqual(after.filter(r => r.kind === 'chain').map(span), [
+    [0, 10_000, 0, 10_000],
+    [10_000, 18_000, 10_000, 18_000],
+    [18_000, 28_000, 26_000, 36_000],
+  ])
+  // the backward match still covers t's 18-26 kb, which nothing else does
+  assert.deepEqual(after.filter(r => r.kind === 'cover').map(span), [
+    [10_000, 18_000, 18_000, 26_000],
+  ])
 })
 
 // ------------------------------------------------ steps 2 and 3: drawing
@@ -609,6 +748,153 @@ test('white that aligns when searched on its own fails the white check', async (
     q: [[10_000, 15_000]],
     t: [[10_000, 16_000]],
   })
+})
+
+test('the chain-gap check reads the written chain, and blastn hits that would join it fail it', () => {
+  const chain = [
+    { strand: '+' as const, qs: 0, qe: 10_000, ts: 0, te: 10_000 },
+    { strand: '+' as const, qs: 20_000, qe: 30_000, ts: 22_000, te: 32_000 },
+  ]
+  const { strand, gaps } = writtenChainGaps(chain, 31_000, 40_000)
+  assert.equal(strand, '+')
+  assert.deepEqual(gaps, [{ qs: 10_000, qe: 20_000, ts: 10_000, te: 22_000 }])
+  const m = writtenChainGaps(
+    [{ strand: '-' as const, qs: 5000, qe: 15_000, ts: 3000, te: 13_000 }],
+    20_000,
+    16_000,
+  )
+  assert.deepEqual(m.gaps, [
+    { qs: 15_000, qe: 20_000, ts: 0, te: 3000 },
+    { qs: 0, qe: 5000, ts: 13_000, te: 16_000 },
+  ])
+  assert.deepEqual(writtenChainGaps([], 3000, 4000).gaps, [
+    { qs: 0, qe: 3000, ts: 0, te: 4000 },
+  ])
+  assert.throws(() =>
+    writtenChainGaps(
+      [chain[0]!, { ...chain[1]!, strand: '-' as const }],
+      31_000,
+      40_000,
+    ),
+  )
+
+  // blastn rows: 3000 columns, 30 differing, one 2-base gap in the subject
+  const qa = 'A'.repeat(1500) + 'CC' + 'A'.repeat(1500)
+  const sa = 'A'.repeat(1500) + '--' + 'T'.repeat(30) + 'A'.repeat(1470)
+  const [h] = gapHitsOfBlast(
+    `1\t3002\t101\t3100\tplus\t${qa}\t${sa}\n`,
+    gaps[0]!,
+  )
+  assert.deepEqual(
+    { ...h!, identity: Math.round(h!.identity * 1e6) / 1e6 },
+    {
+      strand: '+',
+      qs: 10_000,
+      qe: 13_002,
+      ts: 10_100,
+      te: 13_100,
+      identity: Math.round((2970 / 3001) * 1e6) / 1e6,
+      score: 2970 - 30 * 19 - 45,
+    },
+  )
+  assert.ok(raisesChain(h!, '+'))
+  assert.ok(!raisesChain(h!, '-'))
+  // the minus strand, placed by the subject's low end
+  const [mh] = gapHitsOfBlast(
+    `1\t2500\t2600\t101\tminus\t${'G'.repeat(2500)}\t${'G'.repeat(2500)}\n`,
+    gaps[0]!,
+  )
+  assert.deepEqual([mh!.strand, mh!.ts, mh!.te], ['-', 10_100, 12_600])
+  // short, or under 95%, or scoring nothing: not a chain piece
+  const short = gapHitsOfBlast(
+    `1\t1900\t1\t1900\tplus\t${'A'.repeat(1900)}\t${'A'.repeat(1900)}\n`,
+    gaps[0]!,
+  )[0]!
+  assert.ok(!raisesChain(short, '+'))
+  const at95 = gapHitsOfBlast(
+    `1\t2000\t1\t2000\tplus\t${'A'.repeat(2000)}\t${'A'.repeat(1900) + 'C'.repeat(100)}\n`,
+    gaps[0]!,
+  )[0]!
+  assert.equal(at95.identity, 0.95)
+  assert.equal(at95.score, 1900 - 1900)
+  assert.ok(!raisesChain(at95, '+'))
+  assert.throws(() => gapHitsOfBlast('1\t10\t1\t10\tplus\n', gaps[0]!))
+})
+
+test('the flip list: a flip off it must pass, a listed one must fail for its reason', () => {
+  const p = (lo: number): Plant => ({
+    row: 'a',
+    kind: 'flip',
+    lo,
+    size: 16_200,
+  })
+  const hi = (x: Plant) => x.lo + x.size
+  const at = p(10_000)
+  assert.equal(
+    flipReason(at, [run(10_000, hi(at), 10_000, hi(at), '-')]),
+    undefined,
+  )
+  assert.equal(
+    flipReason(at, [
+      run(10_000, hi(at), 10_000, hi(at), '-'),
+      run(0, 12_000, 0, 12_000),
+    ]),
+    'part of it forward',
+  )
+  assert.equal(
+    flipReason(at, [run(10_500, hi(at) - 1000, 60_000, 74_700)]),
+    'all of it forward',
+  )
+  assert.equal(flipReason(at, []), 'not drawn opposite')
+  assert.equal(
+    flipReason(at, [
+      run(10_000, 17_000, 10_000, 17_000, '-'),
+      run(17_000, hi(at), 30_000, 39_200, '-'),
+    ]),
+    'split',
+  )
+  assert.equal(
+    flipReason(at, [run(12_000, hi(at), 12_000, hi(at), '-')]),
+    'ends off',
+  )
+
+  const listed = readFlipList(
+    'row\tlo\tsize\treason\tnote\na\t10000\t16200\tsplit\twhy\n',
+  )
+  assert.deepEqual([...listed], [['a 10000 +16200', 'split']])
+  assert.deepEqual(
+    flipGate(
+      [
+        { plant: p(10_000), reason: 'split' },
+        { plant: p(50_000), reason: undefined },
+      ],
+      listed,
+    ),
+    [],
+  )
+  assert.deepEqual(
+    flipGate(
+      [
+        { plant: p(10_000), reason: 'part of it forward' },
+        { plant: p(50_000), reason: 'ends off' },
+      ],
+      listed,
+    ),
+    [
+      "a 10000 +16200: listed as 'split', now 'part of it forward'",
+      'a 50000 +16200: not drawn at its size (ends off) and not listed',
+    ],
+  )
+  assert.deepEqual(flipGate([{ plant: p(10_000) }], listed), [
+    "a 10000 +16200: listed as 'split', now drawn at its size",
+  ])
+  assert.deepEqual(flipGate([{ plant: p(50_000) }], listed), [
+    'a 10000 +16200: listed, but no such flip is planted',
+  ])
+  assert.throws(() => readFlipList('row\tlo\n'))
+  assert.throws(() =>
+    readFlipList('row\tlo\tsize\treason\tnote\na\t1\t2\t\t\n'),
+  )
 })
 
 test('two drawings differ by ribbon and by cover moved, by strand', () => {

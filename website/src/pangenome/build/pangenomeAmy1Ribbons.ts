@@ -263,6 +263,11 @@ export const MINIMAP2_ARGS = [
 ]
 // minimap2's asm5 scoring (-A1 -B19 -O39,81 -E3,1): a gap of k bases costs
 // the lesser of 39 + 3k and 81 + k
+// The search of a chain gap: the same, but keeping overlapping matches down
+// to a tenth of the best one's score. At minimap2's -p 0.5 a long
+// opposite-direction match hides a shorter same-direction one in the same
+// place, which the chain then never sees.
+export const GAP_MINIMAP2_ARGS = [...MINIMAP2_ARGS.slice(0, -2), '-p', '0.1']
 export const MATCH = 1
 export const MISMATCH = 19
 export const gapCost = (k: number) => Math.min(39 + 3 * k, 81 + k)
@@ -732,6 +737,13 @@ export function bestChain(cands: Scored[], strand: Strand, rank: Rank) {
   return { runs: runs.toReversed(), value }
 }
 
+// The main chain: the better of each direction's best chain
+export function mainChain(cands: Scored[], rank: Rank = 'score') {
+  const plus = bestChain(cands, '+', rank)
+  const minus = bestChain(cands, '-', rank)
+  return minus.value > plus.value ? minus : plus
+}
+
 const extent = (r: Run) => r.qe - r.qs + r.te - r.ts
 // Steps 2 and 3 of the rule over a pair's candidates
 export function drawPair(
@@ -740,9 +752,7 @@ export function drawPair(
   tLen: number,
   rank: Rank = 'score',
 ): Drawn[] {
-  const plus = bestChain(cands, '+', rank)
-  const minus = bestChain(cands, '-', rank)
-  const chain = minus.value > plus.value ? minus : plus
+  const chain = mainChain(cands, rank)
   let qFree: Iv[] = [[0, qLen]]
   let tFree: Iv[] = [[0, tLen]]
   const out: Drawn[] = []
@@ -800,15 +810,120 @@ export async function searchWhite(
   return { hits, searched, white: w }
 }
 
+// A chain gap: the stretch of each row between two consecutive pieces of a
+// chain, or between a row's end and the piece nearest it
+export interface Gap {
+  qs: number
+  qe: number
+  ts: number
+  te: number
+}
+// The gaps of a chain of one direction, in order along the target, kept
+// where both rows hold MIN_LEN or more (no smaller gap holds a candidate)
+export function chainGaps(chain: Run[], qLen: number, tLen: number): Gap[] {
+  const runs = chain.toSorted((a, b) => a.ts - b.ts)
+  const minus = runs[0]?.strand === '-'
+  const out: Gap[] = []
+  let q = minus ? qLen : 0
+  let t = 0
+  for (const r of runs) {
+    out.push(
+      minus
+        ? { qs: r.qe, qe: q, ts: t, te: r.ts }
+        : { qs: q, qe: r.qs, ts: t, te: r.ts },
+    )
+    q = minus ? r.qs : r.qe
+    t = r.te
+  }
+  out.push(
+    minus
+      ? { qs: 0, qe: q, ts: t, te: tLen }
+      : { qs: q, qe: qLen, ts: t, te: tLen },
+  )
+  return out.filter(g => g.qe - g.qs >= MIN_LEN && g.te - g.ts >= MIN_LEN)
+}
+
+// `search(g, side)` returns minimap2's PAF (GAP_MINIMAP2_ARGS) of one row's
+// stretch of the gap (the query) against the other row's (the target)
+export type GapSearch = (g: Gap, side: 'q' | 't') => Promise<string>
+export const GAP_ROUNDS_MAX = 50
+const runKey = (r: Run) =>
+  `${r.strand} ${r.qs} ${r.qe} ${r.ts} ${r.te} ${cigarOf(r)}`
+const gapKey = (g: Gap) => `${g.qs} ${g.qe} ${g.ts} ${g.te}`
+
+// Step 1's last part: each gap of the main chain searched on both rows; a
+// new piece joining the chain leaves smaller gaps, which are searched in
+// turn, until every gap of the chain has been searched. The chain is then
+// the best over every candidate, and no gap of it holds a candidate.
+export async function searchGaps(
+  cands: Scored[],
+  qSeq: string,
+  tSeq: string,
+  search: GapSearch,
+) {
+  const all = [...cands]
+  const seen = new Set(all.map(runKey))
+  const searched = new Set<string>()
+  const found: Scored[] = []
+  let rounds = 0
+  for (;;) {
+    const gaps = chainGaps(
+      mainChain(all).runs,
+      qSeq.length,
+      tSeq.length,
+    ).filter(g => !searched.has(gapKey(g)))
+    if (!gaps.length) {
+      break
+    }
+    if (++rounds > GAP_ROUNDS_MAX) {
+      throw new Error(
+        `the chain gaps did not settle in ${GAP_ROUNDS_MAX} rounds`,
+      )
+    }
+    for (const g of gaps) {
+      searched.add(gapKey(g))
+      for (const side of ['q', 't'] as const) {
+        const paf = await search(g, side)
+        for (const r of candidatesOf(paf, qSeq, tSeq, x =>
+          side === 'q'
+            ? shiftRun(x, g.qs, g.ts)
+            : flipRun(shiftRun(x, g.ts, g.qs)),
+        )) {
+          if (!seen.has(runKey(r))) {
+            seen.add(runKey(r))
+            all.push(r)
+            found.push(r)
+          }
+        }
+      }
+    }
+  }
+  return { all, found, rounds, searched: searched.size }
+}
+
 export async function candidatesFor(
   paf: string,
   qSeq: string,
   tSeq: string,
   search: Search,
+  gapSearch: GapSearch,
 ) {
   const aligned = candidatesOf(paf, qSeq, tSeq)
   const found = await searchWhite(aligned, qSeq, tSeq, search)
-  return { aligned, found: found.hits, all: [...aligned, ...found.hits] }
+  const gaps = await searchGaps(
+    [...aligned, ...found.hits],
+    qSeq,
+    tSeq,
+    gapSearch,
+  )
+  return {
+    aligned,
+    found: found.hits,
+    inGaps: gaps.found,
+    gapRounds: gaps.rounds,
+    gapsSearched: gaps.searched,
+    all: gaps.all,
+  }
 }
 
 // --------------------------------------------------------------- checks
@@ -875,6 +990,122 @@ export function lineAlignment(
           : undefined)
   return { identity, length, why }
 }
+
+// The chain-gap check, apart from the rule: the chain is read from the
+// written lines (`rk:Z:chain`), each of its gaps is aligned afresh by blastn
+// (which the rule does not use) from the two rows' bases, and each hit is
+// measured from blastn's own aligned strings. A hit in a gap, in the chain's
+// direction, of MIN_LEN at MIN_ID with a positive score under minimap2's
+// asm5 scoring would join the chain and raise its score, so the drawn chain
+// is not the best one.
+export const GAP_BLASTN_ARGS = [
+  '-outfmt',
+  '6 qstart qend sstart send sstrand qseq sseq',
+  '-evalue',
+  '1e-20',
+]
+export interface Span {
+  strand: Strand
+  qs: number
+  qe: number
+  ts: number
+  te: number
+}
+// The written chain of one pair (its lines over the rows' own coordinates)
+// and the gaps it leaves: between pieces taken in target order, and at the
+// ends, both rows MIN_LEN or more. No chain is one gap over both rows.
+export function writtenChainGaps(chain: Span[], qLen: number, tLen: number) {
+  const strands = new Set(chain.map(r => r.strand))
+  if (strands.size > 1) {
+    throw new Error('a written chain running both ways')
+  }
+  const strand: Strand = chain[0]?.strand ?? '+'
+  const byT = chain.toSorted((a, b) => a.ts - b.ts)
+  const tCuts = [0, ...byT.flatMap(r => [r.ts, r.te]), tLen]
+  // on '-' the query runs down as the target runs up
+  const qCuts =
+    strand === '+'
+      ? [0, ...byT.flatMap(r => [r.qs, r.qe]), qLen]
+      : [qLen, ...byT.flatMap(r => [r.qe, r.qs]), 0]
+  const gaps: Gap[] = []
+  for (let i = 0; i < tCuts.length; i += 2) {
+    const [qa, qb] = [qCuts[i]!, qCuts[i + 1]!].toSorted((x, y) => x - y)
+    const g = { qs: qa!, qe: qb!, ts: tCuts[i]!, te: tCuts[i + 1]! }
+    if (g.qe - g.qs >= MIN_LEN && g.te - g.ts >= MIN_LEN) {
+      gaps.push(g)
+    }
+  }
+  return { strand, gaps }
+}
+export interface GapHit extends Span {
+  identity: number
+  score: number
+}
+// blastn's rows (GAP_BLASTN_ARGS) for a gap's query stretch against its
+// target stretch, placed on the pair, each measured from its aligned strings
+export function gapHitsOfBlast(out: string, g: Gap): GapHit[] {
+  const hits: GapHit[] = []
+  for (const l of out.split('\n')) {
+    if (!l.trim()) {
+      continue
+    }
+    const [qa, qb, sa, sb, ss, qAl, sAl] = l.split('\t')
+    if (!qAl || !sAl || qAl.length !== sAl.length) {
+      throw new Error(`a blastn row without its aligned strings: ${l}`)
+    }
+    let cols = 0
+    let matches = 0
+    let events = 0
+    let score = 0
+    let gapRun = 0
+    const endGap = () => {
+      if (gapRun) {
+        events++
+        score -= gapCost(gapRun)
+        gapRun = 0
+      }
+    }
+    for (let i = 0; i < qAl.length; i++) {
+      const a = qAl[i]!.toUpperCase()
+      const b = sAl[i]!.toUpperCase()
+      if (a === '-' || b === '-') {
+        // a run of gaps on one side; a switch of side starts another event
+        if (gapRun && (qAl[i - 1] === '-') !== (a === '-')) {
+          endGap()
+        }
+        gapRun++
+        continue
+      }
+      endGap()
+      cols++
+      if (a === b && a !== 'N') {
+        matches++
+        score += MATCH
+      } else {
+        score -= MISMATCH
+      }
+    }
+    endGap()
+    const s1 = Number(sa)
+    const s2 = Number(sb)
+    hits.push({
+      strand: ss === 'minus' ? '-' : '+',
+      qs: g.qs + Number(qa) - 1,
+      qe: g.qs + Number(qb),
+      ts: g.ts + Math.min(s1, s2) - 1,
+      te: g.ts + Math.max(s1, s2),
+      identity: cols ? matches / (cols + events) : 0,
+      score,
+    })
+  }
+  return hits
+}
+// A hit that would join the chain and raise its score
+export const raisesChain = (h: GapHit, strand: Strand) =>
+  h.strand === strand &&
+  Math.min(h.qe - h.qs, h.te - h.ts) >= MIN_LEN &&
+  h.identity >= MIN_ID &&
+  h.score > 0
 
 // A written line back to a run over its rows (contig starts `qStart`,
 // `tStart`)
@@ -1075,8 +1306,87 @@ export function flipVerdict(p: Plant, drawn: Run[]) {
   }
 }
 
-// What the plants must show: every flip and every extra copy passing
-export const PLANT_MIN_PASS = { flip: 167, extra: 39 }
+// Why a flip is not drawn opposite at its size, from what is drawn over it;
+// undefined when it is. One forward ribbon over all of it but 2 END_SLACK
+// ('all of it forward': the stretch read backward is itself a copy facing
+// the other way, matched forward elsewhere), or over more than
+// FORWARD_SLACK of it ('part of it forward': a stretch inside it reads the
+// same both ways, or matches forward nearby); else no opposite ribbon over more than FORWARD_SLACK
+// of it ('not drawn opposite'), or two or more and none at its size
+// ('split'), or one, off by more than END_SLACK at an end or in its span
+// on the other row ('ends off').
+export function flipReason(p: Plant, drawn: Run[]) {
+  const v = flipVerdict(p, drawn)
+  if (v.pass) {
+    return undefined
+  }
+  if (v.forwardBp >= p.size - 2 * END_SLACK) {
+    return 'all of it forward'
+  }
+  if (v.forwardBp > FORWARD_SLACK) {
+    return 'part of it forward'
+  }
+  const hi = p.lo + p.size
+  const opposite = drawn.filter(
+    r =>
+      r.strand === '-' &&
+      Math.min(r.qe, hi) - Math.max(r.qs, p.lo) > FORWARD_SLACK,
+  )
+  return !opposite.length
+    ? 'not drawn opposite'
+    : opposite.length > 1
+      ? 'split'
+      : 'ends off'
+}
+
+// The committed list of flips not drawn opposite at their size
+// (`pangenome-config/amy1/flips-not-drawn.tsv`: row, lo, size, reason,
+// note), each with the reason `flipReason` gives. The gate: every flip off
+// the list passes, every listed flip fails for its listed reason, and every
+// entry names a planted flip.
+export const FLIPS_HEADER = ['row', 'lo', 'size', 'reason', 'note']
+export const flipKey = (p: { row: string; lo: number; size: number }) =>
+  `${p.row} ${p.lo} +${p.size}`
+export function readFlipList(text: string) {
+  const lines = text.trim().split('\n')
+  if (lines[0] !== FLIPS_HEADER.join('\t')) {
+    throw new Error(`the flip list's header is not ${FLIPS_HEADER.join(' ')}`)
+  }
+  const out = new Map<string, string>()
+  for (const l of lines.slice(1)) {
+    const [row, lo, size, reason] = l.split('\t')
+    const k = flipKey({ row: row!, lo: Number(lo), size: Number(size) })
+    if (!reason || out.has(k)) {
+      throw new Error(`a flip list line without a reason, or twice: ${l}`)
+    }
+    out.set(k, reason)
+  }
+  return out
+}
+export function flipGate(
+  results: { plant: Plant; reason?: string }[],
+  listed: Map<string, string>,
+) {
+  const problems: string[] = []
+  const keys = new Set(results.map(r => flipKey(r.plant)))
+  for (const { plant, reason } of results) {
+    const k = flipKey(plant)
+    const want = listed.get(k)
+    if (want === undefined && reason !== undefined) {
+      problems.push(`${k}: not drawn at its size (${reason}) and not listed`)
+    } else if (want !== undefined && reason !== want) {
+      problems.push(
+        `${k}: listed as '${want}', now ${reason === undefined ? 'drawn at its size' : `'${reason}'`}`,
+      )
+    }
+  }
+  for (const k of listed.keys()) {
+    if (!keys.has(k)) {
+      problems.push(`${k}: listed, but no such flip is planted`)
+    }
+  }
+  return problems
+}
 
 export function extraVerdict(p: Plant, drawn: Run[]) {
   const s = p.lo + p.size
