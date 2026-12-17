@@ -1459,7 +1459,32 @@ export const FULL_ROW_BLASTN_ARGS = [
   '-outfmt',
   '6 qstart qend sstart send sstrand pident',
 ]
+// 40% was chosen on the data it passes: the highest true band is 33.4% (rib5,
+// all 248 blue ribbons) and the lowest faulty one 48% (rib4's HG00438#1 ->
+// NA18943#2). That is a gap between two sets of measurements, not a proof
+// that every true band sits under 40% and every faulty one over it. After
+// any data change, a blue ribbon at BLUE_IN_PLACE_REVIEW or more that is not
+// in the reviewed record (reviewedBlueOf, the table in PANGENOME_PAGES.md)
+// needs a person to look at it; the run prints each one and says whether it
+// is in the record.
 export const BLUE_IN_PLACE_MAX = 0.4
+export const BLUE_IN_PLACE_REVIEW = 0.25
+// The reviewed blue ribbons, as "<upper> <start>-<end> - <lower> <start>-<end>",
+// read from the table in agent-docs/reference/PANGENOME_PAGES.md whose rows
+// start "| <n> | <ribbon>"; a trailing "(adjacent)" is dropped
+export function reviewedBlueOf(md: string) {
+  const out = new Set<string>()
+  for (const line of md.split('\n')) {
+    const m =
+      /^\|\s*\d+\s*\|\s*(\S+ \d+-\d+ - \S+ \d+-\d+)(?:\s*\(adjacent\))?\s*\|/.exec(
+        line,
+      )
+    if (m) {
+      out.add(m[1]!)
+    }
+  }
+  return out
+}
 export interface ForwardHit {
   qs: number
   qe: number

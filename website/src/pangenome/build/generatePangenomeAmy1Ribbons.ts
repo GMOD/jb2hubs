@@ -92,6 +92,8 @@ import {
   forwardHitsOfBlast,
   inPlaceShare,
   BLUE_IN_PLACE_MAX,
+  BLUE_IN_PLACE_REVIEW,
+  reviewedBlueOf,
   FULL_ROW_BLASTN_ARGS,
   type ForwardHit,
   gapHitsOfBlast,
@@ -148,6 +150,11 @@ const CONFIG = path.join(
 )
 const exec = promisify(execFile)
 const CHAIN_GAP_LIST = 'chain-gap-pieces-not-drawn.tsv'
+// the record of blue ribbons reviewed by hand (reviewedBlueOf)
+const REVIEWED_BLUE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../agent-docs/reference/PANGENOME_PAGES.md',
+)
 const JOBS = Math.max(1, Math.min(10, os.cpus().length - 2))
 
 function writeAtomically(file: string, text: string) {
@@ -979,6 +986,24 @@ async function forwardUnderBlue(
       `forward in place under blue, highest passing: ${m.name}: ${pct(m.share)}`,
     )
   }
+  // every blue ribbon at BLUE_IN_PLACE_REVIEW or more, failing or not, and
+  // whether the reviewed record holds it: one that is not needs a person
+  const reviewed = reviewedBlueOf(fs.readFileSync(REVIEWED_BLUE, 'utf8'))
+  if (!reviewed.size) {
+    throw new Error(
+      `no reviewed blue ribbon read from ${REVIEWED_BLUE}; refusing an empty record`,
+    )
+  }
+  const high = measured.filter(m => m.share >= BLUE_IN_PLACE_REVIEW)
+  for (const m of high) {
+    console.error(
+      `blue at ${BLUE_IN_PLACE_REVIEW * 100}% or more: ${m.name}: ${pct(m.share)}; ${reviewed.has(m.name) ? 'in the reviewed record' : 'NOT IN THE REVIEWED RECORD, a person must look at it'}`,
+    )
+  }
+  const unreviewed = high.filter(m => !reviewed.has(m.name)).length
+  console.error(
+    `blue at ${BLUE_IN_PLACE_REVIEW * 100}% or more: ${high.length} ribbons, ${high.length - unreviewed} in the reviewed record (${reviewed.size} there), ${unreviewed} not`,
+  )
   console.error(
     `forward in place under blue, all pairs: ${blues.length} blue ribbons on ${pairs.length} pairs, each pair's full rows aligned afresh by blastn and chained forward (${MIN_LEN} bp at ${MIN_ID * 100}%); the most any ribbon's stretches are joined in place: ${pct(measured[0]!.share)}; ${failed.length} at ${BLUE_IN_PLACE_MAX * 100}% or more`,
   )

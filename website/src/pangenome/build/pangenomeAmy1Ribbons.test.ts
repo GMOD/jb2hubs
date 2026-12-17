@@ -29,6 +29,7 @@ import {
   forwardChain,
   forwardHitsOfBlast,
   inPlaceShare,
+  reviewedBlueOf,
   gapHitsOfBlast,
   geneString,
   lineAlignment,
@@ -1178,5 +1179,22 @@ test('forward in place under blue: an extra unit with no in-place partner passes
       te: 20_000,
     }),
     0.5,
+  )
+})
+
+test('the reviewed blue record is read from the doc table, the adjacent mark dropped', () => {
+  const md = [
+    '| #   | Ribbon (upper - lower) | Verdict |',
+    '| --- | --- | --- |',
+    '| 1   | GRCh38 103654606-103748744 - NA18960#1 104645536-104739667               | A. x |',
+    '| 24  | HG02922#2 104097373-104173733 - HG01969#1 104010026-104086390 (adjacent) | A. y |',
+    'HG00097#1 1-2 - HG00329#1 3-4 in prose is not a record',
+  ].join('\n')
+  assert.deepStrictEqual(
+    [...reviewedBlueOf(md)],
+    [
+      'GRCh38 103654606-103748744 - NA18960#1 104645536-104739667',
+      'HG02922#2 104097373-104173733 - HG01969#1 104010026-104086390',
+    ],
   )
 })
