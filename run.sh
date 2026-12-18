@@ -376,7 +376,10 @@ elif [ "$DRY_RUN" = false ]; then
 
   if [ -f "$DEPLOY_STAMP" ]; then
     echo "Changes detected (genark=$GENARK_CHANGED ucsc=$UCSC_CHANGED website=$WEBSITE_CHANGED) or prior deploy incomplete; running website deploy..."
-    pnpm --filter website2 run deploy
+    # The deploy ends with the load-time check on the site it published. Red
+    # there must not stop this run short of its stamps and commit, which
+    # record a release already served, so it only warns
+    LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy
     rm -f "$DEPLOY_STAMP"
     [ -n "$WEBSITE_TREE" ] && echo "$WEBSITE_TREE" >"$WEBSITE_STAMP"
     WEBSITE_DEPLOYED=yes
@@ -390,7 +393,7 @@ elif [ "$DRY_RUN" = false ]; then
     # commit and push below record what production now serves.
     if staging_config_present; then
       log "Deploying website to staging..."
-      if pnpm --filter website2 run deploy:staging; then
+      if LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging; then
         STAGING_DEPLOYED=yes
       else
         echo "WARNING: staging deploy failed; production is unaffected." >&2

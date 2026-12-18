@@ -29,14 +29,14 @@
     "predeploy": "pnpm build",
     "presync": "../scripts/claimsGate.sh",
     "sync": "./deploy.sh",
-    "postsync": "node ../scripts/checkPangenomeLoadTimes.mjs https://genomes.jbrowse.org",
+    "postsync": "../scripts/loadTimesAfterDeploy.sh https://genomes.jbrowse.org",
     "deploy:staging": "pnpm sync:staging",
     "rollback": "./deploy.sh --rollback",
     "rollback:staging": "./deploy.sh --staging --rollback",
     "predeploy:staging": "pnpm build:staging",
     "presync:staging": "../scripts/claimsGate.sh",
     "sync:staging": "./deploy.sh --staging",
-    "postsync:staging": "node ../scripts/checkPangenomeLoadTimes.mjs https://staging.genomes.jbrowse.org",
+    "postsync:staging": "../scripts/loadTimesAfterDeploy.sh https://staging.genomes.jbrowse.org",
     "format": "oxfmt . && prettier --write --log-level warn \"**/*.astro\""
   },
   "dependencies": {
