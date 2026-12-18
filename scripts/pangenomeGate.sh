@@ -1,9 +1,9 @@
 #!/bin/bash
 # The /pangenomes browser gate. A pangenome page's rules are held by two browser checks, check-pangenome-graphs
 # and check-pangenome-launches, which need Chrome and minutes a dataset, so CI cannot run them. Instead a staging
-# deploy runs both for every walk dataset whenever the pangenome inputs changed, and on a clean pass records a hash
-# of those inputs in scripts/.pangenome-checks-passed; a production deploy refuses while the inputs' hash has no
-# passing stamp. A deploy that changes no input pays one hash.
+# deploy runs the launch check for every dataset and the graph check for every walk dataset whenever the pangenome
+# inputs changed, and on a clean pass records a hash of those inputs in scripts/.pangenome-checks-passed; a
+# production deploy refuses while the inputs' hash has no passing stamp. A deploy that changes no input pays one hash.
 #
 # The inputs are what the checks judge, as scripts/pangenomeInputs.mjs lists them: every source file in the import
 # closure of the two /pangenomes pages, the lanes app and the check scripts (esbuild's metafile, so a layout, a
@@ -15,7 +15,7 @@
 #
 # Usage:
 #   scripts/pangenomeGate.sh hash              # print the inputs' hash
-#   scripts/pangenomeGate.sh staging <site>    # check every walk dataset on <site> unless the stamp is current
+#   scripts/pangenomeGate.sh staging <site>    # check every dataset on <site> unless the stamp is current
 #   scripts/pangenomeGate.sh production        # exit 1 unless the stamp is current
 #   scripts/pangenomeGate.sh current           # exit 0 if the stamp is current, 1 if not, quietly
 # The pages read their configs from the bucket both sites share, so staging refuses to check or stamp while any
@@ -40,13 +40,14 @@ inputs_hash() {
   } | sha256sum | cut -d' ' -f1
 }
 
-# The datasets whose pages read walks, which the checks hold. None means the import broke, not that there is
-# nothing to check
-walk_datasets() {
+# Every /pangenomes dataset, then those whose pages read walks, as ids. The launch check holds every one, the graph
+# check the walk datasets, whose graphs and lanes it reads. None means the import broke, not that there is nothing
+# to check
+datasets() {
   local ids
-  ids=$(node -e "import('./website/src/pangenome/pangenomeDataset.ts').then(m => console.log(m.PANGENOME_DATASETS.filter(d => d.walksUrl).map(d => d.id).join(' ')))")
+  ids=$(node -e "import('./website/src/pangenome/pangenomeDataset.ts').then(m => console.log(m.PANGENOME_DATASETS.filter(d => $1).map(d => d.id).join(' ')))")
   if [ -z "$ids" ]; then
-    echo "pangenomeGate: found no dataset with a walk file" >&2
+    echo "pangenomeGate: found no dataset where $1" >&2
     return 1
   fi
   echo "$ids"
@@ -117,12 +118,15 @@ staging)
     } >&2
     exit 1
   fi
-  ids=$(walk_datasets)
-  echo "Pangenome gate: inputs changed ($want); checking $ids on $site"
+  ids=$(datasets true)
+  walks=$(datasets d.walksUrl)
+  echo "Pangenome gate: inputs changed ($want); checking launches for $ids and graphs for $walks on $site"
   failed=()
   for id in $ids; do
-    echo "==> check-pangenome-graphs $site --dataset $id"
-    node scripts/checkPangenomeGraphs.mjs "$site" --dataset "$id" || failed+=("check-pangenome-graphs --dataset $id")
+    if [[ " $walks " == *" $id "* ]]; then
+      echo "==> check-pangenome-graphs $site --dataset $id"
+      node scripts/checkPangenomeGraphs.mjs "$site" --dataset "$id" || failed+=("check-pangenome-graphs --dataset $id")
+    fi
     echo "==> check-pangenome-launches --dataset $id --site $site"
     node scripts/checkPangenomeLaunches.mjs --dataset "$id" --site "$site" || failed+=("check-pangenome-launches --dataset $id")
   done

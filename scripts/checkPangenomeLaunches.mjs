@@ -24,7 +24,7 @@
 // Not in lint.yml or run.sh's gate_configs: it needs a browser, and its
 // subject is a plugin published elsewhere plus an unreleased host, so a
 // failure here should not block an unrelated deploy. A staging deploy runs it
-// for every walk dataset when the pangenome inputs change, and production
+// for every dataset when the pangenome inputs change, and production
 // waits on its pass (scripts/pangenomeGate.sh); a deploy that changes no
 // pangenome input does not run it. Run it by hand when bumping the graph
 // plugin, and with `--host latest` before pointing `JBROWSE_BASE`
