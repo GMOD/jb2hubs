@@ -45,6 +45,14 @@
 // lanes page posts an error, draws fewer lanes than the fold asks for, or the
 // fold gives way to its link at the deadline.
 //
+// It also opens the window of each locus off the example list (AMY1, LPA,
+// SMN, NPHP1 and DEFB withhold their rows) and holds it to its case alone:
+// those loci are off the list for failing a graph page's other rules, and KIR
+// and HLA cut too large for the row checks' whole-window read. It opens them
+// by window, as typed: a name goes to the gene lookup (LPA's gene) or, with
+// lanes of its own, to the lanes with no walk read (AMY1), and neither reads
+// the window whose rows are withheld.
+//
 // Run by hand against a dev server or production; run.sh does not.
 //
 // Usage:
@@ -106,7 +114,9 @@ const {
 const { graphRow } = await site('pangenomePanels.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
-const { pangenomeExamples } = await site('pangenomeExamples.ts')
+const { pangenomeExamples, unlistedExamples } = await site(
+  'pangenomeExamples.ts',
+)
 const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { abridgedWalks, cutWalks, readWindow, walkFile } = await site(
   'pangenomeWalkCut.ts',
@@ -599,7 +609,10 @@ const listed = await listing.evaluate(() =>
     .filter(Boolean),
 )
 await listing.close()
-const examples = allExamples.filter(e => !wanted || wanted.includes(e.id))
+const examples = [
+  ...allExamples,
+  ...unlistedExamples(DATASET).map(e => ({ ...e, unlisted: true })),
+].filter(e => !wanted || wanted.includes(e.id))
 if (examples.length === 0) {
   throw new Error(`no examples named ${values.examples}`)
 }
@@ -937,7 +950,7 @@ async function checkExample(example) {
     pageErrors.push(String(e).split('\n')[0])
   })
   await page.goto(
-    `${pangenomePage}?region=${encodeURIComponent(example.label)}${values.layout ? `&layout=${values.layout}` : ''}`,
+    `${pangenomePage}?region=${encodeURIComponent(example.unlisted ? example.region : example.label)}${values.layout ? `&layout=${values.layout}` : ''}`,
     { waitUntil: 'domcontentloaded' },
   )
   const shown = await mapShown(page)
@@ -948,7 +961,10 @@ async function checkExample(example) {
       ? await settle(page)
       : undefined
   saveSvg(`${example.id}__default`, opened?.src)
-  const facts = opened?.src && rows ? await walkFacts(example) : undefined
+  const facts =
+    opened?.src && rows && !example.unlisted
+      ? await walkFacts(example)
+      : undefined
   const problems = [
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
     ...(shown ? await checkCase(page, example) : []),
@@ -957,7 +973,12 @@ async function checkExample(example) {
     ...(rows && LANES_FOLDS.includes(example.id)
       ? await checkLanes(page, example)
       : []),
-    ...(listed.includes(example.id) ? [] : ['not on the example list']),
+    ...(example.unlisted || listed.includes(example.id)
+      ? []
+      : ['not on the example list']),
+    ...(example.unlisted && listed.includes(example.id)
+      ? ['unlisted, yet on the example list']
+      : []),
     ...pageErrors.map(e => `page error: ${e}`),
   ]
   await page.close()

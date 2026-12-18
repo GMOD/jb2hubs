@@ -616,7 +616,8 @@ no length (bandage-core's `keyCounts: false` drops the lane counts, depth and
 links from its key, `nodeLengths: false` and `loopLengths: false` every length
 but a placeholder's, and node shares stay off), since the fold groups lengths
 its own way and HBA drew "3.8-4.3 kb" beside a row named −α3.7.
-`pnpm check-pangenome-graphs` holds every example to these rules.
+`pnpm check-pangenome-graphs` holds every example to these rules, and the window
+of every `unlisted` locus to the rules of its case below.
 
 ### A graph page
 
