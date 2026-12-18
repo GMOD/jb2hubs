@@ -3,7 +3,7 @@ name: pangenome-load-time-gate
 description:
   check-pangenome-load-times times every pangenome locus in a browser and is
   run at the end of each deploy, but on no schedule, on HPRC only and with
-  guessed budgets. The graph's cut starts only once the rows are read.
+  guessed budgets. A heavy window's draw spends seconds cutting and folding.
 metadata:
   category: ready
   area: website
@@ -48,13 +48,18 @@ Left, in order:
   from a throttled run.
 - The other datasets (dog, mouse, bovine, tomato, arabidopsis) have not been
   run.
-- The graph waits for the rows: `PangenomeRegionBox.tsx` builds the graph's
-  request from the rows read, so its cut starts only when that read ends. On
-  ada (17 December, `~/work/oneread-1217/time.ts`) the rows read and the cut
-  took 2.5 s then 1.1 s at KIR, 2.2 s then 1.3 s at MHC class II and 0.8 s
-  then 0.9 s at AMY1. Starting the cut beside the rows read, of the haplotypes
-  the request will name, would take up to the shorter of the two off the
-  wait. The two workers each fetching the window (0.2 to 0.5 MB, one index
-  each) is not the wait: one shared file saved about 0.1 s.
+- The wait after the rows is the drawing's own work, not reading. On ada (17
+  December, `~/work/oneread-1217/`: `check.ts`, `cut.ts`, `prof.mjs`) a draw
+  takes 4.9 s at LPA and MHC class II and 4.4 s at AMY1 (refused as too
+  tangled, after a second try with the placed haplotypes alone). CPU profiles
+  put it in gfa-tabix's cut (`walkRows`), bandage-core's `graphFromTables` and
+  thread fold, and graph-fold; the stress layout takes under 0.1 s. Speeding
+  those up is library work, under their release gates.
+- Not worth doing, measured: one fetch shared by the two workers saves about
+  0.1 s. Starting the graph's cut beside the rows read saves 0.1 to 0.8 s at
+  the listed loci and nothing at MHC class II, KIR, CYP2D6 or FLNA, whose
+  rows read widens the window. Its guess would hold: every HPRC locus asks for
+  the header's 462 haplotypes less CHM13, and each figure is byte for byte the
+  same with them sorted.
 - Nothing here judges the picture. A naive-reader look at every locus's
   screenshot (`--out` writes them) before a deploy is the closest check.
