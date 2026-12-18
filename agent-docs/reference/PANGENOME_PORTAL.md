@@ -199,7 +199,10 @@ read them, and HPRC's reads its base-level walk file, so a graph launch draws
 each assembly's path; those datasets carry no `walksUrl`, so the page's own
 graph waits for the Minigraph-Cactus rebuilds, which dog has had since
 2026-12-13, rice and fly since 2026-12-14 and Arabidopsis since 2026-12-15
-(`agent-docs/todo/walks-and-genes-for-every-pangenome.md`).
+(`agent-docs/todo/walks-and-genes-for-every-pangenome.md`). Until each lands it
+stays on `ON_MINIGRAPH` (`website/src/pangenome/pangenomePipeline.ts`), a list
+that only shrinks; CI holds every other dataset to the walk dataset's shape
+(`PANGENOME_PAGES.md`, "One pipeline, held before it ships").
 
 **The bovine callset** came from `vg convert -g <chr>.gfa -p` and
 `vg deconstruct -p HER -a` per chromosome. On `25.gfa` (43.9 MB) the two took
