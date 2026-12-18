@@ -635,12 +635,32 @@ const listed = await listing.evaluate(() =>
     .filter(Boolean),
 )
 await listing.close()
+// The examples whose windows the page legitimately maps nothing at, by
+// `<dataset>/<example>`, each with how: `wide`, over MAX_DETAIL_WINDOW_BP, so
+// it opens in JBrowse only (the Arabidopsis knob at 1.28 Mb), and `quiet`, read
+// with no haplotype's structure departing from the reference's (SRGAP2). Every
+// other example must draw. The page's reading classes a window too
+// (unmappedAs), but a check that took its word would pass a regression that
+// empties every example, so an example it classes that is not here fails, as
+// does one here it no longer classes
+const UNMAPPED = {
+  'arabidopsis/knob': 'wide',
+  'hprc/srgap2': 'quiet',
+}
+
 const examples = [
   ...allExamples,
   ...unlistedExamples(DATASET).map(e => ({ ...e, unlisted: true })),
 ].filter(e => !wanted || wanted.includes(e.id))
 if (examples.length === 0) {
   throw new Error(`no examples named ${values.examples}`)
+}
+for (const key of Object.keys(UNMAPPED)) {
+  const [dataset, id] = key.split('/')
+  const ids = [...allExamples, ...unlistedExamples(DATASET)].map(e => e.id)
+  if (dataset === DATASET.id && !ids.includes(id)) {
+    throw new Error(`UNMAPPED lists ${key}, which is no example`)
+  }
 }
 
 // The page's answer settled: the map, its refusal or its graph's note, or,
@@ -742,9 +762,23 @@ function checkUnmapped(seen, want) {
 async function expectedCase(example) {
   const answer = await regionAnswer(DATASET, allExamples, example.region)
   const { region, reading } = answer
-  const unmapped = unmappedAs(answer)
-  if (unmapped) {
-    return { unmapped, launches: answer.launches.length }
+  const reads = unmappedAs(answer)
+  const listedAs = UNMAPPED[`${DATASET.id}/${example.id}`]
+  if (reads || listedAs) {
+    return {
+      unmapped: listedAs ?? reads,
+      launches: answer.launches.length,
+      listing:
+        reads === listedAs
+          ? []
+          : listedAs
+            ? [
+                `UNMAPPED lists it as ${listedAs}, but the page's reading ${reads ? `calls it ${reads}` : 'maps it'}`,
+              ]
+            : [
+                `the page's reading maps nothing here (${reads}), and UNMAPPED does not list it among the examples that draw nothing`,
+              ],
+    }
   }
   const departures = (
     await walkFile(DATASET.walksUrl).getFormsForRange(
@@ -1056,6 +1090,7 @@ async function checkExample(example) {
       : undefined
   const judged = shown && seen?.error === undefined
   const problems = [
+    ...(want.listing ?? []),
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
     ...(seen?.error !== undefined
       ? [`answers with an error: ${seen.error}`]
