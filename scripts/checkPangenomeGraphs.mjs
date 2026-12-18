@@ -255,31 +255,38 @@ const piece = d => ({
   turned: d.invertedBp > 0,
   pieces: 1,
 })
-const joined = ds =>
-  ds
-    .filter(
-      d =>
-        Math.max(d.refEnd - d.refStart, d.altLength) >= 50 &&
-        (d.refEnd - d.refStart !== d.altLength || d.invertedBp > 0),
-    )
-    .reduce((out, d) => {
-      const last = out.at(-1)
-      return last && d.refStart - last.refEnd < 50
-        ? [
-            ...out.slice(0, -1),
-            {
-              refStart: last.refStart,
-              refEnd: Math.max(last.refEnd, d.refEnd),
-              ref: last.ref + d.refEnd - d.refStart,
-              own: last.own + d.altLength,
-              turned: last.turned ? true : d.invertedBp > 0,
-              pieces: last.pieces + 1,
-            },
-          ]
-        : [...out, piece(d)]
-    }, [])
-const big = c =>
-  Math.max(c.ref, c.own) >= 1000 &&
+const changed = d => d.refEnd - d.refStart !== d.altLength || d.invertedBp > 0
+const small = d => Math.max(d.refEnd - d.refStart, d.altLength) < 50
+const joinRuns = ds =>
+  ds.reduce((out, d) => {
+    const last = out.at(-1)
+    return last && d.refStart - last.refEnd < 50
+      ? [
+          ...out.slice(0, -1),
+          {
+            refStart: last.refStart,
+            refEnd: Math.max(last.refEnd, d.refEnd),
+            ref: last.ref + d.refEnd - d.refStart,
+            own: last.own + d.altLength,
+            turned: last.turned ? true : d.invertedBp > 0,
+            pieces: last.pieces + 1,
+          },
+        ]
+      : [...out, piece(d)]
+  }, [])
+// as gfa-tabix's joinDepartures joins them: a departure under 50 bp on both
+// sides only to another such, so a repeat's change split into small pieces
+// adds up, the rest among themselves
+const joinedBySize = ds =>
+  [
+    ...joinRuns(ds.filter(d => changed(d) && small(d))),
+    ...joinRuns(ds.filter(d => changed(d) && !small(d))),
+  ].toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
+const joined = ds => joinRuns(ds.filter(d => changed(d) && !small(d)))
+// a change at the page's floor, which gfa-tabix's autoFloor sets by the
+// window's width: 50 bp under 25 kb, 1 kb under 300 kb
+const atFloor = floorBp => c =>
+  Math.max(c.ref, c.own) >= floorBp &&
   (c.ref !== c.own || c.pieces > 1 || c.turned === true)
 const kindOf = c =>
   c.turned
@@ -330,12 +337,14 @@ const fits = (cs, marks, tokens) =>
 
 // Each row's changes against the walk file read raw: a deletion has 0 bp of
 // the haplotype's own, an insertion 0 bp of the reference's, and a row holds every
-// haplotype spanning the window whose own departures of 1 kb or more on a
-// side, joined as gfa-tabix joins them or not, pair one to one with its
-// changes, same kind, both sides within a tenth or 50 bp and within 1 kb of
-// it, and no other. A haplotype spans the window where gfa-tabix's
-// `calledOver` calls it there, as the page's reader does
-function rowTruths({ rows, departures, region }) {
+// haplotype spanning the window whose own departures with a side at the
+// panel's floor (`floorBp`, which the reference row's name states), joined
+// as gfa-tabix joins them or not, pair one to one with its changes, same
+// kind, both sides within a tenth or 50 bp and within 1 kb of it, and no
+// other. A haplotype spans the window where gfa-tabix's `calledOver` calls it
+// there, as the page's reader does
+function rowTruths({ rows, departures, region, panel }) {
+  const big = atFloor(panel?.floorBp ?? 1000)
   const named = rows.flatMap(r =>
     changes(r.marks).flatMap(m =>
       (m.kind === 'deletion' && m.altLength !== 0) ||
@@ -351,24 +360,44 @@ function rowTruths({ rows, departures, region }) {
       const inWindow = haplotype.departures.filter(
         d => d.refEnd >= region.start && d.refStart <= region.end,
       )
-      const together = joined(inWindow)
       return calledOver(haplotype, region.start, region.end, region)
-        ? [[h, [inWindow.map(piece).filter(big), together.filter(big)]]]
+        ? [
+            [
+              h,
+              [
+                inWindow.map(piece),
+                joined(inWindow),
+                joinedBySize(inWindow),
+              ].map(cs => cs.filter(big)),
+            ],
+          ]
         : []
     }),
   )
-  const counted = rows.flatMap(r => {
+  const fittingOf = rows.map(r => {
     const own = changes(r.marks)
     const parsed = r.name.split(', ').map(sizesOfName)
     const tokens =
       parsed.length === own.length && parsed.every(Boolean) ? parsed : undefined
-    const fitting = new Set(
+    return new Set(
       [...ways]
         .filter(([, w]) => w.some(cs => fits(cs, own, tokens)))
         .map(([h]) => h),
     )
+  })
+  // A haplotype read one way fits its own row and read another fits a second
+  // row's, as B6's 73 bp replaced by 7 bp at jheh, four pieces under 50 bp,
+  // reads as no change unjoined: it is misplaced only where it fits no
+  // reading of its own row
+  const placed = new Set(
+    rows.flatMap((r, k) => r.members.filter(h => fittingOf[k].has(h))),
+  )
+  const counted = rows.flatMap((r, k) => {
+    const fitting = fittingOf[k]
     const off = r.members.filter(h => !fitting.has(h))
-    const outside = [...fitting].filter(h => !r.members.includes(h))
+    const outside = [...fitting].filter(
+      h => !r.members.includes(h) && !placed.has(h),
+    )
     return [
       ...(off.length > 0
         ? [
