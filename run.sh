@@ -381,6 +381,18 @@ elif [ "$DRY_RUN" = false ]; then
     # record a release already served, so it only warns, and its outcome
     # (passed, over budget, or crashed) goes into the summary and commit below
     LOAD_TIMES_DIR=$(mktemp -d)
+    STAGING_DEPLOYED=no
+    # Production refuses pangenome inputs no browser check has passed
+    # (scripts/pangenomeGate.sh), and staging's deploy is what runs the checks,
+    # so where the inputs changed staging goes first. A red check fails that
+    # deploy, which stops the run short of production and its commit, and
+    # .deploy-pending makes the next run try again.
+    if ! ./scripts/pangenomeGate.sh current; then
+      staging_config_present || exit 1
+      log "Pangenome inputs changed; deploying staging first, whose browser checks production waits on..."
+      LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/staging LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging
+      STAGING_DEPLOYED=yes
+    fi
     LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/production LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy
     rm -f "$DEPLOY_STAMP"
     [ -n "$WEBSITE_TREE" ] && echo "$WEBSITE_TREE" >"$WEBSITE_STAMP"
@@ -393,7 +405,9 @@ elif [ "$DRY_RUN" = false ]; then
     # production is already live, so a missing config-staging.json or a failed
     # staging deploy is reported rather than failing the run: the summary,
     # commit and push below record what production now serves.
-    if staging_config_present; then
+    if [ "$STAGING_DEPLOYED" = yes ]; then
+      echo "Staging already serves this release."
+    elif staging_config_present; then
       log "Deploying website to staging..."
       if LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/staging LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging; then
         STAGING_DEPLOYED=yes
@@ -435,6 +449,9 @@ elif [ "$DRY_RUN" = false ]; then
     'website/pangenome-config/.*-uploaded.json'
     'website/pangenome-config/*/.*-uploaded'
   )
+  # The pangenome gate's stamp, once a staging deploy's checks have written
+  # one: a pathspec that matches nothing fails the add
+  [ -f scripts/.pangenome-checks-passed ] && generated_paths+=(scripts/.pangenome-checks-passed)
   git add -A -- "${generated_paths[@]}"
   if git diff --cached --quiet -- "${generated_paths[@]}"; then
     echo "No additional changes to commit"

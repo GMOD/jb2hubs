@@ -26,8 +26,8 @@
     "astro": "astro",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'src/**/*.test.ts'",
     "deploy": "pnpm sync",
-    "predeploy": "pnpm build",
-    "presync": "../scripts/claimsGate.sh",
+    "predeploy": "../scripts/pangenomeGate.sh production && pnpm build",
+    "presync": "../scripts/pangenomeGate.sh production && ../scripts/claimsGate.sh",
     "sync": "./deploy.sh",
     "postsync": "../scripts/loadTimesAfterDeploy.sh https://genomes.jbrowse.org",
     "deploy:staging": "pnpm sync:staging",
@@ -36,7 +36,7 @@
     "predeploy:staging": "pnpm build:staging",
     "presync:staging": "../scripts/claimsGate.sh",
     "sync:staging": "./deploy.sh --staging",
-    "postsync:staging": "../scripts/loadTimesAfterDeploy.sh https://staging.genomes.jbrowse.org",
+    "postsync:staging": "../scripts/pangenomeGate.sh staging https://staging.genomes.jbrowse.org && ../scripts/loadTimesAfterDeploy.sh https://staging.genomes.jbrowse.org",
     "format": "oxfmt . && prettier --write --log-level warn \"**/*.astro\""
   },
   "dependencies": {

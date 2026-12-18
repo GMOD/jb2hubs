@@ -53,7 +53,9 @@
 // lanes of its own, to the lanes with no walk read (AMY1), and neither reads
 // the window whose rows are withheld.
 //
-// Run by hand against a dev server or production; run.sh does not.
+// A staging deploy runs it for every walk dataset whenever the pangenome inputs
+// change, and production waits on its pass (scripts/pangenomeGate.sh). Run it
+// by hand against a dev server before that.
 //
 // Usage:
 //   pnpm check-pangenome-graphs https://genomes.jbrowse.org

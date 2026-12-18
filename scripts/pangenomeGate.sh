@@ -1,0 +1,109 @@
+#!/bin/bash
+# The /pangenomes browser gate. A pangenome page's rules are held by two browser checks, check-pangenome-graphs
+# and check-pangenome-launches, which need Chrome and minutes a dataset, so CI cannot run them. Instead a staging
+# deploy runs both for every walk dataset whenever the pangenome inputs changed, and on a clean pass records a hash
+# of those inputs in scripts/.pangenome-checks-passed; a production deploy refuses while the inputs' hash has no
+# passing stamp. A deploy that changes no input pays one hash.
+#
+# The inputs are what the checks judge: website/src/pangenome/**, website/pangenome-config/** less its upload
+# stamps, scripts/checkPangenome*.mjs, and the installed @gmod/gfa-tabix and @jbrowse/bandage-core. The stamp is
+# committed (run.sh commits it with the upload stamps) and holds no clock: the hash, then the datasets checked.
+#
+# Usage:
+#   scripts/pangenomeGate.sh hash              # print the inputs' hash
+#   scripts/pangenomeGate.sh staging <site>    # check every walk dataset on <site> unless the stamp is current
+#   scripts/pangenomeGate.sh production        # exit 1 unless the stamp is current
+#   scripts/pangenomeGate.sh current           # exit 0 if the stamp is current, 1 if not, quietly
+# SKIP_PANGENOME_GATE=1 lets a production deploy through unchecked, saying so.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+stamp=$root/scripts/.pangenome-checks-passed
+cd "$root"
+
+inputs_hash() {
+  local f
+  {
+    git ls-files -co --exclude-standard -- website/src/pangenome website/pangenome-config 'scripts/checkPangenome*.mjs' |
+      grep -Ev '(^|/)\.[^/]*-uploaded(\.json)?$' |
+      LC_ALL=C sort |
+      while IFS= read -r f; do
+        [ -f "$f" ] && printf '%s  %s\n' "$(sha256sum <"$f" | cut -d' ' -f1)" "$f"
+      done
+    for f in @gmod/gfa-tabix @jbrowse/bandage-core; do
+      printf '%s@%s\n' "$f" "$(node -p "require('./website/node_modules/$f/package.json').version")"
+    done
+  } | sha256sum | cut -d' ' -f1
+}
+
+# The datasets whose pages read walks, which the checks hold. None means the import broke, not that there is
+# nothing to check
+walk_datasets() {
+  local ids
+  ids=$(node -e "import('./website/src/pangenome/pangenomeDataset.ts').then(m => console.log(m.PANGENOME_DATASETS.filter(d => d.walksUrl).map(d => d.id).join(' ')))")
+  if [ -z "$ids" ]; then
+    echo "pangenomeGate: found no dataset with a walk file" >&2
+    return 1
+  fi
+  echo "$ids"
+}
+
+passed_hash() { cut -d' ' -f1 "$stamp" 2>/dev/null || true; }
+
+case "${1:-}" in
+hash)
+  inputs_hash
+  ;;
+current)
+  [ "$(inputs_hash)" = "$(passed_hash)" ]
+  ;;
+production)
+  want=$(inputs_hash)
+  passed=$(passed_hash)
+  if [ "$want" = "$passed" ]; then
+    echo "Pangenome gate: the browser checks passed on these pangenome inputs ($want)."
+    exit 0
+  fi
+  if [ -n "${SKIP_PANGENOME_GATE:-}" ]; then
+    echo "WARNING: SKIP_PANGENOME_GATE set; deploying pangenome inputs $want, which no browser check has passed." >&2
+    exit 0
+  fi
+  {
+    echo "Pangenome gate: refusing production. No browser check has passed on these pangenome inputs ($want);"
+    echo "the last pass was on ${passed:-none}. Deploy staging first (pnpm run deploy:staging, or run.sh, which"
+    echo "does), whose checks record a pass in scripts/.pangenome-checks-passed. SKIP_PANGENOME_GATE=1 overrides."
+  } >&2
+  exit 1
+  ;;
+staging)
+  site=${2:?usage: $0 staging <site>}
+  want=$(inputs_hash)
+  if [ "$want" = "$(passed_hash)" ]; then
+    echo "Pangenome gate: inputs unchanged since the browser checks passed ($want); not checking."
+    exit 0
+  fi
+  ids=$(walk_datasets)
+  echo "Pangenome gate: inputs changed ($want); checking $ids on $site"
+  failed=()
+  for id in $ids; do
+    echo "==> check-pangenome-graphs $site --dataset $id"
+    node scripts/checkPangenomeGraphs.mjs "$site" --dataset "$id" || failed+=("check-pangenome-graphs --dataset $id")
+    echo "==> check-pangenome-launches --dataset $id --site $site"
+    node scripts/checkPangenomeLaunches.mjs --dataset "$id" --site "$site" || failed+=("check-pangenome-launches --dataset $id")
+  done
+  if [ ${#failed[@]} -gt 0 ]; then
+    echo "Pangenome gate: ${#failed[@]} check(s) failed on $site, so production stays refused:" >&2
+    printf '  %s\n' "${failed[@]}" >&2
+    exit 1
+  fi
+  if [ "$(inputs_hash)" != "$want" ]; then
+    echo "Pangenome gate: the inputs changed while the checks ran; not stamping." >&2
+    exit 1
+  fi
+  echo "$want $ids" >"$stamp"
+  echo "Pangenome gate: every check passed on $site; stamped $want in scripts/.pangenome-checks-passed."
+  ;;
+*)
+  echo "usage: $0 hash | current | production | staging <site>" >&2
+  exit 2
+  ;;
+esac
