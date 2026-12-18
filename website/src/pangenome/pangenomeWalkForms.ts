@@ -781,11 +781,6 @@ export function formsOfWalks(
     ),
     otherLeftOut: written.otherLeftOut,
     written: written.window,
-    walkedWhole: haplotypes
-      .filter(h => !EXCLUDED_SAMPLES.includes(h.haplotype.split('#')[0]!))
-      .every(h =>
-        h.covered.some(([a, b]) => a <= window.start && b >= window.end),
-      ),
   }
 }
 

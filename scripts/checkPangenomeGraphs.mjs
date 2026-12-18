@@ -630,23 +630,9 @@ const listed = await listing.evaluate(() =>
     .filter(Boolean),
 )
 await listing.close()
-// Typed windows held only to the note "No haplotype here has a change …":
-// GAPDH, where one haplotype's 341 bp insertion makes no row and the note must
-// not show, and 40 kb of CFTR, where no haplotype has a change of 1 kb or more
-const NOTE_WINDOWS = {
-  hprc: [
-    { id: 'gapdh-typed', region: 'chr12:6,524,517-6,548,371' },
-    { id: 'cftr-typed', region: 'chr7:117,500,001-117,540,000' },
-  ],
-}
 const examples = [
   ...allExamples,
   ...unlistedExamples(DATASET).map(e => ({ ...e, unlisted: true })),
-  ...(NOTE_WINDOWS[DATASET.id] ?? []).map(e => ({
-    ...e,
-    unlisted: true,
-    noteOnly: true,
-  })),
 ].filter(e => !wanted || wanted.includes(e.id))
 if (examples.length === 0) {
   throw new Error(`no examples named ${values.examples}`)
@@ -654,12 +640,9 @@ if (examples.length === 0) {
 
 async function mapShown(page) {
   try {
-    await page.waitForSelector(
-      '.ui-lanes, .ui-refused, .ui-no-graph, .ui-same',
-      {
-        timeout: TIMEOUT,
-      },
-    )
+    await page.waitForSelector('.ui-lanes, .ui-refused, .ui-no-graph', {
+      timeout: TIMEOUT,
+    })
     return true
   } catch (e) {
     if (!(e instanceof TimeoutError)) {
@@ -681,7 +664,6 @@ const answerState = page =>
         /multiway synteny/i.test(a.textContent),
       ),
       noGraph: document.querySelector('.ui-no-graph')?.textContent,
-      same: document.querySelector('.ui-same')?.textContent,
       text: document.querySelector('.ui-answer')?.textContent ?? '',
       graph: img !== null,
       alt: img?.getAttribute('alt') ?? '',
@@ -716,22 +698,6 @@ async function expectedCase(example) {
   )
   const other = aligned.filter(h => !inRows.has(h)).length
   const rows = aligned.length === 0 || other < UNPLACED_SHARE * aligned.length
-  // Each aligned haplotype's first change of a size or more touching the
-  // window, joined as the page joins them, read off the walk file here
-  const differsBy = floorBp =>
-    departures
-      .filter(h => aligned.includes(h.haplotype))
-      .flatMap(h => {
-        // a same-length replacement is a change too, which joinedBySize drops
-        const change =
-          joinedBySize(h.departures).find(
-            c => atFloor(floorBp)(c) && touching(c, region),
-          ) ??
-          h.departures
-            .map(piece)
-            .find(c => Math.max(c.ref, c.own) >= floorBp && touching(c, region))
-        return change ? [{ haplotype: h.haplotype, change }] : []
-      })
   const requested = reading
     ? rows
       ? graphHaplotypes(reading.matrixRows)
@@ -753,18 +719,7 @@ async function expectedCase(example) {
       (graph.nodes.length <= READABLE_NODES &&
         showsAlternativePath(graph.edges) &&
         !graphLeavesOutMany(aligned, heldOf(graph))))
-  return {
-    rows,
-    graph: shown,
-    other,
-    aligned: aligned.length,
-    floorBp: reading?.floorBp,
-    differsBy,
-    // every haplotype read walks the whole window, as the note asks
-    wholeWindow: departures.every(h =>
-      h.covered.some(([a, b]) => a <= region.start && b >= region.end),
-    ),
-  }
+  return { rows, graph: shown, other, aligned: aligned.length }
 }
 
 // The haplotypes a folded graph's threads hold, as the page's drawing reports
@@ -816,68 +771,14 @@ const refusedAs = value => e => {
   throw e
 }
 
-const touching = (c, region) =>
-  c.refStart <= region.end && c.refEnd >= region.start
-
-// The note's claim, read off its own words and checked against the walks at
-// the size it states: no aligned haplotype has a change that size or more
-// touching the window, and each walks the whole window in one span
-function noteProblems(seen, want) {
-  const claim = seen.same?.match(
-    /^No haplotype here has a change of ([\d.]+) (bp|kb|Mb) or more from (\S+)\.$/,
-  )
-  const claimedBp = claim
-    ? Number(claim[1]) * { bp: 1, kb: 1e3, Mb: 1e6 }[claim[2]]
-    : undefined
-  const [differs] = claimedBp === undefined ? [] : want.differsBy(claimedBp)
-  const [differsAtFloor] =
-    want.floorBp === undefined ? [] : want.differsBy(want.floorBp)
-  return [
-    ...(seen.same !== undefined && !claim
-      ? [`says "${seen.same}", which states no size`]
-      : []),
-    ...(claim && claim[3] !== REFERENCE
-      ? [`says "${seen.same}" of ${claim[3]}, not ${REFERENCE}`]
-      : []),
-    ...(differs
-      ? [
-          `says "${seen.same}", though ${differs.haplotype} has a change of ${Math.max(differs.change.ref, differs.change.own)} bp (${kindOf(differs.change)}) at ${differs.change.refStart}`,
-        ]
-      : []),
-    ...(claim && !want.wholeWindow
-      ? [`says "${seen.same}", though a walk breaks inside the window`]
-      : []),
-    ...(claimedBp !== undefined &&
-    want.floorBp !== undefined &&
-    claimedBp > want.floorBp
-      ? [`says "${seen.same}", above the window's floor of ${want.floorBp} bp`]
-      : []),
-    ...(seen.same === undefined &&
-    want.rows &&
-    want.aligned > 0 &&
-    want.floorBp !== undefined &&
-    want.wholeWindow &&
-    !differsAtFloor &&
-    seen.rows === 0
-      ? [
-          `says nothing, though no aligned haplotype's walk has a change of ${want.floorBp} bp or more from ${REFERENCE}`,
-        ]
-      : []),
-  ]
-}
-
 // Each of the four cases: rows iff the row test passes, the graph iff the
 // graph tests pass, and the note of the case
 async function checkCase(page, example) {
   const seen = await answerState(page)
   const want = await expectedCase(example)
   const refusedNotes = want.graph ? [GRAPH_SHOWN_NOTE] : [NOT_LISTED]
-  // a window whose walks tell no haplotype from the reference has no row and
-  // no graph to show, only its note
-  const same = seen.same !== undefined && !noteProblems(seen, want).length
   return [
-    ...noteProblems(seen, want),
-    ...(want.rows && seen.rows === 0 && !same
+    ...(want.rows && seen.rows === 0
       ? [
           `shows no rows, though ${want.other} of ${want.aligned} aligned haplotypes are in no row`,
         ]
@@ -906,7 +807,7 @@ async function checkCase(page, example) {
     ...(want.rows && seen.refused !== undefined
       ? [`rows shown beside "${seen.refused}"`]
       : []),
-    ...(want.rows && !want.graph && !same && seen.noGraph !== NOT_DRAWN
+    ...(want.rows && !want.graph && seen.noGraph !== NOT_DRAWN
       ? [`graph refused with the note "${seen.noGraph}"`]
       : []),
     ...(want.graph && seen.noGraph !== undefined
@@ -1069,9 +970,6 @@ async function checkExample(example) {
   page.on('pageerror', e => {
     pageErrors.push(String(e).split('\n')[0])
   })
-  if (example.noteOnly) {
-    return checkNote(page, example, pageErrors)
-  }
   await page.goto(
     `${pangenomePage}?region=${encodeURIComponent(example.unlisted ? example.region : example.label)}${values.layout ? `&layout=${values.layout}` : ''}`,
     { waitUntil: 'domcontentloaded' },
@@ -1080,9 +978,7 @@ async function checkExample(example) {
   const seen = shown ? await answerState(page) : undefined
   const rows = (seen?.rows ?? 0) > 0
   const opened =
-    shown &&
-    seen?.same === undefined &&
-    (seen?.noGraph === undefined || seen.refused !== undefined)
+    shown && (seen?.noGraph === undefined || seen.refused !== undefined)
       ? await settle(page)
       : undefined
   saveSvg(`${example.id}__default`, opened?.src)
@@ -1108,35 +1004,6 @@ async function checkExample(example) {
   ]
   await page.close()
   return { id: example.id, problems }
-}
-
-// A typed window held only to the note: its answer shows, then the note says
-// only what the walks hold, and shows where they hold no change
-async function checkNote(page, example, pageErrors) {
-  await page.goto(
-    `${pangenomePage}?region=${encodeURIComponent(example.region)}`,
-    { waitUntil: 'domcontentloaded' },
-  )
-  const shown = await page
-    .waitForSelector('.ui-answer', { timeout: TIMEOUT })
-    .then(() => true)
-    .catch(refusedTimeout)
-  await sleep(3000)
-  const problems = shown
-    ? [
-        ...noteProblems(await answerState(page), await expectedCase(example)),
-        ...pageErrors.map(e => `page error: ${e}`),
-      ]
-    : [`no answer in ${TIMEOUT / 1000} s`]
-  await page.close()
-  return { id: example.id, problems }
-}
-
-const refusedTimeout = e => {
-  if (e instanceof TimeoutError) {
-    return false
-  }
-  throw e
 }
 
 const results = []

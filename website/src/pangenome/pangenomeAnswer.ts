@@ -38,7 +38,6 @@ import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { LaunchLink, MatrixRows } from './pangenomeLinks.ts'
 import type { StructuralPanel } from './pangenomePanels.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
-import type { StructuralFormsResult } from './pangenomeSvStates.ts'
 import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 
 export interface Reading {
@@ -56,34 +55,7 @@ export interface Reading {
   tooManyUnplaced: boolean
   // walks only: the compared haplotypes aligned in the window
   aligned: string[]
-  // walks only: `unchangedForms`
-  unchanged: boolean
 }
-
-// Whether every haplotype read walks the whole window in one span and is in a
-// form with no change: none in a form too rare for a row (GAPDH's one 341 bp
-// insertion), past an edge, unplaced or left out
-export const unchangedForms = (
-  forms: Pick<
-    StructuralFormsResult,
-    'forms' | 'unplaced' | 'pastEdge' | 'leftOut' | 'walkedWhole'
-  >,
-) =>
-  forms.walkedWhole === true &&
-  forms.forms.every(f => !f.other && f.marks.length === 0) &&
-  forms.unplaced.length === 0 &&
-  forms.pastEdge.length === 0 &&
-  (forms.leftOut ?? []).length === 0
-
-// Whether a walk reading tells no aligned haplotype from the reference: no
-// change at the floor or over it, however few carry it, and none running past
-// the window's edges. The callset's sidecar holds only what it calls, so it
-// states no such thing
-export const followsReference = (reading?: Reading) =>
-  reading?.source === 'walks' &&
-  reading.unchanged &&
-  reading.floorBp !== undefined &&
-  reading.aligned.length > 0
 
 export interface ReadHooks {
   onProgress?: (progress: WalkFormsProgress) => void
@@ -214,7 +186,6 @@ async function readForms(
     notReadWhole: forms.pastEdge,
     tooManyUnplaced: tooManyUnplaced(aligned, panel?.rows ?? forms.forms),
     aligned: aligned ?? [],
-    unchanged: source === 'walks' && unchangedForms(forms),
     floorBp: forms.floorBp,
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),

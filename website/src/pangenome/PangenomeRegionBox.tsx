@@ -11,7 +11,6 @@ import PangenomeMap from './PangenomeMap.tsx'
 import {
   cancelled,
   exampleFor,
-  followsReference,
   lanesFold,
   lanesLaunch,
   locusLanesOf,
@@ -39,12 +38,7 @@ import {
   readWhole,
 } from './pangenomeGraphLayout.ts'
 import { graphRow } from './pangenomePanels.ts'
-import {
-  followsReferenceNote,
-  formsErrorNote,
-  readingStage,
-  spoken,
-} from './pangenomeProse.ts'
+import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP, isWide } from './pangenomeWindow.ts'
 
@@ -180,7 +174,6 @@ function Answer({
     ? panel?.rows.find(r => r.haplotype === focus)
     : undefined
   const open = launches[0]?.url
-  const same = followsReference(reading) && !isWide(region)
   const fold = lanesFold(dataset, answer, {
     unplaced,
     picked: focused?.haplotype,
@@ -322,9 +315,7 @@ function Answer({
             )}
           </p>
         ) : (
-          !same && (
-            <p className="ui-hint">Nothing draws legibly at this window.</p>
-          )
+          <p className="ui-hint">Nothing draws legibly at this window.</p>
         )}
       </div>
       {!shows.rows ? (
@@ -367,11 +358,6 @@ function Answer({
                 onFocus={focusable ? onFocus : undefined}
               />
             </>
-          )}
-          {same && reading?.floorBp !== undefined && (
-            <p className="ui-hint ui-same">
-              {followsReferenceNote(referenceLabel, reading.floorBp)}
-            </p>
           )}
           {isWide(region) && (
             <p className="ui-hint">
