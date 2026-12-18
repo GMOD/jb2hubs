@@ -651,6 +651,18 @@ not listed." alone. A window without rows has no Multiway synteny link. No note
 points to another view. A window with no compared haplotype aligned, as on a
 sequence the walk file lacks, is not judged by the row test.
 
+A window where every haplotype read walks it whole in one span and none has a
+change at its floor, however few carry it, says "No haplotype here has a change
+of 1 kb or more from GRCh38.", with its floor and no count (`unchangedForms`,
+2026-12-18). CHM13 is left out of it, as of the rest of the page. SRGAP2's
+window read only "Nothing draws legibly at this window." and a quiet typed
+window only its heading. GAPDH gets no note: one haplotype carries a 341 bp
+insertion there, which the HPRC callset holds too, and a form that rare makes no
+row. `pnpm check-pangenome-graphs` reads the size the note states and fails
+where an aligned haplotype has a change that size, a same-length replacement
+included, or a walk breaks inside the window; it holds GAPDH and 40 kb of CFTR
+to the note besides the examples.
+
 What its map and graph say:
 
 - **A row states no count or share.** Read off walks, a row is exactly the

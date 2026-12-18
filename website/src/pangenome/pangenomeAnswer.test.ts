@@ -2,7 +2,12 @@ import assert from 'node:assert'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 
-import { exampleFor, featuredExample, regionAnswer } from './pangenomeAnswer.ts'
+import {
+  exampleFor,
+  featuredExample,
+  regionAnswer,
+  unchangedForms,
+} from './pangenomeAnswer.ts'
 import {
   ARABIDOPSIS_DATASET,
   BOVINE_DATASET,
@@ -169,4 +174,35 @@ test('AMY1, a locus off the list with lanes of its own, answers to its name befo
     assert.equal(featuredExample(HPRC_DATASET, examples, text), undefined, text)
   }
   assert.equal(featuredExample(HPRC_DATASET, examples, 'CFHR')?.id, 'cfhr')
+})
+
+test('a window is unchanged only where no haplotype read changes, however few', () => {
+  const form = (members: number, marks = 0) => ({
+    members: Array.from({ length: members }, (_, i) => `H${i}#1`),
+    key: '',
+    deltas: [],
+    inversions: 0,
+    uncalled: 0,
+    marks: Array.from({ length: marks }, () => ({}) as never),
+  })
+  const read = {
+    forms: [form(462)],
+    unplaced: [],
+    pastEdge: [],
+    leftOut: [],
+    walkedWhole: true,
+  }
+  assert.ok(unchangedForms(read))
+  // a walk in two paths that meet inside the window
+  assert.ok(!unchangedForms({ ...read, walkedWhole: false }))
+  // GAPDH: one haplotype's 341 bp insertion, too rare for a row
+  assert.ok(!unchangedForms({ ...read, forms: [form(461), form(1, 1)] }))
+  assert.ok(!unchangedForms({ ...read, unplaced: ['H9#2'] }))
+  assert.ok(!unchangedForms({ ...read, pastEdge: ['H9#2'] }))
+  assert.ok(
+    !unchangedForms({
+      ...read,
+      leftOut: [{ haplotype: 'H9#2', why: 'partly' }] as never,
+    }),
+  )
 })

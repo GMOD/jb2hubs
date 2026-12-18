@@ -233,6 +233,9 @@ export interface StructuralFormsResult {
   // row, each with its reason
   floorBp?: number
   leftOut?: LeftOut[]
+  // walks only: every haplotype read has one covered span holding the whole
+  // window, so no walk breaks inside it, even where two of its paths meet
+  walkedWhole?: boolean
   otherLeftOut?: LeftOut[]
   // walks only: the window whose haplotypes' own changes, read alike, make
   // each form (pangenomeWalkForms.ts)

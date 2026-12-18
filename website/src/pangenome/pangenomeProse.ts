@@ -19,6 +19,11 @@ export const bp = (n: number) =>
       ? `${Number((n / 1000).toPrecision(2))} kb`
       : `${n} bp`
 
+// A window where no haplotype's walk has a change from the reference's at the
+// floor; CHM13 is left out here as everywhere on the page (the Method fold)
+export const followsReferenceNote = (referenceLabel: string, floorBp: number) =>
+  `No haplotype here has a change of ${bp(floorBp)} or more from ${referenceLabel}.`
+
 const BYTE_UNITS = [
   { unit: 'GB', by: 1024 ** 3 },
   { unit: 'MB', by: 1024 ** 2 },
