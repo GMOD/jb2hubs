@@ -49,6 +49,12 @@ the previous release to hardlink the unchanged files. That is a real option if
 deploys need to get faster, but it is a different trade-off, not a drop-in
 replacement.
 
+**A production deploy refuses pangenome inputs no browser check has passed.**
+`predeploy` and `presync` run `scripts/pangenomeGate.sh production`, and
+`postsync:staging` runs the checks that write its stamp, so a change to the
+pangenome pages reaches production through staging, as `run.sh` orders it
+(`PANGENOME_PAGES.md`, "One pipeline, held before it ships").
+
 ## CloudFront keys its cache on the query string
 
 The production and staging CloudFront distributions (`E12EBG02P68TDO` and

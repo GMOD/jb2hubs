@@ -40,11 +40,12 @@ on.
 
 `pnpm check-pangenome-launches` boots every launch of every dataset on `main`,
 including one whole-chromosome tier launch each (the shortest chromosome), and
-reads back which tier the graph track cut. Run it after touching `pangenome*` or
-a config, with `--dataset` to narrow it. The JBrowse docs' pangenome tutorials
-(`website/docs/tutorials/pangenome_hprc.md` and its `pangenome_*` siblings in
-jbrowse-components) describe these pages, so a visible change here is owed
-there.
+reads back which tier the graph track cut. A staging deploy runs it for every
+walk dataset when the pangenome inputs change ("One pipeline, held before it
+ships", below); run it by hand with `--dataset` to narrow it. The JBrowse docs'
+pangenome tutorials (`website/docs/tutorials/pangenome_hprc.md` and its
+`pangenome_*` siblings in jbrowse-components) describe these pages, so a visible
+change here is owed there.
 
 ### One graph, one route, and almost no prose
 
@@ -606,6 +607,46 @@ lane for −α3.7 (17 forms of 50–580 bp insertions took the panel) and AMY1 r
 "GRCh38's structure: none"; walk forms gave HBA its four forms and AMY1 its 42%
 at GRCh38's length.
 
+## One pipeline, held before it ships
+
+The pages were built and switched to walks one dataset at a time, and the checks
+that hold a page to the rules below ran by hand, so the datasets drifted apart.
+Since 2026-12-18 three gates keep them on one pipeline:
+
+- **CI holds each dataset to the walk dataset's shape**
+  (`pangenomePipeline.test.ts`, in `pnpm --recursive run test`): a walk file and
+  no sidecar, a Minigraph-Cactus build, a `graphVcf` that a `build*SvCallset.sh`
+  sourcing `mcSvCallset.sh` publishes, a lane track and a graph track that read
+  the page's walk file, an aliased assembly for every compared haplotype the
+  lanes map, every graph file under `filePrefix` with no rGFA in the file table,
+  a tutorial, known alleles and examples. `pnpm check-pangenome-assets` holds
+  the haplotype rule exactly, against the walk header CI cannot read. Mouse,
+  cattle and tomato are on `ON_MINIGRAPH` (`pangenomePipeline.ts`) until their
+  rebuilds (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`). The list
+  only shrinks: the test names the only ids it may hold, and a listed dataset
+  that gains a `walksUrl` fails until it is removed. A walk dataset's missing
+  piece goes on `WALK_SHAPE_OWED`, which shrinks the same way: dog's tutorial,
+  which jbrowse-components does not have.
+- **The claims gate sweeps every walk dataset.** `scripts/claimsGate.sh` refuses
+  a deploy while gfa-to-tabix's `main` has no `gate-windows-<id>.jsonl` (HPRC's
+  is `gate-windows.jsonl`) for a dataset whose page reads walks, since `gate.sh`
+  sweeps only the datasets it has windows for.
+- **Production waits on the browser checks at staging.** A staging deploy
+  (`postsync:staging`) runs `check-pangenome-graphs` and
+  `check-pangenome-launches` on staging for every walk dataset whenever the
+  pangenome inputs changed, and on a clean pass writes their hash and the
+  datasets checked to `scripts/.pangenome-checks-passed`. A production deploy
+  (`predeploy` and `presync`) refuses while that stamp is not the inputs' hash.
+  The inputs are `website/src/pangenome/**`, `website/pangenome-config/**` less
+  its upload stamps, `scripts/checkPangenome*.mjs` and the installed
+  `@gmod/gfa-tabix` and `@jbrowse/bandage-core`
+  (`scripts/pangenomeGate.sh hash`). A deploy that changes none pays one hash.
+  `run.sh` deploys staging first where the inputs changed and commits the stamp
+  with the upload stamps; `SKIP_PANGENOME_GATE=1` lets production through
+  unchecked, saying so. The pangenome configs and sidecars are in the bucket
+  both sites share, so the gate holds the page's code, not a config already
+  uploaded.
+
 ## A graph page and a walk-rows page
 
 Decided 2026-11-27 by a Fable decider over the reworked lighting; built
@@ -726,9 +767,8 @@ together (2026-12-18).
 Arabidopsis lists all eight of its examples. RPP5, RPP1, the S-locus and MAM
 draw rows and a graph keeping every rule since the refusal stopped withholding
 both together (2026-12-18). Its RPS5 window is 25 kb, so its rows count changes
-from 1 kb, and its knob, at 1.28 Mb, opens in JBrowse only, so
-`pnpm check-pangenome-graphs <url> --dataset arabidopsis` reports it as giving
-no answer.
+from 1 kb, and its knob, at 1.28 Mb, opens in JBrowse only: the check holds it
+to saying so (`WIDE_WINDOW_NOTE`) beside the JBrowse button, with no map.
 
 ### The haplotype lanes fold
 
@@ -1406,7 +1446,10 @@ problems were in what the links showed, and each finding below is a rule in
   of SRGAP2 and DEFB showed nothing: a 5-node and a 7-node graph, a blank or
   hung matrix, and no panel or one lane. The callset has no record between
   chr8:7,546,668 and 8,096,808. SMN's one launch drew 4 of 8 lanes, the
-  commonest labelled "a rarer change at 1 site", over 24 forms.
+  commonest labelled "a rarer change at 1 site", over 24 forms. SRGAP2's window
+  reads no haplotype departing from GRCh38 in the walks and has no launch, so
+  the page says only "Nothing draws legibly at this window." (`NOTHING_DRAWS`),
+  which `check-pangenome-graphs` holds it to.
 - **A dropped example stays in `PANGENOME_LOCI` as `unlisted`.** A typed window
   reads `graphCollapsed` and `callsetBlank` off the loci, so deleting a locus
   gives a typed window back the launch that hangs. HPRC offers 19 examples.
