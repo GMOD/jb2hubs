@@ -115,10 +115,10 @@ const {
   showsAlternativePath,
 } = await site('pangenomeComplex.ts')
 const { graphRow } = await site('pangenomePanels.ts')
-const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
+const { locusLanesOf, regionAnswer, syntenyLanes } =
+  await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { WIDE_WINDOW_NOTE, isWide } = await site('pangenomeWindow.ts')
-const { locusLanesOf } = await site('pangenomeAnswer.ts')
 const { pangenomeExamples, unlistedExamples } = await site(
   'pangenomeExamples.ts',
 )
