@@ -19,6 +19,7 @@ import {
   syntenyLinkTitle,
 } from './pangenomeAnswer.ts'
 import {
+  NOTHING_DRAWS,
   SYNTENY_LINK,
   answerParts,
   graphLeavesOutMany,
@@ -40,7 +41,7 @@ import {
 import { graphRow } from './pangenomePanels.ts'
 import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
-import { MAX_DETAIL_WINDOW_BP, isWide } from './pangenomeWindow.ts'
+import { WIDE_WINDOW_NOTE, isWide } from './pangenomeWindow.ts'
 
 import type { RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -315,7 +316,7 @@ function Answer({
             )}
           </p>
         ) : (
-          <p className="ui-hint">Nothing draws legibly at this window.</p>
+          <p className="ui-hint">{NOTHING_DRAWS}</p>
         )}
       </div>
       {!shows.rows ? (
@@ -359,12 +360,7 @@ function Answer({
               />
             </>
           )}
-          {isWide(region) && (
-            <p className="ui-hint">
-              A window over {MAX_DETAIL_WINDOW_BP / 1000} kb opens in JBrowse
-              only. Narrow it to map its forms here.
-            </p>
-          )}
+          {isWide(region) && <p className="ui-hint">{WIDE_WINDOW_NOTE}</p>}
           {answer.formsError && (
             <div className="ui-unread">
               <p className="ui-note">

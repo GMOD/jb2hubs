@@ -7,3 +7,6 @@ export const MAX_DETAIL_WINDOW_BP = 150_000
 
 export const isWide = (region: { start: number; end: number }) =>
   region.end - region.start > MAX_DETAIL_WINDOW_BP
+
+// What a wide window says in place of a map
+export const WIDE_WINDOW_NOTE = `A window over ${MAX_DETAIL_WINDOW_BP / 1000} kb opens in JBrowse only. Narrow it to map its forms here.`

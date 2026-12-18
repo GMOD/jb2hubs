@@ -23,6 +23,10 @@ export const SYNTENY_LINK = 'Multiway synteny'
 export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
 export const NOT_DRAWN = 'The graph is not drawn here.'
+// In place of the JBrowse button where a window has no launch: over a
+// `graphCollapsed` locus of a dataset whose callset takes the bubbles launch's
+// place (regionLaunches)
+export const NOTHING_DRAWS = 'Nothing draws legibly at this window.'
 
 export const alignedIn = (
   haplotypes: readonly HaplotypeDepartures[],

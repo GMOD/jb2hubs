@@ -103,6 +103,7 @@ const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
+  NOTHING_DRAWS,
   NOT_DRAWN,
   NOT_LISTED,
   READABLE_NODES,
@@ -114,6 +115,8 @@ const {
 const { graphRow } = await site('pangenomePanels.ts')
 const { regionAnswer, syntenyLanes } = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
+const { WIDE_WINDOW_NOTE, isWide } = await site('pangenomeWindow.ts')
+const { locusLanesOf } = await site('pangenomeAnswer.ts')
 const { pangenomeExamples, unlistedExamples } = await site(
   'pangenomeExamples.ts',
 )
@@ -638,11 +641,17 @@ if (examples.length === 0) {
   throw new Error(`no examples named ${values.examples}`)
 }
 
-async function mapShown(page) {
+// The page's answer settled: the map, its refusal or its graph's note, or,
+// where the window maps nothing (`unmapped`), the answer alone, which mounts
+// only once the window is read. An error answers too.
+async function mapShown(page, unmapped) {
   try {
-    await page.waitForSelector('.ui-lanes, .ui-refused, .ui-no-graph', {
-      timeout: TIMEOUT,
-    })
+    await page.waitForSelector(
+      unmapped
+        ? '.ui-answer, .ui-error'
+        : '.ui-lanes, .ui-refused, .ui-no-graph, .ui-error',
+      { timeout: TIMEOUT },
+    )
     return true
   } catch (e) {
     if (!(e instanceof TimeoutError)) {
@@ -665,10 +674,63 @@ const answerState = page =>
       ),
       noGraph: document.querySelector('.ui-no-graph')?.textContent,
       text: document.querySelector('.ui-answer')?.textContent ?? '',
+      hints: [...document.querySelectorAll('.ui-answer .ui-hint')].map(
+        h => h.textContent,
+      ),
+      opens: [...document.querySelectorAll('.ui-answer .ui-actions a')].some(
+        a => /open in jbrowse/i.test(a.textContent),
+      ),
+      error: document.querySelector('.ui-error')?.textContent,
       graph: img !== null,
       alt: img?.getAttribute('alt') ?? '',
     }
   })
+
+// A window the page maps nothing at, and says so in place of a map: one over
+// MAX_DETAIL_WINDOW_BP, which opens in JBrowse only and is not read, and one
+// read where no haplotype's structure departs from the reference's (no
+// panel), as at SRGAP2. Neither shows rows, a graph or a note
+function unmappedAs(answer) {
+  if (isWide(answer.region)) {
+    return 'wide'
+  }
+  const { reading } = answer
+  return reading &&
+    !reading.panel &&
+    !reading.tooManyUnplaced &&
+    !locusLanesOf(DATASET, answer)
+    ? 'quiet'
+    : undefined
+}
+
+// What an unmapped window must show: its own words, the JBrowse button where
+// it has a launch and NOTHING_DRAWS where it has none, and nothing of a map
+function checkUnmapped(seen, want) {
+  const wide = seen.hints.includes(WIDE_WINDOW_NOTE)
+  const nothing = seen.hints.includes(NOTHING_DRAWS)
+  return [
+    ...(want.unmapped === 'wide' && !wide
+      ? [`a window over the map's width without "${WIDE_WINDOW_NOTE}"`]
+      : []),
+    ...(want.unmapped !== 'wide' && wide
+      ? [`says "${WIDE_WINDOW_NOTE}" of a window it maps`]
+      : []),
+    ...(want.launches > 0 && !seen.opens
+      ? ['has a launch but no "Open in JBrowse"']
+      : []),
+    ...(want.launches === 0 && !nothing
+      ? [`has no launch and does not say "${NOTHING_DRAWS}"`]
+      : []),
+    ...(want.launches > 0 && nothing
+      ? [`says "${NOTHING_DRAWS}" beside a launch`]
+      : []),
+    ...(seen.rows > 0 ? [`shows ${seen.rows} rows where it maps nothing`] : []),
+    ...(seen.graph ? ['draws a graph where it maps nothing'] : []),
+    ...(seen.refused !== undefined || seen.noGraph !== undefined
+      ? [`notes "${seen.refused ?? seen.noGraph}" where it maps nothing`]
+      : []),
+  ]
+}
 
 // The two tests the page applies, read here: whether a tenth or more of the
 // compared haplotypes aligned in the window are in no row of the page's
@@ -676,11 +738,12 @@ const answerState = page =>
 // draws fold within the worker's limit and, without rows, to READABLE_NODES
 // or fewer, branch and leave out under a tenth of the aligned haplotypes
 async function expectedCase(example) {
-  const { region, reading } = await regionAnswer(
-    DATASET,
-    allExamples,
-    example.region,
-  )
+  const answer = await regionAnswer(DATASET, allExamples, example.region)
+  const { region, reading } = answer
+  const unmapped = unmappedAs(answer)
+  if (unmapped) {
+    return { unmapped, launches: answer.launches.length }
+  }
   const departures = (
     await walkFile(DATASET.walksUrl).getFormsForRange(
       region.chrom,
@@ -773,9 +836,8 @@ const refusedAs = value => e => {
 
 // Each of the four cases: rows iff the row test passes, the graph iff the
 // graph tests pass, and the note of the case
-async function checkCase(page, example) {
+async function checkCase(page, want) {
   const seen = await answerState(page)
-  const want = await expectedCase(example)
   const refusedNotes = want.graph ? [GRAPH_SHOWN_NOTE] : [NOT_LISTED]
   return [
     ...(want.rows && seen.rows === 0
@@ -965,6 +1027,7 @@ async function checkLanes(page, example) {
 }
 
 async function checkExample(example) {
+  const want = await expectedCase(example)
   const page = await browser.newPage()
   const pageErrors = []
   page.on('pageerror', e => {
@@ -974,11 +1037,14 @@ async function checkExample(example) {
     `${pangenomePage}?region=${encodeURIComponent(example.unlisted ? example.region : example.label)}${values.layout ? `&layout=${values.layout}` : ''}`,
     { waitUntil: 'domcontentloaded' },
   )
-  const shown = await mapShown(page)
+  const shown = await mapShown(page, want.unmapped)
   const seen = shown ? await answerState(page) : undefined
   const rows = (seen?.rows ?? 0) > 0
   const opened =
-    shown && (seen?.noGraph === undefined || seen.refused !== undefined)
+    shown &&
+    !want.unmapped &&
+    seen?.error === undefined &&
+    (seen?.noGraph === undefined || seen.refused !== undefined)
       ? await settle(page)
       : undefined
   saveSvg(`${example.id}__default`, opened?.src)
@@ -986,9 +1052,14 @@ async function checkExample(example) {
     opened?.src && rows && !example.unlisted
       ? await walkFacts(example)
       : undefined
+  const judged = shown && seen?.error === undefined
   const problems = [
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
-    ...(shown ? await checkCase(page, example) : []),
+    ...(seen?.error !== undefined
+      ? [`answers with an error: ${seen.error}`]
+      : []),
+    ...(judged && want.unmapped ? checkUnmapped(seen, want) : []),
+    ...(judged && !want.unmapped ? await checkCase(page, want) : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
     ...(facts ? await checkGraph(page, example, opened, facts) : []),
     ...(rows && LANES_FOLDS.includes(example.id)
