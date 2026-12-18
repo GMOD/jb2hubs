@@ -57,9 +57,7 @@ const WORKSPACE = new Set(
 )
 
 const leftOut = file =>
-  /(^|\/)[^/]*\.test\.[^/]*$/.test(file) ||
-  file.endsWith('.md') ||
-  /(^|\/)\.[^/]*-uploaded(\.json)?$/.test(file)
+  /(^|\/)[^/]*\.test\.[^/]*$|\.md$|(^|\/)\.[^/]*-uploaded(\.json)?$/.test(file)
 
 // An .astro file's imports are in its frontmatter and its <script> blocks,
 // whose bodies esbuild cannot parse (a frontmatter may return), so it reads
@@ -196,7 +194,7 @@ function readLock() {
       continue
     }
     if (section === 'packages' && depth === 2 && name === 'resolution') {
-      integrity[key] = /integrity: ([^,}]+)/.exec(value ?? '')?.[1] ?? value
+      integrity[key] = /integrity: ([^,}]+)/.exec(value)?.at(1) ?? value
     } else if (section === 'importers') {
       if (depth === 2) {
         group = name
