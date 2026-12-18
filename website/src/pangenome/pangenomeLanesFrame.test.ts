@@ -6,6 +6,7 @@ import { lanesMessageFrom } from '../../pangenome-lanes/src/lanesMessages.ts'
 import {
   LANES_ABSENT,
   LANES_DEADLINE_MS,
+  lanesCaptionsShown,
   lanesFrameStep,
 } from './pangenomeLanesFrame.ts'
 
@@ -84,4 +85,11 @@ test('the parent reads only its own frame, from its own origin', () => {
     lanesMessageFrom({ origin, source: null, data }, origin, null),
     undefined,
   )
+})
+
+test('the fold drops its captions over a frame that failed', () => {
+  const failed = lanesFrameStep({ phase: 'reading' }, { type: 'lacks-lanes' })
+  assert.equal(lanesCaptionsShown(failed.phase), false)
+  assert.equal(lanesCaptionsShown('reading'), true)
+  assert.equal(lanesCaptionsShown('ready'), true)
 })

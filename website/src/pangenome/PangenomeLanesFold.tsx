@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { lanesMessageFrom } from '../../pangenome-lanes/src/lanesMessages.ts'
-import { LANES_DEADLINE_MS, lanesFrameStep } from './pangenomeLanesFrame.ts'
+import {
+  LANES_DEADLINE_MS,
+  lanesCaptionsShown,
+  lanesFrameStep,
+} from './pangenomeLanesFrame.ts'
 
 import type { LanesFrameState } from './pangenomeLanesFrame.ts'
 
@@ -11,7 +15,12 @@ interface LanesFrameProps {
   expectedHeight: number
 }
 
-function LanesFrame({ src, launchUrl, expectedHeight }: LanesFrameProps) {
+function LanesFrame({
+  src,
+  launchUrl,
+  expectedHeight,
+  onPhase,
+}: LanesFrameProps & { onPhase: (phase: LanesFrameState['phase']) => void }) {
   const [srcWhenOpened] = useState(src)
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<LanesFrameState>({ phase: 'reading' })
@@ -35,6 +44,9 @@ function LanesFrame({ src, launchUrl, expectedHeight }: LanesFrameProps) {
       clearTimeout(timer)
     }
   }, [])
+  useEffect(() => {
+    onPhase(state.phase)
+  }, [onPhase, state.phase])
   return state.phase === 'failed' ? (
     <p className="ui-note">
       {state.why}{' '}
@@ -87,6 +99,8 @@ export default function PangenomeLanesFold({
   startsOpen?: boolean
 }) {
   const [open, setOpen] = useState(startsOpen)
+  const [phase, setPhase] = useState<LanesFrameState['phase']>('reading')
+  const captions = open && lanesCaptionsShown(phase)
   return (
     <details
       className="ui-fold ui-lanes-fold"
@@ -96,7 +110,7 @@ export default function PangenomeLanesFold({
       }}
     >
       <summary>{title}</summary>
-      {open &&
+      {captions &&
         about?.map(paragraph => (
           <p
             key={paragraph}
@@ -105,8 +119,13 @@ export default function PangenomeLanesFold({
             {paragraph}
           </p>
         ))}
-      {open && <LanesFrame {...frame} />}
-      {open && genesDrawn && <p className="ui-hint">{genesDrawn}</p>}
+      {open && (
+        <LanesFrame
+          {...frame}
+          onPhase={setPhase}
+        />
+      )}
+      {captions && genesDrawn && <p className="ui-hint">{genesDrawn}</p>}
     </details>
   )
 }

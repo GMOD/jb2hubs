@@ -33,3 +33,8 @@ export const lanesFrameStep = (
           : event.type === 'ready'
             ? { phase: 'ready', height: event.height }
             : { ...state, height: event.height }
+
+// The fold's captions describe the bands and genes the frame draws, so a
+// frame that failed and drew nothing leaves them out.
+export const lanesCaptionsShown = (phase: LanesFrameState['phase']) =>
+  phase !== 'failed'
