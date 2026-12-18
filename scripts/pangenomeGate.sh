@@ -18,6 +18,8 @@
 #   scripts/pangenomeGate.sh staging <site>    # check every walk dataset on <site> unless the stamp is current
 #   scripts/pangenomeGate.sh production        # exit 1 unless the stamp is current
 #   scripts/pangenomeGate.sh current           # exit 0 if the stamp is current, 1 if not, quietly
+# The pages read their configs from the bucket both sites share, so staging refuses to check or stamp while any
+# config or sidecar differs from its upload stamp: the stamp then names the bytes the checks read.
 # SKIP_PANGENOME_GATE=1 lets a production deploy through unchecked, saying so.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -48,6 +50,27 @@ walk_datasets() {
     return 1
   fi
   echo "$ids"
+}
+
+# The pangenome configs and sidecars whose bytes differ from what upload.sh last put in the bucket, by its stamps
+# (upload_if_changed in lib/common.sh). The pages read these from the bucket both sites share, so a staging pass
+# over a config not uploaded checked other bytes than the ones the hash names. Enumerates as upload.sh does
+unuploaded() {
+  local dir name f
+  (
+    cd website/pangenome-config
+    for dir in */; do
+      name=${dir%/}
+      [ -f "$name.json" ] || continue
+      for f in "$name"/*; do
+        [ -f "$f" ] || continue
+        cmp -s "$f" "$name/.$(basename "$f")-uploaded" || echo "  website/pangenome-config/$f"
+      done
+    done
+    for f in *.json; do
+      cmp -s "$f" ".${f%.json}-uploaded.json" || echo "  website/pangenome-config/$f"
+    done
+  )
 }
 
 passed_hash() { cut -d' ' -f1 "$stamp" 2>/dev/null || true; }
@@ -83,6 +106,16 @@ staging)
   if [ "$want" = "$(passed_hash)" ]; then
     echo "Pangenome gate: inputs unchanged since the browser checks passed ($want); not checking."
     exit 0
+  fi
+  stale=$(unuploaded)
+  if [ -n "$stale" ]; then
+    {
+      echo "Pangenome gate: not checking or stamping. These differ from what upload.sh last put in the bucket the"
+      echo "pages read, so the checks would judge other bytes than the hash names:"
+      echo "$stale"
+      echo "Run website/pangenome-config/upload.sh (run.sh does) first."
+    } >&2
+    exit 1
   fi
   ids=$(walk_datasets)
   echo "Pangenome gate: inputs changed ($want); checking $ids on $site"

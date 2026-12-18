@@ -648,8 +648,11 @@ Since 2026-12-18 three gates keep them on one pipeline:
   `run.sh` deploys staging first where the inputs changed and commits the stamp
   with the upload stamps; `SKIP_PANGENOME_GATE=1` lets production through
   unchecked, saying so. The pangenome configs and sidecars are in the bucket
-  both sites share, so the gate holds the page's code, not a config already
-  uploaded.
+  both sites share, so staging checks the bucket's bytes, and it neither checks
+  nor stamps while any config or sidecar differs from its upload stamp
+  (`upload_if_changed`): a `pnpm deploy:staging` that skipped `upload.sh` would
+  stamp configs the checks never read. The gate holds the page's code, not a
+  config already uploaded, which reaches production before the checks run.
 
 ## A graph page and a walk-rows page
 
