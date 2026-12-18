@@ -793,8 +793,7 @@ offers, read off the page, on hosted main: the reference lane's header must read
 250Kbp, every row be drawn at the reference's scale (its px against its span),
 and no row show a change label. Without `rows.spans` in the link the header
 reads 449Kbp and no row has a span, and it fails. The config canary runs it
-every 6 h; while AMY1's live page has no lanes fold (before it is deployed) it
-says `skip` and exits 0.
+every 6 h, and fails where AMY1's live page has no lanes fold.
 
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%
@@ -885,8 +884,8 @@ differently, 5 of them adjacent (HG02145#1 to HG00438#1 and HG00438#1 to
 NA19036#2 visibly), and one adjacent pair moves under a 0.1% length jitter. At
 400 px wide the row labels crowd (C4's are cut short, AMY1's run over their
 rows). A BED that fails to load shows "Failed to load" on its row without naming
-the file. A browser holding a config from before AMY1 shows the raw lanesConfig
-error in the fold (todo `lanes-failure-plain-reload`).
+the file. A browser holding a config from before AMY1 says "The lanes need a
+newer copy of the page data. Reload the page." in the fold.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the

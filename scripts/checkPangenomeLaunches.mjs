@@ -67,10 +67,8 @@
 // reference lane's header reads the 250 kb the page frames (Kbp as the display
 // prints it), every row is drawn at the reference's scale, its width in px its
 // span over the reference's bp per px, and each row is labelled by its
-// haplotype alone: no change label. A site whose AMY1 page has no lanes fold
-// yet (production before AMY1 is deployed) is reported as skipped, not failed,
-// so the config canary can run it before then; once the fold is there, a
-// missing link fails. Needs no bgzip.
+// haplotype alone: no change label. A site whose AMY1 page has no lanes fold,
+// or whose fold offers no link, fails. Needs no bgzip.
 //
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -919,8 +917,9 @@ async function checkAmy1Multiway() {
     if (!read.fold) {
       await page.close()
       return {
-        skipped: `${pageUrl.href} has no lanes fold: AMY1's page is not on this site yet`,
-        problems,
+        problems: [
+          `${pageUrl.href} has no lanes fold: AMY1's page answers without its own lanes`,
+        ],
         notes,
       }
     }
@@ -1258,21 +1257,17 @@ if (runAmy1) {
   failures += problems.length ? 1 : 0
 }
 if (runAmy1Multiway) {
-  const { skipped, problems, notes } = await checkAmy1Multiway()
+  const { problems, notes } = await checkAmy1Multiway()
   const name = `hprc/amy1: the "${SYNTENY_LINK}" link`
-  if (skipped) {
-    console.log(`skip ${name}\n       ${skipped}`)
-  } else {
-    checked += 1
-    console.log(`${problems.length ? 'FAIL' : 'ok  '} ${name}`)
-    for (const p of problems) {
-      console.log(`       ${p}`)
-    }
-    for (const n of notes) {
-      console.log(`       ${n}`)
-    }
-    failures += problems.length ? 1 : 0
+  checked += 1
+  console.log(`${problems.length ? 'FAIL' : 'ok  '} ${name}`)
+  for (const p of problems) {
+    console.log(`       ${p}`)
   }
+  for (const n of notes) {
+    console.log(`       ${n}`)
+  }
+  failures += problems.length ? 1 : 0
 }
 
 await browser.close()

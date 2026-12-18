@@ -84,8 +84,7 @@ jobs:
               # on hosted main as a reader would: the reference reads 250Kbp,
               # every row drawn at its span, no change labels. It breaks with
               # nothing pushed here when main's display stops honouring
-              # rows.spans. Until AMY1's page is deployed its page has no lanes
-              # fold, and the check says "skip" and exits 0.
+              # rows.spans. A page with no lanes fold fails it too.
               node scripts/checkPangenomeLaunches.mjs --loci amy1-multiway
               echo "amy1 exit=$?"
             } 2>&1

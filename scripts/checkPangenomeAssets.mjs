@@ -121,15 +121,17 @@ if (files.length === 0) {
 }
 
 // GfaTabixAdapter takes a shared PREFIX and appends its files' suffixes
-// itself: `.graph.bed.gz` for gfa-to-tabix's format 2 (`format: 2`), else the
-// `.segs.bed.gz` / `.links.bed.gz` pair. The uri as written is not a fetchable
+// itself, as the graph plugin since 13.0.0 does: the `.segs.bed.gz` /
+// `.links.bed.gz` pair for `format: 1`, else gfa-to-tabix 6's one
+// `.graph.bed.gz`. The uri as written is not a fetchable
 // object, so probing it would 404 on a perfectly good config. Expand it to the
 // files the adapter will really ask for, and to their indexes -- a data file
 // whose index is missing is the failure `check-tabix-indexes` exists for, one
-// tree over. The coarse tier is a second prefix of the same kind.
+// tree over. The coarse tier is a second prefix of the same kind, taking the
+// adapter's `format` unless it states its own.
 function gfaTabixUrls({ uri, format, csi }) {
   const suffixes =
-    format === 2 ? ['.graph.bed.gz'] : ['.segs.bed.gz', '.links.bed.gz']
+    format === 1 ? ['.segs.bed.gz', '.links.bed.gz'] : ['.graph.bed.gz']
   return suffixes.flatMap(suffix => [
     `${uri}${suffix}`,
     `${uri}${suffix}${csi === true ? '.csi' : '.tbi'}`,
@@ -151,7 +153,7 @@ function urlsForAdapter(adapter) {
       ? walksUrls(adapter.walksUri)
       : urlsForUri(adapter)),
     ...(typeof coarse?.uri === 'string'
-      ? gfaTabixUrls({ csi: adapter.csi, ...coarse })
+      ? gfaTabixUrls({ csi: adapter.csi, format: adapter.format, ...coarse })
       : []),
   ]
 }
