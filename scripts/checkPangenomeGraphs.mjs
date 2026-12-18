@@ -282,7 +282,6 @@ const joinedBySize = ds =>
     ...joinRuns(ds.filter(d => changed(d) && small(d))),
     ...joinRuns(ds.filter(d => changed(d) && !small(d))),
   ].toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
-const joined = ds => joinRuns(ds.filter(d => changed(d) && !small(d)))
 // a change at the page's floor, which gfa-tabix's autoFloor sets by the
 // window's width: 50 bp under 25 kb, 1 kb under 300 kb
 const atFloor = floorBp => c =>
@@ -339,12 +338,15 @@ const fits = (cs, marks, tokens) =>
 // the haplotype's own, an insertion 0 bp of the reference's, and a row holds every
 // haplotype spanning the window whose own departures with a side at the
 // panel's floor (`floorBp`, which the reference row's name states), joined
-// as gfa-tabix joins them or not, pair one to one with its changes, same
+// as gfa-tabix joins them (the page's one reading), pair one to one with its changes, same
 // kind, both sides within a tenth or 50 bp and within 1 kb of it, and no
 // other. A haplotype spans the window where gfa-tabix's `calledOver` calls it
 // there, as the page's reader does
 function rowTruths({ rows, departures, region, panel }) {
-  const big = atFloor(panel?.floorBp ?? 1000)
+  if (rows.length > 0 && panel?.floorBp === undefined) {
+    throw new Error('a panel with rows states no floorBp')
+  }
+  const big = atFloor(panel?.floorBp)
   const named = rows.flatMap(r =>
     changes(r.marks).flatMap(m =>
       (m.kind === 'deletion' && m.altLength !== 0) ||
@@ -361,16 +363,7 @@ function rowTruths({ rows, departures, region, panel }) {
         d => d.refEnd >= region.start && d.refStart <= region.end,
       )
       return calledOver(haplotype, region.start, region.end, region)
-        ? [
-            [
-              h,
-              [
-                inWindow.map(piece),
-                joined(inWindow),
-                joinedBySize(inWindow),
-              ].map(cs => cs.filter(big)),
-            ],
-          ]
+        ? [[h, [joinedBySize(inWindow).filter(big)]]]
         : []
     }),
   )
@@ -385,10 +378,9 @@ function rowTruths({ rows, departures, region, panel }) {
         .map(([h]) => h),
     )
   })
-  // A haplotype read one way fits its own row and read another fits a second
-  // row's, as B6's 73 bp replaced by 7 bp at jheh, four pieces under 50 bp,
-  // reads as no change unjoined: it is misplaced only where it fits no
-  // reading of its own row
+  // A haplotype that fits its own row and another, whose names the check's
+  // tolerance cannot tell apart (Arabidopsis's S-locus "~530 bp" and "~560 bp"
+  // rows), is not misplaced
   const placed = new Set(
     rows.flatMap((r, k) => r.members.filter(h => fittingOf[k].has(h))),
   )
