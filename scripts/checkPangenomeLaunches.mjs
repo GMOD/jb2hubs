@@ -52,8 +52,10 @@
 // each row's gene track holding exactly its committed copies, the ribbons
 // between each pair of adjacent rows exactly the snapshot's, no notice and no
 // error on the track; and the served PAF and BEDs (with their .tbi) equal to
-// what the committed build writes: each BED bgzipped and indexed here from
-// the committed copies and compared byte for byte, and the PAF's lines, as
+// what the committed build writes: each BED decompressed and compared with
+// the committed copies, its .tbi queried with @gmod/tabix for every line, per
+// contig and over each line's span (bgzip's bytes differ by htslib version, so
+// they are not compared), and the PAF's lines, as
 // the snapshot keeps them (its first nine fields and rk tag), equal to the
 // snapshot's in order, and its sha256 equal to the one the ribbon build
 // commits beside the snapshot (`pangenome-config/amy1/amy1-ribbons.paf.sha256`;
@@ -62,7 +64,7 @@
 // hosted one (production's lanes page, https://jbrowse.org/pangenome);
 // `--bucket` reads the config and files from another root, rewriting the
 // page's config url to it, as a local server standing in for the bucket
-// needs. bgzip and tabix must be on PATH.
+// needs.
 //
 // AMY1's "Multiway synteny" link (`--loci amy1-multiway`, and every run without
 // --loci) is read off AMY1's page on `--site`, as a reader would follow it, not
@@ -71,13 +73,13 @@
 // prints it), every row is drawn at the reference's scale, its width in px its
 // span over the reference's bp per px, and each row is labelled by its
 // haplotype alone: no change label. A site whose AMY1 page has no lanes fold,
-// or whose fold offers no link, fails. Needs no bgzip.
+// or whose fold offers no link, fails.
 //
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { gunzipSync } from 'node:zlib'
 
 import { launch } from 'puppeteer-core'
 
@@ -479,6 +481,13 @@ const { AMY1_RIBBONS_FILE, assemblyOfRow, copiesFile } =
   await import('../website/src/pangenome/build/pangenomeAmy1Page.ts')
 const { unlistedExamples } =
   await import('../website/src/pangenome/pangenomeExamples.ts')
+const { TabixIndexedFile } = await import(
+  pathToFileURL(
+    createRequire(new URL('../website/package.json', import.meta.url)).resolve(
+      '@gmod/tabix',
+    ),
+  ).href
+)
 
 const runAmy1 =
   datasets.includes(HPRC_DATASET) && (!wanted || wanted.includes('amy1'))
@@ -496,9 +505,54 @@ const rebased = url =>
     ? `${values.bucket}${url.slice(HOSTED_BUCKET.length)}`
     : url
 
-// The served files against the committed build's: each BED and its index
-// rebuilt here from the committed copies, the PAF's lines against the
-// snapshot's, and its bytes against the committed sha256
+// Where the served .tbi does not find the served BED's lines: each contig's
+// whole query must return every line of it, in order, and a query over each
+// line's own span must return that line
+async function indexProblems(name, configUrl, text) {
+  const url = new URL(name, configUrl).href
+  const file = new TabixIndexedFile({ url, tbiUrl: `${url}.tbi` })
+  const query = async (ref, start, end) => {
+    const lines = []
+    await file.getLines(ref, start, end, line => {
+      lines.push(line)
+    })
+    return lines
+  }
+  const problems = []
+  const byContig = Map.groupBy(
+    text.trimEnd().split('\n'),
+    line => line.split('\t')[0],
+  )
+  try {
+    for (const [contig, lines] of byContig) {
+      const whole = await query(contig, undefined, undefined)
+      if (whole.join('\n') !== lines.join('\n')) {
+        problems.push(
+          `${name}.tbi served finds ${whole.length} lines on ${contig}, the BED holds ${lines.length}`,
+        )
+      }
+      for (const line of lines) {
+        const [, start, end] = line.split('\t')
+        if (!(await query(contig, +start, +end)).includes(line)) {
+          problems.push(
+            `${name}.tbi served does not find ${contig}:${start}-${end} over its own span`,
+          )
+        }
+      }
+    }
+  } catch (e) {
+    problems.push(
+      `${name}.tbi served cannot be read: ${e instanceof Error ? e.message : String(e)}`,
+    )
+  }
+  return problems
+}
+
+// The served files against the committed build's: each BED's text against
+// the committed copies, its index by querying the served pair with
+// @gmod/tabix (bgzip's and tabix's bytes differ by htslib version, so the
+// pair is held to what it serves, not to a local rebuild's bytes), the PAF's
+// lines against the snapshot's, and its bytes against the committed sha256
 async function checkAmy1Files(expected, configUrl) {
   const problems = []
   const notes = []
@@ -512,26 +566,22 @@ async function checkAmy1Files(expected, configUrl) {
     }
     return Buffer.from(await res.arrayBuffer())
   }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'amy1-check-'))
   for (const row of expected.rows) {
     const name = copiesFile(assemblyOfRow(row, anchor))
-    const gz = execFileSync('bgzip', ['-c'], { input: copiesBedText(row) })
-    fs.writeFileSync(path.join(tmp, name), gz)
-    execFileSync('tabix', ['-f', '-p', 'bed', path.join(tmp, name)])
-    const tbi = fs.readFileSync(path.join(tmp, `${name}.tbi`))
-    for (const { file, want } of [
-      { file: name, want: gz },
-      { file: `${name}.tbi`, want: tbi },
-    ]) {
-      const got = await read(file)
-      if (got && !got.equals(want)) {
-        problems.push(
-          `${file} served is not what the committed build writes (${got.length} bytes, wanted ${want.length})`,
-        )
-      }
+    const want = copiesBedText(row)
+    const got = await read(name)
+    if (!got) {
+      continue
     }
+    const text = gunzipSync(got).toString('utf8')
+    if (text !== want) {
+      problems.push(
+        `${name} served decompresses to ${text.split('\n').length - 1} lines that are not the committed copies' ${want.split('\n').length - 1}`,
+      )
+      continue
+    }
+    problems.push(...(await indexProblems(name, configUrl, want)))
   }
-  fs.rmSync(tmp, { recursive: true, force: true })
   const paf = await read(AMY1_RIBBONS_FILE)
   if (paf) {
     const got = paf.toString('utf8').trimEnd().split('\n').map(pafRibbonFields)
