@@ -38,7 +38,9 @@ Left, in order:
   `deploy.sh` has waited for the CloudFront invalidation), on the HPRC page.
   A red run leaves the new release served: read it, then fix forward or
   `pnpm rollback`. By hand it exits 1; inside `run.sh` it only warns
-  (`scripts/loadTimesAfterDeploy.sh`), so nothing reads that warning yet.
+  (`scripts/loadTimesAfterDeploy.sh`), telling slow loci from a crash before any
+  tally, and run.sh writes that outcome into its RUN SUMMARY line and the body
+  of its "Updates" commit. Nothing alerts on a red outcome there yet.
 - The scheduled run is not wired. The config canary runs on GitHub's runners,
   where no locus has been timed; a budget guessed there would open false
   issues. Time a `workflow_dispatch` run first, then add a section to

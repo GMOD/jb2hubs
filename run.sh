@@ -378,8 +378,10 @@ elif [ "$DRY_RUN" = false ]; then
     echo "Changes detected (genark=$GENARK_CHANGED ucsc=$UCSC_CHANGED website=$WEBSITE_CHANGED) or prior deploy incomplete; running website deploy..."
     # The deploy ends with the load-time check on the site it published. Red
     # there must not stop this run short of its stamps and commit, which
-    # record a release already served, so it only warns
-    LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy
+    # record a release already served, so it only warns, and its outcome
+    # (passed, over budget, or crashed) goes into the summary and commit below
+    LOAD_TIMES_DIR=$(mktemp -d)
+    LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/production LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy
     rm -f "$DEPLOY_STAMP"
     [ -n "$WEBSITE_TREE" ] && echo "$WEBSITE_TREE" >"$WEBSITE_STAMP"
     WEBSITE_DEPLOYED=yes
@@ -393,7 +395,7 @@ elif [ "$DRY_RUN" = false ]; then
     # commit and push below record what production now serves.
     if staging_config_present; then
       log "Deploying website to staging..."
-      if LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging; then
+      if LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/staging LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging; then
         STAGING_DEPLOYED=yes
       else
         echo "WARNING: staging deploy failed; production is unaffected." >&2
@@ -412,7 +414,12 @@ elif [ "$DRY_RUN" = false ]; then
   # One-line summary so it's easy to confirm from logs that incremental
   # detection is doing its job (e.g. a quiet run should read "all unchanged").
   describe() { [ "$1" = 1 ] && echo "changed" || echo "unchanged"; }
-  log "=== RUN SUMMARY === genark data: $(describe "$GENARK_CHANGED") | ucsc data: $(describe "$UCSC_CHANGED") | website source: $(describe "$WEBSITE_CHANGED") | website deployed: $WEBSITE_DEPLOYED | staging deployed: $STAGING_DEPLOYED"
+  # The load-time check's outcome after each deploy, "not run" where no deploy
+  # reached it.
+  load_times() { cat "${LOAD_TIMES_DIR:-/nonexistent}/$1" 2>/dev/null || echo "not run"; }
+  LOAD_TIMES="load times: $(load_times production) | staging load times: $(load_times staging)"
+  [ -n "${LOAD_TIMES_DIR:-}" ] && rm -rf "$LOAD_TIMES_DIR"
+  log "=== RUN SUMMARY === genark data: $(describe "$GENARK_CHANGED") | ucsc data: $(describe "$UCSC_CHANGED") | website source: $(describe "$WEBSITE_CHANGED") | website deployed: $WEBSITE_DEPLOYED | staging deployed: $STAGING_DEPLOYED | $LOAD_TIMES"
 
   # Scoped to pipeline-generated paths, in the add, the check and the commit,
   # for the reason the hubs commit above gives. hubs/ was committed there;
@@ -432,7 +439,7 @@ elif [ "$DRY_RUN" = false ]; then
   if git diff --cached --quiet -- "${generated_paths[@]}"; then
     echo "No additional changes to commit"
   else
-    git commit -m "Updates" -- "${generated_paths[@]}"
+    git commit -m "Updates" -m "$LOAD_TIMES" -- "${generated_paths[@]}"
   fi
   sync_with_origin || exit 1
   git push
