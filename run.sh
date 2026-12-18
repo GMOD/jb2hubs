@@ -370,6 +370,8 @@ elif [ "$DRY_RUN" = false ]; then
   # still deploys (instead of seeing "nothing changed" and leaving the site
   # permanently stale relative to S3).
   DEPLOY_STAMP=".deploy-pending"
+  # What the pangenome browser gate did this run, for the summary and commit
+  PANGENOME_GATE="inputs already checked"
   if [ "$GENARK_CHANGED" = 1 ] || [ "$UCSC_CHANGED" = 1 ] || [ "$WEBSITE_CHANGED" = 1 ]; then
     touch "$DEPLOY_STAMP"
   fi
@@ -387,11 +389,19 @@ elif [ "$DRY_RUN" = false ]; then
     # so where the inputs changed staging goes first. A red check fails that
     # deploy, which stops the run short of production and its commit, and
     # .deploy-pending makes the next run try again.
+    # SKIP_PANGENOME_GATE=1 sends production out ahead of the checks, which
+    # the summary and the commit then say, with the hash no check has passed
     if ! ./scripts/pangenomeGate.sh current; then
-      staging_config_present || exit 1
-      log "Pangenome inputs changed; deploying staging first, whose browser checks production waits on..."
-      LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/staging LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging
-      STAGING_DEPLOYED=yes
+      if [ -n "${SKIP_PANGENOME_GATE:-}" ]; then
+        PANGENOME_GATE="SKIPPED by SKIP_PANGENOME_GATE=1, inputs $(./scripts/pangenomeGate.sh hash) unchecked"
+        log "WARNING: pangenome gate $PANGENOME_GATE; deploying production without staging's browser checks."
+      else
+        staging_config_present || exit 1
+        log "Pangenome inputs changed; deploying staging first, whose browser checks production waits on..."
+        LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/staging LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy:staging
+        STAGING_DEPLOYED=yes
+        PANGENOME_GATE="checked at staging"
+      fi
     fi
     LOAD_TIMES_OUTCOME=$LOAD_TIMES_DIR/production LOAD_TIMES_REPORT_ONLY=1 pnpm --filter website2 run deploy
     rm -f "$DEPLOY_STAMP"
@@ -433,7 +443,10 @@ elif [ "$DRY_RUN" = false ]; then
   load_times() { cat "${LOAD_TIMES_DIR:-/nonexistent}/$1" 2>/dev/null || echo "not run"; }
   LOAD_TIMES="load times: $(load_times production) | staging load times: $(load_times staging)"
   [ -n "${LOAD_TIMES_DIR:-}" ] && rm -rf "$LOAD_TIMES_DIR"
-  log "=== RUN SUMMARY === genark data: $(describe "$GENARK_CHANGED") | ucsc data: $(describe "$UCSC_CHANGED") | website source: $(describe "$WEBSITE_CHANGED") | website deployed: $WEBSITE_DEPLOYED | staging deployed: $STAGING_DEPLOYED | $LOAD_TIMES"
+  # Each gate a SKIP_* variable let past, so a skipped check is on record
+  GATES="pangenome gate: $PANGENOME_GATE"
+  [ -n "${SKIP_CONFIG_GATE:-}" ] && GATES="$GATES | config gates: SKIPPED by SKIP_CONFIG_GATE=1"
+  log "=== RUN SUMMARY === genark data: $(describe "$GENARK_CHANGED") | ucsc data: $(describe "$UCSC_CHANGED") | website source: $(describe "$WEBSITE_CHANGED") | website deployed: $WEBSITE_DEPLOYED | staging deployed: $STAGING_DEPLOYED | $LOAD_TIMES | $GATES"
 
   # Scoped to pipeline-generated paths, in the add, the check and the commit,
   # for the reason the hubs commit above gives. hubs/ was committed there;
@@ -456,7 +469,7 @@ elif [ "$DRY_RUN" = false ]; then
   if git diff --cached --quiet -- "${generated_paths[@]}"; then
     echo "No additional changes to commit"
   else
-    git commit -m "Updates" -m "$LOAD_TIMES" -- "${generated_paths[@]}"
+    git commit -m "Updates" -m "$LOAD_TIMES" -m "$GATES" -- "${generated_paths[@]}"
   fi
   sync_with_origin || exit 1
   git push
