@@ -2,14 +2,14 @@
 name: pangenome-load-time-gate
 description:
   check-pangenome-load-times times every pangenome locus in a browser and is
-  not yet part of any deploy or scheduled run. LPA fails it on the live site,
-  and the page still reads each window's walks twice.
+  not yet part of any deploy or scheduled run, and the page still reads each
+  window's walks twice.
 metadata:
   category: ready
   area: website
   first_move:
-    'Give LPA the answer it ends with before any walk read, then add the check
-    to the deploy and to the config canary.'
+    'Add the check to the deploy, after the release is served, and to the
+    config canary.'
   order: 2
 ---
 
@@ -26,15 +26,14 @@ a page, and `check-pangenome-graphs` opens only listed examples.
 
 On the live site that day, from ada: the 12 listed HPRC examples pass, AMY1
 fails (its note comes at 17 s) and LPA fails (nothing for 14 s, then only the
-note). AMY1 is fixed on main: a locus with lanes of its own is answered with no
-walk read.
+note). Both are fixed on main: a locus with lanes of its own is answered with
+no walk read, and a window whose rows are withheld says so as soon as its walks
+are read (1.5 s at LPA), while its graph is still being tried. A visitor who
+types "LPA" gets the gene's 153 kb window, which opens in JBrowse only and
+never read its walks; the wait was at the locus's own 130 kb window.
 
 Left, in order:
 
-- LPA: the page should know before reading that its changes are not listed.
-  A flag on the locus is enough only with a check that reads the walk file and
-  fails where rows or a graph would show; `check-pangenome-graphs` opens listed
-  examples only, so it does not hold AMY1's or LPA's case today.
 - Wire the check in: after the deploy against the new release, and on the
   schedule the config canary runs on. It needs a served site, so it cannot run
   before the build.

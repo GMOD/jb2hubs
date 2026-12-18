@@ -122,7 +122,10 @@ export const graphLeavesOutMany = (
 
 // What a window's answer shows: its rows unless too many haplotypes are in
 // none, its graph unless the graph tests refuse it, and a note where either
-// is withheld, once its drawing has settled
+// is withheld. A window whose rows are withheld says so as soon as its walks
+// are read, while its graph is still being tried: LPA's window said nothing for
+// the seconds its graph took to cut, then only that. The note about a graph
+// waits for the drawing to settle
 export function answerParts({
   unplaced,
   nodes,
@@ -148,14 +151,12 @@ export function answerParts({
   return {
     rows: !unplaced,
     graph,
-    note: pending
-      ? undefined
-      : unplaced
-        ? drawn
-          ? GRAPH_SHOWN_NOTE
-          : NOT_LISTED
-        : graph
-          ? undefined
-          : NOT_DRAWN,
+    note: unplaced
+      ? drawn && !pending
+        ? GRAPH_SHOWN_NOTE
+        : NOT_LISTED
+      : pending || graph
+        ? undefined
+        : NOT_DRAWN,
   }
 }

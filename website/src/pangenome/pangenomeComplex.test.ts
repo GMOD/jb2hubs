@@ -295,10 +295,16 @@ test('rows refused and graph refused: neither, and changes not listed', () => {
   }
 })
 
-test('a window says nothing before its drawing settles', () => {
-  for (const unplaced of [true, false]) {
-    assert.strictEqual(answerParts({ unplaced, pending: true }).note, undefined)
-  }
+test('before its drawing settles a window says only that its changes are not listed, where they are not', () => {
+  assert.strictEqual(
+    answerParts({ unplaced: false, pending: true }).note,
+    undefined,
+  )
+  assert.strictEqual(
+    answerParts({ unplaced: true, pending: true }).note,
+    NOT_LISTED,
+  )
+  assert.ok(GRAPH_SHOWN_NOTE.startsWith(NOT_LISTED))
 })
 
 test('rows refused where the drawing failed unrefused says only that changes are not listed', () => {
