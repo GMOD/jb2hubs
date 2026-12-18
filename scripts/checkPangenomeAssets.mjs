@@ -423,9 +423,36 @@ const inconsistent = configs.filter(c => c.versions.length > 1)
 // build cannot read, against the headers they were generated from
 const { PANGENOME_DATASETS } =
   await import('../website/src/pangenome/pangenomeDataset.ts')
-const { readHaplotypeCounts } =
+const { haplotypeCounts, readHaplotypeNames } =
   await import('../website/src/pangenome/pangenomeHaplotypeCounts.ts')
+const { EXCLUDED_SAMPLES } =
+  await import('../website/src/pangenome/pangenomeSvStates.ts')
 const methodProblems = []
+// The walk shape's haplotype rule, exactly: every compared haplotype the walk
+// file's header names has an assembly in the config, aliased to it, which the
+// lane track maps it to. pangenomePipeline.test.ts can only count them, since
+// CI reads no header.
+const unmapped = (dataset, names) => {
+  const config = configs.find(
+    c => c.file === `${dataset.graphBrowser.bucketDir}.json`,
+  )
+  const json = config ? JSON.parse(config.text) : { assemblies: [], tracks: [] }
+  const lanes = json.tracks.find(
+    t => t.trackId === dataset.graphBrowser.haplotypeLanesTrackId,
+  )
+  const mapped = new Set(
+    Object.entries(lanes?.adapter.assemblyNameToPanSN ?? {})
+      .filter(([name, pansn]) =>
+        json.assemblies.some(
+          a => a.name === name && (a.aliases ?? []).includes(pansn),
+        ),
+      )
+      .map(([, pansn]) => pansn),
+  )
+  return names.filter(
+    n => !EXCLUDED_SAMPLES.includes(n.split('#')[0]) && !mapped.has(n),
+  )
+}
 for (const dataset of PANGENOME_DATASETS) {
   const readme = await head(dataset.build.readmeUrl)
   const served =
@@ -435,7 +462,15 @@ for (const dataset of PANGENOME_DATASETS) {
       `${dataset.id}: README ${dataset.build.readmeUrl} answered ${served.why}`,
     )
   }
-  const counts = JSON.stringify(await readHaplotypeCounts(dataset))
+  const names = await readHaplotypeNames(dataset)
+  const counts = JSON.stringify(haplotypeCounts(names))
+  const missing = dataset.walksUrl === undefined ? [] : unmapped(dataset, names)
+  if (missing.length > 0) {
+    methodProblems.push(
+      `${dataset.id}: ${missing.length} haplotype(s) of the walk file have no ` +
+        `assembly the lane track maps them to: ${missing.slice(0, 5).join(', ')}`,
+    )
+  }
   if (counts !== JSON.stringify(dataset.haplotypeCounts)) {
     methodProblems.push(
       `${dataset.id}: the header reads ${counts}, the page states ` +

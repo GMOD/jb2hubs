@@ -1,0 +1,151 @@
+import assert from 'node:assert'
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+
+import { PANGENOME_DATASETS } from './pangenomeDataset.ts'
+import {
+  ON_MINIGRAPH,
+  WALK_SHAPE_OWED,
+  mcCallsetUrl,
+  walkShapeProblems,
+} from './pangenomePipeline.ts'
+
+import type { GraphConfig } from './pangenomePipeline.ts'
+
+// The only datasets ever let off the walk shape. It never grows: a new
+// dataset is built on the walk pipeline, and one that leaves ON_MINIGRAPH
+// leaves this list in the same change.
+const EVER_ON_MINIGRAPH = ['mouse', 'bovine', 'tomato']
+
+const CONFIG_DIR = new URL('../../pangenome-config/', import.meta.url)
+
+const configOf = (bucketDir: string) =>
+  JSON.parse(
+    readFileSync(new URL(`${bucketDir}.json`, CONFIG_DIR), 'utf8'),
+  ) as GraphConfig
+
+const callsetScripts = readdirSync(CONFIG_DIR)
+  .filter(f => /^build\w+SvCallset\.sh$/.test(f))
+  .map(f => readFileSync(new URL(f, CONFIG_DIR), 'utf8'))
+
+const onWalks = PANGENOME_DATASETS.filter(d => !(d.id in ON_MINIGRAPH))
+
+test('the minigraph list only shrinks, and names datasets that exist', () => {
+  for (const [id, { reason, todo }] of Object.entries(ON_MINIGRAPH)) {
+    assert.ok(
+      EVER_ON_MINIGRAPH.includes(id),
+      `${id} joined ON_MINIGRAPH; a new dataset is built on the walk pipeline`,
+    )
+    assert.ok(
+      PANGENOME_DATASETS.some(d => d.id === id),
+      `${id} is on ON_MINIGRAPH but is no dataset; remove it`,
+    )
+    assert.ok(reason.length > 0 && todo.length > 0, `${id} states its reason`)
+    assert.ok(
+      readFileSync(new URL(`../../../${todo}`, import.meta.url), 'utf8'),
+      `${id}'s todo ${todo} exists`,
+    )
+  }
+})
+
+test('a dataset on the minigraph list has no walk file until it leaves it', () => {
+  for (const dataset of PANGENOME_DATASETS.filter(d => d.id in ON_MINIGRAPH)) {
+    assert.equal(
+      dataset.walksUrl,
+      undefined,
+      `${dataset.id} reads walks now; remove it from ON_MINIGRAPH so the walk shape holds it`,
+    )
+  }
+})
+
+// A guard on the gate itself: a derivation that yields none checks nothing
+test('the walk shape holds at least one dataset', () => {
+  assert.ok(onWalks.length > 0)
+})
+
+for (const dataset of onWalks) {
+  test(`${dataset.id} keeps the walk dataset's shape`, () => {
+    const owed = WALK_SHAPE_OWED[dataset.id] ?? {}
+    const problems = walkShapeProblems(
+      dataset,
+      configOf(dataset.graphBrowser.bucketDir),
+      callsetScripts,
+    )
+    const unowed = problems.filter(p => owed[p.rule] === undefined)
+    assert.deepEqual(
+      unowed.map(p => `${p.rule}: ${p.problem}`),
+      [],
+      `${dataset.id} departs from the walk shape`,
+    )
+    for (const rule of Object.keys(owed)) {
+      assert.ok(
+        problems.some(p => p.rule === rule),
+        `${dataset.id} meets "${rule}" now; remove it from WALK_SHAPE_OWED`,
+      )
+    }
+  })
+}
+
+test('the owed list names walk datasets only', () => {
+  for (const id of Object.keys(WALK_SHAPE_OWED)) {
+    assert.ok(
+      onWalks.some(d => d.id === id),
+      `${id} is in WALK_SHAPE_OWED but is no walk dataset`,
+    )
+  }
+})
+
+test('the shape refuses a minigraph dataset', () => {
+  const mouse = PANGENOME_DATASETS.find(d => d.id === 'mouse')!
+  const rules = new Set(
+    walkShapeProblems(
+      mouse,
+      configOf(mouse.graphBrowser.bucketDir),
+      callsetScripts,
+    ).map(p => p.rule),
+  )
+  for (const rule of ['walks', 'cactus', 'callset', 'lanes', 'files']) {
+    assert.ok(rules.has(rule as never), `mouse fails "${rule}"`)
+  }
+})
+
+test('the shape refuses a graph file outside the prefix', () => {
+  const rice = PANGENOME_DATASETS.find(d => d.id === 'rice')!
+  const config = configOf(rice.graphBrowser.bucketDir)
+  const mixed: GraphConfig = {
+    ...config,
+    tracks: config.tracks.map(t =>
+      t.trackId === rice.graphBrowser.bubblesTrackId
+        ? {
+            ...t,
+            adapter: {
+              ...t.adapter,
+              uri: 'https://jbrowse.org/demos/rice_pangenome/rice-agis1-minigraph.bubbles.bed.gz',
+            },
+          }
+        : t,
+    ),
+  }
+  assert.deepEqual(
+    walkShapeProblems(rice, mixed, callsetScripts).map(p => p.rule),
+    ['files'],
+  )
+})
+
+test('a callset build names the url it publishes', () => {
+  assert.equal(
+    mcCallsetUrl(
+      [
+        'FORMAT=v4',
+        'DEST=jbrowse-data:jbrowse.org/pangenome/fly-dm6/sv-callset',
+        'VCF=https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.wave.vcf.gz',
+        'source mcSvCallset.sh',
+      ].join('\n'),
+    ),
+    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v4.vcf.gz',
+  )
+  assert.equal(
+    mcCallsetUrl('FORMAT=v2\nDEST=jbrowse-data:jbrowse.org/x\nVCF=a.vcf.gz'),
+    undefined,
+  )
+})
