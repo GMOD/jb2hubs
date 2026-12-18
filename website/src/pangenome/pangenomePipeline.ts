@@ -49,9 +49,9 @@ export type WalkRule =
   | 'alleles'
   | 'examples'
 
-// What a walk dataset still lacks of the shape, by rule, each with why and
-// what it waits on. Like the list above it only shrinks: an entry whose rule
-// the dataset now meets fails until it is removed.
+// What a walk dataset still lacks of the shape, by rule, each with why. Like
+// the list above it only shrinks: the test names the only entries it may hold,
+// and an entry whose rule the dataset now meets fails until it is removed.
 export const WALK_SHAPE_OWED: Readonly<
   Record<string, Partial<Record<WalkRule, string>>>
 > = {

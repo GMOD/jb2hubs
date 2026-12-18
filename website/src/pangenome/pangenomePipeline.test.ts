@@ -17,6 +17,10 @@ import type { GraphConfig } from './pangenomePipeline.ts'
 // leaves this list in the same change.
 const EVER_ON_MINIGRAPH = ['mouse', 'bovine', 'tomato']
 
+// The only departures from the walk shape ever owed, by dataset. It never
+// grows either: a walk dataset that lacks a piece gets it before it ships
+const EVER_OWED: Record<string, string[]> = { dog: ['tutorial'] }
+
 const CONFIG_DIR = new URL('../../pangenome-config/', import.meta.url)
 
 const configOf = (bucketDir: string) =>
@@ -86,12 +90,18 @@ for (const dataset of onWalks) {
   })
 }
 
-test('the owed list names walk datasets only', () => {
-  for (const id of Object.keys(WALK_SHAPE_OWED)) {
+test('the owed list only shrinks, and names walk datasets only', () => {
+  for (const [id, owed] of Object.entries(WALK_SHAPE_OWED)) {
     assert.ok(
       onWalks.some(d => d.id === id),
       `${id} is in WALK_SHAPE_OWED but is no walk dataset`,
     )
+    for (const rule of Object.keys(owed)) {
+      assert.ok(
+        EVER_OWED[id]?.includes(rule),
+        `${id} owes "${rule}" anew; a walk dataset meets the shape before it ships`,
+      )
+    }
   }
 })
 
