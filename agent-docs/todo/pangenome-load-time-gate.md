@@ -39,8 +39,6 @@ Left, in order:
   A red run leaves the new release served: read it, then fix forward or
   `pnpm rollback`. By hand it exits 1; inside `run.sh` it only warns
   (`scripts/loadTimesAfterDeploy.sh`), so nothing reads that warning yet.
-  A wait on the invalidation that times out still fails `run.sh` after the
-  switch.
 - The scheduled run is not wired. The config canary runs on GitHub's runners,
   where no locus has been timed; a budget guessed there would open false
   issues. Time a `workflow_dispatch` run first, then add a section to

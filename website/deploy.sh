@@ -52,7 +52,8 @@ invalidate() {
   local id
   id=$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' \
     --query Invalidation.Id --output text)
-  aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$id"
+  aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$id" ||
+    echo "WARNING: invalidation $id had not completed when the wait gave up" >&2
 }
 
 if [[ $rollback -eq 1 ]]; then
