@@ -54,8 +54,10 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'forked (f)',
     names: ['forked', 'f'],
     fullName: 'forked bristle locus',
+    // Starts 1.8 kb past both Canton-S lines' 7.4 kb insertion at 17,228,200,
+    // which the graph's 1 kb flank drew beside a reference row naming none.
     chrom: 'chrX',
-    start: 17_229_000,
+    start: 17_230_000,
     end: 17_284_000,
   },
   {
@@ -102,9 +104,11 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     // No known allele: dm6 lacks the Accord insertion 291 bp before Cyp6g1, and
     // no haplotype carries it alone. RVC3_B4, Wild5B_A6 and SAMry506_AB8 carry
     // 17 to 44 kb from that site, as the minigraph callset has them, not
-    // matched to Schmidt et al.'s Accord, HMS-Beagle and P alleles.
+    // matched to Schmidt et al.'s Accord, HMS-Beagle and P alleles. Starts
+    // 1.6 kb past BS1_A3's 5.4 kb insertion at 12,179,385, which the graph's
+    // 1 kb flank drew beside a reference row naming none.
     chrom: 'chr2R',
-    start: 12_180_000,
+    start: 12_181_000,
     end: 12_195_000,
   },
 ]
