@@ -75,14 +75,85 @@ export interface GraphConfig {
       assemblyNameToPanSN?: Record<string, string>
     }
   }[]
+  aggregateTextSearchAdapters?: unknown[]
 }
 
-// The graph plugin's adapters, whose files are the graph's own
-const GRAPH_ADAPTERS = new Set([
-  'GfaTabixAdapter',
-  'MinigraphBubbleAdapter',
-  'GfaWalksSyntenyAdapter',
-])
+// A graph file is the dataset's `filePrefix` then `.`, so a sibling build's
+// `<prefix>-minigraph-v1.bubbles.bed.gz` is no graph file. The one exception
+// by name: HPRC's walk file carries its walk format in its prefix
+// (PANGENOME_PORTAL.md), so a later format gets a new name beside the one
+// deployed pages read.
+export const GRAPH_FILE_EXCEPTIONS: Readonly<Record<string, string>> = {
+  hprc: 'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.',
+}
+
+// The files a walk dataset's config reads that are neither the graph's, its
+// callset, its own bucket's nor its reference assembly's, each by url with
+// its role. A url here the config no longer reads fails, and a url the
+// config reads that is no graph file and not here fails, a minigraph VCF on
+// a VcfTabixAdapter included.
+export const REFERENCE_FILES: Readonly<
+  Record<string, Readonly<Record<string, string>>>
+> = {
+  hprc: {
+    'https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz': 'reference genes',
+    'https://jbrowse.org/ucsc/hg38/trix/hg38.ix': 'reference gene search',
+    'https://jbrowse.org/ucsc/hg38/trix/hg38.ixx': 'reference gene search',
+    'https://jbrowse.org/demos/hprc/hprc_curated_vntrs.bed':
+      'curated VNTR catalogue on GRCh38',
+    'https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20210124.SV_Illumina_Integration/1KGP_3202.Illumina_ensemble_callset.freeze_V1.vcf.gz':
+      'short-read SV callset to compare against (1KGP)',
+    'https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/HGSVC3/release/Variant_Calls/1.0/GRCh38/variants_GRCh38_sv_insdel_sym_HGSVC2024v1.0.vcf.gz':
+      'long-read SV callset to compare against (HGSVC3)',
+    'https://hgdownload.soe.ucsc.edu/gbdb/hg38/hprcArrV1/hprcArrInvV1.bb':
+      "UCSC's HPRC inversion track",
+    'https://hgdownload.soe.ucsc.edu/gbdb/hg38/hprcArrV1/hprcArrDupV1.bb':
+      "UCSC's HPRC duplication track",
+  },
+  arabidopsis: {
+    'https://hgdownload.soe.ucsc.edu/hubs/GCF/000/001/735/GCF_000001735.4/bbi/GCF_000001735.4_TAIR10.1.ncbiRefSeqCurated.bb':
+      'reference genes',
+    'https://jbrowse.org/hubs/genark/GCF/000/001/735/GCF_000001735.4/trix/GCF_000001735.4.ix':
+      'reference gene search',
+    'https://jbrowse.org/hubs/genark/GCF/000/001/735/GCF_000001735.4/trix/GCF_000001735.4.ixx':
+      'reference gene search',
+    'https://jbrowse.org/demos/arabidopsis_pangenome/syri_regions.bed.gz':
+      'SyRI structural annotation on TAIR10',
+  },
+  fly: {
+    'https://jbrowse.org/ucsc/dm6/ncbiRefSeq.gff.gz': 'reference genes',
+    'https://jbrowse.org/ucsc/dm6/trix/dm6.ix': 'reference gene search',
+    'https://jbrowse.org/ucsc/dm6/trix/dm6.ixx': 'reference gene search',
+  },
+  rice: {
+    'https://hgdownload.soe.ucsc.edu/hubs/GCF/034/140/825/GCF_034140825.1/bbi/GCF_034140825.1_ASM3414082v1.ncbiRefSeq.bb':
+      'reference genes',
+    'https://jbrowse.org/hubs/genark/GCF/034/140/825/GCF_034140825.1/trix/GCF_034140825.1.ix':
+      'reference gene search',
+    'https://jbrowse.org/hubs/genark/GCF/034/140/825/GCF_034140825.1/trix/GCF_034140825.1.ixx':
+      'reference gene search',
+  },
+  dog: {
+    'https://jbrowse.org/ucsc/canFam4/ncbiRefSeq.gff.gz': 'reference genes',
+    'https://jbrowse.org/ucsc/canFam4/trix/canFam4.ix': 'reference gene search',
+    'https://jbrowse.org/ucsc/canFam4/trix/canFam4.ixx':
+      'reference gene search',
+  },
+}
+
+// Every file url under `node`: a string at a `uri`, a `…Uri` or a
+// `chromSizes` key, at any depth
+function fileUrls(node: unknown, key = ''): string[] {
+  if (typeof node === 'string') {
+    return /^(uri|\w+Uri|chromSizes)$/.test(key) ? [node] : []
+  }
+  if (node && typeof node === 'object') {
+    return Object.entries(node).flatMap(([k, v]) =>
+      fileUrls(v, Array.isArray(node) ? key : k),
+    )
+  }
+  return []
+}
 
 const shellValue = (script: string, name: string) =>
   new RegExp(`^${name}=(\\S*)$`, 'm').exec(script)?.[1]
@@ -213,18 +284,72 @@ export function walkShapeProblems(
       fail('files', `${g.bucketDir}.json has no track ${id}`)
     }
   }
-  for (const track of config.tracks.filter(t =>
-    GRAPH_ADAPTERS.has(t.adapter.type),
-  )) {
-    const { uri, walksUri, coarse } = track.adapter
-    for (const url of [uri, walksUri, coarse?.uri]) {
-      if (url !== undefined && !url.startsWith(filePrefix)) {
-        fail('files', `${track.trackId} reads ${url}, outside ${filePrefix}`)
-      }
+  // Every file the config reads, by its provenance: the graph's (under the
+  // prefix then `.`), the callset, the dataset's own bucket (written from
+  // pangenome-config by upload.sh and its build scripts; a VCF there is the
+  // callset or nothing), the reference assembly's own files, or a reference
+  // file listed by role
+  const graphPrefixes = [
+    `${filePrefix}.`,
+    ...(GRAPH_FILE_EXCEPTIONS[dataset.id]
+      ? [GRAPH_FILE_EXCEPTIONS[dataset.id]!]
+      : []),
+  ]
+  const isGraphFile = (url: string) =>
+    graphPrefixes.some(prefix => url.startsWith(prefix))
+  const ownBucket = bucketUrl(g, '')
+  const listed = REFERENCE_FILES[dataset.id] ?? {}
+  const read = new Set<string>()
+  const judge = (where: string, url: string, referenceAssembly: boolean) => {
+    const abs = new URL(url, ownBucket).href
+    read.add(abs)
+    const own =
+      abs.startsWith(ownBucket) &&
+      !/\.vcf(\.gz)?$/.test(abs) &&
+      !abs.startsWith(bucketUrl(g, 'sv-callset/'))
+    if (
+      !isGraphFile(abs) &&
+      abs !== callset &&
+      !own &&
+      !referenceAssembly &&
+      listed[abs] === undefined
+    ) {
+      fail(
+        'files',
+        `${where} reads ${abs}, which is no graph file (${graphPrefixes.join(' or ')}), not its callset, its bucket's or its reference's, and no listed reference file`,
+      )
     }
   }
-  if (walksUrl !== undefined && !walksUrl.startsWith(filePrefix)) {
-    fail('files', `its walk file ${walksUrl} is outside ${filePrefix}`)
+  for (const assembly of config.assemblies) {
+    for (const url of fileUrls(assembly)) {
+      judge(
+        `assembly ${assembly.name}`,
+        url,
+        assembly.name === dataset.reference.assembly,
+      )
+    }
+  }
+  for (const track of config.tracks) {
+    for (const url of fileUrls(track.adapter)) {
+      judge(track.trackId, url, false)
+    }
+  }
+  for (const url of fileUrls(config.aggregateTextSearchAdapters)) {
+    judge('the text search', url, false)
+  }
+  for (const url of Object.keys(listed)) {
+    if (!read.has(url)) {
+      fail(
+        'files',
+        `REFERENCE_FILES lists ${url}, which its config no longer reads`,
+      )
+    }
+  }
+  if (walksUrl !== undefined && !isGraphFile(walksUrl)) {
+    fail(
+      'files',
+      `its walk file ${walksUrl} is no graph file (${graphPrefixes.join(' or ')})`,
+    )
   }
   // minigraph's graph file; a Minigraph-Cactus graph publishes `.gfa.gz`
   if (dataset.sizes['.rgfa.gz'] !== undefined) {

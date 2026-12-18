@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { PANGENOME_DATASETS } from './pangenomeDataset.ts'
 import {
   ON_MINIGRAPH,
+  REFERENCE_FILES,
   WALK_SHAPE_OWED,
   mcCallsetUrl,
   walkShapeProblems,
@@ -140,6 +141,84 @@ test('the shape refuses a graph file outside the prefix', () => {
     walkShapeProblems(rice, mixed, callsetScripts).map(p => p.rule),
     ['files'],
   )
+})
+
+// The rice config with one file swapped or added, judged on files alone
+function riceFilesWith(edit: (config: GraphConfig) => GraphConfig) {
+  const rice = PANGENOME_DATASETS.find(d => d.id === 'rice')!
+  const config = configOf(rice.graphBrowser.bucketDir)
+  return walkShapeProblems(rice, edit(config), callsetScripts)
+    .filter(p => p.rule === 'files')
+    .map(p => p.problem)
+}
+
+test("the shape refuses a sibling build's file that shares the prefix", () => {
+  const problems = riceFilesWith(config => ({
+    ...config,
+    tracks: config.tracks.map(t =>
+      t.trackId === 'rice_minigraph_bubbles'
+        ? {
+            ...t,
+            adapter: {
+              ...t.adapter,
+              uri: 'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc-minigraph-v1.bubbles.bed.gz',
+            },
+          }
+        : t,
+    ),
+  }))
+  assert.equal(problems.length, 1)
+  assert.match(problems[0]!, /rice-agis1-mc-minigraph-v1\.bubbles/)
+})
+
+test('the shape refuses a minigraph VCF on a non-graph adapter', () => {
+  const problems = riceFilesWith(config => ({
+    ...config,
+    tracks: [
+      ...config.tracks,
+      {
+        trackId: 'rice_mg_calls',
+        adapter: {
+          type: 'VcfTabixAdapter',
+          uri: 'https://jbrowse.org/demos/rice_pangenome/rice-agis1-minigraph.call.vcf.gz',
+        },
+      },
+    ],
+  }))
+  assert.equal(problems.length, 1)
+  assert.match(problems[0]!, /rice_mg_calls reads/)
+})
+
+test('the shape refuses a VCF in the bucket that is not the callset', () => {
+  const problems = riceFilesWith(config => ({
+    ...config,
+    tracks: [
+      ...config.tracks,
+      {
+        trackId: 'rice_old_calls',
+        adapter: {
+          type: 'VcfTabixAdapter',
+          uri: 'sv-callset/rice-agis1-mc.sv.v3.vcf.gz',
+        },
+      },
+    ],
+  }))
+  assert.equal(problems.length, 1)
+})
+
+test('the reference file list names walk datasets and files they read', () => {
+  for (const id of Object.keys(REFERENCE_FILES)) {
+    assert.ok(
+      onWalks.some(d => d.id === id),
+      `${id} is no walk dataset`,
+    )
+  }
+  const problems = riceFilesWith(config => ({
+    ...config,
+    tracks: config.tracks.filter(t => t.adapter.type !== 'BigBedAdapter'),
+  }))
+  assert.deepEqual(problems.length, 1)
+  assert.match(problems[0]!, /no longer reads/)
 })
 
 test('a callset build names the url it publishes', () => {
