@@ -9,8 +9,9 @@ export type LanesFrameState =
 
 export const LANES_DEADLINE_MS = WALK_FORMS_DEADLINE_MS
 
-export const LANES_BEHIND =
-  'The lanes need a newer copy of the page data. Reload the page.'
+// The lanes page read the config fresh and found no lanes track of the name
+// asked for (`ConfigLacksLanes`), so a reload would only read it again.
+export const LANES_ABSENT = "The site's data has no lanes for this window."
 
 export const lanesFrameStep = (
   state: LanesFrameState,
@@ -20,15 +21,15 @@ export const lanesFrameStep = (
     ? state
     : event.type === 'error'
       ? { phase: 'failed', why: `The lanes did not draw: ${event.message}` }
-      : event.type === 'behind'
-        ? { phase: 'failed', why: LANES_BEHIND }
+      : event.type === 'lacks-lanes'
+        ? { phase: 'failed', why: LANES_ABSENT }
         : event.type === 'deadline'
-        ? state.phase === 'reading'
-          ? {
-              phase: 'failed',
-              why: `The lanes did not draw in ${LANES_DEADLINE_MS / 1000} s.`,
-            }
-          : state
-        : event.type === 'ready'
-          ? { phase: 'ready', height: event.height }
-          : { ...state, height: event.height }
+          ? state.phase === 'reading'
+            ? {
+                phase: 'failed',
+                why: `The lanes did not draw in ${LANES_DEADLINE_MS / 1000} s.`,
+              }
+            : state
+          : event.type === 'ready'
+            ? { phase: 'ready', height: event.height }
+            : { ...state, height: event.height }

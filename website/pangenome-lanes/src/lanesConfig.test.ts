@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { addRelativeUris } from '@jbrowse/core/util/addRelativeUris'
 import { lanePitch } from 'hubtools/lanePitch'
 
-import { ConfigBehindPage, lanesConfig } from './lanesConfig.ts'
+import { ConfigLacksLanes, fetchConfig, lanesConfig } from './lanesConfig.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
 
@@ -89,8 +89,20 @@ test('a gene file named relative to the config reads from beside it', () => {
 test('a track the config lacks is refused', () => {
   assert.throws(
     () => lanesConfig(served(), { ...query, trackId: 'nope' }),
-    ConfigBehindPage,
+    ConfigLacksLanes,
   )
+})
+
+// The hosted config has no Cache-Control: read by default, a browser may serve
+// a copy from before the lanes track was added, which no reload refreshes.
+test('the config is revalidated on every read', async t => {
+  const asked: (RequestInit | undefined)[] = []
+  t.mock.method(globalThis, 'fetch', (_: string, init?: RequestInit) => {
+    asked.push(init)
+    return Promise.resolve(Response.json({ assemblies: [], tracks: [] }))
+  })
+  await fetchConfig(CONFIG_URL)
+  assert.equal(asked[0]?.cache, 'no-cache')
 })
 
 test('a plugin loads only from under the plugin bucket', () => {

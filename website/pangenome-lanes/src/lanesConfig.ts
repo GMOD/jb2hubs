@@ -41,17 +41,23 @@ export class ConfigUnreadable extends Error {
   }
 }
 
-// The config has no lanes track of the name the page asks for: the page is
-// newer than the config this browser holds.
-export class ConfigBehindPage extends Error {
+// The config, read fresh (`fetchConfig`), has no lanes track of the name the
+// page asks for: the config the page names was not uploaded with that track,
+// or the page asks for one by a name it does not have. A reload reads the
+// same config, so it helps neither.
+export class ConfigLacksLanes extends Error {
   constructor(url: string, trackId: string) {
     super(`${url} has no ${LANES_DISPLAY} on a track ${trackId}`)
-    this.name = 'ConfigBehindPage'
+    this.name = 'ConfigLacksLanes'
   }
 }
 
+// Revalidated on every read: the hosted config has no Cache-Control, so a
+// browser would otherwise serve a copy by its own guess at freshness, and a
+// copy from before a track was added reads as a config without the track.
 export async function fetchConfig(url: string) {
   const res = await fetch(url, {
+    cache: 'no-cache',
     signal: AbortSignal.timeout(CONFIG_DEADLINE_MS),
   })
   if (!res.ok) {
@@ -70,7 +76,7 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
   const lanesTrack = config.tracks.find(t => t.trackId === query.trackId)
   const lanesDisplay = lanesTrack?.displays?.find(d => d.type === LANES_DISPLAY)
   if (!anchor || !lanesTrack || !lanesDisplay) {
-    throw new ConfigBehindPage(query.config, query.trackId)
+    throw new ConfigLacksLanes(query.config, query.trackId)
   }
   const anchorNames = new Set([anchor.name, ...(anchor.aliases ?? [])])
   const haplotypes = query.lanes.map(l => l.haplotype)

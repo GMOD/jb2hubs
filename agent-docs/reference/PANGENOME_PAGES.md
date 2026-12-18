@@ -885,8 +885,10 @@ differently, 5 of them adjacent (HG02145#1 to HG00438#1 and HG00438#1 to
 NA19036#2 visibly), and one adjacent pair moves under a 0.1% length jitter. At
 400 px wide the row labels crowd (C4's are cut short, AMY1's run over their
 rows). A BED that fails to load shows "Failed to load" on its row without naming
-the file. A browser holding a config from before AMY1 says "The lanes need a
-newer copy of the page data. Reload the page." in the fold.
+the file. The lanes page reads the config with `cache: 'no-cache'`, since the
+hosted config.json has no Cache-Control and a browser's own guess at freshness
+kept a copy from before AMY1 through a reload; a config so read without the
+lanes track says "The site's data has no lanes for this window." in the fold.
 
 A hand-rolled SVG of the same lanes (each walk's steps joined into blocks on the
 reference, the haplotype's genes carried through them) was built on the

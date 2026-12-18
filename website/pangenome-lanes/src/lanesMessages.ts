@@ -6,7 +6,7 @@ export type LanesMessage =
   | { type: 'ready'; height: number }
   | { type: 'height'; height: number }
   | { type: 'error'; message: string }
-  | { type: 'behind' }
+  | { type: 'lacks-lanes' }
 
 const isHeight = (v: unknown) => isNumber(v) && Number.isFinite(v) && v >= 0
 
@@ -16,8 +16,8 @@ export function lanesMessageOf(data: unknown): LanesMessage | undefined {
       ? { type: data.type, height: Number(data.height) }
       : data.type === 'error' && isString(data.message)
         ? { type: 'error', message: data.message }
-        : data.type === 'behind'
-          ? { type: 'behind' }
+        : data.type === 'lacks-lanes'
+          ? { type: 'lacks-lanes' }
           : undefined
     : undefined
 }

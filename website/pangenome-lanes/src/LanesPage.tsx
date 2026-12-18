@@ -10,7 +10,7 @@ import {
 } from '@jbrowse/react-linear-genome-view2'
 import { reaction } from 'mobx'
 
-import { ConfigBehindPage, fetchConfig, lanesConfig } from './lanesConfig.ts'
+import { ConfigLacksLanes, fetchConfig, lanesConfig } from './lanesConfig.ts'
 import { lanesEnvelope, messageOf } from './lanesMessages.ts'
 
 import type { LanesMessage } from './lanesMessages.ts'
@@ -26,13 +26,13 @@ const pageHeight = () =>
   Math.ceil(document.documentElement.getBoundingClientRect().height)
 
 // The parent keeps the first failure it hears, so the plain line it shows for
-// a config behind the page stands when the boundary posts the error after it.
+// a config without the lanes stands when the boundary posts the error after it.
 function lanesConfigOrSay(json: unknown, query: LanesQuery) {
   try {
     return lanesConfig(json, query)
   } catch (e) {
-    if (e instanceof ConfigBehindPage) {
-      postToParent({ type: 'behind' })
+    if (e instanceof ConfigLacksLanes) {
+      postToParent({ type: 'lacks-lanes' })
     }
     throw e
   }

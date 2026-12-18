@@ -10,7 +10,7 @@ test('a posted message reads back as itself', () => {
     { type: 'ready', height: 280 },
     { type: 'height', height: 0 },
     { type: 'error', message: 'no lanes' },
-    { type: 'behind' },
+    { type: 'lacks-lanes' },
   ]
   for (const message of messages) {
     assert.deepEqual(lanesMessageOf(lanesEnvelope(message)), message)
