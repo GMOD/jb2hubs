@@ -6,7 +6,6 @@ import { PANGENOME_DATASETS } from './pangenomeDataset.ts'
 import {
   ON_MINIGRAPH,
   REFERENCE_FILES,
-  WALK_SHAPE_OWED,
   mcCallsetUrl,
   walkShapeProblems,
 } from './pangenomePipeline.ts'
@@ -17,10 +16,6 @@ import type { GraphConfig } from './pangenomePipeline.ts'
 // dataset is built on the walk pipeline, and one that leaves ON_MINIGRAPH
 // leaves this list in the same change.
 const EVER_ON_MINIGRAPH = ['mouse', 'bovine', 'tomato']
-
-// The only departures from the walk shape ever owed, by dataset. It never
-// grows either: a walk dataset that lacks a piece gets it before it ships
-const EVER_OWED: Record<string, string[]> = { dog: ['tutorial'] }
 
 const CONFIG_DIR = new URL('../../pangenome-config/', import.meta.url)
 
@@ -70,41 +65,18 @@ test('the walk shape holds at least one dataset', () => {
 
 for (const dataset of onWalks) {
   test(`${dataset.id} keeps the walk dataset's shape`, () => {
-    const owed = WALK_SHAPE_OWED[dataset.id] ?? {}
     const problems = walkShapeProblems(
       dataset,
       configOf(dataset.graphBrowser.bucketDir),
       callsetScripts,
     )
-    const unowed = problems.filter(p => owed[p.rule] === undefined)
     assert.deepEqual(
-      unowed.map(p => `${p.rule}: ${p.problem}`),
+      problems.map(p => `${p.rule}: ${p.problem}`),
       [],
       `${dataset.id} departs from the walk shape`,
     )
-    for (const rule of Object.keys(owed)) {
-      assert.ok(
-        problems.some(p => p.rule === rule),
-        `${dataset.id} meets "${rule}" now; remove it from WALK_SHAPE_OWED`,
-      )
-    }
   })
 }
-
-test('the owed list only shrinks, and names walk datasets only', () => {
-  for (const [id, owed] of Object.entries(WALK_SHAPE_OWED)) {
-    assert.ok(
-      onWalks.some(d => d.id === id),
-      `${id} is in WALK_SHAPE_OWED but is no walk dataset`,
-    )
-    for (const rule of Object.keys(owed)) {
-      assert.ok(
-        EVER_OWED[id]?.includes(rule),
-        `${id} owes "${rule}" anew; a walk dataset meets the shape before it ships`,
-      )
-    }
-  }
-})
 
 test('the shape refuses a minigraph dataset', () => {
   const mouse = PANGENOME_DATASETS.find(d => d.id === 'mouse')!

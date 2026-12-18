@@ -899,6 +899,7 @@ export const DOG_DATASET: PangenomeDataset = {
     '.fold10000.graph.bed.gz': 477_783,
     '.vcf.gz': 977_902_702,
   },
+  tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/dog10k_svs/',
 }
 
 // Every dataset, in the order /pangenomes lists them.

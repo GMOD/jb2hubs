@@ -49,18 +49,6 @@ export type WalkRule =
   | 'alleles'
   | 'examples'
 
-// What a walk dataset still lacks of the shape, by rule, each with why. Like
-// the list above it only shrinks: the test names the only entries it may hold,
-// and an entry whose rule the dataset now meets fails until it is removed.
-export const WALK_SHAPE_OWED: Readonly<
-  Record<string, Partial<Record<WalkRule, string>>>
-> = {
-  dog: {
-    tutorial:
-      'No jbrowse-components tutorial covers the dog pangenome yet (no website/docs/tutorials/pangenome_dog.md), so the page links none.',
-  },
-}
-
 // The part of a JBrowse config the shape reads
 export interface GraphConfig {
   assemblies: { name: string; aliases?: string[] }[]

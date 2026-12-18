@@ -624,9 +624,8 @@ Since 2026-12-18 three gates keep them on one pipeline:
   cattle and tomato are on `ON_MINIGRAPH` (`pangenomePipeline.ts`) until their
   rebuilds (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`). The list
   only shrinks: the test names the only ids it may hold, and a listed dataset
-  that gains a `walksUrl` fails until it is removed. A walk dataset's missing
-  piece goes on `WALK_SHAPE_OWED`, which shrinks the same way: dog's tutorial,
-  which jbrowse-components does not have.
+  that gains a `walksUrl` fails until it is removed. A walk dataset owes no
+  piece: dog's tutorial is the Dog10K SVs one.
 - **The claims gate sweeps every walk dataset.** `scripts/claimsGate.sh` refuses
   a deploy while gfa-to-tabix's `main` has no `gate-windows-<id>.jsonl` (HPRC's
   is `gate-windows.jsonl`) for a dataset whose page reads walks, since `gate.sh`
