@@ -332,9 +332,13 @@ export async function regionAnswer(
     region: placedRegion,
     alleles: allelesIn(dataset, placedRegion),
   }
+  // A locus with lanes of its own shows them and no rows or graph of its
+  // walks, so the page does not read them: AMY1's read took seconds only to
+  // say its changes are not listed.
+  const ownLanes = locusLanesOf(dataset, { example }) !== undefined
   const [{ reading, region, alleles, formsError }, askedGenes] =
     await Promise.all([
-      isWide(placedRegion)
+      isWide(placedRegion) || ownLanes
         ? { ...unread, formsError: undefined }
         : readForms(dataset, placedRegion, signal, hooks).then(
             read => ({ ...read, formsError: undefined }),

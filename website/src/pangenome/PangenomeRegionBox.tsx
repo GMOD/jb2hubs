@@ -161,7 +161,11 @@ function Answer({
   const layout = graphLayoutOf(layoutParam)
   const { region, reading, launches } = answer
   const { walksUrl } = dataset
-  const unplaced = reading?.tooManyUnplaced === true
+  // A locus with lanes of its own is answered without a walk read, and its
+  // changes are not listed
+  const unplaced = reading
+    ? reading.tooManyUnplaced
+    : locusLanesOf(dataset, answer) !== undefined
   const panel = unplaced ? undefined : reading?.panel
   const located = formatRegion(region)
   const referenceLabel = dataset.reference.label
@@ -195,6 +199,7 @@ function Answer({
   // drawn, and its note shows at once
   const asksTooFew =
     unplaced &&
+    reading !== undefined &&
     requested !== undefined &&
     graphLeavesOutMany(reading.aligned, requested.haplotypes)
   const graphed: GraphRequest | undefined =
@@ -224,6 +229,7 @@ function Answer({
     leavesOutMany:
       asksTooFew ||
       (unplaced &&
+        reading !== undefined &&
         drawing.data !== undefined &&
         graphLeavesOutMany(reading.aligned, drawing.data.held)),
     error: drawing.failed ? drawing.error : undefined,
