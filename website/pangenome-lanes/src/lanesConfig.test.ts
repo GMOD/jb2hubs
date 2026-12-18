@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { addRelativeUris } from '@jbrowse/core/util/addRelativeUris'
 import { lanePitch } from 'hubtools/lanePitch'
 
-import { lanesConfig } from './lanesConfig.ts'
+import { ConfigBehindPage, lanesConfig } from './lanesConfig.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
 
@@ -87,7 +87,10 @@ test('a gene file named relative to the config reads from beside it', () => {
 })
 
 test('a track the config lacks is refused', () => {
-  assert.throws(() => lanesConfig(served(), { ...query, trackId: 'nope' }))
+  assert.throws(
+    () => lanesConfig(served(), { ...query, trackId: 'nope' }),
+    ConfigBehindPage,
+  )
 })
 
 test('a plugin loads only from under the plugin bucket', () => {

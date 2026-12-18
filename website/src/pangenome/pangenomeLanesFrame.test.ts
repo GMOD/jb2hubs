@@ -3,7 +3,11 @@ import { test } from 'node:test'
 
 import { LANES_SOURCE } from '../../pangenome-lanes/src/lanesMessages.ts'
 import { lanesMessageFrom } from '../../pangenome-lanes/src/lanesMessages.ts'
-import { LANES_DEADLINE_MS, lanesFrameStep } from './pangenomeLanesFrame.ts'
+import {
+  LANES_BEHIND,
+  LANES_DEADLINE_MS,
+  lanesFrameStep,
+} from './pangenomeLanesFrame.ts'
 
 import type { LanesFrameState } from './pangenomeLanesFrame.ts'
 
@@ -37,6 +41,20 @@ test('an error fails the frame for good, even after it was ready', () => {
     why: 'The lanes did not draw: HTTP 404 fetching walks',
   })
   assert.equal(lanesFrameStep(failed, { type: 'ready', height: 300 }), failed)
+})
+
+test('a config behind the page gets a plain line, kept when the raw error follows', () => {
+  const behind = lanesFrameStep(reading, { type: 'behind' })
+  assert.deepEqual(behind, { phase: 'failed', why: LANES_BEHIND })
+  assert.doesNotMatch(LANES_BEHIND, /https?:|config|track/)
+  assert.equal(
+    lanesFrameStep(behind, {
+      type: 'error',
+      message:
+        'https://jbrowse.org/pangenome/hprc-grch38/config.json has no MultiWaySyntenyDisplay on a track hprc_amy1_ribbons',
+    }),
+    behind,
+  )
 })
 
 test('the parent reads only its own frame, from its own origin', () => {

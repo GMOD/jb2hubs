@@ -41,6 +41,15 @@ export class ConfigUnreadable extends Error {
   }
 }
 
+// The config has no lanes track of the name the page asks for: the page is
+// newer than the config this browser holds.
+export class ConfigBehindPage extends Error {
+  constructor(url: string, trackId: string) {
+    super(`${url} has no ${LANES_DISPLAY} on a track ${trackId}`)
+    this.name = 'ConfigBehindPage'
+  }
+}
+
 export async function fetchConfig(url: string) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(CONFIG_DEADLINE_MS),
@@ -61,9 +70,7 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
   const lanesTrack = config.tracks.find(t => t.trackId === query.trackId)
   const lanesDisplay = lanesTrack?.displays?.find(d => d.type === LANES_DISPLAY)
   if (!anchor || !lanesTrack || !lanesDisplay) {
-    throw new Error(
-      `${query.config} has no ${LANES_DISPLAY} on a track ${query.trackId}`,
-    )
+    throw new ConfigBehindPage(query.config, query.trackId)
   }
   const anchorNames = new Set([anchor.name, ...(anchor.aliases ?? [])])
   const haplotypes = query.lanes.map(l => l.haplotype)

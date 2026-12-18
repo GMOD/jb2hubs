@@ -9,6 +9,9 @@ export type LanesFrameState =
 
 export const LANES_DEADLINE_MS = WALK_FORMS_DEADLINE_MS
 
+export const LANES_BEHIND =
+  'The lanes need a newer copy of the page data. Reload the page.'
+
 export const lanesFrameStep = (
   state: LanesFrameState,
   event: LanesMessage | { type: 'deadline' },
@@ -17,7 +20,9 @@ export const lanesFrameStep = (
     ? state
     : event.type === 'error'
       ? { phase: 'failed', why: `The lanes did not draw: ${event.message}` }
-      : event.type === 'deadline'
+      : event.type === 'behind'
+        ? { phase: 'failed', why: LANES_BEHIND }
+        : event.type === 'deadline'
         ? state.phase === 'reading'
           ? {
               phase: 'failed',
