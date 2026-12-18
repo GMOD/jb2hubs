@@ -5,9 +5,13 @@
 # of those inputs in scripts/.pangenome-checks-passed; a production deploy refuses while the inputs' hash has no
 # passing stamp. A deploy that changes no input pays one hash.
 #
-# The inputs are what the checks judge: website/src/pangenome/**, website/pangenome-config/** less its upload
-# stamps, scripts/checkPangenome*.mjs, and the installed @gmod/gfa-tabix and @jbrowse/bandage-core. The stamp is
-# committed (run.sh commits it with the upload stamps) and holds no clock: the hash, then the datasets checked.
+# The inputs are what the checks judge, as scripts/pangenomeInputs.mjs lists them: every source file in the import
+# closure of the two /pangenomes pages, the lanes app and the check scripts (esbuild's metafile, so a layout, a
+# stylesheet, the launch host in config/jbrowse.ts or a hubtools module counts), website/src/pangenome and
+# website/pangenome-config whole less tests, docs and upload stamps, the build configs, and the lockfile's version
+# and integrity of every package the website, the lanes app and hubtools install, plus the installed
+# @gmod/gfa-tabix and @jbrowse/bandage-core. The stamp is committed (run.sh commits it with the upload stamps) and
+# holds no clock: the hash, then the datasets checked.
 #
 # Usage:
 #   scripts/pangenomeGate.sh hash              # print the inputs' hash
@@ -21,16 +25,15 @@ stamp=$root/scripts/.pangenome-checks-passed
 cd "$root"
 
 inputs_hash() {
-  local f
+  local lines
+  lines=$(node scripts/pangenomeInputs.mjs) || {
+    echo "pangenomeGate: could not list the pangenome inputs" >&2
+    return 1
+  }
   {
-    git ls-files -co --exclude-standard -- website/src/pangenome website/pangenome-config 'scripts/checkPangenome*.mjs' |
-      grep -Ev '(^|/)\.[^/]*-uploaded(\.json)?$' |
-      LC_ALL=C sort |
-      while IFS= read -r f; do
-        [ -f "$f" ] && printf '%s  %s\n' "$(sha256sum <"$f" | cut -d' ' -f1)" "$f"
-      done
+    echo "$lines"
     for f in @gmod/gfa-tabix @jbrowse/bandage-core; do
-      printf '%s@%s\n' "$f" "$(node -p "require('./website/node_modules/$f/package.json').version")"
+      printf 'installed %s@%s\n' "$f" "$(node -p "require('./website/node_modules/$f/package.json').version")"
     done
   } | sha256sum | cut -d' ' -f1
 }

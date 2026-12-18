@@ -637,9 +637,13 @@ Since 2026-12-18 three gates keep them on one pipeline:
   pangenome inputs changed, and on a clean pass writes their hash and the
   datasets checked to `scripts/.pangenome-checks-passed`. A production deploy
   (`predeploy` and `presync`) refuses while that stamp is not the inputs' hash.
-  The inputs are `website/src/pangenome/**`, `website/pangenome-config/**` less
-  its upload stamps, `scripts/checkPangenome*.mjs` and the installed
-  `@gmod/gfa-tabix` and `@jbrowse/bandage-core`
+  The inputs are what `scripts/pangenomeInputs.mjs` lists: every source file in
+  the import closure of the two `/pangenomes` pages, the lanes app and the check
+  scripts (esbuild's metafile, so `Layout.astro`, `pangenome.css`, the launch
+  host in `config/jbrowse.ts` and hubtools' `lanePitch.ts` count),
+  `website/src/pangenome/**` and `website/pangenome-config/**` less tests, docs
+  and upload stamps, the build configs, and `pnpm-lock.yaml`'s version and
+  integrity for every package the website, the lanes app and hubtools install
   (`scripts/pangenomeGate.sh hash`). A deploy that changes none pays one hash.
   `run.sh` deploys staging first where the inputs changed and commits the stamp
   with the upload stamps; `SKIP_PANGENOME_GATE=1` lets production through
