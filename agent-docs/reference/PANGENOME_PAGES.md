@@ -393,7 +393,8 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   `#800080`, inversion `#ff7f00`. A replacement or net change is the pale red or
   purple of its direction.
 - **A window with no panel draws no map**: no sidecar, past
-  `MAX_DETAIL_WINDOW_BP`, or nothing informative.
+  `MAX_DETAIL_WINDOW_BP`, or nothing informative. Its graph opens on its first
+  pick (`refusedPicks`) and lights no row.
 
 **The map's changes match the assemblies outside complex loci, for 1 kb changes
 and 50 bp ones alike** (measured 2026-10-21 with
@@ -1455,8 +1456,9 @@ problems were in what the links showed, and each finding below is a rule in
   chr8:7,546,668 and 8,096,808. SMN's one launch drew 4 of 8 lanes, the
   commonest labelled "a rarer change at 1 site", over 24 forms. SRGAP2's window
   reads no haplotype departing from GRCh38 in the walks and has no launch, so
-  the page says only "Nothing draws legibly at this window." (`NOTHING_DRAWS`),
-  which `check-pangenome-graphs` holds it to.
+  the page draws its graph, one line, and no rows, which
+  `check-pangenome-graphs` holds it to. "Nothing draws legibly at this window."
+  (`NOTHING_DRAWS`) stands where a window has no launch and no graph.
 - **A dropped example stays in `PANGENOME_LOCI` as `unlisted`.** A typed window
   reads `graphCollapsed` and `callsetBlank` off the loci, so deleting a locus
   gives a typed window back the launch that hangs. HPRC offers 19 examples.

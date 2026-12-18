@@ -638,8 +638,8 @@ await listing.close()
 // The examples whose windows the page legitimately maps nothing at, by
 // `<dataset>/<example>`, each with how: `wide`, over MAX_DETAIL_WINDOW_BP, so
 // it opens in JBrowse only (the Arabidopsis knob at 1.28 Mb), and `quiet`, read
-// with no haplotype's structure departing from the reference's (SRGAP2). Every
-// other example must draw. The page's reading classes a window too
+// with no haplotype's structure departing from the reference's (SRGAP2), which
+// draws its graph and no rows. Every other example must map. The page's reading classes a window too
 // (unmappedAs), but a check that took its word would pass a regression that
 // empties every example, so an example it classes that is not here fails, as
 // does one here it no longer classes
@@ -708,10 +708,10 @@ const answerState = page =>
     }
   })
 
-// A window the page maps nothing at, and says so in place of a map: one over
-// MAX_DETAIL_WINDOW_BP, which opens in JBrowse only and is not read, and one
-// read where no haplotype's structure departs from the reference's (no
-// panel), as at SRGAP2. Neither shows rows, a graph or a note
+// A window the page maps nothing at: one over MAX_DETAIL_WINDOW_BP, which
+// opens in JBrowse only and is not read, and one read where no haplotype's
+// structure departs from the reference's (no panel), as at SRGAP2, which
+// draws its graph alone. Neither shows rows or a note
 function unmappedAs(answer) {
   if (isWide(answer.region)) {
     return 'wide'
@@ -725,11 +725,13 @@ function unmappedAs(answer) {
     : undefined
 }
 
-// What an unmapped window must show: its own words, the JBrowse button where
-// it has a launch and NOTHING_DRAWS where it has none, and nothing of a map
+// What an unmapped window must show: its own words, a graph where it is
+// quiet and none where it is wide, the JBrowse button where it has a launch
+// and NOTHING_DRAWS where it has none and draws no graph, and nothing of a map
 function checkUnmapped(seen, want) {
   const wide = seen.hints.includes(WIDE_WINDOW_NOTE)
   const nothing = seen.hints.includes(NOTHING_DRAWS)
+  const quiet = want.unmapped === 'quiet'
   return [
     ...(want.unmapped === 'wide' && !wide
       ? [`a window over the map's width without "${WIDE_WINDOW_NOTE}"`]
@@ -740,14 +742,18 @@ function checkUnmapped(seen, want) {
     ...(want.launches > 0 && !seen.opens
       ? ['has a launch but no "Open in JBrowse"']
       : []),
-    ...(want.launches === 0 && !nothing
-      ? [`has no launch and does not say "${NOTHING_DRAWS}"`]
+    ...(want.launches === 0 && !seen.graph && !nothing
+      ? [`has no launch or graph and does not say "${NOTHING_DRAWS}"`]
       : []),
     ...(want.launches > 0 && nothing
       ? [`says "${NOTHING_DRAWS}" beside a launch`]
       : []),
+    ...(seen.graph && nothing
+      ? [`says "${NOTHING_DRAWS}" beside a graph`]
+      : []),
     ...(seen.rows > 0 ? [`shows ${seen.rows} rows where it maps nothing`] : []),
-    ...(seen.graph ? ['draws a graph where it maps nothing'] : []),
+    ...(quiet && !seen.graph ? ['draws no graph at a quiet window'] : []),
+    ...(!quiet && seen.graph ? ['draws a graph where it maps nothing'] : []),
     ...(seen.refused !== undefined || seen.noGraph !== undefined
       ? [`notes "${seen.refused ?? seen.noGraph}" where it maps nothing`]
       : []),
@@ -1074,6 +1080,9 @@ async function checkExample(example) {
     { waitUntil: 'domcontentloaded' },
   )
   const shown = await mapShown(page, want.unmapped)
+  if (shown && want.unmapped === 'quiet') {
+    await settle(page)
+  }
   const seen = shown ? await answerState(page) : undefined
   const rows = (seen?.rows ?? 0) > 0
   const opened =
