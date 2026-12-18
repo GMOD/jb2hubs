@@ -157,8 +157,8 @@ haplotype paths:
 - **fly: yes**, since its Minigraph-Cactus rebuild (2026-12-14): 29 haplotype
   walks, which `gfa-to-tabix --walks` indexes on dm6 as
   `demos/fly_pangenome/fly-dm6-mc3.dm6.walks.gz`.
-- **rice: no**, for mouse's reason, and its sidecar recovers carriage by
-  mapping each assembly back onto the graph (below).
+- **rice: no**, for mouse's reason, and its sidecar recovers carriage by mapping
+  each assembly back onto the graph (below).
 
 ## SV resolution is the target, not base level
 
@@ -179,15 +179,15 @@ declined.
 
 ## Which routes each graph serves
 
-|             | graph route                  | variant route                                          | walk route                                       |
-| ----------- | ---------------------------- | ------------------------------------------------------ | ------------------------------------------------ |
-| human       | the base-level walk file     | HPRC `wave`, split and filtered here                   | the walk file                                    |
-| bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                             | a minigraph walk file, from the graphs' P lines  |
-| mouse       | built here                   | `minigraph --call`, run here, unpublished              | a minigraph walk file, each assembly mapped back |
-| arabidopsis | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
-| fly         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
-| rice        | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
-| dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here        | the walk file                                    |
+|             | graph route                  | variant route                                   | walk route                                       |
+| ----------- | ---------------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| human       | the base-level walk file     | HPRC `wave`, split and filtered here            | the walk file                                    |
+| bovine      | Leonard et al. minigraph     | `vg deconstruct`, run here                      | a minigraph walk file, from the graphs' P lines  |
+| mouse       | built here                   | `minigraph --call`, run here, unpublished       | a minigraph walk file, each assembly mapped back |
+| arabidopsis | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here | the walk file                                    |
+| fly         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here | the walk file                                    |
+| rice        | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here | the walk file                                    |
+| dog         | Minigraph-Cactus, built here | the graph's `wave` VCF, split and filtered here | the walk file                                    |
 
 Fly publishes its `minigraph --call` VCF in the Files table but wires no
 `graphVcf`: its merge2vcf records carry lengths only in INFO/ALEN, which the

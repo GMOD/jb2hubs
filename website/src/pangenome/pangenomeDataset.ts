@@ -640,8 +640,7 @@ export const FLY_DATASET: PangenomeDataset = {
     version: '(cactus v4.0.0)',
     builtBy: 'the JBrowse team',
     referenceAccession: 'GCF_000001215.4',
-    readmeUrl:
-      'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.README.txt',
+    readmeUrl: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.README.txt',
   },
   haplotypeCounts: HAPLOTYPE_COUNTS.fly,
   graphBrowser: FLY_GRAPH_BROWSER,
