@@ -3,7 +3,7 @@ name: pangenome-load-time-gate
 description:
   check-pangenome-load-times times every pangenome locus in a browser and is
   run at the end of each deploy, but on no schedule, on HPRC only and with
-  guessed budgets. The page still reads each window's walks twice.
+  guessed budgets. The graph's cut starts only once the rows are read.
 metadata:
   category: ready
   area: website
@@ -48,9 +48,13 @@ Left, in order:
   from a throttled run.
 - The other datasets (dog, mouse, bovine, tomato, arabidopsis) have not been
   run.
-- The rows read and the graph drawing each read the window's walks, in two
-  workers (`pangenomeWalkForms.worker.ts`, `pangenomeGraphLayout.worker.ts`).
-  One read shared between them would cut the wait on every heavy window; KIR
-  and MHC class II take 8 s and 7 s to show anything.
+- The graph waits for the rows: `PangenomeRegionBox.tsx` builds the graph's
+  request from the rows read, so its cut starts only when that read ends. On
+  ada (17 December, `~/work/oneread-1217/time.ts`) the rows read and the cut
+  took 2.5 s then 1.1 s at KIR, 2.2 s then 1.3 s at MHC class II and 0.8 s
+  then 0.9 s at AMY1. Starting the cut beside the rows read, of the haplotypes
+  the request will name, would take up to the shorter of the two off the
+  wait. The two workers each fetching the window (0.2 to 0.5 MB, one index
+  each) is not the wait: one shared file saved about 0.1 s.
 - Nothing here judges the picture. A naive-reader look at every locus's
   screenshot (`--out` writes them) before a deploy is the closest check.
