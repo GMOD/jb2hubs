@@ -2,18 +2,18 @@
 name: pangenome-load-time-gate
 description:
   check-pangenome-load-times times every pangenome locus in a browser and is
-  not yet part of any deploy or scheduled run, and the page still reads each
-  window's walks twice.
+  run at the end of each deploy, but on no schedule, on HPRC only and with
+  guessed budgets. The page still reads each window's walks twice.
 metadata:
   category: ready
   area: website
   first_move:
-    'Add the check to the deploy, after the release is served, and to the
-    config canary.'
+    'Time the check in a workflow_dispatch run of the config canary, then add
+    it there with budgets from that run.'
   order: 2
 ---
 
-# The load-time check is not yet a gate
+# The load-time check runs after a deploy only
 
 `pnpm check-pangenome-load-times <site>` opens every locus of a dataset, on the
 example list or off it, with an empty cache, and fails one that is slow to show
@@ -34,9 +34,14 @@ never read its walks; the wait was at the locus's own 130 kb window.
 
 Left, in order:
 
-- Wire the check in: after the deploy against the new release, and on the
-  schedule the config canary runs on. It needs a served site, so it cannot run
-  before the build.
+- Every deploy now ends with it (`postsync` in `website/package.json`, after
+  `deploy.sh` has waited for the CloudFront invalidation), on the HPRC page.
+  A red run leaves the new release served: read it, then fix forward or
+  `pnpm rollback`.
+- The scheduled run is not wired. The config canary runs on GitHub's runners,
+  where no locus has been timed; a budget guessed there would open false
+  issues. Time a `workflow_dispatch` run first, then add a section to
+  `config-canary.yml`.
 - Budgets are first guesses (10 s to first content, 30 s to settle, 3 s for a
   note), measured on ada, which is faster than a visitor's laptop. Set them
   from a throttled run.

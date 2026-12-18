@@ -47,7 +47,12 @@ cd "$(dirname "$0")"
 
 invalidate() {
   echo "==> invalidating CloudFront $distribution"
-  aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' >/dev/null
+  # Waits until the edge serves the new release, so what runs after a deploy
+  # (postsync's load-time check) reads it and not a cached page of the old one
+  local id
+  id=$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' \
+    --query Invalidation.Id --output text)
+  aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$id"
 }
 
 if [[ $rollback -eq 1 ]]; then
