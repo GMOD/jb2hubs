@@ -632,8 +632,8 @@ Since 2026-12-18 three gates keep them on one pipeline:
   sweeps only the datasets it has windows for.
 - **Production waits on the browser checks at staging.** A staging deploy
   (`postsync:staging`) runs `check-pangenome-launches` on staging for every
-  dataset, mouse, cattle and tomato included, and `check-pangenome-graphs` for
-  every walk dataset, whenever the pangenome inputs changed, and on a clean pass
+  dataset, mouse, cattle and tomato included, and `check-pangenome-graphs` and
+  `check-pangenome-changes` for every walk dataset, whenever the pangenome inputs changed, and on a clean pass
   writes their hash and the datasets checked to
   `scripts/.pangenome-checks-passed`. A production deploy (`predeploy` and
   `presync`) refuses while that stamp is not the inputs' hash. The inputs are
@@ -666,6 +666,12 @@ but a placeholder's, and node shares stay off), since the fold groups lengths
 its own way and HBA drew "3.8-4.3 kb" beside a row named −α3.7.
 `pnpm check-pangenome-graphs` holds every example to these rules, and the window
 of every `unlisted` locus to the rules of its case below.
+`pnpm check-pangenome-changes` holds the drawing the worker paints, at every
+example, HPRC's fixed cases and 300 seeded 40 kb windows, to each change of 1 kb
+or more the walk file's departures give, and each branch drawn to a change; the
+problems it finds with the packages installed are listed in
+`scripts/pangenomeUndrawnChanges.json`, and it fails on one not listed and on a
+listed one no longer found.
 
 ### A graph page
 
