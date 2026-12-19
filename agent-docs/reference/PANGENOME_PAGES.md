@@ -668,10 +668,13 @@ its own way and HBA drew "3.8-4.3 kb" beside a row named −α3.7.
 of every `unlisted` locus to the rules of its case below.
 `pnpm check-pangenome-changes` holds the drawing the worker paints, at every
 example, HPRC's fixed cases and 300 seeded 40 kb windows, to each change of 1 kb
-or more the walk file's departures give, and each branch drawn to a change; the
-problems it finds with the packages installed are listed in
-`scripts/pangenomeUndrawnChanges.json`, and it fails on one not listed and on a
-listed one no longer found.
+or more the walk file's departures give, each walk's departure records and
+runs where its haplotype has no call, and each branch, thread end and thread
+count drawn to them; the problems it finds with the packages installed are
+listed in `scripts/pangenomeUndrawnChanges.json`, and it fails on one not
+listed and on a listed one no longer found. The list also states each window
+the page refuses or draws with the rows' haplotypes alone, and how many
+haplotypes depart across the whole window, and another state or count fails.
 
 ### A graph page
 

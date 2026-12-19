@@ -12,7 +12,12 @@
 // breaks a rule today with the packages the lockfile installs is listed with
 // its problems in pangenomeUndrawnChanges.json; the check fails on a problem
 // the list does not hold, and on one it holds that is no longer found, so
-// each fix empties the list as it lands and the list cannot go stale.
+// each fix empties the list as it lands and the list cannot go stale. The
+// list states as well, by window, what judges less than every change there:
+// a window the page refuses to draw or draws with the rows' haplotypes
+// alone (`drawn`), and how many haplotypes depart from the reference across
+// the whole window (`spanned`); another state or count fails too, so a
+// window cannot drop its problems by being refused.
 //
 // Then it plants each fault of FAULTS, a broken drawing or a broken reader,
 // at the case it names, and fails on any the check above lets through.
@@ -37,6 +42,9 @@ import { parseArgs } from 'node:util'
 
 import {
   CHANGE_BP,
+  VERSIONS,
+  drawnAs,
+  hasCall,
   haplotypeOf,
   judge,
   readChanges,
@@ -64,6 +72,11 @@ if (!DATASET?.walksUrl) {
   throw new Error(`no dataset with a walk file is named ${values.dataset}`)
 }
 const examples = pangenomeExamples(DATASET)
+console.log(
+  `check-pangenome-changes, ${DATASET.id}, with ${Object.entries(VERSIONS)
+    .map(([name, version]) => `${name} ${version}`)
+    .join(', ')}`,
+)
 
 // The windows read beside the examples, each with the count of changes of
 // 1 kb or more of compared haplotypes the walk file has there: where the
@@ -128,43 +141,63 @@ if (windows.length === 0) {
   throw new Error(`no window is named ${values.windows}`)
 }
 
-// The problems found today, by dataset and window id: each fix removes its
-// own
+// The problems found today, by dataset and window id, and what judges less
+// than every change there: each fix removes its own
 const LIST = 'pangenomeUndrawnChanges.json'
 const listed =
   JSON.parse(fs.readFileSync(new URL(LIST, import.meta.url), 'utf8'))[
     DATASET.id
   ] ?? {}
 
-// A read window against the list and its stated count: a problem the list
-// does not hold, one it holds that is gone, and another count of changes
+// A read window against the list and its stated count: how it is drawn and
+// how many haplotypes depart across it, where the list states otherwise, a
+// problem the list does not hold, one it holds that is gone, and another
+// count of changes
 function verdict(window, read) {
-  if (!read.drawing) {
-    return { found: [], problems: [], refused: read.refused }
+  const judged = read.drawing ? judge(read) : undefined
+  const found = {
+    drawn: drawnAs(read),
+    spanned: judged && judged.spanned > 0 ? judged.spanned : undefined,
+    problems: judged
+      ? [...(judged.caption ? [judged.caption] : []), ...judged.problems]
+      : [],
   }
-  const judged = judge(read)
-  const found = [
-    ...(judged.caption ? [judged.caption] : []),
-    ...judged.problems,
-  ]
-  const known = listed[window.id] ?? []
+  const known = listed[window.id] ?? {}
+  const knownProblems = known.problems ?? []
   return {
-    changes: judged.changes,
-    judged: judged.judged,
+    changes: judged?.changes,
+    judged: judged?.judged,
     found,
     problems: [
-      ...found.filter(p => !known.includes(p)),
-      ...known
-        .filter(p => !found.includes(p))
-        .map(p => `no longer found, so to come off ${LIST}: ${p}`),
-      ...(window.changes === undefined || window.changes === judged.changes
+      ...(found.drawn === known.drawn
         ? []
         : [
-            `the walk file has ${judged.changes} changes of 1 kb or more here, where ${window.changes} are stated`,
+            `drawn ${found.drawn ?? 'with every haplotype of the read'}, where ${LIST} lists ${known.drawn ?? 'it drawn with every haplotype of the read'}`,
+          ]),
+      ...((found.spanned ?? 0) === (known.spanned ?? 0)
+        ? []
+        : [
+            `${found.spanned ?? 0} haplotypes depart from the reference across the whole window, where ${LIST} lists ${known.spanned ?? 0}`,
+          ]),
+      ...found.problems.filter(p => !knownProblems.includes(p)),
+      ...knownProblems
+        .filter(p => !found.problems.includes(p))
+        .map(p => `no longer found, so to come off ${LIST}: ${p}`),
+      ...(window.changes === undefined || window.changes === judged?.changes
+        ? []
+        : [
+            `the walk file has ${judged?.changes ?? 'no read'} changes of 1 kb or more here, where ${window.changes} are stated`,
           ]),
     ],
   }
 }
+
+// A window's entry in the list, as found: what it states and its problems
+const entryOf = ({ drawn, spanned, problems }) => ({
+  ...(drawn ? { drawn } : {}),
+  ...(spanned ? { spanned } : {}),
+  ...(problems.length > 0 ? { problems } : {}),
+})
 
 // A drawing's graph with some of it replaced, and its routes read again
 const redrawn = (read, graph, placed = read.drawing.placed) => {
@@ -208,10 +241,25 @@ const straight = read => {
   }
   return t
 }
-const dropMembers = (p, gone) => {
-  const members = (p.members ?? [p.name]).filter(w => !gone(w))
-  return { ...p, members, count: members.length }
-}
+// a thread with its walks, drawn as as many as their haplotypes
+const withMembers = (p, members) => ({
+  ...p,
+  members,
+  count: new Set(members.map(haplotypeOf)).size,
+})
+const dropMembers = (p, gone) =>
+  withMembers(
+    p,
+    (p.members ?? [p.name]).filter(w => !gone(w)),
+  )
+// a walk put on a thread beside its own
+const addMember = (p, walk) =>
+  withMembers(p, [...(p.members ?? [p.name]), walk])
+// the thread with the most haplotypes
+const widest = read =>
+  read.routes.threads.reduce((a, b) =>
+    b.haplotypes.length > a.haplotypes.length ? b : a,
+  )
 
 // Faults a broken writer or reader makes, each at a case: a drawing that
 // leaves a change out or draws a branch none is behind, and a reader that
@@ -357,10 +405,7 @@ const FAULTS = [
       const walk = (pathNamed(graph, other.name).members ?? [other.name])[0]
       return redrawn(
         read,
-        withPath(graph, thread.name, p => {
-          const members = [...(p.members ?? [p.name]), walk]
-          return { ...p, members, count: members.length }
-        }),
+        withPath(graph, thread.name, p => addMember(p, walk)),
       )
     },
   },
@@ -454,6 +499,162 @@ const FAULTS = [
       },
     }),
   },
+  {
+    fault: 'the widest thread cut to stop mid-window, with no arrow tip',
+    at: 'chr4:19731198-19771197',
+    plant: read => {
+      const t = widest(read)
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, t.name, p => ({
+          ...p,
+          nodeIds: p.nodeIds.slice(0, Math.max(1, p.nodeIds.length >> 1)),
+        })),
+      )
+    },
+  },
+  {
+    fault: 'every thread drawn as one haplotype, every node at depth 0',
+    at: 'chr4:19731198-19771197',
+    plant: read => {
+      const { graph } = read.drawing
+      return redrawn(read, {
+        ...graph,
+        nodes: graph.nodes.map(n => ({ ...n, depth: 0 })),
+        paths: graph.paths.map(p =>
+          p.count === undefined ? p : { ...p, count: 1 },
+        ),
+      })
+    },
+  },
+  {
+    fault: 'a carrier of a change put on the widest thread beside its own',
+    at: 'chr4:19731198-19771197',
+    plant: read => {
+      const t = widest(read)
+      const carrier = read.routes.threads.find(
+        x =>
+          x !== t &&
+          x.moves.some(
+            m =>
+              m.leave !== undefined &&
+              m.rejoin !== undefined &&
+              (m.own.most >= CHANGE_BP ||
+                Math.abs(m.rejoin - m.leave) >= CHANGE_BP),
+          ),
+      )
+      if (!carrier) {
+        throw new Error('no carrier to plant the fault with')
+      }
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, t.name, p =>
+          addMember(p, carrier.walks[0]),
+        ),
+      )
+    },
+  },
+  {
+    fault: 'a walk that departs across the window put on the widest thread',
+    at: 'chr14:104242673-104282672',
+    plant: read => {
+      const { start, end } = read.region
+      const c = read.truth.departures.find(
+        x => x.walks.length > 0 && x.refStart < start && x.refEnd > end,
+      )
+      if (!c) {
+        throw new Error('no departure across the window to plant')
+      }
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, widest(read).name, p =>
+          addMember(p, c.walks[0]),
+        ),
+      )
+    },
+  },
+  {
+    fault: 'a reader that reads no departure across the window',
+    at: 'chr14:104242673-104282672',
+    plant: read => ({
+      ...read,
+      truth: {
+        ...read.truth,
+        departures: read.truth.departures.filter(
+          c => c.refStart >= read.region.start || c.refEnd <= read.region.end,
+        ),
+      },
+    }),
+  },
+  {
+    fault:
+      'a haplotype leaving over contig not loaded put on the widest thread',
+    at: 'chr16-32.28',
+    plant: read => {
+      const { start, end } = read.region
+      const c = read.truth.departures.find(
+        x =>
+          !x.loaded &&
+          ((x.refStart >= start && x.refStart <= end) ||
+            (x.refEnd >= start && x.refEnd <= end)),
+      )
+      if (!c) {
+        throw new Error('no departure over contig not loaded to plant')
+      }
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, widest(read).name, p =>
+          addMember(p, `${c.haplotype}#planted`),
+        ),
+      )
+    },
+  },
+  {
+    fault: 'a turned thread none of whose haplotypes has a call read forward',
+    at: 'chr5:70639461-70679460',
+    plant: read => {
+      const { span, threads } = read.routes
+      const t = threads.find(x =>
+        x.moves.some(
+          m =>
+            m.turnedBp >= CHANGE_BP &&
+            x.haplotypes.every(h => !hasCall(read.truth, span, h, m)),
+        ),
+      )
+      if (!t) {
+        throw new Error('no turned thread with no call to plant the fault in')
+      }
+      const { graph } = read.drawing
+      return redrawn(read, {
+        ...graph,
+        edges: graph.edges.map(e =>
+          e.pathIds?.includes(t.name)
+            ? { ...e, fromStrand: '+', toStrand: '+' }
+            : e,
+        ),
+      })
+    },
+  },
+  {
+    fault: 'the window refused',
+    at: 'cfhr',
+    plant: read => ({ region: read.region, refused: 'planted' }),
+  },
+  {
+    fault: "the window drawn with the rows' haplotypes alone",
+    at: 'cfhr',
+    plant: read => {
+      const placed = read.routes.threads[0].haplotypes
+      return {
+        ...read,
+        placed,
+        drawing: {
+          ...read.drawing,
+          rowsOnly: { drawn: placed.length, others: 1 },
+        },
+      }
+    },
+  },
 ].filter(f => windows.some(w => w.id === f.at))
 
 // The reads the faults are planted in, kept
@@ -472,11 +673,12 @@ await Promise.all(
       }
       const result = { window, ...verdict(window, read) }
       results.push(result)
-      const known = result.found.filter(p =>
-        (listed[window.id] ?? []).includes(p),
+      const { drawn, spanned, problems } = result.found
+      const known = problems.filter(p =>
+        (listed[window.id]?.problems ?? []).includes(p),
       ).length
       console.log(
-        `${result.problems.length ? 'FAIL' : 'ok  '} ${window.id}: ${result.refused ? `not drawn, ${result.refused}` : `${result.judged} of ${result.changes} changes held${known > 0 ? `, ${known} listed problems` : ''}`}`,
+        `${result.problems.length ? 'FAIL' : 'ok  '} ${window.id}: ${read.drawing ? `${result.judged} of ${result.changes} changes held${drawn ? `, drawn ${drawn}` : ''}${spanned ? `, ${spanned} haplotypes across the window` : ''}${known > 0 ? `, ${known} listed problems` : ''}` : drawn}`,
       )
       for (const line of result.problems) {
         console.log(`       ${line}`)
@@ -529,8 +731,8 @@ if (values.out) {
       {
         [DATASET.id]: Object.fromEntries(
           results
-            .filter(r => r.found.length > 0)
-            .map(r => [r.window.id, r.found])
+            .map(r => [r.window.id, entryOf(r.found)])
+            .filter(([, entry]) => Object.keys(entry).length > 0)
             .toSorted(([a], [b]) => (a < b ? -1 : 1)),
         ),
       },
@@ -546,7 +748,7 @@ console.log(
   [
     failed
       ? `${failed} of ${results.length} windows draw their changes otherwise than ${LIST} lists`
-      : `all ${results.length} windows draw their ${judgedAll} changes held as ${LIST} lists, ${results.reduce((n, r) => n + r.found.length, 0)} listed problems among them`,
+      : `all ${results.length} windows draw their ${judgedAll} changes held as ${LIST} lists: ${results.reduce((n, r) => n + r.found.problems.length, 0)} listed problems, ${results.filter(r => r.found.drawn).length} windows not drawn with every haplotype, ${results.reduce((n, r) => n + (r.found.spanned ?? 0), 0)} haplotypes across a whole window`,
     planted.length === 0
       ? 'no fault planted, none having its case here'
       : missed
