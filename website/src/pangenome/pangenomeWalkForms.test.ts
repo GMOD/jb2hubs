@@ -556,27 +556,32 @@ test('a run past the edge is held to the floor as its second read joins it', () 
 })
 
 // A 5 kb insertion at the window's last base dropped out of its list, and a
-// deletion ending where the window starts made a place 0 bp wide per haplotype
+// deletion ending where the window starts made a place 0 bp wide per haplotype.
+// That deletion's end lies in the 1 kb the graph draws before the window, so
+// its haplotypes are in no row of the window, as changing past its edge
 test("a change at the window's end is in its list, and one ending where the window starts is no change of it", () => {
   const window = { start: 100_000, end: 200_000 }
-  const panel = structuralPanel(
-    formsOfWalks(
-      [
-        ...many(150, 'REF', [], [[0, 1_000_000]]),
-        ...many(30, 'END', [change(200_000, 200_000, 5000)], [[0, 1_000_000]]),
-        ...many(30, 'BEFORE', [change(95_000, 100_000, 0)], [[0, 1_000_000]]),
-        ...many(10, 'D', [change(150_000, 155_000, 0)], [[0, 1_000_000]]),
-      ],
-      window,
-    ),
-  )!
+  const result = formsOfWalks(
+    [
+      ...many(150, 'REF', [], [[0, 1_000_000]]),
+      ...many(30, 'END', [change(200_000, 200_000, 5000)], [[0, 1_000_000]]),
+      ...many(30, 'BEFORE', [change(95_000, 100_000, 0)], [[0, 1_000_000]]),
+      ...many(10, 'D', [change(150_000, 155_000, 0)], [[0, 1_000_000]]),
+    ],
+    window,
+  )
+  const panel = structuralPanel(result)!
   assert.deepEqual(
     panel.rows.map(r => [r.label, r.shares]),
     [
-      ['', 180],
+      ['', 150],
       ['5 kb insertion', 30],
       ['5 kb deletion', 10],
     ],
+  )
+  assert.deepEqual(
+    new Set(result.leftOut?.map(l => `${l.haplotype.slice(0, 6)} ${l.why}`)),
+    new Set(['BEFORE past']),
   )
 })
 
@@ -1041,6 +1046,30 @@ test('one in no row with a change of the floor or more inside the window is set 
     },
   ])
   assert.deepEqual(result.rareCarriers, [])
+})
+
+// chr10:46.80 Mb: 29 haplotypes leave GRCh38 800 bp past the window's end,
+// inside the 1 kb the graph is cut and drawn past it, into 0.5 to 1.1 Mb the
+// graph leaves out. With no change in the window they stood in the row with no
+// change of 1 kb or more, whose lit threads then drew their branches
+test('a change in the stretch the graph draws past the window keeps its haplotype out of the row with no change, and one past that stretch does not', () => {
+  const result = formsOfWalks(
+    [
+      ...many(448, 'REF'),
+      ...many(10, 'D', [change(5000, 10_000, 0)]),
+      ...many(1, 'EDGE', [change(20_800, 20_800, 600_000)], [[0, 20_800]]),
+      ...many(1, 'FAR', [change(21_500, 21_500, 600_000)], [[0, 21_500]]),
+    ],
+    WINDOW,
+  )
+  assert.deepEqual(result.leftOut, [{ haplotype: 'EDGE0#1', why: 'past' }])
+  assert.deepEqual(
+    structuralPanel(result)!.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 449],
+      ['5 kb deletion', 10],
+    ],
+  )
 })
 
 test('a stretch most haplotypes walk and one leaves out sets it apart; one none walk does not', () => {
