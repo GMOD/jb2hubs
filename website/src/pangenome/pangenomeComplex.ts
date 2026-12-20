@@ -45,10 +45,9 @@ export function compared(haplotypes: readonly string[], reference: string) {
   )
 }
 
-// A window with no row to open its graph on, as where its changes are not
-// listed or no haplotype's differ from the reference's, picks the graph's
-// opening haplotype, and where not listed its lanes, by name from the
-// compared haplotypes with a call, read whole, never by its rows
+// A window whose changes are not listed picks its graph's opening haplotype
+// and its lanes by name from the compared haplotypes with a call, read whole,
+// never by its rows
 export const refusedPicks = (
   {
     matrixRows,

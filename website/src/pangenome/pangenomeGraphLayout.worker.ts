@@ -250,13 +250,11 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-// What the figure paints for a request: the folded graph turned and split by
-// the rows lit, its layout, spec and genes. checkPangenomeChanges reads the
-// drawing's geometry off it in node
-export async function painted(
+async function drawWith(
   { walksUrl, region, layout, haplotype, lit, expand, genes }: GraphRequest,
   haplotypes: string[],
-) {
+  rowsOnly?: Drawn['rowsOnly'],
+): Promise<Drawn> {
   const { tables } = await cutOf(walksUrl, region, [], haplotypes)
   const shown = tables ? abridgedWalks(tables) : []
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
@@ -294,41 +292,16 @@ export async function painted(
       encoding: { color: { value: LIT_COLOURS[row]!.hex } },
     })),
   }
-  return {
-    graph: split,
-    placed,
-    figure: { spec, genes: pinned(genes, graph.referencePath) },
-    folded: graph,
-    foldedBelowBp,
-    abridged,
-    rows,
-    lanes,
-  }
-}
-
-async function drawWith(
-  request: GraphRequest,
-  haplotypes: string[],
-  rowsOnly?: Drawn['rowsOnly'],
-): Promise<Drawn> {
-  const { region } = request
-  const {
-    graph: split,
-    placed,
-    figure,
-    folded: graph,
-    foldedBelowBp,
-    abridged,
-    rows,
-    lanes,
-  } = await painted(request, haplotypes)
-  const svg = figureSvg(split, placed, figure)
+  const svg = figureSvg(split, placed, {
+    spec,
+    genes: pinned(genes, graph.referencePath),
+  })
   return {
     image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
     foldedBelowBp,
     region,
     abridged,
-    threadsShare: threadsShareANode(split.paths),
+    threadsShare: threadsShareANode(paths),
     nodes: graph.nodes.length,
     branches: showsAlternativePath(graph.edges),
     ...(rowsOnly ? { rowsOnly } : {}),

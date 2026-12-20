@@ -180,13 +180,16 @@ function Answer({
     picked: focused?.haplotype,
   })
   // The window folded with the focused row lit, else the row a visit opens
-  // on, so the page shows a graph before any click. A window with no such
-  // row, whose changes are not listed or where no haplotype's differ from the
-  // reference's, lights none and opens on its first pick
+  // on, so the page shows a graph before any click. A window whose changes
+  // are not listed lights none and opens on its first pick
   const picks = reading ? refusedPicks(reading, referenceLabel) : []
   const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
   const lit = focused?.haplotype ? focused : opening
-  const openingHaplotype = lit?.haplotype ?? picks[0]
+  const openingHaplotype = panel
+    ? lit?.haplotype
+    : unplaced
+      ? picks[0]
+      : undefined
   const genes = graphGenes(answer)
   const requested = reading
     ? panel
@@ -200,10 +203,8 @@ function Answer({
     reading !== undefined &&
     requested !== undefined &&
     graphLeavesOutMany(reading.aligned, requested.haplotypes)
-  // Where the window has no launch, the page says nothing draws legibly
-  // there (NOTHING_DRAWS), and draws no graph either
   const graphed: GraphRequest | undefined =
-    reading && requested && openingHaplotype && walksUrl && open && !asksTooFew
+    reading && requested && openingHaplotype && walksUrl && !asksTooFew
       ? {
           walksUrl,
           region,

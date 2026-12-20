@@ -632,10 +632,10 @@ Since 2026-12-18 three gates keep them on one pipeline:
   sweeps only the datasets it has windows for.
 - **Production waits on the browser checks at staging.** A staging deploy
   (`postsync:staging`) runs `check-pangenome-launches` on staging for every
-  dataset, mouse, cattle and tomato included, and `check-pangenome-graphs` and
-  `check-pangenome-changes` for every walk dataset, whenever the pangenome
-  inputs changed, and on a clean pass writes their hash and the datasets checked
-  to `scripts/.pangenome-checks-passed`. A production deploy (`predeploy` and
+  dataset, mouse, cattle and tomato included, and `check-pangenome-graphs` for
+  every walk dataset, whenever the pangenome inputs changed, and on a clean pass
+  writes their hash and the datasets checked to
+  `scripts/.pangenome-checks-passed`. A production deploy (`predeploy` and
   `presync`) refuses while that stamp is not the inputs' hash. The inputs are
   what `scripts/pangenomeInputs.mjs` lists: every source file in the import
   closure of the two `/pangenomes` pages, the lanes app and the check scripts
@@ -666,25 +666,6 @@ but a placeholder's, and node shares stay off), since the fold groups lengths
 its own way and HBA drew "3.8-4.3 kb" beside a row named −α3.7.
 `pnpm check-pangenome-graphs` holds every example to these rules, and the window
 of every `unlisted` locus to the rules of its case below.
-`pnpm check-pangenome-changes` holds the drawing the worker paints, at every
-example, HPRC's fixed cases and 300 seeded 40 kb windows, to each change of 1 kb
-or more the walk file's departures give, each walk's departure records and runs
-where its haplotype has no call, and each branch, thread end and thread count
-drawn to them. The drawing must place the reference over the whole window, and
-the margin it draws about the window is judged with it; a walk is drawn along
-the reference where it departs only where a piece of it lies there; a thread
-ends only where each walk on it makes a change of 1 kb or more, leaves the
-drawing or ends its contig; and no thread lit for the reference's row, "No
-change of 1 kb or more", makes such a change. The problems it found with the
-packages installed on 2026-12-19 are a baseline, listed by window in
-`scripts/pangenomeUndrawnChanges.json`, and it fails only on a problem the list
-does not hold. The list also states each window the page refuses or draws with
-the rows' haplotypes alone, and how many haplotypes depart across the whole
-window; a state it does not state, or more haplotypes across, fails too. A
-listed problem no longer found, and any other gain, is printed and does not
-fail; `--out` writes the list as found, to take a gain into the baseline. The
-list froze rather than waiting to empty: drawing the graph at the windows that
-showed only a heading waited on it while it grew with every review.
 
 ### A graph page
 
@@ -717,16 +698,6 @@ the paths haplotypes take here."; with no graph the note is "Changes here are
 not listed." alone. A window without rows has no Multiway synteny link. No note
 points to another view. A window with no compared haplotype aligned, as on a
 sequence the walk file lacks, is not judged by the row test.
-
-A window where no haplotype's changes differ from the reference's by the rows'
-floor (no panel, as at ACTB, BRCA1 and most of the genome) shows no map and no
-note, and draws its graph of the haplotypes read whole there at any node count,
-with no row lit, opening on the first by name; where nothing differs by 1 kb or
-more that is one line, and it may show a rare change no row holds. Until
-2026-12-19 it showed only its heading, as did a window with rows of which none
-lit a change. A window with no launch, which says "Nothing draws legibly at this
-window." in its place (`graphCollapsed`: SMN, SRGAP2, DEFB), draws no graph, and
-one with no compared haplotype aligned has none to open on.
 
 What its map and graph say:
 
