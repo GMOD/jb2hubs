@@ -992,9 +992,9 @@ export const offCall = (truth, { span, threads }) =>
   )
 
 // The drawing the page's worker paints for a typed window, asked as the page
-// asks it: with rows, for every haplotype of the read; without, for those
-// read whole, opening on the first. A window the page draws nothing at today
-// is asked as one without rows, which is what it is to draw. Each lit row
+// asks it: with rows, for every haplotype of the read; without, as where no
+// haplotype's changes differ from the reference's, for those read whole;
+// opening on the row it lights, else on the first by name. Each lit row
 // only renames threads, so none is lit; `row` is the reference's row where
 // the page lights it, beside the row it opens on, and says its haplotypes
 // make no change of some size, with its label, its haplotypes and that size.
@@ -1023,9 +1023,8 @@ export async function pageDrawing(dataset, examples, text) {
     region,
     layout: 'stress',
     genes: [],
-    haplotype: panel
-      ? opening?.haplotype
-      : refusedPicks(reading, dataset.reference.label)[0],
+    haplotype:
+      opening?.haplotype ?? refusedPicks(reading, dataset.reference.label)[0],
     ...requested,
     lit: [],
     expand: [],

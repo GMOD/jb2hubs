@@ -718,6 +718,16 @@ not listed." alone. A window without rows has no Multiway synteny link. No note
 points to another view. A window with no compared haplotype aligned, as on a
 sequence the walk file lacks, is not judged by the row test.
 
+A window where no haplotype's changes differ from the reference's by the rows'
+floor (no panel, as at ACTB, BRCA1 and most of the genome) shows no map and no
+note, and draws its graph of the haplotypes read whole there at any node count,
+with no row lit, opening on the first by name; where nothing differs by 1 kb or
+more that is one line, and it may show a rare change no row holds. Until
+2026-12-19 it showed only its heading, as did a window with rows of which none
+lit a change. A window with no launch, which says "Nothing draws legibly at this
+window." in its place (`graphCollapsed`: SMN, SRGAP2, DEFB), draws no graph, and
+one with no compared haplotype aligned has none to open on.
+
 What its map and graph say:
 
 - **A row states no count or share.** Read off walks, a row is exactly the

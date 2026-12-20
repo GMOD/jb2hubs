@@ -638,11 +638,12 @@ await listing.close()
 // The examples whose windows the page legitimately maps nothing at, by
 // `<dataset>/<example>`, each with how: `wide`, over MAX_DETAIL_WINDOW_BP, so
 // it opens in JBrowse only (the Arabidopsis knob at 1.28 Mb), and `quiet`, read
-// with no haplotype's structure departing from the reference's (SRGAP2). Every
-// other example must draw. The page's reading classes a window too
-// (unmappedAs), but a check that took its word would pass a regression that
-// empties every example, so an example it classes that is not here fails, as
-// does one here it no longer classes
+// with no haplotype's structure departing from the reference's (SRGAP2), which
+// draws its graph alone where it has a launch, and SRGAP2 has none. Every other
+// example must draw rows. The page's
+// reading classes a window too (unmappedAs), but a check that took its word
+// would pass a regression that empties every example, so an example it
+// classes that is not here fails, as does one here it no longer classes
 const UNMAPPED = {
   'arabidopsis/knob': 'wide',
   'hprc/srgap2': 'quiet',
@@ -708,10 +709,11 @@ const answerState = page =>
     }
   })
 
-// A window the page maps nothing at, and says so in place of a map: one over
-// MAX_DETAIL_WINDOW_BP, which opens in JBrowse only and is not read, and one
-// read where no haplotype's structure departs from the reference's (no
-// panel), as at SRGAP2. Neither shows rows, a graph or a note
+// A window the page maps nothing at: one over MAX_DETAIL_WINDOW_BP, which
+// opens in JBrowse only and is not read, and says so in place of a map, and
+// one read where no haplotype's structure departs from the reference's (no
+// panel), as at SRGAP2, which draws its graph alone where it has a launch.
+// Neither shows rows or another note, and the wide one no graph
 function unmappedAs(answer) {
   if (isWide(answer.region)) {
     return 'wide'
@@ -726,7 +728,8 @@ function unmappedAs(answer) {
 }
 
 // What an unmapped window must show: its own words, the JBrowse button where
-// it has a launch and NOTHING_DRAWS where it has none, and nothing of a map
+// it has a launch and NOTHING_DRAWS where it has none, nothing of a map, and
+// the graph exactly where it is quiet
 function checkUnmapped(seen, want) {
   const wide = seen.hints.includes(WIDE_WINDOW_NOTE)
   const nothing = seen.hints.includes(NOTHING_DRAWS)
@@ -747,7 +750,16 @@ function checkUnmapped(seen, want) {
       ? [`says "${NOTHING_DRAWS}" beside a launch`]
       : []),
     ...(seen.rows > 0 ? [`shows ${seen.rows} rows where it maps nothing`] : []),
-    ...(seen.graph ? ['draws a graph where it maps nothing'] : []),
+    ...(want.unmapped === 'quiet' && want.launches > 0 && !seen.graph
+      ? ['draws no graph where no haplotype differs from the reference']
+      : []),
+    ...((want.unmapped !== 'quiet' || want.launches === 0) && seen.graph
+      ? [
+          want.launches === 0
+            ? `draws a graph beside "${NOTHING_DRAWS}"`
+            : 'draws a graph where it maps nothing',
+        ]
+      : []),
     ...(seen.refused !== undefined || seen.noGraph !== undefined
       ? [`notes "${seen.refused ?? seen.noGraph}" where it maps nothing`]
       : []),
@@ -802,10 +814,10 @@ async function expectedCase(example) {
       ? graphHaplotypes(reading.matrixRows)
       : readWhole(reading.matrixRows, reading.notReadWhole)
     : { haplotypes: [], placed: [] }
-  const opening = reading?.panel
-    ? rows
-      ? graphRow(reading.panel, region.chrom)?.haplotype
-      : refusedPicks(reading, REFERENCE)[0]
+  const opening = reading
+    ? ((rows && reading.panel
+        ? graphRow(reading.panel, region.chrom)?.haplotype
+        : undefined) ?? refusedPicks(reading, REFERENCE)[0])
     : undefined
   const asksTooFew = !rows && graphLeavesOutMany(aligned, requested.haplotypes)
   const graph =
@@ -1078,7 +1090,7 @@ async function checkExample(example) {
   const rows = (seen?.rows ?? 0) > 0
   const opened =
     shown &&
-    !want.unmapped &&
+    want.unmapped !== 'wide' &&
     seen?.error === undefined &&
     (seen?.noGraph === undefined || seen.refused !== undefined)
       ? await settle(page)
@@ -1095,7 +1107,9 @@ async function checkExample(example) {
     ...(seen?.error !== undefined
       ? [`answers with an error: ${seen.error}`]
       : []),
-    ...(judged && want.unmapped ? checkUnmapped(seen, want) : []),
+    ...(judged && want.unmapped
+      ? checkUnmapped(opened ? await answerState(page) : seen, want)
+      : []),
     ...(judged && !want.unmapped ? await checkCase(page, want) : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
     ...(facts ? await checkGraph(page, example, opened, facts) : []),
