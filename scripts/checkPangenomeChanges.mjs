@@ -50,6 +50,7 @@ import {
   readChanges,
   routesOf,
   seededWindows,
+  truthFor,
 } from './pangenomeChanges.mjs'
 
 const { values } = parseArgs({
@@ -260,6 +261,33 @@ const widest = read =>
   read.routes.threads.reduce((a, b) =>
     b.haplotypes.length > a.haplotypes.length ? b : a,
   )
+// a drawing's graph with only what it holds of the reference before a place
+const cutBefore = (graph, pos) => {
+  const nodes = new Map(graph.nodes.map(n => [n.id, n]))
+  const paths = graph.paths
+    .map(p => {
+      const cut = p.nodeIds.findIndex(id => nodes.get(id)?.stable?.start >= pos)
+      return cut < 0 ? p : { ...p, nodeIds: p.nodeIds.slice(0, cut) }
+    })
+    .filter(p => p.nodeIds.length > 0)
+  const kept = new Set(paths.flatMap(p => p.nodeIds))
+  return {
+    ...graph,
+    paths,
+    nodes: graph.nodes.filter(n => kept.has(n.id)),
+    edges: graph.edges.filter(e => kept.has(e.from) && kept.has(e.to)),
+  }
+}
+// a drawing's graph without some nodes
+const withoutNodes = (graph, gone) => ({
+  ...graph,
+  nodes: graph.nodes.filter(n => !gone.has(n.id)),
+  edges: graph.edges.filter(e => !gone.has(e.from) && !gone.has(e.to)),
+  paths: graph.paths.map(p => ({
+    ...p,
+    nodeIds: p.nodeIds.filter(id => !gone.has(id)),
+  })),
+})
 
 // Faults a broken writer or reader makes, each at a case: a drawing that
 // leaves a change out or draws a branch none is behind, and a reader that
@@ -636,6 +664,188 @@ const FAULTS = [
     },
   },
   {
+    fault:
+      'a walk that passes its departure twice, with no piece on the window, put on a thread along the reference',
+    at: 'chr2:88845316-88885315',
+    plant: read => {
+      const { start, end } = read.region
+      const passes = Map.groupBy(read.truth.pieces, p => p.walk)
+      // a piece of the walk touches its departure, none lies on the window
+      const c = read.truth.departures.find(
+        x =>
+          x.loaded &&
+          x.walks.length > 0 &&
+          x.refStart < start &&
+          x.refEnd > end &&
+          (read.truth.calls.get(x.haplotype)?.passedTwice ?? []).some(
+            ([a, b]) => a <= x.refEnd && b >= x.refStart,
+          ) &&
+          (passes.get(x.walks[0]) ?? []).some(
+            p => p.start <= x.refEnd && p.end >= x.refStart,
+          ) &&
+          !(passes.get(x.walks[0]) ?? []).some(
+            p => p.start < end && p.end > start,
+          ),
+      )
+      if (!c) {
+        throw new Error('no walk passing its departure twice to plant')
+      }
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, straight(read).name, p =>
+          addMember(p, c.walks[0]),
+        ),
+      )
+    },
+  },
+  {
+    fault:
+      'a haplotype leaving across the window over contig not loaded put on a thread along the reference',
+    at: 'smn',
+    plant: read => {
+      const { start, end } = read.region
+      const { span, threads } = read.routes
+      const inSpan = pos => pos >= span.start && pos <= span.end
+      const drawn = new Set(threads.flatMap(t => t.haplotypes))
+      // a haplotype not drawn, with no other departure ending in the drawing
+      const c = read.truth.departures.find(
+        x =>
+          !x.loaded &&
+          x.refStart < start &&
+          x.refEnd > end &&
+          !drawn.has(x.haplotype) &&
+          !read.truth.departures.some(
+            y =>
+              y.haplotype === x.haplotype &&
+              (inSpan(y.refStart) || inSpan(y.refEnd)),
+          ),
+      )
+      if (!c) {
+        throw new Error('no haplotype across the window over contig to plant')
+      }
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, straight(read).name, p =>
+          addMember(p, `${c.haplotype}#planted`),
+        ),
+      )
+    },
+  },
+  {
+    fault:
+      'a thread cut short where each of its haplotypes makes a change under 1 kb',
+    at: 'c4',
+    plant: read => {
+      const { span, threads } = read.routes
+      const { graph } = read.drawing
+      const nodes = new Map(graph.nodes.map(n => [n.id, n]))
+      const small = c =>
+        c.loaded &&
+        Math.max(c.ownBp, c.refEnd - c.refStart, c.repeatedBp) < CHANGE_BP &&
+        c.refStart > span.start &&
+        c.refEnd < span.end
+      for (const t of threads.toSorted(
+        (a, b) => b.haplotypes.length - a.haplotypes.length,
+      )) {
+        const ids = pathNamed(graph, t.name).nodeIds
+        // from its end back, the first reference node after which it makes
+        // no move and each of its haplotypes a change under 1 kb
+        for (let k = ids.length - 2; k >= 1; k--) {
+          const n = nodes.get(ids[k])
+          const pos = n?.stable ? n.stable.start + n.length : undefined
+          if (
+            pos !== undefined &&
+            pos > span.start &&
+            pos < span.end &&
+            t.moves.every(
+              m =>
+                m.leave !== undefined &&
+                m.rejoin !== undefined &&
+                Math.max(m.leave, m.rejoin) <= pos,
+            ) &&
+            t.haplotypes.every(h =>
+              read.truth.departures.some(
+                c =>
+                  c.haplotype === h &&
+                  small(c) &&
+                  (c.refStart === pos || c.refEnd === pos),
+              ),
+            )
+          ) {
+            return redrawn(
+              read,
+              withPath(graph, t.name, p => ({
+                ...p,
+                nodeIds: p.nodeIds.slice(0, k + 1),
+              })),
+            )
+          }
+        }
+      }
+      throw new Error('no thread to cut where it makes a change under 1 kb')
+    },
+  },
+  {
+    fault:
+      "the drawing's right half gone, the truth read as the check reads a drawing",
+    at: 'mns',
+    plant: async read => {
+      const { region } = read
+      const half = redrawn(
+        read,
+        cutBefore(
+          read.drawing.graph,
+          Math.floor((region.start + region.end) / 2),
+        ),
+      )
+      return { ...half, truth: await truthFor(DATASET, region, half.routes) }
+    },
+  },
+  {
+    fault: "an insertion's branch in the drawing's margin dropped",
+    at: 'kir',
+    plant: read => {
+      const { start, end } = read.region
+      const outside = pos => pos < start || pos > end
+      const m = read.routes.threads
+        .flatMap(t => t.moves)
+        .find(
+          x =>
+            x.leave !== undefined &&
+            x.leave === x.rejoin &&
+            outside(x.leave) &&
+            x.own.least >= CHANGE_BP &&
+            x.turnedBp === 0,
+        )
+      if (!m) {
+        throw new Error("no insertion in the drawing's margin to drop")
+      }
+      return redrawn(read, withoutNodes(read.drawing.graph, new Set(m.nodeIds)))
+    },
+  },
+  {
+    fault:
+      "a haplotype whose thread takes 1 kb or more of its own put in the reference's row",
+    at: 'cfhr',
+    plant: read => {
+      if (!read.row) {
+        throw new Error("the page lights no reference's row here")
+      }
+      const inRow = new Set(read.row.members)
+      const h = read.routes.threads
+        .filter(t => t.moves.some(m => m.own.most >= CHANGE_BP))
+        .flatMap(t => t.haplotypes)
+        .find(x => !inRow.has(x))
+      if (!h) {
+        throw new Error('no haplotype with a branch outside the row to plant')
+      }
+      return {
+        ...read,
+        row: { ...read.row, members: [...read.row.members, h] },
+      }
+    },
+  },
+  {
     fault: 'the window refused',
     at: 'cfhr',
     plant: read => ({ region: read.region, refused: 'planted' }),
@@ -698,16 +908,25 @@ const blind =
     ? ['no window holds a change of 1 kb or more to judge']
     : []
 
+// One at a time, in order
+const mapInTurn = async (xs, f) => {
+  const done = []
+  for (const x of xs) {
+    done.push(await f(x))
+  }
+  return done
+}
+
 // Each fault planted at its case, judged as the window was: caught where the
 // check then finds a problem, the case having passed
-const planted = FAULTS.map(({ fault, at, plant }) => {
+const planted = await mapInTurn(FAULTS, async ({ fault, at, plant }) => {
   const read = kept.get(at)
   const window = windows.find(w => w.id === at)
   if (!read?.drawing || verdict(window, read).problems.length > 0) {
     return { fault, at, caught: false, why: `${at} does not pass unplanted` }
   }
   try {
-    const { problems } = verdict(window, plant(read))
+    const { problems } = verdict(window, await plant(read))
     return { fault, at, caught: problems.length > 0, first: problems[0] }
   } catch (e) {
     return { fault, at, caught: false, why: `not planted: ${e.message}` }

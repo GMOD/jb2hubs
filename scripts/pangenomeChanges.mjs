@@ -15,10 +15,12 @@
 // and the geometry bandage-core builds from it, its node bodies, links and
 // arrow tips, each by the node or link it draws.
 //
-// A change is a departure of 1 kb or more of its own, of the reference's, or
-// walked again, of a compared haplotype, with an end in the window. The
-// drawing holds its haplotype, and one of the haplotype's threads leaves the
-// reference where it leaves and:
+// The drawing places the reference over the whole window, and is judged over
+// all it places, the margin about the window included. A change is a
+// departure of 1 kb or more of its own, of the reference's, or walked again,
+// of a compared haplotype, with an end there. The drawing holds its
+// haplotype, and one of the haplotype's threads leaves the reference where it
+// leaves and:
 // - where its far end lies in the drawing's span too, rejoins where it
 //   rejoins, through off-reference nodes whose lengths hold its own bp (a
 //   link, where it has under 1 kb of its own), turning strand where it is
@@ -27,20 +29,25 @@
 //   own
 // No thread of a walk runs along the reference over a departure of 1 kb or
 // more the walk takes, one across the whole window included, unless the
-// walk may pass that stretch again; the haplotypes with one across the whole
-// window are counted. A departure over contig the read did not load states
-// no change (gfa-tabix walkDepartures.d.ts): its haplotype is held all the
-// same, and a thread of it leaves the reference at each of its ends in the
-// span.
+// walk may pass that stretch again and a piece of it lies where the thread
+// runs; the haplotypes with one across the whole window are counted. A
+// departure over contig the read did not load states no change (gfa-tabix
+// walkDepartures.d.ts): its haplotype is held all the same, a thread of it
+// leaves the reference at each of its ends in the span, and a walk of it
+// runs along the reference over 1 kb or more of it only where a piece of
+// that walk lies.
 //
 // And the converse: every move off the reference of 1 kb or more a thread
 // makes is a departure, of any size, of each haplotype on the thread, from
 // and to the same places, of a length its nodes hold; every end of a thread
-// inside the span is, for each walk on it, where it leaves or rejoins the
-// reference, with an arrow tip where it goes on past the span, or where its
-// contig ends, and nowhere else; and each thread is drawn as many as the
-// haplotypes on it. Where the page draws the rows' haplotypes alone, as it
-// says it does past its node limit, only theirs are held.
+// inside the span is, for each walk on it, where it makes a change of 1 kb or
+// more, leaves the drawing or the read, or where its contig ends, with an
+// arrow tip where it goes on past the span, and nowhere else; each thread is
+// drawn as many as the haplotypes on it; and no thread lit for the
+// reference's row, where the row says its haplotypes make no change of 1 kb
+// or more, moves off the reference by that much. Where the page draws the
+// rows' haplotypes alone, as it says it does past its node limit, only
+// theirs are held.
 
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
@@ -93,6 +100,7 @@ const { drawEveryOrPlaced, graphHaplotypes, readWhole } = await site(
   'pangenomeGraphLayout.ts',
 )
 const { graphRow } = await site('pangenomePanels.ts')
+const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { refusedPicks } = await site('pangenomeComplex.ts')
 
 // The worker module registers its handler on `self` as it loads; node has no
@@ -167,7 +175,7 @@ async function fileRows(file, chrom, start, end) {
 }
 
 const bigEnough = d =>
-  Math.max(d.ownBp, d.refEnd - d.refStart, d.repeatedBp) >= CHANGE_BP
+  Math.max(d.ownBp, d.refEnd - d.refStart, d.repeatedBp ?? 0) >= CHANGE_BP
 
 // Every compared haplotype's departures over `start`–`end`, any size, each
 // with the walks whose records state it, and where it has a call; and every
@@ -545,25 +553,54 @@ const leavesAt = (t, pos) =>
   t.last === pos ||
   t.moves.some(m => m.leave === pos || m.rejoin === pos)
 
-// Whether a thread runs along the reference over a stretch, or straight past
-// a point
-const runsOver = (t, from, to) =>
-  t.along.some(([s, e]) => (from === to ? s < from : s < to) && e > from)
+// Whether a stretch of the reference, s–e, lies over another, or straight
+// past a point
+const lies = (s, e, from, to) => (from === to ? s < from : s < to) && e > from
 
-// Each change with an end in the window, drawn as it is, and so each walk's
-// own record where its haplotype has no call; its haplotype held; no walk
-// drawn along the reference over its own departure; every move off the
+// The stretches a thread runs along the reference over another, or straight
+// past a point, each cut to it
+const alongOver = (t, from, to) =>
+  t.along
+    .filter(([s, e]) => lies(s, e, from, to))
+    .map(([s, e]) => [Math.max(s, from), Math.min(e, to)])
+
+// The stretch a drawing is judged over: its window and all it places on the
+// reference about it, the margin the worker draws included. The truth is
+// read over it
+export const judgedOf = (window, span) => ({
+  start: Math.min(window.start, span.start),
+  end: Math.max(window.end, span.end),
+})
+
+// The drawing placing the reference over the whole window; each change with
+// an end in the window or the drawing's margin, drawn as it is, and so each
+// walk's own record where its haplotype has no call; its haplotype held; no
+// walk drawn along the reference over its own departure; every move off the
 // reference of CHANGE_BP or more on a thread a departure of each of its
 // haplotypes; every end of a thread inside the span where each of its walks
-// leaves the reference or ends; and each thread drawn as many as it holds.
-// `placed`, where the page draws the rows' haplotypes alone, are the only
-// ones held. `runs`, where read, are the runs of the haplotypes with no call
-// over a move of a thread they are on
-export function changeProblems(truth, { span, threads }, window, placed) {
+// makes a change, leaves the drawing or ends; each thread drawn as many as
+// it holds; and no thread lit for the reference's row making a change the
+// row says its haplotypes do not. `placed`, where the page draws the rows'
+// haplotypes alone, are the only ones held. `runs`, where read, are the runs
+// of the haplotypes with no call over a move of a thread they are on. `row`,
+// where the page lights the reference's row, is its label, its haplotypes
+// and the size it says they make no change of
+export function changeProblems(truth, { span, threads }, window, placed, row) {
   const { departures, calls, records, pieces, runs = [] } = truth
+  const extent = judgedOf(window, span)
   const inSpan = pos => pos >= span.start && pos <= span.end
   const inWindow = pos => pos >= window.start && pos <= window.end
+  const inJudged = pos => pos >= extent.start && pos <= extent.end
+  // a change or record with no end in the window, only in the margin
+  const marginal = c => !inWindow(leaveOf(c)) && !inWindow(rejoinOf(c))
+  const inMargin = c => (marginal(c) ? ", in the drawing's margin" : '')
   const shown = h => !placed || placed.includes(h)
+  const short =
+    span.start <= window.start && span.end >= window.end
+      ? []
+      : [
+          `the drawing places the reference ${span.start <= span.end ? `over ${comma(span.start)}-${comma(span.end)}` : 'nowhere'}, short of the window, ${comma(window.start)}-${comma(window.end)}`,
+        ]
   const called = (h, { from, to }) =>
     calledOver(calls.get(h) ?? NO_CALL, from, to, span)
   // a hop a walk's own record or run states: between the same places,
@@ -591,8 +628,8 @@ export function changeProblems(truth, { span, threads }, window, placed) {
   )
   const ofWalks = records.filter(
     r =>
-      Math.max(r.ownBp, r.refEnd - r.refStart) >= CHANGE_BP &&
-      (inWindow(r.refStart) || inWindow(r.refEnd)) &&
+      bigEnough(r) &&
+      (inJudged(r.refStart) || inJudged(r.refEnd)) &&
       shown(r.haplotype) &&
       !stated.has(`${r.walk} ${r.refStart} ${r.refEnd}`) &&
       !called(r.haplotype, { from: r.refStart, to: r.refEnd }),
@@ -600,7 +637,7 @@ export function changeProblems(truth, { span, threads }, window, placed) {
   const ended = departures.filter(
     c =>
       bigEnough(c) &&
-      (inWindow(leaveOf(c)) || inWindow(rejoinOf(c))) &&
+      (inJudged(leaveOf(c)) || inJudged(rejoinOf(c))) &&
       shown(c.haplotype),
   )
   const here = ended.filter(c => c.loaded)
@@ -623,7 +660,7 @@ export function changeProblems(truth, { span, threads }, window, placed) {
               own.flatMap(t => t.moves),
             )
           : pastSpan(c, own, inSpan)
-    return why ? [`${changeText(c)}: ${why}`] : []
+    return why ? [`${changeText(c)}${inMargin(c)}: ${why}`] : []
   })
   const drawnOfWalks = ofWalks.flatMap(r => {
     const own = threads.filter(t => t.walks.includes(r.walk))
@@ -641,7 +678,7 @@ export function changeProblems(truth, { span, threads }, window, placed) {
             : `no thread of the walk stops at ${comma(near)}, where it leaves the drawing`
     return why
       ? [
-          `${r.walk} leaves the reference at ${comma(r.leave)} and rejoins it at ${comma(r.rejoin)}, ${comma(r.ownBp)} bp of its own between${r.missingBp > 0 ? `, ${comma(r.missingBp)} of them not in the graph` : ''}: ${why}`,
+          `${r.walk} leaves the reference at ${comma(r.leave)} and rejoins it at ${comma(r.rejoin)}, ${comma(r.ownBp)} bp of its own between${r.missingBp > 0 ? `, ${comma(r.missingBp)} of them not in the graph` : ''}${inMargin(r)}: ${why}`,
         ]
       : []
   })
@@ -654,49 +691,71 @@ export function changeProblems(truth, { span, threads }, window, placed) {
     )
     return own.length > 0 && gone.length > 0
       ? [
-          `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} over contig the read did not load: no thread of it leaves the reference at ${gone.map(comma).join(' or ')}`,
+          `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} over contig the read did not load${inMargin(c)}: no thread of it leaves the reference at ${gone.map(comma).join(' or ')}`,
         ]
       : []
   })
-  // no walk is drawn along the reference over the window's part of a
-  // departure of CHANGE_BP or more it takes: the walks its records name, but
-  // one that may pass the stretch again, or, where they name none, every
-  // walk of its haplotype where it has a call there
+  // no walk is drawn along the part judged of a departure of CHANGE_BP or
+  // more it takes: the walks its records name, or, where they name none,
+  // every walk of its haplotype where it has a call there. A named walk that
+  // may pass the stretch again, its haplotype passing it twice, is drawn
+  // along it only where a piece of the walk lies. Over contig the read did
+  // not load, where the reference may be walked in contig the read lacks,
+  // every walk of its haplotype is drawn along CHANGE_BP or more of it only
+  // where a piece of the walk lies. Past a point, as an insertion's, a piece
+  // that reaches it lies there: pieces may break at it, as a tile does
   const passes = Map.groupBy(pieces, p => p.walk)
+  const pieceOn = (w, [s, e]) =>
+    (passes.get(w) ?? []).some(p =>
+      s === e ? p.start <= s && p.end >= s : lies(p.start, p.end, s, e),
+    )
   const over = departures.flatMap(c => {
     if (
-      !c.loaded ||
-      !bigEnough(c) ||
-      c.repeatedBp >= CHANGE_BP ||
-      !shown(c.haplotype)
+      !shown(c.haplotype) ||
+      (c.loaded
+        ? !bigEnough(c) || c.repeatedBp >= CHANGE_BP
+        : c.refEnd - c.refStart < CHANGE_BP)
     ) {
       return []
     }
-    // a walk a record names, unless it may pass the stretch again: its
-    // haplotype passes it twice, and a piece of the walk reaches it
-    const twice = (calls.get(c.haplotype)?.passedTwice ?? []).some(
-      ([a, b]) => a <= c.refEnd && b >= c.refStart,
-    )
-    const walks =
-      c.walks.length > 0
-        ? c.walks.filter(
-            w =>
-              !twice ||
-              !(passes.get(w) ?? []).some(
-                p => p.start <= c.refEnd && p.end >= c.refStart,
-              ),
-          )
+    const from = Math.max(c.refStart, extent.start)
+    const to = Math.min(c.refEnd, extent.end)
+    if (from > to) {
+      return []
+    }
+    const again =
+      !c.loaded ||
+      (c.walks.length > 0 &&
+        (calls.get(c.haplotype)?.passedTwice ?? []).some(
+          ([a, b]) => a <= c.refEnd && b >= c.refStart,
+        ))
+    const takes = !c.loaded
+      ? w => haplotypeOf(w) === c.haplotype
+      : c.walks.length > 0
+        ? w => c.walks.includes(w)
         : called(c.haplotype, { from: c.refStart, to: c.refEnd })
-          ? threadsOf(c.haplotype).flatMap(t => t.walks)
-          : []
-    const from = Math.max(c.refStart, window.start)
-    const to = Math.min(c.refEnd, window.end)
-    return from <= to &&
-      threadsOf(c.haplotype).some(
-        t => t.walks.some(w => walks.includes(w)) && runsOver(t, from, to),
-      )
-      ? [`${changeText(c)}: a thread of it runs along the reference over it`]
-      : []
+          ? () => true
+          : () => false
+    const along = threadsOf(c.haplotype).some(t =>
+      t.walks.some(
+        w =>
+          takes(w) &&
+          alongOver(t, from, to).some(
+            stretch => !again || !pieceOn(w, stretch),
+          ),
+      ),
+    )
+    const where =
+      from > window.end || to < window.start ? ", in the drawing's margin" : ''
+    return !along
+      ? []
+      : c.loaded
+        ? [
+            `${changeText(c)}${where}: a thread of it runs along the reference over it`,
+          ]
+        : [
+            `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} over contig the read did not load${where}: a thread of it runs along the reference over it where no piece of its walk lies`,
+          ]
   })
   // a move is a departure of a haplotype on its thread where both lie
   // between the same places and the move's nodes hold its own bp, or draw a
@@ -732,28 +791,19 @@ export function changeProblems(truth, { span, threads }, window, placed) {
                 )),
           )
         : []
-      const what = [
-        m.own.count > 0
-          ? `takes ${comma(m.own.least)}${m.own.most === m.own.least ? '' : `-${comma(m.own.most)}`} bp of its own`
-          : undefined,
-        m.turnedBp > 0 ? `reads ${comma(m.turnedBp)} bp backwards` : undefined,
-        m.own.count === 0 && m.turnedBp === 0
-          ? 'skips the reference'
-          : undefined,
-      ]
-        .filter(Boolean)
-        .join(' and ')
       return without.length > 0
         ? [
-            `a thread ${what}${m.leave === undefined ? '' : ` from ${comma(m.leave)}`}${m.rejoin === undefined ? '' : ` to ${comma(m.rejoin)}`}, a departure of none of ${without.length === t.haplotypes.length ? `its ${t.haplotypes.length}` : `${without.length} of its ${t.haplotypes.length}`} haplotypes: ${some(without)}`,
+            `a thread ${moveText(m)}, a departure of none of ${without.length === t.haplotypes.length ? `its ${t.haplotypes.length}` : `${without.length} of its ${t.haplotypes.length}`} haplotypes: ${some(without)}`,
           ]
         : []
     }),
   )
-  // every end of a thread inside the span: each walk on it leaves or
-  // rejoins the reference there, by a departure of its haplotype or a record
-  // of its own, or its contig ends there, where its haplotype's call starts
-  // or stops; and an arrow tip where one goes on past the span
+  // every end of a thread inside the span: each walk on it makes a change of
+  // CHANGE_BP or more there, by a departure of its haplotype or a record or
+  // run of its own, or leaves the drawing or the read there, by one whose
+  // far end lies past the span or over contig not loaded, or its contig ends
+  // there, where its haplotype's call starts or stops; and an arrow tip
+  // where one goes on past the span
   const edgeAt = (h, pos) =>
     [
       ...(calls.get(h)?.covered ?? []),
@@ -775,15 +825,20 @@ export function changeProblems(truth, { span, threads }, window, placed) {
         const rs = (ofWalk.get(w) ?? []).filter(
           r => r.refStart === pos || r.refEnd === pos,
         )
+        const leaving = [
+          ...ds.filter(
+            c => !c.loaded || !inSpan(leaveOf(c)) || !inSpan(rejoinOf(c)),
+          ),
+          ...rs.filter(r => !inSpan(r.refStart) || !inSpan(r.refEnd)),
+        ]
         return {
           h,
-          goesOn:
-            Boolean(
-              ds.some(
-                c => !c.loaded || !inSpan(leaveOf(c)) || !inSpan(rejoinOf(c)),
-              ),
-            ) || rs.some(r => !inSpan(r.refStart) || !inSpan(r.refEnd)),
-          why: ds.length > 0 || rs.length > 0 || edgeAt(h, pos),
+          goesOn: leaving.length > 0,
+          why:
+            leaving.length > 0 ||
+            ds.some(bigEnough) ||
+            rs.some(bigEnough) ||
+            edgeAt(h, pos),
         }
       })
       const none = sorted(reasons.filter(r => !r.why).map(r => r.h))
@@ -792,7 +847,7 @@ export function changeProblems(truth, { span, threads }, window, placed) {
       return [
         ...(none.length > 0
           ? [
-              `a thread of ${n} haplotypes stops at ${comma(pos)}, where ${none.length === n ? 'none of them has a' : `${none.length} of them have no`} departure or contig end there: ${some(none)}`,
+              `a thread of ${n} haplotypes stops at ${comma(pos)}, where ${none.length === n ? 'none of them has a' : `${none.length} of them have no`} change of 1 kb or more, departure out of the drawing or contig end there: ${some(none)}`,
             ]
           : []),
         ...(goOn.length > 0 && !tip
@@ -815,14 +870,35 @@ export function changeProblems(truth, { span, threads }, window, placed) {
           `a thread of ${t.haplotypes.length} haplotypes is drawn as ${t.count}: ${some(t.haplotypes)}`,
         ],
   )
-  // each haplotype once: those leaving over contig not loaded apart
+  // no thread lit for the reference's row moves off the reference by as much
+  // as the row says its haplotypes do not
+  const inRow = new Set(row?.members ?? [])
+  const unchanged = threads.flatMap(t => {
+    const lit = t.haplotypes.filter(h => inRow.has(h))
+    return lit.length === 0
+      ? []
+      : t.moves
+          .filter(m => bigMove(m, row.floorBp))
+          .map(
+            m =>
+              `a thread lit for "${row.label}" ${moveText(m)}, ${lit.length === t.haplotypes.length ? `each of its ${lit.length}` : `${lit.length} of its ${t.haplotypes.length}`} haplotypes in that row: ${some(lit)}`,
+          )
+  })
+  // each haplotype once: those leaving over contig not loaded apart, and
+  // those with a change in the window apart from those with one only in the
+  // drawing's margin
   const notHeldUnread = unheld(unread)
-  const notHeld = unheld([...here, ...ofWalks]).filter(
-    h => !notHeldUnread.includes(h),
+  const notHeldHere = unheld(
+    [...here, ...ofWalks].filter(c => !marginal(c)),
+  ).filter(h => !notHeldUnread.includes(h))
+  const notHeldMargin = unheld([...here, ...ofWalks]).filter(
+    h => !notHeldUnread.includes(h) && !notHeldHere.includes(h),
   )
+  const ofWindow = here.filter(c => !marginal(c))
   return {
-    changes: here.length,
-    judged: here.filter(c => byHaplotype.has(c.haplotype)).length,
+    // the window's own, as the cases state them
+    changes: ofWindow.length,
+    judged: ofWindow.filter(c => byHaplotype.has(c.haplotype)).length,
     // the haplotypes with a departure of CHANGE_BP or more across the whole
     // window
     spanned: new Set(
@@ -837,9 +913,15 @@ export function changeProblems(truth, { span, threads }, window, placed) {
         .map(c => c.haplotype),
     ).size,
     problems: [
-      ...(notHeld.length > 0
+      ...short,
+      ...(notHeldHere.length > 0
         ? [
-            `${notHeld.length} haplotypes, each with a change of 1 kb or more here, are not in the drawing: ${notHeld.join(', ')}`,
+            `${notHeldHere.length} haplotypes, each with a change of 1 kb or more here, are not in the drawing: ${notHeldHere.join(', ')}`,
+          ]
+        : []),
+      ...(notHeldMargin.length > 0
+        ? [
+            `${notHeldMargin.length} haplotypes, each with a change of 1 kb or more in the drawing's margin alone, are not in the drawing: ${notHeldMargin.join(', ')}`,
           ]
         : []),
       ...(notHeldUnread.length > 0
@@ -854,18 +936,33 @@ export function changeProblems(truth, { span, threads }, window, placed) {
       ...converse,
       ...ends,
       ...counts,
+      ...unchanged,
     ],
   }
 }
 
+// What a thread does off the reference in a move, and from and to where
+const moveText = m =>
+  `${[
+    m.own.count > 0
+      ? `takes ${comma(m.own.least)}${m.own.most === m.own.least ? '' : `-${comma(m.own.most)}`} bp of its own`
+      : undefined,
+    m.turnedBp > 0 ? `reads ${comma(m.turnedBp)} bp backwards` : undefined,
+    m.own.count === 0 && m.turnedBp === 0 ? 'skips the reference' : undefined,
+  ]
+    .filter(Boolean)
+    .join(
+      ' and ',
+    )}${m.leave === undefined ? '' : ` from ${comma(m.leave)}`}${m.rejoin === undefined ? '' : ` to ${comma(m.rejoin)}`}`
+
 // A move of CHANGE_BP or more: of its own nodes, of the reference read
 // backwards, or between places that far apart
-const bigMove = m =>
-  m.own.most >= CHANGE_BP ||
-  m.turnedBp >= CHANGE_BP ||
+const bigMove = (m, bp = CHANGE_BP) =>
+  m.own.most >= bp ||
+  m.turnedBp >= bp ||
   (m.leave !== undefined &&
     m.rejoin !== undefined &&
-    Math.abs(m.rejoin - m.leave) >= CHANGE_BP)
+    Math.abs(m.rejoin - m.leave) >= bp)
 
 // The reference a move lies over, to the span's edge where it starts or
 // stops off the reference
@@ -889,7 +986,7 @@ export const offCall = (truth, { span, threads }) =>
   sorted(
     threads.flatMap(t =>
       t.moves
-        .filter(bigMove)
+        .filter(m => bigMove(m))
         .flatMap(m => t.haplotypes.filter(h => !hasCall(truth, span, h, m))),
     ),
   )
@@ -898,8 +995,10 @@ export const offCall = (truth, { span, threads }) =>
 // asks it: with rows, for every haplotype of the read; without, for those
 // read whole, opening on the first. A window the page draws nothing at today
 // is asked as one without rows, which is what it is to draw. Each lit row
-// only renames threads, so none is lit. Where the worker falls back to the
-// rows' haplotypes, `placed` names them
+// only renames threads, so none is lit; `row` is the reference's row where
+// the page lights it, beside the row it opens on, and says its haplotypes
+// make no change of some size, with its label, its haplotypes and that size.
+// Where the worker falls back to the rows' haplotypes, `placed` names them
 export async function pageDrawing(dataset, examples, text) {
   const { region, reading } = await regionAnswer(dataset, examples, text)
   if (!reading) {
@@ -909,13 +1008,23 @@ export async function pageDrawing(dataset, examples, text) {
   const requested = panel
     ? graphHaplotypes(reading.matrixRows)
     : readWhole(reading.matrixRows, reading.notReadWhole)
+  const opening = panel ? graphRow(panel, region.chrom) : undefined
+  const reference = panel?.rows[0]
+  const row =
+    opening && reference?.haplotype && panel.floorBp !== undefined
+      ? {
+          label: referenceRowLabel(panel, dataset.reference.label),
+          members: reference.members,
+          floorBp: panel.floorBp,
+        }
+      : undefined
   const request = {
     walksUrl: dataset.walksUrl,
     region,
     layout: 'stress',
     genes: [],
     haplotype: panel
-      ? graphRow(panel, region.chrom)?.haplotype
+      ? opening?.haplotype
       : refusedPicks(reading, dataset.reference.label)[0],
     ...requested,
     lit: [],
@@ -931,6 +1040,7 @@ export async function pageDrawing(dataset, examples, text) {
       region,
       drawing,
       placed: drawing.rowsOnly ? requested.placed : undefined,
+      row,
     }
   } catch (e) {
     if (e instanceof Error && 'regionTooLarge' in e) {
@@ -945,12 +1055,24 @@ export const comparedIn = dataset => {
   return h => !notCompared.has(haplotypeOf(h).split('#')[0])
 }
 
-// A typed window read: the page's drawing and the walk file's departures
-// over the span it places on the reference, with the runs of the haplotypes
-// that have no call over a move of theirs. A window the worker refuses, or
-// with no walk read, has no drawing and says why
+// The walk file's departures over the window and the span a drawing places
+// on the reference, with the runs of the haplotypes that have no call over a
+// move of theirs
+export async function truthFor(dataset, region, routes) {
+  const truth = await truthOf(
+    dataset.walksUrl,
+    { chrom: region.chrom, ...judgedOf(region, routes.span) },
+    comparedIn(dataset),
+  )
+  const off = offCall(truth, routes)
+  const runs = off.length > 0 ? await runsOf(dataset.walksUrl, region, off) : []
+  return { ...truth, runs }
+}
+
+// A typed window read: the page's drawing and its truth. A window the worker
+// refuses, or with no walk read, has no drawing and says why
 export async function readChanges(dataset, examples, text) {
-  const { region, drawing, placed, refused } = await pageDrawing(
+  const { region, drawing, placed, row, refused } = await pageDrawing(
     dataset,
     examples,
     text,
@@ -959,14 +1081,8 @@ export async function readChanges(dataset, examples, text) {
     return { region, refused: refused ?? 'no walk read' }
   }
   const routes = routesOf(drawing)
-  const truth = await truthOf(
-    dataset.walksUrl,
-    { chrom: region.chrom, ...routes.span },
-    comparedIn(dataset),
-  )
-  const off = offCall(truth, routes)
-  const runs = off.length > 0 ? await runsOf(dataset.walksUrl, region, off) : []
-  return { region, drawing, placed, routes, truth: { ...truth, runs } }
+  const truth = await truthFor(dataset, region, routes)
+  return { region, drawing, placed, row, routes, truth }
 }
 
 // How the page draws a window, where it does not draw it with every
@@ -982,9 +1098,9 @@ export const drawnAs = ({ refused, drawing }) =>
 // in the window, how many of them the drawing holds, the haplotypes that
 // depart across the whole window, and what it draws wrong, the caption's
 // threshold among it
-export function judge({ region, drawing, placed, routes, truth }) {
+export function judge({ region, drawing, placed, row, routes, truth }) {
   return {
-    ...changeProblems(truth, routes, region, placed),
+    ...changeProblems(truth, routes, region, placed, row),
     ...(drawing.foldedBelowBp === CHANGE_BP
       ? {}
       : {

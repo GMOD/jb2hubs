@@ -633,9 +633,9 @@ Since 2026-12-18 three gates keep them on one pipeline:
 - **Production waits on the browser checks at staging.** A staging deploy
   (`postsync:staging`) runs `check-pangenome-launches` on staging for every
   dataset, mouse, cattle and tomato included, and `check-pangenome-graphs` and
-  `check-pangenome-changes` for every walk dataset, whenever the pangenome inputs changed, and on a clean pass
-  writes their hash and the datasets checked to
-  `scripts/.pangenome-checks-passed`. A production deploy (`predeploy` and
+  `check-pangenome-changes` for every walk dataset, whenever the pangenome
+  inputs changed, and on a clean pass writes their hash and the datasets checked
+  to `scripts/.pangenome-checks-passed`. A production deploy (`predeploy` and
   `presync`) refuses while that stamp is not the inputs' hash. The inputs are
   what `scripts/pangenomeInputs.mjs` lists: every source file in the import
   closure of the two `/pangenomes` pages, the lanes app and the check scripts
@@ -668,13 +668,19 @@ its own way and HBA drew "3.8-4.3 kb" beside a row named −α3.7.
 of every `unlisted` locus to the rules of its case below.
 `pnpm check-pangenome-changes` holds the drawing the worker paints, at every
 example, HPRC's fixed cases and 300 seeded 40 kb windows, to each change of 1 kb
-or more the walk file's departures give, each walk's departure records and
-runs where its haplotype has no call, and each branch, thread end and thread
-count drawn to them; the problems it finds with the packages installed are
-listed in `scripts/pangenomeUndrawnChanges.json`, and it fails on one not
-listed and on a listed one no longer found. The list also states each window
-the page refuses or draws with the rows' haplotypes alone, and how many
-haplotypes depart across the whole window, and another state or count fails.
+or more the walk file's departures give, each walk's departure records and runs
+where its haplotype has no call, and each branch, thread end and thread count
+drawn to them. The drawing must place the reference over the whole window, and
+the margin it draws about the window is judged with it; a walk is drawn along
+the reference where it departs only where a piece of it lies there; a thread
+ends only where each walk on it makes a change of 1 kb or more, leaves the
+drawing or ends its contig; and no thread lit for the reference's row, "No
+change of 1 kb or more", makes such a change. The problems it finds with the
+packages installed are listed in `scripts/pangenomeUndrawnChanges.json`, and it
+fails on one not listed and on a listed one no longer found. The list also
+states each window the page refuses or draws with the rows' haplotypes alone,
+and how many haplotypes depart across the whole window, and another state or
+count fails.
 
 ### A graph page
 
