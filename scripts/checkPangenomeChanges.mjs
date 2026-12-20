@@ -15,11 +15,12 @@
 // list states as well, by window, what judges less than every change there:
 // a window the page refuses to draw or draws with the rows' haplotypes
 // alone (`drawn`), and how many haplotypes depart from the reference across
-// the whole window (`spanned`); a state the list does not state, or more
-// haplotypes across, fails too, so a window cannot drop its problems by
-// being refused. What does better is printed, not failed: a listed problem
-// no longer found, a window drawn with every haplotype where the list states
-// otherwise, fewer haplotypes across, and a listed window no longer read;
+// the whole window (`spanned`); a state the list does not state fails too,
+// so a window cannot drop its problems by being refused, and so does another
+// count across, which is the walk file's and moves only with a reader that
+// reads it otherwise. What does better is printed, not failed: a listed
+// problem no longer found, a window drawn with every haplotype where the
+// list states otherwise, and a listed window no longer read;
 // --out writes the list as found, to take such a gain into the baseline.
 //
 // Then it plants each fault of FAULTS, a broken drawing or a broken reader,
@@ -154,10 +155,10 @@ const listed =
   ] ?? {}
 
 // A read window against the list and its stated count: as problems, how it
-// is drawn where the list states another state, more haplotypes departing
-// across it than the list states, a problem the list does not hold, and
-// another count of changes; as gains, a window drawn with every haplotype
-// where the list states a state, fewer across, and listed problems gone
+// is drawn where the list states another state, another count of
+// haplotypes departing across it than the list states, a problem the list
+// does not hold, and another count of changes; as gains, a window drawn with
+// every haplotype where the list states a state, and listed problems gone
 function verdict(window, read) {
   const judged = read.drawing ? judge(read) : undefined
   const found = {
@@ -179,7 +180,7 @@ function verdict(window, read) {
       ...(found.drawn === known.drawn || found.drawn === undefined
         ? []
         : [drawnText]),
-      ...((found.spanned ?? 0) > (known.spanned ?? 0) ? [spannedText] : []),
+      ...((found.spanned ?? 0) === (known.spanned ?? 0) ? [] : [spannedText]),
       ...found.problems.filter(p => !knownProblems.includes(p)),
       ...(window.changes === undefined || window.changes === judged?.changes
         ? []
@@ -191,7 +192,6 @@ function verdict(window, read) {
       ...(found.drawn === undefined && known.drawn !== undefined
         ? [drawnText]
         : []),
-      ...((found.spanned ?? 0) < (known.spanned ?? 0) ? [spannedText] : []),
       ...knownProblems
         .filter(p => !found.problems.includes(p))
         .map(p => `no longer found: ${p}`),
