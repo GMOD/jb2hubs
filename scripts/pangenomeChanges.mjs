@@ -836,8 +836,8 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
           goesOn: leaving.length > 0,
           why:
             leaving.length > 0 ||
-            ds.some(bigEnough) ||
-            rs.some(bigEnough) ||
+            !!ds.some(bigEnough) ||
+            !!rs.some(bigEnough) ||
             edgeAt(h, pos),
         }
       })
