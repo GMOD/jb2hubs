@@ -13,6 +13,7 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { alignedIn } from './pangenomeComplex.ts'
+import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas } from './pangenomeMarks.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
@@ -170,12 +171,17 @@ function leftOutWhy(
   walked: Span[],
 ): Omit<LeftOut, 'haplotype'> | undefined {
   // the graph is cut and drawn CONTEXT_BP past each edge, so a change there
-  // draws as one on its thread: such a haplotype is in no row of the window,
-  // since the row with no change would light that thread
+  // that the fold keeps, of FOLD_BELOW_BP or more, draws as one on its
+  // thread: such a haplotype is in no row of the window, since the row with
+  // no change would light that thread. A smaller one there is folded into
+  // the reference and draws nothing: FGF4's 214 bp insertion 726 bp past its
+  // window set apart 14 of 25 dogs, and so withheld the window's rows
   const drawn = {
     start: window.start - CONTEXT_BP,
     end: window.end + CONTEXT_BP,
   }
+  const pastBp = (run: Run) =>
+    touches(run, window) ? floorBp : Math.max(floorBp, FOLD_BELOW_BP)
   const touching = joinedRuns(departures).filter(run => touches(run, drawn))
   const within = (run: Run) =>
     run.refStart >= window.start && run.refEnd <= window.end
@@ -193,7 +199,7 @@ function leftOutWhy(
           const sides = sidesOf(run.parts)
           return (
             !within(run) &&
-            (sides.refLength >= floorBp || sides.altLength >= floorBp)
+            (sides.refLength >= pastBp(run) || sides.altLength >= pastBp(run))
           )
         })
       ? { why: 'past' }

@@ -1072,6 +1072,32 @@ test('a change in the stretch the graph draws past the window keeps its haplotyp
   )
 })
 
+// FGF4's 3.5 kb window: 14 of 25 dogs insert 214 bp 726 bp past its end, in
+// the 1 kb the graph is cut past it, where the graph folds a change under 1 kb
+// into the reference and draws nothing on their thread. Set apart at the
+// window's 50 bp floor, 14 of 25 were in no row, and the window's rows were
+// withheld as "Changes here are not listed."
+test('a change the graph folds away in the stretch it draws past the window leaves its haplotype in the row with no change', () => {
+  const result = formsOfWalks(
+    [
+      ...many(100, 'REF'),
+      ...many(10, 'D', [change(5000, 10_000, 0)]),
+      ...many(14, 'NEAR', [change(20_726, 20_726, 214)]),
+      ...many(1, 'EDGE', [change(20_500, 20_500, 1200)]),
+    ],
+    WINDOW,
+  )
+  assert.equal(result.floorBp, 50)
+  assert.deepEqual(result.leftOut, [{ haplotype: 'EDGE0#1', why: 'past' }])
+  assert.deepEqual(
+    structuralPanel(result)!.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 114],
+      ['5 kb deletion', 10],
+    ],
+  )
+})
+
 test('a stretch most haplotypes walk and one leaves out sets it apart; one none walk does not', () => {
   const hole: [number, number][] = [
     [WINDOW.start, 9000],
