@@ -456,6 +456,33 @@ test('graphRegionUrl draws an arbitrary window, labelled as given', () => {
   assert.equal(lgv!.displayName, 'anywhere graph')
 })
 
+// A gene asked for by name keeps its name on the graph at every zoom; nothing
+// else marks it, so no view highlight goes with it.
+test('the graph launch keeps the genes asked for named, and a bare window none', () => {
+  const window = { chrom: 'chr7', start: 5_517_148, end: 5_573_902 }
+  const graphView = (region: GraphRegion) => {
+    const [graph] = regionLaunches(HPRC_DATASET, region)
+    assert.equal(graph?.kind, 'graph')
+    const [lgv] = parseLaunch(graph!.url).spec.views
+    const tracks = lgv!.tracks as (string | Record<string, unknown>)[]
+    const display = tracks.find(
+      t => typeof t === 'object' && t.type === 'LinearGraphDisplay',
+    ) as Record<string, unknown>
+    return { lgv: lgv!, display }
+  }
+  const typed = graphView({ ...window, label: 'ACTB', genes: ['ACTB'] })
+  assert.deepEqual(typed.display.keptGeneNames, ['ACTB'])
+  assert.ok(!('highlight' in typed.lgv))
+  for (const region of [
+    { ...window, label: 'chr7:5,517,149-5,573,902' },
+    { ...window, genes: [] },
+  ]) {
+    const bare = graphView(region)
+    assert.ok(!('keptGeneNames' in bare.display))
+    assert.ok(!('highlight' in bare.lgv))
+  }
+})
+
 // The graph track picks its own tier by zoom, so a wide launch opens no tier
 // lane beside it that could disagree. A chromosome opens no gene lane, which
 // would be a "Too many features" banner.

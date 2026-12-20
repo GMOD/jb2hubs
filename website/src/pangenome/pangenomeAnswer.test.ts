@@ -59,6 +59,85 @@ test('a walk file the server refuses keeps the launches', async t => {
   assert.ok(server.asked.some(url => url.startsWith('/walks')))
 })
 
+// ACTB in a trix index as `jbrowse text-index` writes one, served by range; any
+// other file is refused, so the walks and the gene GFF go unread
+async function actbIndexServer() {
+  const files: Record<string, string> = {
+    '/genes.ix': 'actb ["chr7:5527148..5563902"|"genes"|"ACTB"],1\n',
+    '/genes.ixx': 'actb 0000000000\n',
+  }
+  const server = createServer((req, res) => {
+    const body = files[req.url ?? '']
+    if (body === undefined) {
+      res.writeHead(500).end()
+      return
+    }
+    const bytes = Buffer.from(body)
+    const [, from, to] = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '') ?? []
+    if (from === undefined) {
+      res.writeHead(200).end(bytes)
+      return
+    }
+    const start = Number(from)
+    const end = Math.min(to ? Number(to) : bytes.length - 1, bytes.length - 1)
+    res
+      .writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${bytes.length}`,
+      })
+      .end(bytes.subarray(start, end + 1))
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const base =
+    typeof address === 'object' && address
+      ? `http://127.0.0.1:${address.port}`
+      : ''
+  return { base, close: () => server.close() }
+}
+
+// The graph launch's own display entry and its linear view
+function graphLaunch(answer: { launches: { kind: string; url: string }[] }) {
+  const graph = answer.launches.find(l => l.kind === 'graph')
+  assert.ok(graph)
+  const { search, hash } = new URL(graph.url)
+  const session = new URLSearchParams(search || hash.slice(1)).get('session')
+  const [lgv] = (
+    JSON.parse(session!.slice('spec-'.length)) as {
+      views: Record<string, unknown>[]
+    }
+  ).views
+  const display = (lgv!.tracks as (string | Record<string, unknown>)[]).find(
+    t => typeof t === 'object' && t.type === 'LinearGraphDisplay',
+  ) as Record<string, unknown>
+  return { lgv: lgv!, display }
+}
+
+test('a gene typed by name opens the graph keeping its name, and a typed window keeps none', async t => {
+  const server = await actbIndexServer()
+  t.after(server.close)
+  const dataset = {
+    ...HPRC_DATASET,
+    walksUrl: `${server.base}/walks.gz`,
+    svStatesUrl: undefined,
+    svStatesCalls: undefined,
+    reference: {
+      ...HPRC_DATASET.reference,
+      geneGffUrl: `${server.base}/genes.gff3.gz`,
+      geneIndexUrl: `${server.base}/genes`,
+    },
+  }
+  const typed = await regionAnswer(dataset, [], 'ACTB')
+  assert.deepEqual(typed.named, ['ACTB'])
+  const gene = graphLaunch(typed)
+  assert.deepEqual(gene.display.keptGeneNames, ['ACTB'])
+  assert.ok(!('highlight' in gene.lgv))
+  const window = graphLaunch(
+    await regionAnswer(dataset, [], 'chr7:5,517,148-5,573,902'),
+  )
+  assert.ok(!('keptGeneNames' in window.display))
+  assert.ok(!('highlight' in window.lgv))
+})
+
 test('a walk read past a budget says how far to narrow, or that narrowing does not help', () => {
   assert.equal(
     formsErrorNote({

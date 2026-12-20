@@ -371,21 +371,22 @@ export async function regionAnswer(
         ? g.symbol.toUpperCase().startsWith(t.toUpperCase())
         : g.symbol === t,
     )
+  const namedGenes = genes
+    .filter(g => (symbol ? g.symbol === symbol : asksFor(g)))
+    .map(g => g.symbol)
   return {
     region,
     ...(widened ? { widenedFrom: placedRegion } : {}),
     title,
     genes,
-    named: genes
-      .filter(g => (symbol ? g.symbol === symbol : asksFor(g)))
-      .map(g => g.symbol),
+    named: namedGenes,
     example,
     alleles,
     reading,
     formsError,
     launches: regionLaunches(
       dataset,
-      { ...region, label: title ?? formatRegion(region) },
+      { ...region, label: title ?? formatRegion(region), genes: namedGenes },
       reading?.panel?.lanes.map(l => l.haplotype),
       reading?.matrixRows,
     ),

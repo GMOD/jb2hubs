@@ -19,12 +19,14 @@ import type {
 } from './pangenomeDataset.ts'
 import type { LocusLanes } from './pangenomeLocusLanes.ts'
 
-// 0-based half-open. `label` names the graph view.
+// 0-based half-open. `label` names the graph view, and `genes` are the
+// symbols asked for, which the graph keeps named at every zoom.
 export interface GraphRegion {
   chrom: string
   start: number
   end: number
   label?: string
+  genes?: string[]
 }
 
 // The HPRC tutorial's structural filter. A span filter would keep only
@@ -254,6 +256,7 @@ export function graphRegionUrl(
             trackId: graph.segmentsTrackId,
             type: 'LinearGraphDisplay',
             height: vcfTrack ? GRAPH_OVER_MATRIX_HEIGHT_PX : GRAPH_HEIGHT_PX,
+            ...(region.genes?.length ? { keptGeneNames: region.genes } : {}),
           },
           ...(vcfTrack ? [vcfTrack.trackId] : detail),
           ...(isWide(region) ? [] : (dataset.svTrackIds ?? [])),
