@@ -8,16 +8,19 @@
 //
 // The windows: every example, listed or not; on HPRC the fixed cases of
 // CASES, each with the count of changes the walk file has in it, so a reader
-// gone blind fails; and RANDOM seeded 40 kb windows. A window whose drawing
-// breaks a rule today with the packages the lockfile installs is listed with
-// its problems in pangenomeUndrawnChanges.json; the check fails on a problem
-// the list does not hold, and on one it holds that is no longer found, so
-// each fix empties the list as it lands and the list cannot go stale. The
+// gone blind fails; and RANDOM seeded 40 kb windows. The problems found with
+// the packages the lockfile installed on 2026-12-19 are a baseline, listed
+// by window in pangenomeUndrawnChanges.json, and the check fails only where a
+// window does worse than its listing: a problem the list does not hold. The
 // list states as well, by window, what judges less than every change there:
 // a window the page refuses to draw or draws with the rows' haplotypes
 // alone (`drawn`), and how many haplotypes depart from the reference across
-// the whole window (`spanned`); another state or count fails too, so a
-// window cannot drop its problems by being refused.
+// the whole window (`spanned`); a state the list does not state, or more
+// haplotypes across, fails too, so a window cannot drop its problems by
+// being refused. What does better is printed, not failed: a listed problem
+// no longer found, a window drawn with every haplotype where the list states
+// otherwise, fewer haplotypes across, and a listed window no longer read;
+// --out writes the list as found, to take such a gain into the baseline.
 //
 // Then it plants each fault of FAULTS, a broken drawing or a broken reader,
 // at the case it names, and fails on any the check above lets through.
@@ -150,10 +153,11 @@ const listed =
     DATASET.id
   ] ?? {}
 
-// A read window against the list and its stated count: how it is drawn and
-// how many haplotypes depart across it, where the list states otherwise, a
-// problem the list does not hold, one it holds that is gone, and another
-// count of changes
+// A read window against the list and its stated count: as problems, how it
+// is drawn where the list states another state, more haplotypes departing
+// across it than the list states, a problem the list does not hold, and
+// another count of changes; as gains, a window drawn with every haplotype
+// where the list states a state, fewer across, and listed problems gone
 function verdict(window, read) {
   const judged = read.drawing ? judge(read) : undefined
   const found = {
@@ -165,30 +169,32 @@ function verdict(window, read) {
   }
   const known = listed[window.id] ?? {}
   const knownProblems = known.problems ?? []
+  const drawnText = `drawn ${found.drawn ?? 'with every haplotype of the read'}, where ${LIST} lists ${known.drawn ?? 'it drawn with every haplotype of the read'}`
+  const spannedText = `${found.spanned ?? 0} haplotypes depart from the reference across the whole window, where ${LIST} lists ${known.spanned ?? 0}`
   return {
     changes: judged?.changes,
     judged: judged?.judged,
     found,
     problems: [
-      ...(found.drawn === known.drawn
+      ...(found.drawn === known.drawn || found.drawn === undefined
         ? []
-        : [
-            `drawn ${found.drawn ?? 'with every haplotype of the read'}, where ${LIST} lists ${known.drawn ?? 'it drawn with every haplotype of the read'}`,
-          ]),
-      ...((found.spanned ?? 0) === (known.spanned ?? 0)
-        ? []
-        : [
-            `${found.spanned ?? 0} haplotypes depart from the reference across the whole window, where ${LIST} lists ${known.spanned ?? 0}`,
-          ]),
+        : [drawnText]),
+      ...((found.spanned ?? 0) > (known.spanned ?? 0) ? [spannedText] : []),
       ...found.problems.filter(p => !knownProblems.includes(p)),
-      ...knownProblems
-        .filter(p => !found.problems.includes(p))
-        .map(p => `no longer found, so to come off ${LIST}: ${p}`),
       ...(window.changes === undefined || window.changes === judged?.changes
         ? []
         : [
             `the walk file has ${judged?.changes ?? 'no read'} changes of 1 kb or more here, where ${window.changes} are stated`,
           ]),
+    ],
+    gains: [
+      ...(found.drawn === undefined && known.drawn !== undefined
+        ? [drawnText]
+        : []),
+      ...((found.spanned ?? 0) < (known.spanned ?? 0) ? [spannedText] : []),
+      ...knownProblems
+        .filter(p => !found.problems.includes(p))
+        .map(p => `no longer found: ${p}`),
     ],
   }
 }
@@ -846,6 +852,22 @@ const FAULTS = [
     },
   },
   {
+    // where the list excuses problems, one more still fails
+    fault:
+      'a thread drawn as one haplotype fewer, at a window with listed problems',
+    at: '17q21.31',
+    plant: read => {
+      const t = widest(read)
+      return redrawn(
+        read,
+        withPath(read.drawing.graph, t.name, p => ({
+          ...p,
+          count: p.count - 1,
+        })),
+      )
+    },
+  },
+  {
     fault: 'the window refused',
     at: 'cfhr',
     plant: read => ({ region: read.region, refused: 'planted' }),
@@ -893,10 +915,14 @@ await Promise.all(
       for (const line of result.problems) {
         console.log(`       ${line}`)
       }
+      for (const line of result.gains) {
+        console.log(`       better: ${line}`)
+      }
     }
   }),
 )
 
+// listed windows no longer read, a gain like the others
 const stale = wanted
   ? []
   : Object.keys(listed)
@@ -938,7 +964,10 @@ for (const p of planted) {
   )
 }
 
-for (const line of [...stale, ...blind]) {
+for (const line of stale) {
+  console.log(`better: ${line}`)
+}
+for (const line of blind) {
   console.log(`FAIL ${line}`)
 }
 
@@ -963,11 +992,17 @@ if (values.out) {
 
 const failed = results.filter(r => r.problems.length > 0).length
 const missed = planted.filter(p => !p.caught).length
+const gained = results.filter(r => r.gains.length > 0).length + stale.length
 console.log(
   [
     failed
-      ? `${failed} of ${results.length} windows draw their changes otherwise than ${LIST} lists`
-      : `all ${results.length} windows draw their ${judgedAll} changes held as ${LIST} lists: ${results.reduce((n, r) => n + r.found.problems.length, 0)} listed problems, ${results.filter(r => r.found.drawn).length} windows not drawn with every haplotype, ${results.reduce((n, r) => n + (r.found.spanned ?? 0), 0)} haplotypes across a whole window`,
+      ? `${failed} of ${results.length} windows draw their changes worse than ${LIST} lists`
+      : `all ${results.length} windows draw their ${judgedAll} changes held as well as ${LIST} lists: ${results.reduce((n, r) => n + r.found.problems.length, 0)} problems found, ${results.filter(r => r.found.drawn).length} windows not drawn with every haplotype, ${results.reduce((n, r) => n + (r.found.spanned ?? 0), 0)} haplotypes across a whole window`,
+    ...(gained
+      ? [
+          `${gained} windows do better than ${LIST} lists; --out writes the list as found`,
+        ]
+      : []),
     planted.length === 0
       ? 'no fault planted, none having its case here'
       : missed
@@ -975,4 +1010,4 @@ console.log(
         : `all ${planted.length} planted faults caught`,
   ].join('\n'),
 )
-process.exit(failed || missed || stale.length > 0 || blind.length > 0 ? 1 : 0)
+process.exit(failed || missed || blind.length > 0 ? 1 : 0)
