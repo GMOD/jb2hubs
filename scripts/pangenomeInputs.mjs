@@ -27,11 +27,13 @@ const ENTRIES = [
   'website/pangenome-lanes/src/main.tsx',
   'scripts/checkPangenomeGraphs.mjs',
   'scripts/checkPangenomeLaunches.mjs',
+  'scripts/checkPangenomeChanges.mjs',
 ]
 
 // What builds them, and what the closure cannot see: the configs the pages
-// read from the bucket, and website/src/pangenome whole, which the check
-// scripts import by computed name
+// read from the bucket, website/src/pangenome whole, which the check scripts
+// import by computed name, and the change check's list of problems found,
+// which it reads as a file
 const ALSO = [
   'website/astro.config.mjs',
   'website/astroBuild.sh',
@@ -41,6 +43,7 @@ const ALSO = [
   'website/pangenome-config',
   'scripts/pangenomeGate.sh',
   'scripts/pangenomeInputs.mjs',
+  'scripts/pangenomeUndrawnChanges.json',
 ]
 
 // The lockfile importers whose packages reach the pages, and the root packages

@@ -16,7 +16,7 @@ import { alignedIn } from './pangenomeComplex.ts'
 import { formDeltas } from './pangenomeMarks.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
-import { walkFile } from './pangenomeWalkCut.ts'
+import { CONTEXT_BP, walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
 import type { FormMark } from './pangenomeMarks.ts'
@@ -169,7 +169,14 @@ function leftOutWhy(
   window: Span,
   walked: Span[],
 ): Omit<LeftOut, 'haplotype'> | undefined {
-  const touching = joinedRuns(departures).filter(run => touches(run, window))
+  // the graph is cut and drawn CONTEXT_BP past each edge, so a change there
+  // draws as one on its thread: such a haplotype is in no row of the window,
+  // since the row with no change would light that thread
+  const drawn = {
+    start: window.start - CONTEXT_BP,
+    end: window.end + CONTEXT_BP,
+  }
+  const touching = joinedRuns(departures).filter(run => touches(run, drawn))
   const within = (run: Run) =>
     run.refStart >= window.start && run.refEnd <= window.end
   const inside = touching.filter(

@@ -1,9 +1,10 @@
 #!/bin/bash
 # The /pangenomes browser gate. A pangenome page's rules are held by two browser checks, check-pangenome-graphs
-# and check-pangenome-launches, which need Chrome and minutes a dataset, so CI cannot run them. Instead a staging
-# deploy runs the launch check for every dataset and the graph check for every walk dataset whenever the pangenome
-# inputs changed, and on a clean pass records a hash of those inputs in scripts/.pangenome-checks-passed; a
-# production deploy refuses while the inputs' hash has no passing stamp. A deploy that changes no input pays one hash.
+# and check-pangenome-launches, which need Chrome and minutes a dataset, and by check-pangenome-changes, which
+# reads the walk files for minutes, so CI cannot run them. Instead a staging deploy runs the launch check for every
+# dataset and the graph and change checks for every walk dataset whenever the pangenome inputs changed, and on a
+# clean pass records a hash of those inputs in scripts/.pangenome-checks-passed; a production deploy refuses while
+# the inputs' hash has no passing stamp. A deploy that changes no input pays one hash.
 #
 # The inputs are what the checks judge, as scripts/pangenomeInputs.mjs lists them: every source file in the import
 # closure of the two /pangenomes pages, the lanes app and the check scripts (esbuild's metafile, so a layout, a
@@ -41,7 +42,7 @@ inputs_hash() {
 }
 
 # Every /pangenomes dataset, then those whose pages read walks, as ids. The launch check holds every one, the graph
-# check the walk datasets, whose graphs and lanes it reads. None means the import broke, not that there is nothing
+# and change checks the walk datasets, whose graphs and lanes they read. None means the import broke, not that there is nothing
 # to check
 datasets() {
   local ids
@@ -126,6 +127,8 @@ staging)
     if [[ " $walks " == *" $id "* ]]; then
       echo "==> check-pangenome-graphs $site --dataset $id"
       node scripts/checkPangenomeGraphs.mjs "$site" --dataset "$id" || failed+=("check-pangenome-graphs --dataset $id")
+      echo "==> check-pangenome-changes --dataset $id"
+      node scripts/checkPangenomeChanges.mjs --dataset "$id" || failed+=("check-pangenome-changes --dataset $id")
     fi
     echo "==> check-pangenome-launches --dataset $id --site $site"
     node scripts/checkPangenomeLaunches.mjs --dataset "$id" --site "$site" || failed+=("check-pangenome-launches --dataset $id")
