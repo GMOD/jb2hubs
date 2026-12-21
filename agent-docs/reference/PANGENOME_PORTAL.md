@@ -15,6 +15,11 @@ The page side (launches, the box, the lane rules) is in
 records why the configs are kept in this repo. Open work is in
 `agent-docs/ideas/collections/pangenome-followups.md`.
 
+How each hosted graph file was built (source, builder, command, size, sha256)
+is in `website/pangenome-config/hosted-files.tsv`, one row per file;
+`pnpm check-hosted-files` holds it to the bucket and the configs. Build facts
+below that disagree with it are stale.
+
 ## Three routes off one graph
 
 A graph reaches a reader through three routes, which differ in what they can

@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+//
+// checkHostedFiles.mjs
+//
+// website/pangenome-config/hosted-files.tsv records how every hosted graph
+// file the pangenome configs read was built: source, builder, command, and
+// the hosted bytes' size and sha256. This holds the record to the bucket and
+// to the configs, so it cannot drift from either:
+//
+//   recorded  every walksUri, and every uri naming a .fold10000, .graph.bed.gz
+//             or .bubbles.bed.gz file, has a row (a config names a walk file
+//             or a tier by its prefix, so a row whose url starts with it counts)
+//   size      each row's url answers with the recorded byte count
+//   sha256    with --sha256, the hosted bytes hash to the recorded value
+//             (downloads every file, several GB)
+//
+// A file rebuilt or uploaded by hand without its row changing fails here.
+
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+
+const dir = path.join(import.meta.dirname, '../website/pangenome-config')
+const fullHash = process.argv.includes('--sha256')
+
+const [header, ...lines] = readFileSync(
+  path.join(dir, 'hosted-files.tsv'),
+  'utf8',
+)
+  .trimEnd()
+  .split('\n')
+const cols = header.split('\t')
+const rows = lines.map(line => {
+  const cells = line.split('\t')
+  return Object.fromEntries(cols.map((c, i) => [c, cells[i]]))
+})
+
+const failures = new Set()
+
+const graphFile = /\.(fold\d+|graph\.bed\.gz|bubbles\.bed\.gz)/
+for (const file of readdirSync(dir).filter(f => /^[a-z].*\.json$/.test(f))) {
+  const text = readFileSync(path.join(dir, file), 'utf8')
+  for (const [, key, url] of text.matchAll(/"(uri|walksUri)": *"([^"]+)"/g)) {
+    if (key === 'walksUri' || graphFile.test(url)) {
+      if (!rows.some(r => r.hosted_url.startsWith(url))) {
+        failures.add(`${file}: ${url} has no row in hosted-files.tsv`)
+      }
+    }
+  }
+}
+
+async function sha256(url) {
+  const res = await fetch(url)
+  const hash = createHash('sha256')
+  for await (const chunk of res.body) {
+    hash.update(chunk)
+  }
+  return hash.digest('hex')
+}
+
+for (const row of rows) {
+  const res = await fetch(row.hosted_url, { method: 'HEAD' })
+  const bytes = res.headers.get('content-length')
+  if (!res.ok) {
+    failures.add(`${row.hosted_url}: ${res.status}`)
+  } else if (bytes !== row.bytes) {
+    failures.add(
+      `${row.hosted_url}: ${bytes} bytes hosted, ${row.bytes} recorded`,
+    )
+  } else if (fullHash) {
+    const got = await sha256(row.hosted_url)
+    if (got !== row.sha256) {
+      failures.add(`${row.hosted_url}: sha256 ${got}, recorded ${row.sha256}`)
+    }
+  }
+}
+
+for (const f of failures) {
+  console.error(f)
+}
+console.log(`${rows.length} rows, ${failures.size} failures`)
+process.exit(failures.size ? 1 : 0)
