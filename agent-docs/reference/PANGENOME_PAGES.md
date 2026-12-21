@@ -38,6 +38,15 @@ plugin shows an error page on every released host (`createSvgIcon`, measured
 the plugin boots, so `JBROWSE_BASE` cannot point at a release the plugin fails
 on.
 
+Each config sets `configuration.rpc.workerCount` to 2. Every RPC worker
+evaluates jbrowse-web's worker bundle and the graph plugin before it answers a
+read, and the default pool boots one a track, up to five. Replayed on 4 cores
+with 80 ms round trips (2026-12-21, medians of 3, plugin files cached), two
+workers against the default finished the dog FGF4 launch in 2.6 s against 3.0 s
+and a 300 kb dog window in 2.7 s against 3.1 s. At LPA and AMY1 the genes drew
+no later and the graph no later. The plugin's cache lifetimes are
+jbrowse-plugin-list's ADR 0011: a release can reach a browser ten minutes late.
+
 `pnpm check-pangenome-launches` boots every launch of every dataset on `main`,
 including one whole-chromosome tier launch each (the shortest chromosome), and
 reads back which tier the graph track cut. A staging deploy runs it for every
