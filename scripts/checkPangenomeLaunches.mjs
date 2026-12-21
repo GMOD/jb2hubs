@@ -76,8 +76,6 @@
 // or whose fold offers no link, fails.
 //
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 
@@ -481,13 +479,7 @@ const { AMY1_RIBBONS_FILE, assemblyOfRow, copiesFile } =
   await import('../website/src/pangenome/build/pangenomeAmy1Page.ts')
 const { unlistedExamples } =
   await import('../website/src/pangenome/pangenomeExamples.ts')
-const { TabixIndexedFile } = await import(
-  pathToFileURL(
-    createRequire(new URL('../website/package.json', import.meta.url)).resolve(
-      '@gmod/tabix',
-    ),
-  ).href
-)
+const { tabixFile } = await import('../website/src/pangenome/pangenomeTabix.ts')
 
 const runAmy1 =
   datasets.includes(HPRC_DATASET) && (!wanted || wanted.includes('amy1'))
@@ -510,7 +502,7 @@ const rebased = url =>
 // line's own span must return that line
 async function indexProblems(name, configUrl, text) {
   const url = new URL(name, configUrl).href
-  const file = new TabixIndexedFile({ url, tbiUrl: `${url}.tbi` })
+  const file = tabixFile(url, 'tbi')
   const query = async (ref, start, end) => {
     const lines = []
     await file.getLines(ref, start, end, line => {
