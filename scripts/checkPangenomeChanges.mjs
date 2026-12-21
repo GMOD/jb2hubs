@@ -51,6 +51,7 @@ import {
   hasCall,
   haplotypeOf,
   judge,
+  NO_WALK_READ,
   readChanges,
   routesOf,
   seededWindows,
@@ -889,6 +890,17 @@ const FAULTS = [
   },
 ].filter(f => windows.some(w => w.id === f.at))
 
+// A window read, read once more where no walk came back: a dropped read of
+// the hosted walk file says the same as a window with no walk, and one failed
+// a release on a window that read whole alone. A refusal in the worker's own
+// words stands on the first read
+async function readWindow(region) {
+  const read = await readChanges(DATASET, examples, region)
+  return read.refused === NO_WALK_READ
+    ? readChanges(DATASET, examples, region)
+    : read
+}
+
 // The reads the faults are planted in, kept
 const kept = new Map()
 
@@ -899,7 +911,7 @@ await Promise.all(
   Array.from({ length: 4 }, async () => {
     while (next < windows.length) {
       const window = windows[next++]
-      const read = await readChanges(DATASET, examples, window.region)
+      const read = await readWindow(window.region)
       if (FAULTS.some(f => f.at === window.id)) {
         kept.set(window.id, read)
       }

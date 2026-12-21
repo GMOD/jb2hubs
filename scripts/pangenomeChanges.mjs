@@ -1068,6 +1068,9 @@ export async function truthFor(dataset, region, routes) {
   return { ...truth, runs }
 }
 
+// What a read says where no walk came back, apart from a refusal's own words
+export const NO_WALK_READ = 'no walk read'
+
 // A typed window read: the page's drawing and its truth. A window the worker
 // refuses, or with no walk read, has no drawing and says why
 export async function readChanges(dataset, examples, text) {
@@ -1077,7 +1080,7 @@ export async function readChanges(dataset, examples, text) {
     text,
   )
   if (!drawing) {
-    return { region, refused: refused ?? 'no walk read' }
+    return { region, refused: refused ?? NO_WALK_READ }
   }
   const routes = routesOf(drawing)
   const truth = await truthFor(dataset, region, routes)
