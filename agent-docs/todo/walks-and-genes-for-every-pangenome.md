@@ -190,6 +190,13 @@ jbrowse-components `scripts/` once fly passes) does one species per run:
   (`GCA_005444595.1`) has a contig N50 of 4.7 Mb, below the panel's 11 Mb floor.
   Alfie's `GCA_062019781.1` is an alternate pseudohaplotype, not a phased
   haplotype, so Alfie is haploid (`Alfie#1`), never `0|0` with it.
+- **Dog's next build adds the gray wolf Clu-1** (`GCA_034620435.1`, Texas A&M,
+  contig N50 44.6 Mb, 48x), a third wolf beside Wolf_GW and MexicanWolf. It
+  waits for Panagram's dogs, so the panel is rebuilt once
+  (`pangenome-non-ncbi-assemblies.md`). Checked against NCBI on 2026-12-21:
+  every other chromosome-level canid over the floor is in the panel or ruled
+  out. What the panel lacks is breeds: a dachshund, corgi or basset for the FGF4
+  retrogenes, a toy breed for SMAD2, and any Shar-Pei, ridgeback or merle dog.
 - **The Michigan Husky (Dite) and Chow Chow (Magic) pairs stay out:** their
   contig N50s are 4.1–9.6 Mb, under the same floor.
 - **Tomato stays on Micro-Tom SLM_r2.1** (`GCF_036512215.1`). It is the one

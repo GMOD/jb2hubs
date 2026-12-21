@@ -792,7 +792,10 @@ gets a map and, where it folds, a graph.
 
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
-`pnpm check-pangenome-graphs <url> --dataset dog` checks the dog page.
+`pnpm check-pangenome-graphs <url> --dataset dog` checks the dog page. Dog's
+EEF2 retrocopy is an example with no known allele, since no paper found reports
+it, so its page has no card. SMAD2's two deletions lie 1.3 kb apart and join
+into one change with a side on both sequences, which no `drawn` allele can name.
 
 Rice's sd1 and DEP1 are `unlisted` for the same reason: sd1-d (383 bp) and dep1
 (625 bp) fold into AGIS-1.0. qSW5 is `unlisted` because its rows' members do not
@@ -1334,14 +1337,14 @@ lanes. The graph comes first because lanes above it put the graph 732 px down a
 
 ### Every dataset's examples are curated
 
-Fly offers ten named loci, mouse and Arabidopsis eight, cattle seven and rice
-five, in `pangenomeFlyLoci.ts`, `pangenomeRiceLoci.ts`, `pangenomeMouseLoci.ts`,
-`pangenomeBovineLoci.ts` and `pangenomeArabidopsisLoci.ts`, beside HPRC's 19 in
-`pangenomeLoci.ts`. A catalogue derived by ranking each graph's coarse tier by
-segments per bubble (9f4a5aa removed it) found real places and labelled them
-"Gm10439 +10", "LOC790886" and "AT4G05215 +19". It never found a single-event
-locus (Nnt, Mx1, POLLED, RPM1), each one allele in a quiet window with a segment
-count of 3 to 9.
+Fly offers ten named loci, mouse and Arabidopsis eight, cattle and dog seven and
+rice five, in `pangenomeFlyLoci.ts`, `pangenomeRiceLoci.ts`,
+`pangenomeMouseLoci.ts`, `pangenomeBovineLoci.ts`, `pangenomeDogLoci.ts` and
+`pangenomeArabidopsisLoci.ts`, beside HPRC's 19 in `pangenomeLoci.ts`. A
+catalogue derived by ranking each graph's coarse tier by segments per bubble
+(9f4a5aa removed it) found real places and labelled them "Gm10439 +10",
+"LOC790886" and "AT4G05215 +19". It never found a single-event locus (Nnt, Mx1,
+POLLED, RPM1), each one allele in a quiet window with a segment count of 3 to 9.
 
 Each curated window was measured on 2026-10-08 with ranged `tabix` reads of the
 dataset's published `.bubbles.bed.gz`, `.alleles.bed.gz` and

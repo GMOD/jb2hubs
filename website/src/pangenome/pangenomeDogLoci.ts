@@ -13,6 +13,32 @@
 // - Both FGF4 retrogene insertions hold spliced FGF4: their callset ALTs
 //   carry FGF4's exon 1–2 and 2–3 junctions, which the parent gene at
 //   chr18:48.87 Mb splits with introns.
+//
+// SMAD2, KITLG, ASIP and EEF2 were measured on 2026-12-21, off the page's
+// callset and its own rows:
+//
+// - SMAD2: the 9,955 bp deletion lifts to canFam3 chr7:43,794,129, where
+//   Rimbault et al. place theirs, and Dog10K's Manta calls hold it at the same
+//   two bases in 616 of 1,879 animals, none of them one of the 55 wolves.
+// - KITLG: canFam3 has two copies of the element (Karyadi et al.), and canFam4
+//   5,694 bp more there, so three. Rows of 1, 2, 3 and 4 copies hold 17, 2, 4
+//   and 2 haplotypes.
+// - ASIP: Bannasch et al.'s Supplementary Table 1 puts the hair cycle exon at
+//   canFam3 chr24:23,378,686-23,378,834, inside HCP4's deletion, which canFam4
+//   and the beagle carry. Its variants make HCP1 1,794 bp over canFam4's 461 bp
+//   at 23,891,472, the length (1,792-1,795) of Cairn_CA611, both dingoes,
+//   GreatDane_Zoey, Whippet_Lino, Melody and Wolf_GW. The same nine have the
+//   ventral promoter's VP1. The rest are not assigned a haplotype here:
+//   Boxer_Tasha_canFam6 is neither of the lengths its breed's typing gives.
+// - EEF2: the insertion holds EEF2's mRNA over all 14 exon junctions; its parent
+//   is at chr20:55.97 Mb. No paper found reports it, so it is an example with no
+//   known allele.
+//
+// Measured and declined: SNX31's 47 kb deletion in both Bernese
+// (chr13:2,567,802; Dog10K calls none), 59 kb with the PATE genes in the four
+// wolf haplotypes alone (chr5:8,670,913; two wolves, and eight rows), CYP1A2's 20
+// kb repeats (chr30:38.27 Mb; eight rows), and SAA1, KLK1, MGAM and SLC5A1, whose
+// changes no paper found ties to a trait.
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
@@ -43,6 +69,39 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 47_370_000,
     end: 47_402_000,
+  },
+  {
+    id: 'smad2',
+    gene: 'SMAD2 deletion',
+    fullName: 'Deletion past SMAD2, found in small breeds',
+    chrom: 'chr7',
+    start: 43_775_000,
+    end: 43_802_000,
+  },
+  {
+    // Over 25 kb, so its rows count changes from 1 kb and are the copies alone.
+    id: 'kitlg',
+    gene: 'KITLG copies',
+    fullName: 'Repeat upstream of KITLG, tied to coat color',
+    chrom: 'chr15',
+    start: 30_114_000,
+    end: 30_139_500,
+  },
+  {
+    id: 'asip',
+    gene: 'ASIP hair cycle exon',
+    fullName: 'Agouti signalling protein, black saddles and yellow coats',
+    chrom: 'chr24',
+    start: 23_891_200,
+    end: 23_892_600,
+  },
+  {
+    id: 'eef2',
+    gene: 'EEF2 retrocopy (chr14)',
+    fullName: 'EEF2 retrocopy in the dingoes and the New Guinea singing dog',
+    chrom: 'chr14',
+    start: 52_647_900,
+    end: 52_651_000,
   },
   {
     id: 'rspo2',
@@ -132,6 +191,69 @@ export const DOG_KNOWN_ALLELES: KnownAllele[] = [
       {
         label: 'Cadieu et al. 2009, Science',
         url: 'https://doi.org/10.1126/science.1177808',
+      },
+    ],
+  },
+  {
+    id: 'smad2-deletion',
+    name: 'SMAD2 small-size deletion',
+    chrom: 'chr7',
+    start: 43_778_944,
+    end: 43_795_837,
+    about:
+      'A 9.9 kb deletion 24 kb past SMAD2 goes with smaller body size across dog breeds, and is inherited together with a 5.7 kb deletion beside it. canFam4, a German Shepherd, has neither. The two lie 1.3 kb apart, so a haplotype with both is drawn as one change of 17 kb.',
+    inPanel: 'MixedBreed_N25-0066 and Whippet_Lino',
+    // Both deletions join into one 17 kb replaced by 1.2 kb, which is not a
+    // deletion of either size
+    drawn: [],
+    citations: [
+      {
+        label: 'Rimbault et al. 2013, Genome Res',
+        url: 'https://doi.org/10.1101/gr.157339.113',
+      },
+    ],
+  },
+  {
+    id: 'kitlg-copies',
+    name: 'KITLG upstream copy number',
+    chrom: 'chr15',
+    start: 30_120_876,
+    end: 30_137_960,
+    about:
+      'A 5.7 kb element about 150 kb upstream of KITLG repeats in tandem. More copies go with more intense black or brown pigment. Every black Standard Poodle tested that had squamous cell carcinoma of the digit carried four copies or more on at least one chromosome. canFam4 has three copies.',
+    inPanel:
+      'one copy in 17 haplotypes, every wolf and dingo among them; two in Beagle_D2023-6-2 and Bernese_OD; three in Alfie#2, Bernese_BD, Boxer_Tasha_canFam6 and Labrador_ROS1; four in Cairn_CA611 and Sonar#1',
+    drawn: [
+      { gain: false, bp: 11_390, label: '1 copy' },
+      { gain: false, bp: 5694, label: '2 copies' },
+      { gain: true, bp: 5703, label: '4 copies' },
+    ],
+    citations: [
+      {
+        label: 'Weich et al. 2020, Genes',
+        url: 'https://doi.org/10.3390/genes11010075',
+      },
+      {
+        label: 'Karyadi et al. 2013, PLoS Genet',
+        url: 'https://doi.org/10.1371/journal.pgen.1003409',
+      },
+    ],
+  },
+  {
+    id: 'asip-hair-cycle-exon',
+    name: 'ASIP hair cycle exon deletion',
+    chrom: 'chr24',
+    start: 23_891_464,
+    end: 23_891_911,
+    about:
+      "ASIP sets where a dog's coat is yellow and where it is black. Dogs with a black saddle lack the first exon the gene uses during hair growth, and so does canFam4, a German Shepherd, so a haplotype with the exon is drawn as an insertion. Yellow dogs and white Arctic wolves share a form with the exon that probably came from an extinct canid.",
+    inPanel:
+      'Beagle_D2023-6-2 lacks the exon, as canFam4 does; Cairn_CA611, Dingo_Cooinda, Dingo_Sandy, GreatDane_Zoey, Melody, Whippet_Lino and Wolf_GW carry the form yellow dogs and Arctic wolves share',
+    drawn: [{ gain: true, bp: 1534, label: 'hair cycle exon' }],
+    citations: [
+      {
+        label: 'Bannasch et al. 2021, Nat Ecol Evol',
+        url: 'https://doi.org/10.1038/s41559-021-01524-x',
       },
     ],
   },
