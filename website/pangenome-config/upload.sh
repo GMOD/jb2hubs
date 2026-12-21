@@ -10,8 +10,23 @@ set -euo pipefail
 cd "$(dirname "$0")"
 source ../../lib/common.sh
 
-changed=0
-failed=0
+# Two sessions upload from their own checkouts, so before sending anything this
+# compares what is live with what this checkout last knew to be live, its
+# stamps. A file that is neither the stamp's bytes nor this checkout's was
+# uploaded by someone else, and uploading would put an older version over it
+# (2026-12-21: edbaf01's configs went over c1694eb's seconds after they did).
+#
+#   ./upload.sh --check          compare only
+#   UPLOAD_OVER_LIVE=1 ./upload.sh   replace the live files that differ
+check_only=0
+case "${1:-}" in
+'') ;;
+--check) check_only=1 ;;
+*)
+  echo "usage: [UPLOAD_OVER_LIVE=1] $0 [--check]" >&2
+  exit 2
+  ;;
+esac
 
 # Sidecars FIRST, and the order is load-bearing rather than tidy. A config's
 # assembly block names its `chrom.sizes` relatively, so jbrowse-web resolves it
@@ -25,34 +40,79 @@ failed=0
 # `<name>/` beside `<name>.json` is the directory of them, mirroring the bucket
 # prefix the config is published under. The glob skips dotfiles, which is what
 # keeps each sidecar's own stamp from being uploaded beside it.
-for dir in */; do
-  name="${dir%/}"
-  [ -f "$name.json" ] || continue
-  for f in "$name"/*; do
-    [ -f "$f" ] || continue
-    base="$(basename "$f")"
-    n=$(upload_if_changed "$f" "s3://jbrowse.org/pangenome/$name/$base" "$name/.$base-uploaded") || {
-      failed=1
-      continue
-    }
-    if [ "$n" = 1 ]; then
-      echo "uploaded $name/$base"
-      changed=1
-    fi
+# One line a file: the file, its key under pangenome/, its stamp.
+uploads() {
+  local dir name f base
+  for dir in */; do
+    name="${dir%/}"
+    [ -f "$name.json" ] || continue
+    for f in "$name"/*; do
+      [ -f "$f" ] || continue
+      base="$(basename "$f")"
+      printf '%s\t%s\t%s\n' "$f" "$name/$base" "$name/.$base-uploaded"
+    done
   done
-done
+  for f in *.json; do
+    name="${f%.json}"
+    printf '%s\t%s\t%s\n' "$f" "$name/config.json" ".$name-uploaded.json"
+  done
+}
 
-for f in *.json; do
-  name="${f%.json}"
-  n=$(upload_if_changed "$f" "s3://jbrowse.org/pangenome/$name/config.json" ".$name-uploaded.json") || {
+list=$(uploads)
+listing=$(aws s3api list-objects-v2 --bucket jbrowse.org --prefix pangenome/ --query 'Contents[].[Key,ETag]' --output text)
+declare -A live sum
+while IFS=$'\t' read -r key etag; do
+  etag="${etag//\"/}"
+  [[ "$etag" =~ ^[0-9a-f]{32}(-[0-9]+)?$ ]] && live["${key#pangenome/}"]="$etag"
+done <<<"$listing"
+if [ "${#live[@]}" = 0 ]; then
+  echo "pangenome upload: the bucket listing named no object under pangenome/; not uploading blind." >&2
+  exit 1
+fi
+while read -r md5 f; do
+  sum["$f"]="$md5"
+done < <(cut -f1,3 <<<"$list" | tr '\t' '\n' | while IFS= read -r f; do [ ! -f "$f" ] || printf '%s\0' "$f"; done | xargs -0 md5sum)
+
+moved=()
+while IFS=$'\t' read -r f key stamp; do
+  now="${live[$key]:-}"
+  # no stamp and nothing live is a new file, and a multipart ETag is no md5
+  if [ "$now" = "${sum[$f]}" ] || [ "$now" = "${sum[$stamp]:-}" ] || [[ "$now" == *-* ]]; then
+    continue
+  fi
+  moved+=("$f")
+  # the stamp no longer says what is live, so it must not skip the upload
+  if [ "$check_only" = 0 ] && [ -n "${UPLOAD_OVER_LIVE:-}" ]; then
+    rm -f "$stamp"
+  fi
+done <<<"$list"
+
+if [ "${#moved[@]}" -gt 0 ] && { [ "$check_only" = 1 ] || [ -z "${UPLOAD_OVER_LIVE:-}" ]; }; then
+  {
+    echo "pangenome upload: refusing. These are live in a version this checkout has not seen:"
+    printf '  %s\n' "${moved[@]}"
+    echo "Another checkout uploaded them. Pull main, which carries its stamps, and run this again. If main"
+    echo "is current and holds what should be live, UPLOAD_OVER_LIVE=1 replaces them."
+  } >&2
+  exit 1
+fi
+if [ "$check_only" = 1 ]; then
+  echo "pangenome upload: every live file is one this checkout knows"
+  exit 0
+fi
+
+changed=0
+failed=0
+while IFS=$'\t' read -r f key stamp; do
+  n=$(upload_if_changed "$f" "s3://jbrowse.org/pangenome/$key" "$stamp" </dev/null) || {
     failed=1
     continue
   }
   if [ "$n" = 1 ]; then
-    echo "uploaded $name"
+    echo "uploaded $f"
     changed=1
   fi
-done
+done <<<"$list"
 
 # `/pangenome/*`, NOT `/pangenome/*/config.json`, and the difference is silent.
 # CloudFront requires the `*` to be the LAST character of an invalidation path;

@@ -23,8 +23,11 @@ other graphs. `upload.sh` beside them publishes each to
 stamp. jbrowse-web fetches `?config=` from the visitor's browser, and only the
 bucket sends CORS headers; genomes.jbrowse.org sends none. **Run
 `website/pangenome-config/upload.sh` before deploying a change that touches
-one**, because a launch naming a config the bucket lacks fails to fetch. The
-data stays under `jbrowse.org/demos/`, built in jbrowse-components. ADR
+one**, because a launch naming a config the bucket lacks fails to fetch. It
+refuses, sending nothing, where a live file is neither this checkout's nor its
+stamp's: another checkout uploaded it, so pull main first. `--check` only
+compares. The compare and the upload are seconds apart, not atomic. The data
+stays under `jbrowse.org/demos/`, built in jbrowse-components. ADR
 `agent-docs/architecture-decision-records/0006-pangenome-configs-stay-in-this-repo.md`
 records why the configs are kept in this repo.
 
