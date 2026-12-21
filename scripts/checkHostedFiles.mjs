@@ -7,8 +7,8 @@
 // the hosted bytes' size and sha256. This holds the record to the bucket and
 // to the configs, so it cannot drift from either:
 //
-//   recorded  every walksUri, and every uri naming a .fold10000, .graph.bed.gz
-//             or .bubbles.bed.gz file, has a row (a config names a walk file
+//   recorded  every walksUri, and every uri naming a .fold10000, .graph.bed.gz,
+//             .bubbles.bed.gz or .events.gz file, has a row (a config names a walk file
 //             or a tier by its prefix, so a row whose url starts with it counts)
 //   size      each row's url answers with the recorded byte count
 //   sha256    with --sha256, the hosted bytes hash to the recorded value
@@ -37,7 +37,7 @@ const rows = lines.map(line => {
 
 const failures = new Set()
 
-const graphFile = /\.(fold\d+|graph\.bed\.gz|bubbles\.bed\.gz)/
+const graphFile = /\.(fold\d+|graph\.bed\.gz|bubbles\.bed\.gz|events\.gz)/
 for (const file of readdirSync(dir).filter(f => /^[a-z].*\.json$/.test(f))) {
   const text = readFileSync(path.join(dir, file), 'utf8')
   for (const [, key, url] of text.matchAll(/"(uri|walksUri)": *"([^"]+)"/g)) {
