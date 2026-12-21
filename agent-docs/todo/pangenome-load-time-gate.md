@@ -32,6 +32,13 @@ read (1.5 s at LPA), while its graph is still being tried. A visitor who types
 "LPA" gets the gene's 153 kb window, which opens in JBrowse only and never read
 its walks; the wait was at the locus's own 130 kb window.
 
+`pnpm check-launch-times` times the JBrowse launches themselves: a dog locus,
+HPRC's CFHR and hg38's default session, on 4 cores with 80 ms added to a round
+trip, against budgets half again the medians of 21 December 2026 (ada: every
+track drawn in 2.3 s, the graph in 3.2 s, and 1.9 s). It runs after a deploy
+beside the page check and takes about a minute. A JBrowse or plugin release
+reaches these launches with no deploy here, so a slow one shows at the next.
+
 Left, in order:
 
 - Every deploy now ends with it (`postsync` in `website/package.json`, after
