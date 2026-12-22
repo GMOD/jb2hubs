@@ -704,7 +704,10 @@ async function mapShown(page, { unmapped, own }) {
 // What the page answers at an example: the rows, the notes, the graph
 const answerState = page =>
   page.evaluate(() => {
-    const img = document.querySelector('figure.ui-graph img')
+    // the graph drawn from the walks, not a locus's figure of it (checkOwn)
+    const img = document.querySelector(
+      'figure.ui-graph:not(.ui-locus-figure) img',
+    )
     return {
       rows: document.querySelectorAll('.ui-lanes .ui-form-row').length,
       buttons: document.querySelectorAll('.ui-lanes .ui-lane-btn').length,
