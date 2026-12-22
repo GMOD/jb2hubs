@@ -241,10 +241,7 @@ test('the haplotypes misread at a locus are those of the windows touching it', (
   const cfhr = { chrom: 'chr1', start: 196_849_999, end: 196_900_000 }
   assert.equal(misreadIn(HPRC_DATASET, cfhr).size, 11)
   assert.ok(misreadIn(HPRC_DATASET, cfhr).has('HG00280#2'))
-  assert.equal(
-    misreadIn(HPRC_DATASET, { ...cfhr, start: 196_850_000 }).size,
-    0,
-  )
+  assert.equal(misreadIn(HPRC_DATASET, { ...cfhr, start: 196_850_000 }).size, 0)
   assert.equal(misreadIn(withWrongCopies(HPRC_DATASET), cfhr).size, 0)
 })
 
