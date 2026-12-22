@@ -1246,6 +1246,34 @@ insertion as a block over reference the haplotype keeps. Measured on wave
   20 MB `fetchSizeLimit`. `wave` has a CHM13 column, which sorts below the
   panel.
 
+**HPRC, rice and dog launches band the matrix by sample group (2026-12-21).**
+`graphVcf.rowGroups` names a column of the sample table and a hue per group; the
+launch writes it as the display's `facet` and a `rows.annotations` colour
+column. The window's row order holds inside each band, so a band shows how much
+of its group carries a change: at CFHR the 85 kb deletion fills over half of AFR
+and a line of EAS, as the frequency table above has it. Colour without bands was
+tried: 462 rows in 150 px read as speckle, and `rows.color` beside dog's row
+names is a 3 px sliver.
+
+- **The page itself still states no count or group.** The bands are the
+  launch's.
+- **HPRC reads `demos/hprc/hprc_samples.tsv`** (jbrowse-components
+  `scripts/build_hprc_samples.sh`). HG002, HG005, HG06807 and NA21309 have no
+  superpopulation there and draw uncoloured under the last band. HG00272 is in
+  the graph and in neither the callset nor the table. UGT2B17's and RHD's
+  deletions are not in the callset, so no band shows them.
+- **Rice's and dog's tables are ours**, `pangenome-config/<name>/samples.tsv`. A
+  table lists every sample of the callset, since JBrowse draws no row for one it
+  lacks; `pangenomeLinks.test.ts` holds it to the haplotypes' chrom.sizes. Rice
+  groups come from the genome-wide assignments of the assemblies' own papers and
+  records, dog's `canid`, `breed` and `population` from each animal's BioSample.
+- **Dog's breed traits (size, legs, coat, ears) were left out**: they come from
+  a breed's standard, not the sequenced animal. Two wolves and two dingoes say
+  who carries a change, not how common it is.
+- **Fly, arabidopsis, mouse and tomato have no groups here**: fly's origins are
+  1 to 5 strains a continent with 13 blank, arabidopsis's admixture groups are
+  mostly 2 or 3 accessions, and mouse and tomato publish no callset.
+
 Cattle keeps its breed rows. Its callset is `vg deconstruct` run here over the
 published minigraph graphs, with whole bubble alleles like `pgbi`, and nobody
 has normalized it.

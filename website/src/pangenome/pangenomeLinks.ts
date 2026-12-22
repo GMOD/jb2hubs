@@ -69,9 +69,21 @@ const matrixRowName = (haplotype: string) => haplotype.replace('#', ' HP')
 function graphVcfTrack(dataset: PangenomeDataset, matrixRows?: MatrixRows) {
   const vcf = dataset.graphVcf
   const order = matrixRows?.order.map(matrixRowName) ?? []
+  const groups = vcf?.rowGroups
+  const domain = Object.keys(groups?.hues ?? {})
   const rows = {
     ...(vcf?.phased ? { field: 'haplotype' } : {}),
     ...vcf?.rows,
+    ...(groups
+      ? {
+          annotations: [
+            {
+              field: groups.field,
+              scale: { domain, range: Object.values(groups.hues) },
+            },
+          ],
+        }
+      : {}),
     ...(vcf?.phased && order.length > 0
       ? {
           sort: order,
@@ -100,6 +112,7 @@ function graphVcfTrack(dataset: PangenomeDataset, matrixRows?: MatrixRows) {
             filter: SV_FILTER,
             height: MATRIX_HEIGHT_PX,
             ...(Object.keys(rows).length > 0 ? { rows } : {}),
+            ...(groups ? { facet: { field: groups.field, sort: domain } } : {}),
             encoding: { color: { field: 'svType' } },
           },
         ],

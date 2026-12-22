@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 import {
@@ -11,9 +11,11 @@ import {
   ARABIDOPSIS_DATASET,
   ARABIDOPSIS_GRAPH_BROWSER,
   BOVINE_DATASET,
+  DOG_DATASET,
   HPRC_DATASET,
   HPRC_GRAPH_BROWSER,
   MOUSE_DATASET,
+  RICE_DATASET,
 } from './pangenomeDataset.ts'
 import {
   graphLanesUrl,
@@ -74,6 +76,7 @@ test('the graph launch carries the callset as a session track', () => {
   assert.deepEqual(inlined?.adapter, {
     type: 'VcfTabixAdapter',
     uri: HPRC_VCF.url,
+    samplesTsvLocation: { uri: HPRC_VCF.samplesTsvUrl },
     fetchSizeLimit: 20_000_000,
   })
 })
@@ -158,6 +161,58 @@ test('bovine colors its rows by lineage under rows.color', () => {
     },
   })
 })
+
+test('a callset with sample groups bands and colours its rows by them, the window order kept', () => {
+  const display = matrixDisplay(
+    matrixUrl(DOG_DATASET, DOG_DATASET.loci[0]!, {
+      order: ['Alfie#2', 'Wolf_GW#1'],
+      omitted: [],
+    }),
+  )
+  const domain = [
+    'wolf',
+    'dingo',
+    'New Guinea singing dog',
+    'mixed-breed dog',
+    'breed dog',
+  ]
+  assert.deepEqual(display.facet, { field: 'canid', sort: domain })
+  const [column] = (display.rows as { annotations?: unknown[] }).annotations!
+  assert.deepEqual(column, {
+    field: 'canid',
+    scale: {
+      domain,
+      range: Object.values(DOG_DATASET.graphVcf!.rowGroups!.hues),
+    },
+  })
+  assert.deepEqual(display.rows?.sort, ['Alfie HP2', 'Wolf_GW HP1'])
+})
+
+// JBrowse draws no row for a sample its table lacks, and a group the hues
+// leave out would band under a colour nobody chose.
+for (const dataset of [DOG_DATASET, RICE_DATASET]) {
+  test(`${dataset.id}'s sample table lists every haplotype's sample, each in a listed group`, () => {
+    const dir = new URL(
+      `../../pangenome-config/${dataset.graphBrowser.bucketDir}/`,
+      import.meta.url,
+    )
+    const [header, ...lines] = readFileSync(new URL('samples.tsv', dir), 'utf8')
+      .replace(/\n$/, '')
+      .split('\n')
+      .map(line => line.split('\t'))
+    const { field, hues } = dataset.graphVcf!.rowGroups!
+    const group = header!.indexOf(field)
+    const groupOf = new Map(lines.map(cells => [cells[0], cells[group]]))
+    const samples = readdirSync(dir).flatMap(
+      file => /^([^.].*)\.\d+\.chrom\.sizes$/.exec(file)?.[1] ?? [],
+    )
+    assert.ok(samples.length > 0)
+    for (const sample of samples) {
+      assert.ok((groupOf.get(sample) ?? '') in hues, sample)
+    }
+    assert.ok(lines.every(cells => cells.length === header!.length))
+  })
+}
 
 // --- a dataset with no reference-projected callset -------------------------
 //

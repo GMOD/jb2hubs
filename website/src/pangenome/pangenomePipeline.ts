@@ -89,6 +89,8 @@ export const REFERENCE_FILES: Readonly<
     'https://jbrowse.org/ucsc/hg38/trix/hg38.ixx': 'reference gene search',
     'https://jbrowse.org/demos/hprc/hprc_curated_vntrs.bed':
       'curated VNTR catalogue on GRCh38',
+    'https://jbrowse.org/demos/hprc/hprc_samples.tsv':
+      "each sample's population and sex",
     'https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20210124.SV_Illumina_Integration/1KGP_3202.Illumina_ensemble_callset.freeze_V1.vcf.gz':
       'short-read SV callset to compare against (1KGP)',
     'https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/HGSVC3/release/Variant_Calls/1.0/GRCh38/variants_GRCh38_sv_insdel_sym_HGSVC2024v1.0.vcf.gz':

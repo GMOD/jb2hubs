@@ -57,9 +57,14 @@ interface PangenomeGraphVcf {
   // genotypes (HPRC); a haploid-per-assembly `vg deconstruct` callset draws
   // every second row empty if phased.
   phased?: boolean
-  // A `name`-keyed sample table beside the VCF, whose columns `rows.color` can
-  // color rows by.
+  // A `name`-keyed sample table, whose columns `rows.color` and `rowGroups`
+  // name. It lists every sample of the VCF: JBrowse draws no row for one it
+  // lacks.
   samplesTsvUrl?: string
+  // The sample table column that bands the rows, each group in its hue, top to
+  // bottom as listed. A window's row order holds inside each band, so a band
+  // reads as how much of its group carries each change.
+  rowGroups?: { field: string; hues: Record<string, string> }
   // Bytes the adapter may fetch for one view, over VcfTabixAdapter's 5 MB.
   fetchSizeLimit?: number
   rows?: {
@@ -67,6 +72,17 @@ interface PangenomeGraphVcf {
     labels: Record<string, string>
     color?: { field: string; scale: { domain: string[]; range: string[] } }
   }
+}
+
+// Hues for a panel's sample groups, which sit beside the cells' svType red,
+// purple and orange: five that pass the data-viz validator's colour vision
+// checks against each other.
+const GROUP_HUES = {
+  blue: '#0b5fa5',
+  sky: '#4aaeea',
+  green: '#00805a',
+  gold: '#c4ab00',
+  pink: '#d678b0',
 }
 
 // The hosted config that draws the graph. Separate from `reference.configUrl`:
@@ -279,6 +295,19 @@ export const HPRC_DATASET: PangenomeDataset = {
       'sv-callset/hprc-v2.1-mc-grch38.sv.v4.vcf.gz',
     ),
     phased: true,
+    // 1000 Genomes' code for each sample's population, blank for the four whose
+    // population it lacks (jbrowse-components scripts/build_hprc_samples.sh).
+    samplesTsvUrl: 'https://jbrowse.org/demos/hprc/hprc_samples.tsv',
+    rowGroups: {
+      field: 'superpopulation',
+      hues: {
+        AFR: GROUP_HUES.gold,
+        AMR: GROUP_HUES.pink,
+        EAS: GROUP_HUES.green,
+        EUR: GROUP_HUES.blue,
+        SAS: GROUP_HUES.sky,
+      },
+    },
     fetchSizeLimit: 20_000_000,
   },
   // Short reads on the 1000 Genomes samples, then 65 other people's
@@ -707,6 +736,17 @@ export const RICE_DATASET: PangenomeDataset = {
     name: 'Rice pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, AGIS-1.0)',
     url: bucketUrl(RICE_GRAPH_BROWSER, 'sv-callset/rice-agis1-mc.sv.v4.vcf.gz'),
     phased: true,
+    samplesTsvUrl: bucketUrl(RICE_GRAPH_BROWSER, 'samples.tsv'),
+    rowGroups: {
+      field: 'group',
+      hues: {
+        japonica: GROUP_HUES.blue,
+        indica: GROUP_HUES.gold,
+        aus: GROUP_HUES.green,
+        wild: GROUP_HUES.pink,
+        weedy: GROUP_HUES.sky,
+      },
+    },
   },
   build: {
     tool: 'Minigraph-Cactus',
@@ -874,6 +914,17 @@ export const DOG_DATASET: PangenomeDataset = {
     name: 'Dog pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, canFam4)',
     url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v4.vcf.gz'),
     phased: true,
+    samplesTsvUrl: bucketUrl(DOG_GRAPH_BROWSER, 'samples.tsv'),
+    rowGroups: {
+      field: 'canid',
+      hues: {
+        wolf: GROUP_HUES.pink,
+        dingo: GROUP_HUES.gold,
+        'New Guinea singing dog': GROUP_HUES.green,
+        'mixed-breed dog': GROUP_HUES.sky,
+        'breed dog': GROUP_HUES.blue,
+      },
+    },
   },
   build: {
     tool: 'Minigraph-Cactus',
