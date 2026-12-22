@@ -51,6 +51,9 @@ export const MOUSE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 130_060_000,
     end: 130_175_000,
+    // Off the example list: "33 kb shorter" joins NOD and JF1 and leaves out
+    // what they change at 130.10-130.17 Mb, where they differ.
+    unlisted: true,
   },
   {
     id: 'h2-d',

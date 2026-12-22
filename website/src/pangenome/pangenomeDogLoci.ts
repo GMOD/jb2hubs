@@ -69,6 +69,14 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 47_370_000,
     end: 47_402_000,
+    // Part of AMY2B is drawn lost in the first three, which have it beside more
+    // copies. Zoey's assembly has a 19 kb gap here, drawn as sequence.
+    misread: [
+      'Alfie#2',
+      'Cairn_CA611#1',
+      'Labrador_ROS1#1',
+      'GreatDane_Zoey#1',
+    ],
   },
   {
     id: 'smad2',

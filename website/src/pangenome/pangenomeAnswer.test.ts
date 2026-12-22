@@ -15,7 +15,7 @@ import {
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
-import { onWrongCopy, withWrongCopies } from './pangenomeLinks.ts'
+import { misreadIn, onWrongCopy, withWrongCopies } from './pangenomeLinks.ts'
 import { formsErrorNote } from './pangenomeProse.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -235,6 +235,17 @@ test('only the windows on a wrong copy are withheld', () => {
   assert.ok(!loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.every(l => !l.wrongCopy || l.unlisted))
+})
+
+test('the haplotypes misread at a locus are those of the windows touching it', () => {
+  const cfhr = { chrom: 'chr1', start: 196_849_999, end: 196_900_000 }
+  assert.equal(misreadIn(HPRC_DATASET, cfhr).size, 11)
+  assert.ok(misreadIn(HPRC_DATASET, cfhr).has('HG00280#2'))
+  assert.equal(
+    misreadIn(HPRC_DATASET, { ...cfhr, start: 196_850_000 }).size,
+    0,
+  )
+  assert.equal(misreadIn(withWrongCopies(HPRC_DATASET), cfhr).size, 0)
 })
 
 test('a word of a label that is not one of its names opens no example', () => {

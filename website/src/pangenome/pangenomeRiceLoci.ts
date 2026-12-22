@@ -34,6 +34,9 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr7',
     start: 24_880_000,
     end: 24_905_000,
+    // Drawn without LOC4343837, which they have, beside one and two more copies
+    // of 17.5 kb.
+    misread: ['FNA#1', 'SL177#1'],
   },
   {
     id: 'sd1',

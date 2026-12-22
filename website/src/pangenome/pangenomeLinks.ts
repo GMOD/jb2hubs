@@ -50,6 +50,9 @@ const SV_FILTER = ['jexl:alleleLength(feature)>=50']
 export interface MatrixRows {
   order: string[]
   omitted: string[]
+  // The haplotypes the graph misreads in the window, in neither list, which
+  // the page's graph leaves out too
+  misread?: string[]
 }
 
 // A phased row is `<sample> HP<n>`, numbered from 1 as the sidecar's
@@ -87,7 +90,9 @@ function graphVcfTrack(dataset: PangenomeDataset, matrixRows?: MatrixRows) {
     ...(vcf?.phased && order.length > 0
       ? {
           sort: order,
-          ...(matrixRows?.omitted.length ? { kept: order } : {}),
+          ...(matrixRows?.omitted.length || matrixRows?.misread?.length
+            ? { kept: order }
+            : {}),
         }
       : {}),
   }
@@ -447,13 +452,27 @@ export const onWrongCopy = (dataset: PangenomeDataset, region: GraphRegion) =>
       region.start < l.end,
   )
 
-// The dataset with no locus withheld, for the checks that hold the reader and
+// The haplotypes the graph misreads at a locus the window touches
+export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
+  new Set(
+    dataset.loci.flatMap(l =>
+      l.chrom === region.chrom && l.start < region.end && region.start < l.end
+        ? (l.misread ?? [])
+        : [],
+    ),
+  )
+
+// The dataset with no locus or haplotype withheld, for the checks that hold the reader and
 // the drawing to the walk file, which these windows still test
 export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
   dataset: T,
 ): T => ({
   ...dataset,
-  loci: dataset.loci.map(l => ({ ...l, wrongCopy: undefined })),
+  loci: dataset.loci.map(l => ({
+    ...l,
+    wrongCopy: undefined,
+    misread: undefined,
+  })),
 })
 
 // The callset has no coarse tier, so a wide window draws no matrix, where the

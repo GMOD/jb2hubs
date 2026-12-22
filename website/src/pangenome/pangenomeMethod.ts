@@ -40,10 +40,17 @@ const termsSaid = (dataset: PangenomeDataset) =>
     ? 'A haplotype is one assembly; no call means it does not align across that site'
     : `A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of ${dataset.reference.label}`
 
-const leftOutSaid = ({ build, haplotypeCounts }: PangenomeDataset) => [
-  ...haplotypeCounts.excluded.map(sample => `${sample}, a second reference`),
-  ...(build.leftOut === undefined ? [] : [build.leftOut]),
-]
+const leftOutSaid = ({ build, haplotypeCounts, loci }: PangenomeDataset) => {
+  const misread = loci.filter(l => l.misread && !l.unlisted)
+  return [
+    ...haplotypeCounts.excluded.map(sample => `${sample}, a second reference`),
+    ...(build.leftOut === undefined ? [] : [build.leftOut]),
+    ...misread.map(
+      l =>
+        `at ${l.gene}, ${l.misread?.length} haplotypes the graph draws wrongly`,
+    ),
+  ]
+}
 
 export function methodLines(dataset: PangenomeDataset) {
   const { build, reference } = dataset

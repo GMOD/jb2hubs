@@ -813,6 +813,36 @@ The claims and change gates read these windows through `withWrongCopies`, or its
 like, so they still test the reader there. A check against the walk file or the
 VCF cannot clear a locus of this: only the haplotype's own assembly can.
 
+### Haplotypes left out as misread
+
+At seven more examples the graph makes the same mistake for some haplotypes and
+draws the rest right. Those are a locus's `misread`: no row, no thread in the
+page's graph, no matrix row in the launch. The launch's own graph still folds
+them. The Method fold counts them. Found by aligning every row's members'
+assemblies to the reference (2026-12-22), not a sample of them:
+
+- **CFHR:** 11 of the 138 drawn with the CFHR3–CFHR1 deletion have CFHR3, and a
+  121.9 kb deletion takes CFHR1 and CFHR4.
+- **HP:** the 8 of "16 kb replaced by 64 kb" lose nothing and have four copies
+  of HPR.
+- **PGA:** 5 of the 111 of "19 kb deletion" lack PGA5, not PGA4.
+- **Fly Cyp28d1 and Cyp6g1, rice GL7, dog AMY2B:** a tandem copy written as a
+  replacement, so a gene the strain has is drawn lost. Great Dane's row at AMY2B
+  was 19 kb of assembly gap.
+- **KIR (unlisted):** 13 haplotypes.
+
+At C4, FCGR and GSTM1 too many are wrong to leave out: at C4 124 of 462.
+
+A test that needs no assembly, run on these same loci, flagged 279 of 292 false
+haplotypes and 19 of 6,284 true ones: a haplotype whose inserted sequence covers
+at least half of a stretch it is drawn without, at 97% identity, or whose kept
+sequence matches a stretch drawn lost by 300 fewer edits than the place it is
+drawn at. It cannot tell C4A from C4B, which differ by some 18 bases in 20 kb.
+Not yet a check.
+
+BoLA-DQ and mouse Ly49 are `unlisted` for another fault, the page's own: a row
+that joins strains drops a change they do not share to the base (`panelRows`).
+
 ### Off the example list
 
 AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule

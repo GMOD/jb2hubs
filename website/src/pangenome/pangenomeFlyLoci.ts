@@ -29,6 +29,15 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr2L',
     start: 5_200_000,
     end: 5_220_000,
+    // Drawn without all or a quarter of Cyp28d2, which they have whole.
+    misread: [
+      'A4_HiFi#1',
+      'BDSC_1282#1',
+      'BDSC_6027#1',
+      'Canton-S_A1#1',
+      'KSA2#1',
+      'RVC3_B4#1',
+    ],
   },
   {
     id: 'strn-mlck',
@@ -110,6 +119,8 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr2R',
     start: 12_181_000,
     end: 12_195_000,
+    // Drawn without most of Cyp6g1, which they have.
+    misread: ['RVC3_B4#1', 'Wild5B_A6#1'],
   },
 ]
 
@@ -144,15 +155,13 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     start: 5_202_524,
     end: 5_211_833,
     about:
-      "DSPR founders carry extra copies of Cyp28d1 and Cyp28d2 at a QTL for nicotine resistance: A2 two copies of a 15 kb segment holding both genes, B1 three copies, B4 a 6 kb tandem duplication. A1 has B4's duplication with a TE inside the second Cyp28d1 copy, and expresses the gene less. A2 and B4 resist nicotine best and express Cyp28d1 most. dm6 has the single-copy allele.",
+      'DSPR founders carry extra copies of Cyp28d1 and Cyp28d2 at a QTL for nicotine resistance: A2 two copies of a 15 kb segment holding both genes, B1 three. A2 is among those that resist nicotine best and express Cyp28d1 most. dm6 has the single-copy allele.',
     inPanel:
       'BOG1_A2 (A2) and CantonS_Yunnan +15 kb, BER1_B1 (B1) +38 kb, RVC3_B4 (B4) +6.1 kb, Canton-S_A1 (A1), BDSC_1282 and BDSC_6027 +11 kb, KSA2 and A4_HiFi +5.3 kb, SAM_HiFi +3.3 kb',
-    // The walks write B1's third copy, B4's duplication and KSA2's (A4's) as
-    // replacements, which no gain names
-    drawn: [
-      { gain: true, bp: 15_260, label: 'Cyp28d1–Cyp28d2 duplication' },
-      { gain: true, bp: 4700, label: 'TE inside Cyp28d1' },
-    ],
+    // The walks write B1's third copy as a replacement, which no gain names.
+    // They write B4's, A1's and A4's duplications as one too, so the page leaves
+    // those strains out (`misread`) and the text does not name them
+    drawn: [{ gain: true, bp: 15_260, label: 'Cyp28d1–Cyp28d2 duplication' }],
     citations: [
       {
         label: 'Chakraborty et al. 2019, Nat Commun',

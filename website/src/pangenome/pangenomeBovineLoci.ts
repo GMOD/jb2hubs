@@ -62,6 +62,10 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr23',
     start: 25_570_000,
     end: 25_715_000,
+    // Off the example list: "66 kb shorter, 62 bp longer" leaves out a deletion
+    // of about 5.5 kb that Angus, Bison and Nellore all have, since a row that
+    // joins strains drops a change they do not share to the base.
+    unlisted: true,
   },
   {
     id: 'cathl',

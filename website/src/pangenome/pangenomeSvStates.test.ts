@@ -10,6 +10,7 @@ import {
   minCarriersFor,
   parseSvStateRow,
   structuralForms,
+  withoutHaplotypes,
   HPRC_MIN_CARRIERS,
 } from './pangenomeSvStates.ts'
 
@@ -39,6 +40,28 @@ test('forms group the haplotypes that match at every informative site', () => {
   )
   // the one carrying the rare state is still in the form it otherwise matches
   assert.deepEqual(result.rareCarriers, ['A#1'])
+})
+
+test('a haplotype left out is in no form, and a form of those alone goes', () => {
+  const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2', 'C#1', 'C#2']
+  const result = structuralForms(
+    [
+      parseSvStateRow('chr1\t100\t200\tid\t1:-1700\t111000'),
+      parseSvStateRow('chr1\t300\t400\tid\t1:-900\t110000'),
+    ],
+    haplotypes,
+    1,
+  )
+  assert.equal(result.forms.length, 3)
+  const left = withoutHaplotypes(result, new Set(['B#1', 'C#1']))
+  assert.deepEqual(
+    left.forms.map(f => f.members),
+    [
+      ['B#2', 'C#2'],
+      ['A#1', 'A#2'],
+    ],
+  )
+  assert.equal(withoutHaplotypes(result, new Set()), result)
 })
 
 test('a rare no call is not a rare change', () => {

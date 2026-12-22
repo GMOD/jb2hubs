@@ -249,6 +249,30 @@ export interface LeftOut {
   change?: { refLength: number; altLength: number }
 }
 
+// The forms as if some haplotypes were not in the read, and no form of theirs
+export function withoutHaplotypes(
+  forms: StructuralFormsResult,
+  gone: ReadonlySet<string>,
+): StructuralFormsResult {
+  const kept = (haplotypes: string[]) => haplotypes.filter(h => !gone.has(h))
+  const keptWhy = (leftOut?: LeftOut[]) =>
+    leftOut?.filter(l => !gone.has(l.haplotype))
+  return gone.size === 0
+    ? forms
+    : {
+        ...forms,
+        forms: forms.forms
+          .map(f => ({ ...f, members: kept(f.members) }))
+          .filter(f => f.members.length > 0),
+        unplaced: kept(forms.unplaced),
+        pastEdge: kept(forms.pastEdge),
+        rareCarriers: kept(forms.rareCarriers),
+        leftOut: keptWhy(forms.leftOut),
+        otherLeftOut: keptWhy(forms.otherLeftOut),
+        aligned: forms.aligned && kept(forms.aligned),
+      }
+}
+
 const ranking = (genotypes: string) => {
   const counts = new Map<string, number>()
   for (const state of genotypes) {

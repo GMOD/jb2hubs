@@ -39,6 +39,11 @@ export interface PangenomeLocus {
   // aligning HPRC release 2 assemblies to GRCh38 (2026-12-22); it goes once
   // the drawing agrees with them.
   wrongCopy?: boolean
+  // Haplotypes left out of the rows and the graph over the window: the graph
+  // draws a gene of theirs lost that their own assembly has, or the wrong copy
+  // lost. The rest of the panel is drawn right. Every row's members were
+  // aligned to the reference (2026-12-22, PANGENOME_PAGES.md).
+  misread?: string[]
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
@@ -59,6 +64,20 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr1',
     start: 196_740_000,
     end: 196_850_000,
+    // These keep CFHR3: a 121.9 kb deletion takes CFHR1 and CFHR4 instead.
+    misread: [
+      'HG00280#2',
+      'HG02109#1',
+      'HG02129#2',
+      'HG02559#1',
+      'HG02559#2',
+      'HG03195#1',
+      'HG03195#2',
+      'HG03239#2',
+      'HG03521#1',
+      'HG03540#2',
+      'NA18505#2',
+    ],
   },
   {
     id: 'mhc-hla',
@@ -168,6 +187,23 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr19',
     start: 54_750_000,
     end: 54_840_000,
+    // Drawn without KIR2DL4 and KIR3DP1, which they have; HG02723#1 lacks
+    // KIR2DL3 and is drawn without KIR2DL1.
+    misread: [
+      'HG00738#2',
+      'HG01074#2',
+      'HG01167#2',
+      'HG01175#1',
+      'HG01258#1',
+      'HG01261#2',
+      'HG01361#2',
+      'HG01433#1',
+      'HG02155#2',
+      'HG02723#1',
+      'NA18565#2',
+      'NA19776#2',
+      'NA20129#2',
+    ],
     // Off the example list: the window fails a graph page's rule
     // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
     // multiway synteny view, not this page (2026-11-28).
@@ -194,6 +230,17 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr16',
     start: 72_040_000,
     end: 72_090_000,
+    // "16 kb replaced by 64 kb": HPR is drawn lost, and they have four copies.
+    misread: [
+      'HG02668#2',
+      'HG02723#2',
+      'HG02841#1',
+      'HG02984#2',
+      'HG03369#2',
+      'NA18906#1',
+      'NA19043#1',
+      'NA19240#2',
+    ],
   },
   {
     id: 'cyp2d6',
@@ -293,6 +340,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr11',
     start: 61_195_000,
     end: 61_258_000,
+    // They lack PGA5, and are drawn without PGA4.
+    misread: ['NA18508#1', 'NA19443#2', 'NA19909#2', 'NA20282#1', 'NA21309#1'],
   },
   {
     id: 'flna',
@@ -350,7 +399,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     end: 196_843_410,
     about:
       'A deletion of CFHR3 and CFHR1 on a common CFH haplotype that lowers the risk of age-related macular degeneration. People with two copies have neither protein in their serum.',
-    inPanel: '138 of the 462 haplotypes',
+    inPanel: '127 of the 462 haplotypes',
     drawn: [{ gain: false, bp: 85_000, label: 'CFHR3–CFHR1 deletion' }],
     citations: [
       {

@@ -17,6 +17,7 @@ import {
   lanesPageUrl,
   locusLanesPageUrl,
   locusLanesUrl,
+  misreadIn,
   onWrongCopy,
   regionLaunches,
 } from './pangenomeLinks.ts'
@@ -30,7 +31,11 @@ import {
   typedRefName,
   wholeSequence,
 } from './pangenomeRegion.ts'
-import { minCarriersFor, structuralForms } from './pangenomeSvStates.ts'
+import {
+  minCarriersFor,
+  structuralForms,
+  withoutHaplotypes,
+} from './pangenomeSvStates.ts'
 import { isWide } from './pangenomeWindow.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -166,13 +171,14 @@ async function readForms(
   signal?: AbortSignal,
   hooks?: ReadHooks,
 ) {
-  const { source, haplotypes, forms } = await readStructuralForms(
-    dataset,
-    asked,
-    signal,
-    hooks,
-  )
-  const region = forms.widened ? { ...asked, ...forms.widened } : asked
+  const read = await readStructuralForms(dataset, asked, signal, hooks)
+  const { source } = read
+  const region = read.forms.widened
+    ? { ...asked, ...read.forms.widened }
+    : asked
+  const misread = misreadIn(dataset, region)
+  const forms = withoutHaplotypes(read.forms, misread)
+  const haplotypes = read.haplotypes - misread.size
   const alleles = allelesIn(dataset, region)
   const panel = structuralPanel(forms, {
     withoutGenes: new Set(dataset.haplotypesWithoutGenes ?? []),
@@ -193,6 +199,7 @@ async function readForms(
     matrixRows: {
       order: forms.forms.flatMap(f => f.members),
       omitted: forms.unplaced,
+      misread: [...misread],
     },
   }
   return { reading, region, alleles }
