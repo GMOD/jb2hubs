@@ -102,8 +102,14 @@ const TIMEOUT = Number(values.timeout)
 // The site's own builders, so this checks the real thing rather than a copy.
 const { HPRC_DATASET, HPRC_GRAPH_BROWSER, PANGENOME_DATASETS } =
   await import('../website/src/pangenome/pangenomeDataset.ts')
-const { lanesFold, lanesFrameUrl, lanesLaunch, regionAnswer, syntenyLanes } =
-  await import('../website/src/pangenome/pangenomeAnswer.ts')
+const {
+  lanesFold,
+  lanesFrameUrl,
+  lanesLaunch,
+  locusLanesOf,
+  regionAnswer,
+  syntenyLanes,
+} = await import('../website/src/pangenome/pangenomeAnswer.ts')
 const { pangenomeExamples } =
   await import('../website/src/pangenome/pangenomeExamples.ts')
 const { drawsCallset, graphRegionUrl } =
@@ -197,12 +203,16 @@ for (const dataset of datasets) {
       }
     }
     // The header link and the fold's lanes page, which take the same lanes:
-    // one haplotype per row.
-    const expectLanes = syntenyLanes(answer, dataset.reference.label).map(
-      l => l.haplotype,
-    )
+    // one haplotype per row, or the rows of the locus's own lanes.
+    const own = locusLanesOf(dataset, answer)
+    const expectLanes = own
+      ? own.rows.slice(1).map(r => r.name)
+      : syntenyLanes(answer, dataset.reference.label).map(l => l.haplotype)
     const lanesDisplays = [
-      { trackId: graph.haplotypeLanesTrackId, type: 'MultiWaySyntenyDisplay' },
+      {
+        trackId: own?.trackId ?? graph.haplotypeLanesTrackId,
+        type: 'MultiWaySyntenyDisplay',
+      },
     ]
     const headerLink = lanesLaunch(dataset, answer)
     if (headerLink) {

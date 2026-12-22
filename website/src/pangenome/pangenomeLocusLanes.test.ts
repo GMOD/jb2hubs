@@ -13,9 +13,14 @@ import {
   lanesFold,
   lanesFrameUrl,
   lanesLaunch,
+  regionAnswer,
   syntenyLinkTitle,
 } from './pangenomeAnswer.ts'
-import { PANGENOME_DATASETS, HPRC_DATASET } from './pangenomeDataset.ts'
+import {
+  DOG_DATASET,
+  HPRC_DATASET,
+  PANGENOME_DATASETS,
+} from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import {
   locusLanesRows,
@@ -182,7 +187,9 @@ test("AMY1's frame sends the same rows, and a picked row does not reorder them",
   assert.equal(query.first, undefined)
 })
 
-test('the fold shows with withheld rows for AMY1 only, with its limits line and launch', () => {
+const OWN_LANES = ['hprc amy1', 'dog amy2b']
+
+test('the fold shows with withheld rows for AMY1 and AMY2B only, with its limits line and launch', () => {
   const fold = lanesFold(HPRC_DATASET, answerFor(HPRC_DATASET, 'amy1'), {
     unplaced: true,
   })
@@ -197,7 +204,7 @@ test('the fold shows with withheld rows for AMY1 only, with its limits line and 
       })
       assert.equal(
         other?.withoutRows ?? false,
-        dataset === HPRC_DATASET && locus.id === 'amy1',
+        OWN_LANES.includes(`${dataset.id} ${locus.id}`),
         `${dataset.id} ${locus.id}`,
       )
       if (other && !other.withoutRows) {
@@ -273,7 +280,7 @@ test('a window typed over AMY1 that is not its example gets the walk lanes, as b
   assert.ok(!lanesLaunch(HPRC_DATASET, answer)?.includes('hprc_amy1_ribbons'))
 })
 
-test('AMY1 alone gets rows of 50 px: its frame query, its fold and its launch; no other locus sets a row height', () => {
+test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locus without its own lanes sets a row height', () => {
   assert.equal(own.rowHeight, 50)
   const answer = answerFor(HPRC_DATASET, 'amy1')
   const fold = lanesFold(HPRC_DATASET, answer, { unplaced: true })
@@ -299,7 +306,7 @@ test('AMY1 alone gets rows of 50 px: its frame query, its fold and its launch; n
   let others = 0
   for (const dataset of PANGENOME_DATASETS) {
     for (const locus of dataset.loci) {
-      if (dataset === HPRC_DATASET && locus.id === 'amy1') {
+      if (OWN_LANES.includes(`${dataset.id} ${locus.id}`)) {
         continue
       }
       others += 1
@@ -311,4 +318,103 @@ test('AMY1 alone gets rows of 50 px: its frame query, its fold and its launch; n
     }
   }
   assert.ok(others > 0, 'no other locus')
+})
+
+const amy2b = DOG_DATASET.loci.find(l => l.id === 'amy2b')!.lanes!
+const hosted = (name: string) =>
+  readFileSync(
+    new URL(`../../pangenome-config/dog-canfam4/${name}`, import.meta.url),
+    'utf8',
+  )
+    .trim()
+    .split('\n')
+    .map(l => l.split('\t'))
+
+test('each AMY2B row is labelled with the copies its files draw: as many genes, as many repeats, one gene in each, all inside the row', () => {
+  let copies = 0
+  for (const row of amy2b.rows) {
+    const file = row.name.replace('#', '.')
+    const genes = hosted(`${file}.amy2b-genes.bed`)
+    const units = hosted(`${file}.amy2b-units.bed`)
+    const inRow = (beds: string[][]) =>
+      beds.filter(
+        ([seq, start, end]) =>
+          seq === row.contig &&
+          Number(start) >= row.start &&
+          Number(end) <= row.end,
+      )
+    const n = Number(/: (\d+) cop(?:y|ies)$/.exec(row.label ?? '')?.[1])
+    assert.equal(inRow(units).length, n, row.name)
+    assert.equal(inRow(genes).length, n, row.name)
+    for (const [, start, end] of inRow(units)) {
+      assert.equal(
+        inRow(genes).filter(
+          g => Number(g[1]) >= Number(start) && Number(g[2]) <= Number(end),
+        ).length,
+        1,
+        `${row.name} ${start}`,
+      )
+    }
+    assert.equal(genes.length, n, row.name)
+    assert.equal(units.length, n, row.name)
+    copies += n
+  }
+  assert.equal(copies, 17)
+})
+
+test("the AMY2B loop's key gives each animal the copies its row has, in a color the drawing uses", () => {
+  const svg = readFileSync(
+    new URL(
+      '../../pangenome-config/dog-canfam4/amy2b-loop.svg',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  const trips = { once: 1, twice: 2, 'six times': 6 }
+  const { key } = amy2b.figure!
+  assert.equal(key.length, 3)
+  for (const { color, name, text } of key) {
+    const [, times, copies] = /^goes round (.+): (\d+ cop(?:y|ies))$/.exec(
+      text,
+    )!
+    assert.ok(
+      amy2b.rows.some(r => r.label === `${name}: ${copies}`),
+      name,
+    )
+    assert.equal(
+      trips[times as keyof typeof trips],
+      Number.parseInt(copies!, 10),
+      name,
+    )
+    const rgb = [1, 3, 5].map(i => Number.parseInt(color.slice(i, i + 2), 16))
+    assert.ok(
+      svg.includes(`stroke="rgb(${rgb.join(',')})"`),
+      `${name} ${color}`,
+    )
+  }
+})
+
+test("AMY2B's page opens its lanes and never the walks' graph, which draws part of the gene lost", async t => {
+  // the genes over the window are read from a server; the answer stands without
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError('no network')),
+  )
+  const answer = answerFor(DOG_DATASET, 'amy2b')
+  const fold = lanesFold(DOG_DATASET, answer, { unplaced: true })
+  assert.ok(fold?.withoutRows && fold.startsOpen && fold.figure)
+  assert.equal(fold.title, amy2b.title)
+  const query = parseLanesQuery(fold.src.slice(fold.src.indexOf('?')))
+  assert.equal(query.trackId, 'dog_amy2b_copies')
+  assert.deepEqual(
+    query.lanes.map(l => l.label),
+    amy2b.rows.slice(1).map(r => r.label),
+  )
+  const read = await regionAnswer(
+    DOG_DATASET,
+    pangenomeExamples(DOG_DATASET),
+    'AMY2B',
+  )
+  assert.deepEqual(read.launches, [])
+  assert.equal(read.reading, undefined)
+  assert.ok(read.alleles.some(a => a.id === 'amy2b-copies'))
 })

@@ -930,10 +930,10 @@ jbrowse-web, with the gene and annotation rows, and puts the picked row first.
   track it names (see "The reference lane draws GENCODE by CAT's rules").
 
 **A locus may name lanes of its own (`PangenomeLocus.lanes`,
-`pangenomeLocusLanes.ts`), and AMY1 does.** Its walks pair gene copies by graph
-node, wrongly, and its rows are withheld, so its example's fold and header link
-open `hprc_amy1_ribbons` instead: GRCh38 and the ribbon build's rows
-(`pangenomeAmy1Rows.ts`, generated from that build's `rows.tsv` by
+`pangenomeLocusLanes.ts`), and AMY1 and dog AMY2B do.** At AMY1 its walks pair
+gene copies by graph node, wrongly, and its rows are withheld, so its example's
+fold and header link open `hprc_amy1_ribbons` instead: GRCh38 and the ribbon
+build's rows (`pangenomeAmy1Rows.ts`, generated from that build's `rows.tsv` by
 `generatePangenomeAmy1Page.ts`, which also writes the config's tracks and the
 files to host), each fixed to its stretch by `rows.spans` over a window as wide
 as the longest row. The 13 haplotypes are `rows.kept` and `rows.sort`; GRCh38 is
@@ -945,22 +945,51 @@ lookup (`featuredExample`), since NCBI files it as a synonym of AMY1A; AMY1A, or
 any other window typed over AMY1, still gets the walk-lanes rules. It sets
 `rowHeight` to 50 rather than the display's 34 (`lanePitch`), so a reader can
 follow a band between rows: the lanes page reads it from its query's
-`rowheight`, the launch from the locus, and no other example sets it. The
-display shares the height as (H − 17)/(rows − ½), so the rows sit about 50.6 px
-apart, not exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the
-lanes page to the committed data (`pangenomeAmy1Expected.ts`): the rows in
-rows.tsv's order, every span, each row's genes, the ribbons on each adjacent
-pair, no notice, and the served BEDs (rebuilt and compared byte for byte) and
-PAF (its lines against the snapshot; its sha256 against
-`pangenome-config/amy1/amy1-ribbons.paf.sha256`, which the ribbon build writes
-and fails on, as it does the snapshot, so the CIGARs the snapshot leaves out are
-held too). It reads the hosted urls unless `--site` and `--bucket` name a local
-stand-in. `--loci amy1-multiway` opens the "Multiway synteny" link AMY1's page
-offers, read off the page, on hosted main: the reference lane's header must read
-250Kbp, every row be drawn at the reference's scale (its px against its span),
-and no row show a change label. Without `rows.spans` in the link the header
-reads 449Kbp and no row has a span, and it fails. The config canary runs it
-every 6 h, and fails where AMY1's live page has no lanes fold.
+`rowheight`, the launch from the locus. The display shares the height as (H −
+17)/(rows − ½), so the rows sit about 50.6 px apart, not exactly 50.
+`pnpm check-pangenome-launches --loci amy1` holds the lanes page to the
+committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order, every
+span, each row's genes, the ribbons on each adjacent pair, no notice, and the
+served BEDs (rebuilt and compared byte for byte) and PAF (its lines against the
+snapshot; its sha256 against `pangenome-config/amy1/amy1-ribbons.paf.sha256`,
+which the ribbon build writes and fails on, as it does the snapshot, so the
+CIGARs the snapshot leaves out are held too). It reads the hosted urls unless
+`--site` and `--bucket` name a local stand-in. `--loci amy1-multiway` opens the
+"Multiway synteny" link AMY1's page offers, read off the page, on hosted main:
+the reference lane's header must read 250Kbp, every row be drawn at the
+reference's scale (its px against its span), and no row show a change label.
+Without `rows.spans` in the link the header reads 449Kbp and no row has a span,
+and it fails. The config canary runs it every 6 h, and fails where AMY1's live
+page has no lanes fold.
+
+**Dog AMY2B has lanes of its own too, and a drawing of its graph
+(`LocusLanes.figure`).** Its walk rows read "~800 bp replaced by 71 kb", which
+does not say how many copies a dog has, and four haplotypes' gene was drawn
+lost. With a figure the example reads no walks, "Open in JBrowse" opens the
+lanes, and the page does not say its changes are not listed; the figure stands
+over the lanes, its key as page text, so it reads on a phone.
+
+- **The lanes** come from `pangenome-config/buildDogAmy2bLanes.py`, which
+  downloads the six stretches and writes the PAF, a gene and a repeat BED for
+  each assembly, the config's tracks and `pangenomeAmy2bRows.ts`. It stops on a
+  copy that is not whole, copies apart, a gap or a missing exon. The BEDs are
+  one per assembly because five of the six name the sequence `chr6`: in one file
+  the Beagle's copies would draw on Alfie's row. The band from a row's last copy
+  to each further copy of the row below is a way to draw it, since the copies
+  match each other about equally.
+- **Counts are the assembly's.** A second count by 31-mers in sequence
+  downloaded afresh gave the same 1, 1, 2, 3, 4 and 6 (2026-12-22). The fourth
+  copy in Labrador_ROS1 has three small insertions in its exons, so no text
+  calls every copy a working gene. Bernese_BD, Cairn_CA611, Labrador_UMich,
+  MixedBreed_N25-0066 and GreatDane_Zoey have gaps here, so they are not drawn.
+- **The loop** (`dog-canfam4/amy2b-loop.svg`) is bandage-core's figure CLI on
+  `pangenome-config/amy2b/loop.gfa.gz` with `loop.figure.json`, its labels added
+  by hand. `amy2b/cutLoop.py` cut that graph from a pggb graph of 20 haplotypes
+  and stops unless each goes round as often as it has copies; pggb on the three
+  alone did not merge the copies and drew them falsely.
+- `lanes.minWidth` keeps names off the genes on a narrow page, which scrolls.
+  The lanes page hides the chip `reversed vs …, drawn opposite` where names
+  print on the gene row, since it covered the wolf's gene.
 
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%

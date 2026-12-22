@@ -41,6 +41,10 @@ function lanesConfigOrSay(json: unknown, query: LanesQuery) {
 async function buildLanes(query: LanesQuery) {
   const json = await fetchConfig(query.config)
   const config = lanesConfigOrSay(json, query)
+  document.documentElement.classList.toggle(
+    'names-over-genes',
+    config.namesOverGenes,
+  )
   const plugins = await loadPlugins(config.plugins, {
     fetchESM: url => import(/* @vite-ignore */ url),
   })

@@ -13,12 +13,14 @@ interface LanesFrameProps {
   src: string
   launchUrl?: string
   expectedHeight: number
+  minWidth?: number
 }
 
 function LanesFrame({
   src,
   launchUrl,
   expectedHeight,
+  minWidth,
   onPhase,
 }: LanesFrameProps & { onPhase: (phase: LanesFrameState['phase']) => void }) {
   const [srcWhenOpened] = useState(src)
@@ -74,14 +76,16 @@ function LanesFrame({
           <span>Reading the lanes…</span>
         </div>
       )}
-      <iframe
-        ref={frame}
-        className="ui-lanes-frame"
-        data-phase={state.phase}
-        src={srcWhenOpened}
-        title="Haplotype lanes"
-        style={{ height: state.height ?? expectedHeight }}
-      />
+      <div className="ui-lanes-scroll">
+        <iframe
+          ref={frame}
+          className="ui-lanes-frame"
+          data-phase={state.phase}
+          src={srcWhenOpened}
+          title="Haplotype lanes"
+          style={{ height: state.height ?? expectedHeight, minWidth }}
+        />
+      </div>
     </>
   )
 }

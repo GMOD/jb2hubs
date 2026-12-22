@@ -18,6 +18,12 @@
         background: #fff;
         font-family: system-ui, sans-serif;
       }
+      /* A row drawn backwards says so in a chip beside its name, `reversed vs
+         <the reference's label>, drawn opposite`, which runs over the first
+         gene where names are printed on the gene row */
+      .names-over-genes [data-testid^='multiway-lane-strand-'] {
+        display: none;
+      }
       .lanes-error {
         margin: 8px;
         color: #8a1c1c;

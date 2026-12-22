@@ -682,12 +682,14 @@ for (const key of Object.keys(UNMAPPED)) {
 // The page's answer settled: the map, its refusal or its graph's note, or,
 // where the window maps nothing (`unmapped`), the answer alone, which mounts
 // only once the window is read. An error answers too.
-async function mapShown(page, unmapped) {
+async function mapShown(page, { unmapped, own }) {
   try {
     await page.waitForSelector(
       unmapped
         ? '.ui-answer, .ui-error'
-        : '.ui-lanes, .ui-refused, .ui-no-graph, .ui-error',
+        : own
+          ? '.ui-locus-figure, .ui-error'
+          : '.ui-lanes, .ui-refused, .ui-no-graph, .ui-error',
       { timeout: TIMEOUT },
     )
     return true
@@ -791,6 +793,10 @@ function checkUnmapped(seen, want) {
 async function expectedCase(example) {
   const answer = await regionAnswer(DATASET, allExamples, example.region)
   const { region, reading } = answer
+  const own = locusLanesOf(DATASET, answer)
+  if (own?.figure) {
+    return { own }
+  }
   const reads = unmappedAs(answer)
   const listedAs = UNMAPPED[`${DATASET.id}/${example.id}`]
   if (reads || listedAs) {
@@ -902,6 +908,69 @@ const refusedAs = value => e => {
 
 // Each of the four cases: rows iff the row test passes, the graph iff the
 // graph tests pass, and the note of the case
+// A locus with a figure of its graph (LocusLanes): the figure drawn, its own
+// lanes open under it with every row, the JBrowse button, and nothing read off
+// the walks, which draw it wrongly or do not say what it shows
+async function checkOwn(page, own) {
+  const lanes = await page
+    .waitForFunction(
+      () => {
+        const phase = document.querySelector('.ui-lanes-frame')?.dataset.phase
+        return phase === 'ready'
+          ? 'ready'
+          : document.querySelector('.ui-lanes-fold .ui-note')?.textContent
+      },
+      { timeout: LANES_DEADLINE_MS + 5000, polling: 250 },
+    )
+    .then(
+      handle => handle.jsonValue(),
+      e => {
+        if (!(e instanceof TimeoutError)) {
+          throw e
+        }
+        return 'neither drew nor said why'
+      },
+    )
+  const seen = await answerState(page)
+  const figure = await page.evaluate(async src => {
+    const img = document.querySelector('figure.ui-locus-figure img')
+    await img?.decode().catch(() => undefined)
+    return img ? { src: img.src === src, width: img.naturalWidth } : undefined
+  }, own.figure.src)
+  const labels = own.rows.map(r => r.label ?? r.name)
+  const drawn = await (
+    await page.$('.ui-lanes-frame')
+  )
+    ?.contentFrame()
+    .then(frame =>
+      frame.evaluate(() => {
+        const d =
+          window.JBrowseRootModel?.session?.view?.tracks?.[0]?.displays?.[0]
+        return {
+          text: document.body.innerText.split('\n'),
+          notices: [...(d?.notices ?? [])].map(String),
+        }
+      }),
+    )
+  return [
+    ...(figure?.src && figure.width > 0
+      ? []
+      : [`its figure ${own.figure.src} is not drawn`]),
+    ...(lanes === 'ready' ? [] : [`its lanes: ${lanes}`]),
+    ...labels
+      .filter(label => !drawn?.text.includes(label))
+      .map(label => `its lanes have no row "${label}"`),
+    ...(drawn?.notices ?? []).map(n => `its lanes say "${n}"`),
+    ...(seen.opens ? [] : ['no "Open in JBrowse"']),
+    ...(seen.rows > 0 || seen.graph
+      ? ['draws rows or a graph of its walks beside its own lanes']
+      : []),
+    ...(seen.refused !== undefined || seen.noGraph !== undefined
+      ? [`notes "${seen.refused ?? seen.noGraph}" beside its own lanes`]
+      : []),
+  ]
+}
+
 async function checkCase(page, want) {
   const seen = await answerState(page)
   const refusedNotes = want.graph ? [GRAPH_SHOWN_NOTE] : [NOT_LISTED]
@@ -1108,11 +1177,12 @@ async function checkExample(example) {
     `${pangenomePage}?region=${encodeURIComponent(example.unlisted ? example.region : example.label)}${values.layout ? `&layout=${values.layout}` : ''}`,
     { waitUntil: 'domcontentloaded' },
   )
-  const shown = await mapShown(page, want.unmapped)
+  const shown = await mapShown(page, want)
   const seen = shown ? await answerState(page) : undefined
   const rows = (seen?.rows ?? 0) > 0
   const opened =
     shown &&
+    !want.own &&
     want.unmapped !== 'wide' &&
     seen?.error === undefined &&
     (seen?.noGraph === undefined || seen.refused !== undefined)
@@ -1133,7 +1203,10 @@ async function checkExample(example) {
     ...(judged && want.unmapped
       ? checkUnmapped(opened ? await answerState(page) : seen, want)
       : []),
-    ...(judged && !want.unmapped ? await checkCase(page, want) : []),
+    ...(judged && want.own ? await checkOwn(page, want.own) : []),
+    ...(judged && !want.unmapped && !want.own
+      ? await checkCase(page, want)
+      : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
     ...(facts ? await checkGraph(page, example, opened, facts) : []),
     ...(rows && LANES_FOLDS.includes(example.id)
