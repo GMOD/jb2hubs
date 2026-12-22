@@ -620,7 +620,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
     '.joined.fold10000.graph.bed.gz': 314_419,
     '.vcf.gz': 262_410_861,
   },
-  tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/syri_synteny/',
+  tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_arabidopsis/',
 }
 
 // The graph's sequences: dm6's eight chromosomes. chrY holds dm6 alone, since
@@ -950,7 +950,7 @@ export const DOG_DATASET: PangenomeDataset = {
     '.joined.fold10000.graph.bed.gz': 344_225,
     '.vcf.gz': 977_902_702,
   },
-  tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/dog10k_svs/',
+  tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_dog/',
 }
 
 // Every dataset, in the order /pangenomes lists them.
