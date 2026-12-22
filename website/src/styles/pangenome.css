@@ -427,6 +427,41 @@
 .ui-unread .ui-note {
   max-width: 48rem;
 }
+/* a figure drawn beforehand, its key beside it or, on a narrow page, below */
+.ui-locus-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+}
+.ui-locus-figure > img {
+  flex: 0 1 auto;
+  width: 440px;
+  max-width: 100%;
+  height: auto;
+  border: 0;
+}
+.ui-locus-figure > figcaption {
+  flex: 1 1 18rem;
+  max-width: 30rem;
+}
+.ui-locus-figure ul {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.ui-locus-figure li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+.ui-line-swatch {
+  flex: none;
+  align-self: center;
+  width: 1.75rem;
+  height: 4px;
+}
 .ui-graph > figcaption {
   margin-top: 0.25rem;
   font-size: var(--text-sm);
@@ -502,9 +537,12 @@
 .ui-fold > :not(summary) {
   margin: 0.75rem 0.85rem;
 }
-.ui-lanes-fold > .ui-lanes-frame {
-  display: block;
+.ui-lanes-fold > .ui-lanes-scroll {
   margin: 0.5rem 0 0;
+  overflow-x: auto;
+}
+.ui-lanes-frame {
+  display: block;
   width: 100%;
   border: 0;
 }

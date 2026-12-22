@@ -70,6 +70,13 @@ export async function fetchConfig(url: string) {
   return json
 }
 
+// Whether the display prints a row's name over its genes (`labels.lanes`)
+function overlaysNames(display: object) {
+  const labels = 'labels' in display ? display.labels : undefined
+  const lanes = isRecord(labels) ? labels.lanes : undefined
+  return isRecord(lanes) && lanes.placement === 'overlay'
+}
+
 export function lanesConfig(json: unknown, query: LanesQuery) {
   const config = checked(json, isConfig, query.config)
   const [anchor] = config.assemblies
@@ -118,6 +125,7 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
     ...(query.spans ? { spans: query.spans } : {}),
   }
   return {
+    namesOverGenes: overlaysNames(lanesDisplay),
     plugins: (config.plugins ?? []).flatMap(({ name, esmUrl }) =>
       esmUrl && isUnder(esmUrl, PLUGIN_ROOT) ? [{ name, esmUrl }] : [],
     ),

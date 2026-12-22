@@ -345,10 +345,10 @@ export async function regionAnswer(
   // A locus with lanes of its own shows them and no rows or graph of its
   // walks, so the page does not read them: AMY1's read took seconds only to
   // say its changes are not listed.
-  const ownLanes = locusLanesOf(dataset, { example }) !== undefined
+  const own = locusLanesOf(dataset, { example })
   const askedWrong = onWrongCopy(dataset, placedRegion)
   const [answered, askedGenes] = await Promise.all([
-    isWide(placedRegion) || ownLanes || askedWrong
+    isWide(placedRegion) || own || askedWrong
       ? { ...unread, formsError: undefined }
       : readForms(dataset, placedRegion, signal, hooks).then(
           read => ({ ...read, formsError: undefined }),
@@ -400,18 +400,20 @@ export async function regionAnswer(
     reading,
     formsError,
     wrongCopy,
-    launches: wrongCopy
-      ? []
-      : regionLaunches(
-          dataset,
-          {
-            ...region,
-            label: title ?? formatRegion(region),
-            genes: namedGenes,
-          },
-          reading?.panel?.lanes.map(l => l.haplotype),
-          reading?.matrixRows,
-        ),
+    // a locus with a figure of its graph opens its lanes alone (LocusLanes)
+    launches:
+      wrongCopy || own?.figure
+        ? []
+        : regionLaunches(
+            dataset,
+            {
+              ...region,
+              label: title ?? formatRegion(region),
+              genes: namedGenes,
+            },
+            reading?.panel?.lanes.map(l => l.haplotype),
+            reading?.matrixRows,
+          ),
   }
 }
 
@@ -527,11 +529,13 @@ export function lanesFold(
   const own = locusLanesOf(dataset, answer)
   if (own) {
     return {
-      title: 'One haplotype of each common arrangement',
+      title: own.title,
       src: locusLanesPageUrl(dataset, own),
       launchUrl: locusLanesUrl(dataset, own),
       expectedHeight: (own.rowHeight ?? lanePitch(true)) * own.rows.length,
       about: own.about,
+      figure: own.figure,
+      minWidth: own.minWidth,
       note: undefined,
       withoutRows: true,
       // nothing else on the page to see, so it starts open
@@ -550,6 +554,8 @@ export function lanesFold(
           lanePitch(true) *
           (syntenyLanes(answer, dataset.reference.label).length + 1),
         about: undefined,
+        figure: undefined,
+        minWidth: undefined,
         note: dataset.graphBrowser.laneGenes?.drawn,
         withoutRows: false,
         startsOpen: false,

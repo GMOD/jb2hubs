@@ -41,6 +41,8 @@
 // kb repeats (chr30:38.27 Mb; eight rows), and SAA1, KLK1, MGAM and SLC5A1, whose
 // changes no paper found ties to a trait.
 
+import { AMY2B_ROWS } from './pangenomeAmy2bRows.ts'
+
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
 
@@ -66,7 +68,7 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'amy2b',
     gene: 'AMY2B',
     names: ['AMY2B'],
-    fullName: 'Pancreatic amylase, copied in dogs fed on starch',
+    fullName: 'Starch-digesting enzyme, with extra copies in most dogs',
     chrom: 'chr6',
     start: 47_370_000,
     end: 47_402_000,
@@ -78,6 +80,46 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
       'Labrador_ROS1#1',
       'GreatDane_Zoey#1',
     ],
+    // Its walks give rows such as "~800 bp replaced by 71 kb", which do not say
+    // how many copies a dog has
+    lanes: {
+      trackId: 'dog_amy2b_copies',
+      rows: AMY2B_ROWS,
+      title: 'AMY2B copies side by side, in six animals',
+      rowHeight: 100,
+      minWidth: 800,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/dog-canfam4/amy2b-loop.svg',
+        width: 440,
+        height: 520,
+        alt: 'One loop drawn as a graph, with a line for each of three animals. Once round is one copy of AMY2B, 14.9 kb. The Mexican wolf goes round once, the Basenji twice and the Labrador named Alfie six times.',
+        key: [
+          {
+            color: '#555555',
+            name: 'Mexican wolf',
+            text: 'goes round once: 1 copy',
+          },
+          {
+            color: '#2b7bba',
+            name: 'Basenji',
+            text: 'goes round twice: 2 copies',
+          },
+          {
+            color: '#d9731a',
+            name: 'Labrador named Alfie',
+            text: 'goes round six times: 6 copies',
+          },
+        ],
+        notes: [
+          'Each color follows one chromosome of one animal through this stretch.',
+          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical the graph draws them on top of each other.',
+        ],
+      },
+      about: [
+        'Each orange bar is one copy of a 14.9 kb repeat, and the black marks below it are the exons of the AMY2B gene inside. Pale orange bands join the copies to matching ones in the animal above, and gray bands join the DNA on either side.',
+        "The animals were picked to show different numbers of copies and are sorted by that number, not by how they are related. The reference dog, canFam4, is a German Shepherd. Each row is one chromosome, and an animal has two of each, which can differ. The counts come from each animal's assembled genome, which can hold fewer copies than the animal has.",
+      ],
+    },
   },
   {
     id: 'smad2',
@@ -141,7 +183,7 @@ export const DOG_KNOWN_ALLELES: KnownAllele[] = [
     start: 47_380_000,
     end: 47_394_000,
     about:
-      'AMY2B makes the pancreatic amylase that digests starch. Most dogs carry extra copies of it in tandem, which wolves lack, while dingoes and Arctic dogs carry few or none, a trace of dogs living beside early farmers. Here each extra copy lengthens a haplotype by about 15 kb; canFam4 has one copy.',
+      'AMY2B makes amylase, the enzyme that digests starch. Most dogs carry extra copies of it side by side, which most wolves lack. That fits dogs adapting to a starchy diet beside early farmers: dingoes and Arctic dogs, from places farming reached late or never, carry few or none. Each copy is about 15 kb of DNA, and the reference dog has one.',
     inPanel:
       'Alfie, Basenji_China, Beagle_D2023-6-2, Cairn_CA611, Labrador_ROS1, Labrador_UMich, Melody, MixedBreed_N25-0066, ShibaInu_2026, Sonar and Whippet_Lino carry extra copies; the wolves, dingoes, Husky_Sorin, both Bernese and Boxer_Tasha_canFam6 do not',
     drawn: [],

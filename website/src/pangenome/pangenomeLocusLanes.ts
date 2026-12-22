@@ -1,6 +1,7 @@
 // A locus's own lanes: rows a build picked and aligned to each other, opened
-// in place of the walk lanes where the window's own rows are withheld (AMY1).
-// Each row draws only its stretch of its contig, at GRCh38's scale, through
+// in place of the walk lanes where the window's own rows are withheld (AMY1)
+// or do not say how many copies of a gene a haplotype has (dog AMY2B). Each
+// row draws only its stretch of its contig, at the reference's scale, through
 // the lanes display's `rows.spans`, so the rows compare in length by eye.
 
 // One row as the ribbon build's rows.tsv writes it: 0-based half-open, the
@@ -13,12 +14,31 @@ export interface LocusRow {
   end: number
   direction: '+' | '-'
   genes: string
+  // what the row is called on the page, where its name says too little
+  label?: string
+}
+
+// A picture drawn beforehand, shown above the lanes
+export interface LocusFigure {
+  src: string
+  width: number
+  height: number
+  alt: string
+  // what each line is, in the figure's own colours
+  key: { color: string; name: string; text: string }[]
+  // how to read it, a paragraph each, under the key
+  notes: string[]
 }
 
 export interface LocusLanes {
   // the lanes track in the graph config, reading the rows' alignments
   trackId: string
   rows: readonly LocusRow[]
+  // the lanes' heading
+  title: string
+  // The graph of the locus. With one, the page opens the lanes and never the
+  // walks' graph, in JBrowse either, and does not say its changes are unlisted
+  figure?: LocusFigure
   // how to read the lanes and what they leave out, a paragraph each,
   // printed above them where they show as they open
   about: readonly string[]
@@ -26,6 +46,9 @@ export interface LocusLanes {
   // tight for what the rows draw; carried to the lanes page in its query and
   // to the launch's display height
   rowHeight?: number
+  // px the lanes need before the rows' names run over their genes; a narrower
+  // page scrolls them sideways
+  minWidth?: number
 }
 
 // A row's `rows.spans` value: a 1-based locstring, `[rev]` for a row drawn
@@ -51,7 +74,8 @@ export function locusLanesWindow({ rows }: LocusLanes) {
 }
 
 // The display's rows: the haplotype rows kept and stacked in the build's
-// order, each labelled by its name alone, and every row fixed to its span.
+// order, each labelled by its label or else its name, and every row fixed to its
+// span.
 // The reference's row is the view's own, so it is neither kept nor sorted;
 // its span is keyed by the page's assembly name (`referenceAssembly`).
 export function locusLanesRows(
@@ -70,6 +94,11 @@ export function locusLanesRows(
       [referenceAssembly, rowSpan(reference)],
       ...haplotypes.map((r): [string, string] => [r.name, rowSpan(r)]),
     ]),
-    labels: Object.fromEntries(names.map(n => [n, n])),
+    labels: Object.fromEntries([
+      ...(reference.label
+        ? [[referenceAssembly, reference.label] as const]
+        : []),
+      ...haplotypes.map(r => [r.name, r.label ?? r.name] as const),
+    ]),
   }
 }
