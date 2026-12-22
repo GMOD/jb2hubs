@@ -6,7 +6,8 @@
 //   32-mers from its coding exons on the assembly's own chromosome 6: 1 in
 //   canFam4, Wolf_GW, the dingoes, the husky, both Bernese and the boxer, and
 //   2 to 6 in the other dogs. Each extra copy adds about 14.85 kb to the walk.
-//   MexicanWolf's haplotypes hold none exactly and walk canFam4's structure;
+//   MexicanWolf's haplotypes have one each, on that assembly's chromosome 8,
+//   which it numbers differently, and walk canFam4's structure;
 //   GreatDane_Zoey's holds none and replaces the gene's 22 kb, as an assembly
 //   gap or error might. MixedBreed_N25-0066's 70 kb holds 5 or 6 of the
 //   32-mers, so the rows keep their sizes and no copy-count name.
