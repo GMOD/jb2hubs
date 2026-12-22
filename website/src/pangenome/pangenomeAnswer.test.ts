@@ -2,7 +2,12 @@ import assert from 'node:assert'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 
-import { exampleFor, featuredExample, regionAnswer } from './pangenomeAnswer.ts'
+import {
+  exampleFor,
+  featuredExample,
+  lanesFold,
+  regionAnswer,
+} from './pangenomeAnswer.ts'
 import {
   ARABIDOPSIS_DATASET,
   BOVINE_DATASET,
@@ -10,6 +15,7 @@ import {
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
+import { onWrongCopy, withWrongCopies } from './pangenomeLinks.ts'
 import { formsErrorNote } from './pangenomeProse.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -178,7 +184,6 @@ test('a featured gene typed by name opens its example', () => {
   const label = (text: string) => exampleFor(examples, text)?.label
   assert.equal(label('GSTT1'), 'GSTT1')
   assert.equal(label('pga'), 'PGA3/4/5')
-  assert.equal(label('C4B'), 'C4A / C4B')
   assert.equal(label('CFHR'), 'CFH / CFHR')
   assert.equal(label('HLA'), undefined)
   assert.equal(label('ERBB2'), undefined)
@@ -188,6 +193,45 @@ test('a name off the example list opens its window once no gene has it', () => {
   const opened = exampleFor(unlistedExamples(HPRC_DATASET), 'hla')
   assert.equal(opened?.region, 'chr6:32,655,001-32,670,000')
   assert.equal(exampleFor(unlistedExamples(HPRC_DATASET), 'ERBB2'), undefined)
+})
+
+// C4A by its window and by its gene's, a window beside GSTM1 whose edge is on
+// it, and all of FCGR's: none is read, so none needs the network but the genes
+test('a window on a locus the graph lines up with the wrong copy shows nothing of it', async () => {
+  for (const text of [
+    'chr6:31,980,001-32,050,000',
+    'chr6:31,972,058-32,012,681',
+    'chr1:109,600,001-109,680,010',
+    'chr1:161,495,001-161,640,000',
+  ]) {
+    const answer = await regionAnswer(
+      HPRC_DATASET,
+      pangenomeExamples(HPRC_DATASET),
+      text,
+    )
+    assert.ok(answer.wrongCopy, text)
+    assert.equal(answer.reading, undefined)
+    assert.deepEqual(answer.launches, [])
+    assert.deepEqual(answer.alleles, [])
+    assert.equal(
+      lanesFold(HPRC_DATASET, answer, { unplaced: false }),
+      undefined,
+    )
+  }
+})
+
+test('only the windows on a wrong copy are withheld', () => {
+  const at = (chrom: string, start: number, end: number) =>
+    onWrongCopy(HPRC_DATASET, { chrom, start, end })
+  assert.ok(at('chr6', 32_049_999, 32_060_000))
+  assert.ok(!at('chr6', 32_050_000, 32_060_000))
+  assert.ok(!at('chr1', 196_740_000, 196_850_000))
+  // a wide window opens in JBrowse alone, from the coarse tier
+  assert.ok(!at('chr6', 31_000_000, 33_000_000))
+  const { loci } = withWrongCopies(HPRC_DATASET)
+  assert.ok(!loci.some(l => l.wrongCopy))
+  assert.ok(HPRC_DATASET.loci.some(l => l.wrongCopy))
+  assert.ok(HPRC_DATASET.loci.every(l => !l.wrongCopy || l.unlisted))
 })
 
 test('a word of a label that is not one of its names opens no example', () => {

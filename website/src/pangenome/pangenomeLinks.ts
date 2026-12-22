@@ -424,7 +424,7 @@ export interface LaunchLink {
 const onFlaggedLocus = (
   dataset: PangenomeDataset,
   region: GraphRegion,
-  flag: 'graphCollapsed' | 'callsetBlank',
+  flag: 'graphCollapsed' | 'callsetBlank' | 'wrongCopy',
 ) =>
   dataset.loci.some(
     l =>
@@ -434,6 +434,20 @@ const onFlaggedLocus = (
         ? l.start <= region.start && region.end <= l.end
         : l.start < region.end && region.start < l.end),
   )
+
+// Whether a mapped window falls on a locus whose haplotypes the graph lines up
+// with the wrong gene copy. A wide window is not mapped, and opens in JBrowse
+export const onWrongCopy = (dataset: PangenomeDataset, region: GraphRegion) =>
+  !isWide(region) && onFlaggedLocus(dataset, region, 'wrongCopy')
+
+// The dataset with no locus withheld, for the checks that hold the reader and
+// the drawing to the walk file, which these windows still test
+export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
+  dataset: T,
+): T => ({
+  ...dataset,
+  loci: dataset.loci.map(l => ({ ...l, wrongCopy: undefined })),
+})
 
 // The callset has no coarse tier, so a wide window draws no matrix, where the
 // graph's own lanes switch to the tier and stay.

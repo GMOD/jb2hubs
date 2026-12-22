@@ -17,6 +17,7 @@ import {
   lanesPageUrl,
   locusLanesPageUrl,
   locusLanesUrl,
+  onWrongCopy,
   regionLaunches,
 } from './pangenomeLinks.ts'
 import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
@@ -86,6 +87,8 @@ export interface RegionAnswer {
   // would be hundreds of singletons.
   reading?: Reading
   formsError?: FormsError
+  // The window is on a `wrongCopy` locus, so it has no reading and no launch
+  wrongCopy?: boolean
   launches: LaunchLink[]
 }
 
@@ -336,21 +339,26 @@ export async function regionAnswer(
   // walks, so the page does not read them: AMY1's read took seconds only to
   // say its changes are not listed.
   const ownLanes = locusLanesOf(dataset, { example }) !== undefined
-  const [{ reading, region, alleles, formsError }, askedGenes] =
-    await Promise.all([
-      isWide(placedRegion) || ownLanes
-        ? { ...unread, formsError: undefined }
-        : readForms(dataset, placedRegion, signal, hooks).then(
-            read => ({ ...read, formsError: undefined }),
-            (e: unknown) => {
-              if (e instanceof Error && WALKS_UNREAD.has(e.name)) {
-                return { ...unread, formsError: formsErrorOf(e) }
-              }
-              throw e
-            },
-          ),
-      readGenes(dataset, placedRegion, signal),
-    ])
+  const askedWrong = onWrongCopy(dataset, placedRegion)
+  const [answered, askedGenes] = await Promise.all([
+    isWide(placedRegion) || ownLanes || askedWrong
+      ? { ...unread, formsError: undefined }
+      : readForms(dataset, placedRegion, signal, hooks).then(
+          read => ({ ...read, formsError: undefined }),
+          (e: unknown) => {
+            if (e instanceof Error && WALKS_UNREAD.has(e.name)) {
+              return { ...unread, formsError: formsErrorOf(e) }
+            }
+            throw e
+          },
+        ),
+    readGenes(dataset, placedRegion, signal),
+  ])
+  // A window beside the locus whose changes run into it reads on over it
+  const wrongCopy = askedWrong || onWrongCopy(dataset, answered.region)
+  const { reading, region, alleles, formsError } = wrongCopy
+    ? { ...unread, alleles: [], formsError: undefined }
+    : answered
   const widened = region !== placedRegion
   const listed = widened ? await readGenes(dataset, region, signal) : askedGenes
   const genes =
@@ -384,12 +392,19 @@ export async function regionAnswer(
     alleles,
     reading,
     formsError,
-    launches: regionLaunches(
-      dataset,
-      { ...region, label: title ?? formatRegion(region), genes: namedGenes },
-      reading?.panel?.lanes.map(l => l.haplotype),
-      reading?.matrixRows,
-    ),
+    wrongCopy,
+    launches: wrongCopy
+      ? []
+      : regionLaunches(
+          dataset,
+          {
+            ...region,
+            label: title ?? formatRegion(region),
+            genes: namedGenes,
+          },
+          reading?.panel?.lanes.map(l => l.haplotype),
+          reading?.matrixRows,
+        ),
   }
 }
 
@@ -499,6 +514,9 @@ export function lanesFold(
   answer: RegionAnswer,
   { unplaced, picked }: { unplaced: boolean; picked?: string },
 ) {
+  if (answer.wrongCopy) {
+    return undefined
+  }
   const own = locusLanesOf(dataset, answer)
   if (own) {
     return {

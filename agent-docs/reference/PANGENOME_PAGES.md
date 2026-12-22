@@ -790,6 +790,26 @@ What its map and graph say:
   GRCh38 there, so the fold keeps their walk, over the same nodes and links, a
   thread of its own.
 
+### Where the graph lines up the wrong gene copy
+
+C4, FCGR and GSTM1 are `wrongCopy` loci: a mapped window touching one shows no
+rows, graph, card or JBrowse launch, only `WRONG_COPY`. The graph itself puts
+some haplotypes' copy of a gene on GRCh38's other copy, and HPRC's VCF, made
+from it, agrees with it, so the claims gate, the change gate and the graph check
+all passed. Aligning HPRC release 2 assemblies to GRCh38 showed it (2026-12-22):
+
+- **C4:** the 95 haplotypes of "33 kb insertion, 33 kb deletion" run along
+  GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2 aligned). The 13 of "33 kb
+  deletion, 6.3 kb replaced by 33 kb" lack only 6.4 kb (HG03050#2, HG03471#2).
+- **FCGR:** the 36 of "81 kb deletion" keep FCGR2A and FCGR3A, which the graph
+  skips, and lack the copy with FCGR3B (four aligned).
+- **GSTM1:** the 82 of "18 kb replaced by 18 kb" have the gene (three aligned).
+
+A window over 150 kb is not mapped and still opens in JBrowse. The claims and
+change gates read these windows through `withWrongCopies`, or its like, so they
+still test the reader there. A check against the walk file or the VCF cannot
+clear a locus of this: only the haplotype's own assembly can.
+
 ### Off the example list
 
 AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule
@@ -815,11 +835,13 @@ make exactly the rows' changes. Rice lists GL7 and Pup1, whose window drew rows
 and a graph keeping every rule once the refusal stopped withholding both
 together (2026-12-18).
 
-Arabidopsis lists all eight of its examples. RPP5, RPP1, the S-locus and MAM
-draw rows and a graph keeping every rule since the refusal stopped withholding
-both together (2026-12-18). Its RPS5 window is 25 kb, so its rows count changes
-from 1 kb, and its knob, at 1.28 Mb, opens in JBrowse only: the check holds it
-to saying so (`WIDE_WINDOW_NOTE`) beside the JBrowse button, with no map.
+Arabidopsis lists all eight of its examples, of which five draw nothing on the
+page (2026-12-22): RPP5, RPP1, the S-locus and MAM leave a tenth or more of the
+accessions in no row and fold to 193, 172, 48 and 32 nodes, over
+`READABLE_NODES`, and the knob is too wide. Its RPS5 window is 25 kb, so its
+rows count changes from 1 kb, and its knob, at 1.28 Mb, opens in JBrowse only:
+the check holds it to saying so (`WIDE_WINDOW_NOTE`) beside the JBrowse button,
+with no map.
 
 ### The haplotype lanes fold
 

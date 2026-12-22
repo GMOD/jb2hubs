@@ -72,11 +72,15 @@ const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
 const { pangenomeExamples, unlistedExamples } = await site(
   'pangenomeExamples.ts',
 )
+const { withWrongCopies } = await site('pangenomeLinks.ts')
 
-const DATASET = PANGENOME_DATASETS.find(d => d.id === values.dataset)
-if (!DATASET?.walksUrl) {
+const LIVE = PANGENOME_DATASETS.find(d => d.id === values.dataset)
+if (!LIVE?.walksUrl) {
   throw new Error(`no dataset with a walk file is named ${values.dataset}`)
 }
+// The reader and the drawing are held to the walk file at a `wrongCopy` locus
+// too, whose window the page shows nothing of
+const DATASET = withWrongCopies(LIVE)
 const examples = pangenomeExamples(DATASET)
 console.log(
   `check-pangenome-changes, ${DATASET.id}, with ${Object.entries(VERSIONS)

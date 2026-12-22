@@ -21,26 +21,29 @@ test('a locus is an example under its own name, on its launch window', () => {
     [
       'mhc-hla',
       'amy1',
+      'c4',
       'lpa',
       'smn',
       'kir',
+      'fcgr',
       'mns',
       'nphp1',
+      'gstm1',
       'flna',
       'srgap2',
       'defb',
     ],
   )
-  assert.equal(examples.length, 12)
+  assert.equal(examples.length, 9)
   assert.ok(!examples.some(e => e.id === 'smn'))
   assert.deepEqual(
-    examples.find(e => e.id === 'c4'),
+    examples.find(e => e.id === 'pga'),
     {
-      id: 'c4',
-      label: 'C4A / C4B',
-      names: ['C4A', 'C4B'],
-      description: 'Complement component 4',
-      region: 'chr6:31,980,001-32,050,000',
+      id: 'pga',
+      label: 'PGA3/4/5',
+      names: ['PGA', 'PGA3', 'PGA4', 'PGA5'],
+      description: 'Pepsinogen A cluster',
+      region: 'chr11:61,195,001-61,258,000',
     },
   )
   assert.deepEqual(pangenomeExamples(ARABIDOPSIS_DATASET).at(-1), {

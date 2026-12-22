@@ -20,6 +20,7 @@ import {
 } from './pangenomeAnswer.ts'
 import {
   NOTHING_DRAWS,
+  WRONG_COPY,
   SYNTENY_LINK,
   answerParts,
   graphLeavesOutMany,
@@ -315,7 +316,9 @@ function Answer({
             )}
           </p>
         ) : (
-          <p className="ui-hint">{NOTHING_DRAWS}</p>
+          <p className="ui-hint">
+            {answer.wrongCopy ? WRONG_COPY : NOTHING_DRAWS}
+          </p>
         )}
       </div>
       {!shows.rows ? (

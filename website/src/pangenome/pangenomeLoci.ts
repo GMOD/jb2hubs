@@ -31,6 +31,13 @@ export interface PangenomeLocus {
   // zoom. Measured 2026-10-08 on the release 2 `pgbi.vcf.gz`; each locus says
   // which.
   callsetBlank?: boolean
+  // The graph lines some haplotypes' copy of a gene up with GRCh38's other copy
+  // here, so its walks, its VCF and every picture of either state a gene lost
+  // that the haplotype's own assembly has, or the wrong one lost. The page
+  // shows no rows, graph or launch over the window and says why. Found by
+  // aligning HPRC release 2 assemblies to GRCh38 (2026-12-22); it goes once
+  // the drawing agrees with them.
+  wrongCopy?: boolean
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
@@ -108,6 +115,12 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 31_980_000,
     end: 32_050_000,
+    // "33 kb insertion, 33 kb deletion", 95 haplotypes: HG00235#2, NA20799#1
+    // and HG04187#2 run along GRCh38 for 150 kb with both genes. "33 kb
+    // deletion, 6.3 kb replaced by 33 kb", 13: HG03050#2 and HG03471#2 lack
+    // the 6.4 kb of C4B's long form and nothing else.
+    wrongCopy: true,
+    unlisted: true,
   },
   {
     id: 'lpa',
@@ -167,6 +180,11 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr1',
     start: 161_495_000,
     end: 161_640_000,
+    // "81 kb deletion and 2 more changes", 36 haplotypes, drawn over FCGR2A and
+    // FCGR3A: HG03050#2, HG03471#2, HG04187#2 and NA20503#1 have both and lack
+    // the copy that holds FCGR3B.
+    wrongCopy: true,
+    unlisted: true,
   },
   {
     id: 'hp',
@@ -249,6 +267,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr1',
     start: 109_680_000,
     end: 109_715_000,
+    // "18 kb replaced by 18 kb", 82 haplotypes, drawn past GSTM1: HG00235#2,
+    // NA19036#1 and NA20799#1 have the gene.
+    wrongCopy: true,
+    unlisted: true,
   },
   {
     id: 'gstt1',
@@ -360,8 +382,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     end: 109_701_443,
     about:
       'A deletion of GSTM1. People with no copy lack the glutathione transferase activity on trans-stilbene oxide that the gene encodes.',
-    inPanel:
-      'An 18 kb deletion in 390 of the 462 haplotypes, and an 18 kb insertion of a copy beside it in about 80',
+    inPanel: 'About two thirds of the 462 haplotypes',
     drawn: [],
     told: [
       {

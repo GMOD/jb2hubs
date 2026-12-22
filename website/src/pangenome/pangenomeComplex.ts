@@ -27,6 +27,9 @@ export const NOT_DRAWN = 'The graph is not drawn here.'
 // `graphCollapsed` locus of a dataset whose callset takes the bubbles launch's
 // place (regionLaunches)
 export const NOTHING_DRAWS = 'Nothing draws legibly at this window.'
+// In the same place over a `wrongCopy` locus
+export const WRONG_COPY =
+  'This graph mixes up near-identical gene copies here, so it is not shown.'
 
 export const alignedIn = (
   haplotypes: readonly HaplotypeDepartures[],

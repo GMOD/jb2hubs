@@ -41,7 +41,7 @@
 // rows withheld leave an answer that names a row or the map, counts
 // haplotypes or lights rows in the graph
 //
-// On CFHR and C4 it also opens the haplotype lanes fold and fails where the
+// On CFHR and RHD it also opens the haplotype lanes fold and fails where the
 // lanes page posts an error, draws fewer lanes than the fold asks for, or the
 // fold gives way to its link at the deadline.
 //
@@ -59,7 +59,7 @@
 //
 // Usage:
 //   pnpm check-pangenome-graphs https://genomes.jbrowse.org
-//   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfhr,c4
+//   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfhr,rhd
 //   pnpm check-pangenome-graphs http://localhost:4321 --layout fmmm
 //   pnpm check-pangenome-graphs http://localhost:4321 --dataset dog
 //
@@ -110,6 +110,7 @@ const {
   NOT_LISTED,
   READABLE_NODES,
   UNPLACED_SHARE,
+  WRONG_COPY,
   graphLeavesOutMany,
   refusedPicks,
   showsAlternativePath,
@@ -639,7 +640,9 @@ await listing.close()
 // `<dataset>/<example>`, each with how: `wide`, over MAX_DETAIL_WINDOW_BP, so
 // it opens in JBrowse only (the Arabidopsis knob at 1.28 Mb), and `quiet`, read
 // with no haplotype's structure departing from the reference's (SRGAP2), which
-// draws its graph alone where it has a launch, and SRGAP2 has none. Every other
+// draws its graph alone where it has a launch, and SRGAP2 has none, and `wrong
+// copy`, a locus whose haplotypes the graph lines up with the wrong gene copy,
+// which must show no rows, graph or launch and say WRONG_COPY. Every other
 // example must draw rows. The page's
 // reading classes a window too (unmappedAs), but a check that took its word
 // would pass a regression that empties every example, so an example it
@@ -647,6 +650,9 @@ await listing.close()
 const UNMAPPED = {
   'arabidopsis/knob': 'wide',
   'hprc/srgap2': 'quiet',
+  'hprc/c4': 'wrong copy',
+  'hprc/fcgr': 'wrong copy',
+  'hprc/gstm1': 'wrong copy',
 }
 
 const examples = [
@@ -715,6 +721,9 @@ const answerState = page =>
 // panel), as at SRGAP2, which draws its graph alone where it has a launch.
 // Neither shows rows or another note, and the wide one no graph
 function unmappedAs(answer) {
+  if (answer.wrongCopy) {
+    return 'wrong copy'
+  }
   if (isWide(answer.region)) {
     return 'wide'
   }
@@ -732,7 +741,8 @@ function unmappedAs(answer) {
 // the graph exactly where it is quiet
 function checkUnmapped(seen, want) {
   const wide = seen.hints.includes(WIDE_WINDOW_NOTE)
-  const nothing = seen.hints.includes(NOTHING_DRAWS)
+  const says = want.unmapped === 'wrong copy' ? WRONG_COPY : NOTHING_DRAWS
+  const nothing = seen.hints.includes(says)
   return [
     ...(want.unmapped === 'wide' && !wide
       ? [`a window over the map's width without "${WIDE_WINDOW_NOTE}"`]
@@ -744,11 +754,9 @@ function checkUnmapped(seen, want) {
       ? ['has a launch but no "Open in JBrowse"']
       : []),
     ...(want.launches === 0 && !nothing
-      ? [`has no launch and does not say "${NOTHING_DRAWS}"`]
+      ? [`has no launch and does not say "${says}"`]
       : []),
-    ...(want.launches > 0 && nothing
-      ? [`says "${NOTHING_DRAWS}" beside a launch`]
-      : []),
+    ...(want.launches > 0 && nothing ? [`says "${says}" beside a launch`] : []),
     ...(seen.rows > 0 ? [`shows ${seen.rows} rows where it maps nothing`] : []),
     ...(want.unmapped === 'quiet' && want.launches > 0 && !seen.graph
       ? ['draws no graph where no haplotype differs from the reference']
@@ -756,7 +764,7 @@ function checkUnmapped(seen, want) {
     ...((want.unmapped !== 'quiet' || want.launches === 0) && seen.graph
       ? [
           want.launches === 0
-            ? `draws a graph beside "${NOTHING_DRAWS}"`
+            ? `draws a graph beside "${says}"`
             : 'draws a graph where it maps nothing',
         ]
       : []),
@@ -1005,7 +1013,7 @@ async function checkGraph(page, example, opened, facts) {
   return problems
 }
 
-const LANES_FOLDS = ['cfhr', 'c4']
+const LANES_FOLDS = ['cfhr', 'rhd']
 
 async function waitForLanes(page, summary) {
   await page.evaluate(() => {
