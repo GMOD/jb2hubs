@@ -1,7 +1,8 @@
 # ADR 0003 — Mirror the assembly sidecar files onto our own bucket
 
 - **Status:** Accepted for UCSC; **amended 2026-08-05 to exclude GenArk** (see
-  "GenArk reverted, UCSC kept")
+  "GenArk reverted, UCSC kept") and **2026-12-21 to include the GenArk hubs with
+  a chain to a UCSC database**
 - **Date:** 2026-08-05
 - **Affected:** `hubtools/src/mirrorSidecars.ts`,
   `ucsc2jbrowse/src/mirrorAssemblySidecars.ts`, every generated UCSC
@@ -234,3 +235,26 @@ longer gets a config. `chromSizes` still has no `drop`, and now has no
 counterexample either. The full history is in
 `agent-docs/reference/TRACK_URL_CHECKS.md` ("Not a real assembly" was excusing a
 url we publish).
+
+## Amendment, 2026-12-21 — GenArk hubs with a chain to a UCSC database
+
+hgdownload stalled while we clicked through the synteny tutorial, and launching
+cattle (`bosTau9`) against sheep (`GCF_016772045.2`) from the cattle browser
+failed on the sheep's `chrom.sizes`. The revert above rests on GenArk assemblies
+getting little traffic and on their sequence being missing in an outage anyway.
+Neither holds for a genome a UCSC browser has a liftOver track to: the launch
+starts from hg38, mm39 or another main browser, and a synteny view draws from
+our PIFs without reading the 2bit.
+
+These hubs are the first option listed under "If this needs revisiting". A hub
+is one of them when its own `hub.txt` has a `liftOver.<db>` line whose target is
+not an accession, so the rule needs no list and no UCSC build. On 2026-12-21
+that was 288 of the 52,000 hubs, or about 576 objects against the sweep's
+101,384. It covered 107 of the 108 accessions that hg38, mm39, hs1 and bosTau9
+have liftOver tracks to; the other, `GCA_009914755.4`, is hs1 itself and has no
+GenArk config.
+
+The files are fetched inside the config build, once each, and only by a full
+`make.sh` with hgdownload answering. A failed fetch leaves the upstream url and
+is retried by the next run, as on the UCSC side. Everything else about GenArk
+stays as the revert left it.

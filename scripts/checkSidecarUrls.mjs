@@ -18,9 +18,12 @@
 // fatal page errors, plugin globals and track count, and a failed assembly
 // trips none of those (ADR 0003 says so explicitly).
 //
-// SCOPE: UCSC only. The GenArk configs name ~101k upstream sidecar urls, and
-// hgdownload drops connections when probed in bulk -- checking them is the road
-// straight back to the mirroring sweep that was reverted on 2026-08-05.
+// SCOPE: every UCSC config, and of the GenArk ones the relative references
+// alone, which name the sidecars mirrored for hubs with a chain to a UCSC
+// database (genark2jbrowse/src/hubSidecars.ts). The other GenArk configs name
+// ~101k upstream sidecar urls, and hgdownload drops connections when probed in
+// bulk -- checking them is the road straight back to the mirroring sweep that
+// was reverted on 2026-08-05.
 //
 // Two kinds of reference, two kinds of check:
 //   relative -- ours, mirrored next to the config. Must exist on disk in the
@@ -34,18 +37,20 @@
 //               check treats it (trackUrlProbe.ts asks twice, then the mirror).
 //
 // Usage:
-//   node scripts/checkSidecarUrls.mjs [--built-dir DIR] [--json report.json]
+//   node scripts/checkSidecarUrls.mjs [--built-dir DIR] [--hubs-dir DIR] [--json report.json]
 //
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { hasUcscChain } from '../genark2jbrowse/src/hubSidecars.ts'
 import { createProber } from '../hubtools/src/trackUrlProbe.ts'
 import { DEFAULT_BUILT_DIR, resolveBuiltDir } from './builtDir.mjs'
 
 const { values } = parseArgs({
   options: {
     'built-dir': { type: 'string' },
+    'hubs-dir': { type: 'string' },
     json: { type: 'string' },
   },
 })
@@ -145,6 +150,39 @@ for (const entry of fs.readdirSync(builtDir, { withFileTypes: true })) {
   }
 }
 
+// The GenArk hubs that mirror. Only their relative refs are checked: an
+// upstream one is a fetch that has not succeeded yet, counted and not asked for.
+const hubsDir =
+  values['hubs-dir'] ?? path.join(import.meta.dirname, '..', 'hubs')
+let mirroringHubs = 0
+const upstreamHubs = []
+for (const hubTxt of fs.globSync('GC[AF]/*/*/*/*/hub.txt', { cwd: hubsDir })) {
+  const dir = path.join(hubsDir, path.dirname(hubTxt))
+  const configPath = path.join(dir, 'config.json')
+  if (
+    hasUcscChain(fs.readFileSync(path.join(hubsDir, hubTxt), 'utf8')) &&
+    fs.existsSync(configPath)
+  ) {
+    mirroringHubs++
+    const db = path.basename(dir)
+    const [assembly] =
+      JSON.parse(fs.readFileSync(configPath, 'utf8')).assemblies ?? []
+    const sidecars = assembly ? sidecarsOf(assembly) : []
+    if (sidecars.some(s => isRemote(s.value))) {
+      upstreamHubs.push(db)
+    }
+    refs.push(
+      ...sidecars.filter(s => !isRemote(s.value)).map(s => ({ db, dir, ...s })),
+    )
+  }
+}
+if (mirroringHubs === 0) {
+  console.error(
+    `no hub under ${hubsDir} has a chain to a UCSC database, so the hubs dir is wrong or hub.txt's liftOver lines changed shape`,
+  )
+  process.exit(1)
+}
+
 // Local checks first: no network, and they are the ones that catch a config
 // about to name a file our own bucket does not have.
 for (const ref of refs) {
@@ -201,6 +239,12 @@ const unanswered = remotes.filter(ref => !ref.problem && ref.unanswered)
 console.log(
   `checked ${refs.length} sidecar refs across ${new Set(refs.map(r => r.db)).size} assemblies ` +
     `(${localCount} mirrored locally, ${remotes.length} still upstream)`,
+)
+console.log(
+  `${mirroringHubs} GenArk hubs mirror their sidecars; ${upstreamHubs.length} still name hgdownload and retry next run` +
+    (upstreamHubs.length > 0
+      ? `: ${upstreamHubs.slice(0, 10).join(', ')}${upstreamHubs.length > 10 ? ', ...' : ''}`
+      : ''),
 )
 if (skipped.length > 0) {
   console.log(`skipped ${skipped.join(', ')} (not assemblies; is_assembly_db)`)

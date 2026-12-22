@@ -107,7 +107,7 @@ Every released core rejects that call (the File menu is a thunk, so
 v4.0.0 through latest. `check-plugin-urls` passed the whole time, because the
 url was fine.
 
-## Assembly sidecars are mirrored on UCSC only, and all three of them matter
+## Assembly sidecars are mirrored on UCSC and on GenArk hubs with a UCSC chain
 
 The build copies a **UCSC golden-path/hub** assembly's `chrom.sizes`,
 `chromAlias` and `cytoBand` next to the `config.json` that names them and
@@ -128,27 +128,34 @@ sweep is one of the steps in `src/buildConfigs.ts` (above), and must run
 **after** `ensureAssemblyAliasesAndCytobands`, which adds the `refNameAliases`
 and `cytobands` urls it mirrors.
 
-**GenArk is deliberately not mirrored.** The GenArk sweep was 101,384 objects
-against UCSC's 400, and we reverted it the day it shipped (ADR 0003's amendment
-has the numbers).
+**A GenArk hub is mirrored only if its `hub.txt` lists a liftOver chain to a
+UCSC database**, 288 of them on 2026-12-21. Those are the genomes hg38, mm39 and
+the rest open a synteny view against, and that view needs the chrom.sizes and
+chromAlias but not the 2bit. `mirrorHubSidecars`
+(`genark2jbrowse/src/hubSidecars.ts`) runs inside each config build. A full
+`make.sh` fetches what is missing; `--configs-only` and `--out-root` only name
+files already on disk, so a `--configs-only` build on a machine without the
+files writes those hubs' configs back to the upstream urls.
 
-GenArk configs therefore still name `hgdownload.soe.ucsc.edu` for **two**
-sidecars. A GenArk hub has no cytoBand, so its assembly node has `chromSizes`
-and `refNameAliases` and nothing else (in a 403-config sample of the 50,701,
+**The rest of GenArk is deliberately not mirrored.** The sweep of all of it was
+101,384 objects against UCSC's 400, and we reverted it the day it shipped (ADR
+0003's amendment has the numbers).
+
+Those configs still name `hgdownload.soe.ucsc.edu` for **two** sidecars. A
+GenArk hub has no cytoBand, so its assembly node has `chromSizes` and
+`refNameAliases` and nothing else (in a 403-config sample of the 50,701,
 chromSizes was on every one, refNameAliases on all but one, and cytobands on
 none). With both remote, a UCSC outage takes a GenArk assembly down whole, since
 `loadPre()` needs the sequence regions and the aliases in the same
 `Promise.all`.
 
 We accept that trade; don't "fix" it by re-enabling the sweep.
-`check-sidecar-urls` is UCSC-only on purpose, because a bulk probe of GenArk's
-~101k urls makes about as many requests as the reverted sweep did. No gate
-checks them, so the GenArk side has no guard against the `mpxvRivers` failure,
-where a config names a sidecar that 404s and cannot open in production while
-every gate passes. ADR 0003's amendment lists the options if this needs
-revisiting. `hubtools/src/mirrorSidecars.ts` stays in the shared package,
-despite having one caller today, as the library a future GenArk pass would be
-rebuilt on.
+`check-sidecar-urls` checks that a mirrored GenArk file is on disk and probes no
+upstream GenArk url, because a bulk probe of the ~101k makes about as many
+requests as the reverted sweep did. No gate checks those, so the GenArk side has
+no guard against the `mpxvRivers` failure, where a config names a sidecar that
+404s and cannot open in production while every gate passes. ADR 0003's amendment
+lists the options if this needs revisiting.
 
 When a sidecar's upstream url **404s**, the build removes it from the config
 instead of leaving it pointing at a dead url. That applies to `refNameAliases`

@@ -68,10 +68,10 @@ UPSTREAM_HUB_LIST=$(mktemp)
 STALE_HUB_TXT=$(mktemp)
 trap 'rm -rf "$ALL_META_FILE" "$NEEDS_INDEX_FILE" "$UPSTREAM_HUB_LIST" "$STALE_HUB_TXT" "${CHAIN_MANIFEST:-}"' EXIT
 
-# Phase 4, also the whole of --configs-only.
+# Phase 4, also the whole of --configs-only, which asks upstream for nothing.
 build_configs() {
   log "Building configs..."
-  node src/buildConfigsBatch.ts <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
+  node src/buildConfigsBatch.ts "$@" <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
 
   log "Text indexing NCBI GFF tracks..."
   ./textIndex.sh <"$NEEDS_INDEX_FILE"
@@ -263,7 +263,11 @@ node src/copyTaxonImages.ts
 # stamped under another indexing policy or text-indexing-core
 # (hubtools/src/textIndexStamp.ts).
 
-build_configs
+if [ "$UPSTREAM" = true ]; then
+  build_configs --fetch-sidecars
+else
+  build_configs
+fi
 
 # --- Phase 5: Mouse strain assemblies ---
 # Mouse strain hubs change very rarely; skip unless the stamp is older than 30 days.

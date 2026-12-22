@@ -7,6 +7,9 @@
 //   --out-root <dir>   write each config under <dir>/<hub path> instead of in
 //                      place, and touch nothing else; for comparing a build
 //                      against the committed tree.
+//   --fetch-sidecars   download the chrom.sizes and chromAlias a hub with a
+//                      chain to a UCSC database mirrors and does not have yet
+//                      (hubSidecars.ts); without it, only name those on disk.
 import * as fs from 'fs'
 import * as path from 'path'
 import * as readline from 'readline'
@@ -34,6 +37,7 @@ import {
 import { buildChainTracks } from './buildChainTracks.ts'
 import { buildHubConfig } from './buildConfig.ts'
 import { hubFirstSeenPath } from './hubFirstSeen.ts'
+import { mirrorHubSidecars } from './hubSidecars.ts'
 import { readHubMeta, readProcessedHubList } from './util.ts'
 
 import type { HubBuildInput } from './buildConfig.ts'
@@ -44,6 +48,10 @@ if (outRootIndex !== -1 && !outRoot) {
   console.error('--out-root needs a directory')
   process.exit(1)
 }
+
+const fetchSidecars = !outRoot && process.argv.includes('--fetch-sidecars')
+let sidecarHubs = 0
+let sidecarHubsUpstream = 0
 
 const indexer = textIndexerVersion()
 
@@ -174,7 +182,7 @@ function pifFiles(hubDir: string) {
     : []
 }
 
-function processOne(metaPath: string) {
+async function processOne(metaPath: string) {
   const hubDir = path.dirname(metaPath)
   const meta = readHubMeta(metaPath)
   const { accession } = meta
@@ -229,6 +237,18 @@ function processOne(metaPath: string) {
   // adapter) would be dropped here at once; the builder for one, which this
   // ran until 2026-11-08, waits in git for the v4.3.0 drop.
   const config = withoutV5Only(built)
+  const sidecars = await mirrorHubSidecars({
+    config,
+    hubFileText,
+    hubDir,
+    fetch: fetchSidecars,
+  })
+  if (sidecars) {
+    sidecarHubs++
+    if (sidecars.failed.length > 0) {
+      sidecarHubsUpstream++
+    }
+  }
   // the star's staging sibling, from before config.json carried it
   writeIfChanged(
     path.join(outRoot ?? '', hubDir, 'config-staging.json'),
@@ -265,7 +285,7 @@ for await (const line of rl) {
   const metaPath = line.trim()
   if (metaPath) {
     try {
-      if (processOne(metaPath)) {
+      if (await processOne(metaPath)) {
         written++
       }
     } catch (error) {
@@ -288,6 +308,9 @@ if (firstSeenAdded > 0) {
 }
 console.error(
   `Built ${processed} configs: ${written} written, ${processed - written - failed} unchanged, ${failed} failed, ${firstSeenAdded} first seen`,
+)
+console.error(
+  `Sidecars: ${sidecarHubs} hubs have a chain to a UCSC database, ${sidecarHubsUpstream} of them still naming hgdownload`,
 )
 if (processed > 0 && failed === processed) {
   console.error('Every hub failed to build, so the builder is broken')

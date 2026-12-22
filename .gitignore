@@ -113,3 +113,10 @@ ucsc2jbrowse/.textCache/
 # astro sync artifacts at the repo root (website/ has its own rule)
 .astro/
 *.tbi
+
+# chrom.sizes and chromAlias mirrored beside the config of a GenArk hub with a
+# chain to a UCSC database (genark2jbrowse/src/hubSidecars.ts), and the marker
+# for one upstream does not have
+hubs/**/*.chrom.sizes.txt
+hubs/**/*.chromAlias.txt
+hubs/**/*.gone

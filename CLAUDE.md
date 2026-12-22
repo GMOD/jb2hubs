@@ -66,9 +66,10 @@ of returning an error.
 - **Count a url gone only on a 404 or 410**, in every cache, sentinel and check;
   a timeout or 5xx is transient.
 - **Name `hgdownload2` in no published config**; it is a fallback for our reads.
-- **Mirror and bulk-probe only UCSC assemblies' sidecars.** GenArk's are ~101k
-  urls; a GenArk mirror sweep of 101,384 objects was reverted, and a probe of
-  them all costs as many requests.
+- **Mirror the sidecars of UCSC assemblies and of the ~290 GenArk hubs with a
+  chain to a UCSC database** (`genark2jbrowse/src/hubSidecars.ts`), never of
+  GenArk at large, and bulk-probe none of GenArk's: they are ~101k urls, and a
+  mirror sweep of them was reverted (ADR 0003).
 
 ## Code
 

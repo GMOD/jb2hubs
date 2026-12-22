@@ -142,9 +142,10 @@ const offline = values['offline-ucsc']
 //     makes this a test of config content (does loadPre() touch only files we
 //     serve) rather than a reproduction of the hang. UcscStatusBanner is the
 //     part that addresses the hang, and it lives in the website.
-//   - It says nothing about GenArk, which is deliberately not mirrored: those
-//     configs name hgdownload for both chromSizes and refNameAliases, so a
-//     GenArk assembly is expected to fail this and is not in the default set.
+//   - It says nothing about GenArk. Only the hubs with a chain to a UCSC
+//     database are mirrored; the rest name hgdownload for both chromSizes and
+//     refNameAliases, so they are expected to fail this, and no GenArk assembly
+//     is in the default set.
 //
 // The whole hgdownload family, not just the one spelling the configs use today.
 // hgdownload2.soe.ucsc.edu is a byte-identical mirror on a different UCSC

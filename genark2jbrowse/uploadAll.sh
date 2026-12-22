@@ -40,6 +40,7 @@ hub_changed=$(rclone_sync_with_indexes \
   --exclude "*meta.json" \
   --exclude "*ncbi.json" \
   --exclude "*.notfound" \
+  --exclude "*.gone" \
   --exclude "*.checked" \
   --exclude "image.json" \
   --exclude "*.tmp" \
