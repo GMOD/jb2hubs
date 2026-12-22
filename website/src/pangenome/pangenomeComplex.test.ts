@@ -7,6 +7,7 @@ import {
   NOT_LISTED,
   alignedIn,
   answerParts,
+  changeWithoutBranch,
   compared,
   graphLeavesOutMany,
   graphRefused,
@@ -222,6 +223,158 @@ test('rows sound and a graph of one path: rows and graph, as before', () => {
       pending: false,
     }),
     { rows: true, graph: true, note: undefined },
+  )
+})
+
+test('a change the drawing gives no branch refuses the graph, with the note of its case', () => {
+  assert.deepStrictEqual(
+    answerParts({
+      unplaced: false,
+      nodes: 12,
+      branches: true,
+      unbranched: true,
+      pending: false,
+    }),
+    { rows: true, graph: false, note: NOT_DRAWN },
+  )
+  assert.deepStrictEqual(
+    answerParts({
+      unplaced: true,
+      nodes: 11,
+      branches: true,
+      unbranched: true,
+      pending: false,
+    }),
+    { rows: false, graph: false, note: NOT_LISTED },
+  )
+})
+
+// The reference over three nodes, 1-5 kb, 5-9 kb and 9-13 kb, and threads over
+// them by links: each a haplotype's, named by the haplotype
+const on = (id: string, start: number) => ({
+  id,
+  length: 4000,
+  stable: { start },
+})
+const nodes = [on('r1+', 1000), on('r2+', 5000), on('r3+', 9000)]
+const taken = (
+  from: string,
+  to: string,
+  pathIds: string[],
+  strands: ['+' | '-', '+' | '-'] = ['+', '+'],
+) => ({ from, to, fromStrand: strands[0], toStrand: strands[1], pathIds })
+const thread = (name: string, nodeIds: string[]) => ({
+  name,
+  nodeIds,
+  members: [name],
+  count: 1,
+})
+const painted = (
+  edges: ReturnType<typeof taken>[],
+  threads: ReturnType<typeof thread>[],
+) => ({
+  nodes,
+  edges: [
+    taken('r1+', 'r2+', ['GRCh38#0#c']),
+    taken('r2+', 'r3+', ['GRCh38#0#c']),
+    ...edges,
+  ],
+  paths: [thread('GRCh38#0#c', ['r1+', 'r2+', 'r3+']), ...threads],
+  referencePath: 'GRCh38#0#c',
+})
+const whole = { start: 1000, end: 13000 }
+const departed = (name: string, leavePos: number, rejoinPos: number, ownBp = 0) => ({
+  name,
+  ownBp,
+  leavePos,
+  rejoinPos,
+})
+
+test('a deletion drawn as a link past the reference passes; one drawn as the line does not', () => {
+  const deletion = departed('H#1#c', 5000, 9000)
+  assert.strictEqual(
+    changeWithoutBranch(
+      [deletion],
+      painted([taken('r1+', 'r3+', ['H#1#c'])], [thread('H#1#c', ['r1+', 'r3+'])]),
+      [],
+      whole,
+      1000,
+    ),
+    false,
+  )
+  assert.strictEqual(
+    changeWithoutBranch(
+      [deletion],
+      painted([], [thread('H#1#c', ['r1+', 'r2+', 'r3+'])]),
+      [],
+      whole,
+      1000,
+    ),
+    true,
+  )
+})
+
+test('a change under 1 kb, of a haplotype not drawn, or with both ends outside the window asks for no branch', () => {
+  const drawn = painted([], [thread('H#1#c', ['r1+', 'r2+', 'r3+'])])
+  for (const d of [
+    departed('H#1#c', 5000, 5900, 900),
+    departed('G#1#c', 5000, 9000),
+    departed('H#1#c', 20_000, 30_000),
+  ]) {
+    assert.strictEqual(changeWithoutBranch([d], drawn, [], whole, 1000), false)
+  }
+})
+
+test('an inversion needs its links the other way round: the same nodes taken forward draw no branch', () => {
+  const inversion = departed('H#1#c', 5000, 9000)
+  const turned = painted(
+    [
+      taken('r1+', 'r2+', ['H#1#c'], ['+', '-']),
+      taken('r2+', 'r3+', ['H#1#c'], ['-', '+']),
+    ],
+    [thread('H#1#c', ['r1+', 'r2+', 'r3+'])],
+  )
+  const forward = painted(
+    [],
+    [thread('H#1#c', ['r1+', 'r2+', 'r3+'])],
+  )
+  assert.strictEqual(
+    changeWithoutBranch([inversion], turned, [], whole, 1000),
+    false,
+  )
+  assert.strictEqual(
+    changeWithoutBranch([inversion], forward, [], whole, 1000),
+    true,
+  )
+})
+
+test('a change past the window passes by an arrow at the end of its thread there, and not by one elsewhere', () => {
+  const past = departed('H#1#c', 9000, 40_000)
+  const stops = painted([], [thread('H#1#c', ['r1+', 'r2+'])])
+  assert.strictEqual(
+    changeWithoutBranch([past], stops, [{ node: 'r2+', side: 'end' }], whole, 1000),
+    false,
+  )
+  assert.strictEqual(
+    changeWithoutBranch([past], stops, [{ node: 'r1+', side: 'start' }], whole, 1000),
+    true,
+  )
+})
+
+test('the second change of a haplotype needs its own branch', () => {
+  const nodes5 = painted(
+    [taken('r1+', 'r3+', ['H#1#c'])],
+    [thread('H#1#c', ['r1+', 'r3+'])],
+  )
+  assert.strictEqual(
+    changeWithoutBranch(
+      [departed('H#1#c', 5000, 9000), departed('H#1#c', 12_000, 12_000, 3000)],
+      nodes5,
+      [],
+      { start: 1000, end: 30_000 },
+      1000,
+    ),
+    true,
   )
 })
 

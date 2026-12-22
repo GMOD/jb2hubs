@@ -699,6 +699,28 @@ not listed." alone. A window without rows has no Multiway synteny link. No note
 points to another view. A window with no compared haplotype aligned, as on a
 sequence the walk file lacks, is not judged by the row test.
 
+Beside rows or alone, the graph is also not drawn where it would draw a change
+as the reference's line (2026-12-18): where a haplotype it holds departs by 1 kb
+(`FOLD_BELOW_BP`) or more of its own or of the reference's, leaving or
+rejoining the reference in the window, and none of its threads takes a link off
+the reference's route, strand included, or ends in an arrow within 1 kb of the
+departure (`changeWithoutBranch`, over the departures of the worker's own read
+and the graph it paints). The notes are those of any refused graph, "The graph
+is not drawn here." beside rows and "Changes here are not listed." alone. Two
+causes were live: the fold draws no branch for sequence the graph lacks, between
+two lines of a contig (graph-fold opens an end only with nothing missing), as
+at chr15:20.29 Mb, where ten haplotypes' 30-54 kb replacements drew as the
+line, and chr10:133.41 Mb; and a thread whose change runs past the window's
+edge stops there with no arch or arrow, as a row of 70's 12 kb deletion did at
+chr10:46.80 Mb. Measured over the HPRC examples and 300 seeded 40 kb windows,
+GSTT1 loses its graph (NA18508#1's 12,933 bp missing from the graph at 23.97 Mb)
+and so does KIR; of the 300 windows, 29 drew a graph and 2 no longer do, both
+beside rows. `pnpm check-pangenome-graphs` reads each window's changes off the
+walk file apart from this test (its departure records and gfa-tabix's
+getFormsForRange) and fails a graph shown without a branch for one, an example
+refused that its `BRANCHLESS` list does not hold, and a refusal under the wrong
+note, at the examples, six fixed windows and `--random` seeded windows.
+
 What its map and graph say:
 
 - **A row states no count or share.** Read off walks, a row is exactly the

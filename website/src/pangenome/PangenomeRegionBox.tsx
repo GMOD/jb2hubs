@@ -227,6 +227,7 @@ function Answer({
     unplaced,
     nodes: drawing.data?.nodes,
     branches: drawing.data?.branches,
+    unbranched: drawing.data?.unbranched,
     leavesOutMany:
       asksTooFew ||
       (unplaced &&

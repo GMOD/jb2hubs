@@ -110,6 +110,75 @@ export const readWindow = (
     },
   )
 
+// A walk's departure from the reference between two of its pieces: its own bp
+// between them and where it leaves and rejoins the reference
+export interface CutDeparture {
+  name: string
+  ownBp: number
+  leavePos: number
+  rejoinPos: number
+}
+
+// A run piece's end that a departure leaves or rejoins at, by gfa-tabix's
+// END_KINDS: `beyond` and `elsewhere`
+const DEPARTING_END = new Set([0, 1])
+
+// The departures a window's read holds: the cut's departure records, or, read
+// as runs, those of the walks with no piece here and, for each piece, the
+// departure that rejoins it at its first stretch and the one that leaves it at
+// its last
+export function cutDepartures({
+  tables,
+  runs,
+}: Awaited<ReturnType<typeof readWindow>>): CutDeparture[] {
+  const listed = tables?.departures ?? runs.departing
+  const records = listed.names.map((name, k) => ({
+    name,
+    ownBp: listed.ownBp[k]!,
+    leavePos: listed.leavePos[k]!,
+    rejoinPos: listed.rejoinPos[k]!,
+  }))
+  if (!runs) {
+    return records
+  }
+  const { walks, stretches } = runs
+  // where a walk enters a stretch, and where it leaves it
+  const enters = (i: number) =>
+    stretches.starts[i]! + (stretches.against[i] ? stretches.bp[i]! : 0)
+  const leaves = (i: number) =>
+    stretches.starts[i]! + (stretches.against[i] ? 0 : stretches.bp[i]!)
+  return records.concat(
+    walks.names.flatMap((name, p) => {
+      const first = walks.offsets[p]!
+      const last = walks.offsets[p + 1]! - 1
+      return last < first
+        ? []
+        : [
+            ...(DEPARTING_END.has(walks.before.kinds[p]!)
+              ? [
+                  {
+                    name,
+                    ownBp: walks.before.ownBp[p]!,
+                    leavePos: walks.before.pos[p]!,
+                    rejoinPos: enters(first),
+                  },
+                ]
+              : []),
+            ...(DEPARTING_END.has(walks.after.kinds[p]!)
+              ? [
+                  {
+                    name,
+                    ownBp: walks.after.ownBp[p]!,
+                    leavePos: leaves(last),
+                    rejoinPos: walks.after.pos[p]!,
+                  },
+                ]
+              : []),
+          ]
+    }),
+  )
+}
+
 const haplotypeOf = (name: string) => panSNHaplotype(name) ?? name
 
 interface FoldedPath {

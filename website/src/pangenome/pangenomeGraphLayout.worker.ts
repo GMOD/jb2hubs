@@ -10,11 +10,15 @@ import { MISSING_COLOR } from '@jbrowse/bandage-core/grammar/scale'
 import { layoutEngine } from '@jbrowse/bandage-core/layoutEngines'
 import { pathOrigin } from '@jbrowse/bandage-core/pathAnchoring'
 import { forceLayout, loadGraph } from '@jbrowse/bandage-core/pipeline'
+import { continuingEnds } from '@jbrowse/bandage-core/renderer/looseEnds'
 import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { foldThreadRuns } from '@jbrowse/bandage-core/threadFoldRuns'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 
-import { showsAlternativePath } from './pangenomeComplex.ts'
+import {
+  changeWithoutBranch,
+  showsAlternativePath,
+} from './pangenomeComplex.ts'
 import {
   FOLD_BELOW_BP,
   drawEveryOrPlaced,
@@ -23,6 +27,7 @@ import {
 } from './pangenomeGraphLayout.ts'
 import {
   abridgedWalks,
+  cutDepartures,
   readWindow,
   splitByRows,
   turnedContigs,
@@ -211,7 +216,8 @@ async function layOut(
   haplotypes: string[],
   layout: GraphLayout,
 ) {
-  const { tables, runs } = await cutOf(walksUrl, region, expand, haplotypes)
+  const read = await cutOf(walksUrl, region, expand, haplotypes)
+  const { tables, runs } = read
   const name = `${region.chrom}:${region.start}-${region.end}`
   const { graph, folded } = tables
     ? foldThreads(loadGraph(tables, name), FOLD_BELOW_BP)
@@ -224,6 +230,7 @@ async function layOut(
     foldedBelowBp: folded ? FOLD_BELOW_BP : 0,
     layout: (await forceLayout(graph, specOf(layout), layoutEngine)).result,
     abridged: tables ? abridgedWalks(tables) : [],
+    departures: cutDepartures(read),
   }
 }
 
@@ -250,11 +257,13 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
       }))
     : []
 
-async function drawWith(
-  { walksUrl, region, layout, haplotype, lit, expand, genes }: GraphRequest,
+// The window as the figure paints it: the folded graph turned and split by
+// the rows lit, its layout and spec, and the arrows drawn where a line runs on
+// past the read. checkPangenomeGraphs reads it, as the drawing's own input
+export async function painted(
+  { walksUrl, region, layout, haplotype, lit, expand }: GraphRequest,
   haplotypes: string[],
-  rowsOnly?: Drawn['rowsOnly'],
-): Promise<Drawn> {
+) {
   const { tables } = await cutOf(walksUrl, region, [], haplotypes)
   const shown = tables ? abridgedWalks(tables) : []
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
@@ -265,6 +274,7 @@ async function drawWith(
     foldedBelowBp,
     layout: placed,
     abridged,
+    departures,
   } = await layouts(layoutKey(walksUrl, region, full, haplotypes, layout), () =>
     layOut(walksUrl, region, full, haplotypes, layout),
   )
@@ -278,7 +288,7 @@ async function drawWith(
   )
   const split = { ...turned, paths, edges }
   const stated = specOf(layout)
-  const spec = {
+  const spec: GraphSpec = {
     ...stated,
     threads: {
       ...stated.threads,
@@ -292,7 +302,37 @@ async function drawWith(
       encoding: { color: { value: LIT_COLOURS[row]!.hex } },
     })),
   }
-  const svg = figureSvg(split, placed, {
+  return {
+    graph: split,
+    placed,
+    spec,
+    arrows: spec.ends?.show === false ? [] : continuingEnds(split),
+    rows,
+    lanes,
+    foldedBelowBp,
+    abridged,
+    departures,
+  }
+}
+
+async function drawWith(
+  request: GraphRequest,
+  haplotypes: string[],
+  rowsOnly?: Drawn['rowsOnly'],
+): Promise<Drawn> {
+  const { region, genes } = request
+  const {
+    graph,
+    placed,
+    spec,
+    arrows,
+    rows,
+    lanes,
+    foldedBelowBp,
+    abridged,
+    departures,
+  } = await painted(request, haplotypes)
+  const svg = figureSvg(graph, placed, {
     spec,
     genes: pinned(genes, graph.referencePath),
   })
@@ -301,9 +341,16 @@ async function drawWith(
     foldedBelowBp,
     region,
     abridged,
-    threadsShare: threadsShareANode(paths),
+    threadsShare: threadsShareANode(graph.paths ?? []),
     nodes: graph.nodes.length,
     branches: showsAlternativePath(graph.edges),
+    unbranched: changeWithoutBranch(
+      departures,
+      graph,
+      arrows,
+      region,
+      FOLD_BELOW_BP,
+    ),
     ...(rowsOnly ? { rowsOnly } : {}),
     held: [
       ...new Set(
@@ -333,9 +380,11 @@ async function drawWith(
   }
 }
 
-serve((request: GraphRequest) =>
+// What the worker answers a request, which checkPangenomeGraphs asks in node
+export const draw = (request: GraphRequest) =>
   drawEveryOrPlaced(
     (haplotypes, rowsOnly) => drawWith(request, haplotypes, rowsOnly),
     request,
-  ),
-)
+  )
+
+serve(draw)

@@ -75,6 +75,9 @@ export interface Drawn {
   // nodes, and whether it offers any haplotype a choice (pangenomeComplex.ts)
   nodes: number
   branches: boolean
+  // whether a haplotype it holds has a change of FOLD_BELOW_BP or more that
+  // it draws no branch for (pangenomeComplex.ts)
+  unbranched: boolean
   rowsOnly?: { drawn: number; others: number }
 }
 

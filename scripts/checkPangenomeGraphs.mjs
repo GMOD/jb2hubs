@@ -41,6 +41,14 @@
 // rows withheld leave an answer that names a row or the map, counts
 // haplotypes or lights rows in the graph
 //
+// A graph shown draws a branch for every change of 1 kb or more of the
+// haplotypes it holds (pangenomeBranches.mjs, read off the walk file apart from
+// the page's own test and matched against the graph its worker paints), and is
+// refused where it would not, with the note of its case. An example may be so
+// refused only where BRANCHLESS lists it, as measured, so a page that refuses
+// every graph fails. The same holds at FIXED_WINDOWS, typed as regions, and,
+// read in node alone, at `--random` (300) seeded 40 kb windows.
+//
 // On CFHR and C4 it also opens the haplotype lanes fold and fails where the
 // lanes page posts an error, draws fewer lanes than the fold asks for, or the
 // fold gives way to its link at the deadline.
@@ -62,6 +70,7 @@
 //   pnpm check-pangenome-graphs http://localhost:4321 --out <dir> --examples cfhr,c4
 //   pnpm check-pangenome-graphs http://localhost:4321 --layout fmmm
 //   pnpm check-pangenome-graphs http://localhost:4321 --dataset dog
+//   pnpm check-pangenome-graphs http://localhost:4321 --random 0
 //
 // With --out, results.json and every drawing's SVG land in <dir>.
 
@@ -73,6 +82,13 @@ import { parseArgs } from 'node:util'
 import { TimeoutError, launch } from 'puppeteer-core'
 
 import { findChrome } from './findChrome.mjs'
+import {
+  pageAnswer,
+  pageDrawing,
+  seededWindows,
+  unbranchedChanges,
+  windowChanges,
+} from './pangenomeBranches.mjs'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -82,12 +98,14 @@ const { values, positionals } = parseArgs({
     timeout: { type: 'string', default: '45000' },
     layout: { type: 'string' },
     dataset: { type: 'string', default: 'hprc' },
+    random: { type: 'string', default: '300' },
+    seed: { type: 'string', default: '1' },
   },
 })
 const [base] = positionals
 if (!base) {
   throw new Error(
-    'usage: check-pangenome-graphs <base url> [--out dir] [--examples id,id] [--timeout ms] [--layout stress|fmmm] [--dataset id]',
+    'usage: check-pangenome-graphs <base url> [--out dir] [--examples id,id] [--timeout ms] [--layout stress|fmmm] [--dataset id] [--random count] [--seed n]',
   )
 }
 const SITE = base.replace(/\/+$/, '')
@@ -648,9 +666,41 @@ const UNMAPPED = {
   'hprc/srgap2': 'quiet',
 }
 
+// The examples whose graph is refused for a change of 1 kb or more it draws no
+// branch for, by `<dataset>/<example>`, as measured on 2026-12-18: GSTT1's
+// NA18508#1 has 12,933 bp of its own missing from the graph at 23.97 Mb, and
+// KIR's fold of its runs draws no branch for two changes. Any other example so
+// refused fails, as does one here whose every change has its branch
+const BRANCHLESS = new Set(['hprc/gstt1', 'hprc/kir'])
+
+// Windows typed as regions, each held to its case: those where the graph
+// drew a change of 1 kb or more as the reference's line (2026-12-18), the
+// sequence of HG03017#2's 63 kb insertion missing from the graph at chr7:13.51
+// Mb, ten haplotypes' replacements clipped at chr15:20.31 Mb, HG03139#2's 116
+// kb at chr10:133.42 Mb, a row of 70's 12 kb deletion past the window's end at
+// chr10:46.83 Mb and two haplotypes' changes of 210 and 297 kb past it at
+// chr1:2.65 Mb, and the 66 kb insertion drawn as a loop at chr10:12.12 Mb
+const FIXED_WINDOWS = {
+  hprc: [
+    'chr7:13504664-13544663',
+    'chr15:20290432-20330432',
+    'chr10:133411278-133451278',
+    'chr10:46799218-46839218',
+    'chr1:2632022-2672022',
+    'chr10:12104165-12144165',
+  ],
+}
+
 const examples = [
   ...allExamples,
   ...unlistedExamples(DATASET).map(e => ({ ...e, unlisted: true })),
+  ...(FIXED_WINDOWS[DATASET.id] ?? []).map(region => ({
+    id: region,
+    label: region,
+    region,
+    unlisted: true,
+    fixed: true,
+  })),
 ].filter(e => !wanted || wanted.includes(e.id))
 if (examples.length === 0) {
   throw new Error(`no examples named ${values.examples}`)
@@ -818,8 +868,42 @@ async function expectedCase(example) {
       (graph.nodes.length <= READABLE_NODES &&
         showsAlternativePath(graph.edges) &&
         !graphLeavesOutMany(aligned, heldOf(graph))))
-  return { rows, graph: shown, other, aligned: aligned.length }
+  const branchless = shown
+    ? await missingBranches({ region, ...requested, haplotype: opening })
+    : []
+  return {
+    rows,
+    graph: shown && branchless.length === 0,
+    branchless,
+    other,
+    aligned: aligned.length,
+  }
 }
+
+// The changes of 1 kb or more of the haplotypes the page's worker draws that
+// the graph it paints has no branch for, as the page first asks for it
+async function missingBranches(request) {
+  const { painted } = await pageDrawing({
+    walksUrl: DATASET.walksUrl,
+    layout: values.layout ?? 'stress',
+    genes: [],
+    lit: [],
+    expand: [],
+    ...request,
+  })
+  return painted
+    ? unbranchedChanges(
+        await windowChanges(DATASET.walksUrl, request.region),
+        painted,
+      )
+    : []
+}
+
+const branchText = changes =>
+  `${changes.length} changes of 1 kb or more it draws no branch for, ${changes
+    .slice(0, 3)
+    .map(c => c.text)
+    .join('; ')} among them`
 
 // The haplotypes a folded graph's threads hold, as the page's drawing reports
 const heldOf = graph => [
@@ -893,7 +977,9 @@ async function checkCase(page, want) {
       : []),
     ...(!want.graph && seen.graph
       ? [
-          `shows a graph, though it is refused, or without rows folds to over ${READABLE_NODES} nodes, offers no choice or leaves out a tenth of the aligned haplotypes`,
+          want.branchless?.length > 0
+            ? `shows a graph with ${branchText(want.branchless)}`
+            : `shows a graph, though it is refused, or without rows folds to over ${READABLE_NODES} nodes, offers no choice or leaves out a tenth of the aligned haplotypes`,
         ]
       : []),
     ...(!want.rows && seen.synteny
@@ -1089,8 +1175,19 @@ async function checkExample(example) {
       ? await walkFacts(example)
       : undefined
   const judged = shown && seen?.error === undefined
+  const branchless = BRANCHLESS.has(`${DATASET.id}/${example.id}`)
   const problems = [
     ...(want.listing ?? []),
+    ...(!example.fixed && !branchless && want.branchless?.length > 0
+      ? [
+          `refuses its graph, which has ${branchText(want.branchless)}, and BRANCHLESS does not list it among the examples measured so`,
+        ]
+      : []),
+    ...(branchless && !(want.branchless?.length > 0)
+      ? [
+          'BRANCHLESS lists it, but its graph has a branch for every change of 1 kb or more, or is not shown',
+        ]
+      : []),
     ...(!shown ? [`no answer in ${TIMEOUT / 1000} s`] : []),
     ...(seen?.error !== undefined
       ? [`answers with an error: ${seen.error}`]
@@ -1125,6 +1222,69 @@ for (const example of examples) {
 }
 await browser.close()
 
+// Seeded windows, read in node as the page answers them: where the page shows
+// the graph it draws a branch for every change of 1 kb or more, and where it
+// refuses the graph for one the note is that of its case
+const RANDOM_BP = 40_000
+const RANDOM_AT_ONCE = 8
+async function checkWindow(text) {
+  const a = await pageAnswer(DATASET, allExamples, text).catch(
+    e => new Error(String(e)),
+  )
+  if (a instanceof Error) {
+    return { id: text, problems: [], skipped: a.message.slice(0, 120) }
+  }
+  const missing =
+    a.shows.graph && a.drawing?.painted
+      ? unbranchedChanges(
+          await windowChanges(DATASET.walksUrl, a.region),
+          a.drawing.painted,
+        )
+      : []
+  const refused = !a.shows.graph && a.showsAnyway.graph
+  const note = a.unplaced ? NOT_LISTED : NOT_DRAWN
+  return {
+    id: text,
+    refused,
+    problems: [
+      ...(missing.length > 0 ? [`shows a graph with ${branchText(missing)}`] : []),
+      ...(refused && a.shows.note !== note
+        ? [`refuses its graph with the note "${a.shows.note}"`]
+        : []),
+    ],
+  }
+}
+const windows = seededWindows(
+  DATASET,
+  Number(values.seed),
+  Number(values.random),
+  RANDOM_BP,
+)
+const swept = []
+await Promise.all(
+  Array.from({ length: RANDOM_AT_ONCE }, async () => {
+    while (swept.length < windows.length) {
+      const text = windows[swept.length]
+      const at = swept.push(undefined) - 1
+      swept[at] = await checkWindow(text)
+    }
+  }),
+)
+for (const result of swept) {
+  results.push(result)
+  if (result.problems.length > 0) {
+    console.log(`FAIL ${result.id}`)
+    for (const line of result.problems) {
+      console.log(`       ${line}`)
+    }
+  }
+}
+if (swept.length > 0) {
+  console.log(
+    `${swept.length} seeded windows (seed ${values.seed}): ${swept.filter(r => r.problems.length).length} failed, ${swept.filter(r => r.refused).length} refused for a change with no branch, ${swept.filter(r => r.skipped).length} not answered`,
+  )
+}
+
 if (values.out) {
   fs.writeFileSync(
     path.join(values.out, 'results.json'),
@@ -1135,7 +1295,7 @@ if (values.out) {
 const failed = results.filter(r => r.problems.length).length
 console.log(
   failed
-    ? `\n${failed}/${results.length} examples failed on ${SITE}`
-    : `\nall ${results.length} examples keep the rules on ${SITE}`,
+    ? `\n${failed}/${results.length} examples and windows failed on ${SITE}`
+    : `\nall ${results.length} examples and windows keep the rules on ${SITE}`,
 )
 process.exit(failed ? 1 : 0)
