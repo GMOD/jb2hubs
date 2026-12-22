@@ -54,11 +54,15 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'plexus (px)',
     names: ['plexus', 'px'],
     fullName: 'plexus wing vein locus',
-    // The first exons' side of the gene, with px¹'s changes. Over the whole
-    // gene, from 22,490,000, too many strains fit no row.
+    // px¹ has 1.5 kb of its first exon twice, and the graph runs 15 of the
+    // other 28 strains, which have it once, through px¹'s second copy: drawn
+    // as 937 bp replaced by 937 bp, where they differ from dm6 at 9 to 15
+    // bases. Over the whole gene, from 22,490,000, too many strains fit no row.
     chrom: 'chr2R',
     start: 22_550_000,
     end: 22_565_000,
+    unlisted: true,
+    wrongCopy: true,
   },
   {
     id: 'forked',

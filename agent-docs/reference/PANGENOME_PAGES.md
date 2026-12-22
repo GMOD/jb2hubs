@@ -875,8 +875,13 @@ accessions in no row and fold to 193, 172, 48 and 32 nodes, over
 `READABLE_NODES`; its knob, at 1.28 Mb, and cattle's DEFB are too wide to map,
 so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1, FLC
 and RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's
-plexus drew nothing over the whole gene and draws six rows over
-chr2R:22,550,000-22,565,000, where px¹'s changes are.
+plexus drew nothing over the whole gene. Over chr2R:22,550,000-22,565,000, where
+px¹'s changes are, it draws rows, and they are false, so it is `wrongCopy`: px¹
+has 1.5 kb of its first exon twice, and the graph runs 15 of the other 28
+strains through the second copy, "~940 bp replaced by ~940 bp". Aligned, they
+differ from dm6 there at 9 to 15 bases of 937. `check-pangenome-graphs` failed
+that row, since a walk that leaves the reference for as many bp as it skips
+changes nothing the row can name.
 
 ### The haplotype lanes fold
 

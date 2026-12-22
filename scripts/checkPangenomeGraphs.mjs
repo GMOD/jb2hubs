@@ -102,6 +102,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
+const { misreadIn } = await site('pangenomeLinks.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
@@ -151,6 +152,21 @@ const notCompared = new Set([REFERENCE, ...EXCLUDED_SAMPLES])
 const allExamples = pangenomeExamples(DATASET)
 const haplotypeOf = name => panSNHaplotype(name) ?? name
 
+// The walk file's haplotypes the page compares over a region: not the
+// reference, nor a sample left out everywhere, nor one misread there
+async function comparedForms(region) {
+  const misread = misreadIn(DATASET, region)
+  const forms = await walkFile(DATASET.walksUrl).getFormsForRange(
+    region.chrom,
+    region.start,
+    region.end,
+  )
+  return forms.filter(h => {
+    const name = haplotypeOf(h.haplotype)
+    return !notCompared.has(name.split('#')[0]) && !misread.has(name)
+  })
+}
+
 // What the walk file says of an example, read here: its rows as the page's
 // reader gives them, each member's form, the whole window cut and folded as
 // the worker folds it, and each haplotype's departures
@@ -164,15 +180,7 @@ async function walkFacts(example) {
     marks: r.marks,
   }))
   const departures = new Map(
-    (
-      await walkFile(DATASET.walksUrl).getFormsForRange(
-        region.chrom,
-        region.start,
-        region.end,
-      )
-    )
-      .filter(h => !notCompared.has(haplotypeOf(h.haplotype).split('#')[0]))
-      .map(h => [h.haplotype, h]),
+    (await comparedForms(region)).map(h => [h.haplotype, h]),
   )
   const tables = await cutWalks(
     walkFile(DATASET.walksUrl),
@@ -653,6 +661,7 @@ const UNMAPPED = {
   'hprc/c4': 'wrong copy',
   'hprc/fcgr': 'wrong copy',
   'hprc/gstm1': 'wrong copy',
+  'fly/plexus': 'wrong copy',
 }
 
 const examples = [
@@ -801,13 +810,7 @@ async function expectedCase(example) {
               ],
     }
   }
-  const departures = (
-    await walkFile(DATASET.walksUrl).getFormsForRange(
-      region.chrom,
-      region.start,
-      region.end,
-    )
-  ).filter(h => !notCompared.has(haplotypeOf(h.haplotype).split('#')[0]))
+  const departures = await comparedForms(region)
   const aligned = departures
     .filter(h => h.covered.some(([a, b]) => a < region.end && b > region.start))
     .map(h => h.haplotype)
