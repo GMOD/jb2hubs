@@ -605,19 +605,18 @@ compares the 222 samples both sets hold (measured 2026-10-21):
   `kgAdjudicate.py` measures them on ada with `bamTruth.py`'s url template (10
   minutes at 16 jobs), and `kgVerdicts.py` scores them.
 
-**The page headlines these alleles.** At UGT2B17, CFHR, RHD, HP, GSTM1, GSTT1,
-FLNA, CYP2D6 and HBA, the allele's card or the first lane names the allele above
-at the share above, from walk forms. The live region says the reference's share
-and the share the rows leave out; the page shows neither since 2026-11-21, when
-the reference's row took its place at the top of every map. A window no
-haplotype keeps the reference's structure in draws that row empty, at 0%. Until
-2026-12-07 the live region also named the largest common change with a share
-counted over every haplotype whose sides came within 50 bp of it, and said "5 bp
-replaced by 87 bp, in 100%" at chr8:40,885,235 where 45 of 462 carry it; it
-names no change until a count matches the rows'. On the sidecar, HBA drew no
-lane for −α3.7 (17 forms of 50–580 bp insertions took the panel) and AMY1 read
-"GRCh38's structure: none"; walk forms gave HBA its four forms and AMY1 its 42%
-at GRCh38's length.
+**The page headlines these alleles.** At UGT2B17, CFHR, RHD, HP, GSTT1, FLNA,
+CYP2D6 and HBA, the allele's card or the first lane names the allele above at
+the share above, from walk forms. The live region says the reference's share and
+the share the rows leave out; the page shows neither since 2026-11-21, when the
+reference's row took its place at the top of every map. A window no haplotype
+keeps the reference's structure in draws that row empty, at 0%. Until 2026-12-07
+the live region also named the largest common change with a share counted over
+every haplotype whose sides came within 50 bp of it, and said "5 bp replaced by
+87 bp, in 100%" at chr8:40,885,235 where 45 of 462 carry it; it names no change
+until a count matches the rows'. On the sidecar, HBA drew no lane for −α3.7 (17
+forms of 50–580 bp insertions took the panel) and AMY1 read "GRCh38's structure:
+none"; walk forms gave HBA its four forms and AMY1 its 42% at GRCh38's length.
 
 ## One pipeline, held before it ships
 
@@ -794,21 +793,25 @@ What its map and graph say:
 
 C4, FCGR and GSTM1 are `wrongCopy` loci: a mapped window touching one shows no
 rows, graph, card or JBrowse launch, only `WRONG_COPY`. The graph itself puts
-some haplotypes' copy of a gene on GRCh38's other copy, and HPRC's VCF, made
-from it, agrees with it, so the claims gate, the change gate and the graph check
-all passed. Aligning HPRC release 2 assemblies to GRCh38 showed it (2026-12-22):
+some haplotypes' copy of a gene on GRCh38's other copy, or at GSTM1 deletes the
+gene and inserts it again 20 bp on, and HPRC's VCF, made from it, agrees with
+it, so the claims gate, the change gate and the graph check all passed. Aligning
+HPRC release 2 assemblies to GRCh38 showed it (2026-12-22):
 
-- **C4:** the 95 haplotypes of "33 kb insertion, 33 kb deletion" run along
-  GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2 aligned). The 13 of "33 kb
-  deletion, 6.3 kb replaced by 33 kb" lack only 6.4 kb (HG03050#2, HG03471#2).
-- **FCGR:** the 36 of "81 kb deletion" keep FCGR2A and FCGR3A, which the graph
-  skips, and lack the copy with FCGR3B (four aligned).
-- **GSTM1:** the 82 of "18 kb replaced by 18 kb" have the gene (three aligned).
+- **C4:** all three aligned of the 95 in "33 kb insertion, 33 kb deletion" run
+  along GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2). Both aligned of the
+  13 in "33 kb deletion, 6.3 kb replaced by 33 kb" lack only 6.4 kb (HG03050#2,
+  HG03471#2).
+- **FCGR:** all four aligned of the 36 in "81 kb deletion" keep FCGR2A and
+  FCGR3A, which the graph skips, and lack the copy with FCGR3B.
+- **GSTM1:** all three aligned of the 82 in "18 kb replaced by 18 kb" have the
+  gene.
 
-A window over 150 kb is not mapped and still opens in JBrowse. The claims and
-change gates read these windows through `withWrongCopies`, or its like, so they
-still test the reader there. A check against the walk file or the VCF cannot
-clear a locus of this: only the haplotype's own assembly can.
+A wider window touching one is withheld too, up to 2 Mb (`MAX_FULL_GRAPH_BP`),
+since JBrowse draws the full graph to about there and the coarse tier past it.
+The claims and change gates read these windows through `withWrongCopies`, or its
+like, so they still test the reader there. A check against the walk file or the
+VCF cannot clear a locus of this: only the haplotype's own assembly can.
 
 ### Off the example list
 

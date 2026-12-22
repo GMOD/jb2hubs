@@ -11,7 +11,7 @@ import { specUrl } from '../components/jbrowseLinks.ts'
 import { catalogRows } from './pangenomeCatalogs.ts'
 import { knownAllelesTrack } from './pangenomeKnownAlleles.ts'
 import { locusLanesRows, locusLanesWindow } from './pangenomeLocusLanes.ts'
-import { isWide } from './pangenomeWindow.ts'
+import { MAX_FULL_GRAPH_BP, isWide } from './pangenomeWindow.ts'
 
 import type {
   PangenomeDataset,
@@ -424,7 +424,7 @@ export interface LaunchLink {
 const onFlaggedLocus = (
   dataset: PangenomeDataset,
   region: GraphRegion,
-  flag: 'graphCollapsed' | 'callsetBlank' | 'wrongCopy',
+  flag: 'graphCollapsed' | 'callsetBlank',
 ) =>
   dataset.loci.some(
     l =>
@@ -435,10 +435,17 @@ const onFlaggedLocus = (
         : l.start < region.end && region.start < l.end),
   )
 
-// Whether a mapped window falls on a locus whose haplotypes the graph lines up
-// with the wrong gene copy. A wide window is not mapped, and opens in JBrowse
+// Whether a window touches a locus whose haplotypes the graph lines up with the
+// wrong gene copy, up to the widest at which JBrowse still draws that in full
 export const onWrongCopy = (dataset: PangenomeDataset, region: GraphRegion) =>
-  !isWide(region) && onFlaggedLocus(dataset, region, 'wrongCopy')
+  region.end - region.start <= MAX_FULL_GRAPH_BP &&
+  dataset.loci.some(
+    l =>
+      l.wrongCopy &&
+      l.chrom === region.chrom &&
+      l.start < region.end &&
+      region.start < l.end,
+  )
 
 // The dataset with no locus withheld, for the checks that hold the reader and
 // the drawing to the walk file, which these windows still test

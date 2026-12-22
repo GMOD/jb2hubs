@@ -31,9 +31,10 @@ export interface PangenomeLocus {
   // zoom. Measured 2026-10-08 on the release 2 `pgbi.vcf.gz`; each locus says
   // which.
   callsetBlank?: boolean
-  // The graph lines some haplotypes' copy of a gene up with GRCh38's other copy
-  // here, so its walks, its VCF and every picture of either state a gene lost
-  // that the haplotype's own assembly has, or the wrong one lost. The page
+  // The graph lines up near-identical copies wrongly here: some haplotypes' gene
+  // on GRCh38's other copy, or as a loss with the same gene inserted beside it
+  // (GSTM1). Its walks, its VCF and every picture of either then state a gene
+  // lost that the haplotype's own assembly has, or the wrong one lost. The page
   // shows no rows, graph or launch over the window and says why. Found by
   // aligning HPRC release 2 assemblies to GRCh38 (2026-12-22); it goes once
   // the drawing agrees with them.
@@ -338,7 +339,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
 ]
 
 // Carriers read off the v3 sidecar on 2026-10-23 (GSTT1 and FLNA–EMD on
-// 2026-11-13), of its 462 haplotypes.
+// 2026-11-13), of its 462 haplotypes. GSTM1's leaves out the 82 the walks
+// delete and put back (see `wrongCopy`).
 export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
   {
     id: 'cfhr3-cfhr1-del',

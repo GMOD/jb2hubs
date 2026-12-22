@@ -362,7 +362,9 @@ function Answer({
               />
             </>
           )}
-          {isWide(region) && <p className="ui-hint">{WIDE_WINDOW_NOTE}</p>}
+          {isWide(region) && !answer.wrongCopy && (
+            <p className="ui-hint">{WIDE_WINDOW_NOTE}</p>
+          )}
           {answer.formsError && (
             <div className="ui-unread">
               <p className="ui-note">

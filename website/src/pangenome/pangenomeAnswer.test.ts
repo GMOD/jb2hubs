@@ -196,13 +196,15 @@ test('a name off the example list opens its window once no gene has it', () => {
 })
 
 // C4A by its window and by its gene's, a window beside GSTM1 whose edge is on
-// it, and all of FCGR's: none is read, so none needs the network but the genes
+// it, all of FCGR's, and one too wide to map, which JBrowse would draw in full:
+// none is read, so none needs the network but the genes
 test('a window on a locus the graph lines up with the wrong copy shows nothing of it', async () => {
   for (const text of [
     'chr6:31,980,001-32,050,000',
     'chr6:31,972,058-32,012,681',
     'chr1:109,600,001-109,680,010',
     'chr1:161,495,001-161,640,000',
+    'chr6:31,500,001-32,500,000',
   ]) {
     const answer = await regionAnswer(
       HPRC_DATASET,
@@ -226,8 +228,9 @@ test('only the windows on a wrong copy are withheld', () => {
   assert.ok(at('chr6', 32_049_999, 32_060_000))
   assert.ok(!at('chr6', 32_050_000, 32_060_000))
   assert.ok(!at('chr1', 196_740_000, 196_850_000))
-  // a wide window opens in JBrowse alone, from the coarse tier
-  assert.ok(!at('chr6', 31_000_000, 33_000_000))
+  assert.ok(at('chr6', 31_000_000, 33_000_000))
+  // past that JBrowse draws the coarse tier
+  assert.ok(!at('chr6', 31_000_000, 33_000_001))
   const { loci } = withWrongCopies(HPRC_DATASET)
   assert.ok(!loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.some(l => l.wrongCopy))
