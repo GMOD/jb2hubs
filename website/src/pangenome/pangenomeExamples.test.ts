@@ -121,7 +121,7 @@ test('every example asks for a region the box reads back, inside the graph', () 
 
 test('no listed example is too wide for the page to map', () => {
   for (const d of PANGENOME_DATASETS) {
-    for (const l of d.loci.filter(l => !l.unlisted)) {
+    for (const l of d.loci.filter(x => !x.unlisted)) {
       assert.ok(l.end - l.start <= MAX_DETAIL_WINDOW_BP, `${d.id}/${l.id}`)
     }
   }
