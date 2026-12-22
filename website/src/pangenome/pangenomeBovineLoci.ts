@@ -95,6 +95,8 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr27',
     start: 6_341_000,
     end: 7_210_000,
+    // Off the example list: too wide to map.
+    unlisted: true,
   },
 ]
 

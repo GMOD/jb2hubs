@@ -868,13 +868,15 @@ make exactly the rows' changes. Rice lists GL7 and Pup1, whose window drew rows
 and a graph keeping every rule once the refusal stopped withholding both
 together (2026-12-18).
 
-Arabidopsis lists all eight of its examples, of which five draw nothing on the
-page (2026-12-22): RPP5, RPP1, the S-locus and MAM leave a tenth or more of the
+An example that draws nothing is `unlisted` (2026-12-22), and
+`check-pangenome-graphs` fails a listed one without rows and a graph.
+Arabidopsis's RPP5, RPP1, S-locus and MAM leave a tenth or more of the
 accessions in no row and fold to 193, 172, 48 and 32 nodes, over
-`READABLE_NODES`, and the knob is too wide. Its RPS5 window is 25 kb, so its
-rows count changes from 1 kb, and its knob, at 1.28 Mb, opens in JBrowse only:
-the check holds it to saying so (`WIDE_WINDOW_NOTE`) beside the JBrowse button,
-with no map.
+`READABLE_NODES`; its knob, at 1.28 Mb, and cattle's DEFB are too wide to map,
+so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1, FLC
+and RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's
+plexus drew nothing over the whole gene and draws six rows over
+chr2R:22,550,000-22,565,000, where px¹'s changes are.
 
 ### The haplotype lanes fold
 

@@ -54,8 +54,10 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'plexus (px)',
     names: ['plexus', 'px'],
     fullName: 'plexus wing vein locus',
+    // The first exons' side of the gene, with px¹'s changes. Over the whole
+    // gene, from 22,490,000, too many strains fit no row.
     chrom: 'chr2R',
-    start: 22_490_000,
+    start: 22_550_000,
     end: 22_565_000,
   },
   {

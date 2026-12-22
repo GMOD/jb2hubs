@@ -10,7 +10,7 @@ import {
   MOUSE_DATASET,
   PANGENOME_DATASETS,
 } from './pangenomeDataset.ts'
-import { pangenomeExamples } from './pangenomeExamples.ts'
+import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import { parseRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
@@ -46,7 +46,7 @@ test('a locus is an example under its own name, on its launch window', () => {
       region: 'chr11:61,195,001-61,258,000',
     },
   )
-  assert.deepEqual(pangenomeExamples(ARABIDOPSIS_DATASET).at(-1), {
+  assert.deepEqual(unlistedExamples(ARABIDOPSIS_DATASET).at(-1), {
     id: 'knob',
     label: 'Chr4 knob',
     names: ['knob'],
@@ -115,6 +115,14 @@ test('every example asks for a region the box reads back, inside the graph', () 
       )
       assert.ok(sequence, `${d.id}/${e.id}: ${region.chrom} is in the graph`)
       assert.ok(region.end <= sequence.length, `${d.id}/${e.id} is on it`)
+    }
+  }
+})
+
+test('no listed example is too wide for the page to map', () => {
+  for (const d of PANGENOME_DATASETS) {
+    for (const l of d.loci.filter(l => !l.unlisted)) {
+      assert.ok(l.end - l.start <= MAX_DETAIL_WINDOW_BP, `${d.id}/${l.id}`)
     }
   }
 })

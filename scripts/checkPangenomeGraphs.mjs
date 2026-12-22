@@ -788,8 +788,9 @@ async function expectedCase(example) {
     return {
       unmapped: listedAs ?? reads,
       launches: answer.launches.length,
-      listing:
-        reads === listedAs
+      listing: !example.unlisted
+        ? ['is on the example list and maps nothing: make it `unlisted`']
+        : reads === listedAs
           ? []
           : listedAs
             ? [
@@ -838,7 +839,13 @@ async function expectedCase(example) {
       (graph.nodes.length <= READABLE_NODES &&
         showsAlternativePath(graph.edges) &&
         !graphLeavesOutMany(aligned, heldOf(graph))))
-  return { rows, graph: shown, other, aligned: aligned.length }
+  return {
+    rows,
+    graph: shown,
+    other,
+    aligned: aligned.length,
+    listed: !example.unlisted,
+  }
 }
 
 // The haplotypes a folded graph's threads hold, as the page's drawing reports
@@ -896,6 +903,11 @@ async function checkCase(page, want) {
   const seen = await answerState(page)
   const refusedNotes = want.graph ? [GRAPH_SHOWN_NOTE] : [NOT_LISTED]
   return [
+    ...(want.listed && !(want.rows && want.graph)
+      ? [
+          'is on the example list and draws no rows or no graph: make it `unlisted`, or narrow its window',
+        ]
+      : []),
     ...(want.rows && seen.rows === 0
       ? [
           `shows no rows, though ${want.other} of ${want.aligned} aligned haplotypes are in no row`,

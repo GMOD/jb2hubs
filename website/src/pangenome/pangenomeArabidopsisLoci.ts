@@ -52,6 +52,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr4',
     start: 9_475_000,
     end: 9_570_000,
+    // Off the example list: too many accessions fit no row, so it draws nothing.
+    unlisted: true,
   },
   {
     id: 'rpp1',
@@ -63,6 +65,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr3',
     start: 16_080_000,
     end: 16_230_000,
+    // Off the example list: too many accessions fit no row, so it draws nothing.
+    unlisted: true,
   },
   {
     id: 'rps5',
@@ -85,6 +89,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr4',
     start: 11_340_000,
     end: 11_405_000,
+    // Off the example list: too many accessions fit no row, so it draws nothing.
+    unlisted: true,
   },
   {
     id: 'mam',
@@ -96,6 +102,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr5',
     start: 7_690_000,
     end: 7_735_000,
+    // Off the example list: too many accessions fit no row, so it draws nothing.
+    unlisted: true,
   },
   {
     id: 'knob',
@@ -109,6 +117,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr4',
     start: 1_558_000,
     end: 2_839_000,
+    // Off the example list: too wide to map.
+    unlisted: true,
   },
 ]
 
