@@ -47,7 +47,7 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
       rows: GL7_ROWS,
       title: 'GL7 copies side by side, in four genomes',
       rowHeight: 100,
-      minWidth: 800,
+      inlineFrom: 800,
       figure: {
         src: 'https://jbrowse.org/pangenome/rice-agis1/gl7-loop.svg',
         width: 500,
@@ -134,7 +134,7 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
       rows: PSTOL1_ROWS,
       title: 'Who has PSTOL1, in four genomes',
       rowHeight: 100,
-      minWidth: 800,
+      inlineFrom: 800,
       figure: {
         src: 'https://jbrowse.org/pangenome/rice-agis1/pstol1-routes.svg',
         width: 560,

@@ -992,8 +992,12 @@ over the lanes, its key as page text, so it reads on a phone.
   alone did not merge the copies and drew them falsely. Its grey, green and
   violet stay apart for colorblind readers, and none is the rows' orange, which
   there means a copy in any animal.
-- `lanes.minWidth` keeps names off the genes on a narrow page, which scrolls.
-  The lanes page hides the chip `reversed vs …, drawn opposite` where names
+- **On a phone every row fits the page.** Names print on the gene rows only from
+  `lanes.inlineFrom` px of width; below it the lanes page sets the display's
+  `labels.lanes.placement` to `above` and its own stylesheet prints the name
+  without the contig and coordinates the display adds there. A turned phone
+  moves them. `check-pangenome-graphs` holds each such page to 390 px.
+- The lanes page hides the chip `reversed vs …, drawn opposite` where names
   print on the gene row, since it covered the wolf's gene.
 
 **C4 has a loop and lanes of the same kind**

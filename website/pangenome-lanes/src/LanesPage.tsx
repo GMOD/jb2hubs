@@ -10,7 +10,12 @@ import {
 } from '@jbrowse/react-linear-genome-view2'
 import { reaction } from 'mobx'
 
-import { ConfigLacksLanes, fetchConfig, lanesConfig } from './lanesConfig.ts'
+import {
+  ConfigLacksLanes,
+  bareNamesCss,
+  fetchConfig,
+  lanesConfig,
+} from './lanesConfig.ts'
 import { lanesEnvelope, messageOf } from './lanesMessages.ts'
 
 import type { LanesMessage } from './lanesMessages.ts'
@@ -27,9 +32,13 @@ const pageHeight = () =>
 
 // The parent keeps the first failure it hears, so the plain line it shows for
 // a config without the lanes stands when the boundary posts the error after it.
-function lanesConfigOrSay(json: unknown, query: LanesQuery) {
+function lanesConfigOrSay(
+  json: unknown,
+  query: LanesQuery,
+  namesAbove: boolean,
+) {
   try {
-    return lanesConfig(json, query)
+    return lanesConfig(json, query, namesAbove)
   } catch (e) {
     if (e instanceof ConfigLacksLanes) {
       postToParent({ type: 'lacks-lanes' })
@@ -38,13 +47,50 @@ function lanesConfigOrSay(json: unknown, query: LanesQuery) {
   }
 }
 
+// Whether the page is too narrow for the rows' names to clear the genes they
+// print beside
+const tooNarrow = ({ inlineFrom = 0 }: LanesQuery) =>
+  window.matchMedia(`(width < ${inlineFrom}px)`)
+
+const markNamesAbove = (above: boolean) => {
+  document.documentElement.classList.toggle('names-above', above)
+}
+
+// Moves the names as the width crosses the line, as when a phone is turned
+function useNamesWhereTheyFit(state: ViewModel | undefined, query: LanesQuery) {
+  useEffect(() => {
+    const narrow = tooNarrow(query)
+    const place = () => {
+      const display: unknown = state?.session.view.tracks[0]?.displays[0]
+      const setInline = fieldOf(display, 'setInlineLaneNames')
+      if (typeof setInline === 'function') {
+        Reflect.apply(setInline, display, [!narrow.matches])
+        markNamesAbove(narrow.matches)
+      }
+    }
+    if (query.inlineFrom) {
+      narrow.addEventListener('change', place)
+    }
+    return () => {
+      narrow.removeEventListener('change', place)
+    }
+  }, [state, query])
+}
+
 async function buildLanes(query: LanesQuery) {
   const json = await fetchConfig(query.config)
-  const config = lanesConfigOrSay(json, query)
+  const above = tooNarrow(query).matches
+  const config = lanesConfigOrSay(json, query, above)
   document.documentElement.classList.toggle(
     'names-over-genes',
     config.namesOverGenes,
   )
+  if (query.inlineFrom) {
+    const style = document.createElement('style')
+    style.textContent = bareNamesCss(config.assemblies, config.labels)
+    document.head.append(style)
+    markNamesAbove(above)
+  }
   const plugins = await loadPlugins(config.plugins, {
     fetchESM: url => import(/* @vite-ignore */ url),
   })
@@ -141,6 +187,7 @@ function useLanesMessages(state: ViewModel | undefined) {
 
 function Lanes({ query }: { query: LanesQuery }) {
   const state = useCreateViewState(() => buildLanes(query))
+  useNamesWhereTheyFit(state, query)
   useLanesMessages(state)
   return state ? (
     <EmbedProvider session={state.session}>

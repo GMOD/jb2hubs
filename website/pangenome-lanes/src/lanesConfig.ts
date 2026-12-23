@@ -77,7 +77,38 @@ function overlaysNames(display: object) {
   return isRecord(lanes) && lanes.placement === 'overlay'
 }
 
-export function lanesConfig(json: unknown, query: LanesQuery) {
+// The display's own label settings, its rows' names moved above the rows
+const labelsAbove = (display: object) => ({
+  ...('labels' in display && isRecord(display.labels) ? display.labels : {}),
+  lanes: { placement: 'above' },
+})
+
+// The names alone where they print above their rows: the display writes the
+// contig and its coordinates after each, which take the width a phone has. It
+// keys a row by any name its assembly goes by, so each has its rule.
+export function bareNamesCss(
+  assemblies: readonly { name: string; aliases?: string[] }[],
+  labels: Readonly<Record<string, unknown>>,
+) {
+  return assemblies
+    .flatMap(({ name, aliases = [] }) => {
+      const names = [name, ...aliases]
+      const label = names.map(n => labels[n]).find(isString)
+      return label === undefined
+        ? []
+        : names.map(n => {
+            const at = `.names-above [data-testid=${JSON.stringify(`multiway-lane-label-${n}`)}]`
+            return `${at}{font-size:0}${at}::before{font-size:10px;content:${JSON.stringify(label)}}`
+          })
+    })
+    .join('\n')
+}
+
+export function lanesConfig(
+  json: unknown,
+  query: LanesQuery,
+  namesAbove = false,
+) {
   const config = checked(json, isConfig, query.config)
   const [anchor] = config.assemblies
   const lanesTrack = config.tracks.find(t => t.trackId === query.trackId)
@@ -126,6 +157,7 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
   }
   return {
     namesOverGenes: overlaysNames(lanesDisplay),
+    labels: rows.labels,
     plugins: (config.plugins ?? []).flatMap(({ name, esmUrl }) =>
       esmUrl && isUnder(esmUrl, PLUGIN_ROOT) ? [{ name, esmUrl }] : [],
     ),
@@ -144,6 +176,7 @@ export function lanesConfig(json: unknown, query: LanesQuery) {
           {
             ...lanesDisplay,
             rows,
+            ...(namesAbove ? { labels: labelsAbove(lanesDisplay) } : {}),
             height: (query.rowHeight ?? lanePitch(true)) * (wanted.size + 1),
             legend: { show: false },
           },

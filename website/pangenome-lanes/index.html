@@ -24,6 +24,12 @@
       .names-over-genes [data-testid^='multiway-lane-strand-'] {
         display: none;
       }
+      /* On a phone, a row's menu and its length in Kbp take room from the
+         picture and tell a first reader nothing */
+      .names-above [data-testid^='multiway-lane-menu-'],
+      .names-above [data-testid^='multiway-lane-menu-'] ~ span:last-child {
+        display: none;
+      }
       .lanes-error {
         margin: 8px;
         color: #8a1c1c;

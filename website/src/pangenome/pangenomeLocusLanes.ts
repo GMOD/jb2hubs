@@ -46,9 +46,10 @@ export interface LocusLanes {
   // tight for what the rows draw; carried to the lanes page in its query and
   // to the launch's display height
   rowHeight?: number
-  // px the lanes need before the rows' names run over their genes; a narrower
-  // page scrolls them sideways
-  minWidth?: number
+  // px of width from which the rows' names clear the genes they print beside;
+  // a narrower page prints each name above its row. Unset where the display
+  // prints them above at every width
+  inlineFrom?: number
 }
 
 // A row's `rows.spans` value: a 1-based locstring, `[rev]` for a row drawn

@@ -538,7 +538,6 @@ export function lanesFold(
       expectedHeight: (own.rowHeight ?? lanePitch(true)) * own.rows.length,
       about: own.about,
       figure: own.figure,
-      minWidth: own.minWidth,
       note: undefined,
       withoutRows: true,
       // nothing else on the page to see, so it starts open
@@ -558,7 +557,6 @@ export function lanesFold(
           (syntenyLanes(answer, dataset.reference.label).length + 1),
         about: undefined,
         figure: undefined,
-        minWidth: undefined,
         note: dataset.graphBrowser.laneGenes?.drawn,
         withoutRows: false,
         startsOpen: false,

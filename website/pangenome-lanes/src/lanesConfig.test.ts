@@ -5,7 +5,12 @@ import { test } from 'node:test'
 import { addRelativeUris } from '@jbrowse/core/util/addRelativeUris'
 import { lanePitch } from 'hubtools/lanePitch'
 
-import { ConfigLacksLanes, fetchConfig, lanesConfig } from './lanesConfig.ts'
+import {
+  ConfigLacksLanes,
+  bareNamesCss,
+  fetchConfig,
+  lanesConfig,
+} from './lanesConfig.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
 
@@ -262,4 +267,42 @@ test("a query's row height sets the display's height per row, and none keeps the
   assert.equal(heightOf({ ...amy1Query, rowHeight: 50 }), 50 * 3)
   assert.equal(heightOf(amy1Query), lanePitch(true) * 3)
   assert.equal(heightOf(query), lanePitch(true) * 3)
+})
+
+const pgaQuery: LanesQuery = {
+  config: CONFIG_URL,
+  trackId: 'hprc_pga_copies',
+  loc: 'chr11:61178853-61328852',
+  lanes: [{ haplotype: 'HG02602#1', label: 'HG02602: 6 copies' }],
+}
+
+test('a narrow page prints the names above their rows and a wide one where the config puts them, the rest of the display as it was', () => {
+  const displayOf = (namesAbove: boolean) => {
+    const [display] =
+      lanesConfig(served(), pgaQuery, namesAbove).tracks.at(-1)?.displays ?? []
+    assert.ok(display && 'labels' in display)
+    return display
+  }
+  const { labels: wide, ...asWide } = displayOf(false)
+  const { labels: narrow, ...asNarrow } = displayOf(true)
+  assert.deepEqual(wide, { lanes: { placement: 'overlay' } })
+  assert.deepEqual(narrow, { lanes: { placement: 'above' } })
+  assert.deepEqual(asNarrow, asWide)
+})
+
+test('names above their rows print alone, under every name the display may key the row by', () => {
+  const { assemblies, labels } = lanesConfig(served(), pgaQuery, true)
+  const css = bareNamesCss(assemblies, labels)
+  for (const [lane, label] of [
+    ['hg38', 'Reference genome: 3 copies'],
+    ['HG02602#1', 'HG02602: 6 copies'],
+    ['HG02602.1', 'HG02602: 6 copies'],
+  ]) {
+    assert.ok(
+      css.includes(
+        `.names-above [data-testid="multiway-lane-label-${lane}"]::before{font-size:10px;content:"${label}"}`,
+      ),
+      lane,
+    )
+  }
 })

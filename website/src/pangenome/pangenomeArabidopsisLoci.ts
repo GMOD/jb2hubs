@@ -37,7 +37,7 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
       rows: RPM1_ROWS,
       title: 'RPM1 and the genes beside it, in four lines',
       rowHeight: 100,
-      minWidth: 800,
+      inlineFrom: 800,
       figure: {
         src: 'https://jbrowse.org/pangenome/arabidopsis-tair10/rpm1-routes.svg',
         width: 560,

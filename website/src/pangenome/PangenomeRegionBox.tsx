@@ -251,7 +251,6 @@ function Answer({
       about={fold.about}
       genesDrawn={fold.note}
       startsOpen={fold.startsOpen}
-      minWidth={fold.minWidth}
     />
   )
   const graph = graphed && (

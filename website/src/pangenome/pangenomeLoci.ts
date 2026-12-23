@@ -152,7 +152,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
       rows: C4_ROWS,
       title: 'C4 copies side by side, in five genomes',
       rowHeight: 100,
-      minWidth: 920,
+      inlineFrom: 920,
       figure: {
         src: 'https://jbrowse.org/pangenome/hprc-grch38/c4-loop.svg',
         width: 520,
@@ -394,7 +394,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
       rows: PGA_ROWS,
       title: 'PGA copies side by side, in five genomes',
       rowHeight: 100,
-      minWidth: 920,
+      inlineFrom: 920,
       figure: {
         src: 'https://jbrowse.org/pangenome/hprc-grch38/pga-loop.svg',
         width: 560,

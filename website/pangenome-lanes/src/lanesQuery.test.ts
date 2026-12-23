@@ -108,3 +108,18 @@ test('a row height reads back as written; one off the page or not whole is refus
     )
   }
 })
+
+test('the width names print inline from reads back as written; one not a whole number of px is refused', () => {
+  assert.equal(
+    parseLanesQuery(lanesQueryString({ ...query, inlineFrom: 920 })).inlineFrom,
+    920,
+  )
+  assert.equal(parseLanesQuery(lanesQueryString(query)).inlineFrom, undefined)
+  for (const bad of ['0', '-1', '50.5', 'wide', '']) {
+    assert.throws(
+      () => parseLanesQuery(`${lanesQueryString(query)}&inlinefrom=${bad}`),
+      BadLanesQuery,
+      bad,
+    )
+  }
+})

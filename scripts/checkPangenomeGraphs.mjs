@@ -914,6 +914,54 @@ const refusedAs = value => e => {
 // A locus with a figure of its graph (LocusLanes): the figure drawn, its own
 // lanes open under it with every row, the JBrowse button, and nothing read off
 // the walks, which draw it wrongly or do not say what it shows
+// a size alone: puppeteer reloads a page it turns into a mobile one
+const PHONE = { width: 390, height: 844 }
+
+// The same page at a phone's width: nothing to scroll sideways, and each row's
+// name above its genes, which it would cover there
+async function checkOwnOnPhone(page, own) {
+  const wide = page.viewport()
+  await page.setViewport(PHONE)
+  try {
+    const frame = await (await page.$('.ui-lanes-frame'))?.contentFrame()
+    const above = await frame
+      ?.waitForFunction(
+        () =>
+          window.JBrowseRootModel?.session?.view?.tracks?.[0]?.displays?.[0]
+            ?.inlineLaneNames === false,
+        { timeout: 5000 },
+      )
+      .then(
+        () => true,
+        e => {
+          if (!(e instanceof TimeoutError)) {
+            throw e
+          }
+          return false
+        },
+      )
+    const px = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      lanes: Math.round(
+        document.querySelector('.ui-lanes-frame')?.getBoundingClientRect()
+          .width ?? 0,
+      ),
+    }))
+    return [
+      ...(own.inlineFrom && !above
+        ? ["on a phone its rows' names print over their genes"]
+        : []),
+      ...(px.page > PHONE.width || px.lanes > PHONE.width
+        ? [
+            `on a phone ${PHONE.width} px wide its page is ${px.page} px and its lanes ${px.lanes}`,
+          ]
+        : []),
+    ]
+  } finally {
+    await page.setViewport(wide)
+  }
+}
+
 async function checkOwn(page, own) {
   const lanes = await page
     .waitForFunction(
@@ -971,6 +1019,7 @@ async function checkOwn(page, own) {
     ...(seen.refused !== undefined || seen.noGraph !== undefined
       ? [`notes "${seen.refused ?? seen.noGraph}" beside its own lanes`]
       : []),
+    ...(lanes === 'ready' ? await checkOwnOnPhone(page, own) : []),
   ]
 }
 

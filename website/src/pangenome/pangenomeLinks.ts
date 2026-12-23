@@ -412,6 +412,7 @@ export function locusLanesPageUrl(dataset: PangenomeDataset, own: LocusLanes) {
     sort,
     spans,
     rowHeight: own.rowHeight,
+    inlineFrom: own.inlineFrom,
   })}`
 }
 

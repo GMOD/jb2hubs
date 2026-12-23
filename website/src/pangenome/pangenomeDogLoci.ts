@@ -87,7 +87,7 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
       rows: AMY2B_ROWS,
       title: 'AMY2B copies side by side, in six animals',
       rowHeight: 100,
-      minWidth: 800,
+      inlineFrom: 800,
       figure: {
         src: 'https://jbrowse.org/pangenome/dog-canfam4/amy2b-loop.svg',
         width: 440,
