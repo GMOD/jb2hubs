@@ -24,6 +24,10 @@ export function parseTargetAssembly(
   return undefined
 }
 
+// The names the Hubs plugin looks a mate up by (its configUrls.ts). It answers
+// any other with no url, so a track to one, TAIR10's Col-CEN_v1.2, never opens.
+const LOOKED_UP = /^[\w.]+$/
+
 export function buildChainTracks({
   sourceAccession,
   sourceAsmId,
@@ -44,7 +48,7 @@ export function buildChainTracks({
       accession: sourceAccession,
       asmId: sourceAsmId,
     })
-    if (target) {
+    if (target && LOOKED_UP.test(target)) {
       const targetCommon = targetCommonName(target, isAccession(target))
       tracks.push({
         type: 'SyntenyTrack',
@@ -66,7 +70,9 @@ export function buildChainTracks({
         },
       })
     } else {
-      console.warn(`${sourceAccession}: no track for ${pifFile}, not its chain`)
+      console.warn(
+        `${sourceAccession}: no track for ${pifFile}, ${target ? `no hub can supply ${target}` : 'not its chain'}`,
+      )
     }
   }
   return tracks

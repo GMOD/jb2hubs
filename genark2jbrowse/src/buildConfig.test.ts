@@ -222,6 +222,25 @@ bigDataUrl bbi/${gca}_fAmiCal2.hap2.xenoRefGene.bb
   })
 })
 
+describe('buildChainTracks', () => {
+  it('makes no track to a mate the Hubs plugin cannot look up', () => {
+    const tracks = buildChainTracks({
+      sourceAccession: 'GCF_000001735.4',
+      sourceAsmId: 'GCF_000001735.4_TAIR10.1',
+      sourceCommonName: 'thale cress',
+      pifFiles: [
+        'GCF_000001735.4_TAIR10.1.Col-CEN_v1.2.pif.gz',
+        'GCF_000001735.4_TAIR10.1ToGCF_000001735.3_TAIR10.pif.gz',
+      ],
+      targetCommonName: () => '',
+    })
+    assert.deepEqual(
+      tracks.map(t => t.assemblyNames[1]),
+      ['GCF_000001735.3'],
+    )
+  })
+})
+
 describe('parseTargetAssembly', () => {
   const tair = {
     accession: 'GCF_000001735.4',
