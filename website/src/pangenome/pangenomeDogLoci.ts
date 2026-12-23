@@ -100,12 +100,12 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
             text: 'goes round once: 1 copy',
           },
           {
-            color: '#2b7bba',
+            color: '#1f9e3a',
             name: 'Basenji',
             text: 'goes round twice: 2 copies',
           },
           {
-            color: '#d9731a',
+            color: '#b83fd0',
             name: 'Labrador named Alfie',
             text: 'goes round six times: 6 copies',
           },
@@ -183,7 +183,7 @@ export const DOG_KNOWN_ALLELES: KnownAllele[] = [
     start: 47_380_000,
     end: 47_394_000,
     about:
-      'AMY2B makes amylase, the enzyme that digests starch. Most dogs carry extra copies of it side by side, which most wolves lack. That fits dogs adapting to a starchy diet beside early farmers: dingoes and Arctic dogs, from places farming reached late or never, carry few or none. Each copy is about 15 kb of DNA, and the reference dog has one.',
+      'AMY2B makes amylase, the enzyme that digests starch. Most dogs carry extra copies of it side by side, which most wolves lack. That fits dogs adapting to a starchy diet beside early farmers: dingoes and Arctic dogs, from places farming reached late or never, carry few or no extra copies. Each copy is about 15 kb of DNA, and the reference dog has one.',
     inPanel:
       'Alfie, Basenji_China, Beagle_D2023-6-2, Cairn_CA611, Labrador_ROS1, Labrador_UMich, Melody, MixedBreed_N25-0066, ShibaInu_2026, Sonar and Whippet_Lino carry extra copies; the wolves, dingoes, Husky_Sorin, both Bernese and Boxer_Tasha_canFam6 do not',
     drawn: [],
