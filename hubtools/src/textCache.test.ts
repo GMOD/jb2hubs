@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   setTextCacheDir(undefined)
   setTextCacheReadOnly(false)
-  setHgdownloadIntervalMs(250)
+  setHgdownloadIntervalMs(1000)
   resetHgdownloadAnswers()
   globalThis.fetch = realFetch
   mock.restoreAll()

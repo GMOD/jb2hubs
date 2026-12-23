@@ -30,7 +30,7 @@ const realFetch = globalThis.fetch
 
 afterEach(() => {
   setHgdownloadBackoffFile(undefined)
-  setHgdownloadIntervalMs(250)
+  setHgdownloadIntervalMs(1000)
   resetHgdownloadAnswers()
   globalThis.fetch = realFetch
   mock.restoreAll()

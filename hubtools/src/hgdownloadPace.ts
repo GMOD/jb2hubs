@@ -20,7 +20,10 @@ const UNANSWERED_LIMIT = 10
 const RETRY_AFTER_MS = 5 * 60 * 1000
 const RESTING_MS = 60 * 60 * 1000
 
-let intervalMs = 250
+// 2026-12-23: at four a second hgdownload stopped answering ada twice, each time
+// after about fifty requests in 10 to 13 s. check-track-urls sends 300 at one a
+// second and has not met that.
+let intervalMs = 1000
 let nextSlotAt = 0
 
 // A request counts as unanswered from the moment it is sent until its answer

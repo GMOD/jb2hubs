@@ -22,7 +22,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  setHgdownloadIntervalMs(250)
+  setHgdownloadIntervalMs(1000)
   resetHgdownloadAnswers()
   globalThis.fetch = realFetch
 })
