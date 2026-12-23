@@ -51,7 +51,7 @@ export const AMY2B_ROWS: LocusRow[] = [
     start: 47210784,
     end: 47310356,
     direction: '+',
-    genes: 'AMY2B AMY2B AMY2B AMY2B',
+    genes: 'AMY2B AMY2B AMY2B AMY2B (broken)',
   },
   {
     order: 5,

@@ -16,6 +16,7 @@ import {
   knownAllelesTrack,
   leadAllele,
   knownAllelesUrl,
+  ownAlleleOf,
 } from './pangenomeKnownAlleles.ts'
 import { sizedChange } from './pangenomeMarks.ts'
 
@@ -208,4 +209,33 @@ test("each dataset's first example tells of a known allele, which the index name
   }
   assert.equal(leadAllele(BOVINE_DATASET)?.id, 'asip-l1bt')
   assert.equal(leadAllele(ARABIDOPSIS_DATASET)?.id, 'rpm1-null')
+})
+
+// Read off Arabidopsis' walks: 3,870 bp with RPM1 give way to 186 bp
+test('a replacement is an allele only where its entry states what is left', () => {
+  const own = (refLength: number, altLength: number) =>
+    ownAlleleOf(
+      {
+        haplotype: 'Elh-2#1',
+        start: 2_225_728,
+        end: 2_225_728 + refLength,
+        refLength,
+        altLength,
+        delta: altLength - refLength,
+        past: false,
+        parts: [],
+      },
+      ARABIDOPSIS_DATASET.knownAlleles,
+    )?.drawn.label
+  assert.equal(own(3870, 186), 'RPM1 missing')
+  assert.equal(own(3870, 0), undefined)
+  assert.equal(own(3870, 1200), undefined)
+  assert.equal(own(2100, 186), undefined)
+  const label = (delta: number) =>
+    drawnChangeOf(
+      mark({ kind: 'replacement', start: 2_225_728, end: 2_229_598, delta }),
+      ARABIDOPSIS_DATASET.knownAlleles,
+    )?.drawn.label
+  assert.equal(label(-3684), 'RPM1 missing')
+  assert.equal(label(-1900), undefined)
 })

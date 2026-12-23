@@ -1016,6 +1016,39 @@ over the lanes, its key as page text, so it reads on a phone.
   rechecked, so a loop there would count too many. Count from the sequence
   first.
 
+**GL7 has a loop and lanes of the same kind**
+(`pangenome-config/buildRiceGl7Lanes.py`): AGIS-1.0, FNA, SL177 and SL039 with
+1, 2, 3 and 4 copies.
+
+- **The repeat starts at GL7's stop codon**, so each copy has the whole coding
+  sequence and only the leftmost has GL7's own 3' end. The lanes draw the coding
+  exons, and the builder stops on a copy that does not read as one protein of
+  940 amino acids. The bars start with the gene, so only their ends are cut
+  short to keep neighbors apart.
+- **The loop** (`rice-agis1/gl7-loop.svg`) is cut by `cutLoop.py` from pggb
+  (`-s 2000 -l 10000 -p 98`) on 25 varieties. pggb's defaults send SL039 round
+  three times and once along a detour. FMMM at quality 2 crosses the loop over
+  itself, so the figure states quality 4.
+
+**RPM1 and PSTOL1 show who has a gene** (`buildPresenceLanes.py`): two routes
+from a graph, over rows labelled has, no or broken.
+
+- **Genes are read from each genome's own sequence.** miniprot aligns the
+  protein to it, and a frameshift, an early stop or extra DNA in the gene draws
+  it red and names it broken. AMY2B's rows use the same reader: Labrador_ROS1's
+  fourth copy has three frameshifts. GL7's and C4's copies all read whole.
+  AUGUSTUS, run without the reference gene, agrees on most of the same exons
+  (GL7 4 of 5, C4 39 of 41), adds others, and misses PSTOL1 (2026-12-23).
+- **Search every genome before saying who has a gene.** PSTOL1 was thought to be
+  Kasalath's alone; it is in 17 of 48, whole in 12. RPM1 is missing from 2 of 26
+  lines, and RPS5 from the 13 its card names.
+- **The routes** are cut by `cutRoutes.py` from pggb graphs, which stops unless
+  the gene is wholly off the other genome's route. The genes' marks are paths
+  through the same graph; the names beside them are placed by hand.
+- RPM1's rows read `rpm1/windows.fa.gz`, since GenBank lacks those assemblies.
+- A row with no gene at all draws as a thick grey line, unless it is the
+  reference's.
+
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%
 was found there. The rule: minimap2's pieces (cut at 1 kb indels, kept at 2 kb

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The lanes the dog page opens at AMY2B: one chromosome of six animals, each row joined to the row above.
 
-usage: buildDogAmy2bLanes.py <windows dir>      needs minimap2; downloads what <windows dir> lacks
+usage: buildDogAmy2bLanes.py <windows dir>      needs minimap2 and miniprot; downloads what <windows dir> lacks
 
 Writes dog-canfam4/amy2b.paf, a gene and a repeat BED for each assembly, which name their sequences alike, the tracks that read them in dog-canfam4.json, and
 the page's rows, ../src/pangenome/pangenomeAmy2bRows.ts. Run oxfmt on the last two after it.
@@ -11,18 +11,16 @@ a row's label clear of its first gene. The PAF joins each row to
 the next: flank to flank, copy i to copy i, and the upper row's last copy also to every further copy of the lower row.
 That last rule is a way to draw it, not a finding: the copies match each other about equally.
 
-It stops on a copy that is not whole, copies that are not side by side, a gap in the sequence, or a missing exon, since
-each would draw a copy number the assembly does not have.
+It stops on a copy that is not whole, copies that are not side by side, a gap in the sequence, or a copy without the gene's ten
+coding exons, since each would draw a copy number the assembly does not have. A copy whose reading frame breaks is drawn as broken.
 """
 import json, os, sys
-from copyLanes import align, exons_at, flip, gene_line, genbank_length, paf_line, ribbons, window
+from copyLanes import align, flip, gene_line, genbank_length, models, paf_line, protein, ribbons, window
 
 WINDOWS = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = f'{HERE}/dog-canfam4'
 UNIT_START, UNIT_BP, FLANK = 47375677, 14850, 20000  # canFam4 chr6, 0-based; from here every copy aligns whole
 BAR_GAP = 120                                        # bp off each end of a copy's bar, so that neighbours do not touch
-EXONS = list(zip([47381288,47382467,47382699,47384387,47384580,47385455,47385972,47386579,47387804,47388273],
-                 [47381516,47382593,47382818,47384487,47384703,47385589,47386203,47386777,47387951,47388484]))  # XM_038541180.1
 ROWS = [  # assembly, haplotype, sequence as the config names it, as its source does, the stretch read (0-based), label
     ('canFam4', 'canFam4', 'chr6', 'chr6', 47310000, 47462000, 'Reference dog'),
     ('MexicanWolf.1', 'MexicanWolf#1', 'chr8', 'CM106978.1', 30605600, 30739177, 'Mexican wolf'),
@@ -52,11 +50,11 @@ class Row:
     def place(self, a, b):
         return (self.start + len(self.bases) - b, self.start + len(self.bases) - a) if self.reversed else (self.start + a, self.start + b)
     def genes(self):
-        g0 = EXONS[0][0]; gene = ref[g0 - ROWS[0][4]:EXONS[-1][1] - ROWS[0][4]]
+        found = list(models(self.bases, {'AMY2B': protein(WINDOWS, 'XP_038397108.1')}))
         for a, b in self.copies:
-            exons = exons_at(g0, EXONS, gene, self.bases[a:b])
-            assert None not in exons, f'{self.assembly}: an exon is missing'
-            yield sorted(self.place(a + x, a + y) for x, y in exons)
+            here = [m for m in found if m['exons'][0][0] >= a and m['exons'][-1][1] <= b]
+            assert len(here) == 1 and len(here[0]['exons']) == 10, f"{self.assembly}: {len(here)} genes in a copy, exons {[len(m['exons']) for m in here]}"
+            yield sorted(self.place(*e) for e in here[0]['exons']), here[0]['broken']
 
 ref = window(WINDOWS, 'canFam4', 'chr6', *ROWS[0][4:6]); unit = ref[UNIT_START - ROWS[0][4]:UNIT_START - ROWS[0][4] + UNIT_BP]
 rows = [Row(*r) for r in ROWS]; out = lambda n: open(f'{OUT}/{n}', 'w')
@@ -71,26 +69,25 @@ with out('amy2b.paf') as f:
 genes = {r.assembly: list(r.genes()) for r in rows}
 for r in rows:
     with out(f'{r.assembly}.amy2b-genes.bed') as g, out(f'{r.assembly}.amy2b-units.bed') as w:
-        for e in genes[r.assembly]:
-            g.write(gene_line(r.seq, e, 'AMY2B', '-+'[r.reversed]))
+        for e, broken in genes[r.assembly]: g.write(gene_line(r.seq, e, 'AMY2B (broken)' if broken else 'AMY2B', '-+'[r.reversed]))
         for i, (a, b) in enumerate(r.copies): w.write('\t'.join(map(str, [r.seq, *r.place(a + BAR_GAP, b - BAR_GAP), f'copy {i + 1}'])) + '\n')
 
 names = [r.assembly for r in rows]
 label = lambda r: f"{r.label}: {len(r.copies)} cop{'y' if len(r.copies) == 1 else 'ies'}"
 bed = lambda kind, what, r: dict(type='FeatureTrack', trackId=f'{r.assembly}_amy2b_{kind}', name=f'{what} ({r.haplotype})', assemblyNames=[r.assembly], adapter=dict(type='BedAdapter', uri=f'{r.assembly}.amy2b-{kind}.bed'))
-tracks = [bed(k, w, r) for r in rows for k, w in (('genes', 'AMY2B, placed by aligning its exons'), ('units', 'Copies of the repeat that holds AMY2B'))]
+tracks = [bed(k, w, r) for r in rows for k, w in (('genes', "AMY2B, from its protein aligned to this genome's own sequence"), ('units', 'Copies of the repeat that holds AMY2B'))]
 tracks.append(dict(type='SyntenyTrack', trackId='dog_amy2b_copies', name='AMY2B copies on one chromosome of each animal', assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri='amy2b.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn for r in rows}, attributeColumns=['rp']),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId='dog_amy2b_copies-MultiWaySyntenyDisplay',
         rows=dict(labels={rows[0].assembly: label(rows[0])}),
         laneGeneTracks=['{assembly}_amy2b_genes'], laneTracks=[dict(name='', tracks=['{assembly}_amy2b_units'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(value='#e08a1e')))])],
-        encoding=dict(color=dict(value='#222')), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),
+        encoding=dict(color=dict(field='name', scale=dict(type='ordinal', domain=['AMY2B', 'AMY2B (broken)'], range=['#222222', '#c0143c']))), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),
         ribbons=dict(encoding=dict(opacity=1, color=dict(field='rp', scale=dict(type='ordinal', domain=['repeat', 'flank'], range=['#fbdfb4', '#ebebeb'], names=['Matches the row above: the AMY2B repeat', 'Matches the row above: either side of it']))), mark=dict(interpolate='linear')))]))
 config = json.load(open(f'{HERE}/dog-canfam4.json'))
 config['tracks'] = [t for t in config['tracks'] if 'amy2b' not in t['trackId']] + tracks
 json.dump(config, open(f'{HERE}/dog-canfam4.json', 'w'), indent=2)
 with open(f'{HERE}/../src/pangenome/pangenomeAmy2bRows.ts', 'w') as f:
     f.write("// Generated by pangenome-config/buildDogAmy2bLanes.py. Do not edit; rerun it.\n\nimport type { LocusRow } from './pangenomeLocusLanes.ts'\n\nexport const AMY2B_ROWS: LocusRow[] = ")
-    json.dump([dict(order=i, name=r.haplotype, label=label(r), contig=r.seq, start=r.place(*r.span)[0], end=r.place(*r.span)[1], direction='+-'[r.reversed], genes=' '.join(['AMY2B'] * len(r.copies))) for i, r in enumerate(rows)], f, indent=2)
+    json.dump([dict(order=i, name=r.haplotype, label=label(r), contig=r.seq, start=r.place(*r.span)[0], end=r.place(*r.span)[1], direction='+-'[r.reversed], genes=' '.join('AMY2B (broken)' if b else 'AMY2B' for _, b in genes[r.assembly])) for i, r in enumerate(rows)], f, indent=2)
     f.write('\n')
 for r in rows: print(r.assembly, r.seq, 'reversed' if r.reversed else 'forward', len(r.copies), 'copies', [r.place(*c) for c in r.copies])
