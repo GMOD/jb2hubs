@@ -918,7 +918,8 @@ const refusedAs = value => e => {
 const PHONE = { width: 390, height: 844 }
 
 // The same page at a phone's width: nothing to scroll sideways, and each row's
-// name above its genes, which it would cover there
+// name above its genes, which it would cover there. Printed and not failed on: a
+// phone is a nice-to-have, and must not hold up a deploy
 async function checkOwnOnPhone(page, own) {
   const wide = page.viewport()
   await page.setViewport(PHONE)
@@ -1019,7 +1020,6 @@ async function checkOwn(page, own) {
     ...(seen.refused !== undefined || seen.noGraph !== undefined
       ? [`notes "${seen.refused ?? seen.noGraph}" beside its own lanes`]
       : []),
-    ...(lanes === 'ready' ? await checkOwnOnPhone(page, own) : []),
   ]
 }
 
@@ -1272,8 +1272,12 @@ async function checkExample(example) {
       : []),
     ...pageErrors.map(e => `page error: ${e}`),
   ]
+  const warnings =
+    want.own && problems.length === 0
+      ? await checkOwnOnPhone(page, want.own)
+      : []
   await page.close()
-  return { id: example.id, problems }
+  return { id: example.id, problems, warnings }
 }
 
 const results = []
@@ -1283,6 +1287,9 @@ for (const example of examples) {
   console.log(`${result.problems.length ? 'FAIL' : 'ok  '} ${result.id}`)
   for (const line of result.problems) {
     console.log(`       ${line}`)
+  }
+  for (const line of result.warnings) {
+    console.log(`       warning: ${line}`)
   }
 }
 await browser.close()

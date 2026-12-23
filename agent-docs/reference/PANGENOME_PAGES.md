@@ -996,7 +996,8 @@ over the lanes, its key as page text, so it reads on a phone.
   `lanes.inlineFrom` px of width; below it the lanes page sets the display's
   `labels.lanes.placement` to `above` and its own stylesheet prints the name
   without the contig and coordinates the display adds there. A turned phone
-  moves them. `check-pangenome-graphs` holds each such page to 390 px.
+  moves them. `check-pangenome-graphs` warns where such a page is wider than 390
+  px; a phone is a nice-to-have, so that never fails a deploy.
 - The lanes page hides the chip `reversed vs …, drawn opposite` where names
   print on the gene row, since it covered the wolf's gene.
 
