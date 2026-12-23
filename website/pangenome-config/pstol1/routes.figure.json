@@ -1,19 +1,55 @@
 {
   "width": 640,
   "height": 480,
-  "data": { "url": "routes.gfa.gz" },
-  "layout": { "mode": "force", "engine": "fmmm", "quality": 4 },
+  "data": {
+    "url": "routes.gfa.gz",
+    "reference": "PI653432#1#chr12"
+  },
+  "layout": {
+    "mode": "force",
+    "engine": "fmmm",
+    "quality": 4
+  },
   "walks": [
     {
       "name": "PI653432#1#chr12",
-      "encoding": { "color": { "value": "#1f9e3a" } }
+      "encoding": {
+        "color": {
+          "value": "#1f9e3a"
+        }
+      }
     },
     {
       "name": "Nipponbare#1#chr12",
-      "encoding": { "color": { "value": "#555555" } }
-    },
-    { "name": "PSTOL1", "encoding": { "color": { "value": "#1f5fa8" } } }
+      "encoding": {
+        "color": {
+          "value": "#555555"
+        }
+      }
+    }
   ],
-  "legend": { "show": false },
-  "labels": { "repeats": { "show": false } }
+  "genes": {
+    "data": {
+      "url": "genes.bed"
+    },
+    "encoding": {
+      "color": {
+        "field": "gene",
+        "scale": {
+          "type": "ordinal",
+          "domain": ["PSTOL1"],
+          "range": ["#1f5fa8"],
+          "unknown": "#888888"
+        }
+      }
+    }
+  },
+  "legend": {
+    "show": false
+  },
+  "labels": {
+    "repeats": {
+      "show": false
+    }
+  }
 }

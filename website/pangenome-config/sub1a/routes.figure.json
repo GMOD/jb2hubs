@@ -1,0 +1,55 @@
+{
+  "width": 640,
+  "height": 480,
+  "data": {
+    "url": "routes.gfa.gz",
+    "reference": "Kasalath#1#chr9"
+  },
+  "layout": {
+    "mode": "force",
+    "engine": "fmmm",
+    "quality": 4
+  },
+  "walks": [
+    {
+      "name": "Kasalath#1#chr9",
+      "encoding": {
+        "color": {
+          "value": "#1f9e3a"
+        }
+      }
+    },
+    {
+      "name": "Nipponbare#1#chr9",
+      "encoding": {
+        "color": {
+          "value": "#555555"
+        }
+      }
+    }
+  ],
+  "genes": {
+    "data": {
+      "url": "genes.bed"
+    },
+    "encoding": {
+      "color": {
+        "field": "gene",
+        "scale": {
+          "type": "ordinal",
+          "domain": ["SUB1A"],
+          "range": ["#1f5fa8"],
+          "unknown": "#888888"
+        }
+      }
+    }
+  },
+  "legend": {
+    "show": false
+  },
+  "labels": {
+    "repeats": {
+      "show": false
+    }
+  }
+}

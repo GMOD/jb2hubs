@@ -15,7 +15,6 @@
 // Declined in the minigraph build, since its sidecar did not show the paper's
 // allele or no text states it:
 // - PROG1: no 110 kb RPAD insertion for the three O. rufipogon members
-// - Sub1A: no insertion between Sub1C and Sub1B, and no paper gives its span
 // - DPL1: Kasalath, 9311 and four SL lines carry 520 bp inside the gene, but
 //   only GenBank AB534829 calls it a transposon; Mizuta et al. 2010's abstract
 //   says no more than that DPL1 is disrupted in indica
@@ -23,6 +22,7 @@
 
 import { GL7_ROWS } from './pangenomeGl7Rows.ts'
 import { PSTOL1_ROWS } from './pangenomePstol1Rows.ts'
+import { SUB1A_ROWS } from './pangenomeSub1aRows.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
@@ -138,7 +138,7 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
       figure: {
         src: 'https://jbrowse.org/pangenome/rice-agis1/pstol1-routes.svg',
         width: 560,
-        height: 340,
+        height: 322,
         alt: 'Two routes through one stretch of DNA. PI653432 goes round a long loop of extra DNA that holds the gene PSTOL1. The reference genome takes a shorter route without it.',
         key: [
           { color: '#1f9e3a', name: 'PI653432', text: 'has PSTOL1' },
@@ -148,6 +148,7 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
             text: 'takes a shorter route: no PSTOL1',
           },
         ],
+        genes: [{ color: '#1f5fa8', mark: 'outline', name: 'PSTOL1 gene' }],
         notes: [
           'Each line follows chromosome 12 of one rice genome. They run together where the DNA is the same. The loop is the stretch marked by the orange bars below. PI653432 is the name of a rice line.',
         ],
@@ -155,6 +156,53 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
       about: [
         'Each row is one rice genome. The orange bar is a stretch of about 110 kb that holds PSTOL1, and the small mark below it is the gene. Pale orange bands join that stretch where it matches in neighboring rows, and gray bands join matching DNA on either side. White means no match of 1.5 kb or more. The reference is the variety Nipponbare.',
         "PSTOL1 is in 17 of the 48 rice genomes in this pangenome, and 12 of those have it whole. The other five are broken: an early stop, a break or extra DNA changes the protein or cuts it short. SL120's copy, in red, has an early stop. An error in an assembled genome can look the same. The gene was found by searching each genome's own DNA for the protein.",
+      ],
+    },
+  },
+  {
+    id: 'sub1a',
+    gene: 'SUB1A',
+    names: ['Sub1A', 'SUB1'],
+    fullName: 'Flood survival gene, which the reference genome lacks',
+    // The gene lies past SUB1B, not between it and SUB1C, so the minigraph
+    // build's search between them found nothing.
+    chrom: 'chr9',
+    start: 10_701_000,
+    end: 10_774_000,
+    lanes: {
+      trackId: 'rice_sub1a_rows',
+      rows: SUB1A_ROWS,
+      title: 'Who has SUB1A, in four genomes',
+      rowHeight: 100,
+      inlineFrom: 800,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/rice-agis1/sub1a-routes.svg',
+        width: 560,
+        height: 290,
+        alt: 'Two routes through one stretch of DNA. Kasalath goes round a long arc of extra DNA that holds the gene SUB1A. The reference genome takes a shorter route without it. Both share the genes SUB1C and SUB1B.',
+        key: [
+          {
+            color: '#1f9e3a',
+            name: 'Kasalath',
+            text: 'has SUB1A, in the form that helps',
+          },
+          {
+            color: '#555555',
+            name: 'Reference',
+            text: 'takes a shorter route: no SUB1A',
+          },
+        ],
+        genes: [
+          { color: '#1f5fa8', mark: 'outline', name: 'SUB1A gene' },
+          { color: '#888888', mark: 'outline', name: 'Genes beside it' },
+        ],
+        notes: [
+          'Each line follows chromosome 9 of one rice genome. They run together where the DNA is the same. Thick lines are DNA, and thin lines only join it up: the reference has about 28 kb where Kasalath has 95.',
+        ],
+      },
+      about: [
+        'Each row is one rice genome. The orange bar is a stretch of 90 to 95 kb that holds SUB1A, and the blue mark below it is the gene. The gray marks are its relatives SUB1C and SUB1B, which every genome here has. Pale orange bands join the stretch where it matches in neighboring rows, and gray bands join matching DNA on either side. White is where no long match was found.',
+        'SUB1A is in 12 of the 48 rice genomes in this pangenome, whole in all of them. Four, Kasalath among them, have the form that helps in a flood. Eight, IR64 among them, have the form that does not. Having the gene does not prove that a plant would survive.',
       ],
     },
   },
@@ -280,6 +328,24 @@ export const RICE_KNOWN_ALLELES: KnownAllele[] = [
       {
         label: 'Vigueira et al. 2016, BMC Plant Biol',
         url: 'https://doi.org/10.1186/s12870-016-0783-7',
+      },
+    ],
+  },
+  {
+    id: 'sub1a',
+    name: 'SUB1A, present or absent',
+    chrom: 'chr9',
+    start: 10_737_098,
+    end: 10_765_044,
+    about:
+      'SUB1A can help rice live through a flood. Most rice dies within a week under water, but a few varieties with one form of this gene last up to two weeks. Other rice has a second form, which does not help, or no SUB1A at all, like the reference genome.',
+    inPanel:
+      'the flood-tolerant form in CW09, Kasalath, SL022 and SL190; the other form in 9311, Cempo-Abang, Cempo-Ireng, IR64, PI653432, SL010, SL133 and YZ-2',
+    drawn: [{ gain: true, bp: 90_400, left: 27_900, label: 'SUB1A present' }],
+    citations: [
+      {
+        label: 'Xu et al. 2006, Nature',
+        url: 'https://doi.org/10.1038/nature04920',
       },
     ],
   },

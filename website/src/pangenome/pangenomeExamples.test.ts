@@ -41,7 +41,7 @@ test('a locus is an example under its own name, on its launch window', () => {
       id: 'pga',
       label: 'PGA3/4/5',
       names: ['PGA', 'PGA3', 'PGA4', 'PGA5'],
-      description: 'Stomach enzyme genes, one to six on the chromosomes shown',
+      description: 'Stomach enzyme genes, one to seven on a chromosome',
       region: 'chr11:61,195,001-61,258,000',
     },
   )

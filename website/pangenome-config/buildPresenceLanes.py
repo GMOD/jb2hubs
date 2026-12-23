@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The lanes a page opens at a gene some genomes have and others lack, each row joined to the row above: RPM1 and PSTOL1.
+"""The lanes a page opens at a gene some genomes have and others lack, each row joined to the row above: RPM1, HPA1,
+PSTOL1 and SUB1A.
 
-usage: buildPresenceLanes.py <rpm1|pstol1> <windows dir>      needs minimap2 and miniprot; downloads what <windows dir> lacks
+usage: buildPresenceLanes.py <rpm1|hpa1|pstol1|sub1a> <windows dir>      needs minimap2 and miniprot; downloads what <windows dir> lacks
 
 Writes <locus>.paf, a gene and a stretch BED for each assembly, the tracks that read them in the config, and the page's
 rows, ../src/pangenome/pangenome<Locus>Rows.ts. Run oxfmt on the rows after it.
@@ -25,11 +26,21 @@ LOCI = {
         # assembly, haplotype, PanSN, source (None: read from rpm1/windows.fa.gz), start, end, label, state
         rows=[('GCF_000001735.4', 'TAIR10', 'TAIR10#1', None, 0, 0, 'Reference', 'has'), ('Angit-1.1', 'Angit-1#1', 'Angit-1#1', None, 0, 0, 'Angit-1', 'has'),
               ('KBS-Mac-74.1', 'KBS-Mac-74#1', 'KBS-Mac-74#1', None, 0, 0, 'KBS-Mac-74', 'no'), ('Elh-2.1', 'Elh-2#1', 'Elh-2#1', None, 0, 0, 'Elh-2', 'no')]),
+    'hpa1': dict(
+        out='arabidopsis-tair10', reference='GCF_000001735.4', genome=None, gene='HPA1', exons=7, seq='Chr5', min_bp=300, rows_name='Hpa1',
+        proteins=dict(AT5G10320='NP_196594.2', HPA1='NP_568226.1', AT5G10340='NP_196596.1', AT5G10350='NP_196597.1'), track='HPA1 and the genes beside it in four Arabidopsis lines',
+        rows=[('GCF_000001735.4', 'TAIR10', 'TAIR10#1', None, 0, 0, 'Reference', 'has'), ('KBS-Mac-74.1', 'KBS-Mac-74#1', 'KBS-Mac-74#1', None, 0, 0, 'KBS-Mac-74', 'has'),
+              ('Elh-2.1', 'Elh-2#1', 'Elh-2#1', None, 0, 0, 'Elh-2', 'no'), ('Qar-8a.1', 'Qar-8a#1', 'Qar-8a#1', None, 0, 0, 'Qar-8a', 'no')]),
     'pstol1': dict(
-        out='rice-agis1', reference='GCF_034140825.1', genome='GCF_034140825.1', gene='PSTOL1', seq='chr12', min_bp=1500, rows_name='Pstol1',
+        out='rice-agis1', reference='GCF_034140825.1', genome='GCF_034140825.1', gene='PSTOL1', seq='chr12', reference_bp=23931887, min_bp=1500, rows_name='Pstol1',
         proteins=dict(PSTOL1='BAK26566.1'), track='PSTOL1 and the stretch of DNA that holds it in four rice genomes',
         rows=[('GCF_034140825.1', 'Nipponbare', 'Nipponbare#1', 'chr12', 15836422, 15901428, 'Reference', 'no'), ('PI653432.1', 'PI653432#1', 'PI653432#1', 'CM147562.1', 15035000, 15227178, 'PI653432', 'has'),
               ('SL084.1', 'SL084#1', 'SL084#1', 'CM124533.1', 14850242, 15043000, 'SL084', 'has'), ('SL120.1', 'SL120#1', 'SL120#1', 'CM124509.1', 15081590, 15260000, 'SL120', 'broken')]),
+    'sub1a': dict(
+        out='rice-agis1', reference='GCF_034140825.1', genome='GCF_034140825.1', gene='SUB1A', seq='chr9', reference_bp=27474823, min_bp=1500, rows_name='Sub1a',
+        proteins=dict(SUB1C='BAT07270.1', SUB1B='BAT07272.1', SUB1A='AAZ06207.1'), track='SUB1A and the genes beside it in four rice genomes',
+        rows=[('GCF_034140825.1', 'Nipponbare', 'Nipponbare#1', 'chr9', 10701500, 10773500, 'Reference', 'no'), ('IR64.1', 'IR64#1', 'IR64#1', 'CM146211.1', 7509000, 7648000, 'IR64', 'has'),
+              ('Kasalath.1', 'Kasalath#1', 'Kasalath#1', 'CM146179.1', 6859500, 7005500, 'Kasalath', 'has'), ('SL084.1', 'SL084#1', 'SL084#1', 'CM124530.1', 7329000, 7384700, 'SL084', 'no')]),
 }
 L = LOCI[LOCUS]; OUT = f'{HERE}/{L["out"]}'; GENE = L['gene']
 
@@ -47,12 +58,12 @@ class Row:
         if source is None: self.seq, self.start, self.size, self.bases = stored(haplotype)
         else:
             self.start, self.bases = start, window(WINDOWS, L['genome'], source, start, end)
-            self.size = 23931887 if assembly == L['reference'] else genbank_length(WINDOWS, source, f'{OUT}/{assembly}.chrom.sizes', self.seq)
+            self.size = L['reference_bp'] if assembly == L['reference'] else genbank_length(WINDOWS, source, f'{OUT}/{assembly}.chrom.sizes', self.seq)
         assert 'N' * 10 not in self.bases, f'{assembly}: a gap here can hide the gene'
         self.genes = list(models(self.bases, {n: protein(WINDOWS, a) for n, a in L['proteins'].items()}))
         found = [g for g in self.genes if g['gene'] == GENE]
-        # RPM1 and PSTOL1 are one exon each: more means DNA has landed in the gene
-        for g in found: g['broken'] = g['broken'] or len(g['exons']) > 1
+        # more exons than the gene has (one unless LOCI says) means DNA has landed in it, fewer that a piece is gone
+        for g in found: g['broken'] = g['broken'] or len(g['exons']) != L.get('exons', 1)
         read = 'no' if not found else 'broken' if found[0]['broken'] else 'has'
         assert len(found) < 2 and read == state, f'{assembly}: reads as {read} with {len(found)}, not {state}'
         self.gene = found[0] if found else None

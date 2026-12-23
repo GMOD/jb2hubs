@@ -351,6 +351,24 @@ function Answer({
                         </span>
                       </li>
                     ))}
+                    {fold.figure.genes?.map(g => (
+                      <li key={g.name}>
+                        <span
+                          className={
+                            g.mark === 'outline'
+                              ? 'ui-outline-swatch'
+                              : 'ui-line-swatch'
+                          }
+                          style={
+                            g.mark === 'outline'
+                              ? { borderColor: g.color }
+                              : { background: g.color }
+                          }
+                          aria-hidden="true"
+                        />
+                        <span>{g.name}</span>
+                      </li>
+                    ))}
                   </ul>
                   {fold.figure.notes.map(note => (
                     <p

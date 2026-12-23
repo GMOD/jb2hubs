@@ -26,6 +26,9 @@ export interface LocusFigure {
   alt: string
   // what each line is, in the figure's own colours
   key: { color: string; name: string; text: string }[]
+  // the genes it marks: `outline` round the DNA that holds one, or a `line`
+  // beside it
+  genes?: { color: string; mark: 'outline' | 'line'; name: string }[]
   // how to read it, a paragraph each, under the key
   notes: string[]
 }
