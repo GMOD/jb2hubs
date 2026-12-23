@@ -109,10 +109,11 @@ the version.
 `website/pangenome-config/*.json`, asserts each config is served at the url the
 site links byte-for-byte as committed, and reports a newer published upstream
 version as STALE. `run.sh` runs it in `gate_pangenome_configs` (with
-`--allow-unpublished`, since the run publishes next) before `upload.sh`, on the
-staging path too. A config here falls out of date when upstream pushes, which no
-push-triggered CI in this repo can see, so this check is the only one that
-reports it.
+`--allow-unpublished`, since the run publishes next, so a config or data file in
+the tree and not in the bucket is reported, not failed) before `upload.sh`, on
+the staging path too. A config here falls out of date when upstream pushes,
+which no push-triggered CI in this repo can see, so this check is the only one
+that reports it.
 
 - **Probe the new version's urls instead of substituting strings.** HPRC v2.1 is
   one directory deeper than v2.0, under `/v2.1/<basename>/`.

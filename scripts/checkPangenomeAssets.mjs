@@ -99,9 +99,9 @@ const { values } = parseArgs({
     dir: { type: 'string' },
     json: { type: 'string' },
     // For a caller that is about to publish them itself: report the
-    // unpublished configs and do not fail on them. run.sh passes this, because
-    // its gate runs BEFORE its upload step and a config it is about to publish
-    // being unpublished is the expected state rather than a finding.
+    // unpublished configs and sidecars and do not fail on them. run.sh passes
+    // this, because its gate runs BEFORE its upload step and a file it is about
+    // to publish being unpublished is the expected state rather than a finding.
     'allow-unpublished': { type: 'boolean' },
   },
 })
@@ -206,6 +206,26 @@ const VERSION = /-v(\d+)\.(\d+)-/
 const publishedUrl = file =>
   `https://jbrowse.org/pangenome/${file.replace(/\.json$/, '')}/config.json`
 
+// The file in this tree that the next upload.sh puts at `url`, if there is one: a
+// config's sidecars are the files in the directory of its name. A new one is a
+// 404 until the upload that follows run.sh's gate. One whose stamp has the same
+// bytes was uploaded and is gone, and upload.sh would skip it, so it is no such file.
+function sidecarToUpload(file, url) {
+  const base = new URL('.', publishedUrl(file)).href
+  const name = url.startsWith(base) ? url.slice(base.length) : ''
+  const sidecars = path.join(dir, file.replace(/\.json$/, ''))
+  const local = path.join(sidecars, name)
+  const stamp = path.join(sidecars, `.${name}-uploaded`)
+  return /^[^./][^/]*$/.test(name) &&
+    fs.existsSync(local) &&
+    !(
+      fs.existsSync(stamp) &&
+      fs.readFileSync(stamp).equals(fs.readFileSync(local))
+    )
+    ? local
+    : undefined
+}
+
 const refs = []
 const configs = []
 for (const file of files) {
@@ -296,6 +316,7 @@ async function probe(url) {
 // run.sh's gate, and a request only counts as failed after `probe`'s retry, so
 // a slow edge still cannot pass for a missing file.
 const broken = []
+const newSidecars = []
 const primaryOnly = []
 const transient = []
 let nextRef = 0
@@ -307,7 +328,12 @@ await Promise.all(
       if (problem !== undefined) {
         const entry = { ...ref, problem: problem.why }
         if (problem.verdict === 'gone') {
-          broken.push(entry)
+          const local = sidecarToUpload(ref.file, ref.url)
+          if (local === undefined) {
+            broken.push(entry)
+          } else {
+            newSidecars.push({ ...entry, local })
+          }
         } else if (problem.verdict === 'primary-only') {
           primaryOnly.push(entry)
         } else {
@@ -317,7 +343,7 @@ await Promise.all(
     }
   }),
 )
-for (const list of [broken, primaryOnly, transient]) {
+for (const list of [broken, newSidecars, primaryOnly, transient]) {
   list.sort((a, b) => a.url.localeCompare(b.url))
 }
 
@@ -476,6 +502,11 @@ for (const u of unpublished) {
   console.log(`        ${u.url}`)
   console.log(`        run website/pangenome-config/upload.sh`)
 }
+for (const s of newSidecars) {
+  console.log(`  UNPUB ${s.file.padEnd(26)} ${s.problem}, not uploaded yet`)
+  console.log(`        ${s.local}`)
+  console.log(`        run website/pangenome-config/upload.sh`)
+}
 for (const u of propagating) {
   console.log(
     `  note  ${u.file.padEnd(26)} published, but the edge still serves the previous copy`,
@@ -522,6 +553,7 @@ if (values.json) {
         refs,
         stale,
         unpublished,
+        newSidecars,
         propagating,
         broken,
         primaryOnly,
@@ -534,7 +566,8 @@ if (values.json) {
   )
 }
 
-const fatalUnpublished = values['allow-unpublished'] ? [] : unpublished
+const allUnpublished = [...unpublished, ...newSidecars]
+const fatalUnpublished = values['allow-unpublished'] ? [] : allUnpublished
 if (
   broken.length > 0 ||
   inconsistent.length > 0 ||
@@ -543,14 +576,14 @@ if (
 ) {
   console.error(
     `\n${broken.length} url(s) gone, ${inconsistent.length} config(s) ` +
-      `mixing versions, ${fatalUnpublished.length} config(s) not published as ` +
-      `served, ${methodProblems.length} Method fold problem(s).`,
+      `mixing versions, ${fatalUnpublished.length} file(s) not published as ` +
+      `committed, ${methodProblems.length} Method fold problem(s).`,
   )
   process.exit(1)
 }
-if (unpublished.length > 0) {
+if (allUnpublished.length > 0) {
   console.log(
-    `\n${unpublished.length} config(s) are not published as committed. Not ` +
+    `\n${allUnpublished.length} file(s) are not published as committed. Not ` +
       `failing, because --allow-unpublished says the caller publishes them ` +
       `itself.`,
   )
