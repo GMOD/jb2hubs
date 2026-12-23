@@ -9,6 +9,7 @@ import { resetHgdownloadAnswers, setHgdownloadIntervalMs } from 'hubtools'
 import {
   checkIfFileAccessible,
   flushFileAccessCaches,
+  resetRenewals,
   setFileAccessCacheDir,
   setFileAccessCachesReadOnly,
 } from './checkIfFileAccessible.ts'
@@ -67,6 +68,7 @@ beforeEach(() => {
   process.env.CHECK_404 = 'true'
   setHgdownloadIntervalMs(0)
   resetHgdownloadAnswers()
+  resetRenewals()
 })
 
 afterEach(() => {
@@ -328,6 +330,22 @@ describe('checkIfFileAccessible', () => {
       )
     })
 
+    it('renews 25 entries a build, keeps the last answer of the rest, and still asks about a new url', async () => {
+      const urls = Array.from(
+        { length: 60 },
+        (_, i) => `https://hgdownload.soe.ucsc.edu/gbdb/hg38/g${i}.bw`,
+      )
+      seed(Object.fromEntries(urls.map(u => [u, Date.now() - 136 * DAY])), true)
+      stubFetch(responds(200))
+      const answers = await Promise.all(
+        urls.map(u => checkIfFileAccessible({ url: u, assembly })),
+      )
+      assert.equal(calls.length, 25)
+      assert.equal(answers.filter(ok => !ok).length, 35)
+      await checkIfFileAccessible({ url, assembly })
+      assert.equal(calls.length, 26)
+    })
+
     it('spreads expiry across 90 to 135 days by url', async () => {
       const urls = Array.from(
         { length: 200 },
@@ -336,6 +354,7 @@ describe('checkIfFileAccessible', () => {
       seed(Object.fromEntries(urls.map(u => [u, Date.now() - 110 * DAY])))
       stubFetch(responds(200))
       for (const u of urls) {
+        resetRenewals()
         await checkIfFileAccessible({ url: u, assembly })
       }
       assert.ok(calls.length > 20 && calls.length < 180, `${calls.length}`)

@@ -116,10 +116,13 @@ hgdownload with no pace:
   fetches run beside them. Every request to the hgdownload family through
   hubtools' `myfetch`, and every `checkIfFileAccessible` HEAD, now waits for a
   slot from `waitForHgdownloadSlot` (`hubtools/src/hgdownloadPace.ts`), one per
-  250 ms per process. The roughly 1,000 cache entries that expire each day take
-  about four minutes, and a cold hg38 cache at least 90 minutes.
+  250 ms per process. A build renews at most 25 expired cache entries and keeps
+  the last answer of the rest: on 2026-12-23, with 19,558 expired, hgdownload
+  stopped answering ada after 51 renewals in 13 s. A url with no entry is always
+  asked, so a cold hg38 cache still takes at least 90 minutes.
 - **`check-pangenome-assets`** keeps eight workers for our own bucket and sends
-  its hgdownload HEADs one per 250 ms.
+  its hgdownload HEADs through the same pacer, so it sends none while the mark
+  says hgdownload is refusing this host.
 
 The rsync phases, the chain PIF downloads (two jobs, one start a second) and
 `check-track-urls` (one a second, 300 a run, and none in run.sh's `--offline`

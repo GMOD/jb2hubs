@@ -125,6 +125,16 @@ function saveCheckResult(
   }
 }
 
+// Expired entries one build asks about again; the rest keep their last answer.
+// On 2026-12-23 19,558 had expired, and hgdownload stopped answering ada after
+// a build had renewed 51 of them at four a second.
+const RENEWALS_PER_BUILD = 25
+let renewalsLeft = RENEWALS_PER_BUILD
+
+export function resetRenewals() {
+  renewalsLeft = RENEWALS_PER_BUILD
+}
+
 const PROBE_ATTEMPTS = 3
 const PROBE_RETRY_DELAY_MS = 2000
 
@@ -180,15 +190,18 @@ export async function checkIfFileAccessible({
 
     if (cachedEntry) {
       const timeSinceLastCheck = Date.now() - cachedEntry.lastChecked
-      if (readOnly || timeSinceLastCheck < ttlMs(key)) {
+      if (
+        readOnly ||
+        timeSinceLastCheck < ttlMs(key) ||
+        renewalsLeft === 0 ||
+        hgdownloadRefuses(key)
+      ) {
         return !cachedEntry.blocked
       }
+      renewalsLeft--
     }
-    if (readOnly) {
+    if (readOnly || (!cachedEntry && hgdownloadRefuses(key))) {
       return true
-    }
-    if (hgdownloadRefuses(key)) {
-      return !cachedEntry?.blocked
     }
 
     const result = await probe(key, retryDelayMs)
