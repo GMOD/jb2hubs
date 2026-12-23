@@ -1000,9 +1000,13 @@ export const offCall = (truth, { span, threads }) =>
 // make no change of some size, with its label, its haplotypes and that size.
 // Where the worker falls back to the rows' haplotypes, `placed` names them
 export async function pageDrawing(dataset, examples, text) {
-  const { region, reading } = await regionAnswer(dataset, examples, text)
+  const { region, reading, formsError } = await regionAnswer(
+    dataset,
+    examples,
+    text,
+  )
   if (!reading) {
-    return { region }
+    return { region, readError: formsError?.name }
   }
   const panel = reading.tooManyUnplaced ? undefined : reading.panel
   const requested = panel
@@ -1069,18 +1073,16 @@ export async function truthFor(dataset, region, routes) {
 }
 
 // What a read says where no walk came back, apart from a refusal's own words
-export const NO_WALK_READ = 'no walk read'
+const NO_WALK_READ = 'no walk read'
 
 // A typed window read: the page's drawing and its truth. A window the worker
-// refuses, or with no walk read, has no drawing and says why
+// refuses, or with no walk read, has no drawing and says why, with the name of
+// the error (`readError`) where the read of the walk file failed
 export async function readChanges(dataset, examples, text) {
-  const { region, drawing, placed, row, refused } = await pageDrawing(
-    dataset,
-    examples,
-    text,
-  )
+  const { region, drawing, placed, row, refused, readError } =
+    await pageDrawing(dataset, examples, text)
   if (!drawing) {
-    return { region, refused: refused ?? NO_WALK_READ }
+    return { region, refused: refused ?? NO_WALK_READ, readError }
   }
   const routes = routesOf(drawing)
   const truth = await truthFor(dataset, region, routes)

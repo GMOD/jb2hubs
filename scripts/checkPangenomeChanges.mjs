@@ -42,6 +42,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 import {
@@ -51,7 +52,6 @@ import {
   hasCall,
   haplotypeOf,
   judge,
-  NO_WALK_READ,
   readChanges,
   routesOf,
   seededWindows,
@@ -894,15 +894,25 @@ const FAULTS = [
   },
 ].filter(f => windows.some(w => w.id === f.at))
 
-// A window read, read once more where no walk came back: a dropped read of
-// the hosted walk file says the same as a window with no walk, and one failed
-// a release on a window that read whole alone. A refusal in the worker's own
-// words stands on the first read
+// A window read, and read again after each of these waits while the read of the
+// walk file fails, as it does on a dropped request or past gfa-tabix's deadline
+// on a busy machine. A failed read has failed two bandage-core releases on
+// windows that read whole alone. A window with no walk, one too large to read,
+// and a refusal in the worker's own words stand on the first read
+const RETRY_WAITS_MS = [2_000, 10_000, 30_000, 60_000]
 async function readWindow(region) {
-  const read = await readChanges(DATASET, examples, region)
-  return read.refused === NO_WALK_READ
-    ? readChanges(DATASET, examples, region)
-    : read
+  let read = await readChanges(DATASET, examples, region)
+  for (const wait of RETRY_WAITS_MS) {
+    if (!read.readError || read.readError === 'WalkFormsTooLarge') {
+      break
+    }
+    console.log(
+      `       ${region}: ${read.readError}, read again in ${wait / 1000} s`,
+    )
+    await setTimeout(wait)
+    read = await readChanges(DATASET, examples, region)
+  }
+  return read
 }
 
 // The reads the faults are planted in, kept
