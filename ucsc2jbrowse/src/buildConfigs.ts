@@ -36,6 +36,7 @@
 // Everything else goes to stderr.
 import fs from 'fs'
 import path from 'path'
+import { setImmediate } from 'timers/promises'
 
 import {
   alignmentSettings,
@@ -306,6 +307,10 @@ await mapWithConcurrency(names, 4, async assemblyName => {
     }
     const steps = hubUrl(genome) ? STEPS : [...GOLDEN_PATH_STEPS, ...STEPS]
     for (const s of steps) {
+      // Most steps are synchronous, so without this the whole build is one turn
+      // of the event loop: an answer hgdownload gave in 0.2 s was read 36 s
+      // later, or not before the request's timeout.
+      await setImmediate()
       const counts = await s.run(ctx)
       let perStep = totals.get(s.name)
       if (!perStep) {

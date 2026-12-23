@@ -141,7 +141,7 @@ async function probe(key: string, retryDelayMs: number): Promise<ProbeResult> {
     try {
       const response = await hgdownloadFetch(key, {
         method: 'HEAD',
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        timeoutMs: FETCH_TIMEOUT_MS,
       })
       if (response.ok || isDefinitiveStatus(response.status)) {
         return { response }

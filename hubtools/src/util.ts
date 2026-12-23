@@ -57,9 +57,7 @@ export function isUnanswered(error: unknown) {
 }
 
 export async function myfetch(url: string, timeoutMs = FETCH_TIMEOUT_MS) {
-  const res = await hgdownloadFetch(url, {
-    signal: AbortSignal.timeout(timeoutMs),
-  })
+  const res = await hgdownloadFetch(url, { timeoutMs })
   if (!res.ok) {
     await res.body?.cancel()
     throw new HttpError(res.status, url)

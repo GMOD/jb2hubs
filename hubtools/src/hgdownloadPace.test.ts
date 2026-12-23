@@ -148,6 +148,57 @@ describe('the unanswered-request limit', () => {
     }
   })
 
+  it('holds callers at the limit until the requests in flight settle', async () => {
+    setHgdownloadIntervalMs(0)
+    const calls = stubFetch(
+      () =>
+        new Promise(resolve =>
+          setTimeout(() => {
+            resolve(new Response('ok'))
+          }, 50),
+        ),
+    )
+    const answers = await Promise.all(
+      Array.from({ length: 30 }, (_, i) =>
+        hgdownloadFetch(`${primary}?${i}`, {}),
+      ),
+    )
+    assert.ok(answers.every(r => r.ok))
+    assert.equal(calls.length, 30)
+  })
+
+  it('gives callers released by an answer a slot each, not a burst', async () => {
+    setHgdownloadIntervalMs(20)
+    const sent: number[] = []
+    stubFetch(() => {
+      sent.push(Date.now())
+      return new Promise(resolve =>
+        setTimeout(() => {
+          resolve(new Response('ok'))
+        }, 300),
+      )
+    })
+    await Promise.all(
+      Array.from({ length: 14 }, (_, i) =>
+        hgdownloadFetch(`${primary}?${i}`, {}),
+      ),
+    )
+    const gaps = sent.slice(1).map((at, i) => at - sent[i]!)
+    assert.ok(Math.min(...gaps) >= 15, gaps.join(' '))
+  })
+
+  it('starts the timeout at the send, not while waiting for a slot', async () => {
+    setHgdownloadIntervalMs(80)
+    globalThis.fetch = (_, init) =>
+      init?.signal?.aborted
+        ? Promise.reject(new TypeError('timed out before it was sent'))
+        : Promise.resolve(new Response('ok'))
+    const answers = await Promise.all(
+      [1, 2, 3].map(i => hgdownloadFetch(`${primary}?${i}`, { timeoutMs: 50 })),
+    )
+    assert.ok(answers.every(r => r.ok))
+  })
+
   it('lets one request through every five minutes to see whether the host is back', async () => {
     setHgdownloadIntervalMs(0)
     const calls = stubFetch(refused)
@@ -236,6 +287,27 @@ describe('the mark a refusal leaves for later runs', () => {
     await assert.rejects(hgdownloadFetch(primary, {}), HgdownloadNotAnswering)
     assert.equal(calls.length, 1)
     assert.ok(Date.now() - fs.statSync(file).mtimeMs < 60_000)
+  })
+
+  it('holds callers while the one request after the hour is in flight', async () => {
+    setHgdownloadIntervalMs(0)
+    const file = markFile()
+    markAgo(file, 2 * 60 * 60 * 1000)
+    const calls = stubFetch(
+      () =>
+        new Promise(resolve =>
+          setTimeout(() => {
+            resolve(new Response('back'))
+          }, 50),
+        ),
+    )
+    const first = hgdownloadFetch(primary, {})
+    await new Promise(resolve => setTimeout(resolve, 10))
+    const second = hgdownloadFetch(`${primary}?2`, {})
+    assert.equal(calls.length, 1)
+    assert.equal((await first).ok, true)
+    assert.equal((await second).ok, true)
+    assert.equal(fs.existsSync(file), false)
   })
 
   it('is removed by an answer', async () => {

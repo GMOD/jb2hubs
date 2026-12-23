@@ -24,8 +24,17 @@ let intervalMs = 250
 let nextSlotAt = 0
 
 // A request counts as unanswered from the moment it is sent until its answer
-// arrives, so requests stalled in flight count toward the limit too.
-const hosts = new Map<string, { unanswered: number; lastSentAt: number }>()
+// arrives, so requests stalled in flight count toward the limit too. Being in
+// flight is not a refusal, though: at the limit, callers wait for the requests
+// in flight to settle before they are turned away.
+interface HostState {
+  unanswered: number
+  lastSentAt: number
+  inFlight: number
+  waiting: (() => void)[]
+}
+
+const hosts = new Map<string, HostState>()
 
 let backoffFile = process.env.HGDOWNLOAD_BACKOFF_FILE
 let markedAt: number | undefined
@@ -41,7 +50,7 @@ function readMark() {
   return markedAt
 }
 
-function hostState(name: string) {
+function hostState(name: string): HostState | undefined {
   const at = readMark()
   return (
     hosts.get(name) ??
@@ -50,6 +59,8 @@ function hostState(name: string) {
       : {
           unanswered: UNANSWERED_LIMIT,
           lastSentAt: at + RESTING_MS - RETRY_AFTER_MS,
+          inFlight: 0,
+          waiting: [],
         })
   )
 }
@@ -102,20 +113,26 @@ export function setHgdownloadBackoffFile(file: string | undefined) {
   markRead = false
 }
 
-/**
- * Whether `url` is on an hgdownload host this run has stopped asking: one that
- * left UNANSWERED_LIMIT requests in a row unanswered, until RETRY_AFTER_MS
- * since its last request lets one more through to see whether it is back.
- */
-export function hgdownloadRefuses(url: string) {
+// The state of `url`'s host while it may be sent nothing more
+function hostAtLimit(url: string) {
   const host = HGDOWNLOAD_URL.test(url)
     ? hostState(new URL(url).hostname)
     : undefined
-  return (
-    !!host &&
+  return host &&
     host.unanswered >= UNANSWERED_LIMIT &&
     Date.now() - host.lastSentAt < RETRY_AFTER_MS
-  )
+    ? host
+    : undefined
+}
+
+/**
+ * Whether `url` is on an hgdownload host this run has stopped asking: one that
+ * left UNANSWERED_LIMIT requests in a row unanswered, none of them still in
+ * flight, until RETRY_AFTER_MS since its last request lets one more through to
+ * see whether it is back.
+ */
+export function hgdownloadRefuses(url: string) {
+  return hostAtLimit(url)?.inFlight === 0
 }
 
 // A timer can fire a millisecond before Date.now() reaches its slot, so the
@@ -134,21 +151,39 @@ async function waitForSlot() {
  */
 export async function waitForHgdownloadSlot(url: string) {
   if (HGDOWNLOAD_URL.test(url)) {
-    if (hgdownloadRefuses(url)) {
-      throw new HgdownloadNotAnswering(url)
-    }
-    await waitForSlot()
-    if (hgdownloadRefuses(url)) {
-      throw new HgdownloadNotAnswering(url)
-    }
+    // a caller released by an answer takes a new slot, so waiters do not burst
+    do {
+      await waitForVerdict(url)
+      await waitForSlot()
+    } while (hostAtLimit(url))
     recordSent(url)
+  }
+}
+
+async function waitForVerdict(url: string) {
+  let host = hostAtLimit(url)
+  while (host) {
+    const { inFlight, waiting } = host
+    if (inFlight === 0) {
+      throw new HgdownloadNotAnswering(url)
+    }
+    await new Promise<void>(resolve => {
+      waiting.push(resolve)
+    })
+    host = hostAtLimit(url)
   }
 }
 
 function recordSent(url: string) {
   const name = new URL(url).hostname
-  const host = hostState(name) ?? { unanswered: 0, lastSentAt: 0 }
+  const host = hostState(name) ?? {
+    unanswered: 0,
+    lastSentAt: 0,
+    inFlight: 0,
+    waiting: [],
+  }
   host.unanswered++
+  host.inFlight++
   host.lastSentAt = Date.now()
   hosts.set(name, host)
   if (host.unanswered >= UNANSWERED_LIMIT) {
@@ -169,12 +204,36 @@ function recordAnswered(url: string) {
   clearMark()
 }
 
-/** fetch, paced and counted against the hgdownload family's answers */
-export async function hgdownloadFetch(url: string, init: RequestInit) {
-  await waitForHgdownloadSlot(url)
-  const response = await fetch(url, init)
-  if (response.ok || isDefinitiveStatus(response.status)) {
-    recordAnswered(url)
+function recordSettled(url: string) {
+  const host = hosts.get(new URL(url).hostname)
+  if (host) {
+    host.inFlight--
+    for (const resolve of host.waiting.splice(0)) {
+      resolve()
+    }
   }
-  return response
+}
+
+/**
+ * fetch, paced and counted against the hgdownload family's answers. The
+ * timeout runs from the send, not from the wait for a slot.
+ */
+export async function hgdownloadFetch(
+  url: string,
+  { method, timeoutMs }: { method?: string; timeoutMs?: number },
+) {
+  await waitForHgdownloadSlot(url)
+  try {
+    const response = await fetch(url, {
+      method,
+      signal:
+        timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs),
+    })
+    if (response.ok || isDefinitiveStatus(response.status)) {
+      recordAnswered(url)
+    }
+    return response
+  } finally {
+    recordSettled(url)
+  }
 }

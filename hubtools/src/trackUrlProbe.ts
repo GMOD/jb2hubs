@@ -59,10 +59,7 @@ export function createProber({
   async function ask(url: string): Promise<Answer | undefined> {
     await throttle()
     try {
-      const res = await hgdownloadFetch(url, {
-        method: 'HEAD',
-        signal: AbortSignal.timeout(timeoutMs),
-      })
+      const res = await hgdownloadFetch(url, { method: 'HEAD', timeoutMs })
       return { status: res.status, ok: res.ok }
     } catch (e) {
       if (!isUnanswered(e)) {
