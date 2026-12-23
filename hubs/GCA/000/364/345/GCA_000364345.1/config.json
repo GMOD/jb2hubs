@@ -111,9 +111,9 @@
           "color": "12,12,120",
           "shortLabel": "RefSeq All",
           "type": "bigGenePred",
-          "urls": "name2=\"https://www.ncbi.nlm.nih.gov/gene/$D/?term=$$\" geneName=\"https://www.ncbi.nlm.nih.gov/gene/$$\" geneName2=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\"",
-          "labelFields": "name,geneName,geneName2",
-          "defaultLabelFields": "geneName2",
+          "urls": "name2=\"https://www.ncbi.nlm.nih.gov/gene/?term=$$\" geneName=\"https://www.ncbi.nlm.nih.gov/gene/$$\" geneName2=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\"",
+          "labelFields": "name2,geneName,geneName2",
+          "defaultLabelFields": "name2",
           "searchIndex": "name",
           "searchTrix": "ixIxx/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeq.ix",
           "bigDataUrl": "bbi/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeq.bb",
@@ -133,10 +133,10 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/bbi/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeq.bb",
-        "aggregateField": "geneName2"
+        "aggregateField": "name2"
       },
       "formatDetails": {
-        "subfeatures": "jexl:{'name2':feature.name2?(replaceAll((''+feature.name2),',','')==(''+feature.name2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+'GCA_000364345.1'+'/?term='+split((''+feature.name2),'|')[0]+'\">'+(split((''+feature.name2),'|')[1]?split((''+feature.name2),'|')[1]:(''+feature.name2))+'</a>':feature.name2):feature.name2,'geneName':feature.geneName?(replaceAll((''+feature.geneName),',','')==(''+feature.geneName)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.geneName),'|')[0]+'\">'+(split((''+feature.geneName),'|')[1]?split((''+feature.geneName),'|')[1]:(''+feature.geneName))+'</a>':feature.geneName):feature.geneName,'geneName2':feature.geneName2?(replaceAll((''+feature.geneName2),',','')==(''+feature.geneName2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.geneName2),'|')[0]+'\">'+(split((''+feature.geneName2),'|')[1]?split((''+feature.geneName2),'|')[1]:(''+feature.geneName2))+'</a>':feature.geneName2):feature.geneName2}"
+        "subfeatures": "jexl:{'name2':feature.name2?(replaceAll((''+feature.name2),',','')==(''+feature.name2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/?term='+split((''+feature.name2),'|')[0]+'\">'+(split((''+feature.name2),'|')[1]?split((''+feature.name2),'|')[1]:(''+feature.name2))+'</a>':feature.name2):feature.name2,'geneName':feature.geneName?(replaceAll((''+feature.geneName),',','')==(''+feature.geneName)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.geneName),'|')[0]+'\">'+(split((''+feature.geneName),'|')[1]?split((''+feature.geneName),'|')[1]:(''+feature.geneName))+'</a>':feature.geneName):feature.geneName,'geneName2':feature.geneName2?(replaceAll((''+feature.geneName2),',','')==(''+feature.geneName2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.geneName2),'|')[0]+'\">'+(split((''+feature.geneName2),'|')[1]?split((''+feature.geneName2),'|')[1]:(''+feature.geneName2))+'</a>':feature.geneName2):feature.geneName2}"
       },
       "displays": [
         {
@@ -157,9 +157,9 @@
           "shortLabel": "RefSeq Curated",
           "longLabel": "NCBI RefSeq genes, curated subset (NM_*, NR_*, NP_* or YP_*)",
           "type": "bigGenePred",
-          "urls": "name2=\"https://www.ncbi.nlm.nih.gov/gene/$D/?term=$$\" geneName=\"https://www.ncbi.nlm.nih.gov/gene/$$\" geneName2=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\"",
-          "labelFields": "name,geneName,geneName2",
-          "defaultLabelFields": "geneName2",
+          "urls": "name2=\"https://www.ncbi.nlm.nih.gov/gene/?term=$$\" geneName=\"https://www.ncbi.nlm.nih.gov/gene/$$\" geneName2=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\"",
+          "labelFields": "name2,geneName,geneName2",
+          "defaultLabelFields": "name2",
           "searchIndex": "name",
           "searchTrix": "ixIxx/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeqCurated.ix",
           "idXref": "ncbiRefSeqLink mrnaAcc name",
@@ -178,10 +178,10 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/bbi/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeqCurated.bb",
-        "aggregateField": "geneName2"
+        "aggregateField": "name2"
       },
       "formatDetails": {
-        "subfeatures": "jexl:{'name2':feature.name2?(replaceAll((''+feature.name2),',','')==(''+feature.name2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+'GCA_000364345.1'+'/?term='+split((''+feature.name2),'|')[0]+'\">'+(split((''+feature.name2),'|')[1]?split((''+feature.name2),'|')[1]:(''+feature.name2))+'</a>':feature.name2):feature.name2,'geneName':feature.geneName?(replaceAll((''+feature.geneName),',','')==(''+feature.geneName)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.geneName),'|')[0]+'\">'+(split((''+feature.geneName),'|')[1]?split((''+feature.geneName),'|')[1]:(''+feature.geneName))+'</a>':feature.geneName):feature.geneName,'geneName2':feature.geneName2?(replaceAll((''+feature.geneName2),',','')==(''+feature.geneName2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.geneName2),'|')[0]+'\">'+(split((''+feature.geneName2),'|')[1]?split((''+feature.geneName2),'|')[1]:(''+feature.geneName2))+'</a>':feature.geneName2):feature.geneName2}"
+        "subfeatures": "jexl:{'name2':feature.name2?(replaceAll((''+feature.name2),',','')==(''+feature.name2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/?term='+split((''+feature.name2),'|')[0]+'\">'+(split((''+feature.name2),'|')[1]?split((''+feature.name2),'|')[1]:(''+feature.name2))+'</a>':feature.name2):feature.name2,'geneName':feature.geneName?(replaceAll((''+feature.geneName),',','')==(''+feature.geneName)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.geneName),'|')[0]+'\">'+(split((''+feature.geneName),'|')[1]?split((''+feature.geneName),'|')[1]:(''+feature.geneName))+'</a>':feature.geneName):feature.geneName,'geneName2':feature.geneName2?(replaceAll((''+feature.geneName2),',','')==(''+feature.geneName2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.geneName2),'|')[0]+'\">'+(split((''+feature.geneName2),'|')[1]?split((''+feature.geneName2),'|')[1]:(''+feature.geneName2))+'</a>':feature.geneName2):feature.geneName2}"
       },
       "displays": [
         {
@@ -243,9 +243,9 @@
           "shortLabel": "RefSeq Predicted",
           "longLabel": "NCBI RefSeq genes, predicted subset (XM_* or XR_*)",
           "type": "bigGenePred",
-          "urls": "name2=\"https://www.ncbi.nlm.nih.gov/gene/$D/?term=$$\" geneName=\"https://www.ncbi.nlm.nih.gov/gene/$$\" geneName2=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\"",
-          "labelFields": "name,geneName,geneName2",
-          "defaultLabelFields": "geneName2",
+          "urls": "name2=\"https://www.ncbi.nlm.nih.gov/gene/?term=$$\" geneName=\"https://www.ncbi.nlm.nih.gov/gene/$$\" geneName2=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\"",
+          "labelFields": "name2,geneName,geneName2",
+          "defaultLabelFields": "name2",
           "searchIndex": "name",
           "searchTrix": "ixIxx/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeqPredicted.ix",
           "idXref": "ncbiRefSeqLink mrnaAcc name",
@@ -264,10 +264,10 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/bbi/GCA_000364345.1_Macaca_fascicularis_5.0.ncbiRefSeqPredicted.bb",
-        "aggregateField": "geneName2"
+        "aggregateField": "name2"
       },
       "formatDetails": {
-        "subfeatures": "jexl:{'name2':feature.name2?(replaceAll((''+feature.name2),',','')==(''+feature.name2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+'GCA_000364345.1'+'/?term='+split((''+feature.name2),'|')[0]+'\">'+(split((''+feature.name2),'|')[1]?split((''+feature.name2),'|')[1]:(''+feature.name2))+'</a>':feature.name2):feature.name2,'geneName':feature.geneName?(replaceAll((''+feature.geneName),',','')==(''+feature.geneName)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.geneName),'|')[0]+'\">'+(split((''+feature.geneName),'|')[1]?split((''+feature.geneName),'|')[1]:(''+feature.geneName))+'</a>':feature.geneName):feature.geneName,'geneName2':feature.geneName2?(replaceAll((''+feature.geneName2),',','')==(''+feature.geneName2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.geneName2),'|')[0]+'\">'+(split((''+feature.geneName2),'|')[1]?split((''+feature.geneName2),'|')[1]:(''+feature.geneName2))+'</a>':feature.geneName2):feature.geneName2}"
+        "subfeatures": "jexl:{'name2':feature.name2?(replaceAll((''+feature.name2),',','')==(''+feature.name2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/?term='+split((''+feature.name2),'|')[0]+'\">'+(split((''+feature.name2),'|')[1]?split((''+feature.name2),'|')[1]:(''+feature.name2))+'</a>':feature.name2):feature.name2,'geneName':feature.geneName?(replaceAll((''+feature.geneName),',','')==(''+feature.geneName)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.geneName),'|')[0]+'\">'+(split((''+feature.geneName),'|')[1]?split((''+feature.geneName),'|')[1]:(''+feature.geneName))+'</a>':feature.geneName):feature.geneName,'geneName2':feature.geneName2?(replaceAll((''+feature.geneName2),',','')==(''+feature.geneName2)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.geneName2),'|')[0]+'\">'+(split((''+feature.geneName2),'|')[1]?split((''+feature.geneName2),'|')[1]:(''+feature.geneName2))+'</a>':feature.geneName2):feature.geneName2}"
       },
       "displays": [
         {
@@ -388,38 +388,41 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "gc5Base",
+          "track": "gcOnFly",
           "shortLabel": "GC Percent",
           "longLabel": "GC Percent in 5-Base Windows",
           "group": "map",
           "visibility": "dense",
+          "type": "bigWig 0 100",
+          "bigDataUrl": "bbi/GCA_000364345.1_Macaca_fascicularis_5.0.gcOnFly.bw",
+          "gcOnFlyMaxDensity": "50000",
+          "syntheticTrack": "on",
+          "calcWinSize": "5",
           "autoScale": "Off",
+          "viewLimits": "30:70",
           "maxHeightPixels": "128:36:16",
           "graphTypeDefault": "Bar",
           "gridDefault": "OFF",
           "windowingFunction": "Mean",
           "color": "0,0,0",
           "altColor": "128,128,128",
-          "viewLimits": "30:70",
-          "type": "bigWig 0 100",
-          "bigDataUrl": "bbi/GCA_000364345.1_Macaca_fascicularis_5.0.gc5Base.bw",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/html/GCA_000364345.1_Macaca_fascicularis_5.0.gc5Base\">html/GCA_000364345.1_Macaca_fascicularis_5.0.gc5Base</a>"
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/html/GCA_000364345.1_Macaca_fascicularis_5.0.gcOnFly\">html/GCA_000364345.1_Macaca_fascicularis_5.0.gcOnFly</a>"
         }
       },
       "category": ["Mapping and Sequencing"],
-      "trackId": "GCA_000364345.1-gc5Base",
+      "trackId": "GCA_000364345.1-gcOnFly",
       "description": "GC Percent in 5-Base Windows",
       "assemblyNames": ["GCA_000364345.1"],
       "name": "GC Percent",
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/bbi/GCA_000364345.1_Macaca_fascicularis_5.0.gc5Base.bw"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/bbi/GCA_000364345.1_Macaca_fascicularis_5.0.gcOnFly.bw"
       },
       "displays": [
         {
           "type": "LinearWiggleDisplay",
-          "displayId": "GCA_000364345.1-gc5Base-LinearWiggleDisplay",
+          "displayId": "GCA_000364345.1-gcOnFly-LinearWiggleDisplay",
           "encoding": {
             "y": {
               "field": "score",
@@ -481,38 +484,39 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "evaSnp8",
-          "shortLabel": "EVA SNP Release 8",
-          "longLabel": "Short Genetic Variants from European Variant Archive Release 8",
+          "track": "evaSnp",
+          "shortLabel": "EVA SNP",
+          "longLabel": "Short Genetic Variants from European Variation Archive",
           "type": "bigBed 9 +",
           "visibility": "dense",
           "group": "varRep",
           "itemRgb": "on",
-          "bigDataUrl": "contrib/evaSnp8/evaSnp8.bb",
+          "bigDataUrl": "contrib/evaSnp/evaSnp.bb",
+          "dataVersion": "/gbdb/genark/GCA/000/364/345/GCA_000364345.1/contrib/evaSnp/version.txt",
           "url": "https://www.ebi.ac.uk/eva/?variant&accessionID=$$",
           "searchIndex": "name",
-          "mouseOver": "<b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Var type</b>: $ucscClass<br> <b>AA change</b>: $aaChange",
-          "filterValues.varClass": "SNV|SNV,deletion|Deletion,indel|Indel,insertion|Insertion,MNV|MNV,sequence_alteration|Sequence alteration",
+          "mouseOver": "<b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange",
+          "filterValues.varClass": "SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration",
           "filterLabel.varClass": "Variant class from EVA SO term",
           "filterLabel.ucscClass": "Functional effect per UCSC Variant Annotation",
-          "filterValues.ucscClass": "downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,intergenic_variant|Intergenic variant",
+          "filterValues.ucscClass": "downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant",
           "filterType.ucscClass": "multipleListOnlyOr",
           "filterValues.itemRgb": "255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants",
           "filterLabel.itemRgb": "General variant types by color grouping",
           "maxWindowCoverage": "250000",
           "maxItems": "1000000",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/contrib/evaSnp8/description\">contrib/evaSnp8/description</a>"
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/contrib/evaSnp/description\">contrib/evaSnp/description</a>"
         }
       },
       "category": ["Variation and Repeats"],
-      "trackId": "GCA_000364345.1-evaSnp8",
-      "description": "Short Genetic Variants from European Variant Archive Release 8",
+      "trackId": "GCA_000364345.1-evaSnp",
+      "description": "Short Genetic Variants from European Variation Archive",
       "assemblyNames": ["GCA_000364345.1"],
-      "name": "EVA SNP Release 8",
+      "name": "EVA SNP",
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/contrib/evaSnp8/evaSnp8.bb"
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/000/364/345/GCA_000364345.1/contrib/evaSnp/evaSnp.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'Outside Link':feature.name?'<a href=\"'+'https://www.ebi.ac.uk/eva/?variant&accessionID='+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
@@ -520,8 +524,8 @@
       "displays": [
         {
           "type": "LinearBasicDisplay",
-          "displayId": "GCA_000364345.1-evaSnp8-LinearBasicDisplay",
-          "tooltip": "jexl:`<b>Ref/Alt allele(s)</b>: ${get(feature,'ref')}>${get(feature,'alt')}<br> <b>Var type</b>: ${get(feature,'ucscClass')}<br> <b>AA change</b>: ${get(feature,'aaChange')}`"
+          "displayId": "GCA_000364345.1-evaSnp-LinearBasicDisplay",
+          "tooltip": "jexl:`<b>Ref/Alt allele(s)</b>: ${get(feature,'ref')}>${get(feature,'alt')}<br> <b>Consequence</b>: ${get(feature,'ucscClass')}<br> <b>AA change</b>: ${get(feature,'aaChange')}`"
         }
       ],
       "displayDefaults": {

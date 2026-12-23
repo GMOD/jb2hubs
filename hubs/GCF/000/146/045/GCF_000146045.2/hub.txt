@@ -1,6 +1,6 @@
 hub GCF_000146045.2 genome assembly
-shortLabel baker's yeast S288C (2014)
-longLabel baker's yeast S288C (2014)/Saccharomyces cerevisiae S288C/GCF_000146045.2_R64 genome assembly
+shortLabel brewer's yeast (S288C 2014)
+longLabel brewer's yeast (S288C 2014)/Saccharomyces cerevisiae S288C/GCF_000146045.2_R64 genome assembly
 useOneFile on
 email genome-www@soe.ucsc.edu
 descriptionUrl html/GCF_000146045.2_R64.description.html
@@ -8,12 +8,13 @@ descriptionUrl html/GCF_000146045.2_R64.description.html
 genome GCF_000146045.2
 taxId 559292
 groups groups.txt
-description baker's yeast S288C (2014)
+description brewer's yeast (S288C 2014)
 twoBitPath GCF_000146045.2.2bit
 twoBitBptUrl GCF_000146045.2.2bit.bpt
 chromSizes GCF_000146045.2.chrom.sizes.txt
 chromAliasBb GCF_000146045.2.chromAlias.bb
 chromAuthority ucsc
+codonTable NC_001224.1=3
 organism R64 Dec. 2014
 defaultPos NC_001136.10:510644-520644
 scientificName Saccharomyces cerevisiae S288C
@@ -309,12 +310,12 @@ baseColorDefault genomicCodons
 html html/GCF_000146045.2_R64.ensGene
 
 ##############################################################################
-# GCF_000002945.1 - brewer's yeast - Saccharomyces cerevisiae S288C - taxId: 559292
+# GCF_000002945.1 - fission yeast - Schizosaccharomyces pombe - taxId: 4896
 ##############################################################################
 track chainNetGCF_000002945.1
 compositeTrack on
-shortLabel brewer's yeast Chain/Net
-longLabel brewer's yeast (2014-12-17), Chain and Net Alignments
+shortLabel fission yeast Chain/Net
+longLabel fission yeast (2007-11-09), Chain and Net Alignments
 subGroup1 view Views chain=Chain net=Net
 dragAndDrop subTracks
 visibility hide
@@ -337,31 +338,40 @@ html html/GCF_000146045.2_R64.chainNet
         track chainGCF_000002945.1
         parent chainNetGCF_000002945.1Viewchain
         subGroups view=chain
-        shortLabel brewer's yeast Chain
-        longLabel brewer's yeast (2014-12-17) Chained Alignments
+        shortLabel fission yeast Chain
+        longLabel fission yeast (2007-11-09) Chained Alignments
         type bigChain GCF_000002945.1
         bigDataUrl bbi/GCF_000146045.2_R64.chainGCF_000002945.1.bb
         linkDataUrl bbi/GCF_000146045.2_R64.chainGCF_000002945.1Link.bb
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/000/002/945/GCF_000002945.1/GCF_000002945.1.2bit
         priority 1
 
         track chainSynGCF_000002945.1
         parent chainNetGCF_000002945.1Viewchain
         subGroups view=chain
-        shortLabel brewer's yeast synChain
-        longLabel brewer's yeast (2014-12-17) Syntenic Chained Alignments
+        shortLabel fission yeast synChain
+        longLabel fission yeast (2007-11-09) Syntenic Chained Alignments
         type bigChain GCF_000002945.1
         bigDataUrl bbi/GCF_000146045.2_R64.chainSynGCF_000002945.1.bb
         linkDataUrl bbi/GCF_000146045.2_R64.chainSynGCF_000002945.1Link.bb
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/000/002/945/GCF_000002945.1/GCF_000002945.1.2bit
         priority 2
 
         track chainRBestGCF_000002945.1
         parent chainNetGCF_000002945.1Viewchain
         subGroups view=chain
-        shortLabel brewer's yeast rbChain
-        longLabel brewer's yeast (2014-12-17) Reciprocal Best Chained Alignments
+        shortLabel fission yeast rbChain
+        longLabel fission yeast (2007-11-09) Reciprocal Best Chained Alignments
         type bigChain GCF_000002945.1
         bigDataUrl bbi/GCF_000146045.2_R64.chainRBestGCF_000002945.1.bb
         linkDataUrl bbi/GCF_000146045.2_R64.chainRBestGCF_000002945.1Link.bb
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/000/002/945/GCF_000002945.1/GCF_000002945.1.2bit
         priority 3
 
     track mafNetGCF_000002945.1Viewnet
@@ -373,8 +383,8 @@ html html/GCF_000146045.2_R64.chainNet
         track netGCF_000002945.1
         parent mafNetGCF_000002945.1Viewnet
         subGroups view=net
-        shortLabel brewer's yeast net
-        longLabel brewer's yeast (2014-12-17) Net Alignment
+        shortLabel fission yeast net
+        longLabel fission yeast (2007-11-09) Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_000146045.2_R64.GCF_000002945.1.net.bb
         summary bbi/GCF_000146045.2_R64.GCF_000002945.1.net.summary.bb
@@ -384,8 +394,8 @@ html html/GCF_000146045.2_R64.chainNet
         track synNetGCF_000002945.1
         parent mafNetGCF_000002945.1Viewnet
         subGroups view=net
-        shortLabel brewer's yeast synNet
-        longLabel brewer's yeast (2014-12-17) Syntenic Net Alignment
+        shortLabel fission yeast synNet
+        longLabel fission yeast (2007-11-09) Syntenic Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_000146045.2_R64.GCF_000002945.1.synNet.bb
         summary bbi/GCF_000146045.2_R64.GCF_000002945.1.synNet.summary.bb
@@ -395,8 +405,8 @@ html html/GCF_000146045.2_R64.chainNet
         track rbestNetGCF_000002945.1
         parent mafNetGCF_000002945.1Viewnet
         subGroups view=net
-        shortLabel brewer's yeast rbestNet
-        longLabel brewer's yeast (2014-12-17) Reciprocal Best Net Alignment
+        shortLabel fission yeast rbestNet
+        longLabel fission yeast (2007-11-09) Reciprocal Best Net Alignment
         type bigMaf
         bigDataUrl bbi/GCF_000146045.2_R64.GCF_000002945.1.rbestNet.bb
         summary bbi/GCF_000146045.2_R64.GCF_000002945.1.rbestNet.summary.bb
@@ -419,26 +429,27 @@ dataVersion VEuPathDB release 68
 html contrib/VEuPathDB/VEuPathDB
 # END genark contrib: VEuPathDB
 
-# BEGIN genark contrib: evaSnp8
-track evaSnp8
-shortLabel EVA SNP Release 8
-longLabel Short Genetic Variants from European Variant Archive Release 8
+# BEGIN genark contrib: evaSnp
+track evaSnp
+shortLabel EVA SNP
+longLabel Short Genetic Variants from European Variation Archive
 type bigBed 9 +
 visibility dense
 group varRep
 itemRgb on
-bigDataUrl contrib/evaSnp8/evaSnp8.bb
+bigDataUrl contrib/evaSnp/evaSnp.bb
+dataVersion /gbdb/genark/GCF/000/146/045/GCF_000146045.2/contrib/evaSnp/version.txt
 url https://www.ebi.ac.uk/eva/?variant&accessionID=$$
 searchIndex name
-mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Var type</b>: $ucscClass<br> <b>AA change</b>: $aaChange
-filterValues.varClass SNV|SNV,deletion|Deletion,indel|Indel,insertion|Insertion,MNV|MNV,sequence_alteration|Sequence alteration
+mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange
+filterValues.varClass SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration
 filterLabel.varClass Variant class from EVA SO term
 filterLabel.ucscClass Functional effect per UCSC Variant Annotation
-filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,intergenic_variant|Intergenic variant
+filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant
 filterType.ucscClass multipleListOnlyOr
 filterValues.itemRgb 255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants
 filterLabel.itemRgb General variant types by color grouping
 maxWindowCoverage 250000
 maxItems 1000000
-html contrib/evaSnp8/description
-# END genark contrib: evaSnp8
+html contrib/evaSnp/description
+# END genark contrib: evaSnp

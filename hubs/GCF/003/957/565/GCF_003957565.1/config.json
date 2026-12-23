@@ -17,6 +17,7 @@
             "chromSizes": "GCF_003957565.1.chrom.sizes.txt",
             "chromAliasBb": "GCF_003957565.1.chromAlias.bb",
             "chromAuthority": "ucsc",
+            "codonTable": "NC_007897.1=2",
             "organism": "bTaeGut1_v1.p May 2019",
             "defaultPos": "NC_044213.1:50229599-50239599",
             "scientificName": "Taeniopygia guttata",
@@ -573,6 +574,78 @@
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/003/957/565/GCF_003957565.1/bbi/GCF_003957565.1_bTaeGut1_v1.p.gapOverlap.bb",
         "disableGeneHeuristic": true
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "evaSnp",
+          "shortLabel": "EVA SNP",
+          "longLabel": "Short Genetic Variants from European Variation Archive",
+          "type": "bigBed 9 +",
+          "visibility": "dense",
+          "group": "varRep",
+          "itemRgb": "on",
+          "bigDataUrl": "contrib/evaSnp/evaSnp.bb",
+          "dataVersion": "/gbdb/genark/GCF/003/957/565/GCF_003957565.1/contrib/evaSnp/version.txt",
+          "url": "https://www.ebi.ac.uk/eva/?variant&accessionID=$$",
+          "searchIndex": "name",
+          "mouseOver": "<b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange",
+          "filterValues.varClass": "SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration",
+          "filterLabel.varClass": "Variant class from EVA SO term",
+          "filterLabel.ucscClass": "Functional effect per UCSC Variant Annotation",
+          "filterValues.ucscClass": "downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant",
+          "filterType.ucscClass": "multipleListOnlyOr",
+          "filterValues.itemRgb": "255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants",
+          "filterLabel.itemRgb": "General variant types by color grouping",
+          "maxWindowCoverage": "250000",
+          "maxItems": "1000000",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/003/957/565/GCF_003957565.1/contrib/evaSnp/description\">contrib/evaSnp/description</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_003957565.1-evaSnp",
+      "description": "Short Genetic Variants from European Variation Archive",
+      "assemblyNames": ["GCF_003957565.1"],
+      "name": "EVA SNP",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/003/957/565/GCF_003957565.1/contrib/evaSnp/evaSnp.bb"
+      },
+      "formatDetails": {
+        "feature": "jexl:{'Outside Link':feature.name?'<a href=\"'+'https://www.ebi.ac.uk/eva/?variant&accessionID='+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_003957565.1-evaSnp-LinearBasicDisplay",
+          "tooltip": "jexl:`<b>Ref/Alt allele(s)</b>: ${get(feature,'ref')}>${get(feature,'alt')}<br> <b>Consequence</b>: ${get(feature,'ucscClass')}<br> <b>AA change</b>: ${get(feature,'aaChange')}`"
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity",
+              "domain": [
+                "rgb(255,0,0)",
+                "rgb(0,128,0)",
+                "rgb(0,0,255)",
+                "rgb(0,0,0)"
+              ],
+              "names": [
+                "Protein-altering and splice variants",
+                "Synonymous variants",
+                "Non-coding transcripts or UTR variants",
+                "Intergenic and intronic variants"
+              ]
+            },
+            "legend": {
+              "title": "General variant types by color grouping"
+            }
+          }
+        }
       }
     },
     {

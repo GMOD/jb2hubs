@@ -14,6 +14,7 @@ twoBitBptUrl GCF_905115235.1.2bit.bpt
 chromSizes GCF_905115235.1.chrom.sizes.txt
 chromAliasBb GCF_905115235.1.chromAlias.bb
 chromAuthority ucsc
+codonTable NC_035232.1=5
 organism iHerIll2.2.curated.20191125 Nov. 2020
 defaultPos NC_051849.1:74040901-74050901
 scientificName Hermetia illucens
@@ -292,26 +293,27 @@ labelSeparator " "
 html html/GCF_905115235.1_iHerIll2.2.curated.20191125.ensGene
 
 
-# BEGIN genark contrib: evaSnp8
-track evaSnp8
-shortLabel EVA SNP Release 8
-longLabel Short Genetic Variants from European Variant Archive Release 8
+# BEGIN genark contrib: evaSnp
+track evaSnp
+shortLabel EVA SNP
+longLabel Short Genetic Variants from European Variation Archive
 type bigBed 9 +
 visibility dense
 group varRep
 itemRgb on
-bigDataUrl contrib/evaSnp8/evaSnp8.bb
+bigDataUrl contrib/evaSnp/evaSnp.bb
+dataVersion /gbdb/genark/GCF/905/115/235/GCF_905115235.1/contrib/evaSnp/version.txt
 url https://www.ebi.ac.uk/eva/?variant&accessionID=$$
 searchIndex name
-mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Var type</b>: $ucscClass<br> <b>AA change</b>: $aaChange
-filterValues.varClass SNV|SNV,deletion|Deletion,indel|Indel,insertion|Insertion,MNV|MNV,sequence_alteration|Sequence alteration
+mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange
+filterValues.varClass SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration
 filterLabel.varClass Variant class from EVA SO term
 filterLabel.ucscClass Functional effect per UCSC Variant Annotation
-filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,intergenic_variant|Intergenic variant
+filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant
 filterType.ucscClass multipleListOnlyOr
 filterValues.itemRgb 255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants
 filterLabel.itemRgb General variant types by color grouping
 maxWindowCoverage 250000
 maxItems 1000000
-html contrib/evaSnp8/description
-# END genark contrib: evaSnp8
+html contrib/evaSnp/description
+# END genark contrib: evaSnp

@@ -14,6 +14,7 @@ twoBitBptUrl GCF_000002335.3.2bit.bpt
 chromSizes GCF_000002335.3.chrom.sizes.txt
 chromAliasBb GCF_000002335.3.chromAlias.bb
 chromAuthority ucsc
+codonTable NC_003081.2=5
 organism Tcas5.2 Mar. 2016
 defaultPos NC_007418.3:10460429-10470429
 scientificName Tribolium castaneum
@@ -314,26 +315,32 @@ html html/GCF_000002335.3_Tcas5.2.chainNet
         track chainGCF_020466585.1
         parent GCF_000002335.3_Tcas5.2ChainNetViewchain on
         subGroups view=chain species=s000 chainType=c00
-        shortLabel GCF_020466585.1 Chain
-        longLabel GCF_020466585.1/GCF_020466585.1_Dpon_F_20191213v2 (2021-10-13) Chained Alignments
+        shortLabel mountain pine beetle Chain
+        longLabel mountain pine beetle/GCF_020466585.1_Dpon_F_20191213v2 (2021-10-13) Chained Alignments
         type bigChain GCF_020466585.1
         bigDataUrl bbi/GCF_000002335.3_Tcas5.2.chainGCF_020466585.1.bb
         linkDataUrl bbi/GCF_000002335.3_Tcas5.2.chainGCF_020466585.1Link.bb
         otherDb GCF_020466585.1
         html html/GCF_000002335.3_Tcas5.2.chainNet
         priority 90.723
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/020/466/585/GCF_020466585.1/GCF_020466585.1.2bit
 
         track chainGCF_000001215.4
         parent GCF_000002335.3_Tcas5.2ChainNetViewchain off
         subGroups view=chain species=s001 chainType=c00
-        shortLabel GCF_000001215.4 Chain
-        longLabel GCF_000001215.4/GCF_000001215.4_Release_6_plus_ISO1_MT (2014-08-01) Chained Alignments
+        shortLabel fruit fly Chain
+        longLabel fruit fly/GCF_000001215.4_Release_6_plus_ISO1_MT (2014-08-01) Chained Alignments
         type bigChain GCF_000001215.4
         bigDataUrl bbi/GCF_000002335.3_Tcas5.2.chainGCF_000001215.4.bb
         linkDataUrl bbi/GCF_000002335.3_Tcas5.2.chainGCF_000001215.4Link.bb
         otherDb GCF_000001215.4
         html html/GCF_000002335.3_Tcas5.2.chainNet
         priority 95.211
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/000/001/215/GCF_000001215.4/GCF_000001215.4.2bit
 
     track GCF_000002335.3_Tcas5.2ChainNetViewLiftOver
     shortLabel Lift over
@@ -345,26 +352,32 @@ html html/GCF_000002335.3_Tcas5.2.chainNet
         track chainLiftOverGCF_020466585.1
         parent GCF_000002335.3_Tcas5.2ChainNetViewLiftOver off
         subGroups view=liftover species=s000 chainType=c03
-        shortLabel GCF_020466585.1 loChain
-        longLabel GCF_020466585.1/GCF_020466585.1_Dpon_F_20191213v2 (2021-10-13) Chained Alignments
+        shortLabel mountain pine beetle loChain
+        longLabel mountain pine beetle/GCF_020466585.1_Dpon_F_20191213v2 (2021-10-13) Chained Alignments
         type bigChain GCF_020466585.1
         bigDataUrl bbi/GCF_000002335.3_Tcas5.2.chainLiftOverGCF_020466585.1.bb
         linkDataUrl bbi/GCF_000002335.3_Tcas5.2.chainLiftOverGCF_020466585.1Link.bb
         otherDb GCF_020466585.1
         html html/GCF_000002335.3_Tcas5.2.chainNet
         priority 90.723
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/020/466/585/GCF_020466585.1/GCF_020466585.1.2bit
 
         track chainLiftOverGCF_000001215.4
         parent GCF_000002335.3_Tcas5.2ChainNetViewLiftOver off
         subGroups view=liftover species=s001 chainType=c03
-        shortLabel GCF_000001215.4 loChain
-        longLabel GCF_000001215.4/GCF_000001215.4_Release_6_plus_ISO1_MT (2014-08-01) Chained Alignments
+        shortLabel fruit fly loChain
+        longLabel fruit fly/GCF_000001215.4_Release_6_plus_ISO1_MT (2014-08-01) Chained Alignments
         type bigChain GCF_000001215.4
         bigDataUrl bbi/GCF_000002335.3_Tcas5.2.chainLiftOverGCF_000001215.4.bb
         linkDataUrl bbi/GCF_000002335.3_Tcas5.2.chainLiftOverGCF_000001215.4Link.bb
         otherDb GCF_000001215.4
         html html/GCF_000002335.3_Tcas5.2.chainNet
         priority 95.211
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/000/001/215/GCF_000001215.4/GCF_000001215.4.2bit
 
     track GCF_000002335.3_Tcas5.2MafNetViewnet
     shortLabel Nets
@@ -372,3 +385,28 @@ html html/GCF_000002335.3_Tcas5.2.chainNet
     visibility hide
     parent GCF_000002335.3_Tcas5.2ChainNet
 
+
+# BEGIN genark contrib: evaSnp
+track evaSnp
+shortLabel EVA SNP
+longLabel Short Genetic Variants from European Variation Archive
+type bigBed 9 +
+visibility dense
+group varRep
+itemRgb on
+bigDataUrl contrib/evaSnp/evaSnp.bb
+dataVersion /gbdb/genark/GCF/000/002/335/GCF_000002335.3/contrib/evaSnp/version.txt
+url https://www.ebi.ac.uk/eva/?variant&accessionID=$$
+searchIndex name
+mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange
+filterValues.varClass SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration
+filterLabel.varClass Variant class from EVA SO term
+filterLabel.ucscClass Functional effect per UCSC Variant Annotation
+filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant
+filterType.ucscClass multipleListOnlyOr
+filterValues.itemRgb 255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants
+filterLabel.itemRgb General variant types by color grouping
+maxWindowCoverage 250000
+maxItems 1000000
+html contrib/evaSnp/description
+# END genark contrib: evaSnp

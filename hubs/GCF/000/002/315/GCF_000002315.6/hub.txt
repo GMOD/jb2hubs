@@ -14,6 +14,7 @@ twoBitBptUrl GCF_000002315.6.2bit.bpt
 chromSizes GCF_000002315.6.chrom.sizes.txt
 chromAliasBb GCF_000002315.6.chromAlias.bb
 chromAuthority ucsc
+codonTable NC_040902.1=2
 organism GRCg6a Mar. 2018
 defaultPos NC_006088.5:65869462-65879462
 scientificName Gallus gallus
@@ -334,6 +335,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_004027225.2
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 23.401
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/004/027/225/GCF_004027225.2/GCF_004027225.2.2bit
 
         track chainGCF_964237555.1
         parent GCF_000002315.6_GRCg6aChainNetViewchain off
@@ -346,6 +350,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_964237555.1
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 94.034
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/964/237/555/GCF_964237555.1/GCF_964237555.1.2bit
 
     track GCF_000002315.6_GRCg6aChainNetViewSynTen
     shortLabel Syntenic
@@ -365,6 +372,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_004027225.2
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 23.401
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/004/027/225/GCF_004027225.2/GCF_004027225.2.2bit
 
         track chainSynGCF_964237555.1
         parent GCF_000002315.6_GRCg6aChainNetViewSynTen off
@@ -377,6 +387,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_964237555.1
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 94.034
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/964/237/555/GCF_964237555.1/GCF_964237555.1.2bit
 
     track GCF_000002315.6_GRCg6aChainNetViewRBest
     shortLabel Reciprocal best
@@ -396,6 +409,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_004027225.2
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 23.401
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/004/027/225/GCF_004027225.2/GCF_004027225.2.2bit
 
         track chainRBestGCF_964237555.1
         parent GCF_000002315.6_GRCg6aChainNetViewRBest off
@@ -408,6 +424,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_964237555.1
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 94.034
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/964/237/555/GCF_964237555.1/GCF_964237555.1.2bit
 
     track GCF_000002315.6_GRCg6aChainNetViewLiftOver
     shortLabel Lift over
@@ -427,6 +446,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_004027225.2
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 23.401
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/004/027/225/GCF_004027225.2/GCF_004027225.2.2bit
 
         track chainLiftOverGCF_964237555.1
         parent GCF_000002315.6_GRCg6aChainNetViewLiftOver off
@@ -439,6 +461,9 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         otherDb GCF_964237555.1
         html html/GCF_000002315.6_GRCg6a.chainNet
         priority 94.034
+        baseColorUseSequence 2bit
+        baseColorDefault diffBases
+        otherTwoBitUrl /gbdb/genark/GCF/964/237/555/GCF_964237555.1/GCF_964237555.1.2bit
 
     track GCF_000002315.6_GRCg6aMafNetViewnet
     shortLabel Nets
@@ -519,29 +544,30 @@ html html/GCF_000002315.6_GRCg6a.chainNet
         priority 94.034
 
 
-# BEGIN genark contrib: evaSnp8
-track evaSnp8
-shortLabel EVA SNP Release 8
-longLabel Short Genetic Variants from European Variant Archive Release 8
+# BEGIN genark contrib: evaSnp
+track evaSnp
+shortLabel EVA SNP
+longLabel Short Genetic Variants from European Variation Archive
 type bigBed 9 +
 visibility dense
 group varRep
 itemRgb on
-bigDataUrl contrib/evaSnp8/evaSnp8.bb
+bigDataUrl contrib/evaSnp/evaSnp.bb
+dataVersion /gbdb/genark/GCF/000/002/315/GCF_000002315.6/contrib/evaSnp/version.txt
 url https://www.ebi.ac.uk/eva/?variant&accessionID=$$
 searchIndex name
-mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Var type</b>: $ucscClass<br> <b>AA change</b>: $aaChange
-filterValues.varClass SNV|SNV,deletion|Deletion,indel|Indel,insertion|Insertion,MNV|MNV,sequence_alteration|Sequence alteration
+mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange
+filterValues.varClass SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration
 filterLabel.varClass Variant class from EVA SO term
 filterLabel.ucscClass Functional effect per UCSC Variant Annotation
-filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,intergenic_variant|Intergenic variant
+filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant
 filterType.ucscClass multipleListOnlyOr
 filterValues.itemRgb 255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants
 filterLabel.itemRgb General variant types by color grouping
 maxWindowCoverage 250000
 maxItems 1000000
-html contrib/evaSnp8/description
-# END genark contrib: evaSnp8
+html contrib/evaSnp/description
+# END genark contrib: evaSnp
 
 # BEGIN genark contrib: tiberius
 track Tiberius

@@ -1,6 +1,6 @@
 hub GCA_000149615.1 genome assembly
-shortLabel ascomycetes A.terreus (NIH2624 2006)
-longLabel ascomycetes A.terreus (NIH2624 2006)/Aspergillus terreus NIH2624/GCA_000149615.1_ASM14961v1 genome assembly
+shortLabel ascomycetes A.terreus (NIH2624 2006 genbank)
+longLabel ascomycetes A.terreus (NIH2624 2006 genbank)/Aspergillus terreus NIH2624/GCA_000149615.1_ASM14961v1 genome assembly
 useOneFile on
 email genome-www@soe.ucsc.edu
 descriptionUrl html/GCA_000149615.1_ASM14961v1.description.html
@@ -8,11 +8,12 @@ descriptionUrl html/GCA_000149615.1_ASM14961v1.description.html
 genome GCA_000149615.1
 taxId 341663
 groups groups.txt
-description ascomycetes A.terreus (NIH2624 2006)
+description ascomycetes A.terreus (NIH2624 2006 genbank)
 twoBitPath GCA_000149615.1.2bit
 twoBitBptUrl GCA_000149615.1.2bit.bpt
 chromSizes GCA_000149615.1.chrom.sizes.txt
 chromAliasBb GCA_000149615.1.chromAlias.bb
+codonTable CH981540.1=4
 organism ASM14961v1 Sep. 2006
 defaultPos CH476594.1:917274-927274
 scientificName Aspergillus terreus NIH2624
@@ -195,26 +196,27 @@ searchTrix ixIxx/GCA_000149615.1_ASM14961v1.xenoRefGene.ix
 html html/GCA_000149615.1_ASM14961v1.xenoRefGene
 
 
-# BEGIN genark contrib: evaSnp8
-track evaSnp8
-shortLabel EVA SNP Release 8
-longLabel Short Genetic Variants from European Variant Archive Release 8
+# BEGIN genark contrib: evaSnp
+track evaSnp
+shortLabel EVA SNP
+longLabel Short Genetic Variants from European Variation Archive
 type bigBed 9 +
 visibility dense
 group varRep
 itemRgb on
-bigDataUrl contrib/evaSnp8/evaSnp8.bb
+bigDataUrl contrib/evaSnp/evaSnp.bb
+dataVersion /gbdb/genark/GCA/000/149/615/GCA_000149615.1/contrib/evaSnp/version.txt
 url https://www.ebi.ac.uk/eva/?variant&accessionID=$$
 searchIndex name
-mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Var type</b>: $ucscClass<br> <b>AA change</b>: $aaChange
-filterValues.varClass SNV|SNV,deletion|Deletion,indel|Indel,insertion|Insertion,MNV|MNV,sequence_alteration|Sequence alteration
+mouseOver <b>Ref/Alt allele(s)</b>: $ref>$alt<br> <b>Consequence</b>: $ucscClass<br> <b>AA change</b>: $aaChange
+filterValues.varClass SNV|SNV,deletion|Deletion,insertion|Insertion,indel|Indel,MNV|MNV,sequence_alteration|Sequence alteration
 filterLabel.varClass Variant class from EVA SO term
 filterLabel.ucscClass Functional effect per UCSC Variant Annotation
-filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,intergenic_variant|Intergenic variant
+filterValues.ucscClass downstream_gene_variant|Downstream gene variant,upstream_gene_variant|Upstream gene variant,intron_variant|Intron variant,NMD_transcript_variant|Nonsense-mediated mRNA decay (NMD) variant,5_prime_UTR_variant|5 prime UTR variant,3_prime_UTR_variant|3 prime UTR variant,missense_variant|Missense variant,synonymous_variant|Synonymous variant,non_coding_transcript_exon_variant|Non-coding transcript exon variant,no_sequence_alteration|No sequence alteration,splice_region_variant|Splice region variant,frameshift_variant|Frameshift variant,stop_gained|Stop gained,splice_acceptor_variant|Splice acceptor variant,inframe_deletion|Inframe deletion,inframe_insertion|Inframe insertion,splice_donor_variant|Splice donor variant,coding_sequence_variant|Coding sequence variant,initiator_codon_variant|Initiator codon variant,stop_lost|Stop lost,stop_retained_variant|Stop retained variant,exon_loss_variant|Exon loss variant,transcript_ablation|Transcript ablation,complex_transcript_variant|Complex transcript variant,incomplete_terminal_codon_variant|Incomplete terminal codon variant,intergenic_variant|Intergenic variant
 filterType.ucscClass multipleListOnlyOr
 filterValues.itemRgb 255,,0,,0|Protein-altering and splice variants,0,,128,,0|Synonymous variants,0,,0,,255|Non-coding transcripts or UTR variants,0,,0,,0|Intergenic and intronic variants
 filterLabel.itemRgb General variant types by color grouping
 maxWindowCoverage 250000
 maxItems 1000000
-html contrib/evaSnp8/description
-# END genark contrib: evaSnp8
+html contrib/evaSnp/description
+# END genark contrib: evaSnp

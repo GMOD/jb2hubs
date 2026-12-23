@@ -14,6 +14,7 @@ twoBitBptUrl GCF_055505025.1.2bit.bpt
 chromSizes GCF_055505025.1.chrom.sizes.txt
 chromAliasBb GCF_055505025.1.chromAlias.bb
 chromAuthority ucsc
+codonTable NC_006380.3=2
 organism Bosgru_T2T1.0 Feb. 2026
 defaultPos NC_141165.1:52200000-52210000
 scientificName Bos grunniens
@@ -271,4 +272,57 @@ defaultLabelFields geneName
 searchIndex name
 searchTrix ixIxx/GCF_055505025.1_Bosgru_T2T1.0.xenoRefGene.ix
 html html/GCF_055505025.1_Bosgru_T2T1.0.xenoRefGene
+
+##############################################################################
+# GCF_002263795.3 - domestic cattle - Bos taurus - taxId: 9913
+##############################################################################
+track chainNetMiniMap2GCF_002263795.3
+compositeTrack on
+shortLabel domestic cattle miniMap2 Chain/Net
+longLabel domestic cattle (2023-07-01), minimap2 Chain and Lift Over Alignments
+subGroup1 view Views chain=Chain liftover=LiftOver
+dragAndDrop subTracks
+visibility hide
+group compGeno
+priority 100.1
+color 0,0,0
+altColor 100,50,0
+type bed 3
+sortOrder view=+
+otherDb GCF_002263795.3
+html html/GCF_055505025.1_Bosgru_T2T1.0.miniMap2ChainNet
+
+    track chainNetMiniMap2GCF_002263795.3Viewchain
+    shortLabel Chain
+    view chain
+    visibility pack
+    parent chainNetMiniMap2GCF_002263795.3
+    spectrum on
+
+        track chainMiniMap2GCF_002263795.3
+        parent chainNetMiniMap2GCF_002263795.3Viewchain
+        subGroups view=chain
+        shortLabel domestic cattle mm2 Chain
+        longLabel domestic cattle (2023-07-01) minimap2 Chained Alignments
+        type bigChain GCF_002263795.3
+        bigDataUrl bbi/GCF_055505025.1_Bosgru_T2T1.0.chainMiniMap2GCF_002263795.3.bb
+        linkDataUrl bbi/GCF_055505025.1_Bosgru_T2T1.0.chainMiniMap2GCF_002263795.3Link.bb
+        priority 1
+
+    track chainNetMiniMap2GCF_002263795.3ViewLiftOver
+    shortLabel Lift Over
+    view liftover
+    visibility hide
+    parent chainNetMiniMap2GCF_002263795.3
+    spectrum on
+
+        track chainLiftOverMiniMap2GCF_002263795.3
+        parent chainNetMiniMap2GCF_002263795.3ViewLiftOver
+        subGroups view=liftover
+        shortLabel domestic cattle mm2 loChain
+        longLabel domestic cattle (2023-07-01) minimap2 Lift Over Chained Alignments
+        type bigChain GCF_002263795.3
+        bigDataUrl bbi/GCF_055505025.1_Bosgru_T2T1.0.chainLiftOverMiniMap2GCF_002263795.3.bb
+        linkDataUrl bbi/GCF_055505025.1_Bosgru_T2T1.0.chainLiftOverMiniMap2GCF_002263795.3Link.bb
+        priority 2
 
