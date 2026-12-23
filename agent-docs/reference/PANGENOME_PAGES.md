@@ -986,7 +986,9 @@ over the lanes, its key as page text, so it reads on a phone.
   `pangenome-config/amy2b/loop.gfa.gz` with `loop.figure.json`, its labels added
   by hand. `amy2b/cutLoop.py` cut that graph from a pggb graph of 20 haplotypes
   and stops unless each goes round as often as it has copies; pggb on the three
-  alone did not merge the copies and drew them falsely.
+  alone did not merge the copies and drew them falsely. Its grey, green and
+  violet stay apart for colorblind readers, and none is the rows' orange, which
+  there means a copy in any animal.
 - `lanes.minWidth` keeps names off the genes on a narrow page, which scrolls.
   The lanes page hides the chip `reversed vs …, drawn opposite` where names
   print on the gene row, since it covered the wolf's gene.

@@ -391,6 +391,9 @@ test("the AMY2B loop's key gives each animal the copies its row has, in a color 
       svg.includes(`stroke="rgb(${rgb.join(',')})"`),
       `${name} ${color}`,
     )
+    // The rows under the loop draw every animal's copies in orange
+    const [r, g, b] = rgb as [number, number, number]
+    assert.ok(!(r > g && g > b), `${name} is drawn in the rows' orange`)
   }
 })
 
