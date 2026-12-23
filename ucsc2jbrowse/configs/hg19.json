@@ -192,16 +192,16 @@
     {
       "type": "FeatureTrack",
       "trackId": "hg19-gencodeBasic",
-      "name": "GENCODE V49 - Basic gene annotation",
+      "name": "GENCODE V50 - Basic gene annotation",
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "gencode.v49lift37.basic.annotation.sorted.gff3.gz",
+          "uri": "gencode.v50lift37.basic.annotation.sorted.gff3.gz",
           "locationType": "UriLocation"
         },
         "index": {
           "location": {
-            "uri": "gencode.v49lift37.basic.annotation.sorted.gff3.gz.csi",
+            "uri": "gencode.v50lift37.basic.annotation.sorted.gff3.gz.csi",
             "locationType": "UriLocation"
           },
           "indexType": "CSI"
@@ -213,16 +213,16 @@
     {
       "type": "FeatureTrack",
       "trackId": "hg19-gencodeComp",
-      "name": "GENCODE V49 - Comprehensive gene annotation",
+      "name": "GENCODE V50 - Comprehensive gene annotation",
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "gencode.v49lift37.annotation.sorted.gff3.gz",
+          "uri": "gencode.v50lift37.annotation.sorted.gff3.gz",
           "locationType": "UriLocation"
         },
         "index": {
           "location": {
-            "uri": "gencode.v49lift37.annotation.sorted.gff3.gz.csi",
+            "uri": "gencode.v50lift37.annotation.sorted.gff3.gz.csi",
             "locationType": "UriLocation"
           },
           "indexType": "CSI"
@@ -234,16 +234,16 @@
     {
       "type": "FeatureTrack",
       "trackId": "hg19-gencodeLncRNA",
-      "name": "GENCODE V49 - lncRNA gene annotation",
+      "name": "GENCODE V50 - lncRNA gene annotation",
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "gencode.v49lift37.long_noncoding_RNAs.sorted.gff3.gz",
+          "uri": "gencode.v50lift37.long_noncoding_RNAs.sorted.gff3.gz",
           "locationType": "UriLocation"
         },
         "index": {
           "location": {
-            "uri": "gencode.v49lift37.long_noncoding_RNAs.sorted.gff3.gz.csi",
+            "uri": "gencode.v50lift37.long_noncoding_RNAs.sorted.gff3.gz.csi",
             "locationType": "UriLocation"
           },
           "indexType": "CSI"
@@ -10226,6 +10226,68 @@
       "category": ["Regulation"]
     },
     {
+      "trackId": "hg19-tadsDixonHESC",
+      "name": "Dixon 2012 TADs - hESC TADs",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsDixonHESC.bb"
+      },
+      "metadata": {
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsDixonHESC.bb",
+          "color": "27,158,119",
+          "longLabel": "TAD domains in H1 human embryonic stem cells (Dixon et al. 2012)",
+          "mouseOver": "<b>Cell type:</b> $name (TAD domain)",
+          "parent": "tadsDixon on",
+          "shortLabel": "hESC TADs",
+          "track": "tadsDixonHESC",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD domains in H1 human embryonic stem cells (Dixon et al. 2012)",
+      "category": ["Regulation"],
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hg19-tadsDixonHESC-LinearBasicDisplay",
+          "tooltip": "jexl:`<b>Cell type:</b> ${get(feature,'name')} (TAD domain)`"
+        }
+      ]
+    },
+    {
+      "trackId": "hg19-tadsDixonIMR90",
+      "name": "Dixon 2012 TADs - IMR90 TADs",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsDixonIMR90.bb"
+      },
+      "metadata": {
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsDixonIMR90.bb",
+          "color": "217,95,2",
+          "longLabel": "TAD domains in IMR90 fetal lung fibroblasts (Dixon et al. 2012)",
+          "mouseOver": "<b>Cell type:</b> $name (TAD domain)",
+          "parent": "tadsDixon on",
+          "shortLabel": "IMR90 TADs",
+          "track": "tadsDixonIMR90",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD domains in IMR90 fetal lung fibroblasts (Dixon et al. 2012)",
+      "category": ["Regulation"],
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hg19-tadsDixonIMR90-LinearBasicDisplay",
+          "tooltip": "jexl:`<b>Cell type:</b> ${get(feature,'name')} (TAD domain)`"
+        }
+      ]
+    },
+    {
       "type": "FeatureTrack",
       "trackId": "hg19-gtexEqtlCluster",
       "name": "GTEx Combined eQTL",
@@ -10948,6 +11010,552 @@
       "category": ["Regulation"]
     },
     {
+      "trackId": "hg19-tadsSchmittAD",
+      "name": "Schmitt 2016 boundaries - Adrenal",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittAD.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Endocrine",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittAD.bb",
+          "color": "31,120,180",
+          "longLabel": "TAD boundaries in adrenal gland (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Adrenal",
+          "subGroups": "stype=tissue organ=endocrine",
+          "track": "tadsSchmittAD",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in adrenal gland (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittAO",
+      "name": "Schmitt 2016 boundaries - Aorta",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittAO.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Cardiovascular",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittAO.bb",
+          "color": "227,26,28",
+          "longLabel": "TAD boundaries in aorta (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Aorta",
+          "subGroups": "stype=tissue organ=cardiovascular",
+          "track": "tadsSchmittAO",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in aorta (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittBL",
+      "name": "Schmitt 2016 boundaries - Bladder",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittBL.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Urinary",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittBL.bb",
+          "color": "251,154,153",
+          "longLabel": "TAD boundaries in bladder (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Bladder",
+          "subGroups": "stype=tissue organ=urinary",
+          "track": "tadsSchmittBL",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in bladder (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittCO",
+      "name": "Schmitt 2016 boundaries - Cortex",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittCO.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Brain",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittCO.bb",
+          "color": "106,61,154",
+          "longLabel": "TAD boundaries in dorsolateral prefrontal cortex (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt on",
+          "shortLabel": "Cortex",
+          "subGroups": "stype=tissue organ=brain",
+          "track": "tadsSchmittCO",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in dorsolateral prefrontal cortex (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittGM12878",
+      "name": "Schmitt 2016 boundaries - GM12878",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittGM12878.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Immune",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittGM12878.bb",
+          "color": "51,160,44",
+          "longLabel": "TAD boundaries in GM12878 lymphoblastoid cells (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt on",
+          "shortLabel": "GM12878",
+          "subGroups": "stype=cellLine organ=immune",
+          "track": "tadsSchmittGM12878",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in GM12878 lymphoblastoid cells (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittH1",
+      "name": "Schmitt 2016 boundaries - H1-hESC",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittH1.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Stem",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittH1.bb",
+          "color": "152,78,163",
+          "longLabel": "TAD boundaries in H1 human embryonic stem cells (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt on",
+          "shortLabel": "H1-hESC",
+          "subGroups": "stype=cellLine organ=stem",
+          "track": "tadsSchmittH1",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in H1 human embryonic stem cells (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittHC",
+      "name": "Schmitt 2016 boundaries - Hippocampus",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittHC.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Brain",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittHC.bb",
+          "color": "106,61,154",
+          "longLabel": "TAD boundaries in hippocampus (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Hippocampus",
+          "subGroups": "stype=tissue organ=brain",
+          "track": "tadsSchmittHC",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in hippocampus (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittIMR90",
+      "name": "Schmitt 2016 boundaries - IMR90",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittIMR90.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Respiratory",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittIMR90.bb",
+          "color": "178,150,40",
+          "longLabel": "TAD boundaries in IMR90 fetal lung fibroblasts (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt on",
+          "shortLabel": "IMR90",
+          "subGroups": "stype=cellLine organ=respiratory",
+          "track": "tadsSchmittIMR90",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in IMR90 fetal lung fibroblasts (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittLV",
+      "name": "Schmitt 2016 boundaries - Left ventricle",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittLV.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Cardiovascular",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittLV.bb",
+          "color": "227,26,28",
+          "longLabel": "TAD boundaries in left ventricle of heart (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Left ventricle",
+          "subGroups": "stype=tissue organ=cardiovascular",
+          "track": "tadsSchmittLV",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in left ventricle of heart (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittLI",
+      "name": "Schmitt 2016 boundaries - Liver",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittLI.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Digestive",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittLI.bb",
+          "color": "255,127,0",
+          "longLabel": "TAD boundaries in liver (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt on",
+          "shortLabel": "Liver",
+          "subGroups": "stype=tissue organ=digestive",
+          "track": "tadsSchmittLI",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in liver (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittLG",
+      "name": "Schmitt 2016 boundaries - Lung",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittLG.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Respiratory",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittLG.bb",
+          "color": "178,150,40",
+          "longLabel": "TAD boundaries in lung (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Lung",
+          "subGroups": "stype=tissue organ=respiratory",
+          "track": "tadsSchmittLG",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in lung (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittMSC",
+      "name": "Schmitt 2016 boundaries - Mesenchymal SC",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittMSC.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Stem",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittMSC.bb",
+          "color": "152,78,163",
+          "longLabel": "TAD boundaries in H1-derived mesenchymal stem cells (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Mesenchymal SC",
+          "subGroups": "stype=cellLine organ=stem",
+          "track": "tadsSchmittMSC",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in H1-derived mesenchymal stem cells (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittMES",
+      "name": "Schmitt 2016 boundaries - Mesendoderm",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittMES.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Stem",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittMES.bb",
+          "color": "152,78,163",
+          "longLabel": "TAD boundaries in H1-derived mesendoderm cells (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Mesendoderm",
+          "subGroups": "stype=cellLine organ=stem",
+          "track": "tadsSchmittMES",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in H1-derived mesendoderm cells (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittNPC",
+      "name": "Schmitt 2016 boundaries - Neural progenitor",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittNPC.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Stem",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittNPC.bb",
+          "color": "152,78,163",
+          "longLabel": "TAD boundaries in H1-derived neural progenitor cells (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Neural progenitor",
+          "subGroups": "stype=cellLine organ=stem",
+          "track": "tadsSchmittNPC",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in H1-derived neural progenitor cells (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittOV",
+      "name": "Schmitt 2016 boundaries - Ovary",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittOV.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Reproductive",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittOV.bb",
+          "color": "177,89,40",
+          "longLabel": "TAD boundaries in ovary (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Ovary",
+          "subGroups": "stype=tissue organ=reproductive",
+          "track": "tadsSchmittOV",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in ovary (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittPA",
+      "name": "Schmitt 2016 boundaries - Pancreas",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittPA.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Endocrine",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittPA.bb",
+          "color": "31,120,180",
+          "longLabel": "TAD boundaries in pancreas (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Pancreas",
+          "subGroups": "stype=tissue organ=endocrine",
+          "track": "tadsSchmittPA",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in pancreas (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittPO",
+      "name": "Schmitt 2016 boundaries - Psoas muscle",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittPO.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Muscle",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittPO.bb",
+          "color": "120,180,200",
+          "longLabel": "TAD boundaries in psoas muscle (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Psoas muscle",
+          "subGroups": "stype=tissue organ=muscle",
+          "track": "tadsSchmittPO",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in psoas muscle (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittRV",
+      "name": "Schmitt 2016 boundaries - Right ventricle",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittRV.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Cardiovascular",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittRV.bb",
+          "color": "227,26,28",
+          "longLabel": "TAD boundaries in right ventricle of heart (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Right ventricle",
+          "subGroups": "stype=tissue organ=cardiovascular",
+          "track": "tadsSchmittRV",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in right ventricle of heart (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittSB",
+      "name": "Schmitt 2016 boundaries - Small bowel",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittSB.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Digestive",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittSB.bb",
+          "color": "255,127,0",
+          "longLabel": "TAD boundaries in small bowel (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Small bowel",
+          "subGroups": "stype=tissue organ=digestive",
+          "track": "tadsSchmittSB",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in small bowel (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittSX",
+      "name": "Schmitt 2016 boundaries - Spleen",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittSX.bb"
+      },
+      "metadata": {
+        "Sample type": "Primary tissue",
+        "Organ system": "Immune",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittSX.bb",
+          "color": "51,160,44",
+          "longLabel": "TAD boundaries in spleen (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Spleen",
+          "subGroups": "stype=tissue organ=immune",
+          "track": "tadsSchmittSX",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in spleen (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsSchmittTRO",
+      "name": "Schmitt 2016 boundaries - Trophoblast",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsSchmittTRO.bb"
+      },
+      "metadata": {
+        "Sample type": "Cell line",
+        "Organ system": "Stem",
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsSchmittTRO.bb",
+          "color": "152,78,163",
+          "longLabel": "TAD boundaries in H1-derived trophoblast-like cells (Schmitt et al. 2016)",
+          "parent": "tadsSchmitt off",
+          "shortLabel": "Trophoblast",
+          "subGroups": "stype=cellLine organ=stem",
+          "track": "tadsSchmittTRO",
+          "type": "bigBed 4"
+        }
+      },
+      "description": "TAD boundaries in H1-derived trophoblast-like cells (Schmitt et al. 2016)",
+      "category": ["Regulation"]
+    },
+    {
       "type": "FeatureTrack",
       "trackId": "hg19-switchDbTss",
       "name": "SwitchGear TSS (hg17)",
@@ -10979,6 +11587,49 @@
       },
       "description": "SwitchGear Genomics Transcription Start Sites",
       "category": ["Regulation"]
+    },
+    {
+      "trackId": "hg19-tadsMcArthur",
+      "name": "TADs - TAD boundary stability",
+      "type": "FeatureTrack",
+      "assemblyNames": ["hg19"],
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hg19/bbi/tad/tadsMcArthur.bb"
+      },
+      "metadata": {
+        "ucsc": {
+          "bigDataUrl": "/gbdb/hg19/bbi/tad/tadsMcArthur.bb",
+          "filter.contexts": "1:37",
+          "filterByRange.contexts": "on",
+          "filterLabel.contexts": "Number of cell-type maps sharing the boundary",
+          "filterLimits.contexts": "1:37",
+          "group": "regulation",
+          "labelFields": "none",
+          "longLabel": "TAD boundary stability across 37 cell-type maps (McArthur & Capra 2021)",
+          "mouseOver": "<b>Number of cell-type maps sharing the boundary:</b> $contexts / 37<br><b>Stability percentile (0-1):</b> $percentile",
+          "parent": "tads",
+          "priority": "3",
+          "shortLabel": "TAD boundary stability",
+          "spectrum": "on",
+          "track": "tadsMcArthur",
+          "type": "bigBed 5 + 2",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/hg19/descriptions/tadsMcArthur.html\">Track description</a>"
+        }
+      },
+      "description": "TAD boundary stability across 37 cell-type maps (McArthur & Capra 2021)",
+      "category": ["Regulation"],
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hg19-tadsMcArthur-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:''"
+          },
+          "tooltip": "jexl:`<b>Number of cell-type maps sharing the boundary:</b> ${get(feature,'contexts')} / 37<br><b>Stability percentile (0-1):</b> ${get(feature,'percentile')}`"
+        }
+      ]
     },
     {
       "type": "FeatureTrack",

@@ -39,6 +39,27 @@
   "tracks": [
     {
       "type": "SyntenyTrack",
+      "trackId": "enhLutNer1_to_enhLutKen1_liftOver",
+      "name": "enhLutNer1 to enhLutKen1 liftOver",
+      "category": ["Pairwise alignments", "liftOver"],
+      "assemblyNames": ["enhLutNer1", "enhLutKen1"],
+      "adapter": {
+        "type": "PairwiseIndexedPAFAdapter",
+        "targetAssembly": "enhLutNer1",
+        "queryAssembly": "enhLutKen1",
+        "pifGzLocation": {
+          "uri": "liftOver/enhLutNer1ToEnhLutKen1.over.pif.gz"
+        },
+        "index": {
+          "location": {
+            "uri": "liftOver/enhLutNer1ToEnhLutKen1.over.pif.gz.csi"
+          },
+          "indexType": "CSI"
+        }
+      }
+    },
+    {
+      "type": "SyntenyTrack",
       "trackId": "enhLutNer1_to_hg38_liftOver",
       "name": "enhLutNer1 to Human (hg38) liftOver",
       "category": ["Pairwise alignments", "liftOver"],
@@ -74,6 +95,48 @@
         "index": {
           "location": {
             "uri": "liftOver/enhLutNer1ToMm10.over.pif.gz.csi"
+          },
+          "indexType": "CSI"
+        }
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "enhLutNer1_to_GCA_043882095.1_liftOver",
+      "name": "enhLutNer1 to sea otter (714-15_Ruby alternate hap 2024) (GCA_043882095.1) liftOver",
+      "category": ["Pairwise alignments", "liftOver"],
+      "assemblyNames": ["enhLutNer1", "GCA_043882095.1"],
+      "adapter": {
+        "type": "PairwiseIndexedPAFAdapter",
+        "targetAssembly": "enhLutNer1",
+        "queryAssembly": "GCA_043882095.1",
+        "pifGzLocation": {
+          "uri": "liftOver/enhLutNer1ToGCA_043882095.1.over.pif.gz"
+        },
+        "index": {
+          "location": {
+            "uri": "liftOver/enhLutNer1ToGCA_043882095.1.over.pif.gz.csi"
+          },
+          "indexType": "CSI"
+        }
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "enhLutNer1_to_GCA_043882185.1_liftOver",
+      "name": "enhLutNer1 to sea otter (714-15_Ruby primary hap 2024) (GCA_043882185.1) liftOver",
+      "category": ["Pairwise alignments", "liftOver"],
+      "assemblyNames": ["enhLutNer1", "GCA_043882185.1"],
+      "adapter": {
+        "type": "PairwiseIndexedPAFAdapter",
+        "targetAssembly": "enhLutNer1",
+        "queryAssembly": "GCA_043882185.1",
+        "pifGzLocation": {
+          "uri": "liftOver/enhLutNer1ToGCA_043882185.1.over.pif.gz"
+        },
+        "index": {
+          "location": {
+            "uri": "liftOver/enhLutNer1ToGCA_043882185.1.over.pif.gz.csi"
           },
           "indexType": "CSI"
         }
