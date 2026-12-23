@@ -30,9 +30,11 @@ process_gff_file() {
   # A GENCODE url names its release, so a copy on disk is current and costs no
   # request. `wget -N` revalidated every file on every run with no deadline,
   # and one stalled EBI connection ended a run 17 minutes later.
+  # EBI also refuses about half its connections at times, which --retry alone
+  # does not try again.
   if [ ! -f "$downloaded_gz_file" ]; then
     curl -fsSL --connect-timeout 30 --speed-limit 1024 --speed-time 120 \
-      --retry 3 -o "$downloaded_gz_file.tmp" "$url"
+      --retry 8 --retry-all-errors -o "$downloaded_gz_file.tmp" "$url"
     mv "$downloaded_gz_file.tmp" "$downloaded_gz_file"
   fi
 

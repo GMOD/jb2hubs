@@ -12,6 +12,8 @@ const ALLOWED = {
   // URL parse; waitForFunction timeouts; a JSON that is not a config
   'scripts/checkConfigCompat.mjs': 4,
   'scripts/checkDisplayTypes.mjs': 2,
+  // an image that fails to decode, whose zero width the check reports
+  'scripts/checkPangenomeGraphs.mjs': 1,
   // a Fetch.fulfillRequest for a request the page already dropped
   'scripts/checkPangenomeLaunches.mjs': 1,
   'scripts/checkTrackUrls.mjs': 1,
