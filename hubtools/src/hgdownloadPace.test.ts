@@ -310,6 +310,16 @@ describe('the mark a refusal leaves for later runs', () => {
     assert.equal(fs.existsSync(file), false)
   })
 
+  it('outlasts an answer from any other host', async () => {
+    const file = markFile()
+    markAgo(file, 10 * 60 * 1000)
+    const calls = stubFetch(() => Promise.resolve(new Response('ok')))
+    await hgdownloadFetch('https://jbrowse.org/ucsc/x', {})
+    assert.equal(fs.existsSync(file), true)
+    await assert.rejects(hgdownloadFetch(primary, {}), HgdownloadNotAnswering)
+    assert.equal(calls.length, 1)
+  })
+
   it('is removed by an answer', async () => {
     setHgdownloadIntervalMs(0)
     const file = markFile()

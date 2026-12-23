@@ -198,10 +198,11 @@ function recordSent(url: string) {
 
 function recordAnswered(url: string) {
   const host = hosts.get(new URL(url).hostname)
+  // no state means another host, whose answer says nothing about hgdownload
   if (host) {
     host.unanswered = 0
+    clearMark()
   }
-  clearMark()
 }
 
 function recordSettled(url: string) {
