@@ -31,7 +31,10 @@ process_assembly() {
           local header
           header=$(echo "$result" | { grep -vx "no_bin" || true; })
 
-          if echo "$result" | grep -qx "no_bin"; then
+          # Not `echo | grep -q`: grep quits at the match, and under pipefail
+          # the echo's closed pipe then read as "has a bin", about 1 time in
+          # 450, which cut the chrom column off geoFor1's ucscToRefSeq.
+          if grep -qx "no_bin" <<<"$result"; then
             (echo "$header" && pigz -dc "${infile}.txt.gz") >"${outfile}.tmp"
           else
             (echo "$header" && pigz -dc "${infile}.txt.gz" | hck -Ld$'\t' -f2-) >"${outfile}.tmp"
