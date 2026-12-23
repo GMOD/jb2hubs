@@ -1,18 +1,55 @@
 {
   "width": 640,
   "height": 330,
-  "data": { "url": "routes.gfa.gz" },
-  "layout": { "mode": "force", "engine": "fmmm", "quality": 4 },
+  "data": {
+    "url": "routes.gfa.gz",
+    "reference": "TAIR10#1#Chr3"
+  },
+  "layout": {
+    "mode": "force",
+    "engine": "fmmm",
+    "quality": 4
+  },
   "walks": [
     {
       "name": "TAIR10#1#Chr3",
-      "encoding": { "color": { "value": "#1f9e3a" } }
+      "encoding": {
+        "color": {
+          "value": "#1f9e3a"
+        }
+      }
     },
-    { "name": "Elh-2#1#Chr3", "encoding": { "color": { "value": "#b83fd0" } } },
-    { "name": "RPM1", "encoding": { "color": { "value": "#1f5fa8" } } },
-    { "name": "AT3G07030", "encoding": { "color": { "value": "#888888" } } },
-    { "name": "NSN1", "encoding": { "color": { "value": "#888888" } } }
+    {
+      "name": "Elh-2#1#Chr3",
+      "encoding": {
+        "color": {
+          "value": "#b83fd0"
+        }
+      }
+    }
   ],
-  "legend": { "show": false },
-  "labels": { "repeats": { "show": false } }
+  "genes": {
+    "data": {
+      "url": "genes.bed"
+    },
+    "encoding": {
+      "color": {
+        "field": "gene",
+        "scale": {
+          "type": "ordinal",
+          "domain": ["RPM1"],
+          "range": ["#1f5fa8"],
+          "unknown": "#888888"
+        }
+      }
+    }
+  },
+  "legend": {
+    "show": false
+  },
+  "labels": {
+    "repeats": {
+      "show": false
+    }
+  }
 }

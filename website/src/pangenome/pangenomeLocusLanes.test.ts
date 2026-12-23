@@ -194,8 +194,10 @@ const OWN_LANES = [
   'hprc c4',
   'hprc pga',
   'arabidopsis rpm1',
+  'arabidopsis hpa1',
   'rice gl7',
   'rice pstol1',
+  'rice sub1a',
   'dog amy2b',
 ]
 
@@ -407,16 +409,20 @@ test("a loop's key gives each line the copies its row has, in a color the drawin
     assert.equal(key.length, 3)
     for (const { color, name, text } of key) {
       const [, times, copies] =
-        /^(?:goes round|passes the gene) (.+): (\d+ cop(?:y|ies))$/.exec(text)!
+        /^(?:(?:goes round|passes the gene) (.+): )?(\d+ cop(?:y|ies))$/.exec(
+          text,
+        )!
       assert.ok(
         lanes.rows.some(r => r.label === `${name}: ${copies}`),
         name,
       )
-      assert.equal(
-        trips[times as keyof typeof trips],
-        Number.parseInt(copies!, 10),
-        name,
-      )
+      if (times) {
+        assert.equal(
+          trips[times as keyof typeof trips],
+          Number.parseInt(copies!, 10),
+          name,
+        )
+      }
       const rgb = [1, 3, 5].map(i => Number.parseInt(color.slice(i, i + 2), 16))
       assert.ok(
         svg.includes(`stroke="rgb(${rgb.join(',')})"`),
@@ -427,6 +433,39 @@ test("a loop's key gives each line the copies its row has, in a color the drawin
       assert.ok(!(r > g && g > b), `${name} is drawn in the rows' orange`)
     }
   }
+})
+
+test('a figure and its key name the same genes, in the same colors', () => {
+  const inks = { '#1f5fa8': '31,95,168', '#888888': '136,136,136' }
+  const named: string[] = []
+  for (const { id, loci } of PANGENOME_DATASETS) {
+    for (const { id: locus, lanes } of loci) {
+      if (lanes?.figure) {
+        const { src, genes = [] } = lanes.figure
+        const svg = readFileSync(
+          new URL(
+            src.replace(
+              'https://jbrowse.org/pangenome/',
+              '../../pangenome-config/',
+            ),
+            import.meta.url,
+          ),
+          'utf8',
+        )
+        for (const [hex, rgb] of Object.entries(inks)) {
+          assert.equal(
+            genes.some(g => g.color === hex),
+            svg.includes(hex) || svg.includes(rgb),
+            `${id} ${locus}: ${hex}`,
+          )
+        }
+        if (genes.length > 0) {
+          named.push(locus)
+        }
+      }
+    }
+  }
+  assert.deepEqual(named, ['pga', 'rpm1', 'hpa1', 'pstol1', 'sub1a'])
 })
 
 test("a copy locus's page opens its lanes and never the walks' graph, which draws genes lost that are there", async t => {
@@ -463,7 +502,14 @@ test('a row says a gene is there, broken or missing as its own files draw it', (
       dir: 'arabidopsis-tair10',
       gene: 'RPM1',
     },
+    {
+      dataset: ARABIDOPSIS_DATASET,
+      id: 'hpa1',
+      dir: 'arabidopsis-tair10',
+      gene: 'HPA1',
+    },
     { dataset: RICE_DATASET, id: 'pstol1', dir: 'rice-agis1', gene: 'PSTOL1' },
+    { dataset: RICE_DATASET, id: 'sub1a', dir: 'rice-agis1', gene: 'SUB1A' },
   ]) {
     const { rows } = dataset.loci.find(l => l.id === id)!.lanes!
     const said = new Set<string>()

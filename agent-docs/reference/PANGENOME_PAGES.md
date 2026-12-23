@@ -867,24 +867,23 @@ name.
 
 Rice's sd1 and DEP1 are `unlisted` for the same reason: sd1-d (383 bp) and dep1
 (625 bp) fold into AGIS-1.0. qSW5 is `unlisted` because its rows' members do not
-make exactly the rows' changes. Rice lists GL7 and Pup1, whose window drew rows
-and a graph keeping every rule once the refusal stopped withholding both
-together (2026-12-18).
+make exactly the rows' changes. Rice lists GL7, PSTOL1 and SUB1A, each with
+lanes of its own.
 
 An example that draws nothing is `unlisted` (2026-12-22), and
 `check-pangenome-graphs` fails a listed one without rows and a graph.
 Arabidopsis's RPP5, RPP1, S-locus and MAM leave a tenth or more of the
 accessions in no row and fold to 193, 172, 48 and 32 nodes, over
 `READABLE_NODES`; its knob, at 1.28 Mb, and cattle's DEFB are too wide to map,
-so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1 and
-RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's plexus
-drew nothing over the whole gene. Over chr2R:22,550,000-22,565,000, where px¹'s
-changes are, it draws rows, and they are false, so it is `wrongCopy`: px¹ has
-1.5 kb of its first exon twice, and the graph runs 15 of the other 28 strains
-through the second copy, "~940 bp replaced by ~940 bp". Aligned, they differ
-from dm6 there at 9 to 15 bases of 937. `check-pangenome-graphs` failed that
-row, since a walk that leaves the reference for as many bp as it skips changes
-nothing the row can name.
+so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1, HPA1
+and RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's
+plexus drew nothing over the whole gene. Over chr2R:22,550,000-22,565,000, where
+px¹'s changes are, it draws rows, and they are false, so it is `wrongCopy`: px¹
+has 1.5 kb of its first exon twice, and the graph runs 15 of the other 28
+strains through the second copy, "~940 bp replaced by ~940 bp". Aligned, they
+differ from dm6 there at 9 to 15 bases of 937. `check-pangenome-graphs` failed
+that row, since a walk that leaves the reference for as many bp as it skips
+changes nothing the row can name.
 
 ### The haplotype lanes fold
 
@@ -1045,8 +1044,8 @@ add up to.
   three times and once along a detour. FMMM at quality 2 crosses the loop over
   itself, so the figure states quality 4.
 
-**RPM1 and PSTOL1 show who has a gene** (`buildPresenceLanes.py`): two routes
-from a graph, over rows labelled has, no or broken.
+**RPM1, HPA1, PSTOL1 and SUB1A show who has a gene** (`buildPresenceLanes.py`):
+two routes from a graph, over rows labelled has, no or broken.
 
 - **Genes are read from each genome's own sequence.** miniprot aligns the
   protein to it, and a frameshift, an early stop or extra DNA in the gene draws
@@ -1058,9 +1057,31 @@ from a graph, over rows labelled has, no or broken.
   Kasalath's alone; it is in 17 of 48, whole in 12. RPM1 is missing from 2 of 26
   lines, and RPS5 from the 13 its card names.
 - **The routes** are cut by `cutRoutes.py` from pggb graphs, which stops unless
-  the gene is wholly off the other genome's route. The genes' marks are paths
-  through the same graph; the names beside them are placed by hand.
-- RPM1's rows read `rpm1/windows.fa.gz`, since GenBank lacks those assemblies.
+  the gene is wholly off the other genome's route. It writes the genes' exons as
+  `genes.bed`, read by miniprot from the genome drawn. `labelRoutes.py` draws
+  the page's figure with larger names. The spec's `genes.encoding.color`
+  outlines the gene in blue and its neighbors in grey, as the rows color them.
+  `figure.genes` puts both in the key, and a test holds it to the drawing. Look
+  at a figure in a browser: Inkscape, which ImageMagick's `convert` calls,
+  leaves out colored outlines (bandage-core 39.1.0).
+- RPM1's and HPA1's rows read `<locus>/windows.fa.gz`, since GenBank lacks those
+  assemblies.
+- **HPA1** (2026-12-23): the chromosome 5 copy is missing from 5 of 26 lines,
+  and Taz-0 keeps a piece. All six have a whole copy on chromosome 1, which is
+  broken in 12 others: a stop at residue 304 in nine and at 353 in ET-86.4, a
+  frameshift in HSm and IP-Pva-1. No line lacks both. Angit-1, Rabacal-1, Taz-0,
+  TRA-01 and Tnz-1 have one more on chromosome 4, whole but for Taz-0's first
+  ten residues. TAIR10's chromosome 1 copy reads whole and is silenced (Blevins
+  2017), so whole is not working. Elh-2's 6,404 bp deletion also takes the first
+  exon of AT5G10340; Qar-8a's is another deletion. The rows start inside
+  AT5G10310, which they do not draw. The graph is pggb
+  `-s 3000 -l 9000 -k 79 -p 90` on all 27: without `-k 79` a 200 bp inverted
+  repeat beside the gene folds onto itself and twists the loop.
+- **SUB1A** (2026-12-23): in 12 of 48, whole in all, 60 kb past SUB1B on the
+  side away from SUB1C. Residue 186 tells the forms apart: serine in CW09,
+  Kasalath, SL022 and SL190, as in flood-tolerant FR13A, and proline in the
+  other eight. The page says nothing of how a plant does in a flood. pggb
+  `-s 3000 -l 9000 -p 92` on four.
 - A row with no gene at all draws as a thick grey line, unless it is the
   reference's.
 

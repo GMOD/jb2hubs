@@ -18,6 +18,7 @@
 // - RPP7 (Chr1:21,680,000-21,780,000): a 257-segment bubble runs
 //   21,738,364-21,841,126, so the cluster needs over 150 kb.
 
+import { HPA1_ROWS } from './pangenomeHpa1Rows.ts'
 import { RPM1_ROWS } from './pangenomeRpm1Rows.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
@@ -41,11 +42,15 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
       figure: {
         src: 'https://jbrowse.org/pangenome/arabidopsis-tair10/rpm1-routes.svg',
         width: 560,
-        height: 160,
+        height: 126,
         alt: 'Two routes through one stretch of DNA. The reference line passes through the gene RPM1. Elh-2 takes a shortcut past it. Both share the genes on either side, AT3G07030 and NSN1.',
         key: [
           { color: '#1f9e3a', name: 'Reference', text: 'has RPM1' },
           { color: '#b83fd0', name: 'Elh-2', text: 'cuts past it: no RPM1' },
+        ],
+        genes: [
+          { color: '#1f5fa8', mark: 'outline', name: 'RPM1 gene' },
+          { color: '#888888', mark: 'outline', name: 'Genes beside it' },
         ],
         notes: [
           'Each line follows chromosome 3 of one Arabidopsis plant line. They run together where the DNA is the same. The short thick piece on the route without RPM1 is the DNA found in its place, about 200 bp long.',
@@ -54,6 +59,48 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
       about: [
         'Each row is one plant line, with its genes drawn as blocks. RPM1 is blue, and the orange bar above it marks the stretch that lines without the gene lack. Pale orange bands join that stretch in neighboring rows, and gray bands join the DNA on either side.',
         "Of the 26 lines in this pangenome, two lack the gene: KBS-Mac-74 and Elh-2. The genes were found by searching each line's own DNA for the proteins.",
+      ],
+    },
+  },
+  {
+    id: 'hpa1',
+    gene: 'HPA1',
+    names: ['HISN6A'],
+    fullName:
+      'Vital gene that some lines lost here and kept on another chromosome',
+    chrom: 'Chr5',
+    start: 3_240_500,
+    end: 3_260_000,
+    lanes: {
+      trackId: 'arabidopsis_hpa1_rows',
+      rows: HPA1_ROWS,
+      title: 'HPA1 and the genes beside it, in four lines',
+      rowHeight: 100,
+      inlineFrom: 800,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/arabidopsis-tair10/hpa1-routes.svg',
+        width: 560,
+        height: 163,
+        alt: 'Two routes through one stretch of DNA. The reference line passes through the gene HPA1. Elh-2 takes a shorter route without it. Both share the genes on either side, AT5G10320 and AT5G10350.',
+        key: [
+          { color: '#1f9e3a', name: 'Reference', text: 'has HPA1 here' },
+          {
+            color: '#b83fd0',
+            name: 'Elh-2',
+            text: 'cuts past it: no HPA1 here',
+          },
+        ],
+        genes: [
+          { color: '#1f5fa8', mark: 'outline', name: 'HPA1 gene' },
+          { color: '#888888', mark: 'outline', name: 'Genes beside it' },
+        ],
+        notes: [
+          'Each line follows chromosome 5 of one Arabidopsis plant line. They run together where the DNA is the same. Thick lines are DNA, and thin lines only join it up. Elh-2 has its copy of the gene on chromosome 1.',
+        ],
+      },
+      about: [
+        'Each row is one plant line, with HPA1 and three genes beside it drawn as blocks. HPA1 is blue, and the orange bar above it marks the stretch that lines without the gene lack. Pale orange bands join that stretch in neighboring rows, and gray bands join the DNA on either side. In Elh-2 the start of the next gene, AT5G10340, is missing too.',
+        "Of the 26 lines in this pangenome, five lack the gene here, and a sixth, Taz-0, has only a piece of it. All six have a whole copy on chromosome 1. In 12 other lines, KBS-Mac-74 among them, the chromosome 1 copy is the broken one. Five lines have one more, on chromosome 4. Every line has at least one whole copy. Whole does not always mean working: the reference line's copy on chromosome 1 is switched off, so it relies on this one.",
       ],
     },
   },
@@ -168,6 +215,28 @@ export const ARABIDOPSIS_KNOWN_ALLELES: KnownAllele[] = [
       {
         label: 'Grant et al. 1998, PNAS',
         url: 'https://doi.org/10.1073/pnas.95.26.15843',
+      },
+    ],
+  },
+  {
+    id: 'hpa1-null',
+    name: 'Loss of HPA1 on chromosome 5',
+    chrom: 'Chr5',
+    start: 3_246_905,
+    end: 3_253_309,
+    about:
+      'A plant needs this gene to make histidine, one of the building blocks of protein. Most Arabidopsis lines have a copy on chromosome 5 and one on chromosome 1, and different lines have lost the use of different ones. Cross a line that relies on one copy with a line that relies on the other, and some of the offspring get neither and die as embryos.',
+    inPanel:
+      'Areeiro-1, Elh-2, IP-Gra-0, Qar-8a and Rabacal-1; Taz-0 keeps a piece of the gene',
+    drawn: [{ gain: false, bp: 6404, label: 'HPA1 missing' }],
+    citations: [
+      {
+        label: 'Bikard et al. 2009, Science',
+        url: 'https://doi.org/10.1126/science.1165917',
+      },
+      {
+        label: 'Blevins et al. 2017, PNAS',
+        url: 'https://doi.org/10.1073/pnas.1700368114',
       },
     ],
   },

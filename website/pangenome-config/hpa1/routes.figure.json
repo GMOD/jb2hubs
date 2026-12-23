@@ -1,0 +1,55 @@
+{
+  "width": 640,
+  "height": 330,
+  "data": {
+    "url": "routes.gfa.gz",
+    "reference": "TAIR10#1#Chr5"
+  },
+  "layout": {
+    "mode": "force",
+    "engine": "fmmm",
+    "quality": 4
+  },
+  "walks": [
+    {
+      "name": "TAIR10#1#Chr5",
+      "encoding": {
+        "color": {
+          "value": "#1f9e3a"
+        }
+      }
+    },
+    {
+      "name": "Elh-2#1#Chr5",
+      "encoding": {
+        "color": {
+          "value": "#b83fd0"
+        }
+      }
+    }
+  ],
+  "genes": {
+    "data": {
+      "url": "genes.bed"
+    },
+    "encoding": {
+      "color": {
+        "field": "gene",
+        "scale": {
+          "type": "ordinal",
+          "domain": ["HPA1"],
+          "range": ["#1f5fa8"],
+          "unknown": "#888888"
+        }
+      }
+    }
+  },
+  "legend": {
+    "show": false
+  },
+  "labels": {
+    "repeats": {
+      "show": false
+    }
+  }
+}
