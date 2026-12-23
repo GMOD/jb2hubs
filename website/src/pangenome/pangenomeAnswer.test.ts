@@ -196,12 +196,12 @@ test('a name off the example list opens its window once no gene has it', () => {
   assert.equal(exampleFor(unlistedExamples(HPRC_DATASET), 'ERBB2'), undefined)
 })
 
-// C4A by its window and by its gene's, a window beside GSTM1 whose edge is on
+// C4 by part of its example's window and by C4A's, a window beside GSTM1 whose edge is on
 // it, all of FCGR's, and one too wide to map, which JBrowse would draw in full:
 // none is read, so none needs the network but the genes
 test('a window on a locus the graph lines up with the wrong copy shows nothing of it', async () => {
   for (const text of [
-    'chr6:31,980,001-32,050,000',
+    'chr6:31,980,001-32,040,000',
     'chr6:31,972,058-32,012,681',
     'chr1:109,600,001-109,680,010',
     'chr1:161,495,001-161,640,000',
@@ -235,7 +235,12 @@ test('only the windows on a wrong copy are withheld', () => {
   const { loci } = withWrongCopies(HPRC_DATASET)
   assert.ok(!loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.some(l => l.wrongCopy))
-  assert.ok(HPRC_DATASET.loci.every(l => !l.wrongCopy || l.unlisted))
+  // offered as an example only where a figure stands in for the walks (C4)
+  assert.ok(
+    HPRC_DATASET.loci.every(
+      l => !l.wrongCopy || !!(l.unlisted ?? l.lanes?.figure),
+    ),
+  )
 })
 
 test('the change check reads the walks at a locus whose page shows a figure in their place', () => {

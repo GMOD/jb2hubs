@@ -541,6 +541,16 @@
   margin: 0.5rem 0 0;
   overflow-x: auto;
 }
+/* only where the page is narrower than the lanes need (LocusLanes.minWidth) */
+.ui-lanes-scroll-hint {
+  display: none;
+}
+@media (max-width: 60rem) {
+  .ui-lanes-scroll-hint {
+    display: block;
+    font-weight: 600;
+  }
+}
 .ui-lanes-frame {
   display: block;
   width: 100%;

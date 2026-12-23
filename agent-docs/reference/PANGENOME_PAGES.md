@@ -792,11 +792,13 @@ What its map and graph say:
 ### Where the graph lines up the wrong gene copy
 
 C4, FCGR and GSTM1 are `wrongCopy` loci: a mapped window touching one shows no
-rows, graph, card or JBrowse launch, only `WRONG_COPY`. The graph itself puts
-some haplotypes' copy of a gene on GRCh38's other copy, or at GSTM1 deletes the
-gene and inserts it again 20 bp on, and HPRC's VCF, made from it, agrees with
-it, so the claims gate, the change gate and the graph check all passed. Aligning
-HPRC release 2 assemblies to GRCh38 showed it (2026-12-22):
+rows, graph, card or JBrowse launch, only `WRONG_COPY`. C4's own example is the
+exception: it shows a loop and lanes read from the assemblies (below), not the
+walks. The graph itself puts some haplotypes' copy of a gene on GRCh38's other
+copy, or at GSTM1 deletes the gene and inserts it again 20 bp on, and HPRC's
+VCF, made from it, agrees with it, so the claims gate, the change gate and the
+graph check all passed. Aligning HPRC release 2 assemblies to GRCh38 showed it
+(2026-12-22):
 
 - **C4:** all three aligned of the 95 in "33 kb insertion, 33 kb deletion" run
   along GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2). Both aligned of the
@@ -930,23 +932,23 @@ jbrowse-web, with the gene and annotation rows, and puts the picked row first.
   track it names (see "The reference lane draws GENCODE by CAT's rules").
 
 **A locus may name lanes of its own (`PangenomeLocus.lanes`,
-`pangenomeLocusLanes.ts`), and AMY1 and dog AMY2B do.** At AMY1 its walks pair
-gene copies by graph node, wrongly, and its rows are withheld, so its example's
-fold and header link open `hprc_amy1_ribbons` instead: GRCh38 and the ribbon
-build's rows (`pangenomeAmy1Rows.ts`, generated from that build's `rows.tsv` by
-`generatePangenomeAmy1Page.ts`, which also writes the config's tracks and the
-files to host), each fixed to its stretch by `rows.spans` over a window as wide
-as the longest row. The 13 haplotypes are `rows.kept` and `rows.sort`; GRCh38 is
-the view's own row, named only in `rows.spans`, under the page's assembly name
-(`hg38`). The fold shows under the refused graph; the lanes page keeps every
-rows setting the page sends (`lanesConfig.ts`), and refuses a span naming
-neither a lane nor the reference. "AMY1" typed opens the example before the gene
-lookup (`featuredExample`), since NCBI files it as a synonym of AMY1A; AMY1A, or
-any other window typed over AMY1, still gets the walk-lanes rules. It sets
-`rowHeight` to 50 rather than the display's 34 (`lanePitch`), so a reader can
-follow a band between rows: the lanes page reads it from its query's
-`rowheight`, the launch from the locus. The display shares the height as (H −
-17)/(rows − ½), so the rows sit about 50.6 px apart, not exactly 50.
+`pangenomeLocusLanes.ts`), and AMY1, C4 and dog AMY2B do.** At AMY1 its walks
+pair gene copies by graph node, wrongly, and its rows are withheld, so its
+example's fold and header link open `hprc_amy1_ribbons` instead: GRCh38 and the
+ribbon build's rows (`pangenomeAmy1Rows.ts`, generated from that build's
+`rows.tsv` by `generatePangenomeAmy1Page.ts`, which also writes the config's
+tracks and the files to host), each fixed to its stretch by `rows.spans` over a
+window as wide as the longest row. The 13 haplotypes are `rows.kept` and
+`rows.sort`; GRCh38 is the view's own row, named only in `rows.spans`, under the
+page's assembly name (`hg38`). The fold shows under the refused graph; the lanes
+page keeps every rows setting the page sends (`lanesConfig.ts`), and refuses a
+span naming neither a lane nor the reference. "AMY1" typed opens the example
+before the gene lookup (`featuredExample`), since NCBI files it as a synonym of
+AMY1A; AMY1A, or any other window typed over AMY1, still gets the walk-lanes
+rules. It sets `rowHeight` to 50 rather than the display's 34 (`lanePitch`), so
+a reader can follow a band between rows: the lanes page reads it from its
+query's `rowheight`, the launch from the locus. The display shares the height as
+(H − 17)/(rows − ½), so the rows sit about 50.6 px apart, not exactly 50.
 `pnpm check-pangenome-launches --loci amy1` holds the lanes page to the
 committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order, every
 span, each row's genes, the ribbons on each adjacent pair, no notice, and the
@@ -992,6 +994,27 @@ over the lanes, its key as page text, so it reads on a phone.
 - `lanes.minWidth` keeps names off the genes on a narrow page, which scrolls.
   The lanes page hides the chip `reversed vs …, drawn opposite` where names
   print on the gene row, since it covered the wolf's gene.
+
+**C4 has a loop and lanes of the same kind**
+(`pangenome-config/buildHprcC4Lanes.py`; what it shares with the dog's is
+`copyLanes.py`): GRCh38 and four haplotypes with 2, 1, 2, 3 and 3 copies.
+
+- **Copies** are found by the start and end of the 32.7 kb repeat in each
+  assembly's sequence, downloaded afresh, and each is C4A or C4B by exon 26
+  (PCPVLD or LSPVIH). GRCh38's come out C4A then C4B, as RefSeq has them. An
+  agent told no answer counted and named them again with exact k-mers and its
+  own aligner, and agreed on every copy, name and insertion (2026-12-22).
+- **NA18879#1 is left out**: its one copy is C4A by exon 26 and reads as C4B
+  near residue 1207.
+- **The loop** (`hprc-grch38/c4-loop.svg`) is cut by `c4/cutLoop.py` from a pggb
+  graph of GRCh38 and 23 haplotypes, whose paths spell their assemblies exactly
+  and pass the repeat once a copy in all 24. HPRC's own graph does not: its
+  walks delete a copy and put it back.
+- **The genes have no strand in their BEDs**, so each draws as one block with
+  its name nearer to it.
+- pggb folds GSTM1 with GSTM2, HP with HPR and AMY1 with AMY2, by a report not
+  rechecked, so a loop there would count too many. Count from the sequence
+  first.
 
 **An AMY1 ribbon is an alignment between two rows, not a claim that one copy is
 another** (`pangenomeAmy1Ribbons.ts`). White means no alignment of 2 kb at 95%

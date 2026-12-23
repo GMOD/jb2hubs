@@ -187,9 +187,9 @@ test("AMY1's frame sends the same rows, and a picked row does not reorder them",
   assert.equal(query.first, undefined)
 })
 
-const OWN_LANES = ['hprc amy1', 'dog amy2b']
+const OWN_LANES = ['hprc amy1', 'hprc c4', 'dog amy2b']
 
-test('the fold shows with withheld rows for AMY1 and AMY2B only, with its limits line and launch', () => {
+test('the fold shows with withheld rows for AMY1, C4 and AMY2B only, with its limits line and launch', () => {
   const fold = lanesFold(HPRC_DATASET, answerFor(HPRC_DATASET, 'amy1'), {
     unplaced: true,
   })
@@ -320,104 +320,120 @@ test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locu
   assert.ok(others > 0, 'no other locus')
 })
 
-const amy2b = DOG_DATASET.loci.find(l => l.id === 'amy2b')!.lanes!
-const hosted = (name: string) =>
-  readFileSync(
-    new URL(`../../pangenome-config/dog-canfam4/${name}`, import.meta.url),
-    'utf8',
-  )
-    .trim()
-    .split('\n')
-    .map(l => l.split('\t'))
-
-test('each AMY2B row is labelled with the copies its files draw: as many genes, as many repeats, one gene in each, all inside the row', () => {
-  let copies = 0
-  for (const row of amy2b.rows) {
-    const file = row.name.replace('#', '.')
-    const genes = hosted(`${file}.amy2b-genes.bed`)
-    const units = hosted(`${file}.amy2b-units.bed`)
-    const inRow = (beds: string[][]) =>
-      beds.filter(
-        ([seq, start, end]) =>
-          seq === row.contig &&
-          Number(start) >= row.start &&
-          Number(end) <= row.end,
-      )
-    const n = Number(/: (\d+) cop(?:y|ies)$/.exec(row.label ?? '')?.[1])
-    assert.equal(inRow(units).length, n, row.name)
-    assert.equal(inRow(genes).length, n, row.name)
-    for (const [, start, end] of inRow(units)) {
-      assert.equal(
-        inRow(genes).filter(
-          g => Number(g[1]) >= Number(start) && Number(g[2]) <= Number(end),
-        ).length,
-        1,
-        `${row.name} ${start}`,
-      )
-    }
-    assert.equal(genes.length, n, row.name)
-    assert.equal(units.length, n, row.name)
-    copies += n
-  }
-  assert.equal(copies, 17)
-})
-
-test("the AMY2B loop's key gives each animal the copies its row has, in a color the drawing uses", () => {
-  const svg = readFileSync(
-    new URL(
-      '../../pangenome-config/dog-canfam4/amy2b-loop.svg',
-      import.meta.url,
+// The loci whose page counts copies: a loop over lanes, both read from the
+// assemblies' own sequence
+const COPY_LOCI = [
+  { dataset: DOG_DATASET, id: 'amy2b', dir: 'dog-canfam4', copies: 17 },
+  { dataset: HPRC_DATASET, id: 'c4', dir: 'hprc-grch38', copies: 11 },
+].map(l => ({
+  ...l,
+  lanes: l.dataset.loci.find(d => d.id === l.id)!.lanes!,
+  hosted: (name: string) =>
+    readFileSync(
+      new URL(`../../pangenome-config/${l.dir}/${name}`, import.meta.url),
+      'utf8',
     ),
-    'utf8',
-  )
-  const trips = { once: 1, twice: 2, 'six times': 6 }
-  const { key } = amy2b.figure!
-  assert.equal(key.length, 3)
-  for (const { color, name, text } of key) {
-    const [, times, copies] = /^goes round (.+): (\d+ cop(?:y|ies))$/.exec(
-      text,
-    )!
-    assert.ok(
-      amy2b.rows.some(r => r.label === `${name}: ${copies}`),
-      name,
-    )
-    assert.equal(
-      trips[times as keyof typeof trips],
-      Number.parseInt(copies!, 10),
-      name,
-    )
-    const rgb = [1, 3, 5].map(i => Number.parseInt(color.slice(i, i + 2), 16))
-    assert.ok(
-      svg.includes(`stroke="rgb(${rgb.join(',')})"`),
-      `${name} ${color}`,
-    )
-    // The rows under the loop draw every animal's copies in orange
-    const [r, g, b] = rgb as [number, number, number]
-    assert.ok(!(r > g && g > b), `${name} is drawn in the rows' orange`)
+}))
+
+test('each row of a copy locus is labelled with the copies its files draw: as many genes, as many repeats, one gene in each, all inside the row', () => {
+  for (const { id, lanes, copies, hosted } of COPY_LOCI) {
+    let total = 0
+    for (const row of lanes.rows) {
+      const file = row.name === 'GRCh38' ? 'hg38' : row.name.replace('#', '.')
+      const bed = (kind: string) =>
+        hosted(`${file}.${id}-${kind}.bed`)
+          .trim()
+          .split('\n')
+          .map(l => l.split('\t'))
+      const genes = bed('genes')
+      // C4's insertion splits the bar of the copy that has it
+      const bars = bed('units')
+      const units = bars.reduce<[number, number][]>((read, b) => {
+        const last = read.at(-1)
+        if (last?.[1] === Number(b[1])) {
+          last[1] = Number(b[2])
+        } else {
+          read.push([Number(b[1]), Number(b[2])])
+        }
+        return read
+      }, [])
+      const n = Number(/: (\d+) cop(?:y|ies)$/.exec(row.label ?? '')?.[1])
+      for (const [seq, start, end] of [...genes, ...bars]) {
+        assert.equal(seq, row.contig, row.name)
+        assert.ok(Number(start) >= row.start && Number(end) <= row.end)
+      }
+      assert.equal(units.length, n, row.name)
+      assert.equal(genes.length, n, row.name)
+      assert.equal(genes.map(g => g[3]).join(' '), row.genes, row.name)
+      for (const [start, end] of units) {
+        assert.equal(
+          genes.filter(g => Number(g[1]) >= start && Number(g[2]) <= end)
+            .length,
+          1,
+          `${row.name} ${start}`,
+        )
+      }
+      total += n
+    }
+    assert.equal(total, copies, id)
   }
 })
 
-test("AMY2B's page opens its lanes and never the walks' graph, which draws part of the gene lost", async t => {
+test("a loop's key gives each line the copies its row has, in a color the drawing uses", () => {
+  const trips = { once: 1, twice: 2, 'three times': 3, 'six times': 6 }
+  for (const { id, lanes, hosted } of COPY_LOCI) {
+    const svg = hosted(`${id}-loop.svg`)
+    const { key } = lanes.figure!
+    assert.equal(key.length, 3)
+    for (const { color, name, text } of key) {
+      const [, times, copies] = /^goes round (.+): (\d+ cop(?:y|ies))$/.exec(
+        text,
+      )!
+      assert.ok(
+        lanes.rows.some(r => r.label === `${name}: ${copies}`),
+        name,
+      )
+      assert.equal(
+        trips[times as keyof typeof trips],
+        Number.parseInt(copies!, 10),
+        name,
+      )
+      const rgb = [1, 3, 5].map(i => Number.parseInt(color.slice(i, i + 2), 16))
+      assert.ok(
+        svg.includes(`stroke="rgb(${rgb.join(',')})"`),
+        `${name} ${color}`,
+      )
+      // The rows under the loop draw every copy in orange
+      const [r, g, b] = rgb as [number, number, number]
+      assert.ok(!(r > g && g > b), `${name} is drawn in the rows' orange`)
+    }
+  }
+})
+
+test("a copy locus's page opens its lanes and never the walks' graph, which draws genes lost that are there", async t => {
   // the genes over the window are read from a server; the answer stands without
   t.mock.method(globalThis, 'fetch', () =>
     Promise.reject(new TypeError('no network')),
   )
-  const answer = answerFor(DOG_DATASET, 'amy2b')
-  const fold = lanesFold(DOG_DATASET, answer, { unplaced: true })
-  assert.ok(fold?.withoutRows && fold.startsOpen && fold.figure)
-  assert.equal(fold.title, amy2b.title)
-  const query = parseLanesQuery(fold.src.slice(fold.src.indexOf('?')))
-  assert.equal(query.trackId, 'dog_amy2b_copies')
-  assert.deepEqual(
-    query.lanes.map(l => l.label),
-    amy2b.rows.slice(1).map(r => r.label),
-  )
-  const read = await regionAnswer(
-    DOG_DATASET,
-    pangenomeExamples(DOG_DATASET),
-    'AMY2B',
-  )
-  assert.deepEqual(read.launches, [])
-  assert.equal(read.reading, undefined)
-  assert.ok(read.alleles.some(a => a.id === 'amy2b-copies'))
+  for (const { dataset, id, lanes } of COPY_LOCI) {
+    const answer = answerFor(dataset, id)
+    const fold = lanesFold(dataset, answer, { unplaced: true })
+    assert.ok(fold?.withoutRows && fold.startsOpen && fold.figure)
+    assert.equal(fold.title, lanes.title)
+    const query = parseLanesQuery(fold.src.slice(fold.src.indexOf('?')))
+    assert.equal(query.trackId, lanes.trackId)
+    assert.deepEqual(
+      query.lanes.map(l => l.label),
+      lanes.rows
+        .filter(r => !/^(canFam4|GRCh38)$/.test(r.name))
+        .map(r => r.label),
+    )
+    const examples = pangenomeExamples(dataset)
+    const { label } = examples.find(e => e.id === id)!
+    const read = await regionAnswer(dataset, examples, label)
+    assert.deepEqual(read.launches, [])
+    assert.equal(read.reading, undefined)
+    assert.ok(!read.wrongCopy)
+    assert.ok(read.alleles.some(a => a.id === `${id}-copies`))
+  }
 })

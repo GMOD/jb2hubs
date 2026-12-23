@@ -76,6 +76,11 @@ function LanesFrame({
           <span>Reading the lanes…</span>
         </div>
       )}
+      {minWidth && (
+        <p className="ui-hint ui-lanes-scroll-hint">
+          The rows go on to the right. Scroll them sideways.
+        </p>
+      )}
       <div className="ui-lanes-scroll">
         <iframe
           ref={frame}

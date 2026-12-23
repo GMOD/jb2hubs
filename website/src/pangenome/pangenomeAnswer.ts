@@ -346,7 +346,9 @@ export async function regionAnswer(
   // walks, so the page does not read them: AMY1's read took seconds only to
   // say its changes are not listed.
   const own = locusLanesOf(dataset, { example })
-  const askedWrong = onWrongCopy(dataset, placedRegion)
+  // A figure and lanes made from the assemblies' own sequence are true where the
+  // walks are not (C4)
+  const askedWrong = !own?.figure && onWrongCopy(dataset, placedRegion)
   const [answered, askedGenes] = await Promise.all([
     isWide(placedRegion) || own || askedWrong
       ? { ...unread, formsError: undefined }
@@ -362,7 +364,8 @@ export async function regionAnswer(
     readGenes(dataset, placedRegion, signal),
   ])
   // A window beside the locus whose changes run into it reads on over it
-  const wrongCopy = askedWrong || onWrongCopy(dataset, answered.region)
+  const wrongCopy =
+    askedWrong || (!own?.figure && onWrongCopy(dataset, answered.region))
   const { reading, region, alleles, formsError } = wrongCopy
     ? { ...unread, alleles: [], formsError: undefined }
     : answered

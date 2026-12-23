@@ -5,6 +5,7 @@
 // GRCh38; the other graphs' are in `pangenome{Mouse,Bovine,Arabidopsis}Loci.ts`.
 
 import { AMY1_ROWS } from './pangenomeAmy1Rows.ts'
+import { C4_ROWS } from './pangenomeC4Rows.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { LocusLanes } from './pangenomeLocusLanes.ts'
@@ -132,7 +133,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'c4',
     gene: 'C4A / C4B',
     names: ['C4A', 'C4B'],
-    fullName: 'Complement component 4',
+    fullName:
+      'Immune system gene, in one to three copies on the chromosomes shown',
     chrom: 'chr6',
     start: 31_980_000,
     end: 32_050_000,
@@ -141,7 +143,48 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // deletion, 6.3 kb replaced by 33 kb", 13: HG03050#2 and HG03471#2 lack
     // the 6.4 kb of C4B's long form and nothing else.
     wrongCopy: true,
-    unlisted: true,
+    // Read from each assembly's own sequence, not from the walks
+    // (buildHprcC4Lanes.py), so the example shows these where a typed window
+    // over C4 stays withheld
+    lanes: {
+      trackId: 'hprc_c4_copies',
+      rows: C4_ROWS,
+      title: 'C4 copies side by side, in five genomes',
+      rowHeight: 100,
+      minWidth: 920,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/hprc-grch38/c4-loop.svg',
+        width: 520,
+        height: 458,
+        alt: 'One loop drawn as a graph, with a line for each of three genomes. Once round is one copy of C4. HG00438 goes round once, the reference genome twice and HG04157 three times. A bulge in the loop is a 6.4 kb insertion, which two of the three copies in HG04157 skip.',
+        key: [
+          {
+            color: '#555555',
+            name: 'HG00438',
+            text: 'goes round once: 1 copy',
+          },
+          {
+            color: '#1f9e3a',
+            name: 'Reference genome',
+            text: 'goes round twice: 2 copies',
+          },
+          {
+            color: '#b83fd0',
+            name: 'HG04157',
+            text: 'goes round three times: 3 copies',
+          },
+        ],
+        notes: [
+          'Each color follows one chromosome through this stretch: that of the reference genome, or of a person whose genome was read, named by an HG number.',
+          'The bulge is an insertion inside the gene that only some copies have. The thin lines are the two copies in HG04157 that skip it.',
+          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical the graph draws them on top of each other.',
+        ],
+      },
+      about: [
+        'Each orange bar is one copy of the repeat that holds C4, with the gene below it. C4A is blue and C4B is red. The brown part of a bar is the 6.4 kb insertion, left by an ancient virus; copies without it are shorter. Tan bands join matching copies in neighboring rows, and gray bands join the DNA on either side. White means one row has DNA that the next one lacks.',
+        "The reference genome is on top. The people below it were picked to show different numbers of copies and are sorted by that number. Each row is one chromosome, and a person has two, which can differ. The counts come from each person's assembled genome.",
+      ],
+    },
   },
   {
     id: 'lpa',
@@ -392,6 +435,28 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
 // 2026-11-13), of its 462 haplotypes. GSTM1's leaves out the 82 the walks
 // delete and put back (see `wrongCopy`).
 export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
+  {
+    id: 'c4-copies',
+    name: 'C4 copy number',
+    chrom: 'chr6',
+    start: 31_980_531,
+    end: 32_046_123,
+    about:
+      'C4 makes a protein of the immune system, in two types, C4A and C4B. Among 1,241 European Americans, people had two to six copies in all, most often four, and having only two went with a higher risk of lupus. In a separate study, forms of C4 that make more C4A in the brain went with a higher risk of schizophrenia.',
+    inPanel:
+      'Of 24 chromosomes counted in their own assemblies, 2 have one copy, 20 have two and 2 have three',
+    drawn: [],
+    citations: [
+      {
+        label: 'Yang et al. 2007, Am J Hum Genet',
+        url: 'https://doi.org/10.1086/518257',
+      },
+      {
+        label: 'Sekar et al. 2016, Nature',
+        url: 'https://doi.org/10.1038/nature16549',
+      },
+    ],
+  },
   {
     id: 'cfhr3-cfhr1-del',
     name: 'CFHR3–CFHR1 deletion',
