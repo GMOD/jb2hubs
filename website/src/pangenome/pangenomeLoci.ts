@@ -597,7 +597,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     start: 24_000_854,
     end: 24_001_588,
     about:
-      "A 54 kb deletion of GSTT1, made by recombination between the near-identical stretches that flank it. People with two copies have no glutathione transferase theta activity. GRCh38's chromosome 22 is the deleted allele and holds GSTT1 only on an alternate contig, so a haplotype drawn with a 54 kb insertion here has the gene.",
+      "A 54 kb deletion of GSTT1, made by recombination between the near-identical stretches that flank it. People with two copies have no glutathione transferase theta activity. GRCh38's chromosome 22 is the deleted allele and holds GSTT1 only on an alternate contig, so the gene is drawn here as an insertion, in the rows named GSTT1 gene.",
     inPanel: '214 of the 462 haplotypes have the gene',
     drawn: [{ gain: true, bp: 54_000, label: 'GSTT1 gene' }],
     citations: [
