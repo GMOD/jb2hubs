@@ -662,7 +662,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "canFam4_amy2b_genes",
-      "name": "AMY2B, placed by aligning its exons (canFam4)",
+      "name": "AMY2B, from its protein aligned to this genome's own sequence (canFam4)",
       "assemblyNames": [
         "canFam4"
       ],
@@ -686,7 +686,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "MexicanWolf.1_amy2b_genes",
-      "name": "AMY2B, placed by aligning its exons (MexicanWolf#1)",
+      "name": "AMY2B, from its protein aligned to this genome's own sequence (MexicanWolf#1)",
       "assemblyNames": [
         "MexicanWolf.1"
       ],
@@ -710,7 +710,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "Basenji_China.1_amy2b_genes",
-      "name": "AMY2B, placed by aligning its exons (Basenji_China#1)",
+      "name": "AMY2B, from its protein aligned to this genome's own sequence (Basenji_China#1)",
       "assemblyNames": [
         "Basenji_China.1"
       ],
@@ -734,7 +734,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "Beagle_D2023-6-2.1_amy2b_genes",
-      "name": "AMY2B, placed by aligning its exons (Beagle_D2023-6-2#1)",
+      "name": "AMY2B, from its protein aligned to this genome's own sequence (Beagle_D2023-6-2#1)",
       "assemblyNames": [
         "Beagle_D2023-6-2.1"
       ],
@@ -758,7 +758,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "Labrador_ROS1.1_amy2b_genes",
-      "name": "AMY2B, placed by aligning its exons (Labrador_ROS1#1)",
+      "name": "AMY2B, from its protein aligned to this genome's own sequence (Labrador_ROS1#1)",
       "assemblyNames": [
         "Labrador_ROS1.1"
       ],
@@ -782,7 +782,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "Alfie.1_amy2b_genes",
-      "name": "AMY2B, placed by aligning its exons (Alfie#1)",
+      "name": "AMY2B, from its protein aligned to this genome's own sequence (Alfie#1)",
       "assemblyNames": [
         "Alfie.1"
       ],
@@ -871,7 +871,18 @@
           ],
           "encoding": {
             "color": {
-              "value": "#222"
+              "field": "name",
+              "scale": {
+                "type": "ordinal",
+                "domain": [
+                  "AMY2B",
+                  "AMY2B (broken)"
+                ],
+                "range": [
+                  "#222222",
+                  "#c0143c"
+                ]
+              }
             }
           },
           "axis": {
