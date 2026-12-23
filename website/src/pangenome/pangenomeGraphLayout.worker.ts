@@ -120,7 +120,10 @@ const specOf = (layout: GraphLayout) =>
 // Beside an inverted row every lit line is at least 3 px wide, so RHD's
 // inversion, 9 of 463 haplotypes, shows; elsewhere a line is as wide as its
 // share of them
-const INVERTED_LEAST_PX = 3
+const INVERTED_WIDTH = {
+  field: 'count',
+  scale: { type: 'linear', rangeMin: 3 },
+} as const
 
 const dataRegion = ({ chrom, start, end }: ParsedRegion) =>
   `${chrom}:${start}-${end}`
@@ -282,12 +285,10 @@ export async function painted(
   const stated = specOf(layout)
   const spec = {
     ...stated,
-    threads: {
-      ...stated.threads,
-      ...(layout === 'stress' && rows.some(row => row.inverted)
-        ? { minWidth: INVERTED_LEAST_PX }
-        : {}),
-    },
+    threads:
+      layout === 'stress' && rows.some(row => row.inverted)
+        ? { ...stated.threads, encoding: { strokeWidth: INVERTED_WIDTH } }
+        : stated.threads,
     data: { region: dataRegion(region) },
     walks: lanes.map(({ row, name }) => ({
       name,
