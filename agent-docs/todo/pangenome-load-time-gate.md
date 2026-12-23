@@ -39,6 +39,15 @@ track drawn in 2.3 s, the graph in 3.2 s, and 1.9 s). It runs after a deploy
 beside the page check and takes about a minute. A JBrowse or plugin release
 reaches these launches with no deploy here, so a slow one shows at the next.
 
+On 23 December 2026 the dog launch's reopen stood at 2.1 to 2.2 s on ada against
+its 2 s, so releases ended red with the site fine. Two training jobs begun after
+the budgets were set held two of ada's cores. On lambda, idle and slower, seven
+runs all took 2.2 to 2.3 s. Nothing one can take out was found: a reopen asks
+the network for 9 of 141 files, waits on four round trips in turn (JBrowse's
+page, the config, the plugin, the chromosome sizes) and spends 0.5 to 0.8 s in
+JBrowse's start-up code, spread over many files. Time it on an idle ada before
+changing the budget.
+
 Left, in order:
 
 - Every deploy now ends with it (`postsync` in `website/package.json`, after
