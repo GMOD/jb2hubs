@@ -463,7 +463,8 @@ export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
   )
 
 // The dataset with no locus or haplotype withheld, for the checks that hold the reader and
-// the drawing to the walk file, which these windows still test
+// the drawing to the walk file, which these windows still test. A locus with a figure of its
+// graph loses its own lanes too, since the page reads no walks there (dog AMY2B)
 export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
   dataset: T,
 ): T => ({
@@ -472,6 +473,7 @@ export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
     ...l,
     wrongCopy: undefined,
     misread: undefined,
+    lanes: l.lanes?.figure ? undefined : l.lanes,
   })),
 })
 

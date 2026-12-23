@@ -11,6 +11,7 @@ import {
 import {
   ARABIDOPSIS_DATASET,
   BOVINE_DATASET,
+  DOG_DATASET,
   HPRC_DATASET,
   MOUSE_DATASET,
 } from './pangenomeDataset.ts'
@@ -235,6 +236,18 @@ test('only the windows on a wrong copy are withheld', () => {
   assert.ok(!loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.every(l => !l.wrongCopy || l.unlisted))
+})
+
+test('the change check reads the walks at a locus whose page shows a figure in their place', () => {
+  const lanes = (loci: PangenomeDataset['loci']) =>
+    loci.find(l => l.id === 'amy2b')!.lanes
+  assert.ok(lanes(DOG_DATASET.loci)?.figure)
+  assert.equal(lanes(withWrongCopies(DOG_DATASET).loci), undefined)
+  // AMY1 has lanes and no figure, and keeps them
+  const own = HPRC_DATASET.loci.filter(l => l.lanes && !l.lanes.figure)
+  assert.ok(own.length > 0)
+  const { loci } = withWrongCopies(HPRC_DATASET)
+  assert.ok(own.every(o => loci.some(l => l.id === o.id && l.lanes)))
 })
 
 test('the haplotypes misread at a locus are those of the windows touching it', () => {
