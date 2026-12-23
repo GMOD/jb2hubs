@@ -153,6 +153,9 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr14',
     start: 52_647_900,
     end: 52_651_000,
+    // Off the example list: no paper reports it, so the page cannot say why it
+    // matters.
+    unlisted: true,
   },
   {
     id: 'rspo2',
@@ -271,7 +274,7 @@ export const DOG_KNOWN_ALLELES: KnownAllele[] = [
     start: 30_120_876,
     end: 30_137_960,
     about:
-      'A 5.7 kb element about 150 kb upstream of KITLG repeats in tandem. More copies go with more intense black or brown pigment. Every black Standard Poodle tested that had squamous cell carcinoma of the digit carried four copies or more on at least one chromosome. canFam4 has three copies.',
+      'A 5.7 kb element about 150 kb upstream of KITLG repeats in tandem. More copies go with more intense black or brown pigment. Every black Standard Poodle tested that had squamous cell carcinoma of the digit carried four copies or more on at least one chromosome. The reference dog, canFam4, has three copies, and so does every dog drawn here with no change.',
     inPanel:
       'one copy in 17 haplotypes, every wolf and dingo among them; two in Beagle_D2023-6-2 and Bernese_OD; three in Alfie#2, Bernese_BD, Boxer_Tasha_canFam6 and Labrador_ROS1; four in Cairn_CA611 and Sonar#1',
     drawn: [

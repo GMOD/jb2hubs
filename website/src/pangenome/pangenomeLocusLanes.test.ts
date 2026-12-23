@@ -192,6 +192,7 @@ test("AMY1's frame sends the same rows, and a picked row does not reorder them",
 const OWN_LANES = [
   'hprc amy1',
   'hprc c4',
+  'hprc pga',
   'arabidopsis rpm1',
   'rice gl7',
   'rice pstol1',
@@ -334,6 +335,7 @@ test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locu
 const COPY_LOCI = [
   { dataset: DOG_DATASET, id: 'amy2b', dir: 'dog-canfam4', copies: 17 },
   { dataset: HPRC_DATASET, id: 'c4', dir: 'hprc-grch38', copies: 11 },
+  { dataset: HPRC_DATASET, id: 'pga', dir: 'hprc-grch38', copies: 16 },
   { dataset: RICE_DATASET, id: 'gl7', dir: 'rice-agis1', copies: 10 },
 ].map(l => ({
   ...l,
@@ -404,9 +406,8 @@ test("a loop's key gives each line the copies its row has, in a color the drawin
     const { key } = lanes.figure!
     assert.equal(key.length, 3)
     for (const { color, name, text } of key) {
-      const [, times, copies] = /^goes round (.+): (\d+ cop(?:y|ies))$/.exec(
-        text,
-      )!
+      const [, times, copies] =
+        /^(?:goes round|passes the gene) (.+): (\d+ cop(?:y|ies))$/.exec(text)!
       assert.ok(
         lanes.rows.some(r => r.label === `${name}: ${copies}`),
         name,

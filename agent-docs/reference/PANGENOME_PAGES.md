@@ -860,9 +860,10 @@ gets a map and, where it folds, a graph.
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
 `pnpm check-pangenome-graphs <url> --dataset dog` checks the dog page. Dog's
-EEF2 retrocopy is an example with no known allele, since no paper found reports
-it, so its page has no card. SMAD2's two deletions lie 1.3 kb apart and join
-into one change with a side on both sequences, which no `drawn` allele can name.
+EEF2 retrocopy is `unlisted` (2026-12-23): no paper found reports it, so its
+page has no card and nothing to say. SMAD2's two deletions lie 1.3 kb apart and
+join into one change with a side on both sequences, which no `drawn` allele can
+name.
 
 Rice's sd1 and DEP1 are `unlisted` for the same reason: sd1-d (383 bp) and dep1
 (625 bp) fold into AGIS-1.0. qSW5 is `unlisted` because its rows' members do not
@@ -875,15 +876,15 @@ An example that draws nothing is `unlisted` (2026-12-22), and
 Arabidopsis's RPP5, RPP1, S-locus and MAM leave a tenth or more of the
 accessions in no row and fold to 193, 172, 48 and 32 nodes, over
 `READABLE_NODES`; its knob, at 1.28 Mb, and cattle's DEFB are too wide to map,
-so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1, FLC
-and RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's
-plexus drew nothing over the whole gene. Over chr2R:22,550,000-22,565,000, where
-px¹'s changes are, it draws rows, and they are false, so it is `wrongCopy`: px¹
-has 1.5 kb of its first exon twice, and the graph runs 15 of the other 28
-strains through the second copy, "~940 bp replaced by ~940 bp". Aligned, they
-differ from dm6 there at 9 to 15 bases of 937. `check-pangenome-graphs` failed
-that row, since a walk that leaves the reference for as many bp as it skips
-changes nothing the row can name.
+so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1 and
+RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's plexus
+drew nothing over the whole gene. Over chr2R:22,550,000-22,565,000, where px¹'s
+changes are, it draws rows, and they are false, so it is `wrongCopy`: px¹ has
+1.5 kb of its first exon twice, and the graph runs 15 of the other 28 strains
+through the second copy, "~940 bp replaced by ~940 bp". Aligned, they differ
+from dm6 there at 9 to 15 bases of 937. `check-pangenome-graphs` failed that
+row, since a walk that leaves the reference for as many bp as it skips changes
+nothing the row can name.
 
 ### The haplotype lanes fold
 
@@ -1019,6 +1020,15 @@ over the lanes, its key as page text, so it reads on a phone.
 **GL7 has a loop and lanes of the same kind**
 (`pangenome-config/buildRiceGl7Lanes.py`): AGIS-1.0, FNA, SL177 and SL039 with
 1, 2, 3 and 4 copies.
+
+**PGA has a loop and lanes of the same kind**
+(`pangenome-config/buildHprcPgaLanes.py`, `pga/cutLoop.py`): GRCh38 and four
+people with 1, 2, 4 and 6 copies. The last copy of a row is 4.9 kb short, so its
+key counts passes of the gene, which the loop marks, and not trips round. All
+462 haplotypes were counted by the PGA5 protein on their own sequence
+(2026-12-23): 9, 111, 119, 172, 33, 16 and 2 have 1 to 7, every copy whole. The
+members of each of the walks' ten rows all have the number their row's changes
+add up to.
 
 - **The repeat starts at GL7's stop codon**, so each copy has the whole coding
   sequence and only the leftmost has GL7's own 3' end. The lanes draw the coding
@@ -1621,10 +1631,11 @@ under 150 kb:
 
 Declined for want of a source or a single drawn change: C4 and AMY1 (copy number
 over several forms), LPA, Ly49H (the −33 kb site ends inside Klra8 and no paper
-places it), FLC (which intron-1 insertion is the Ler-type one), MAM (whether an
-accession has MAM1 or MAM2 is spread over a 10-allele insertion inside MAM1 and
-a 7-allele deletion beside it), and the Arabidopsis knob (its walks align little
-of it inverted).
+places it), FLC (no line here has the Ler allele: Ler's 1.2 kb element is at
+3,175,903 and KBS-Mac-74's, of its family, 2.9 kb away and turned), MAM (whether
+an accession has MAM1 or MAM2 is spread over a 10-allele insertion inside MAM1
+and a 7-allele deletion beside it), and the Arabidopsis knob (its walks align
+little of it inverted).
 
 The windows below were measured the same way and are not offered; any of them
 can swap in. The columns are the bubble index's rows in the window, allele rows

@@ -127,6 +127,8 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     end: 12_195_000,
     // Drawn without most of Cyp6g1, which they have.
     misread: ['RVC3_B4#1', 'Wild5B_A6#1'],
+    // Off the example list: its one row is none of the published DDT alleles.
+    unlisted: true,
   },
 ]
 

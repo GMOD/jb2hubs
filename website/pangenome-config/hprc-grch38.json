@@ -19124,6 +19124,231 @@
           }
         }
       ]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg38_pga_genes",
+      "name": "PGA, from its protein aligned to this genome's own sequence (GRCh38)",
+      "assemblyNames": [
+        "hg38"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "hg38.pga-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg38_pga_units",
+      "name": "Copies of the repeat that holds PGA (GRCh38)",
+      "assemblyNames": [
+        "hg38"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "hg38.pga-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "NA20799.1_pga_genes",
+      "name": "PGA, from its protein aligned to this genome's own sequence (NA20799#1)",
+      "assemblyNames": [
+        "NA20799.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "NA20799.1.pga-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "NA20799.1_pga_units",
+      "name": "Copies of the repeat that holds PGA (NA20799#1)",
+      "assemblyNames": [
+        "NA20799.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "NA20799.1.pga-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00128.1_pga_genes",
+      "name": "PGA, from its protein aligned to this genome's own sequence (HG00128#1)",
+      "assemblyNames": [
+        "HG00128.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00128.1.pga-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00128.1_pga_units",
+      "name": "Copies of the repeat that holds PGA (HG00128#1)",
+      "assemblyNames": [
+        "HG00128.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00128.1.pga-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00097.1_pga_genes",
+      "name": "PGA, from its protein aligned to this genome's own sequence (HG00097#1)",
+      "assemblyNames": [
+        "HG00097.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00097.1.pga-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00097.1_pga_units",
+      "name": "Copies of the repeat that holds PGA (HG00097#1)",
+      "assemblyNames": [
+        "HG00097.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00097.1.pga-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG02602.1_pga_genes",
+      "name": "PGA, from its protein aligned to this genome's own sequence (HG02602#1)",
+      "assemblyNames": [
+        "HG02602.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG02602.1.pga-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG02602.1_pga_units",
+      "name": "Copies of the repeat that holds PGA (HG02602#1)",
+      "assemblyNames": [
+        "HG02602.1"
+      ],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG02602.1.pga-units.bed"
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "hprc_pga_copies",
+      "name": "PGA copies on one chromosome of each of five genomes",
+      "assemblyNames": [
+        "hg38",
+        "NA20799.1",
+        "HG00128.1",
+        "HG00097.1",
+        "HG02602.1"
+      ],
+      "adapter": {
+        "type": "PAFAdapter",
+        "uri": "pga.paf",
+        "assemblyNames": [
+          "hg38",
+          "NA20799.1",
+          "HG00128.1",
+          "HG00097.1",
+          "HG02602.1"
+        ],
+        "assemblyNameToPanSN": {
+          "hg38": "GRCh38#0",
+          "NA20799.1": "NA20799#1",
+          "HG00128.1": "HG00128#1",
+          "HG00097.1": "HG00097#1",
+          "HG02602.1": "HG02602#1"
+        },
+        "attributeColumns": [
+          "rp"
+        ]
+      },
+      "displays": [
+        {
+          "type": "MultiWaySyntenyDisplay",
+          "displayId": "hprc_pga_copies-MultiWaySyntenyDisplay",
+          "rows": {
+            "labels": {
+              "hg38": "Reference genome: 3 copies"
+            }
+          },
+          "laneGeneTracks": [
+            "{assembly}_pga_genes"
+          ],
+          "laneTracks": [
+            {
+              "name": "",
+              "tracks": [
+                "{assembly}_pga_units"
+              ],
+              "height": 8,
+              "marks": [
+                {
+                  "mark": "rect",
+                  "encoding": {
+                    "color": {
+                      "value": "#e08a1e"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "encoding": {
+            "color": {
+              "value": "#1f5fa8"
+            }
+          },
+          "axis": {
+            "show": false
+          },
+          "labels": {
+            "lanes": {
+              "placement": "overlay"
+            }
+          },
+          "ribbons": {
+            "encoding": {
+              "opacity": 1,
+              "color": {
+                "field": "rp",
+                "scale": {
+                  "type": "ordinal",
+                  "domain": [
+                    "repeat",
+                    "flank"
+                  ],
+                  "range": [
+                    "#fbdfb4",
+                    "#ebebeb"
+                  ],
+                  "names": [
+                    "Matches the row above: the PGA repeat",
+                    "Matches the row above: either side of it"
+                  ]
+                }
+              }
+            },
+            "mark": {
+              "interpolate": "linear"
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -66,6 +66,11 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'Chr5',
     start: 3_165_000,
     end: 3_195_000,
+    // Off the example list: none of these lines has the published weak allele.
+    // Ler's 1.2 kb element (CM004363.1) is in at 3,175,903; KBS-Mac-74's, of
+    // the same family, is 2.9 kb away and the other way round, and no paper
+    // found says what it does (2026-12-23).
+    unlisted: true,
   },
   {
     id: 'rpp5',

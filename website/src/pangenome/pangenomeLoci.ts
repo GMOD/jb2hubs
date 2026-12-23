@@ -6,6 +6,7 @@
 
 import { AMY1_ROWS } from './pangenomeAmy1Rows.ts'
 import { C4_ROWS } from './pangenomeC4Rows.ts'
+import { PGA_ROWS } from './pangenomePgaRows.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { LocusLanes } from './pangenomeLocusLanes.ts'
@@ -380,12 +381,52 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'pga',
     gene: 'PGA3/4/5',
     names: ['PGA', 'PGA3', 'PGA4', 'PGA5'],
-    fullName: 'Pepsinogen A cluster',
+    fullName: 'Stomach enzyme genes, one to six on the chromosomes shown',
     chrom: 'chr11',
     start: 61_195_000,
     end: 61_258_000,
     // They lack PGA5, and are drawn without PGA4.
     misread: ['NA18508#1', 'NA19443#2', 'NA19909#2', 'NA20282#1', 'NA21309#1'],
+    // Its walks leave nine rows of "19 kb insertion", "11 bp replaced by 19 kb"
+    // and the like, which do not say that each 19 kb is one gene
+    lanes: {
+      trackId: 'hprc_pga_copies',
+      rows: PGA_ROWS,
+      title: 'PGA copies side by side, in five genomes',
+      rowHeight: 100,
+      minWidth: 920,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/hprc-grch38/pga-loop.svg',
+        width: 560,
+        height: 500,
+        alt: 'One loop drawn as a graph, with a line for each of three genomes. Each pass through the marked gene is one copy of PGA. NA20799 passes it once, the reference genome three times and HG02602 six times.',
+        key: [
+          {
+            color: '#555555',
+            name: 'NA20799',
+            text: 'passes the gene once: 1 copy',
+          },
+          {
+            color: '#1f9e3a',
+            name: 'Reference genome',
+            text: 'passes the gene three times: 3 copies',
+          },
+          {
+            color: '#b83fd0',
+            name: 'HG02602',
+            text: 'passes the gene six times: 6 copies',
+          },
+        ],
+        notes: [
+          'Each color follows one chromosome through this stretch: that of the reference genome, or of a person whose genome was read, named by an HG or NA number.',
+          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical this drawing runs them round one loop. Even the chromosome with one copy follows its curve.',
+        ],
+      },
+      about: [
+        'Each orange bar is one copy of a repeat that holds a whole PGA gene, drawn in blue below it. Pale orange bands join matching copies in neighboring rows, and gray bands join the DNA on either side. The last copy in each row is shorter, because different DNA follows its gene. White between the bands is DNA that one row has and the next one lacks.',
+        "The reference genome is on top. The people below it were picked to show different numbers of copies and are sorted by that number. Each row is one chromosome, and a person has two, which can differ. The genes were found by searching each person's assembled genome for the protein. Only the reference's copies have numbers in their names; the others are not matched to them.",
+      ],
+    },
   },
   {
     id: 'flna',
@@ -454,6 +495,24 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
       {
         label: 'Sekar et al. 2016, Nature',
         url: 'https://doi.org/10.1038/nature16549',
+      },
+    ],
+  },
+  {
+    id: 'pga-copies',
+    name: 'PGA copy number',
+    chrom: 'chr11',
+    start: 61_201_852,
+    end: 61_253_482,
+    about:
+      'PGA genes make pepsinogen, which the stomach turns into pepsin, an enzyme that digests protein. Chromosomes carry different numbers of these genes side by side, which changes how much of each form of pepsinogen a person makes. Counted for this page in the 462 chromosomes of this pangenome, 9 have one copy, 402 have two to four and 51 have five to seven. The reference genome has three: PGA3, PGA4 and PGA5.',
+    inPanel:
+      'Counted in their own assemblies, 9 haplotypes have one copy, 111 two, 119 three, 172 four, 33 five, 16 six and 2 seven',
+    drawn: [],
+    citations: [
+      {
+        label: 'Taggart et al. 1985, PNAS',
+        url: 'https://doi.org/10.1073/pnas.82.18.6240',
       },
     ],
   },
