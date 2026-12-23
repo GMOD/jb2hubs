@@ -206,8 +206,9 @@ bigDataUrl bbi/${gca}_fAmiCal2.hap2.xenoRefGene.bb
   it('appends chain tracks that are not already present', () => {
     const chain = buildChainTracks({
       sourceAccession: acc,
+      sourceAsmId: `${acc}_asm`,
       sourceCommonName: 'human',
-      pifFiles: [`${acc}ToGCF_000001635.27.pif.gz`, 'hg38.mm39.pif.gz'],
+      pifFiles: [`${acc}ToGCF_000001635.27.pif.gz`, `${acc}.mm39.pif.gz`],
       targetCommonName: (t, isGenArk) => (isGenArk ? `genark ${t}` : ''),
     })
     const config = build({ chainTracks: [...chain, ...chain] })
@@ -222,9 +223,36 @@ bigDataUrl bbi/${gca}_fAmiCal2.hap2.xenoRefGene.bb
 })
 
 describe('parseTargetAssembly', () => {
+  const tair = {
+    accession: 'GCF_000001735.4',
+    asmId: 'GCF_000001735.4_TAIR10.1',
+  }
+
   it('reads both pif naming schemes', () => {
-    assert.equal(parseTargetAssembly('GCF_1ToGCF_2'), 'GCF_2')
-    assert.equal(parseTargetAssembly('hg38.mm39'), 'mm39')
-    assert.equal(parseTargetAssembly('nonsense'), undefined)
+    const target = (name: string) => parseTargetAssembly(name, tair)
+    assert.equal(target('GCF_000001735.4ToHg38'), 'hg38')
+    assert.equal(target('GCF_000001735.4.mm39'), 'mm39')
+    assert.equal(
+      target('GCF_000001735.4_TAIR10.1ToGCF_000001735.3_TAIR10'),
+      'GCF_000001735.3',
+    )
+    assert.equal(target('nonsense'), undefined)
+  })
+
+  // The two files UCSC's TAIR10 hub names with dots on both sides. Split at the
+  // first one, they gave mates `4_TAIR10.1.Col-CEN_v1.2` and
+  // `2.GCF_000001735.4_TAIR10.1`.
+  it('finds the target after a source name that has dots in it', () => {
+    assert.equal(
+      parseTargetAssembly('GCF_000001735.4_TAIR10.1.Col-CEN_v1.2', tair),
+      'Col-CEN_v1.2',
+    )
+  })
+
+  it('gives no target for a chain that starts from another assembly', () => {
+    assert.equal(
+      parseTargetAssembly('Col-CEN_v1.2.GCF_000001735.4_TAIR10.1', tair),
+      undefined,
+    )
   })
 })

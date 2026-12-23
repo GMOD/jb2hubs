@@ -19,6 +19,7 @@ const optString = isOptional(isString)
 
 const isHubMeta = isShape({
   accession: isString,
+  assembly: isString,
   hubFileLocation: isString,
   commonName: optString,
   scientificName: optString,

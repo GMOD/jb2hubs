@@ -2,20 +2,37 @@ import { isAccession, normalizeAssemblyName } from 'hubtools'
 
 import type { ChainTrack, Track } from 'hubtools'
 
-// `<source>To<target>.pif.gz` or `<source>.<target>.pif.gz`
-export function parseTargetAssembly(pifBaseName: string) {
-  const match =
-    /^(.+?)To(.+?)$/.exec(pifBaseName) ?? /^(.+?)\.(.+?)$/.exec(pifBaseName)
-  return match?.[2]
+// The target of `<source>To<Target>` or `<source>.<target>`, where the source is
+// this hub under its asmId or its bare accession. Both names hold dots
+// (GCF_000001735.4_TAIR10.1.Col-CEN_v1.2), so only the hub's own name says where
+// the target starts. A file whose source is another assembly has none: the
+// TAIR10 hub's Col-CEN_v1.2.GCF_000001735.4_TAIR10.1 runs from Col-CEN.
+export function parseTargetAssembly(
+  pifBaseName: string,
+  { accession, asmId }: { accession: string; asmId: string },
+) {
+  for (const source of [asmId, accession]) {
+    if (pifBaseName.startsWith(`${source}To`)) {
+      return normalizeAssemblyName(pifBaseName.slice(source.length + 2))
+    }
+    if (pifBaseName.startsWith(`${source}.`)) {
+      // only the To form capitalizes its target
+      const target = pifBaseName.slice(source.length + 1)
+      return isAccession(target) ? normalizeAssemblyName(target) : target
+    }
+  }
+  return undefined
 }
 
 export function buildChainTracks({
   sourceAccession,
+  sourceAsmId,
   sourceCommonName,
   pifFiles,
   targetCommonName,
 }: {
   sourceAccession: string
+  sourceAsmId: string
   sourceCommonName: string
   pifFiles: string[]
   // '' when the target has no known display name
@@ -23,10 +40,12 @@ export function buildChainTracks({
 }) {
   const tracks: (ChainTrack & Track)[] = []
   for (const pifFile of pifFiles) {
-    const targetOrig = parseTargetAssembly(pifFile.replace('.pif.gz', ''))
-    if (targetOrig) {
-      const target = normalizeAssemblyName(targetOrig)
-      const targetCommon = targetCommonName(target, isAccession(targetOrig))
+    const target = parseTargetAssembly(pifFile.replace('.pif.gz', ''), {
+      accession: sourceAccession,
+      asmId: sourceAsmId,
+    })
+    if (target) {
+      const targetCommon = targetCommonName(target, isAccession(target))
       tracks.push({
         type: 'SyntenyTrack',
         trackId: `${sourceAccession}_to_${target}_liftOver`,
@@ -46,6 +65,8 @@ export function buildChainTracks({
           },
         },
       })
+    } else {
+      console.warn(`${sourceAccession}: no track for ${pifFile}, not its chain`)
     }
   }
   return tracks

@@ -227,6 +227,7 @@ async function processOne(metaPath: string) {
     extension: readExtension(accession),
     chainTracks: buildChainTracks({
       sourceAccession: accession,
+      sourceAsmId: meta.assembly,
       sourceCommonName: meta.commonName ?? meta.scientificName ?? '',
       pifFiles: pifFiles(hubDir),
       targetCommonName,
