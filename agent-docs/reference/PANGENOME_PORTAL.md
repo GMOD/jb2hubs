@@ -20,6 +20,12 @@ in `website/pangenome-config/hosted-files.tsv`, one row per file;
 `pnpm check-hosted-files` holds it to the bucket and the configs. Build facts
 below that disagree with it are stale.
 
+The configs read no file from hgdownload: `copyUcscFiles.sh` beside them copies
+the UCSC reference 2bits, sidecars and bigBeds they name to
+`jbrowse.org/demos/ucsc/`, under UCSC's own paths (dog's 2bit was already at
+`demos/dog10k/`). On 2026-12-23 hgdownload refused ada and a pangenome release
+waited on it. ADR 0003 still keeps every other assembly's 2bit at UCSC.
+
 ## Three routes off one graph
 
 A graph reaches a reader through three routes, which differ in what they can

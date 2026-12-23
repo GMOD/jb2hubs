@@ -95,13 +95,13 @@ export const REFERENCE_FILES: Readonly<
       'short-read SV callset to compare against (1KGP)',
     'https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/HGSVC3/release/Variant_Calls/1.0/GRCh38/variants_GRCh38_sv_insdel_sym_HGSVC2024v1.0.vcf.gz':
       'long-read SV callset to compare against (HGSVC3)',
-    'https://hgdownload.soe.ucsc.edu/gbdb/hg38/hprcArrV1/hprcArrInvV1.bb':
+    'https://jbrowse.org/demos/ucsc/gbdb/hg38/hprcArrV1/hprcArrInvV1.bb':
       "UCSC's HPRC inversion track",
-    'https://hgdownload.soe.ucsc.edu/gbdb/hg38/hprcArrV1/hprcArrDupV1.bb':
+    'https://jbrowse.org/demos/ucsc/gbdb/hg38/hprcArrV1/hprcArrDupV1.bb':
       "UCSC's HPRC duplication track",
   },
   arabidopsis: {
-    'https://hgdownload.soe.ucsc.edu/hubs/GCF/000/001/735/GCF_000001735.4/bbi/GCF_000001735.4_TAIR10.1.ncbiRefSeqCurated.bb':
+    'https://jbrowse.org/demos/ucsc/hubs/GCF/000/001/735/GCF_000001735.4/bbi/GCF_000001735.4_TAIR10.1.ncbiRefSeqCurated.bb':
       'reference genes',
     'https://jbrowse.org/hubs/genark/GCF/000/001/735/GCF_000001735.4/trix/GCF_000001735.4.ix':
       'reference gene search',
@@ -116,7 +116,7 @@ export const REFERENCE_FILES: Readonly<
     'https://jbrowse.org/ucsc/dm6/trix/dm6.ixx': 'reference gene search',
   },
   rice: {
-    'https://hgdownload.soe.ucsc.edu/hubs/GCF/034/140/825/GCF_034140825.1/bbi/GCF_034140825.1_ASM3414082v1.ncbiRefSeq.bb':
+    'https://jbrowse.org/demos/ucsc/hubs/GCF/034/140/825/GCF_034140825.1/bbi/GCF_034140825.1_ASM3414082v1.ncbiRefSeq.bb':
       'reference genes',
     'https://jbrowse.org/hubs/genark/GCF/034/140/825/GCF_034140825.1/trix/GCF_034140825.1.ix':
       'reference gene search',
