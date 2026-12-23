@@ -177,7 +177,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
         notes: [
           'Each color follows one chromosome through this stretch: that of the reference genome, or of a person whose genome was read, named by an HG number.',
           'The bulge is an insertion inside the gene that only some copies have. The thin lines are the two copies in HG04157 that skip it.',
-          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical the graph draws them on top of each other.',
+          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical this drawing runs them round one loop.',
         ],
       },
       about: [

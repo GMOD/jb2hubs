@@ -112,12 +112,12 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
         ],
         notes: [
           'Each color follows one chromosome of one animal through this stretch.',
-          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical the graph draws them on top of each other.',
+          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical this drawing runs them round one loop.',
         ],
       },
       about: [
-        'Each orange bar is one copy of a 14.9 kb repeat, and the black marks below it are the exons of the AMY2B gene inside. Pale orange bands join the copies to matching ones in the animal above, and gray bands join the DNA on either side.',
-        "The animals were picked to show different numbers of copies and are sorted by that number, not by how they are related. The reference dog, canFam4, is a German Shepherd. Each row is one chromosome, and an animal has two of each, which can differ. The counts come from each animal's assembled genome, which can hold fewer copies than the animal has.",
+        'Each orange bar is one copy of a 14.9 kb repeat, and the black marks below it are the parts of the AMY2B gene that code for its protein. Pale orange bands join the copies to matching ones in the animal above, and gray bands join the DNA on either side.',
+        "The animals were picked to show different numbers of copies and are sorted by that number, not by how they are related. The reference dog, canFam4, is a German Shepherd. Each count is for one chromosome, not the whole animal, which has two of each, and they can differ. The counts come from each animal's assembled genome, which can hold fewer copies than the animal has. The Labrador's fourth copy is drawn in red: its code is broken in three places, which can be real or an error in the assembled genome.",
       ],
     },
   },

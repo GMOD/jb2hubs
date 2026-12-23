@@ -21,6 +21,9 @@
 //   says no more than that DPL1 is disrupted in indica
 // - Sc: 9311's +67 kb is one of 19 copy-number forms in a single bubble
 
+import { GL7_ROWS } from './pangenomeGl7Rows.ts'
+import { PSTOL1_ROWS } from './pangenomePstol1Rows.ts'
+
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
 
@@ -30,13 +33,53 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
     id: 'gl7',
     gene: 'GL7 / GW7',
     names: ['GL7', 'GW7', 'SLG7'],
-    fullName: 'grain length on chromosome 7',
+    fullName: 'Grain length gene, in one to four copies in the genomes shown',
     chrom: 'chr7',
     start: 24_880_000,
     end: 24_905_000,
     // Drawn without LOC4343837, which they have, beside one and two more copies
     // of 17.5 kb.
     misread: ['FNA#1', 'SL177#1'],
+    // Its walks leave one row, "92 bp replaced by 52 kb", which does not say it
+    // is three more copies of the gene
+    lanes: {
+      trackId: 'rice_gl7_copies',
+      rows: GL7_ROWS,
+      title: 'GL7 copies side by side, in four genomes',
+      rowHeight: 100,
+      minWidth: 800,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/rice-agis1/gl7-loop.svg',
+        width: 500,
+        height: 490,
+        alt: 'One loop drawn as a graph, with a line for each of three rice genomes. Once round is one copy of GL7, 17.2 kb. The reference genome goes round once, FNA twice and SL039 four times.',
+        key: [
+          {
+            color: '#555555',
+            name: 'Reference genome',
+            text: 'goes round once: 1 copy',
+          },
+          {
+            color: '#1f9e3a',
+            name: 'FNA',
+            text: 'goes round twice: 2 copies',
+          },
+          {
+            color: '#b83fd0',
+            name: 'SL039',
+            text: 'goes round four times: 4 copies',
+          },
+        ],
+        notes: [
+          'Each color follows chromosome 7 of one rice genome through this stretch. FNA and SL039 are names of rice lines. The rows below add SL177, with three copies.',
+          'The DNA is not a circle. The copies of the gene sit side by side, and because they are nearly identical this drawing runs them round one loop.',
+        ],
+      },
+      about: [
+        'Each orange bar is one copy of a 17.2 kb repeat, and the black marks below it are the parts of the GL7 gene that code for its protein. Every copy has all of them. Pale orange bands join matching copies in neighboring rows, and gray bands join the DNA on either side. Where the lower row has an extra copy, the band widens to cover it: the copies are too alike to say which one is new.',
+        "The reference genome is the variety Nipponbare. The other rice lines were picked to show different numbers of copies and are sorted by that number. The counts come from each line's assembled genome. They show how many copies there are, not what three or four do to the grain.",
+      ],
+    },
   },
   {
     id: 'sd1',
@@ -78,14 +121,42 @@ export const RICE_PANGENOME_LOCI: PangenomeLocus[] = [
   },
   {
     id: 'pstol1',
-    gene: 'Pup1 / PSTOL1',
+    gene: 'PSTOL1 / Pup1',
     names: ['PSTOL1', 'Pup1'],
-    fullName: 'phosphorus uptake 1, absent from the reference',
-    // Kasalath's 89 kb insertion and the other members', drawn 53 to 106 kb
-    // longer, each take a loop of their own off AGIS-1.0's route.
+    fullName: 'Gene for growing in poor soil, which the reference genome lacks',
+    // The walks give five rows of about 24 kb replaced, tangled in the graph,
+    // which do not say who has the gene
     chrom: 'chr12',
     start: 15_863_000,
     end: 15_892_500,
+    lanes: {
+      trackId: 'rice_pstol1_rows',
+      rows: PSTOL1_ROWS,
+      title: 'Who has PSTOL1, in four genomes',
+      rowHeight: 100,
+      minWidth: 800,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/rice-agis1/pstol1-routes.svg',
+        width: 560,
+        height: 340,
+        alt: 'Two routes through one stretch of DNA. PI653432 goes round a long loop of extra DNA that holds the gene PSTOL1. The reference genome takes a shorter route without it.',
+        key: [
+          { color: '#1f9e3a', name: 'PI653432', text: 'has PSTOL1' },
+          {
+            color: '#555555',
+            name: 'Reference',
+            text: 'takes a shorter route: no PSTOL1',
+          },
+        ],
+        notes: [
+          'Each line follows chromosome 12 of one rice genome. They run together where the DNA is the same. The loop is the stretch marked by the orange bars below. PI653432 is the name of a rice line.',
+        ],
+      },
+      about: [
+        'Each row is one rice genome. The orange bar is a stretch of about 110 kb that holds PSTOL1, and the small mark below it is the gene. Pale orange bands join that stretch where it matches in neighboring rows, and gray bands join matching DNA on either side. White means no match of 1.5 kb or more. The reference is the variety Nipponbare.',
+        "PSTOL1 is in 17 of the 48 rice genomes in this pangenome, and 12 of those have it whole. The other five are broken: an early stop, a break or extra DNA changes the protein or cuts it short. SL120's copy, in red, has an early stop. An error in an assembled genome can look the same. The gene was found by searching each genome's own DNA for the protein.",
+      ],
+    },
   },
 ]
 
@@ -167,13 +238,13 @@ export const RICE_KNOWN_ALLELES: KnownAllele[] = [
     ],
   },
   {
-    id: 'gl7-dup',
-    name: 'GL7 duplication',
+    id: 'gl7-copies',
+    name: 'GL7 copy number',
     chrom: 'chr7',
     start: 24_895_210,
     end: 24_895_211,
     about:
-      'A tandem duplication of a 17.1 kb segment at GL7 raises its expression and lowers that of a nearby negative regulator, which lengthens the grain and improves its appearance. AGIS-1.0 has one copy.',
+      'GL7 lengthens rice grains. Having the stretch of DNA that holds GL7 twice, side by side, makes GL7 more active and quiets a nearby gene that works against it, so the grains grow longer and look better. The reference genome has one copy.',
     inPanel: 'FNA carries two copies, SL177 three and SL039 four',
     drawn: [{ gain: true, bp: 17_100, label: 'GL7 duplication' }],
     citations: [
@@ -185,14 +256,22 @@ export const RICE_KNOWN_ALLELES: KnownAllele[] = [
   },
   {
     id: 'pstol1',
-    name: 'Pup1 insertion (PSTOL1)',
+    name: 'PSTOL1, present or absent',
     chrom: 'chr12',
     start: 15_866_609,
     end: 15_866_648,
     about:
-      "Kasalath's Pup1 locus, for tolerance of phosphorus-poor soil, holds the protein kinase gene PSTOL1, which the reference genome and other phosphorus-starvation-intolerant modern varieties lack. It sits in an insertion of about 90 kb, a presence/absence polymorphism that spans cultivated, weedy and wild rice. Other members are drawn 53 to 106 kb longer here; which of them hold PSTOL1 is not read here.",
-    inPanel: 'Kasalath and SL190; IR64 has no insertion here',
-    drawn: [{ gain: true, bp: 89_000, label: 'Pup1 (Kasalath)' }],
+      'PSTOL1, in the region called Pup1, helps rice take up phosphorus and grow in soil that is poor in it. The traditional variety Kasalath has the gene. The reference genome and many modern varieties that do badly in such soil lack it.',
+    inPanel:
+      'whole in J4155S, Moroberekan, PI653432, Pulut-Hitam-2, SL001, SL019, SL039, SL084, SL177, SL190, SL203 and ZH8015; broken in Kasalath, SL010, SL022, SL120 and SL121',
+    drawn: [
+      {
+        gain: true,
+        bp: 89_000,
+        left: 31,
+        label: 'Pup1 (Kasalath)',
+      },
+    ],
     citations: [
       {
         label: 'Gamuyao et al. 2012, Nature',

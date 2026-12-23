@@ -18,6 +18,8 @@
 // - RPP7 (Chr1:21,680,000-21,780,000): a 257-segment bubble runs
 //   21,738,364-21,841,126, so the cluster needs over 150 kb.
 
+import { RPM1_ROWS } from './pangenomeRpm1Rows.ts'
+
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
 
@@ -26,12 +28,34 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     // A bare visit opens the first example, so it draws its allele whole.
     id: 'rpm1',
     gene: 'RPM1',
-    fullName: 'Resistance to P. syringae pv. maculicola 1',
-    // 3.9 kb replaced by 186 bp at 2,225,728-2,229,594, which removes RPM1
-    // (2,225,855-2,229,555) and nothing else.
+    fullName: 'Disease resistance gene that some lines have lost',
     chrom: 'Chr3',
-    start: 2_205_000,
-    end: 2_250_000,
+    start: 2_219_000,
+    end: 2_234_000,
+    lanes: {
+      trackId: 'arabidopsis_rpm1_rows',
+      rows: RPM1_ROWS,
+      title: 'RPM1 and the genes beside it, in four lines',
+      rowHeight: 100,
+      minWidth: 800,
+      figure: {
+        src: 'https://jbrowse.org/pangenome/arabidopsis-tair10/rpm1-routes.svg',
+        width: 560,
+        height: 160,
+        alt: 'Two routes through one stretch of DNA. The reference line passes through the gene RPM1. Elh-2 takes a shortcut past it. Both share the genes on either side, AT3G07030 and NSN1.',
+        key: [
+          { color: '#1f9e3a', name: 'Reference', text: 'has RPM1' },
+          { color: '#b83fd0', name: 'Elh-2', text: 'cuts past it: no RPM1' },
+        ],
+        notes: [
+          'Each line follows chromosome 3 of one Arabidopsis plant line. They run together where the DNA is the same. The short thick piece on the route without RPM1 is the DNA found in its place, about 200 bp long.',
+        ],
+      },
+      about: [
+        'Each row is one plant line, with its genes drawn as blocks. RPM1 is blue, and the orange bar above it marks the stretch that lines without the gene lack. Pale orange bands join that stretch in neighboring rows, and gray bands join the DNA on either side.',
+        "Of the 26 lines in this pangenome, two lack the gene: KBS-Mac-74 and Elh-2. The genes were found by searching each line's own DNA for the proteins.",
+      ],
+    },
   },
   {
     id: 'flc',
@@ -127,14 +151,14 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
 export const ARABIDOPSIS_KNOWN_ALLELES: KnownAllele[] = [
   {
     id: 'rpm1-null',
-    name: 'rpm1-null',
+    name: 'Loss of RPM1',
     chrom: 'Chr3',
     start: 2_225_728,
     end: 2_229_594,
     about:
-      'Accessions without RPM1 resistance to Pseudomonas syringae pv. maculicola lack the whole gene; a short segment of unknown origin sits in its place. Col-0 keeps RPM1.',
+      'RPM1 lets a plant resist one kind of the leaf disease bacterium Pseudomonas syringae. Lines without that resistance lack the whole gene, with a short piece of DNA of unknown origin in its place. The reference line, Col-0, has the gene.',
     inPanel: 'KBS-Mac-74 and Elh-2',
-    drawn: [{ gain: false, bp: 3700, label: 'rpm1-null' }],
+    drawn: [{ gain: false, bp: 3870, left: 186, label: 'RPM1 missing' }],
     citations: [
       {
         label: 'Grant et al. 1998, PNAS',
@@ -152,7 +176,7 @@ export const ARABIDOPSIS_KNOWN_ALLELES: KnownAllele[] = [
       'Accessions either have the RPS5 resistance gene or lack it, and the two alleles are old: the sequence around the deletion is unusually diverged, the mark of a polymorphism kept by balancing selection. The deletion was repaired by end joining, not unequal crossing over between resistance genes. Col-0 keeps RPS5.',
     inPanel:
       'KBS-Mac-74, Stiav-1, Nyl-7, TRA-01, Angit-1, Lerik1-4, IP-Cum-1, IP-Pva-1, IP-Gra-0, 35-1, 85-3, Elh-2 and Taz-0',
-    drawn: [{ gain: false, bp: 3800, label: 'RPS5 deletion' }],
+    drawn: [{ gain: false, bp: 3990, left: 193, label: 'RPS5 deletion' }],
     citations: [
       {
         label: 'Henk et al. 1999, Genetics',

@@ -19,6 +19,8 @@ import {
 import {
   DOG_DATASET,
   HPRC_DATASET,
+  ARABIDOPSIS_DATASET,
+  RICE_DATASET,
   PANGENOME_DATASETS,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
@@ -187,9 +189,16 @@ test("AMY1's frame sends the same rows, and a picked row does not reorder them",
   assert.equal(query.first, undefined)
 })
 
-const OWN_LANES = ['hprc amy1', 'hprc c4', 'dog amy2b']
+const OWN_LANES = [
+  'hprc amy1',
+  'hprc c4',
+  'arabidopsis rpm1',
+  'rice gl7',
+  'rice pstol1',
+  'dog amy2b',
+]
 
-test('the fold shows with withheld rows for AMY1, C4 and AMY2B only, with its limits line and launch', () => {
+test('the fold shows with withheld rows for the loci with lanes of their own only, with its limits line and launch', () => {
   const fold = lanesFold(HPRC_DATASET, answerFor(HPRC_DATASET, 'amy1'), {
     unplaced: true,
   })
@@ -325,6 +334,7 @@ test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locu
 const COPY_LOCI = [
   { dataset: DOG_DATASET, id: 'amy2b', dir: 'dog-canfam4', copies: 17 },
   { dataset: HPRC_DATASET, id: 'c4', dir: 'hprc-grch38', copies: 11 },
+  { dataset: RICE_DATASET, id: 'gl7', dir: 'rice-agis1', copies: 10 },
 ].map(l => ({
   ...l,
   lanes: l.dataset.loci.find(d => d.id === l.id)!.lanes!,
@@ -339,7 +349,9 @@ test('each row of a copy locus is labelled with the copies its files draw: as ma
   for (const { id, lanes, copies, hosted } of COPY_LOCI) {
     let total = 0
     for (const row of lanes.rows) {
-      const file = row.name === 'GRCh38' ? 'hg38' : row.name.replace('#', '.')
+      const file =
+        { GRCh38: 'hg38', Nipponbare: 'GCF_034140825.1' }[row.name] ??
+        row.name.replace('#', '.')
       const bed = (kind: string) =>
         hosted(`${file}.${id}-${kind}.bed`)
           .trim()
@@ -380,7 +392,13 @@ test('each row of a copy locus is labelled with the copies its files draw: as ma
 })
 
 test("a loop's key gives each line the copies its row has, in a color the drawing uses", () => {
-  const trips = { once: 1, twice: 2, 'three times': 3, 'six times': 6 }
+  const trips = {
+    once: 1,
+    twice: 2,
+    'three times': 3,
+    'four times': 4,
+    'six times': 6,
+  }
   for (const { id, lanes, hosted } of COPY_LOCI) {
     const svg = hosted(`${id}-loop.svg`)
     const { key } = lanes.figure!
@@ -424,9 +442,7 @@ test("a copy locus's page opens its lanes and never the walks' graph, which draw
     assert.equal(query.trackId, lanes.trackId)
     assert.deepEqual(
       query.lanes.map(l => l.label),
-      lanes.rows
-        .filter(r => !/^(canFam4|GRCh38)$/.test(r.name))
-        .map(r => r.label),
+      lanes.rows.slice(1).map(r => r.label),
     )
     const examples = pangenomeExamples(dataset)
     const { label } = examples.find(e => e.id === id)!
@@ -435,5 +451,56 @@ test("a copy locus's page opens its lanes and never the walks' graph, which draw
     assert.equal(read.reading, undefined)
     assert.ok(!read.wrongCopy)
     assert.ok(read.alleles.some(a => a.id === `${id}-copies`))
+  }
+})
+
+test('a row says a gene is there, broken or missing as its own files draw it', () => {
+  for (const { dataset, id, dir, gene } of [
+    {
+      dataset: ARABIDOPSIS_DATASET,
+      id: 'rpm1',
+      dir: 'arabidopsis-tair10',
+      gene: 'RPM1',
+    },
+    { dataset: RICE_DATASET, id: 'pstol1', dir: 'rice-agis1', gene: 'PSTOL1' },
+  ]) {
+    const { rows } = dataset.loci.find(l => l.id === id)!.lanes!
+    const said = new Set<string>()
+    for (const row of rows) {
+      const file =
+        { TAIR10: 'GCF_000001735.4', Nipponbare: 'GCF_034140825.1' }[
+          row.name
+        ] ?? row.name.replace('#', '.')
+      const bed = (kind: string) =>
+        readFileSync(
+          new URL(
+            `../../pangenome-config/${dir}/${file}.${id}-${kind}.bed`,
+            import.meta.url,
+          ),
+          'utf8',
+        )
+          .split('\n')
+          .filter(Boolean)
+          .map(l => l.split('\t'))
+      const [, state] = /: (has|no|broken) \S+$/.exec(row.label ?? '')!
+      const drawn = bed('genes').filter(g => g[3]?.startsWith(gene))
+      assert.deepEqual(
+        drawn.map(g => g[3]),
+        { has: [gene], broken: [`${gene} (broken)`], no: [] }[state!],
+        row.name,
+      )
+      const stretches = bed('units')
+      assert.equal(stretches.length, drawn.length, row.name)
+      for (const [i, g] of drawn.entries()) {
+        const [, start, end] = stretches[i]!
+        assert.ok(Number(g[1]) >= Number(start) && Number(g[2]) <= Number(end))
+      }
+      for (const [seq, start, end] of [...bed('genes'), ...stretches]) {
+        assert.equal(seq, row.contig, row.name)
+        assert.ok(Number(start) >= row.start && Number(end) <= row.end)
+      }
+      said.add(state!)
+    }
+    assert.ok(said.has('has') && said.has('no'), id)
   }
 })

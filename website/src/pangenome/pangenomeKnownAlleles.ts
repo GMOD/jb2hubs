@@ -22,6 +22,9 @@ interface DrawnChange {
   gain: boolean
   bp: number
   label: string
+  // bases on the change's other side, where it is not 0: rpm1-null's 3.87 kb
+  // leave 186 bp of other sequence. Only a replacement of both sizes is it
+  left?: number
   // where on the reference the change lies, where that is one place in the
   // allele's span: GSTM1's copy beside the deletion
   at?: number
@@ -102,10 +105,14 @@ const placedAt = (
     ? a.start - slack <= c.end && c.start <= a.end + slack
     : Math.abs(c.start - d.at) <= slack && Math.abs(c.end - d.at) <= slack
 
+const sizedAs = (bp: number, stated: number) =>
+  Math.abs(stated - bp) <= SIZE_TOLERANCE * Math.max(stated, bp)
+
+// A mark's size is the difference of its sides
 const isChangeOf = (m: FormMark, a: KnownAllele, d: DrawnChange) =>
   placedAt(m, a, d, slackOf(m)) &&
   d.gain === gainOf(m) &&
-  Math.abs(d.bp - sizeOf(m)) <= SIZE_TOLERANCE * Math.max(d.bp, sizeOf(m))
+  sizedAs(sizeOf(m), d.bp - (d.left ?? 0))
 
 // The drawn change a mark is, if it is one.
 export function drawnChangeOf(m: FormMark, alleles: readonly KnownAllele[]) {
@@ -119,15 +126,14 @@ export function drawnChangeOf(m: FormMark, alleles: readonly KnownAllele[]) {
 }
 
 // A haplotype's own change on a walk page, read whole, is the allele's where
-// it is of its kind, a gain only an insertion and a loss only a deletion, at
-// its place, and of its size within a tenth
+// it is of its kind, a gain only an insertion and a loss only a deletion
+// unless the allele states what is left, at its place, and of its size within
+// a tenth
 const isOwnOf = (o: Owner, a: KnownAllele, d: DrawnChange) => {
-  const size = d.gain ? o.altLength : o.refLength
-  return (
-    (d.gain ? o.refLength === 0 : o.altLength === 0) &&
-    placedAt(o, a, d) &&
-    Math.abs(d.bp - size) <= SIZE_TOLERANCE * Math.max(d.bp, size)
-  )
+  const [size, left] = d.gain
+    ? [o.altLength, o.refLength]
+    : [o.refLength, o.altLength]
+  return sizedAs(left, d.left ?? 0) && placedAt(o, a, d) && sizedAs(size, d.bp)
 }
 
 // The drawn change a haplotype's own change on a walk page is, if it is one
