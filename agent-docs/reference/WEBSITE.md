@@ -100,14 +100,15 @@ The configs from before the change are on ada as
 - `src/lib/searchIndex.ts` declares the `IndexEntry` tuple once, for the
   generator that writes the index, the generators that read it back and the
   client:
-  `[accession, commonName, scientificName, assemblyName, assemblyStatus, source, taxonId, ncbiStatus, year, ucscRank, altAccession, aliases?]`,
+  `[accession, commonName, scientificName, assemblyName, assemblyStatus, source, taxonId, ncbiStatus, year, ucscRank, altAccession, aliases?, otherAccessions?, everydayNames?]`,
   where `ncbiStatus` is a bitfield of `IS_REFERENCE` (1) and `IS_SUPPRESSED`
-  (2). `altAccession` is a UCSC db's accessions, space-separated
-  (`src/lib/ucscSearchAccessions.ts`). `aliases` holds the everyday names of a
-  taxon (`src/lib/everydayNames.ts`: rice, corn, fly) and, for the 50 dbs whose
-  organism UCSC spells as an abbreviated binomial (`D. melanogaster`), first the
-  common names GenArk gives the same organism. Search matches them and no page
-  shows them. `src/hooks/useSearchIndex.ts` fetches the index through the same
+  (2). Installed JBrowse Desktops and BandageJS read this file too, so a field
+  keeps its meaning and a new one goes at the end: Desktop shows `altAccession`
+  as the paired accession. Search matches the last three fields and no page
+  shows them. `aliases` is for the 50 UCSC dbs whose organism is an abbreviated
+  binomial (`D. melanogaster`) and lists the common names GenArk gives the same
+  organism; `everydayNames` is `src/lib/everydayNames.ts` (rice, corn, fly).
+  `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
 - `src/pages/recently-updated/` has one server-rendered page per GenArk category
   (`[category].astro`) plus the all-categories `index.astro`, linked as tabs.

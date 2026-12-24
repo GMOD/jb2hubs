@@ -1,6 +1,6 @@
 import { bareCommonName, commonNameLabel } from 'hubtools/commonName'
 
-import { IS_REFERENCE } from '../lib/searchIndex.ts'
+import { IS_REFERENCE, accessionsOf } from '../lib/searchIndex.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
 
@@ -84,18 +84,23 @@ const IRREGULAR_PLURALS: Record<string, string> = {
   oxen: 'ox',
 }
 
-function regularSingular(term: string) {
-  return term.length < 4 || !/^[a-z]+s$/.test(term) || /(ss|us|is)$/.test(term)
-    ? undefined
-    : term.endsWith('ies')
-      ? `${term.slice(0, -3)}y`
-      : /(x|sh|ch|o)es$/.test(term)
-        ? term.slice(0, -2)
-        : term.slice(0, -1)
+// What a plural may be the plural of: "octopuses" is not "octopuse", but only a
+// whole word of a row matches, so a wrong guess finds nothing.
+export function singulars(term: string) {
+  const irregular = IRREGULAR_PLURALS[term]
+  return irregular
+    ? [irregular]
+    : term.length < 4 || !/^[a-z]+s$/.test(term) || /(ss|us|is)$/.test(term)
+      ? []
+      : [
+          term.slice(0, -1),
+          ...(term.endsWith('es') ? [term.slice(0, -2)] : []),
+          ...(term.endsWith('ies') ? [`${term.slice(0, -3)}y`] : []),
+        ]
 }
 
-export function singular(term: string) {
-  return IRREGULAR_PLURALS[term] ?? regularSingular(term)
+function lettersOf(text: string) {
+  return text.replace(/[^a-z0-9]/g, '')
 }
 
 // What scoring reads off an entry, lowercased and joined once per index rather
@@ -122,6 +127,10 @@ interface Searchable {
   // accessionText with a space at each end, so a whole token is a substring
   accessionTokens: string
   all: string
+  // What run-together words are looked for in, and the same with nothing but
+  // letters and digits, which rules a row out without the regex
+  looseText: string
+  letters: string
   bonus: number
 }
 
@@ -130,15 +139,25 @@ const NO_ALIASES: string[] = []
 function prepare(entry: IndexEntry): Searchable {
   const viral = entry[5] === 'viral'
   const commonName = entry[1].toLowerCase()
-  const aliases = entry[11]?.length
-    ? entry[11].map(name => name.toLowerCase())
-    : NO_ALIASES
+  const borrowed = entry[11]?.[0]?.toLowerCase()
+  const aliases =
+    entry[11]?.length || entry[13]?.length
+      ? [...(entry[11] ?? []), ...(entry[13] ?? [])].map(name =>
+          name.toLowerCase(),
+        )
+      : NO_ALIASES
   const scientificName = entry[2].toLowerCase()
   const assemblyName = entry[3].toLowerCase()
   const bare = bareCommonName(commonName)
   const label = commonNameLabel(commonName)
-  const accessions = `${entry[0]} ${entry[10]}`.toLowerCase().trim()
+  const accessions = accessionsOf(entry).join(' ').toLowerCase()
   const accessionText = `${accessions} ${withoutAccessionPrefix(accessions)}`
+  const names = `${aliases.join(' ')} ${scientificName} ${assemblyName}`
+  // "hsapiens" and "celegans" run an abbreviated binomial together. A virus
+  // has none, and its label names a host ("H.sapiens-wt/GIN/...").
+  const looseText = viral
+    ? `${bare} ${names}`
+    : `${commonName} ${names} ${scientificName.replace(/^(\S)\S* /, '$1 ')}`
   return {
     entry,
     id: entry[0].toLowerCase(),
@@ -149,17 +168,16 @@ function prepare(entry: IndexEntry): Searchable {
     assemblyName: label ? `${assemblyName} ${label}` : assemblyName,
     accessionText,
     accessionTokens: ` ${accessionText} `,
-    all: `${accessionText} ${commonName} ${aliases.join(' ')} ${scientificName} ${assemblyName}`,
-    bonus: tiebreak(
-      entry,
-      entry[5] === 'ucsc' && aliases[0] ? bareCommonName(aliases[0]) : bare,
-    ),
+    all: `${accessionText} ${commonName} ${names}`,
+    looseText,
+    letters: lettersOf(looseText),
+    bonus: tiebreak(entry, borrowed ? bareCommonName(borrowed) : bare),
   }
 }
 
 // Tiebreakers between equally-matching rows, each band an order of magnitude
 // below the one above so a stronger signal always decides. They stay well
-// under 1 so they never outrank a better textual match. A UCSC db with borrowed
+// under 1 so they never outrank a better textual match. A row with borrowed
 // names is measured by the first of them, which is the name search matches it
 // by: "A. gambiae" is short because it is abbreviated, and put anoGam3 above
 // "African clawed frog" for "african".
@@ -216,43 +234,49 @@ interface Term {
   // with its GCA_/GCF_ dropped
   accession: string
   // "bats" -> "bat", matched as a whole word only
-  singular?: { text: string; word: RegExp }
+  singulars: { text: string; word: RegExp }[]
   // "t2t-chm13" -> "t2t chm13"
   spaced?: string
   // Any separators or none between the characters, for "ecoli" and "fruitfly"
-  loose?: RegExp
+  loose: { letters: string; pattern: RegExp }[]
+}
+
+// No lookbehind: Safari before 16.4 throws on one, and this runs on every page.
+function wordStart(body: string) {
+  return `(?:^|[^a-z0-9])${body}`
 }
 
 function wholeWord(body: string) {
-  return `(?<![a-z0-9])(?:${body})(?![a-z0-9])`
-}
-
-function spread(text: string) {
-  return text
-    .replace(/[^a-z0-9]/g, '')
-    .split('')
-    .join('[^a-z0-9]*')
+  return new RegExp(`${wordStart(body)}(?![a-z0-9])`)
 }
 
 function prepareTerm(text: string): Term {
   const isAccession = /^gc[af]_/.test(text)
-  const one = singular(text)
+  const ones = singulars(text)
   const separated = !isAccession && /[a-z0-9][-_][a-z0-9]/.test(text)
-  const letters = spread(text)
-  // Not under three characters, which would match nearly anything. A term with
-  // a separator may stop mid-word ("umd-3" for UMD_3.1); one without has to end
-  // on a word, or "catro" is C. atrox.
-  const body = one ? `${letters}|${spread(one)}` : letters
-  const loosely =
-    !isAccession && text.replace(/[^a-z0-9]/g, '').length >= 3
-      ? new RegExp(separated ? `(?<![a-z0-9])(?:${body})` : wholeWord(body))
-      : undefined
   return {
     text,
     accession: withoutAccessionPrefix(text),
-    singular: one ? { text: one, word: new RegExp(wholeWord(one)) } : undefined,
+    singulars: ones.map(one => ({ text: one, word: wholeWord(one) })),
     spaced: separated ? text.replace(/[-_]/g, ' ') : undefined,
-    loose: loosely,
+    // Not under three characters, which would match nearly anything. A term
+    // with a separator may stop mid-word ("umd-3" for UMD_3.1); one without has
+    // to end on a word, or "catro" is C. atrox.
+    loose: isAccession
+      ? []
+      : [text, ...ones].map(lettersOf).flatMap(letters => {
+          const body = letters.split('').join('[^a-z0-9]*')
+          return letters.length < 3
+            ? []
+            : [
+                {
+                  letters,
+                  pattern: separated
+                    ? new RegExp(wordStart(body))
+                    : wholeWord(body),
+                },
+              ]
+        }),
   }
 }
 
@@ -291,19 +315,22 @@ function scoreText(s: Searchable, text: string, accession = text) {
 
 // -1 when the row holds the term in no spelling
 function scoreOne(s: Searchable, term: Term, loosely: boolean) {
-  const typed = s.all.includes(term.accession)
+  let best = s.all.includes(term.accession)
     ? scoreText(s, term.text, term.accession)
     : -1
-  const one = term.singular
-  const best =
-    one && s.all.includes(one.text) && one.word.test(s.all)
-      ? Math.max(typed, scoreText(s, one.text))
-      : typed
+  for (const one of term.singulars) {
+    if (s.all.includes(one.text) && one.word.test(s.all)) {
+      best = Math.max(best, scoreText(s, one.text))
+    }
+  }
   return best >= 0
     ? best
     : term.spaced && s.all.includes(term.spaced)
       ? scoreText(s, term.spaced)
-      : loosely && term.loose?.test(s.all)
+      : loosely &&
+          term.loose.some(
+            l => s.letters.includes(l.letters) && l.pattern.test(s.looseText),
+          )
         ? 4
         : -1
 }
@@ -352,11 +379,13 @@ function parseVersioned(text: string): VersionedAccession | undefined {
 }
 
 // How far a row is from the accession asked for; under 1 is that accession.
-// Then the next higher version a row records, which for a patch release is the
+// Then one it is the start of, which may be half typed: `.4` on the way to
+// `.40`. Then the next higher version a row records, which for a patch release is the
 // assembly it patches, then the same version under the other prefix.
 function accessionDistance(s: Searchable, want: VersionedAccession) {
   let best = Infinity
-  for (const token of `${s.id} ${s.entry[10].toLowerCase()}`.split(' ')) {
+  for (const accession of accessionsOf(s.entry)) {
+    const token = accession.toLowerCase()
     const has = parseVersioned(token)
     if (has?.digits === want.digits) {
       const ahead = has.version - want.version
@@ -366,11 +395,13 @@ function accessionDistance(s: Searchable, want: VersionedAccession) {
           ? token === s.id
             ? 0
             : 0.5
-          : samePrefix && ahead > 0
-            ? 1 + ahead / 1000
-            : !samePrefix && ahead === 0
-              ? 2
-              : 3 + Math.abs(ahead) / 1000
+          : samePrefix && `${has.version}`.startsWith(`${want.version}`)
+            ? 1
+            : samePrefix && ahead > 0
+              ? 1 + ahead / 1000
+              : !samePrefix && ahead === 0
+                ? 2
+                : 3 + Math.abs(ahead) / 1000
       best = Math.min(best, distance)
     }
   }
@@ -432,7 +463,9 @@ function searchText(rows: Searchable[], terms: string[], include?: Include) {
   // matches as typed, so they cannot reorder a query that works.
   const typed = pass(false)
   const scored =
-    typed.length === 0 && query.some(t => t.loose) ? pass(true) : typed
+    typed.length === 0 && query.some(t => t.loose.length > 0)
+      ? pass(true)
+      : typed
   return scored.toSorted((a, b) => b.score - a.score).map(s => s.entry)
 }
 

@@ -19,10 +19,18 @@ export type IndexEntry = [
   number, // ncbiStatus: bitfield of IS_REFERENCE | IS_SUPPRESSED
   number, // year the assembly was released, 0 if unknown
   number, // UCSC's preference order within the species (1 = first), 0 = unranked
-  string, // altAccession: a UCSC db's GC[AF] accessions, space-separated, '' for GenArk
-  // names search matches but no page shows: for a UCSC db whose organism field
-  // is an abbreviated binomial, the common names GenArk gives the same taxon,
-  // and for any row the everyday names of its taxon (everydayNames.ts)
+  string, // altAccession: the GC[AF] accession a UCSC db's own entry names, '' for GenArk
+  // names search matches but no page shows, for a UCSC db whose organism field
+  // is an abbreviated binomial: the common names GenArk gives the same taxon
+  string[]?,
+  // The rest is newer than the readers of this file we do not ship: installed
+  // JBrowse Desktops show altAccession as the paired accession and rank by the
+  // first alias. So these are added at the end, which such a reader ignores.
+  //
+  // other accessions of the same assembly, space-separated; `=` is the row's
+  // own accession under the other prefix, which 43K of the 44K pairs are
+  string?,
+  // what people call the taxon (everydayNames.ts), matched like an alias
   string[]?,
 ]
 
@@ -38,6 +46,27 @@ export function ncbiStatusOf(source: {
     (source.ncbiRefSeqCategory === 'reference genome' ? IS_REFERENCE : 0) |
     (source.suppressed ? IS_SUPPRESSED : 0)
   )
+}
+
+// The accession of the same submission in the other archive, if `pair` has the
+// number and version of `accession`: `=` on the wire.
+export function twinAccession(accession: string) {
+  return accession.startsWith('GCF_')
+    ? accession.replace('GCF_', 'GCA_')
+    : accession.replace('GCA_', 'GCF_')
+}
+
+export function encodeOtherAccessions(accession: string, others: string[]) {
+  return others
+    .map(other => (other === twinAccession(accession) ? '=' : other))
+    .join(' ')
+}
+
+export function accessionsOf(entry: IndexEntry) {
+  const others = (entry[12] ?? '')
+    .split(' ')
+    .map(other => (other === '=' ? twinAccession(entry[0]) : other))
+  return [...new Set([entry[0], entry[10], ...others].filter(Boolean))]
 }
 
 export const SEARCH_INDEX_URL = '/searchIndex.json'
@@ -60,7 +89,9 @@ function isIndexEntry(v: unknown): v is IndexEntry {
   return (
     Array.isArray(v) &&
     INDEX_ENTRY_KINDS.every((kind, i): boolean => typeof v[i] === kind) &&
-    (v[11] === undefined || isStringArray(v[11]))
+    (v[11] === undefined || isStringArray(v[11])) &&
+    (v[12] === undefined || typeof v[12] === 'string') &&
+    (v[13] === undefined || isStringArray(v[13]))
   )
 }
 

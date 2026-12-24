@@ -6,7 +6,7 @@ import {
   scoreEntry,
   scoreTerm,
   searchGenomes,
-  singular,
+  singulars,
 } from './searchScoring.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
@@ -24,6 +24,8 @@ interface EntryOverrides {
   rank?: number
   altAccession?: string
   aliases?: string[]
+  otherAccessions?: string
+  everydayNames?: string[]
 }
 
 function entry(o: EntryOverrides = {}) {
@@ -40,6 +42,8 @@ function entry(o: EntryOverrides = {}) {
     o.rank ?? 0,
     o.altAccession ?? '',
     o.aliases ?? [],
+    o.otherAccessions ?? '',
+    o.everydayNames ?? [],
   ]
   return e
 }
@@ -278,35 +282,40 @@ describe('searchGenomes', () => {
     ...ucsc,
     year: 2013,
     assemblyName: 'GRCh38',
-    altAccession: 'GCA_000001405.15 GCF_000001405.40 GCA_000001405.29',
+    altAccession: 'GCA_000001405.15',
+    otherAccessions: 'GCF_000001405.40 GCA_000001405.29',
   })
   const hg19 = row('hg19', 'Human', 'Homo sapiens', {
     ...ucsc,
     year: 2009,
     assemblyName: 'GRCh37',
-    altAccession: 'GCA_000001405.1 GCF_000001405.25',
+    altAccession: 'GCA_000001405.1',
+    otherAccessions: 'GCF_000001405.25',
   })
   const hs1 = row('hs1', 'Human', 'Homo sapiens', {
     ...ucsc,
     year: 2022,
     assemblyName: 'T2T CHM13v2.0',
-    altAccession: 'GCA_009914755.4 GCF_009914755.1',
+    altAccession: 'GCA_009914755.4',
+    otherAccessions: 'GCF_009914755.1',
   })
   const mm39 = row('mm39', 'Mouse', 'Mus musculus', {
     ...ucsc,
-    aliases: ['mouse', 'house mouse'],
+    everydayNames: ['mouse', 'house mouse'],
   })
   const dm6 = row('dm6', 'D. melanogaster', 'Drosophila melanogaster', {
     ...ucsc,
-    aliases: ['fly D.melanogaster', 'fly'],
+    aliases: ['fly D.melanogaster'],
+    everydayNames: ['fly'],
   })
   const xenLae2 = row('xenLae2', 'African clawed frog', 'Xenopus laevis', ucsc)
   const anoGam3 = row('anoGam3', 'A. gambiae', 'Anopheles gambiae', {
     ...ucsc,
-    aliases: ['African malaria mosquito', 'mosquito'],
+    aliases: ['African malaria mosquito'],
+    everydayNames: ['mosquito'],
   })
   const rice = row('GCF_034140825.1', 'Japanese rice', 'Oryza sativa', {
-    aliases: ['rice'],
+    everydayNames: ['rice'],
   })
   const index = [
     row('GCA_040436485.1', 'rice moth (NJ 2024)', 'Corcyra cephalonica'),
@@ -319,7 +328,13 @@ describe('searchGenomes', () => {
       source: 'viral',
     }),
     row('GCF_000226075.1', 'potato S.tuberosum', 'Solanum tuberosum'),
-    row('GCF_000005845.2', 'E. coli (K-12 MG1655)', 'Escherichia coli'),
+    row('GCF_000005845.2', 'E. coli (K-12 MG1655)', 'Escherichia coli', {
+      otherAccessions: '=',
+    }),
+    row('GCF_900000001.1', 'ebola (H.sapiens-wt 2014)', 'Zaire ebolavirus', {
+      source: 'viral',
+    }),
+    row('GCF_001194135.2', 'octopus', 'Octopus bimaculoides'),
     row('GCF_000000009.1', 'phage HS1', 'phage HS1'),
     rice,
     hg38,
@@ -347,10 +362,11 @@ describe('searchGenomes', () => {
     assert.equal(first('humans'), first('human'))
     assert.equal(first('human genome'), first('human'))
     assert.equal(first('mouse reference genome'), 'mm39')
-    assert.deepEqual(
-      ['flies', 'finches', 'virus', 'grass', 'mus', 'mm39s'].map(singular),
-      ['fly', 'finch', undefined, undefined, undefined, undefined],
-    )
+    assert.equal(first('octopuses'), 'GCF_001194135.2')
+    assert.ok(singulars('flies').includes('fly'))
+    assert.ok(singulars('magpies').includes('magpie'))
+    assert.ok(singulars('finches').includes('finch'))
+    assert.deepEqual(['virus', 'grass', 'mus', 'mm39s'].flatMap(singulars), [])
   })
 
   it('reads a separator written another way, or not at all', () => {
@@ -358,6 +374,9 @@ describe('searchGenomes', () => {
     assert.equal(first('T2T_CHM13'), 'hs1')
     assert.equal(first('ecoli'), 'GCF_000005845.2')
     assert.equal(first('hg 38'), 'hg38')
+    // a human genome, not a virus sampled from one
+    assert.equal(find('hsapiens').entries[0]?.[2], 'Homo sapiens')
+    assert.equal(find('hsapiens').entries.length, 3)
   })
 
   it('still ranks a row by its first borrowed name', () => {
@@ -375,6 +394,16 @@ describe('searchGenomes', () => {
     assert.equal(first('GCF_000001405.39'), 'hg38')
     assert.equal(find('GCF_000001405.39').otherVersionsOf, 'GCF_000001405.39')
     assert.deepEqual(find('GCF_123456789.1'), { entries: [] })
+  })
+
+  it('takes the GenBank or RefSeq pair of a row for the row', () => {
+    assert.deepEqual(find('GCA_000005845.2'), {
+      entries: [index.find(e => e[0] === 'GCF_000005845.2')],
+    })
+  })
+
+  it('keeps a half-typed accession on the row it is becoming', () => {
+    assert.equal(first('GCF_000001405.4'), 'hg38')
   })
 
   it('does not call an accession missing when a filter hides it', () => {

@@ -5,7 +5,7 @@ import { bareCommonName } from 'hubtools/commonName'
 
 import { EVERYDAY_NAMES } from './src/lib/everydayNames.ts'
 import { releaseYear } from './src/lib/releaseYear.ts'
-import { ncbiStatusOf } from './src/lib/searchIndex.ts'
+import { encodeOtherAccessions, ncbiStatusOf } from './src/lib/searchIndex.ts'
 import {
   parseCuratedAccessions,
   ucscSearchAccessions,
@@ -91,6 +91,19 @@ if (unknownTaxa.length > 0) {
   )
 }
 
+// The trailing fields of a GenArk row, left off where it has neither: most of
+// the 55K rows would otherwise carry three empty ones.
+function laterFields(
+  accessions: string,
+  names: string[],
+): [string[]?, string?, string[]?] {
+  return names.length > 0
+    ? [[], accessions, names]
+    : accessions
+      ? [[], accessions]
+      : []
+}
+
 // Array of arrays to avoid repeating key names 50K times; the fields are
 // documented on IndexEntry (src/lib/searchIndex.ts).
 const index: IndexEntry[] = allHubs
@@ -110,9 +123,12 @@ const index: IndexEntry[] = allHubs
     releaseYear(h.seqReleaseDate) || releaseYear(h.commonName),
     0,
     '',
-    // left off, not undefined, which JSON writes as null
-    ...((names): [string[]?] => (names ? [names] : []))(
-      EVERYDAY_NAMES[h.taxonId],
+    ...laterFields(
+      encodeOtherAccessions(
+        h.accession,
+        h.pairedAccession ? [h.pairedAccession] : [],
+      ),
+      EVERYDAY_NAMES[h.taxonId] ?? [],
     ),
   ])
 
@@ -163,19 +179,10 @@ function buildBorrowedNames() {
 
 const borrowedNames = buildBorrowedNames()
 
-// The everyday names go last: the first name sets the length tiebreak, and
-// "mosquito" there put anoGam3 above xenLae2 for "african".
-function matchOnlyNames(genome: { organism: string; taxId: number }) {
-  return [
-    ...new Set([
-      ...(borrowedNames.get(genome.organism) ?? []),
-      ...(EVERYDAY_NAMES[genome.taxId] ?? []),
-    ]),
-  ]
-}
-
 // Add UCSC genomes (hg38, mm39, etc.)
 for (const [id, genome] of Object.entries(ucscGenomes)) {
+  const altAccession =
+    /GC[AF]_\d+(?:\.\d+)?/.exec(genome.sourceName ?? '')?.[0] ?? ''
   index.push([
     id,
     genome.organism,
@@ -187,8 +194,10 @@ for (const [id, genome] of Object.entries(ucscGenomes)) {
     0,
     releaseYear(genome.description),
     ucscRanks.get(id) ?? 0,
-    (searchAccessions.get(id) ?? []).join(' '),
-    matchOnlyNames(genome),
+    altAccession,
+    borrowedNames.get(genome.organism) ?? [],
+    (searchAccessions.get(id) ?? []).filter(a => a !== altAccession).join(' '),
+    EVERYDAY_NAMES[genome.taxId] ?? [],
   ])
 }
 
@@ -199,7 +208,12 @@ fs.writeFileSync(
   JSON.stringify(
     Object.fromEntries(
       Object.entries(ucscGenomes).flatMap(([id, genome]) => {
-        const names = matchOnlyNames(genome)
+        const names = [
+          ...new Set([
+            ...(borrowedNames.get(genome.organism) ?? []),
+            ...(EVERYDAY_NAMES[genome.taxId] ?? []),
+          ]),
+        ]
         return names.length > 0 ? [[id, names]] : []
       }),
     ),

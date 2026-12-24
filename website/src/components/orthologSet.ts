@@ -157,6 +157,7 @@ interface SymbolCandidate {
   symbol?: string | null
   synonyms?: string[] | null
   type?: string | null
+  taxname?: string | null
 }
 
 // The rest of a Datasets gene report, which is what the gene page's header
@@ -164,7 +165,6 @@ interface SymbolCandidate {
 // request past the one that found it.
 export interface GeneReport extends DatasetsGene, SymbolCandidate {
   description?: string | null
-  taxname?: string | null
   common_name?: string | null
   map_locations?:
     | { map_type?: string | null; map_value?: string | null }[]
@@ -217,7 +217,7 @@ export const isTaxonSummary = isShape({
 // Fasn], where `FAS` is an alias of Fasn, fatty acid synthase, and a human
 // symbol typed for mouse is always in the wrong case (measured 2026-12-24).
 //
-// Fly is the exception, because its symbols differ by case alone: `Dl` comes
+// Drosophila is the exception, because its symbols differ by case alone: `Dl` comes
 // back as [42313 Delta, 35047 dl], where `Dl` is Delta's synonym and `dl` is
 // dorsal's own symbol, so there a case-exact alias goes before a case-blind
 // symbol (measured 2026-09-24).
@@ -226,17 +226,15 @@ export const isTaxonSummary = isShape({
 // H3P10, a histone pseudogene, and only `P16` is one of CDKN2A. Falling back to
 // the first hit is what keeps an alias working: `p53` returns TP53 and matches
 // nothing exactly, which is the right answer.
-const FLY_TAXON = 7227
+function isDrosophila(candidate: SymbolCandidate) {
+  return !!candidate.taxname?.startsWith('Drosophila ')
+}
 
 function isPseudogene(candidate: SymbolCandidate) {
   return !!candidate.type?.startsWith('PSEUDO')
 }
 
-export function pickBySymbol(
-  query: string,
-  candidates: SymbolCandidate[],
-  taxonId: number,
-) {
+export function pickBySymbol(query: string, candidates: SymbolCandidate[]) {
   const typed = query.trim()
   const lower = typed.toLowerCase()
   const byAnyCase = candidates.find(c => c.symbol?.toLowerCase() === lower)
@@ -245,7 +243,9 @@ export function pickBySymbol(
   const byAlias = aliased.find(c => c.synonyms?.includes(typed))
   const picked =
     candidates.find(c => c.symbol === typed) ??
-    (taxonId === FLY_TAXON ? (byAlias ?? byAnyCase) : (byAnyCase ?? byAlias)) ??
+    (candidates.some(isDrosophila)
+      ? (byAlias ?? byAnyCase)
+      : (byAnyCase ?? byAlias)) ??
     aliased[0]
   return picked?.gene_id ?? undefined
 }
@@ -296,7 +296,7 @@ export async function resolveGeneId(query: string, refTaxonId: number) {
   }
   const candidates = await symbolCandidates(trimmed, refTaxonId)
   return candidates.length > 0
-    ? pickBySymbol(trimmed, candidates, refTaxonId)
+    ? pickBySymbol(trimmed, candidates)
     : searchGeneId(trimmed, refTaxonId)
 }
 
@@ -330,7 +330,7 @@ export async function resolveGeneReport(query: string, refTaxonId: number) {
   }
   const candidates = await symbolCandidates(trimmed, refTaxonId)
   if (candidates.length > 0) {
-    const id = pickBySymbol(trimmed, candidates, refTaxonId)
+    const id = pickBySymbol(trimmed, candidates)
     const gene = candidates.find(c => c.gene_id === id)
     return {
       gene,

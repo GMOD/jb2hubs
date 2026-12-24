@@ -237,9 +237,9 @@ interface ResolvedGene {
 // The symbol endpoint returns near matches, not exact-first, so the gene is
 // picked by the rule /gene uses (pickBySymbol), and the two pages open the same
 // gene for one symbol.
-function pickReport(json: DatasetsGeneReport, symbol: string, taxId: number) {
+function pickReport(json: DatasetsGeneReport, symbol: string) {
   const genes = (json.reports ?? []).flatMap(r => (r.gene ? [r.gene] : []))
-  const id = pickBySymbol(symbol, genes, taxId)
+  const id = pickBySymbol(symbol, genes)
   return genes.find(g => g.gene_id === id)
 }
 
@@ -256,7 +256,7 @@ async function resolveGene(
     isDatasetsGeneReport,
     url,
   )
-  const gene = pickReport(json, symbol, taxId)
+  const gene = pickReport(json, symbol)
   const placements = placedAnnotations(gene)
   if (!gene?.gene_id || placements.length === 0) {
     throw new Error(`No placed locus for "${symbol}" in taxon ${taxId}`)
@@ -880,17 +880,39 @@ async function structureOf(
   return { alphafold, canonical }
 }
 
+// The gene's entries, and the structures of the one reviewed entry most genes
+// have: pickEntry takes that one whatever the isoforms are, so it need not wait
+// for NCBI to list them.
+async function candidatesAndOnlyEntry(
+  gene: ResolvedGene,
+  taxId: number,
+  signal?: AbortSignal,
+) {
+  const candidates = await fetchUniProtCandidates(gene, taxId, signal)
+  const [first, ...others] = candidates.filter(c => c.reviewed)
+  return {
+    candidates,
+    only:
+      first && others.length === 0
+        ? {
+            uniprotId: first.accession,
+            ...(await structureOf(first.accession, signal)),
+          }
+        : undefined,
+  }
+}
+
 export async function fetchGeneStructure(
   symbol: string,
   taxId: number,
   signal?: AbortSignal,
 ): Promise<GeneStructure> {
   const gene = await resolveGene(symbol, taxId, signal)
-  // UniProt sits outside NCBI's throttle, so it runs beside it.
-  const [{ placement, tags, transcripts, target }, candidates] =
+  // UniProt and AlphaFold sit outside NCBI's throttle, so they run beside it.
+  const [{ placement, tags, transcripts, target }, { candidates, only }] =
     await Promise.all([
       placedTranscripts(gene, signal),
-      fetchUniProtCandidates(gene, taxId, signal),
+      candidatesAndOnlyEntry(gene, taxId, signal),
     ])
   const ordered = orderIsoforms(transcripts, tags, {
     refName: placement.refName,
@@ -907,7 +929,9 @@ export async function fetchGeneStructure(
     const uniprotId =
       entry?.accession ??
       (await uniProtForProtein(picked.protein, gene.symbol, taxId, signal))
-    return { uniprotId, ...(await structureOf(uniprotId, signal)) }
+    return only && only.uniprotId === uniprotId
+      ? only
+      : { uniprotId, ...(await structureOf(uniprotId, signal)) }
   }
   const [proteinSequence, { uniprotId, alphafold, canonical }] =
     await Promise.all([

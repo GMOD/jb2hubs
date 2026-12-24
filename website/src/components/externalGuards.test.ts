@@ -450,11 +450,7 @@ test('a null exon coordinate places no coding extent at 0', () => {
 
 test('pickBySymbol: a candidate with a null GeneID resolves to none', () => {
   assert.strictEqual(
-    pickBySymbol(
-      'TTN',
-      [{ gene_id: null, symbol: 'TTN', synonyms: null }],
-      9606,
-    ),
+    pickBySymbol('TTN', [{ gene_id: null, symbol: 'TTN', synonyms: null }]),
     undefined,
   )
 })

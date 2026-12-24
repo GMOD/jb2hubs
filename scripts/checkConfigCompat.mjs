@@ -354,6 +354,16 @@ async function openTracks(shapes) {
   return failures
 }
 
+// Runs in the page: which of these trackIds no view has open.
+function unopenedTracks(expected) {
+  const w = /** @type {Record<string, any>} */ (window)
+  const session = w.JBrowseSession ?? w.__jbrowse_session
+  const open = (session?.views ?? []).flatMap(v =>
+    (v.tracks ?? []).map(t => t.configuration?.trackId),
+  )
+  return expected.filter(id => !open.includes(id))
+}
+
 async function probe(browser, hostVersion, configUrl, declared, localBody) {
   const page = await browser.newPage()
   const errors = []
@@ -504,21 +514,16 @@ async function probe(browser, hostVersion, configUrl, declared, localBody) {
     // The tracks the config's own session names, before anything else is opened.
     // A host answers one it cannot open with a notification and an empty view.
     if (!offline && !result.fatal) {
-      result.unopenedSessionTracks = await page
-        .waitForFunction(
-          expected => {
-            const w = /** @type {Record<string, any>} */ (window)
-            const session = w.JBrowseSession ?? w.__jbrowse_session
-            const open = (session?.views ?? []).flatMap(v =>
-              (v.tracks ?? []).map(t => t.configuration?.trackId),
-            )
-            return expected.every(id => open.includes(id))
-          },
-          { timeout },
+      const deadline = Date.now() + timeout
+      do {
+        result.unopenedSessionTracks = await page.evaluate(
+          unopenedTracks,
           declared.sessionTracks,
         )
-        .then(() => [])
-        .catch(() => declared.sessionTracks)
+        if (result.unopenedSessionTracks.length > 0) {
+          await new Promise(resolve => setTimeout(resolve, 250))
+        }
+      } while (result.unopenedSessionTracks.length > 0 && Date.now() < deadline)
     }
 
     // Booting proves little about a track: v4.3.0 booted every config while
