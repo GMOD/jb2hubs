@@ -43,6 +43,8 @@ export interface NcbiDetails {
   pairedAssemblyDifferences?: string
   genomeNotes?: string[]
   suppressionReason?: string
+  // The version NCBI replaced this one with
+  replacedBy?: string
   ncbiDownloadedAt?: number
 }
 
@@ -69,6 +71,14 @@ export function loadHubImage(accession: string) {
   return image?.pageUrl
     ? { ...image, pageUrl: encodeURI(image.pageUrl) }
     : image
+}
+
+// Whether /accession/<accession>/ exists
+let hosted: Set<string> | undefined
+
+export function isHostedAccession(accession: string) {
+  hosted ??= new Set(readHubListing('all').map(hub => hub.accession))
+  return hosted.has(accession)
 }
 
 export function loadAccessionMap() {
@@ -201,7 +211,9 @@ const optNumber = isOptional(isNumber)
 
 interface HubNcbiJson {
   reports?: {
+    current_accession?: string
     assembly_info?: {
+      assembly_status?: string
       paired_assembly?: { status?: string; differences?: string }
       genome_notes?: string[]
       suppression_reason?: string
@@ -225,8 +237,10 @@ const isHubNcbiJson: Guard<HubNcbiJson> = isShape({
   reports: isOptional(
     isArrayOf(
       isShape({
+        current_accession: optString,
         assembly_info: isOptional(
           isShape({
+            assembly_status: optString,
             paired_assembly: isOptional(
               isShape({ status: optString, differences: optString }),
             ),
@@ -283,6 +297,8 @@ export function loadNcbiDetails(accession: string): NcbiDetails {
     pairedAssemblyDifferences: ai.paired_assembly?.differences,
     genomeNotes: ai.genome_notes,
     suppressionReason: ai.suppression_reason,
+    replacedBy:
+      ai.assembly_status === 'previous' ? r.current_accession : undefined,
     ncbiDownloadedAt: raw.downloaded_at,
   }
 }

@@ -4,7 +4,11 @@ import Container from '../../components/Container.astro'
 import UcscStatusBanner from '../../components/UcscStatusBanner.astro'
 import OrangeStar from '../../components/OrangeStar.tsx'
 import RedX from '../../components/RedX.tsx'
-import { loadHubImage, loadNcbiDetails } from '../../utils/accessionData.ts'
+import {
+  isHostedAccession,
+  loadHubImage,
+  loadNcbiDetails,
+} from '../../utils/accessionData.ts'
 import {
   accessionHead,
   accessionPagePaths,
@@ -66,6 +70,7 @@ const {
   pairedAssemblyDifferences,
   genomeNotes,
   suppressionReason,
+  replacedBy,
   ncbiDownloadedAt,
 } = details
 
@@ -148,6 +153,22 @@ const moreAbout = moreAboutRows(details, data, comments)
               ) : (
                 statusNote
               )}
+            </dd>
+          </>
+        ) : null}
+        {replacedBy ? (
+          <>
+            <dt>Replaced by</dt>
+            <dd>
+              <a
+                href={
+                  isHostedAccession(replacedBy)
+                    ? `/accession/${replacedBy}/`
+                    : ncbiGenomeUrl(replacedBy)
+                }
+              >
+                {replacedBy}
+              </a>
             </dd>
           </>
         ) : null}
