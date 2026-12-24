@@ -227,7 +227,10 @@ function wholeWord(body: string) {
 }
 
 function spread(text: string) {
-  return [...text.replace(/[^a-z0-9]/g, '')].join('[^a-z0-9]*')
+  return text
+    .replace(/[^a-z0-9]/g, '')
+    .split('')
+    .join('[^a-z0-9]*')
 }
 
 function prepareTerm(text: string): Term {
