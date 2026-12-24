@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 
-import { resetHgdownloadAnswers } from './hgdownloadPace.ts'
+import {
+  resetHgdownloadAnswers,
+  setHgdownloadIntervalMs,
+} from './hgdownloadPace.ts'
 import {
   HttpError,
   isUnanswered,
@@ -17,6 +20,10 @@ const urlOf = (input: string | URL | Request) =>
     : input instanceof URL
       ? input.href
       : input.url
+
+beforeEach(() => {
+  setHgdownloadIntervalMs(0)
+})
 
 afterEach(() => {
   globalThis.fetch = realFetch

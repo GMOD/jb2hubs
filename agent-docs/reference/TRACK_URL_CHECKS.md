@@ -118,9 +118,9 @@ hgdownload with no pace:
   slot from `waitForHgdownloadSlot` (`hubtools/src/hgdownloadPace.ts`), one per
   second per process. It was one per 250 ms until 2026-12-23, when hgdownload
   stopped answering ada in two builds, each after about fifty requests in 10 to
-  13 s. A build renews at most 25 expired cache entries and keeps the last answer
-  of the rest (19,558 had expired that day). A url with no entry is always asked,
-  so a cold hg38 cache takes hours.
+  13 s. A build renews at most 25 expired cache entries and keeps the last
+  answer of the rest (19,558 had expired that day). A url with no entry is
+  always asked, so a cold hg38 cache takes hours.
 - **`check-pangenome-assets`** keeps eight workers for our own bucket and sends
   its hgdownload HEADs through the same pacer, so it sends none while the mark
   says hgdownload is refusing this host.
