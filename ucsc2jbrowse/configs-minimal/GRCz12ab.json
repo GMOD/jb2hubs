@@ -48,6 +48,30 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "augustus",
+          "shortLabel": "Augustus",
+          "longLabel": "Augustus Gene Predictions",
+          "group": "genes",
+          "visibility": "pack",
+          "color": "180,0,0",
+          "type": "bigGenePred",
+          "bigDataUrl": "bbi/GCA_052040795.1_GRCz12ab.augustus.bb",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.1/html/GCA_052040795.1_GRCz12ab.augustus\">html/GCA_052040795.1_GRCz12ab.augustus</a>"
+        }
+      },
+      "trackId": "GCA_052040795.1-augustus",
+      "description": "Augustus Gene Predictions",
+      "assemblyNames": ["GCA_052040795.1"],
+      "name": "Augustus",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.1/bbi/GCA_052040795.1_GRCz12ab.augustus.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "allGaps",
           "shortLabel": "All Gaps",
           "longLabel": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
@@ -89,49 +113,6 @@
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.1/bbi/GCA_052040795.1_GRCz12ab.gapOverlap.bb",
         "disableGeneHeuristic": true
       }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "xenoRefGene",
-          "shortLabel": "RefSeq mRNAs",
-          "longLabel": "RefSeq mRNAs mapped to this assembly",
-          "group": "rna",
-          "visibility": "pack",
-          "color": "180,0,0",
-          "type": "bigGenePred",
-          "bigDataUrl": "bbi/GCA_052040795.1_GRCz12ab.xenoRefGene.bb",
-          "url": "https://www.ncbi.nlm.nih.gov/nuccore/$$",
-          "urlLabel": "NCBI Nucleotide database:",
-          "labelFields": "name,geneName,geneName2",
-          "defaultLabelFields": "geneName",
-          "searchIndex": "name",
-          "searchTrix": "ixIxx/GCA_052040795.1_GRCz12ab.xenoRefGene.ix",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.1/html/GCA_052040795.1_GRCz12ab.xenoRefGene\">html/GCA_052040795.1_GRCz12ab.xenoRefGene</a>"
-        }
-      },
-      "trackId": "GCA_052040795.1-xenoRefGene",
-      "description": "RefSeq mRNAs mapped to this assembly",
-      "assemblyNames": ["GCA_052040795.1"],
-      "name": "RefSeq mRNAs (xeno)",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.1/bbi/GCA_052040795.1_GRCz12ab.xenoRefGene.bb",
-        "aggregateField": "geneName"
-      },
-      "formatDetails": {
-        "subfeatures": "jexl:{'NCBI Nucleotide database':feature.name?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
-      },
-      "displays": [
-        {
-          "type": "LinearBasicDisplay",
-          "displayId": "GCA_052040795.1-xenoRefGene-LinearBasicDisplay",
-          "labels": {
-            "name": "jexl:get(feature,'name')"
-          }
-        }
-      ]
     }
   ],
   "defaultSession": {
@@ -143,7 +124,7 @@
         "init": {
           "loc": "CM124813.1:27085069-27095069",
           "assembly": "GCA_052040795.1",
-          "tracks": ["GCA_052040795.1-xenoRefGene"]
+          "tracks": ["GCA_052040795.1-augustus"]
         }
       }
     ],

@@ -47,45 +47,26 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "xenoRefGene",
-          "shortLabel": "RefSeq mRNAs",
-          "longLabel": "RefSeq mRNAs mapped to this assembly",
-          "group": "rna",
+          "track": "augustus",
+          "shortLabel": "Augustus",
+          "longLabel": "Augustus Gene Predictions",
+          "group": "genes",
           "visibility": "pack",
           "color": "180,0,0",
           "type": "bigGenePred",
-          "bigDataUrl": "bbi/GCA_052040795.2_GRCz13ab.xenoRefGene.bb",
-          "url": "https://www.ncbi.nlm.nih.gov/nuccore/$$",
-          "urlLabel": "NCBI Nucleotide database:",
-          "labelFields": "name,geneName,geneName2",
-          "defaultLabelFields": "geneName",
-          "searchIndex": "name",
-          "searchTrix": "ixIxx/GCA_052040795.2_GRCz13ab.xenoRefGene.ix",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.2/html/GCA_052040795.2_GRCz13ab.xenoRefGene\">html/GCA_052040795.2_GRCz13ab.xenoRefGene</a>"
+          "bigDataUrl": "bbi/GCA_052040795.2_GRCz13ab.augustus.bb",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.2/html/GCA_052040795.2_GRCz13ab.augustus\">html/GCA_052040795.2_GRCz13ab.augustus</a>"
         }
       },
-      "trackId": "GCA_052040795.2-xenoRefGene",
-      "description": "RefSeq mRNAs mapped to this assembly",
+      "trackId": "GCA_052040795.2-augustus",
+      "description": "Augustus Gene Predictions",
       "assemblyNames": ["GCA_052040795.2"],
-      "name": "RefSeq mRNAs (xeno)",
+      "name": "Augustus",
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.2/bbi/GCA_052040795.2_GRCz13ab.xenoRefGene.bb",
-        "aggregateField": "geneName"
-      },
-      "formatDetails": {
-        "subfeatures": "jexl:{'NCBI Nucleotide database':feature.name?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
-      },
-      "displays": [
-        {
-          "type": "LinearBasicDisplay",
-          "displayId": "GCA_052040795.2-xenoRefGene-LinearBasicDisplay",
-          "labels": {
-            "name": "jexl:get(feature,'name')"
-          }
-        }
-      ]
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCA/052/040/795/GCA_052040795.2/bbi/GCA_052040795.2_GRCz13ab.augustus.bb"
+      }
     }
   ],
   "defaultSession": {
@@ -97,7 +78,7 @@
         "init": {
           "loc": "CM124813.1:27085069-27095069",
           "assembly": "GCA_052040795.2",
-          "tracks": ["GCA_052040795.2-xenoRefGene"]
+          "tracks": ["GCA_052040795.2-augustus"]
         }
       }
     ],
