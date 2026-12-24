@@ -1,11 +1,18 @@
 ---
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
+import LinkRow from '../../components/LinkRow.astro'
 import UcscStatusBanner from '../../components/UcscStatusBanner.astro'
 import { jbrowseUrl, ucscConfigPath } from '../../config/jbrowse.ts'
-import { ucscBrowserUrl, ucscGatewayUrl } from '../../lib/externalLinks.ts'
+import {
+  ncbiTaxonomyUrl,
+  ucscBrowserUrl,
+  ucscGatewayUrl,
+} from '../../lib/externalLinks.ts'
 import { ucscPageLinks } from '../../utils/accessionData.ts'
 import type { UcscGenomeEntry } from '../../utils/accessionData.ts'
+import { genomeFiles, loadUcscConfig } from '../../utils/genomeConfig.ts'
+import styles from '../accession/accession.module.css'
 
 interface Props {
   ret: UcscGenomeEntry
@@ -26,6 +33,9 @@ export function getStaticPaths() {
 
 const { id } = Astro.params
 const { ret, accessions, taxonomyPage } = Astro.props
+const configPath = ucscConfigPath(id)
+const genomeConfig = loadUcscConfig(id)
+const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
 
 // These ~250 pages carried the bare db name as their whole <title> and no
 // description at all, so a search result for "hg38" read as just "hg38" with
@@ -45,68 +55,59 @@ const pageDescription = [
 >
   <Container>
     <UcscStatusBanner />
-    <div>
-      <h1>{ret.scientificName}</h1>
-
-      <div>
-        <b>Description:</b>
-        {ret.description}
-      </div>
-      <div>
-        <b>Assembly name:</b>
-        {id}
-      </div>
-      <div>
-        <b>Common name:</b>
-        {ret.organism}
-      </div>
-      <div>
-        <b>Taxonomy ID:</b>
-        {taxonomyPage ? (
-          <a href={`/taxonomy/${ret.taxId}/`}>{ret.taxId}</a>
-        ) : (
-          ret.taxId
-        )}
-      </div>
-      {accessions.length > 0 && (
-        <div>
-          <b>NCBI accession:</b>
-          {accessions.map((accession, i) => (
-            <>
-              {i > 0 ? ', ' : ''}
-              <a href={`/accession/${accession}/`}>{accession}</a>
-            </>
-          ))}
-        </div>
-      )}
-    </div>
-
-    <div>
-      <h2>Genome browsers</h2>
-      <ul>
-        <li>
-          <a href={jbrowseUrl(ucscConfigPath(id))}> JBrowse </a>
-        </li>
-        <li>
-          <a href={ucscBrowserUrl(id)}>UCSC</a>
-        </li>
-      </ul>
-    </div>
-
-    <div>
-      <h2>Portals/data downloads</h2>
-      <ul>
-        <li>
+    <h1>{ret.scientificName}</h1>
+    <dl class={styles.statsTable}>
+      <dt>Assembly</dt>
+      <dd>{id}</dd>
+      <dt>Common name</dt>
+      <dd>{ret.organism}</dd>
+      <dt>Description</dt>
+      <dd>{ret.description}</dd>
+      <dt>Taxon</dt>
+      <dd>
+        <a
+          href={
+            taxonomyPage
+              ? `/taxonomy/${ret.taxId}/`
+              : ncbiTaxonomyUrl(ret.taxId)
+          }
+          set:text={ret.taxId}
+        />
+      </dd>
+      {accessions.length > 0 ? (
+        <>
+          <dt>NCBI accession</dt>
+          <dd>
+            {accessions.map((accession, i) => (
+              <>
+                {i > 0 ? ', ' : ''}
+                <a href={`/accession/${accession}/`}>{accession}</a>
+              </>
+            ))}
+          </dd>
+        </>
+      ) : null}
+      <LinkRow
+        label="Open in"
+        links={[
+          { label: 'JBrowse', href: jbrowseUrl(configPath) },
+          { label: 'UCSC', href: ucscBrowserUrl(id) },
+        ]}
+      />
+    </dl>
+    <details class={styles.disclosure}>
+      <summary>More about this assembly</summary>
+      <dl class={styles.statsTable}>
+        <dt>Source data</dt>
+        <dd>
           <a href={ucscGatewayUrl(id)}>UCSC assembly info</a>
-        </li>
-        {taxonomyPage && (
-          <li>
-            <a href={`/taxonomy/${ret.taxId}/`}>
-              Other assemblies of this species
-            </a>
-          </li>
-        )}
-      </ul>
-    </div>
+        </dd>
+        <LinkRow
+          label="Files"
+          links={files}
+          rel="nofollow"
+        />
+      </dl>
+    </details>
   </Container>
 </Layout>

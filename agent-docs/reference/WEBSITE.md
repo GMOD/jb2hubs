@@ -110,10 +110,12 @@ The configs from before the change are on ada as
   organism; `everydayNames` is `src/lib/everydayNames.ts` (rice, corn, fly).
   `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
-- The accession page's Files row comes from the config its JBrowse button
-  launches (`src/utils/genomeConfig.ts`). A gene box beside that button was
-  built and taken out before it shipped (2026-12-24): it read as a step the
-  visitor had to fill in, and JBrowse has its own search.
+- The accession and UCSC genome pages share a layout: a list of facts ending in
+  an "Open in" row of plain links, then folds. Colin chose the links over
+  outlined buttons (2026-12-24). The Files row comes from the config the JBrowse
+  link launches (`src/utils/genomeConfig.ts`). A gene box beside that link was
+  built and taken out before it shipped: it read as a step the visitor had to
+  fill in, and JBrowse has its own search.
 - `src/pages/recently-updated/` has one server-rendered page per GenArk category
   (`[category].astro`) plus the all-categories `index.astro`, linked as tabs.
   The index page forwards the old `?category=` links to the category's page.

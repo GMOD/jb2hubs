@@ -1,0 +1,28 @@
+---
+// A row of links in a genome page's list of facts, or nothing without any links
+interface Props {
+  label: string
+  links: { label: string; href: string }[]
+  rel?: string
+}
+
+const { label, links, rel } = Astro.props
+---
+
+{links.length ? (
+  <>
+    <dt>{label}</dt>
+    <dd>
+      {links.map((link, i) => (
+        <>
+          {i > 0 ? ' · ' : ''}
+          <a
+            href={link.href}
+            rel={rel}
+            set:text={link.label}
+          />
+        </>
+      ))}
+    </dd>
+  </>
+) : null}

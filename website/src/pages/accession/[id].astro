@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
 import UcscStatusBanner from '../../components/UcscStatusBanner.astro'
+import LinkRow from '../../components/LinkRow.astro'
 import OrangeStar from '../../components/OrangeStar.tsx'
 import RedX from '../../components/RedX.tsx'
 import {
@@ -34,7 +35,6 @@ import tooltipStyles from '../../components/Tooltip.module.css'
 import styles from './accession.module.css'
 
 import '../../styles/common-table.css'
-import '../../styles/ui.css'
 
 type Props = AccessionPageProps
 
@@ -182,6 +182,15 @@ const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
             </dd>
           </>
         ) : null}
+        <LinkRow
+          label="Open in"
+          links={[
+            { label: 'JBrowse', href: jbrowseUrl(configPath) },
+            { label: 'IGV.js', href: igvBrowserLink },
+            { label: 'NCBI GDV', href: ncbiBrowserLink },
+            { label: 'UCSC', href: ucscBrowserLink },
+          ]}
+        />
       </dl>
       {imageUrl ? (
         <figure class={styles.figure}>
@@ -199,17 +208,6 @@ const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
           ) : null}
         </figure>
       ) : null}
-    </div>
-    <div class:list={['ui-browsers', styles.browsers]}>
-      <a
-        class="primary"
-        href={jbrowseUrl(configPath)}
-      >
-        JBrowse
-      </a>
-      <a href={igvBrowserLink}>IGV.js</a>
-      <a href={ncbiBrowserLink}>NCBI GDV</a>
-      <a href={ucscBrowserLink}>UCSC</a>
     </div>
     <div>
       {siblings.length ? (
@@ -345,23 +343,11 @@ const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
           {' · '}
           <a href={ucscDataLink}>GenArk folder</a>
         </dd>
-        {files.length ? (
-          <>
-            <dt>Files</dt>
-            <dd>
-              {files.map(({ label, href }, i) => (
-                <>
-                  {i > 0 ? ' · ' : ''}
-                  <a
-                    href={href}
-                    rel="nofollow"
-                    set:text={label}
-                  />
-                </>
-              ))}
-            </dd>
-          </>
-        ) : null}
+        <LinkRow
+          label="Files"
+          links={files}
+          rel="nofollow"
+        />
       </dl>
     </details>
   </Container>
