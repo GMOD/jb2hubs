@@ -1,6 +1,8 @@
 import '../styles/ui.css'
 import '../styles/gene.css'
 
+import { Fragment } from 'react'
+
 import { useOrthologs } from '../hooks/useOrthologs.ts'
 import { useTitlePrefix } from '../hooks/useTitlePrefix.ts'
 import { ncbiGeneUrl } from '../lib/externalLinks.ts'
@@ -85,6 +87,7 @@ function IdentityHeader({
     geneId,
     refTaxId,
     aliases,
+    sharingAlias,
     uniprotAccession,
   } = identity
   const matchedAlias =
@@ -102,6 +105,17 @@ function IdentityHeader({
       {matchedAlias && (
         <p className="gene-card-meta">
           Matched {matchedAlias}, an alias of {symbol}
+          {sharingAlias.length > 0 && (
+            <>
+              . Also an alias of{' '}
+              {sharingAlias.map((other, i) => (
+                <Fragment key={other}>
+                  {i > 0 ? ', ' : ''}
+                  <a href={geneUrl('/gene/', other, refTaxId)}>{other}</a>
+                </Fragment>
+              ))}
+            </>
+          )}
         </p>
       )}
       <dl className="gene-facts">

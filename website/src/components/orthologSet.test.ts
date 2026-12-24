@@ -3,6 +3,7 @@ import { mock, test } from 'node:test'
 
 import {
   buildRows,
+  genesSharingAlias,
   oneAssemblyPerSpecies,
   pickBySymbol,
   pickTaxon,
@@ -21,20 +22,28 @@ import type { OrthologRow } from './orthologSet.ts'
 // page, which shares this resolver.
 test('an exact symbol match beats an alias hit that sorts first', () => {
   assert.strictEqual(
-    pickBySymbol('TTN', [
-      { gene_id: '7276', symbol: 'TTR' },
-      { gene_id: '7273', symbol: 'TTN' },
-    ]),
+    pickBySymbol(
+      'TTN',
+      [
+        { gene_id: '7276', symbol: 'TTR' },
+        { gene_id: '7273', symbol: 'TTN' },
+      ],
+      9606,
+    ),
     '7273',
   )
 })
 
 test('symbol matching ignores case, so a typed lowercase symbol still wins', () => {
   assert.strictEqual(
-    pickBySymbol('ttn', [
-      { gene_id: '7276', symbol: 'TTR' },
-      { gene_id: '7273', symbol: 'TTN' },
-    ]),
+    pickBySymbol(
+      'ttn',
+      [
+        { gene_id: '7276', symbol: 'TTR' },
+        { gene_id: '7273', symbol: 'TTN' },
+      ],
+      9606,
+    ),
     '7273',
   )
 })
@@ -48,28 +57,72 @@ const FLY_DL = [
 ]
 
 test('a case-exact synonym beats a case-blind symbol match', () => {
-  assert.strictEqual(pickBySymbol('Dl', FLY_DL), '42313')
+  assert.strictEqual(pickBySymbol('Dl', FLY_DL, 7227), '42313')
 })
 
 test('a case-exact symbol beats a synonym of another gene', () => {
-  assert.strictEqual(pickBySymbol('dl', FLY_DL), '35047')
+  assert.strictEqual(pickBySymbol('dl', FLY_DL, 7227), '35047')
 })
 
 test('with no case-exact match, a case-blind symbol match still wins', () => {
-  assert.strictEqual(pickBySymbol('DL', FLY_DL), '35047')
+  assert.strictEqual(pickBySymbol('DL', FLY_DL, 7227), '35047')
 })
 
 // Falling back to the first hit is what keeps an alias working: `p53` is nobody's
 // symbol, and TP53 is the right answer.
 test('with no exact match the first hit stands, so an alias still resolves', () => {
   assert.strictEqual(
-    pickBySymbol('p53', [{ gene_id: '7157', symbol: 'TP53' }]),
+    pickBySymbol('p53', [{ gene_id: '7157', symbol: 'TP53' }], 9606),
     '7157',
   )
 })
 
+// Mouse, 2026-12-24. A human symbol typed for mouse is in the wrong case, and
+// the aliases NCBI matches it against are not.
+test("outside fly, a case-blind symbol beats another gene's exact alias", () => {
+  const fas = [
+    { gene_id: '14102', symbol: 'Fas', synonyms: ['CD95', 'lpr'] },
+    { gene_id: '14104', symbol: 'Fasn', synonyms: ['FAS', 'A630082H08Rik'] },
+  ]
+  assert.strictEqual(pickBySymbol('FAS', fas, 10090), '14102')
+  assert.strictEqual(pickBySymbol('FAS', fas.toReversed(), 10090), '14102')
+})
+
+// Human, 2026-12-24
+test("a pseudogene's exact alias does not beat a gene", () => {
+  const p16 = [
+    {
+      gene_id: '1029',
+      symbol: 'CDKN2A',
+      synonyms: ['P16', 'INK4A'],
+      type: 'PROTEIN_CODING',
+    },
+    {
+      gene_id: '100462795',
+      symbol: 'H3P10',
+      synonyms: ['p16'],
+      type: 'PSEUDO',
+    },
+  ]
+  assert.strictEqual(pickBySymbol('p16', p16, 9606), '1029')
+  assert.strictEqual(pickBySymbol('H3P10', p16, 9606), '100462795')
+  assert.strictEqual(pickBySymbol('p16', p16.slice(1), 9606), '100462795')
+})
+
+// Human, 2026-12-24: seven genes list p38
+test('an alias names the other genes that share it, a symbol none', () => {
+  const p38 = [
+    { gene_id: '5594', symbol: 'MAPK1', synonyms: ['ERK', 'p38'] },
+    { gene_id: '1432', symbol: 'MAPK14', synonyms: ['p38', 'RK'] },
+    { gene_id: '7965', symbol: 'AIMP2', synonyms: ['P38'] },
+    { gene_id: '1', symbol: 'FAKEP1', synonyms: ['p38'], type: 'PSEUDO' },
+  ]
+  assert.deepEqual(genesSharingAlias('p38', p38[0]!, p38), ['MAPK14', 'AIMP2'])
+  assert.deepEqual(genesSharingAlias('MAPK1', p38[0]!, p38), [])
+})
+
 test('no candidates resolves to nothing, so the caller can fall through', () => {
-  assert.strictEqual(pickBySymbol('NOTAGENE', []), undefined)
+  assert.strictEqual(pickBySymbol('NOTAGENE', [], 9606), undefined)
 })
 
 // A report carrying a symbol but no gene_id cannot be used even when it matches
@@ -77,10 +130,11 @@ test('no candidates resolves to nothing, so the caller can fall through', () => 
 // handing back a different gene's id.
 test('an exact match without a gene_id does not fall through to another gene', () => {
   assert.strictEqual(
-    pickBySymbol('TTN', [
-      { gene_id: '7276', symbol: 'TTR' },
-      { symbol: 'TTN' },
-    ]),
+    pickBySymbol(
+      'TTN',
+      [{ gene_id: '7276', symbol: 'TTR' }, { symbol: 'TTN' }],
+      9606,
+    ),
     undefined,
   )
 })
@@ -293,8 +347,8 @@ test('resolveGeneReport answers with the picked candidate itself', async () => {
     })
   })
   try {
-    const report = await resolveGeneReport('TTN', 9606)
-    assert.equal(report?.description, 'titin')
+    const { gene } = await resolveGeneReport('TTN', 9606)
+    assert.equal(gene?.description, 'titin')
     assert.equal(asked.length, 1)
   } finally {
     globalThis.fetch = original

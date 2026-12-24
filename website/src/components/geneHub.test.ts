@@ -37,6 +37,7 @@ test('identityFromReport reads the fields the header shows and trusts the geneâ€
     description: 'transformation related protein 53',
     mapLocation: '11 B2',
     aliases: ['Tp53', 'bbl', 'bfy'],
+    sharingAlias: [],
     species: 'Mus musculus',
     commonName: 'house mouse',
     refTaxId: 10090,

@@ -31,6 +31,8 @@ export interface GeneIdentity {
   description: string
   mapLocation: string
   aliases: string[]
+  // Symbols of the other genes the typed alias also names
+  sharingAlias: string[]
   species: string
   commonName: string
   // The gene's OWN organism, not the one that was typed. A numeric GeneID names
@@ -46,6 +48,7 @@ export function identityFromReport(
   typed: string,
   taxId: number,
   gene: GeneReport,
+  sharingAlias: string[] = [],
 ): GeneIdentity {
   const maps = gene.map_locations ?? []
   return {
@@ -56,6 +59,7 @@ export function identityFromReport(
       (maps.find(m => m.map_type === 'Cytogenetic') ?? maps[0])?.map_value ??
       '',
     aliases: gene.synonyms ?? [],
+    sharingAlias,
     species: gene.taxname ?? '',
     commonName: gene.common_name ?? '',
     refTaxId: taxonIdOf(gene) || taxId,
@@ -69,7 +73,7 @@ export function identityFromReport(
 // taxon or the gene is unknown; SWR surfaces that as the page's error line.
 export async function resolveGeneIdentity(gene: string, ref: string) {
   const taxId = await resolveRefTaxon(ref)
-  const report = await resolveGeneReport(gene, taxId)
+  const { gene: report, sharingAlias } = await resolveGeneReport(gene, taxId)
   if (!report?.gene_id) {
     const typed = gene.trim()
     throw new Error(
@@ -78,7 +82,7 @@ export async function resolveGeneIdentity(gene: string, ref: string) {
         : `No gene found for "${gene}" in taxon ${taxId}.`,
     )
   }
-  return identityFromReport(gene, taxId, report)
+  return identityFromReport(gene, taxId, report, sharingAlias)
 }
 
 // The ortholog rows for one resolved gene within the clades `taxa` names (every

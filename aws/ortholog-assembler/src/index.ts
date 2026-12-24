@@ -40,8 +40,10 @@ const BUCKET = process.env.CACHE_BUCKET
 // than its anchor's median spans its coding exons, not every transcript. v6:
 // every candidate neighbour is read, not Datasets' first page of 20, and the
 // query's merged GeneIDs, readthrough loci and genes off the query's own
-// sequence are left out.
-const PREFIX = 'neighborhood/v6'
+// sequence are left out. v7: outside fly a symbol in any case goes before
+// another gene's alias (mouse `FAS` resolved to Fasn), and a pseudogene's alias
+// goes last.
+const PREFIX = 'neighborhood/v7'
 
 // NCBI moves species to new assemblies and adds ortholog calls, so an answer is
 // rebuilt once it is a month old: TP53's differed from live NCBI in 12 of about

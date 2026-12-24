@@ -156,6 +156,7 @@ interface SymbolCandidate {
   gene_id?: string | null
   symbol?: string | null
   synonyms?: string[] | null
+  type?: string | null
 }
 
 // The rest of a Datasets gene report, which is what the gene page's header
@@ -175,6 +176,7 @@ export interface GeneReport extends DatasetsGene, SymbolCandidate {
 const isGeneReport: Guard<GeneReport> = isShape({
   ...datasetsGeneShape,
   synonyms: isAbsentOr(isStringArray),
+  type: isAbsentOr(isString),
   description: isAbsentOr(isString),
   taxname: isAbsentOr(isString),
   common_name: isAbsentOr(isString),
@@ -210,21 +212,42 @@ export const isTaxonSummary = isShape({
 // Both NCBI symbol lookups match aliases as well as symbols, and neither ranks
 // the exact match first: `TTN` in human returns 7276 (TTR, transthyretin) ahead
 // of 7273 (TTN, titin), on the Datasets symbol endpoint and on an esearch
-// `[Gene Name]` alike. So the candidates are ranked here, and case decides
-// first, because fly symbols differ by case alone: `Dl` comes back as
-// [42313 Delta, 35047 dl], where `Dl` is Delta's synonym and `dl` is dorsal's
-// own symbol, so a case-blind match picked dorsal (measured 2026-09-24).
+// `[Gene Name]` alike. So the candidates are ranked here: a gene's own symbol,
+// in any case, before another gene's alias. Mouse `FAS` comes back as [Fas,
+// Fasn], where `FAS` is an alias of Fasn, fatty acid synthase, and a human
+// symbol typed for mouse is always in the wrong case (measured 2026-12-24).
 //
-// Falling back to the first hit is what keeps an alias working: `p53` returns
-// TP53 and matches nothing exactly, which is the right answer.
-export function pickBySymbol(query: string, candidates: SymbolCandidate[]) {
+// Fly is the exception, because its symbols differ by case alone: `Dl` comes
+// back as [42313 Delta, 35047 dl], where `Dl` is Delta's synonym and `dl` is
+// dorsal's own symbol, so there a case-exact alias goes before a case-blind
+// symbol (measured 2026-09-24).
+//
+// Among aliases a pseudogene goes last: human `p16` is a case-exact alias of
+// H3P10, a histone pseudogene, and only `P16` is one of CDKN2A. Falling back to
+// the first hit is what keeps an alias working: `p53` returns TP53 and matches
+// nothing exactly, which is the right answer.
+const FLY_TAXON = 7227
+
+function isPseudogene(candidate: SymbolCandidate) {
+  return !!candidate.type?.startsWith('PSEUDO')
+}
+
+export function pickBySymbol(
+  query: string,
+  candidates: SymbolCandidate[],
+  taxonId: number,
+) {
   const typed = query.trim()
   const lower = typed.toLowerCase()
-  const exact =
+  const byAnyCase = candidates.find(c => c.symbol?.toLowerCase() === lower)
+  const genes = candidates.filter(c => !isPseudogene(c))
+  const aliased = genes.length > 0 ? genes : candidates
+  const byAlias = aliased.find(c => c.synonyms?.includes(typed))
+  const picked =
     candidates.find(c => c.symbol === typed) ??
-    candidates.find(c => c.synonyms?.includes(typed)) ??
-    candidates.find(c => c.symbol?.toLowerCase() === lower)
-  return (exact ?? candidates[0])?.gene_id ?? undefined
+    (taxonId === FLY_TAXON ? (byAlias ?? byAnyCase) : (byAnyCase ?? byAlias)) ??
+    aliased[0]
+  return picked?.gene_id ?? undefined
 }
 
 // Datasets answers a symbol it does not know with `{}`, and one it cannot route
@@ -273,8 +296,29 @@ export async function resolveGeneId(query: string, refTaxonId: number) {
   }
   const candidates = await symbolCandidates(trimmed, refTaxonId)
   return candidates.length > 0
-    ? pickBySymbol(trimmed, candidates)
+    ? pickBySymbol(trimmed, candidates, refTaxonId)
     : searchGeneId(trimmed, refTaxonId)
+}
+
+// The other genes a name could have meant: those sharing the alias the picked
+// gene was matched by. Human `p38` is an alias of seven genes, so no ranking of
+// them is right for every reader. A gene's own symbol is not ambiguous.
+export function genesSharingAlias(
+  query: string,
+  picked: SymbolCandidate,
+  candidates: SymbolCandidate[],
+) {
+  const lower = query.trim().toLowerCase()
+  return picked.symbol?.toLowerCase() === lower
+    ? []
+    : candidates.flatMap(c =>
+        c.symbol &&
+        c.gene_id !== picked.gene_id &&
+        !isPseudogene(c) &&
+        c.synonyms?.some(s => s.toLowerCase() === lower)
+          ? [c.symbol]
+          : [],
+      )
 }
 
 // The gene resolveGeneId settles on, as its whole report: the picked symbol
@@ -282,15 +326,19 @@ export async function resolveGeneId(query: string, refTaxonId: number) {
 export async function resolveGeneReport(query: string, refTaxonId: number) {
   const trimmed = query.trim()
   if (/^\d+$/.test(trimmed)) {
-    return geneReport(trimmed)
+    return { gene: await geneReport(trimmed), sharingAlias: [] }
   }
   const candidates = await symbolCandidates(trimmed, refTaxonId)
   if (candidates.length > 0) {
-    const id = pickBySymbol(trimmed, candidates)
-    return candidates.find(c => c.gene_id === id)
+    const id = pickBySymbol(trimmed, candidates, refTaxonId)
+    const gene = candidates.find(c => c.gene_id === id)
+    return {
+      gene,
+      sharingAlias: gene ? genesSharingAlias(trimmed, gene, candidates) : [],
+    }
   }
   const id = await searchGeneId(trimmed, refTaxonId)
-  return id ? geneReport(id) : undefined
+  return { gene: id ? await geneReport(id) : undefined, sharingAlias: [] }
 }
 
 interface TaxonCandidate {

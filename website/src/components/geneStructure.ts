@@ -133,6 +133,7 @@ interface DatasetsGeneReport {
           gene_id?: string | null
           symbol?: string | null
           synonyms?: string[] | null
+          type?: string | null
           taxname?: string | null
           common_name?: string | null
           swiss_prot_accessions?: string[] | null
@@ -164,6 +165,7 @@ const isDatasetsGeneReport: Guard<DatasetsGeneReport> = isShape({
             gene_id: isAbsentOr(isString),
             symbol: isAbsentOr(isString),
             synonyms: isAbsentOr(isStringArray),
+            type: isAbsentOr(isString),
             taxname: isAbsentOr(isString),
             common_name: isAbsentOr(isString),
             swiss_prot_accessions: isAbsentOr(isStringArray),
@@ -234,9 +236,9 @@ interface ResolvedGene {
 // The symbol endpoint returns near matches, not exact-first, so the gene is
 // picked by the rule /gene uses (pickBySymbol), and the two pages open the same
 // gene for one symbol.
-function pickReport(json: DatasetsGeneReport, symbol: string) {
+function pickReport(json: DatasetsGeneReport, symbol: string, taxId: number) {
   const genes = (json.reports ?? []).flatMap(r => (r.gene ? [r.gene] : []))
-  const id = pickBySymbol(symbol, genes)
+  const id = pickBySymbol(symbol, genes, taxId)
   return genes.find(g => g.gene_id === id)
 }
 
@@ -253,7 +255,7 @@ async function resolveGene(
     isDatasetsGeneReport,
     url,
   )
-  const gene = pickReport(json, symbol)
+  const gene = pickReport(json, symbol, taxId)
   const placements = placedAnnotations(gene)
   if (!gene?.gene_id || placements.length === 0) {
     throw new Error(`No placed locus for "${symbol}" in taxon ${taxId}`)
