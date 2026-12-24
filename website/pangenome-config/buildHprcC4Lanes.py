@@ -102,10 +102,14 @@ with out('c4.paf') as f:
             return bands
         copy = lambda i, k: [(a, b, w) for a, b, w in zip(parts(u, i), parts(l, k), ('repeat', 'insertion', 'repeat')) if a and b]
         shared = min(len(u.copies), len(l.copies))
-        # a further copy is one band and comes first, so that it draws under the bands of the copies side by side
+        # a further copy comes first, so that it draws under the bands of the copies side by side, and is one band but where
+        # one row alone has the insertion, which is left white
         for k in range(shared, len(l.copies)):
-            bands = [x for a, b, _ in copy(-1, k) for x in drawn(a, b)]
-            f.write(paf_line(u, l, u.copies[-1], l.copies[k], sum(x[2] for x in bands), sum(x[3] for x in bands), 'repeat'))
+            whole = [(u.copies[-1], l.copies[k], copy(-1, k))]
+            if bool(u.herv[-1]) != bool(l.herv[k]): whole = [(a, b, [(a, b, w)]) for a, b, w in copy(-1, k)]
+            for q, t, pieces in whole:
+                bands = [x for a, b, _ in pieces for x in drawn(a, b)]
+                f.write(paf_line(u, l, q, t, sum(x[2] for x in bands), sum(x[3] for x in bands), 'repeat'))
         pairs = [((u.span[0], u.copies[0][0]), (l.span[0], l.copies[0][0]), 'flank'), ((u.copies[-1][1], u.span[1]), (l.copies[-1][1], l.span[1]), 'flank')]
         for a, b, what in pairs + [x for i in range(shared) for x in copy(i, i)]:
             for q, t, m, n in drawn(a, b): f.write(paf_line(u, l, q, t, m, n, what))
