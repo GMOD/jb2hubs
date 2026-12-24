@@ -182,7 +182,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
         ],
       },
       about: [
-        'Each orange bar is one copy of the repeat that holds C4, with the gene below it. C4A is blue and C4B is red. The brown part of a bar is the 6.4 kb insertion, left by an ancient virus; copies without it are shorter. Tan bands join matching copies in neighboring rows, and gray bands join the DNA on either side. White means one row has DNA that the next one lacks.',
+        'Each orange bar is one copy of the repeat that holds C4, with the gene below it. C4A is blue and C4B is red. The brown part of a bar is the 6.4 kb insertion, left by an ancient virus; copies without it are shorter. Tan bands join matching copies in neighboring rows, and gray bands join the DNA on either side. White means one row has DNA that the next one lacks: the insertion, or a whole extra copy. An extra copy in the upper row stays white even though it is nearly identical to the copy below.',
         "The reference genome is on top. The people below it were picked to show different numbers of copies and are sorted by that number. Each row is one chromosome, and a person has two, which can differ. The counts come from each person's assembled genome.",
       ],
     },
