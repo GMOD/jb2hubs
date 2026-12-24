@@ -10,6 +10,7 @@ import { useSearchIndex } from '../hooks/useSearchIndex.ts'
 import { useTaxonomyFilter } from '../hooks/useTaxonomyFilter.ts'
 import { useUrlPagination } from '../hooks/useUrlPagination.ts'
 import { useUrlState } from '../hooks/useUrlState.ts'
+import { ucscAssemblyRequestUrl } from '../lib/externalLinks.ts'
 import { IS_REFERENCE, IS_SUPPRESSED } from '../lib/searchIndex.ts'
 import { searchTerms } from '../lib/searchTerms.ts'
 import { CURATED_CLADES, cladeDisplay } from '../lib/taxonomyClades.ts'
@@ -50,6 +51,34 @@ const statusLegend = (
 function launchUrl(entry: IndexEntry) {
   return jbrowseUrl(
     entry[5] === 'ucsc' ? ucscConfigPath(entry[0]) : genarkConfigPath(entry[0]),
+  )
+}
+
+// One word that is not an accession may be a gene. A filter left on is the
+// likelier reason a genome is missing than UCSC not having it.
+function NothingFoundHint({
+  query,
+  filtered,
+}: {
+  query: string
+  filtered: boolean
+}) {
+  const gene = /^(?!GC[AF]_)\S+$/i.test(query) ? (
+    <a href={`/gene/?gene=${encodeURIComponent(query)}`}>
+      Look up {query} as a gene
+    </a>
+  ) : null
+  const other = filtered ? (
+    'broaden your filters'
+  ) : (
+    <a href={ucscAssemblyRequestUrl}>ask UCSC to add a genome</a>
+  )
+  return gene ? (
+    <>
+      {gene}, or {other}.
+    </>
+  ) : (
+    <>Try a different spelling, or {other}.</>
   )
 }
 
@@ -195,8 +224,11 @@ export default function SearchPage() {
         <div className={styles.noResults}>
           No genomes match &ldquo;{rankedQuery}&rdquo;
           {clade ? ' in this clade' : ''}
-          {curatedOnly ? ' among reference assemblies' : ''}. Try a different
-          spelling, or broaden your filters.
+          {curatedOnly ? ' among reference assemblies' : ''}.{' '}
+          <NothingFoundHint
+            query={rankedQuery}
+            filtered={!!clade || !!curatedOnly}
+          />
         </div>
       )}
       {rankedQuery && results.length > 0 && (

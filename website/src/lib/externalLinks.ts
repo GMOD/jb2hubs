@@ -24,6 +24,10 @@ export function ucscGenArkUrl(accession: string) {
   return `https://genome.ucsc.edu/h/${accession}`
 }
 
+// Where anyone can ask UCSC to add an assembly to GenArk
+export const ucscAssemblyRequestUrl =
+  'https://genome.ucsc.edu/assemblyRequest.html'
+
 export function ncbiGenomeUrl(accession: string) {
   return `https://www.ncbi.nlm.nih.gov/datasets/genome/${accession}/`
 }

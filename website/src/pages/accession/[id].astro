@@ -21,6 +21,11 @@ import type { AccessionPageProps } from '../../utils/accessionPage.ts'
 import { genomeConfigPath, jbrowseUrl } from '../../config/jbrowse.ts'
 import { usefulComments } from '../../utils/comments.ts'
 import {
+  geneSearchForm,
+  genomeFiles,
+  loadGenomeConfig,
+} from '../../utils/genomeConfig.ts'
+import {
   ncbiBioProjectUrl,
   ncbiGenomeUrl,
   ncbiTaxonomyUrl,
@@ -90,6 +95,10 @@ const {
   jsonLd,
 } = accessionHead(data, new URL(Astro.url.pathname, Astro.site).href)
 const moreAbout = moreAboutRows(details, data, comments)
+const genome = { accession, ucscDb: ucscDbName }
+const genomeConfig = loadGenomeConfig(genome)
+const geneSearch = genomeConfig && geneSearchForm(genome, genomeConfig)
+const files = genomeConfig ? genomeFiles(genome, genomeConfig) : []
 ---
 
 <Layout
@@ -190,17 +199,40 @@ const moreAbout = moreAboutRows(details, data, comments)
         </figure>
       ) : null}
     </div>
-    <div class:list={['ui-browsers', styles.browsers]}>
+    <div class:list={['ui-browsers', styles.launch]}>
       <a
         class="primary"
-        href={jbrowseUrl(genomeConfigPath({ accession, ucscDb: ucscDbName }))}
+        href={jbrowseUrl(genomeConfigPath(genome))}
       >
         JBrowse
       </a>
-      <a href={igvBrowserLink}>IGV.js</a>
-      <a href={ncbiBrowserLink}>NCBI GDV</a>
-      <a href={ucscBrowserLink}>UCSC</a>
+      {geneSearch ? (
+        <form
+          id="gene-search"
+          action={geneSearch.action}
+        >
+          {Object.entries(geneSearch.fields).map(([name, value]) => (
+            <input
+              type="hidden"
+              name={name}
+              value={value}
+            />
+          ))}
+          <input
+            name="loc"
+            aria-label="Open JBrowse at a gene or region"
+            placeholder="Gene or region"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </form>
+      ) : null}
     </div>
+    <p class={styles.otherBrowsers}>
+      Also in <a href={igvBrowserLink}>IGV.js</a> ·{' '}
+      <a href={ncbiBrowserLink}>NCBI GDV</a> ·{' '}
+      <a href={ucscBrowserLink}>UCSC</a>
+    </p>
     <div>
       {siblings.length ? (
         <details class={styles.disclosure}>
@@ -335,7 +367,38 @@ const moreAbout = moreAboutRows(details, data, comments)
           {' · '}
           <a href={ucscDataLink}>GenArk folder</a>
         </dd>
+        {files.length ? (
+          <>
+            <dt>Files</dt>
+            <dd>
+              {files.map(({ label, href }, i) => (
+                <>
+                  {i > 0 ? ' · ' : ''}
+                  <a
+                    href={href}
+                    rel="nofollow"
+                    set:text={label}
+                  />
+                </>
+              ))}
+            </dd>
+          </>
+        ) : null}
       </dl>
     </details>
   </Container>
 </Layout>
+
+<script>
+  // An empty box opens what the JBrowse button beside it does; an empty `loc`
+  // would open the whole genome.
+  const form = document.getElementById('gene-search')
+  form?.addEventListener('submit', e => {
+    const loc = form.querySelector<HTMLInputElement>('input[name=loc]')
+    const launch = form.previousElementSibling
+    if (!loc?.value.trim() && launch instanceof HTMLAnchorElement) {
+      e.preventDefault()
+      location.assign(launch.href)
+    }
+  })
+</script>

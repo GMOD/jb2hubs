@@ -73,6 +73,34 @@
   cursor: pointer;
 }
 
-.browsers {
-  margin: 1.5rem 0 0.75rem;
+.launch {
+  gap: 0;
+  margin: 1.5rem 0 0.5rem;
+}
+
+/* The gene box is one control with the JBrowse button it launches */
+.launch a:not(:last-child) {
+  border-radius: 4px 0 0 4px;
+}
+
+.launch form {
+  display: flex;
+}
+
+.launch input {
+  width: 11rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.otherBrowsers {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: var(--text-md);
 }
