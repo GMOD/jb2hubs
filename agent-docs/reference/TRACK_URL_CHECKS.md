@@ -118,9 +118,16 @@ hgdownload with no pace:
   slot from `waitForHgdownloadSlot` (`hubtools/src/hgdownloadPace.ts`), one per
   second per process. It was one per 250 ms until 2026-12-23, when hgdownload
   stopped answering ada in two builds, each after about fifty requests in 10 to
-  13 s. A build renews at most 25 expired cache entries and keeps the last
-  answer of the rest (19,558 had expired that day). A url with no entry is
-  always asked, so a cold hg38 cache takes hours.
+  13 s.
+- **A genome's `/gbdb` files are looked up in one listing.** When a `/gbdb/<db>`
+  url needs asking about, `gbdbListing.ts` lists that directory over rsync, once
+  per build, and every url in it is answered from the listing. On 2026-12-23 the
+  listings of wuhCor1, cb1, hg19 and hg38 agreed with all 10,392 `/gbdb` answers
+  on record, 90 of them dead, in 7 s. A listing never drops a track by itself: a
+  url it misses that was not already known dead gets a HEAD.
+- **The remaining expired entries are renewed a few per build**, 25 on
+  hgdownload and 1,000 elsewhere (ENCODE's bucket), and the rest keep their last
+  answer. A url with no entry is always asked.
 - **`check-pangenome-assets`** keeps eight workers for our own bucket and sends
   its hgdownload HEADs through the same pacer, so it sends none while the mark
   says hgdownload is refusing this host.

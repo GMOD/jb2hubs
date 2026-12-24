@@ -7,11 +7,13 @@ import {
   checked,
   hgdownloadFetch,
   hgdownloadRefuses,
+  isHgdownloadUrl,
   isDefinitiveStatus,
   jitteredTtlMs,
   writeAtomic,
 } from 'hubtools'
 
+import { isInGbdbListing } from './gbdbListing.ts'
 import { isFileAccessCache } from './guards.ts'
 import { UCSC_ROOT } from './util.ts'
 
@@ -125,14 +127,25 @@ function saveCheckResult(
   }
 }
 
-// Expired entries one build asks about again; the rest keep their last answer.
-// On 2026-12-23 19,558 had expired, and hgdownload stopped answering ada after
-// a build had renewed 51 of them at four a second.
-const RENEWALS_PER_BUILD = 25
-let renewalsLeft = RENEWALS_PER_BUILD
+// Expired entries one build asks about again, one request each; the rest keep
+// their last answer. On 2026-12-23 hgdownload stopped answering ada after a
+// build had renewed 51 of them at four a second. A /gbdb url answered by its
+// genome's listing (gbdbListing.ts) costs no request and is not counted. The
+// other hosts are object stores, nearly all of it ENCODE's bucket.
+const HGDOWNLOAD_RENEWALS_PER_BUILD = 25
+const OTHER_RENEWALS_PER_BUILD = 1000
+let hgdownloadRenewalsLeft = HGDOWNLOAD_RENEWALS_PER_BUILD
+let otherRenewalsLeft = OTHER_RENEWALS_PER_BUILD
 
 export function resetRenewals() {
-  renewalsLeft = RENEWALS_PER_BUILD
+  hgdownloadRenewalsLeft = HGDOWNLOAD_RENEWALS_PER_BUILD
+  otherRenewalsLeft = OTHER_RENEWALS_PER_BUILD
+}
+
+function takeRenewal(url: string) {
+  return isHgdownloadUrl(url)
+    ? hgdownloadRenewalsLeft-- > 0
+    : otherRenewalsLeft-- > 0
 }
 
 const PROBE_ATTEMPTS = 3
@@ -164,10 +177,11 @@ async function probe(key: string, retryDelayMs: number): Promise<ProbeResult> {
   return { unreachable }
 }
 
-// HEADs a url and remembers the answer for 90 to 135 days, so a file upstream
-// does not publish becomes a dropped track rather than a 404. Only a 404 or 410
-// counts as blocked; anything else caches nothing and keeps the last answer, so a
-// file known gone stays dropped while upstream throttles us.
+// Looks a url up in its genome's listing, or HEADs it, and remembers the answer
+// for 90 to 135 days, so a file upstream does not publish becomes a dropped
+// track rather than a 404. Only a 404 or 410 counts as blocked; anything else
+// caches nothing and keeps the last answer, so a file known gone stays dropped
+// while upstream throttles us.
 export async function checkIfFileAccessible({
   url,
   assembly,
@@ -188,20 +202,22 @@ export async function checkIfFileAccessible({
     const cache = loadFileAccessCache(assembly)
     const cachedEntry = cache[key]
 
-    if (cachedEntry) {
-      const timeSinceLastCheck = Date.now() - cachedEntry.lastChecked
-      if (
-        readOnly ||
-        timeSinceLastCheck < ttlMs(key) ||
-        renewalsLeft === 0 ||
-        hgdownloadRefuses(key)
-      ) {
-        return !cachedEntry.blocked
-      }
-      renewalsLeft--
+    const lastAnswer = !cachedEntry?.blocked
+    const fresh =
+      cachedEntry && Date.now() - cachedEntry.lastChecked < ttlMs(key)
+    if (readOnly || fresh || hgdownloadRefuses(key)) {
+      return lastAnswer
     }
-    if (readOnly || (!cachedEntry && hgdownloadRefuses(key))) {
-      return true
+
+    // Only a HEAD drops a track that was there: a listing that misses a file
+    // renews an answer already on record and settles nothing else.
+    const listed = await isInGbdbListing(key, assembly)
+    if (listed || (listed === false && cachedEntry?.blocked)) {
+      saveCheckResult(assembly, key, !listed, trackName)
+      return listed
+    }
+    if (cachedEntry && !takeRenewal(key)) {
+      return lastAnswer
     }
 
     const result = await probe(key, retryDelayMs)
@@ -224,7 +240,7 @@ export async function checkIfFileAccessible({
         `Could not reach upstream, keeping the last answer and not caching: ${url} (${String(result.unreachable)})`,
       )
     }
-    return !cachedEntry?.blocked
+    return lastAnswer
   }
   return true
 }

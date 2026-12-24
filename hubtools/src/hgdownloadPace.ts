@@ -116,6 +116,10 @@ export function setHgdownloadBackoffFile(file: string | undefined) {
   markRead = false
 }
 
+export function isHgdownloadUrl(url: string) {
+  return HGDOWNLOAD_URL.test(url)
+}
+
 // The state of `url`'s host while it may be sent nothing more
 function hostAtLimit(url: string) {
   const host = HGDOWNLOAD_URL.test(url)
@@ -148,19 +152,32 @@ async function waitForSlot() {
   }
 }
 
-/**
- * Waits for the next request slot and counts the request as sent; throws
- * instead when the host has stopped being asked, before or during the wait.
- */
-export async function waitForHgdownloadSlot(url: string) {
+// `onTurn` runs in the same tick as the last look at the limit: with an await
+// between them, every waiting caller passes before the first is counted.
+async function takeTurn(url: string, onTurn?: () => void) {
   if (HGDOWNLOAD_URL.test(url)) {
     // a caller released by an answer takes a new slot, so waiters do not burst
     do {
       await waitForVerdict(url)
       await waitForSlot()
     } while (hostAtLimit(url))
-    recordSent(url)
+    onTurn?.()
   }
+}
+
+/**
+ * Waits for the next request slot; throws instead when the host has stopped
+ * being asked, before or during the wait.
+ */
+export async function waitForHgdownloadTurn(url: string) {
+  await takeTurn(url)
+}
+
+/** waitForHgdownloadTurn, counting the request as sent. */
+export async function waitForHgdownloadSlot(url: string) {
+  await takeTurn(url, () => {
+    recordSent(url)
+  })
 }
 
 async function waitForVerdict(url: string) {

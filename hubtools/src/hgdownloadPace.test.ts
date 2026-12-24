@@ -183,8 +183,10 @@ describe('the unanswered-request limit', () => {
         hgdownloadFetch(`${primary}?${i}`, {}),
       ),
     )
-    const gaps = sent.slice(1).map((at, i) => at - sent[i]!)
-    assert.ok(Math.min(...gaps) >= 15, gaps.join(' '))
+    // over three slots, since one late timer shortens the gap after it; the four
+    // callers past the limit are what would go out together
+    const spans = sent.slice(3).map((at, i) => at - sent[i]!)
+    assert.ok(Math.min(...spans) >= 40, spans.join(' '))
   })
 
   it('starts the timeout at the send, not while waiting for a slot', async () => {
