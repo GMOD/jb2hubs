@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { geneSearchForm, genomeFiles } from './genomeConfig.ts'
+import { genomeFiles } from './genomeConfig.ts'
 
 import type { GenomeConfig } from './genomeConfig.ts'
 
@@ -26,49 +26,6 @@ const config = (...tracks: string[]): GenomeConfig => ({
     trackId: `${accession}-${t}`,
     adapter: t === 'ncbiGff' ? { gffGzLocation: { uri: 'a.gff.gz' } } : {},
   })),
-  aggregateTextSearchAdapters: [{}],
-})
-
-const tracksOf = (c: GenomeConfig) => geneSearchForm(hub, c)?.fields.tracks
-
-describe('geneSearchForm', () => {
-  it('opens the NCBI GFF, whose names the index holds', () => {
-    assert.deepEqual(geneSearchForm(hub, config('xenoRefGene', 'ncbiGff')), {
-      action: 'https://jbrowse.org/code/jb2/main/',
-      fields: {
-        config: hub,
-        assembly: accession,
-        tracks: `${accession}-ncbiGff`,
-      },
-    })
-  })
-
-  it('opens the indexed xenoRefGene under a hub with no NCBI GFF', () => {
-    assert.equal(
-      tracksOf(config('xenoRefGene', 'augustus')),
-      `${accession}-augustus,${accession}-xenoRefGene`,
-    )
-    assert.equal(tracksOf(config('xenoRefGene')), `${accession}-xenoRefGene`)
-  })
-
-  it('launches a UCSC genome on its own config and gene track', () => {
-    const c = config('ncbiRefSeq', 'xenoRefGene')
-    assert.deepEqual(geneSearchForm('/ucsc/danRer11/config.json', c)?.fields, {
-      config: '/ucsc/danRer11/config.json',
-      assembly: accession,
-      tracks: `${accession}-ncbiRefSeq`,
-    })
-  })
-
-  it('is absent with no name index or no gene track', () => {
-    const { aggregateTextSearchAdapters: _, ...unindexed } = config('ncbiGff')
-    assert.equal(geneSearchForm(hub, unindexed), undefined)
-    assert.equal(
-      geneSearchForm(hub, { ...unindexed, aggregateTextSearchAdapters: [] }),
-      undefined,
-    )
-    assert.equal(geneSearchForm(hub, config('gc5Base')), undefined)
-  })
 })
 
 describe('genomeFiles', () => {

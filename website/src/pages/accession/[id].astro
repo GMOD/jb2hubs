@@ -21,7 +21,6 @@ import type { AccessionPageProps } from '../../utils/accessionPage.ts'
 import { genomeConfigPath, jbrowseUrl } from '../../config/jbrowse.ts'
 import { usefulComments } from '../../utils/comments.ts'
 import {
-  geneSearchForm,
   genomeFiles,
   loadGenarkConfig,
   loadUcscConfig,
@@ -100,7 +99,6 @@ const configPath = genomeConfigPath({ accession, ucscDb: ucscDbName })
 const genomeConfig = ucscDbName
   ? loadUcscConfig(ucscDbName)
   : loadGenarkConfig(accession)
-const geneSearch = genomeConfig && geneSearchForm(configPath, genomeConfig)
 const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
 ---
 
@@ -202,40 +200,17 @@ const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
         </figure>
       ) : null}
     </div>
-    <div class:list={['ui-browsers', styles.launch]}>
+    <div class:list={['ui-browsers', styles.browsers]}>
       <a
         class="primary"
         href={jbrowseUrl(configPath)}
       >
         JBrowse
       </a>
-      {geneSearch ? (
-        <form
-          id="gene-search"
-          action={geneSearch.action}
-        >
-          {Object.entries(geneSearch.fields).map(([name, value]) => (
-            <input
-              type="hidden"
-              name={name}
-              value={value}
-            />
-          ))}
-          <input
-            name="loc"
-            aria-label="Open JBrowse at a gene or region"
-            placeholder="Gene or region"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </form>
-      ) : null}
-    </div>
-    <p class={styles.otherBrowsers}>
-      Also in <a href={igvBrowserLink}>IGV.js</a> ·{' '}
-      <a href={ncbiBrowserLink}>NCBI GDV</a> ·{' '}
+      <a href={igvBrowserLink}>IGV.js</a>
+      <a href={ncbiBrowserLink}>NCBI GDV</a>
       <a href={ucscBrowserLink}>UCSC</a>
-    </p>
+    </div>
     <div>
       {siblings.length ? (
         <details class={styles.disclosure}>
@@ -391,17 +366,3 @@ const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
     </details>
   </Container>
 </Layout>
-
-<script>
-  // An empty box opens what the JBrowse button beside it does; an empty `loc`
-  // would open the whole genome.
-  const form = document.getElementById('gene-search')
-  form?.addEventListener('submit', e => {
-    const loc = form.querySelector<HTMLInputElement>('input[name=loc]')
-    const launch = form.previousElementSibling
-    if (!loc?.value.trim() && launch instanceof HTMLAnchorElement) {
-      e.preventDefault()
-      location.assign(launch.href)
-    }
-  })
-</script>

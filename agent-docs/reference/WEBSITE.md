@@ -110,12 +110,10 @@ The configs from before the change are on ada as
   organism; `everydayNames` is `src/lib/everydayNames.ts` (rice, corn, fly).
   `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
-- The accession page's gene box and its Files row come from the config its
-  JBrowse button launches (`src/utils/genomeConfig.ts`). The box is a plain GET
-  form to JBrowse. A `loc` discards the config's default session, so the form
-  names the gene track; under a GenArk hub with no NCBI GFF it names
-  `xenoRefGene` too, the only track UCSC's index of such a hub covers. A genome
-  with no text index, or an empty one, has no box.
+- The accession page's Files row comes from the config its JBrowse button
+  launches (`src/utils/genomeConfig.ts`). A gene box beside that button was
+  built and taken out before it shipped (2026-12-24): it read as a step the
+  visitor had to fill in, and JBrowse has its own search.
 - `src/pages/recently-updated/` has one server-rendered page per GenArk category
   (`[category].astro`) plus the all-categories `index.astro`, linked as tabs.
   The index page forwards the old `?category=` links to the category's page.
