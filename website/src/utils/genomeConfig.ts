@@ -1,12 +1,12 @@
+import fs from 'fs'
 import path from 'path'
 
 import { defaultGeneTrackId, hubPath } from 'hubtools'
 import { isArrayOf, isOptional, isShape, isString } from 'hubtools/guards'
 
-import { JBROWSE_BASE, genomeConfigPath, hostedUrl } from '../config/jbrowse.ts'
+import { JBROWSE_BASE, hostedUrl } from '../config/jbrowse.ts'
 import { readCheckedJsonIfPresent } from './readJson.ts'
 
-import type { HostedGenomeRef } from '../config/jbrowse.ts'
 import type { Guard } from 'hubtools/guards'
 
 // What an accession page reads of the config its JBrowse button launches
@@ -42,11 +42,26 @@ const isGenomeConfig: Guard<GenomeConfig> = isShape({
   aggregateTextSearchAdapters: isOptional(isArrayOf(isShape({}))),
 })
 
-export function loadGenomeConfig({ accession, ucscDb }: HostedGenomeRef) {
+// An index of a GFF with no gene names (a viral hub's CDS and region rows) is
+// an empty file, which 554 hubs had on 2026-12-24
+function indexIsEmpty(file: string) {
+  return fs.statSync(file, { throwIfNoEntry: false })?.size === 0
+}
+
+export function loadGenarkConfig(accession: string) {
+  const dir = path.join('..', 'hubs', hubPath(accession) ?? accession)
+  const config = readCheckedJsonIfPresent(
+    path.join(dir, 'config.json'),
+    isGenomeConfig,
+  )
+  return config && indexIsEmpty(path.join(dir, 'trix', `${accession}.ix`))
+    ? { ...config, aggregateTextSearchAdapters: [] }
+    : config
+}
+
+export function loadUcscConfig(db: string) {
   return readCheckedJsonIfPresent(
-    ucscDb
-      ? path.join('..', 'ucsc2jbrowse', 'configs', `${ucscDb}.json`)
-      : path.join('..', 'hubs', hubPath(accession) ?? accession, 'config.json'),
+    path.join('..', 'ucsc2jbrowse', 'configs', `${db}.json`),
     isGenomeConfig,
   )
 }
@@ -68,14 +83,16 @@ function geneSearchTracks(config: GenomeConfig, name: string, genark: boolean) {
 
 // The form that opens JBrowse at a typed gene or region: a plain GET, whose
 // `loc` is the text box. Undefined where the genome has no gene names to search.
-export function geneSearchForm(ref: HostedGenomeRef, config: GenomeConfig) {
+export function geneSearchForm(configPath: string, config: GenomeConfig) {
   const name = config.assemblies[0]?.name
-  const tracks = name ? geneSearchTracks(config, name, !ref.ucscDb) : []
+  const tracks = name
+    ? geneSearchTracks(config, name, configPath.startsWith('/hubs/'))
+    : []
   return name && tracks.length && config.aggregateTextSearchAdapters?.length
     ? {
         action: `${JBROWSE_BASE}/`,
         fields: {
-          config: genomeConfigPath(ref),
+          config: configPath,
           assembly: name,
           tracks: tracks.join(','),
         },
@@ -84,8 +101,8 @@ export function geneSearchForm(ref: HostedGenomeRef, config: GenomeConfig) {
 }
 
 // The files behind the config, which names its own relative to itself
-export function genomeFiles(ref: HostedGenomeRef, config: GenomeConfig) {
-  const configUrl = hostedUrl(genomeConfigPath(ref))
+export function genomeFiles(configPath: string, config: GenomeConfig) {
+  const configUrl = hostedUrl(configPath)
   const assembly = config.assemblies[0]
   const adapter = assembly?.sequence.adapter
   const gff = config.tracks.find(t => t.trackId === `${assembly?.name}-ncbiGff`)

@@ -115,7 +115,7 @@ The configs from before the change are on ada as
   form to JBrowse. A `loc` discards the config's default session, so the form
   names the gene track; under a GenArk hub with no NCBI GFF it names
   `xenoRefGene` too, the only track UCSC's index of such a hub covers. A genome
-  with no text index has no box.
+  with no text index, or an empty one, has no box.
 - `src/pages/recently-updated/` has one server-rendered page per GenArk category
   (`[category].astro`) plus the all-categories `index.astro`, linked as tabs.
   The index page forwards the old `?category=` links to the category's page.

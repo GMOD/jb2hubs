@@ -23,7 +23,8 @@ import { usefulComments } from '../../utils/comments.ts'
 import {
   geneSearchForm,
   genomeFiles,
-  loadGenomeConfig,
+  loadGenarkConfig,
+  loadUcscConfig,
 } from '../../utils/genomeConfig.ts'
 import {
   ncbiBioProjectUrl,
@@ -95,10 +96,12 @@ const {
   jsonLd,
 } = accessionHead(data, new URL(Astro.url.pathname, Astro.site).href)
 const moreAbout = moreAboutRows(details, data, comments)
-const genome = { accession, ucscDb: ucscDbName }
-const genomeConfig = loadGenomeConfig(genome)
-const geneSearch = genomeConfig && geneSearchForm(genome, genomeConfig)
-const files = genomeConfig ? genomeFiles(genome, genomeConfig) : []
+const configPath = genomeConfigPath({ accession, ucscDb: ucscDbName })
+const genomeConfig = ucscDbName
+  ? loadUcscConfig(ucscDbName)
+  : loadGenarkConfig(accession)
+const geneSearch = genomeConfig && geneSearchForm(configPath, genomeConfig)
+const files = genomeConfig ? genomeFiles(configPath, genomeConfig) : []
 ---
 
 <Layout
@@ -202,7 +205,7 @@ const files = genomeConfig ? genomeFiles(genome, genomeConfig) : []
     <div class:list={['ui-browsers', styles.launch]}>
       <a
         class="primary"
-        href={jbrowseUrl(genomeConfigPath(genome))}
+        href={jbrowseUrl(configPath)}
       >
         JBrowse
       </a>
