@@ -40,7 +40,7 @@ export interface MultiwayStarTrack extends Track {
   assemblyNames: string[]
   adapter: {
     type: 'MultiPairwiseSyntenyAdapter'
-    adapters: Record<string, unknown>[]
+    subadapters: Record<string, unknown>[]
     lanes: { name: string; label?: string; group?: string }[]
   }
   displays: Record<string, unknown>[]
@@ -249,7 +249,7 @@ export function multiwayStarTrack({
     assemblyNames: [anchor, ...lanes],
     adapter: {
       type: 'MultiPairwiseSyntenyAdapter',
-      adapters: ordered.map(mate => mate.adapter),
+      subadapters: ordered.map(mate => mate.adapter),
       lanes: ordered.map(mate => {
         const mateLabel = labelOf(mate.name)
         const group = groupOf.get(mate.name)

@@ -225,7 +225,7 @@ function starTrack(
     assemblyNames: [ref, ...lanes],
     adapter: {
       type: 'MultiPairwiseSyntenyAdapter',
-      adapters,
+      subadapters: adapters,
       lanes: lanes.map(lane => ({ name: lane })),
     },
     ...(geneTrack

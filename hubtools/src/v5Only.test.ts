@@ -42,7 +42,7 @@ describe('withoutV5Only', () => {
           trackId: 'star',
           adapter: {
             type: 'MultiPairwiseSyntenyAdapter',
-            adapters: [{ type: 'PairwiseIndexedPAFAdapter' }],
+            subadapters: [{ type: 'PairwiseIndexedPAFAdapter' }],
           },
         },
         {

@@ -101,7 +101,10 @@ describe('multiwayStarTrack', () => {
     })!
     assert.equal(track.trackId, `${acc}_liftOver_multiway`)
     assert.equal(track.assemblyNames[0], acc)
-    assert.equal((track.adapter as { adapters: unknown[] }).adapters.length, 3)
+    assert.equal(
+      (track.adapter as { subadapters: unknown[] }).subadapters.length,
+      3,
+    )
   })
 
   it('stars every liftOver pair the config holds, one child per mate', () => {
@@ -112,7 +115,7 @@ describe('multiwayStarTrack', () => {
       chain('hg38', 'galGal6'),
       { ...chain('mm39', 'hg38'), trackId: 'mm39_to_hg38_liftOver' },
     ])!
-    const children = track.adapter.adapters as { queryAssembly: string }[]
+    const children = track.adapter.subadapters as { queryAssembly: string }[]
     assert.deepEqual(children.map(child => child.queryAssembly).toSorted(), [
       'galGal6',
       'mm39',

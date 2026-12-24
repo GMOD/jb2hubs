@@ -30,7 +30,7 @@ interface IndexedChain {
 interface StarSessionTrack {
   name: string
   adapter: {
-    adapters: [
+    subadapters: [
       IndexedChain & { pafLocation: { uri: string } },
       ...(IndexedChain & { pafLocation?: { uri: string } })[],
     ]
@@ -130,7 +130,7 @@ test("an aligned lane reads the chain the star names, beside the reference's con
     ),
   })!
   assert.deepEqual(
-    sessionOf(star.url).sessionTracks[0].adapter.adapters.map(a => [
+    sessionOf(star.url).sessionTracks[0].adapter.subadapters.map(a => [
       a.pifGzLocation.uri,
       a.index.location.uri,
     ]),
@@ -181,7 +181,7 @@ test('chicken and zebrafish, where NCBI places the gene, move to NCBI ortholog l
     'GCF_052040795.2',
   ])
   const paf = atob(
-    ortholog.adapter.adapters[0].pafLocation.uri.split(',')[1] ?? '',
+    ortholog.adapter.subadapters[0].pafLocation.uri.split(',')[1] ?? '',
   )
   assert.equal(paf.trim().split('\n').length, 1)
 })
@@ -201,13 +201,13 @@ test('a lone NCBI lane shares one track with the aligned lanes', () => {
   const { views, sessionTracks } = sessionOf(star.url)
   assert.equal(sessionTracks.length, 1)
   assert.equal(sessionTracks[0].name, MIXED_TRACK_NAME)
-  assert.equal(sessionTracks[0].adapter.adapters.length, panel.length)
+  assert.equal(sessionTracks[0].adapter.subadapters.length, panel.length)
   assert.deepEqual(views[0].tracks[0].rows.kept, [
     ...panel.filter(m => m !== 'galGal6'),
     'GCF_016699485.2',
   ])
   assert.match(
-    sessionTracks[0].adapter.adapters.at(-1)?.pafLocation?.uri ?? '',
+    sessionTracks[0].adapter.subadapters.at(-1)?.pafLocation?.uri ?? '',
     /^data:text\/plain;base64,/,
   )
 })
