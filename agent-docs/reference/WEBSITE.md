@@ -90,21 +90,24 @@ The configs from before the change are on ada as
   ReferenceError at build time. `lib/hubPages.ts`, `utils/accessionData.ts` and
   `DataTable/hubRow.ts` hold the helpers the pages' `getStaticPaths` call.
 - `src/components/SearchPage.tsx` runs client-side search over
-  `public/searchIndex.json`, ranked by `rankEntries` (`searchScoring.ts`), which
-  the header typeahead (`headerSearch.ts`) also uses. `rankEntries` lowercases
-  each entry's fields once per index load, not once per keystroke. Every search
-  box and table filter on the site splits a query with `src/lib/searchTerms.ts`
-  and requires every term.
+  `public/searchIndex.json`, ranked by `searchGenomes` (`searchScoring.ts`),
+  which the header typeahead (`headerSearch.ts`) also uses. `searchGenomes`
+  lowercases each entry's fields once per index load, not once per keystroke.
+  Every search box and table filter on the site splits a query with
+  `src/lib/searchTerms.ts` and requires every term. A query that is one
+  versioned accession is looked up rather than text-matched, and where we host
+  only other versions the result says so.
 - `src/lib/searchIndex.ts` declares the `IndexEntry` tuple once, for the
   generator that writes the index, the generators that read it back and the
   client:
   `[accession, commonName, scientificName, assemblyName, assemblyStatus, source, taxonId, ncbiStatus, year, ucscRank, altAccession, aliases?]`,
   where `ncbiStatus` is a bitfield of `IS_REFERENCE` (1) and `IS_SUPPRESSED`
-  (2). Only UCSC rows have `aliases`. For the 50 dbs whose organism UCSC spells
-  as an abbreviated binomial (`D. melanogaster`), `aliases` lists the common
-  names GenArk gives the same organism. Search matches them and no page shows
-  them, so `fly`, `yeast` and `worm` find dm6, sacCer3 and ce11.
-  `src/hooks/useSearchIndex.ts` fetches the index through the same
+  (2). `altAccession` is a UCSC db's accessions, space-separated
+  (`src/lib/ucscSearchAccessions.ts`). `aliases` holds the everyday names of a
+  taxon (`src/lib/everydayNames.ts`: rice, corn, fly) and, for the 50 dbs whose
+  organism UCSC spells as an abbreviated binomial (`D. melanogaster`), first the
+  common names GenArk gives the same organism. Search matches them and no page
+  shows them. `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
 - `src/pages/recently-updated/` has one server-rendered page per GenArk category
   (`[category].astro`) plus the all-categories `index.astro`, linked as tabs.
