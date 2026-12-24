@@ -14,10 +14,10 @@
 //             jbrowse-components hosts, has a row, and all but E. coli's two
 //             were folded by one gfa-to-tabix version, so no page keeps a tier
 //             with faults the others are rid of
-//   whole     a track here that reads a tier as its graph names it as its
-//             `coarse` too, at every zoom. Without that the plugin takes it for a full graph,
-//             refuses a window over 5 Mb, and counts what is hidden, which a
-//             tier keeps no record of
+//   whole     a track in any of those configs that reads a tier as its graph
+//             names it as its `coarse` too, at every zoom. Without that the
+//             plugin takes it for a full graph, refuses a window over 5 Mb, and
+//             counts what is hidden, which a tier keeps no record of
 //   size      each row's url answers with the recorded byte count
 //   sha256    with --sha256, the hosted bytes hash to the recorded value
 //             (downloads every file, several GB)
@@ -91,13 +91,24 @@ const ownBuilds = new Set([
   `${demos}/ecoli_pangenome/ecoli_pggb.fold50`,
   `${demos}/ecoli_pangenome/cactus/ecoli_cactus.fold1000`,
 ])
-console.warn(
-  'known stale: ecoli_pggb.fold50 was uploaded before gfa-to-tabix 6.4.0, whose fold keeps large changes made of small alleles',
-)
+// gfa-to-tabix 6.4.0's release: a fold before it lost large changes made of
+// small alleles
+const FOLD_MENDED = Date.parse('2026-12-22T01:51:39Z')
+for (const row of rows) {
+  if (
+    ownBuilds.has(row.hosted_url.replace(/\.graph\.bed\.gz$/, '')) &&
+    Date.parse(row.last_modified) < FOLD_MENDED
+  ) {
+    console.warn(`stale: ${row.hosted_url} was folded before 6.4.0`)
+  }
+}
+// a tier's url as a config names it, relative to the config where it is hosted
+const tierUrl = (uri, file) =>
+  file.startsWith('https:') ? new URL(uri, file).href : uri
 const readBy = new Map()
 for (const [file, text] of configs) {
   for (const [, uri] of text.matchAll(/"uri": *"([^"]+\.fold\d+)"/g)) {
-    const tier = file.startsWith('https:') ? new URL(uri, file).href : uri
+    const tier = tierUrl(uri, file)
     const row = rows.find(r => r.hosted_url === `${tier}.graph.bed.gz`)
     const version = /gfa-to-tabix (\d+\.\d+\.\d+)/.exec(row?.builder)?.[1]
     if (row && ownBuilds.has(tier)) {
@@ -121,12 +132,14 @@ for (const [version, reads] of readBy) {
   }
 }
 
-for (const file of readdirSync(dir).filter(f => /^[a-z].*\.json$/.test(f))) {
-  const { tracks } = JSON.parse(readFileSync(path.join(dir, file), 'utf8'))
-  for (const { trackId, adapter } of tracks) {
+for (const [file, text] of configs) {
+  for (const { trackId, adapter } of text ? JSON.parse(text).tracks : []) {
+    const { uri, coarse } = adapter ?? {}
     if (
-      /\.fold\d+$/.test(adapter?.uri) &&
-      (adapter.coarse?.uri !== adapter.uri || adapter.coarse.aboveBpPerPx !== 0)
+      /\.fold\d+$/.test(uri) &&
+      (!coarse?.uri ||
+        tierUrl(coarse.uri, file) !== tierUrl(uri, file) ||
+        coarse.aboveBpPerPx !== 0)
     ) {
       failures.add(
         `${file}: ${trackId} does not name its tier as its coarse at every zoom`,
