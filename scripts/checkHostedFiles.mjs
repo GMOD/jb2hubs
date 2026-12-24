@@ -96,7 +96,7 @@ console.warn(
 )
 const readBy = new Map()
 for (const [file, text] of configs) {
-  for (const [, uri, below] of text.matchAll(/"uri": *"([^"]+\.fold(\d+))"/g)) {
+  for (const [, uri] of text.matchAll(/"uri": *"([^"]+\.fold\d+)"/g)) {
     const tier = file.startsWith('https:') ? new URL(uri, file).href : uri
     const row = rows.find(r => r.hosted_url === `${tier}.graph.bed.gz`)
     const version = /gfa-to-tabix (\d+\.\d+\.\d+)/.exec(row?.builder)?.[1]
