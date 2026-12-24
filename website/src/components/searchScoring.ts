@@ -84,17 +84,18 @@ const IRREGULAR_PLURALS: Record<string, string> = {
   oxen: 'ox',
 }
 
+function regularSingular(term: string) {
+  return term.length < 4 || !/^[a-z]+s$/.test(term) || /(ss|us|is)$/.test(term)
+    ? undefined
+    : term.endsWith('ies')
+      ? `${term.slice(0, -3)}y`
+      : /(x|sh|ch|o)es$/.test(term)
+        ? term.slice(0, -2)
+        : term.slice(0, -1)
+}
+
 export function singular(term: string) {
-  const irregular = IRREGULAR_PLURALS[term]
-  return irregular
-    ? irregular
-    : term.length < 4 || !/^[a-z]+s$/.test(term) || /(ss|us|is)$/.test(term)
-      ? undefined
-      : term.endsWith('ies')
-        ? `${term.slice(0, -3)}y`
-        : /(x|sh|ch|o)es$/.test(term)
-          ? term.slice(0, -2)
-          : term.slice(0, -1)
+  return IRREGULAR_PLURALS[term] ?? regularSingular(term)
 }
 
 // What scoring reads off an entry, lowercased and joined once per index rather
