@@ -1,9 +1,10 @@
 import assert from 'node:assert'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 
 import {
   canonicalCandidate,
   collapsedLoc,
+  fetchUniProtCandidates,
   geneTableReference,
   leadWithEntry,
   orderIsoforms,
@@ -239,25 +240,140 @@ const finch = parseUniProtCandidates({
   ],
 })
 
-// NCBI's Swiss-Prot accession is the entry, or none when UniProt's GeneID
-// cross-references miss it: another entry would order the isoforms by its own
-// RefSeq map while the structure comes from NCBI's accession.
-test('pickEntry: one entry for the isoform rule and the structure', () => {
-  const p1 = { ...finch[0]!, accession: 'P1', reviewed: true }
-  assert.equal(pickEntry([...finch, p1], 'P1')?.accession, 'P1')
-  assert.equal(pickEntry(finch, 'P1'), undefined)
-  assert.equal(pickEntry(finch, undefined)?.accession, 'Q6QBA5')
+// A reviewed entry as UniProt answered it on 2026-12-24: a cross-reference is
+// `protein` or `protein>isoform`.
+const reviewed = (accession: string, length: number, refs = '') => ({
+  primaryAccession: accession,
+  entryType: 'UniProtKB reviewed (Swiss-Prot)',
+  sequence: { length },
+  uniProtKBCrossReferences: refs
+    .split(' ')
+    .filter(Boolean)
+    .map(ref => {
+      const [id, isoformId] = ref.split('>')
+      return { database: 'RefSeq', id, isoformId }
+    }),
+})
+
+// The entry picked for a gene whose first protein is flagged unless `tag` is off
+function entryFor(
+  results: ReturnType<typeof reviewed>[],
+  proteins: string[],
+  tag = true,
+) {
+  return pickEntry(
+    parseUniProtCandidates({ results }),
+    proteins.map((protein, i) => ({
+      protein,
+      tag: tag && i === 0 ? ('RefSeq Select' as const) : undefined,
+    })),
+  )?.accession
+}
+
+// NCBI lists each gene's entries in accession order, and taking its first
+// opened AltPrP for PRNP and NESP55 for GNAS.
+test('pickEntry: the entry describing the flagged transcript', () => {
+  const prnp = [
+    reviewed('F7VJQ1', 73, 'NP_001258490.1>F7VJQ1-1'),
+    reviewed('P04156', 253, 'NP_000302.1>P04156-1 NP_001258490.1'),
+  ]
+  assert.equal(entryFor(prnp, ['NP_000302.1', 'NP_001258490.1']), 'P04156')
+  // a version apart
+  assert.equal(entryFor(prnp, ['NP_000302.2', 'NP_001258490.1']), 'P04156')
+  // the correct entry names no isoform (RPL36)
+  assert.equal(
+    entryFor(
+      [
+        reviewed('C0HME6', 148),
+        reviewed('Q9Y3U8', 105, 'NP_056229.2 NP_378669.1'),
+      ],
+      ['NP_378669.1', 'NP_056229.2'],
+    ),
+    'Q9Y3U8',
+  )
+  // ARF is nearer the flagged protein's length of 160 than p16 is (rat Cdkn2a)
+  assert.equal(
+    entryFor(
+      [
+        reviewed('Q8QZZ9', 160),
+        reviewed('Q9R0Z3', 159, 'NP_113738.1>Q9R0Z3-1'),
+      ],
+      ['NP_113738.1'],
+    ),
+    'Q9R0Z3',
+  )
+})
+
+test('pickEntry: an entry naming the isoform beats one that only lists the protein', () => {
+  assert.equal(
+    entryFor(
+      [
+        reviewed('O95467', 245, 'NP_000507.1 NP_057676.1>O95467-1'),
+        reviewed('P63092', 394, 'NP_000507.1>P63092-1'),
+        reviewed('P84996', 626, 'NP_001070958.1'),
+        reviewed('Q5JWF2', 1037, 'NP_536350.2>Q5JWF2-1'),
+      ],
+      ['NP_000507.1', 'NP_001070958.1'],
+    ),
+    'P63092',
+  )
+})
+
+test('pickEntry: with no flag, the longest entry describing one of the proteins', () => {
+  const cow = [
+    reviewed('Q28142', 467, 'NP_001103275.1>Q28142-3'),
+    reviewed('Q28146', 1530, 'NP_776829.1>Q28146-1'),
+    reviewed('X00000', 2000),
+  ]
+  const proteins = ['NP_776829.1', 'NP_001103275.1']
+  assert.equal(entryFor(cow, proteins, false), 'Q28146')
+})
+
+test('pickEntry: with nothing reviewed, pickUniProt decides', () => {
+  assert.equal(pickEntry(finch, [])?.accession, 'Q6QBA5')
+  assert.equal(pickEntry([], []), undefined)
+})
+
+test('parseUniProtCandidates: a merged accession is no entry', () => {
+  assert.deepEqual(
+    parseUniProtCandidates({
+      results: [{ primaryAccession: 'Q15086', entryType: 'Inactive' }],
+    }),
+    [],
+  )
+})
+
+test('fetchUniProtCandidates: asks for the entries NCBI names too', async () => {
+  const asked: string[] = []
+  const fetching = mock.method(globalThis, 'fetch', (url: string) => {
+    asked.push(new URL(url).searchParams.get('query') ?? '')
+    return Promise.resolve(
+      Response.json({ results: [reviewed('P35638', 169)] }),
+    )
+  })
+  try {
+    await fetchUniProtCandidates(
+      { geneId: '1649', symbol: 'DDIT3', swissProt: ['P0DPQ6', 'P35638'] },
+      9606,
+    )
+  } finally {
+    fetching.mock.restore()
+  }
+  assert.deepEqual(asked, [
+    'xref:geneid-1649 OR accession:P0DPQ6 OR accession:P35638',
+  ])
 })
 
 test('pickUniProt: reviewed, then a curated RefSeq protein, then a reference proteome', () => {
   assert.equal(pickUniProt(finch)?.accession, 'Q6QBA5')
-  const reviewed = {
+  const p1 = {
     accession: 'P1',
     reviewed: true,
     referenceProteome: false,
+    length: 1,
     refseq: [],
   }
-  assert.equal(pickUniProt([...finch, reviewed])?.accession, 'P1')
+  assert.equal(pickUniProt([...finch, p1])?.accession, 'P1')
   assert.equal(pickUniProt([]), undefined)
 })
 
@@ -317,7 +433,8 @@ test('parseUniProtCandidates, parseProductTranscripts: a null field reads as an 
         accession: 'P1',
         reviewed: false,
         referenceProteome: false,
-        refseq: [{ protein: 'NP_1.1', canonical: true }],
+        length: 0,
+        refseq: [{ protein: 'NP_1.1', canonical: true, named: false }],
       },
     ],
   )

@@ -88,7 +88,7 @@ function IdentityHeader({
     refTaxId,
     aliases,
     sharingAlias,
-    uniprotAccession,
+    uniprotAccessions,
   } = identity
   const matchedAlias =
     typed.toLowerCase() !== symbol.toLowerCase()
@@ -143,11 +143,14 @@ function IdentityHeader({
           </ExternalLink>
           {' · '}
           <ExternalLink href={ensemblUrl(identity)}>Ensembl</ExternalLink>
-          {uniprotAccession && (
+          {uniprotAccessions.length > 0 && (
             <>
               {' · '}
-              <ExternalLink href={uniprotUrl(uniprotAccession)}>
-                UniProt {uniprotAccession}
+              <ExternalLink href={uniprotUrl(identity)}>
+                UniProt
+                {uniprotAccessions.length === 1
+                  ? ` ${uniprotAccessions[0]}`
+                  : ''}
               </ExternalLink>
             </>
           )}

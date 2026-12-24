@@ -230,7 +230,8 @@ interface ResolvedGene {
   geneId: string
   organism?: string
   placements: PlacedAnnotation[]
-  uniprotId?: string
+  // Every Swiss-Prot entry NCBI lists, in accession order, which ranks nothing
+  swissProt: string[]
 }
 
 // The symbol endpoint returns near matches, not exact-first, so the gene is
@@ -265,23 +266,26 @@ async function resolveGene(
     geneId: gene.gene_id,
     organism: gene.common_name ?? gene.taxname ?? undefined,
     placements,
-    uniprotId: gene.swiss_prot_accessions?.[0],
+    swissProt: gene.swiss_prot_accessions ?? [],
   }
 }
 
 // A UniProt entry that cross-references the gene, and the RefSeq proteins it
 // says it describes. `canonical` marks a protein UniProt maps to the entry's
 // displayed isoform (an `isoformId` ending -1), or to the entry as a whole when
-// it names no isoform.
+// it names no isoform; `named` marks one it maps to an isoform at all.
 interface RefSeqXref {
   protein: string
   canonical: boolean
+  named: boolean
 }
 
 interface UniProtCandidate {
   accession: string
   reviewed: boolean
   referenceProteome: boolean
+  // residues of its displayed isoform
+  length: number
   refseq: RefSeqXref[]
 }
 
@@ -290,6 +294,7 @@ interface UniProtSearch {
     | {
         primaryAccession?: string | null
         entryType?: string | null
+        sequence?: { length?: number | null } | null
         keywords?: { id?: string | null }[] | null
         uniProtKBCrossReferences?:
           | {
@@ -308,6 +313,7 @@ const isUniProtSearch: Guard<UniProtSearch> = isShape({
       isShape({
         primaryAccession: isAbsentOr(isString),
         entryType: isAbsentOr(isString),
+        sequence: isAbsentOr(isShape({ length: isAbsentOr(isNumber) })),
         keywords: isAbsentOr(isArrayOf(isShape({ id: isAbsentOr(isString) }))),
         uniProtKBCrossReferences: isAbsentOr(
           isArrayOf(
@@ -323,20 +329,23 @@ const isUniProtSearch: Guard<UniProtSearch> = isShape({
   ),
 })
 
+// An accession merged into another entry answers as an `Inactive` stub.
 export function parseUniProtCandidates(json: UniProtSearch) {
   return (json.results ?? []).flatMap((r): UniProtCandidate[] =>
-    r.primaryAccession
+    r.primaryAccession && r.entryType !== 'Inactive'
       ? [
           {
             accession: r.primaryAccession,
             reviewed: !!r.entryType?.includes('Swiss-Prot'),
             referenceProteome: !!r.keywords?.some(k => k.id === 'KW-1185'),
+            length: r.sequence?.length ?? 0,
             refseq: (r.uniProtKBCrossReferences ?? []).flatMap(x =>
               x.database === 'RefSeq' && x.id
                 ? [
                     {
                       protein: x.id,
                       canonical: !x.isoformId || x.isoformId.endsWith('-1'),
+                      named: !!x.isoformId,
                     },
                   ]
                 : [],
@@ -348,7 +357,7 @@ export function parseUniProtCandidates(json: UniProtSearch) {
 }
 
 async function searchUniProt(query: string, signal?: AbortSignal) {
-  const url = `${UNIPROT}/search?query=${encodeURIComponent(query)}&fields=accession,reviewed,keyword,xref_refseq&format=json&size=25`
+  const url = `${UNIPROT}/search?query=${encodeURIComponent(query)}&fields=accession,reviewed,keyword,length,xref_refseq&format=json&size=25`
   return parseUniProtCandidates(
     checked(
       await fetchServiceJson(
@@ -363,17 +372,24 @@ async function searchUniProt(query: string, signal?: AbortSignal) {
   )
 }
 
-// Every entry naming the GeneID; where none does, the reviewed entry for the
+// Every entry naming the GeneID or named by NCBI's gene record, since either can
+// miss one the other has (DDIT3's P0DPQ6 names no GeneID); where none does, the reviewed entry for the
 // symbol in the taxon or below. UniProt cross-references fission yeast to
 // PomBase, not NCBI (cdc25, cdc13), and a TrEMBL entry found by name alone
 // could be another gene's. The symbol is quoted because UniProt answers 400 to
 // a bare one holding `:`.
-async function fetchUniProtCandidates(
-  gene: { geneId: string; symbol: string },
+export async function fetchUniProtCandidates(
+  gene: Pick<ResolvedGene, 'geneId' | 'symbol' | 'swissProt'>,
   taxId: number,
   signal?: AbortSignal,
 ) {
-  const byGeneId = await searchUniProt(`xref:geneid-${gene.geneId}`, signal)
+  const byGeneId = await searchUniProt(
+    [
+      `xref:geneid-${gene.geneId}`,
+      ...gene.swissProt.map(accession => `accession:${accession}`),
+    ].join(' OR '),
+    signal,
+  )
   return byGeneId.length > 0
     ? byGeneId
     : searchUniProt(
@@ -399,16 +415,33 @@ export function pickUniProt(candidates: UniProtCandidate[]) {
   return candidates.toSorted((a, b) => rank(a) - rank(b))[0]
 }
 
-// One entry decides the lead isoform and the structure: the gene record's
-// Swiss-Prot accession, or none when UniProt's GeneID cross-references miss it.
-// Another entry would order isoforms by its own RefSeq map while map and model
-// come from NCBI's.
+// The one entry that decides both the lead isoform and the structure. A gene
+// can have several reviewed entries, one per unrelated product: PRNP's are the
+// prion protein and AltPrP, 73 residues from another frame. So the entry has to
+// describe the protein of the flagged transcript, and one that says which of
+// its isoforms that is goes first: GNAS's NESP55 also lists the Gs protein, but
+// names no isoform for it. With no flag, or no entry describing the flagged
+// protein, one describing any of the gene's proteins, the longest first.
+// `isoforms` is orderIsoforms' order.
 export function pickEntry(
   candidates: UniProtCandidate[],
-  swissProt: string | undefined,
+  isoforms: Pick<Isoform, 'protein' | 'tag'>[],
 ) {
-  return swissProt
-    ? candidates.find(c => c.accession === swissProt)
+  const own = new Set(isoforms.map(i => bareAccession(i.protein)))
+  const lead = isoforms[0]?.tag ? bareAccession(isoforms[0].protein) : undefined
+  const rank = (c: UniProtCandidate) => {
+    const leads = c.refseq.filter(r => bareAccession(r.protein) === lead)
+    return leads.some(r => r.named)
+      ? 0
+      : leads.length > 0
+        ? 1
+        : c.refseq.some(r => own.has(bareAccession(r.protein)))
+          ? 2
+          : 3
+  }
+  const reviewed = candidates.filter(c => c.reviewed)
+  return reviewed.length > 0
+    ? reviewed.toSorted((a, b) => rank(a) - rank(b) || b.length - a.length)[0]
     : pickUniProt(candidates)
 }
 
@@ -847,52 +880,41 @@ async function structureOf(
   return { alphafold, canonical }
 }
 
-// The UniProt entry the gene names or UniProt cross-references, and its
-// structures.
-async function namedEntry(
-  gene: ResolvedGene,
-  taxId: number,
-  signal?: AbortSignal,
-) {
-  const entry = pickEntry(
-    await fetchUniProtCandidates(gene, taxId, signal),
-    gene.uniprotId,
-  )
-  const accession = gene.uniprotId ?? entry?.accession
-  return { entry, accession, ...(await structureOf(accession, signal)) }
-}
-
 export async function fetchGeneStructure(
   symbol: string,
   taxId: number,
   signal?: AbortSignal,
 ): Promise<GeneStructure> {
   const gene = await resolveGene(symbol, taxId, signal)
-  // UniProt and AlphaFold sit outside NCBI's throttle, so they run beside it.
-  const [{ placement, tags, transcripts, target }, named] = await Promise.all([
-    placedTranscripts(gene, signal),
-    namedEntry(gene, taxId, signal),
-  ])
-  const isoforms = leadWithEntry(
-    orderIsoforms(transcripts, tags, {
-      refName: placement.refName,
-      strand: placement.strand,
-      geneName: gene.symbol,
-    }),
-    named.entry,
-  )
+  // UniProt sits outside NCBI's throttle, so it runs beside it.
+  const [{ placement, tags, transcripts, target }, candidates] =
+    await Promise.all([
+      placedTranscripts(gene, signal),
+      fetchUniProtCandidates(gene, taxId, signal),
+    ])
+  const ordered = orderIsoforms(transcripts, tags, {
+    refName: placement.refName,
+    strand: placement.strand,
+    geneName: gene.symbol,
+  })
+  const entry = pickEntry(candidates, ordered)
+  const isoforms = leadWithEntry(ordered, entry)
   const picked = isoforms[0]
   if (!picked) {
     throw new Error(`No coding transcript in gene_table for ${symbol}`)
   }
-  const proteinSequence = await fetchProteinSequence(picked.protein, signal)
-  const uniprotId =
-    named.accession ??
-    (await uniProtForProtein(picked.protein, gene.symbol, taxId, signal))
-  const { alphafold, canonical } = named.accession
-    ? named
-    : await structureOf(uniprotId, signal)
-  const refseq = named.entry?.refseq ?? []
+  const structure = async () => {
+    const uniprotId =
+      entry?.accession ??
+      (await uniProtForProtein(picked.protein, gene.symbol, taxId, signal))
+    return { uniprotId, ...(await structureOf(uniprotId, signal)) }
+  }
+  const [proteinSequence, { uniprotId, alphafold, canonical }] =
+    await Promise.all([
+      fetchProteinSequence(picked.protein, signal),
+      structure(),
+    ])
+  const refseq = entry?.refseq ?? []
   const candidate =
     proteinSequence === canonical
       ? undefined

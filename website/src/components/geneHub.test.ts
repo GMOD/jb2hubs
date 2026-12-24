@@ -42,7 +42,7 @@ test('identityFromReport reads the fields the header shows and trusts the geneâ€
     commonName: 'house mouse',
     refTaxId: 10090,
     ensemblGeneId: 'ENSMUSG00000059552',
-    uniprotAccession: 'P02340',
+    uniprotAccessions: ['P02340'],
   })
 })
 
@@ -129,10 +129,6 @@ test('ensemblUrl opens an ENS id directly and searches anything else', () => {
     ensemblSearchUrl('AT1G69120'),
   )
   assert.equal(ensemblUrl({ symbol: 'TP53' }), ensemblSearchUrl('TP53'))
-  assert.equal(
-    uniprotUrl('P04637'),
-    'https://www.uniprot.org/uniprotkb/P04637/entry',
-  )
 })
 
 // A table scoped to fish has no human row, and the Synteny launch lost the
@@ -213,4 +209,15 @@ test('previewOrthologs leads with the model organisms, skips the reference and f
     ['GCF_M', 'GCF_Z', 'GCF_9', 'GCF_0', 'GCF_1', 'GCF_2', 'GCF_3', 'GCF_4'],
   )
   assert.deepEqual(previewOrthologs([human], 'GCF_H'), [])
+})
+
+test('uniprotUrl opens the one entry, and lists several', () => {
+  assert.equal(
+    uniprotUrl({ geneId: '7157', uniprotAccessions: ['P04637'] }),
+    'https://www.uniprot.org/uniprotkb/P04637/entry',
+  )
+  assert.equal(
+    uniprotUrl({ geneId: '5621', uniprotAccessions: ['F7VJQ1', 'P04156'] }),
+    'https://www.uniprot.org/uniprotkb?query=(xref%3Ageneid-5621)%20AND%20(reviewed%3Atrue)',
+  )
 })

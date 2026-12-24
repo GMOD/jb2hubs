@@ -41,7 +41,8 @@ export interface GeneIdentity {
   // wrong row and window every launch against the wrong genome.
   refTaxId: number
   ensemblGeneId?: string
-  uniprotAccession?: string
+  // Every Swiss-Prot entry NCBI lists for the gene, in accession order
+  uniprotAccessions: string[]
 }
 
 export function identityFromReport(
@@ -64,7 +65,7 @@ export function identityFromReport(
     commonName: gene.common_name ?? '',
     refTaxId: taxonIdOf(gene) || taxId,
     ensemblGeneId: gene.ensembl_gene_ids?.[0],
-    uniprotAccession: gene.swiss_prot_accessions?.[0],
+    uniprotAccessions: gene.swiss_prot_accessions ?? [],
   }
 }
 
@@ -196,6 +197,14 @@ export function ensemblUrl(identity: {
     : ensemblSearchUrl(id ?? identity.symbol)
 }
 
-export function uniprotUrl(accession: string) {
-  return `https://www.uniprot.org/uniprotkb/${encodeURIComponent(accession)}/entry`
+// The gene's UniProt entry, or its list of them: PRNP has one for the prion
+// protein and one for AltPrP, and NCBI's order does not say which is which.
+export function uniprotUrl({
+  geneId,
+  uniprotAccessions,
+}: Pick<GeneIdentity, 'geneId' | 'uniprotAccessions'>) {
+  const [only, ...others] = uniprotAccessions
+  return only && others.length === 0
+    ? `https://www.uniprot.org/uniprotkb/${encodeURIComponent(only)}/entry`
+    : `https://www.uniprot.org/uniprotkb?query=${encodeURIComponent(`(xref:geneid-${geneId}) AND (reviewed:true)`)}`
 }

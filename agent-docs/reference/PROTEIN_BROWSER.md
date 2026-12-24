@@ -171,10 +171,11 @@ with TM-align. It needed no plugin change. The card says nothing about it.
   beside a launched isoform's (see Superposition).
 - **Which isoform leads.** MANE Select exists for human alone, and RefSeq Select
   for few other species: zebrafish tp53, zebra finch FOXP2 and fly Dscam1 have
-  neither (2026-10-09). Without a flag, the isoform the gene's UniProt entry
-  describes leads (`leadWithEntry`), its canonical first, and the longest
-  curated isoform comes after. Longest-curated was once the whole rule, and it
-  opened Dscam1's 2,034-residue isoform against UniProt's 2,016.
+  neither (2026-10-09). Where there is a flag it also decides the UniProt entry
+  (`pickEntry`). Without one, the isoform the gene's UniProt entry describes
+  leads (`leadWithEntry`), its canonical first, and the longest curated isoform
+  comes after. Longest-curated was once the whole rule, and it opened Dscam1's
+  2,034-residue isoform against UniProt's 2,016.
 
 ## The session is built for `main`
 
@@ -784,13 +785,23 @@ gene on a RefSeq (GCF) assembly the site hosts: zebra finch FOXP2, a rice
 MADS-box gene, influenza haemagglutinin and P. aeruginosa lasR each resolve to a
 hosted genome.
 
-The page asks UniProt once by GeneID (`xref:geneid-<id>`), and `pickUniProt`
-takes a reviewed entry, else one describing a curated `NP_` protein, else a
-reference-proteome entry, else any describing a RefSeq protein. Zebra finch
-FOXP2 has five TrEMBL entries and no reviewed one; the pick is Q6QBA5, the entry
-for the curated NP_001041728, which has an AlphaFold model and InterPro hits.
-When the page asked for reviewed entries alone, such a gene opened with no
-structure and no map, and the card said "No reviewed UniProt entry".
+The page asks UniProt once, for the entries naming the GeneID
+(`xref:geneid-<id>`) or named by NCBI's gene record, since either can miss one
+the other has. `pickEntry` then takes the reviewed entry that describes the
+flagged transcript's protein, one that names the isoform before one that only
+lists the protein, and with no flag the longest describing any of the gene's
+proteins. NCBI lists a gene's Swiss-Prot entries in accession order, and taking
+its first opened AltPrP for PRNP, NESP55 for GNAS and the wrong product for 16
+other human genes (2026-12-24). Of the reviewed entries of CDKN2A the page still
+shows p16 alone, never ARF.
+
+With no reviewed entry, `pickUniProt` takes one describing a curated `NP_`
+protein, else a reference-proteome entry, else any describing a RefSeq protein.
+Zebra finch FOXP2 has five TrEMBL entries and no reviewed one; the pick is
+Q6QBA5, the entry for the curated NP_001041728, which has an AlphaFold model and
+InterPro hits. When the page asked for reviewed entries alone, such a gene
+opened with no structure and no map, and the card said "No reviewed UniProt
+entry".
 
 Two cases stay out of reach. The 8,223 GenBank-only (GCA) hubs have no NCBI gene
 records and only xenoRefGene and AUGUSTUS tracks. A bacterial species named at
