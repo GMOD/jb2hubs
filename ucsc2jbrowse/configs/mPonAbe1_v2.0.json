@@ -17,6 +17,7 @@
             "chromSizes": "GCF_028885655.2.chrom.sizes.txt",
             "chromAliasBb": "GCF_028885655.2.chromAlias.bb",
             "chromAuthority": "ucsc",
+            "codonTable": "NC_002083.1=2",
             "organism": "NHGRI_mPonAbe1-v2.1_pri Jan. 2024",
             "defaultPos": "NC_071985.2:77931839-77941839",
             "scientificName": "Pongo abelii",
@@ -66,6 +67,141 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.augustus.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "catGene",
+          "type": "bigGenePred",
+          "longLabel": "CAT / LiftOff Gene Annotation v1.0 03/2024",
+          "baseColorDefault": "genomicCodons",
+          "defaultLabelFields": "name2",
+          "labelSeparator": "\",\"",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_catAnnotation_v1.0.bb",
+          "itemRgb": "on",
+          "priority": "42",
+          "labelFields": "name2,name,geneId,sourceTranscript",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/catGene.html\">contrib/T2TPrimates/catGene.html</a>",
+          "group": "genes",
+          "visibility": "hide",
+          "shortLabel": "CAT/LiftOff"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_028885655.2-catGene",
+      "description": "CAT / LiftOff Gene Annotation v1.0 03/2024",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "CAT/LiftOff",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_catAnnotation_v1.0.bb",
+        "aggregateField": "name2"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-catGene-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'name')"
+          }
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "catRefGene",
+          "type": "bigBed 12 +",
+          "longLabel": "CAT+RefSeq Consensus Protein Coding Gene Annotation v3.0 10/2024",
+          "baseColorDefault": "genomicCodons",
+          "defaultLabelFields": "name2",
+          "labelSeparator": "\",\"",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0_CatRefConsensus_v3.bb",
+          "searchTrix": "contrib/T2TPrimates/mPonAbe1_v2.0_CatRefConsensus_v3.ix",
+          "itemRgb": "on",
+          "priority": "40",
+          "labelFields": "name,name2",
+          "searchIndex": "name,name2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/consGene.html\">contrib/T2TPrimates/consGene.html</a>",
+          "group": "genes",
+          "visibility": "hide",
+          "shortLabel": "CAT+RefSeq Consensus",
+          "searchTable": "mPonAbe1_v2.0_CatRefConsensus_v3"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_028885655.2-catRefGene",
+      "description": "CAT+RefSeq Consensus Protein Coding Gene Annotation v3.0 10/2024",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "CAT+RefSeq Consensus",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0_CatRefConsensus_v3.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-catRefGene-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'name2')"
+          }
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "mhcGene",
+          "type": "bigBed 9",
+          "longLabel": "MHC Genes, manually curated",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.MHC_manual_v0.1.bb",
+          "itemRgb": "on",
+          "priority": "45",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mhcGene.html\">contrib/T2TPrimates/mhcGene.html</a>",
+          "group": "genes",
+          "visibility": "hide",
+          "shortLabel": "MHC"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_028885655.2-mhcGene",
+      "description": "MHC Genes, manually curated",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "MHC",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.MHC_manual_v0.1.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
       }
     },
     {
@@ -343,6 +479,159 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "refGene",
+          "type": "bigGenePred",
+          "longLabel": "NCBI RefSeq RS_2024_03",
+          "baseColorDefault": "genomicCodons",
+          "defaultLabelFields": "name2",
+          "labelSeparator": "\",\"",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_refGene.bb",
+          "searchTrix": "contrib/T2TPrimates/mPonAbe1_refGene.ix",
+          "itemRgb": "on",
+          "priority": "41",
+          "labelFields": "name,name2",
+          "searchIndex": "name,name2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/refGene.html\">contrib/T2TPrimates/refGene.html</a>",
+          "group": "genes",
+          "visibility": "hide",
+          "shortLabel": "RefSeq 03/2024"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_028885655.2-refGene",
+      "description": "NCBI RefSeq RS_2024_03",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "RefSeq 03/2024",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_refGene.bb",
+        "aggregateField": "name2"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-refGene-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'name')"
+          }
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "HLTOGAannotvsHg38v1BIG",
+          "type": "bigBed 12 +",
+          "longLabel": "TOGA annotations using human hg38 as reference",
+          "bigDataUrl": "contrib/T2TPrimates/HLTOGAannotVsHg38v1.bb",
+          "searchTrix": "contrib/T2TPrimates/HLTOGAannotVsHg38v1.ix",
+          "priority": "43",
+          "itemRgb": "on",
+          "searchPriority": "2.07207",
+          "searchType": "bigBed",
+          "labelFields": "name",
+          "searchMethod": "fuzzy",
+          "searchIndex": "name",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/toga.html\">contrib/T2TPrimates/toga.html</a>",
+          "group": "genes",
+          "shortLabel": "TOGA hg38",
+          "visibility": "hide",
+          "searchTable": "HLTOGAannotvsHg38v1BIG"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_028885655.2-HLTOGAannotvsHg38v1BIG",
+      "description": "TOGA annotations using human hg38 as reference",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "TOGA hg38",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/HLTOGAannotVsHg38v1.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-HLTOGAannotvsHg38v1BIG-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'name')"
+          }
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "HLTOGAannotvsMm10v1BIG",
+          "type": "bigBed 12 +",
+          "longLabel": "TOGA annotations using mouse mm10 as reference",
+          "bigDataUrl": "contrib/T2TPrimates/HLTOGAannotVsMm10v1.bb",
+          "searchTrix": "contrib/T2TPrimates/HLTOGAannotVsMm10v1.ix",
+          "priority": "44",
+          "itemRgb": "on",
+          "searchPriority": "2.07207",
+          "searchType": "bigBed",
+          "labelFields": "name",
+          "searchMethod": "fuzzy",
+          "searchIndex": "name",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/toga.html\">contrib/T2TPrimates/toga.html</a>",
+          "group": "genes",
+          "shortLabel": "TOGA mm10",
+          "visibility": "hide",
+          "searchTable": "HLTOGAannotvsMm10v1BIG"
+        }
+      },
+      "category": ["Genes and Gene Predictions"],
+      "trackId": "GCF_028885655.2-HLTOGAannotvsMm10v1BIG",
+      "description": "TOGA annotations using mouse mm10 as reference",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "TOGA mm10",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/HLTOGAannotVsMm10v1.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-HLTOGAannotvsMm10v1BIG-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'name')"
+          }
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "allGaps",
           "shortLabel": "All Gaps",
           "longLabel": "All gaps of unknown nucleotides (N's), including AGP annotated gaps",
@@ -474,6 +763,149 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "feature",
+          "mouseOverField": "name",
+          "type": "bigBed 9",
+          "longLabel": "Genome Feature",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.GenomeFeature_v1.0.bb",
+          "itemRgb": "on",
+          "priority": "11",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/genomeFeature.html\">contrib/T2TPrimates/genomeFeature.html</a>",
+          "group": "map",
+          "shortLabel": "Genome Feature",
+          "visibility": "dense"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-feature",
+      "description": "Genome Feature",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Genome Feature",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.GenomeFeature_v1.0.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-feature-LinearBasicDisplay",
+          "tooltip": "jexl:get(feature,'name')"
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "microsatellites_AT",
+          "type": "bigWig",
+          "longLabel": "AT Microsatellite Repeats",
+          "color": "51,102,0",
+          "parent": "microsatellites",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.AT.128.bw",
+          "priority": "13.4",
+          "group": "map",
+          "shortLabel": "AT"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-microsatellites_AT",
+      "description": "AT Microsatellite Repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Microsatellites - AT",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.AT.128.bw"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "microsatellites_GA",
+          "type": "bigWig",
+          "longLabel": "GA Microsatellite Repeats",
+          "color": "83,105,255",
+          "parent": "microsatellites",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.GA.128.bw",
+          "priority": "13.1",
+          "group": "map",
+          "shortLabel": "GA"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-microsatellites_GA",
+      "description": "GA Microsatellite Repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Microsatellites - GA",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.GA.128.bw"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "microsatellites_GC",
+          "type": "bigWig",
+          "longLabel": "GC Microsatellite Repeats",
+          "color": "188,115,19",
+          "parent": "microsatellites",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.GC.128.bw",
+          "priority": "13.3",
+          "group": "map",
+          "shortLabel": "GC"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-microsatellites_GC",
+      "description": "GC Microsatellite Repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Microsatellites - GC",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.GC.128.bw"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "microsatellites_TC",
+          "type": "bigWig",
+          "longLabel": "TC Microsatellite Repeats",
+          "color": "102,0,102",
+          "parent": "microsatellites",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.TC.128.bw",
+          "priority": "13.2",
+          "group": "map",
+          "shortLabel": "TC"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-microsatellites_TC",
+      "description": "TC Microsatellite Repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Microsatellites - TC",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.microsatellite.TC.128.bw"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "tandemDups",
           "parent": "tanDups on",
           "shortLabel": "Tandem Dups",
@@ -492,6 +924,591 @@
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.tandemDups.bb",
         "disableGeneHeuristic": true
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "readCoverageHiFi",
+          "type": "bigWig 0 130",
+          "longLabel": "HiFi primary alignment, mapped to both haplotypes",
+          "viewLimits": "0:130",
+          "color": "255,182,193",
+          "parent": "validation",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.dip.HiFi.pri.cov.bw",
+          "priority": "18.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/readCoverage.html\">contrib/T2TPrimates/readCoverage.html</a>",
+          "group": "map",
+          "maxHeightPixels": "100:32:8",
+          "shortLabel": "HiFi Coverage",
+          "visibility": "full"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-readCoverageHiFi",
+      "description": "HiFi primary alignment, mapped to both haplotypes",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Validation - HiFi Coverage",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.dip.HiFi.pri.cov.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_028885655.2-readCoverageHiFi-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "scale": {
+                "domainMin": 0,
+                "domainMax": 130
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "issuesHiFi",
+          "type": "bigBed 9",
+          "longLabel": "Assembly Issues by HiFi",
+          "parent": "validation",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.dip.HiFi.pri.issues.bb",
+          "itemRgb": "on",
+          "priority": "18.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/description.html\">contrib/T2TPrimates/description.html</a>",
+          "group": "map",
+          "shortLabel": "HiFi Issues",
+          "visibility": "dense",
+          "maxItems": "100000"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-issuesHiFi",
+      "description": "Assembly Issues by HiFi",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Validation - HiFi Issues",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.dip.HiFi.pri.issues.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "readCoverageONT",
+          "type": "bigWig 0 180",
+          "longLabel": "ONT primary alignment, mapped to both haplotypes",
+          "viewLimits": "0:180",
+          "color": "173,216,230",
+          "parent": "validation",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.dip.ONT.pri.cov.bw",
+          "priority": "18.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/readCoverage.html\">contrib/T2TPrimates/readCoverage.html</a>",
+          "group": "map",
+          "maxHeightPixels": "100:32:8",
+          "shortLabel": "ONT Coverage",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-readCoverageONT",
+      "description": "ONT primary alignment, mapped to both haplotypes",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Validation - ONT Coverage",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.dip.ONT.pri.cov.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_028885655.2-readCoverageONT-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "scale": {
+                "domainMin": 0,
+                "domainMax": 180
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "issuesONT",
+          "type": "bigBed 9",
+          "longLabel": "Assembly Issues by ONT",
+          "parent": "validation",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.dip.ONT.pri.issues.bb",
+          "itemRgb": "on",
+          "priority": "18.4",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/description.html\">contrib/T2TPrimates/description.html</a>",
+          "group": "map",
+          "shortLabel": "ONT Issues",
+          "visibility": "hide",
+          "maxItems": "100000"
+        }
+      },
+      "category": ["Mapping and Sequencing"],
+      "trackId": "GCF_028885655.2-issuesONT",
+      "description": "Assembly Issues by ONT",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Validation - ONT Issues",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.dip.ONT.pri.issues.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "censatAnn",
+          "type": "bigBed 9",
+          "longLabel": "Centromeric Satellite Annotation",
+          "parent": "censat",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0_CenSat_v2.0.bb",
+          "itemRgb": "on",
+          "priority": "20.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/censat.html\">contrib/T2TPrimates/censat.html</a>",
+          "group": "varRep",
+          "shortLabel": "CenSat",
+          "visibility": "dense"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-censatAnn",
+      "description": "Centromeric Satellite Annotation",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "CenSat",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0_CenSat_v2.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "censatStrand",
+          "type": "bigBed 9",
+          "longLabel": "Centromeric Satellite Strand Annotation",
+          "parent": "censat",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0_CenSatStrand_v2.0.bb",
+          "itemRgb": "on",
+          "priority": "20.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/censat.html\">contrib/T2TPrimates/censat.html</a>",
+          "group": "varRep",
+          "shortLabel": "CenSat Strand",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-censatStrand",
+      "description": "Centromeric Satellite Strand Annotation",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "CenSat - Strand",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0_CenSatStrand_v2.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "sfStrand",
+          "type": "bigBed 9",
+          "longLabel": "Alpha-Satellite Strand",
+          "parent": "centro",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.Strand_v1.0.bb",
+          "itemRgb": "on",
+          "priority": "21.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/aSatStrand.html\">contrib/T2TPrimates/aSatStrand.html</a>",
+          "group": "varRep",
+          "shortLabel": "AS Strand",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-sfStrand",
+      "description": "Alpha-Satellite Strand",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Centromere - AS Strand",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.Strand_v1.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "supFam",
+          "type": "bigBed 9",
+          "longLabel": "Alpha-Satellite Super Family",
+          "parent": "centro",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.SF_v1.0.bb",
+          "itemRgb": "on",
+          "priority": "21.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/aSatSF.html\">contrib/T2TPrimates/aSatSF.html</a>",
+          "group": "varRep",
+          "shortLabel": "AS SuperFamily",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-supFam",
+      "description": "Alpha-Satellite Super Family",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Centromere - AS SuperFamily",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.SF_v1.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "cenpa",
+          "type": "bigWig",
+          "longLabel": "CENP-A",
+          "parent": "centro",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1.CENPA.bw",
+          "priority": "21.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/cenp-a.html\">contrib/T2TPrimates/cenp-a.html</a>",
+          "group": "varRep",
+          "maxHeightPixels": "100:32:8",
+          "shortLabel": "CENP-A",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-cenpa",
+      "description": "CENP-A",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Centromere - CENP-A",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1.CENPA.bw"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "cenpbSite",
+          "type": "bigBed 4",
+          "longLabel": "CENP-B Binding Sites (k-mer match)",
+          "parent": "centro",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.cenpb_sites_v1.0.bb",
+          "itemRgb": "on",
+          "priority": "21.4",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/cenp-b_sites.html\">contrib/T2TPrimates/cenp-b_sites.html</a>",
+          "group": "varRep",
+          "shortLabel": "CENP-B Sites",
+          "visibility": "hide",
+          "maxItems": "100000"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-cenpbSite",
+      "description": "CENP-B Binding Sites (k-mer match)",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Centromere - CENP-B Sites",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.cenpb_sites_v1.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBapr",
+          "type": "bigBed 3",
+          "longLabel": "A-phased repeats",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_APR.bb",
+          "priority": "26.1",
+          "group": "varRep",
+          "shortLabel": "A-phased repeats"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBapr",
+      "description": "A-phased repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - A-phased repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_APR.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBdr",
+          "type": "bigBed 3",
+          "longLabel": "Direct repeats",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_DR.bb",
+          "priority": "26.2",
+          "group": "varRep",
+          "shortLabel": "Direct repeats"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBdr",
+      "description": "Direct repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - Direct repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_DR.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBgq",
+          "type": "bigBed 4",
+          "longLabel": "G-quadruplexes",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_GQ.bb",
+          "priority": "26.3",
+          "group": "varRep",
+          "shortLabel": "G-quadruplexes"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBgq",
+      "description": "G-quadruplexes",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - G-quadruplexes",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_GQ.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBir",
+          "type": "bigBed 3",
+          "longLabel": "Inverted repeats",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_IR.bb",
+          "priority": "26.4",
+          "group": "varRep",
+          "shortLabel": "Inverted repeats"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBir",
+      "description": "Inverted repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - Inverted repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_IR.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBmr",
+          "type": "bigBed 3",
+          "longLabel": "Mirror repeats",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_MR.bb",
+          "priority": "26.5",
+          "group": "varRep",
+          "shortLabel": "Mirror repeats"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBmr",
+      "description": "Mirror repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - Mirror repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_MR.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBstr",
+          "type": "bigBed 3",
+          "longLabel": "Short tandem repeats",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_STR.bb",
+          "priority": "26.7",
+          "group": "varRep",
+          "shortLabel": "Short tandem repeats"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBstr",
+      "description": "Short tandem repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - Short tandem repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_STR.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBtr",
+          "type": "bigBed 3",
+          "longLabel": "Triplex repeats",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_TRI.bb",
+          "priority": "26.6",
+          "group": "varRep",
+          "shortLabel": "Triplex repeats"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBtr",
+      "description": "Triplex repeats",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - Triplex repeats",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_TRI.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "nonBz",
+          "type": "bigBed 3",
+          "longLabel": "Z-DNA",
+          "parent": "nonB",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.nonB_Z.bb",
+          "priority": "26.8",
+          "group": "varRep",
+          "shortLabel": "Z-DNA"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-nonBz",
+      "description": "Z-DNA",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Non-B DNA - Z-DNA",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.nonB_Z.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "numt",
+          "type": "bigBed 3",
+          "longLabel": "Nuclear-Mitochondrial DNA Segment",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.numts_v1.0.bb",
+          "priority": "27",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/numt.html\">contrib/T2TPrimates/numt.html</a>",
+          "group": "varRep",
+          "shortLabel": "NUMT",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-numt",
+      "description": "Nuclear-Mitochondrial DNA Segment",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "NUMT",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.numts_v1.0.bb"
       }
     },
     {
@@ -525,6 +1542,1311 @@
           "displayId": "GCF_028885655.2-repeatMasker-LinearBasicDisplay"
         }
       ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repeatModeler",
+          "shortLabel": "RepeatModeler",
+          "longLabel": "RepeatModeler Repetitive Elements",
+          "type": "bigRmsk 9 +",
+          "visibility": "hide",
+          "group": "varRep",
+          "bigDataUrl": "bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.rModel.bb",
+          "xrefDataUrl": "bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.rModel.align.bb",
+          "maxWindowToDraw": "5000000",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/html/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.repeatModeler\">html/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.repeatModeler</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-repeatModeler",
+      "description": "RepeatModeler Repetitive Elements",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "RepeatModeler",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.rModel.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "segDups",
+          "type": "bigBed 9 35",
+          "longLabel": "SEDEF Segmental Duplications",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.SD_v1.0.bb",
+          "itemRgb": "on",
+          "priority": "23",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/segDups.html\">contrib/T2TPrimates/segDups.html</a>",
+          "group": "varRep",
+          "shortLabel": "SEDEF SegDups",
+          "visibility": "dense",
+          "maxItems": "100000"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-segDups",
+      "description": "SEDEF Segmental Duplications",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SEDEF SegDups",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.SD_v1.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr11_hap1_hsa2b",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr11_hap1_hsa2b",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr11_hap1_hsa2b.bb",
+          "priority": "24.30",
+          "group": "varRep",
+          "shortLabel": "chr11_hap1_hsa2b",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr11_hap1_hsa2b",
+      "description": "mPonAbe1#chr11_hap1_hsa2b",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr11_hap1_hsa2b",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr11_hap1_hsa2b.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr11_hap2_hsa2b",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr11_hap2_hsa2b",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr11_hap2_hsa2b.bb",
+          "priority": "24.31",
+          "group": "varRep",
+          "shortLabel": "chr11_hap2_hsa2b",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr11_hap2_hsa2b",
+      "description": "mPonAbe1#chr11_hap2_hsa2b",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr11_hap2_hsa2b",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr11_hap2_hsa2b.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr12_hap1_hsa2a",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr12_hap1_hsa2a",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr12_hap1_hsa2a.bb",
+          "priority": "24.22",
+          "group": "varRep",
+          "shortLabel": "chr12_hap1_hsa2a",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr12_hap1_hsa2a",
+      "description": "mPonAbe1#chr12_hap1_hsa2a",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr12_hap1_hsa2a",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr12_hap1_hsa2a.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr12_hap2_hsa2a",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr12_hap2_hsa2a",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr12_hap2_hsa2a.bb",
+          "priority": "24.23",
+          "group": "varRep",
+          "shortLabel": "chr12_hap2_hsa2a",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr12_hap2_hsa2a",
+      "description": "mPonAbe1#chr12_hap2_hsa2a",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr12_hap2_hsa2a",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr12_hap2_hsa2a.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr13_hap1_hsa9",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr13_hap1_hsa9",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr13_hap1_hsa9.bb",
+          "priority": "24.34",
+          "group": "varRep",
+          "shortLabel": "chr13_hap1_hsa9",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr13_hap1_hsa9",
+      "description": "mPonAbe1#chr13_hap1_hsa9",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr13_hap1_hsa9",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr13_hap1_hsa9.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr13_hap2_hsa9",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr13_hap2_hsa9",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr13_hap2_hsa9.bb",
+          "priority": "24.35",
+          "group": "varRep",
+          "shortLabel": "chr13_hap2_hsa9",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr13_hap2_hsa9",
+      "description": "mPonAbe1#chr13_hap2_hsa9",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr13_hap2_hsa9",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr13_hap2_hsa9.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr14_hap1_hsa13",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr14_hap1_hsa13",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr14_hap1_hsa13.bb",
+          "priority": "24.36",
+          "group": "varRep",
+          "shortLabel": "chr14_hap1_hsa13",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr14_hap1_hsa13",
+      "description": "mPonAbe1#chr14_hap1_hsa13",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr14_hap1_hsa13",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr14_hap1_hsa13.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr14_hap2_hsa13",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr14_hap2_hsa13",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr14_hap2_hsa13.bb",
+          "priority": "24.37",
+          "group": "varRep",
+          "shortLabel": "chr14_hap2_hsa13",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr14_hap2_hsa13",
+      "description": "mPonAbe1#chr14_hap2_hsa13",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr14_hap2_hsa13",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr14_hap2_hsa13.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr15_hap1_hsa14",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr15_hap1_hsa14",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr15_hap1_hsa14.bb",
+          "priority": "24.38",
+          "group": "varRep",
+          "shortLabel": "chr15_hap1_hsa14",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr15_hap1_hsa14",
+      "description": "mPonAbe1#chr15_hap1_hsa14",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr15_hap1_hsa14",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr15_hap1_hsa14.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr15_hap2_hsa14",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr15_hap2_hsa14",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr15_hap2_hsa14.bb",
+          "priority": "24.39",
+          "group": "varRep",
+          "shortLabel": "chr15_hap2_hsa14",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr15_hap2_hsa14",
+      "description": "mPonAbe1#chr15_hap2_hsa14",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr15_hap2_hsa14",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr15_hap2_hsa14.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr16_hap1_hsa15",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr16_hap1_hsa15",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr16_hap1_hsa15.bb",
+          "priority": "24.40",
+          "group": "varRep",
+          "shortLabel": "chr16_hap1_hsa15",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr16_hap1_hsa15",
+      "description": "mPonAbe1#chr16_hap1_hsa15",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr16_hap1_hsa15",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr16_hap1_hsa15.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr16_hap2_hsa15",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr16_hap2_hsa15",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr16_hap2_hsa15.bb",
+          "priority": "24.41",
+          "group": "varRep",
+          "shortLabel": "chr16_hap2_hsa15",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr16_hap2_hsa15",
+      "description": "mPonAbe1#chr16_hap2_hsa15",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr16_hap2_hsa15",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr16_hap2_hsa15.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr17_hap1_hsa18",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr17_hap1_hsa18",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr17_hap1_hsa18.bb",
+          "priority": "24.42",
+          "group": "varRep",
+          "shortLabel": "chr17_hap1_hsa18",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr17_hap1_hsa18",
+      "description": "mPonAbe1#chr17_hap1_hsa18",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr17_hap1_hsa18",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr17_hap1_hsa18.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr17_hap2_hsa18",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr17_hap2_hsa18",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr17_hap2_hsa18.bb",
+          "priority": "24.43",
+          "group": "varRep",
+          "shortLabel": "chr17_hap2_hsa18",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr17_hap2_hsa18",
+      "description": "mPonAbe1#chr17_hap2_hsa18",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr17_hap2_hsa18",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr17_hap2_hsa18.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr22_hap1_hsa21",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr22_hap1_hsa21",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr22_hap1_hsa21.bb",
+          "priority": "24.52",
+          "group": "varRep",
+          "shortLabel": "chr22_hap1_hsa21",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr22_hap1_hsa21",
+      "description": "mPonAbe1#chr22_hap1_hsa21",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr22_hap1_hsa21",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr22_hap1_hsa21.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr22_hap2_hsa21",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr22_hap2_hsa21",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr22_hap2_hsa21.bb",
+          "priority": "24.53",
+          "group": "varRep",
+          "shortLabel": "chr22_hap2_hsa21",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr22_hap2_hsa21",
+      "description": "mPonAbe1#chr22_hap2_hsa21",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr22_hap2_hsa21",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr22_hap2_hsa21.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr23_hap1_hsa22",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr23_hap1_hsa22",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr23_hap1_hsa22.bb",
+          "priority": "24.54",
+          "group": "varRep",
+          "shortLabel": "chr23_hap1_hsa22",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr23_hap1_hsa22",
+      "description": "mPonAbe1#chr23_hap1_hsa22",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr23_hap1_hsa22",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr23_hap1_hsa22.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr23_hap2_hsa22",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr23_hap2_hsa22",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chr23_hap2_hsa22.bb",
+          "priority": "24.55",
+          "group": "varRep",
+          "shortLabel": "chr23_hap2_hsa22",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr23_hap2_hsa22",
+      "description": "mPonAbe1#chr23_hap2_hsa22",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chr23_hap2_hsa22",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr23_hap2_hsa22.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychrY_hap2_hsaY",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chrY_hap2_hsaY",
+          "parent": "seqidyAcro",
+          "bigDataUrl": "contrib/T2TPrimates/chrY_hap2_hsaY.bb",
+          "priority": "24.57",
+          "group": "varRep",
+          "shortLabel": "chrY_hap2_hsaY",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychrY_hap2_hsaY",
+      "description": "mPonAbe1#chrY_hap2_hsaY",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Acro) - chrY_hap2_hsaY",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chrY_hap2_hsaY.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr1_hap1_hsa1",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr1_hap1_hsa1",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr1_hap1_hsa1.bb",
+          "priority": "25.10",
+          "group": "varRep",
+          "shortLabel": "chr1_hap1_hsa1",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr1_hap1_hsa1",
+      "description": "mPonAbe1#chr1_hap1_hsa1",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr1_hap1_hsa1",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr1_hap1_hsa1.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr1_hap2_hsa1",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr1_hap2_hsa1",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr1_hap2_hsa1.bb",
+          "priority": "25.11",
+          "group": "varRep",
+          "shortLabel": "chr1_hap2_hsa1",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr1_hap2_hsa1",
+      "description": "mPonAbe1#chr1_hap2_hsa1",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr1_hap2_hsa1",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr1_hap2_hsa1.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr2_hap1_hsa3",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr2_hap1_hsa3",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr2_hap1_hsa3.bb",
+          "priority": "25.12",
+          "group": "varRep",
+          "shortLabel": "chr2_hap1_hsa3",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr2_hap1_hsa3",
+      "description": "mPonAbe1#chr2_hap1_hsa3",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr2_hap1_hsa3",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr2_hap1_hsa3.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr2_hap2_hsa3",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr2_hap2_hsa3",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr2_hap2_hsa3.bb",
+          "priority": "25.13",
+          "group": "varRep",
+          "shortLabel": "chr2_hap2_hsa3",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr2_hap2_hsa3",
+      "description": "mPonAbe1#chr2_hap2_hsa3",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr2_hap2_hsa3",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr2_hap2_hsa3.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr3_hap1_hsa4",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr3_hap1_hsa4",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr3_hap1_hsa4.bb",
+          "priority": "25.14",
+          "group": "varRep",
+          "shortLabel": "chr3_hap1_hsa4",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr3_hap1_hsa4",
+      "description": "mPonAbe1#chr3_hap1_hsa4",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr3_hap1_hsa4",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr3_hap1_hsa4.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr3_hap2_hsa4",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr3_hap2_hsa4",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr3_hap2_hsa4.bb",
+          "priority": "25.15",
+          "group": "varRep",
+          "shortLabel": "chr3_hap2_hsa4",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr3_hap2_hsa4",
+      "description": "mPonAbe1#chr3_hap2_hsa4",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr3_hap2_hsa4",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr3_hap2_hsa4.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr4_hap1_hsa5",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr4_hap1_hsa5",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr4_hap1_hsa5.bb",
+          "priority": "25.16",
+          "group": "varRep",
+          "shortLabel": "chr4_hap1_hsa5",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr4_hap1_hsa5",
+      "description": "mPonAbe1#chr4_hap1_hsa5",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr4_hap1_hsa5",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr4_hap1_hsa5.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr4_hap2_hsa5",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr4_hap2_hsa5",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr4_hap2_hsa5.bb",
+          "priority": "25.17",
+          "group": "varRep",
+          "shortLabel": "chr4_hap2_hsa5",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr4_hap2_hsa5",
+      "description": "mPonAbe1#chr4_hap2_hsa5",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr4_hap2_hsa5",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr4_hap2_hsa5.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr5_hap1_hsa6",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr5_hap1_hsa6",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr5_hap1_hsa6.bb",
+          "priority": "25.18",
+          "group": "varRep",
+          "shortLabel": "chr5_hap1_hsa6",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr5_hap1_hsa6",
+      "description": "mPonAbe1#chr5_hap1_hsa6",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr5_hap1_hsa6",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr5_hap1_hsa6.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr5_hap2_hsa6",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr5_hap2_hsa6",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr5_hap2_hsa6.bb",
+          "priority": "25.19",
+          "group": "varRep",
+          "shortLabel": "chr5_hap2_hsa6",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr5_hap2_hsa6",
+      "description": "mPonAbe1#chr5_hap2_hsa6",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr5_hap2_hsa6",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr5_hap2_hsa6.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr6_hap1_hsa7",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr6_hap1_hsa7",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr6_hap1_hsa7.bb",
+          "priority": "25.20",
+          "group": "varRep",
+          "shortLabel": "chr6_hap1_hsa7",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr6_hap1_hsa7",
+      "description": "mPonAbe1#chr6_hap1_hsa7",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr6_hap1_hsa7",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr6_hap1_hsa7.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr6_hap2_hsa7",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr6_hap2_hsa7",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr6_hap2_hsa7.bb",
+          "priority": "25.21",
+          "group": "varRep",
+          "shortLabel": "chr6_hap2_hsa7",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr6_hap2_hsa7",
+      "description": "mPonAbe1#chr6_hap2_hsa7",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr6_hap2_hsa7",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr6_hap2_hsa7.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr7_hap1_hsa8",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr7_hap1_hsa8",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr7_hap1_hsa8.bb",
+          "priority": "25.22",
+          "group": "varRep",
+          "shortLabel": "chr7_hap1_hsa8",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr7_hap1_hsa8",
+      "description": "mPonAbe1#chr7_hap1_hsa8",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr7_hap1_hsa8",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr7_hap1_hsa8.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr7_hap2_hsa8",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr7_hap2_hsa8",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr7_hap2_hsa8.bb",
+          "priority": "25.23",
+          "group": "varRep",
+          "shortLabel": "chr7_hap2_hsa8",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr7_hap2_hsa8",
+      "description": "mPonAbe1#chr7_hap2_hsa8",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr7_hap2_hsa8",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr7_hap2_hsa8.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr8_hap1_hsa10",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr8_hap1_hsa10",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr8_hap1_hsa10.bb",
+          "priority": "25.24",
+          "group": "varRep",
+          "shortLabel": "chr8_hap1_hsa10",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr8_hap1_hsa10",
+      "description": "mPonAbe1#chr8_hap1_hsa10",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr8_hap1_hsa10",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr8_hap1_hsa10.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr8_hap2_hsa10",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr8_hap2_hsa10",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr8_hap2_hsa10.bb",
+          "priority": "25.25",
+          "group": "varRep",
+          "shortLabel": "chr8_hap2_hsa10",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr8_hap2_hsa10",
+      "description": "mPonAbe1#chr8_hap2_hsa10",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr8_hap2_hsa10",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr8_hap2_hsa10.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr9_hap1_hsa11",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr9_hap1_hsa11",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr9_hap1_hsa11.bb",
+          "priority": "25.26",
+          "group": "varRep",
+          "shortLabel": "chr9_hap1_hsa11",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr9_hap1_hsa11",
+      "description": "mPonAbe1#chr9_hap1_hsa11",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr9_hap1_hsa11",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr9_hap1_hsa11.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr9_hap2_hsa11",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr9_hap2_hsa11",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr9_hap2_hsa11.bb",
+          "priority": "25.27",
+          "group": "varRep",
+          "shortLabel": "chr9_hap2_hsa11",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr9_hap2_hsa11",
+      "description": "mPonAbe1#chr9_hap2_hsa11",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr9_hap2_hsa11",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr9_hap2_hsa11.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr10_hap1_hsa12",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr10_hap1_hsa12",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr10_hap1_hsa12.bb",
+          "priority": "25.28",
+          "group": "varRep",
+          "shortLabel": "chr10_hap1_hsa12",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr10_hap1_hsa12",
+      "description": "mPonAbe1#chr10_hap1_hsa12",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr10_hap1_hsa12",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr10_hap1_hsa12.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr10_hap2_hsa12",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr10_hap2_hsa12",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr10_hap2_hsa12.bb",
+          "priority": "25.29",
+          "group": "varRep",
+          "shortLabel": "chr10_hap2_hsa12",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr10_hap2_hsa12",
+      "description": "mPonAbe1#chr10_hap2_hsa12",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr10_hap2_hsa12",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr10_hap2_hsa12.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr18_hap1_hsa16",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr18_hap1_hsa16",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr18_hap1_hsa16.bb",
+          "priority": "25.44",
+          "group": "varRep",
+          "shortLabel": "chr18_hap1_hsa16",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr18_hap1_hsa16",
+      "description": "mPonAbe1#chr18_hap1_hsa16",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr18_hap1_hsa16",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr18_hap1_hsa16.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr18_hap2_hsa16",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr18_hap2_hsa16",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr18_hap2_hsa16.bb",
+          "priority": "25.45",
+          "group": "varRep",
+          "shortLabel": "chr18_hap2_hsa16",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr18_hap2_hsa16",
+      "description": "mPonAbe1#chr18_hap2_hsa16",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr18_hap2_hsa16",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr18_hap2_hsa16.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr19_hap1_hsa17",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr19_hap1_hsa17",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr19_hap1_hsa17.bb",
+          "priority": "25.46",
+          "group": "varRep",
+          "shortLabel": "chr19_hap1_hsa17",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr19_hap1_hsa17",
+      "description": "mPonAbe1#chr19_hap1_hsa17",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr19_hap1_hsa17",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr19_hap1_hsa17.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr19_hap2_hsa17",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr19_hap2_hsa17",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr19_hap2_hsa17.bb",
+          "priority": "25.47",
+          "group": "varRep",
+          "shortLabel": "chr19_hap2_hsa17",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr19_hap2_hsa17",
+      "description": "mPonAbe1#chr19_hap2_hsa17",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr19_hap2_hsa17",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr19_hap2_hsa17.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr20_hap1_hsa19",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr20_hap1_hsa19",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr20_hap1_hsa19.bb",
+          "priority": "25.48",
+          "group": "varRep",
+          "shortLabel": "chr20_hap1_hsa19",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr20_hap1_hsa19",
+      "description": "mPonAbe1#chr20_hap1_hsa19",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr20_hap1_hsa19",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr20_hap1_hsa19.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr20_hap2_hsa19",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr20_hap2_hsa19",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr20_hap2_hsa19.bb",
+          "priority": "25.49",
+          "group": "varRep",
+          "shortLabel": "chr20_hap2_hsa19",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr20_hap2_hsa19",
+      "description": "mPonAbe1#chr20_hap2_hsa19",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr20_hap2_hsa19",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr20_hap2_hsa19.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr21_hap1_hsa20",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr21_hap1_hsa20",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr21_hap1_hsa20.bb",
+          "priority": "25.50",
+          "group": "varRep",
+          "shortLabel": "chr21_hap1_hsa20",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr21_hap1_hsa20",
+      "description": "mPonAbe1#chr21_hap1_hsa20",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr21_hap1_hsa20",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr21_hap1_hsa20.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychr21_hap2_hsa20",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chr21_hap2_hsa20",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chr21_hap2_hsa20.bb",
+          "priority": "25.51",
+          "group": "varRep",
+          "shortLabel": "chr21_hap2_hsa20",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychr21_hap2_hsa20",
+      "description": "mPonAbe1#chr21_hap2_hsa20",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chr21_hap2_hsa20",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chr21_hap2_hsa20.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqIdychrX_hap1_hsaX",
+          "type": "bigBed 9",
+          "longLabel": "mPonAbe1#chrX_hap1_hsaX",
+          "parent": "seqidy",
+          "bigDataUrl": "contrib/T2TPrimates/chrX_hap1_hsaX.bb",
+          "priority": "25.56",
+          "group": "varRep",
+          "shortLabel": "chrX_hap1_hsaX",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqIdychrX_hap1_hsaX",
+      "description": "mPonAbe1#chrX_hap1_hsaX",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (Non-Acro) - chrX_hap1_hsaX",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/chrX_hap1_hsaX.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "seqidyCHM13",
+          "mouseOverField": "name",
+          "type": "bigBed 9",
+          "longLabel": "T2T-CHM13",
+          "bigDataUrl": "contrib/T2TPrimates/CHM13v2.0_to_mPonAbe1v2.0.bb",
+          "itemRgb": "on",
+          "priority": "25.6",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/seqIdy.html\">contrib/T2TPrimates/seqIdy.html</a>",
+          "group": "varRep",
+          "shortLabel": "SeqIdy (T2T-CHM13)",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-seqidyCHM13",
+      "description": "T2T-CHM13",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SeqIdy (T2T-CHM13)",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/CHM13v2.0_to_mPonAbe1v2.0.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-seqidyCHM13-LinearBasicDisplay",
+          "tooltip": "jexl:get(feature,'name')"
+        }
+      ],
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
     },
     {
       "metadata": {
@@ -572,6 +2894,54 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.windowMasker.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "isoSeqBam1",
+          "type": "bam",
+          "longLabel": "IsoSeq 1",
+          "parent": "isoSeq",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.IsoSeq_1_v0.9.bam",
+          "priority": "51",
+          "group": "rna",
+          "shortLabel": "IsoSeq 1"
+        }
+      },
+      "category": ["mRNA and EST"],
+      "trackId": "GCF_028885655.2-isoSeqBam1",
+      "description": "IsoSeq 1",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "IsoSeq - 1",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.IsoSeq_1_v0.9.bam"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "isoSeqBam2",
+          "type": "bam",
+          "longLabel": "IsoSeq 2",
+          "parent": "isoSeq",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.IsoSeq_2_v0.9.bam",
+          "priority": "51",
+          "group": "rna",
+          "shortLabel": "IsoSeq 2"
+        }
+      },
+      "category": ["mRNA and EST"],
+      "trackId": "GCF_028885655.2-isoSeqBam2",
+      "description": "IsoSeq 2",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "IsoSeq - 2",
+      "type": "AlignmentsTrack",
+      "adapter": {
+        "type": "BamAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.IsoSeq_2_v0.9.bam"
       }
     },
     {
@@ -662,6 +3032,214 @@
       "adapter": {
         "type": "BigBedAdapter",
         "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/bbi/GCF_028885655.2_NHGRI_mPonAbe1-v2.1_pri.cpgIslandExtUnmasked.bb"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "ont5mC",
+          "type": "bigWig 0 100",
+          "longLabel": "ONT 5mC and 5hmC Methylation (Guppy 6.3.8)",
+          "viewLimits": "0:100",
+          "parent": "methylation",
+          "bigDataUrl": "contrib/T2TPrimates/winnowmap.dip.ONT.modkit_5mC.bw",
+          "priority": "61.2",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/epigenetics.html\">contrib/T2TPrimates/epigenetics.html</a>",
+          "group": "regulation",
+          "shortLabel": "ONT 5mC & 5hmC (Guppy 6.3.8)",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_028885655.2-ont5mC",
+      "description": "ONT 5mC and 5hmC Methylation (Guppy 6.3.8)",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Methylation - ONT 5mC & 5hmC (Guppy 6.3.8)",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/winnowmap.dip.ONT.modkit_5mC.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_028885655.2-ont5mC-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "scale": {
+                "domainMin": 0,
+                "domainMax": 100
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "ont5mC_CpG",
+          "type": "bigWig 0 1",
+          "longLabel": "ONT 5mC CpG Processed Methylation (Guppy 6.3.7)",
+          "viewLimits": "0:1",
+          "parent": "methylation",
+          "bigDataUrl": "contrib/T2TPrimates/minimap.dip.ONT.modbam2bed_5mC_CpG.bw",
+          "priority": "61.3",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/epigenetics.html\">contrib/T2TPrimates/epigenetics.html</a>",
+          "group": "regulation",
+          "shortLabel": "ONT 5mC CpG (Guppy 6.3.7)",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_028885655.2-ont5mC_CpG",
+      "description": "ONT 5mC CpG Processed Methylation (Guppy 6.3.7)",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Methylation - ONT 5mC CpG (Guppy 6.3.7)",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/minimap.dip.ONT.modbam2bed_5mC_CpG.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_028885655.2-ont5mC_CpG-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "scale": {
+                "domainMin": 0,
+                "domainMax": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "ont5mC_CpG_G638",
+          "type": "bigWig 0 1",
+          "longLabel": "ONT 5mC CpG Processed Methylation (Guppy 6.3.8)",
+          "viewLimits": "0:1",
+          "parent": "methylation",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.ONT_Guppy6.3.8_5mC.winnowmap_modkit_5mC_CpG_v1.0.bw",
+          "priority": "61.1",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/epigenetics.html\">contrib/T2TPrimates/epigenetics.html</a>",
+          "group": "regulation",
+          "shortLabel": "ONT 5mC CpG (Guppy 6.3.8)",
+          "visibility": "full"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_028885655.2-ont5mC_CpG_G638",
+      "description": "ONT 5mC CpG Processed Methylation (Guppy 6.3.8)",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Methylation - ONT 5mC CpG (Guppy 6.3.8)",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.ONT_Guppy6.3.8_5mC.winnowmap_modkit_5mC_CpG_v1.0.bw"
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "GCF_028885655.2-ont5mC_CpG_G638-LinearWiggleDisplay",
+          "encoding": {
+            "y": {
+              "scale": {
+                "domainMin": 0,
+                "domainMax": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repliSeq",
+          "type": "bigWig",
+          "longLabel": "Replication Sequencing",
+          "autoScale": "on",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0_RepliSeq_v1.0.bw",
+          "priority": "62",
+          "graphTypeDefault": "bar",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/repliseq.html\">contrib/T2TPrimates/repliseq.html</a>",
+          "gridDefault": "on",
+          "group": "regulation",
+          "maxHeightPixels": "100:32:16",
+          "visibility": "hide",
+          "shortLabel": "Repli-Seq"
+        }
+      },
+      "category": ["Regulation"],
+      "trackId": "GCF_028885655.2-repliSeq",
+      "description": "Replication Sequencing",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "Repli-Seq",
+      "type": "QuantitativeTrack",
+      "adapter": {
+        "type": "BigWigAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0_RepliSeq_v1.0.bw"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "access",
+          "mouseOverField": "name",
+          "type": "bigBed 3",
+          "longLabel": "Short Read Accessibility Mask",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.accessibility_mask.bb",
+          "priority": "81",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/accessibilityMask.html\">contrib/T2TPrimates/accessibilityMask.html</a>",
+          "group": "var",
+          "shortLabel": "SR Accessibility",
+          "visibility": "hide"
+        }
+      },
+      "category": ["var"],
+      "trackId": "GCF_028885655.2-access",
+      "description": "Short Read Accessibility Mask",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SR Accessibility",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.accessibility_mask.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-access-LinearBasicDisplay",
+          "tooltip": "jexl:get(feature,'name')"
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varPonAbe",
+          "longLabel": "Sumatran Orangutan",
+          "parent": "variant",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.pri.sumatran_orangutan.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
+          "group": "var",
+          "shortLabel": "Sumatran O.",
+          "visibility": "squish"
+        }
+      },
+      "category": ["var"],
+      "trackId": "GCF_028885655.2-varPonAbe",
+      "description": "Sumatran Orangutan",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "VariantCall - Sumatran O.",
+      "type": "VariantTrack",
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.pri.sumatran_orangutan.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
       }
     }
   ],

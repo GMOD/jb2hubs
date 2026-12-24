@@ -19,15 +19,15 @@
         "trackId": "GCF_034140825.1-ReferenceSequenceTrack",
         "adapter": {
           "type": "TwoBitAdapter",
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/034/140/825/GCF_034140825.1/GCF_034140825.1.2bit",
-          "chromSizes": "https://hgdownload.soe.ucsc.edu/hubs/GCF/034/140/825/GCF_034140825.1/GCF_034140825.1.chrom.sizes.txt"
+          "uri": "https://jbrowse.org/demos/ucsc/hubs/GCF/034/140/825/GCF_034140825.1/GCF_034140825.1.2bit",
+          "chromSizes": "https://jbrowse.org/demos/ucsc/hubs/GCF/034/140/825/GCF_034140825.1/GCF_034140825.1.chrom.sizes.txt"
         }
       },
       "refNameAliases": {
         "adapter": {
           "type": "RefNameAliasAdapter",
           "refNameColumnHeaderName": "ucsc",
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/034/140/825/GCF_034140825.1/GCF_034140825.1.chromAlias.txt"
+          "uri": "https://jbrowse.org/demos/ucsc/hubs/GCF/034/140/825/GCF_034140825.1/GCF_034140825.1.chromAlias.txt"
         }
       }
     },
@@ -779,7 +779,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/034/140/825/GCF_034140825.1/bbi/GCF_034140825.1_ASM3414082v1.ncbiRefSeq.bb",
+        "uri": "https://jbrowse.org/demos/ucsc/hubs/GCF/034/140/825/GCF_034140825.1/bbi/GCF_034140825.1_ASM3414082v1.ncbiRefSeq.bb",
         "aggregateField": "name2"
       },
       "formatDetails": {
@@ -1318,6 +1318,171 @@
                   "range": ["#fbdfb4", "#ebebeb"],
                   "names": [
                     "Matches the row above: the stretch with PSTOL1",
+                    "Matches the row above: either side of it"
+                  ]
+                }
+              }
+            },
+            "mark": {
+              "interpolate": "linear"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "GCF_034140825.1_sub1a_genes",
+      "name": "Genes, from proteins aligned to this genome's own sequence (Nipponbare)",
+      "assemblyNames": ["GCF_034140825.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "GCF_034140825.1.sub1a-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "GCF_034140825.1_sub1a_units",
+      "name": "The stretch that holds SUB1A (Nipponbare)",
+      "assemblyNames": ["GCF_034140825.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "GCF_034140825.1.sub1a-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "IR64.1_sub1a_genes",
+      "name": "Genes, from proteins aligned to this genome's own sequence (IR64#1)",
+      "assemblyNames": ["IR64.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "IR64.1.sub1a-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "IR64.1_sub1a_units",
+      "name": "The stretch that holds SUB1A (IR64#1)",
+      "assemblyNames": ["IR64.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "IR64.1.sub1a-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "Kasalath.1_sub1a_genes",
+      "name": "Genes, from proteins aligned to this genome's own sequence (Kasalath#1)",
+      "assemblyNames": ["Kasalath.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "Kasalath.1.sub1a-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "Kasalath.1_sub1a_units",
+      "name": "The stretch that holds SUB1A (Kasalath#1)",
+      "assemblyNames": ["Kasalath.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "Kasalath.1.sub1a-units.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "SL084.1_sub1a_genes",
+      "name": "Genes, from proteins aligned to this genome's own sequence (SL084#1)",
+      "assemblyNames": ["SL084.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "SL084.1.sub1a-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "SL084.1_sub1a_units",
+      "name": "The stretch that holds SUB1A (SL084#1)",
+      "assemblyNames": ["SL084.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "SL084.1.sub1a-units.bed"
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "rice_sub1a_rows",
+      "name": "SUB1A and the genes beside it in four rice genomes",
+      "assemblyNames": ["GCF_034140825.1", "IR64.1", "Kasalath.1", "SL084.1"],
+      "adapter": {
+        "type": "PAFAdapter",
+        "uri": "sub1a.paf",
+        "assemblyNames": ["GCF_034140825.1", "IR64.1", "Kasalath.1", "SL084.1"],
+        "assemblyNameToPanSN": {
+          "GCF_034140825.1": "Nipponbare#1",
+          "IR64.1": "IR64#1",
+          "Kasalath.1": "Kasalath#1",
+          "SL084.1": "SL084#1"
+        },
+        "attributeColumns": ["rp"]
+      },
+      "displays": [
+        {
+          "type": "MultiWaySyntenyDisplay",
+          "displayId": "rice_sub1a_rows-MultiWaySyntenyDisplay",
+          "rows": {
+            "labels": {
+              "GCF_034140825.1": "Reference: no SUB1A"
+            }
+          },
+          "laneGeneTracks": ["{assembly}_sub1a_genes"],
+          "laneTracks": [
+            {
+              "name": "",
+              "tracks": ["{assembly}_sub1a_units"],
+              "height": 8,
+              "marks": [
+                {
+                  "mark": "rect",
+                  "encoding": {
+                    "color": {
+                      "value": "#e08a1e"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "encoding": {
+            "color": {
+              "field": "name",
+              "scale": {
+                "type": "ordinal",
+                "domain": ["SUB1A", "SUB1A (broken)", "SUB1C", "SUB1B"],
+                "range": ["#1f5fa8", "#c0143c", "#888888", "#888888"]
+              }
+            }
+          },
+          "axis": {
+            "show": false
+          },
+          "labels": {
+            "lanes": {
+              "placement": "overlay"
+            }
+          },
+          "ribbons": {
+            "encoding": {
+              "opacity": 1,
+              "color": {
+                "field": "rp",
+                "scale": {
+                  "type": "ordinal",
+                  "domain": ["stretch", "flank"],
+                  "range": ["#fbdfb4", "#ebebeb"],
+                  "names": [
+                    "Matches the row above: the stretch with SUB1A",
                     "Matches the row above: either side of it"
                   ]
                 }

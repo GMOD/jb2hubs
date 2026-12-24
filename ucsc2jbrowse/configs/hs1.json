@@ -2211,6 +2211,86 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "varaico",
+          "type": "bigBed 9 +",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/gbdb/hs1/hubs/public/varaico.html\">varaico.html</a>",
+          "mouseOver": "<b>$hgncSymbol $variantOrigStrs</b> in: $author ($journal, $year) - $title <br> <b>Number of publications:</b> $articlesCount <br> <b>Variant Effect:</b> $variantEffect",
+          "visibility": "dense",
+          "shortLabel": "Varaico Variants",
+          "exonNumbers": "off",
+          "bigDataUrl": "/gbdb/hs1/bbi/varaico.bb",
+          "parent": "varsInPubs pack",
+          "noScoreFilter": "on",
+          "longLabel": "Varaico Variants extracted from full text publications, titles, and abstracts",
+          "dataVersion": "/gbdb/$D/bbi/varaicoVersion.txt",
+          "urls": "outlink=\"$$\" selectedPmid=\"https://www.ncbi.nlm.nih.gov/pubmed/$$\" rgene=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\""
+        }
+      },
+      "category": ["Phenotypes, Variants, and Literature"],
+      "trackId": "hs1-varaico",
+      "description": "Varaico Variants extracted from full text publications, titles, and abstracts",
+      "assemblyNames": ["hs1"],
+      "name": "Variants in Papers - Varaico Variants",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hs1/bbi/varaico.bb",
+        "disableGeneHeuristic": true
+      },
+      "formatDetails": {
+        "feature": "jexl:{'outlink':feature.outlink?(replaceAll((''+feature.outlink),',','')==(''+feature.outlink)?'<a href=\"'+split((''+feature.outlink),'|')[0]+'\">'+(split((''+feature.outlink),'|')[1]?split((''+feature.outlink),'|')[1]:(''+feature.outlink))+'</a>':feature.outlink):feature.outlink,'selectedPmid':feature.selectedPmid?(replaceAll((''+feature.selectedPmid),',','')==(''+feature.selectedPmid)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/pubmed/'+split((''+feature.selectedPmid),'|')[0]+'\">'+(split((''+feature.selectedPmid),'|')[1]?split((''+feature.selectedPmid),'|')[1]:(''+feature.selectedPmid))+'</a>':feature.selectedPmid):feature.selectedPmid,'rgene':feature.rgene?(replaceAll((''+feature.rgene),',','')==(''+feature.rgene)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.rgene),'|')[0]+'\">'+(split((''+feature.rgene),'|')[1]?split((''+feature.rgene),'|')[1]:(''+feature.rgene))+'</a>':feature.rgene):feature.rgene}"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hs1-varaico-LinearBasicDisplay",
+          "tooltip": "jexl:`<b>${get(feature,'hgncSymbol')} ${get(feature,'variantOrigStrs')}</b> in: ${get(feature,'author')} (${get(feature,'journal')}, ${get(feature,'year')}) - ${get(feature,'title')} <br> <b>Number of publications:</b> ${get(feature,'articlesCount')} <br> <b>Variant Effect:</b> ${get(feature,'variantEffect')}`"
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varaicoSuppl",
+          "type": "bigBed 9 +",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/gbdb/hs1/hubs/public/varaicoSuppl.html\">varaicoSuppl.html</a>",
+          "mouseOver": "<b>$hgncSymbol $variantOrigStrs</b> in: $author ($journal, $year) - $title <br> <b>Number of publications:</b> $articlesCount <br> <b>Variant Effect:</b> $variantEffect",
+          "visibility": "dense",
+          "shortLabel": "Varaico Variants (suppl)",
+          "exonNumbers": "off",
+          "bigDataUrl": "/gbdb/hs1/bbi/varaicoSuppl.bb",
+          "parent": "varsInPubs pack",
+          "noScoreFilter": "on",
+          "longLabel": "Varaico Variants extracted from Supplementary Data",
+          "dataVersion": "/gbdb/$D/bbi/varaicoVersion.txt",
+          "urls": "outlink=\"$$\" selectedPmid=\"https://www.ncbi.nlm.nih.gov/pubmed/$$\" rgene=\"https://www.ncbi.nlm.nih.gov/nuccore/$$\""
+        }
+      },
+      "category": ["Phenotypes, Variants, and Literature"],
+      "trackId": "hs1-varaicoSuppl",
+      "description": "Varaico Variants extracted from Supplementary Data",
+      "assemblyNames": ["hs1"],
+      "name": "Variants in Papers - Varaico Variants (suppl)",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/gbdb/hs1/bbi/varaicoSuppl.bb",
+        "disableGeneHeuristic": true
+      },
+      "formatDetails": {
+        "feature": "jexl:{'outlink':feature.outlink?(replaceAll((''+feature.outlink),',','')==(''+feature.outlink)?'<a href=\"'+split((''+feature.outlink),'|')[0]+'\">'+(split((''+feature.outlink),'|')[1]?split((''+feature.outlink),'|')[1]:(''+feature.outlink))+'</a>':feature.outlink):feature.outlink,'selectedPmid':feature.selectedPmid?(replaceAll((''+feature.selectedPmid),',','')==(''+feature.selectedPmid)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/pubmed/'+split((''+feature.selectedPmid),'|')[0]+'\">'+(split((''+feature.selectedPmid),'|')[1]?split((''+feature.selectedPmid),'|')[1]:(''+feature.selectedPmid))+'</a>':feature.selectedPmid):feature.selectedPmid,'rgene':feature.rgene?(replaceAll((''+feature.rgene),',','')==(''+feature.rgene)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+split((''+feature.rgene),'|')[0]+'\">'+(split((''+feature.rgene),'|')[1]?split((''+feature.rgene),'|')[1]:(''+feature.rgene))+'</a>':feature.rgene):feature.rgene}"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "hs1-varaicoSuppl-LinearBasicDisplay",
+          "tooltip": "jexl:`<b>${get(feature,'hgncSymbol')} ${get(feature,'variantOrigStrs')}</b> in: ${get(feature,'author')} (${get(feature,'journal')}, ${get(feature,'year')}) - ${get(feature,'title')} <br> <b>Number of publications:</b> ${get(feature,'articlesCount')} <br> <b>Variant Effect:</b> ${get(feature,'variantEffect')}`"
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "dbSNP155",
           "type": "vcfTabix",
           "html": "<a href=\"https://hgdownload.soe.ucsc.edu/gbdb/hs1/hubs/public/dbSNP155.html\">dbSNP155.html</a>",
