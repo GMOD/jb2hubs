@@ -61,7 +61,7 @@
       "type": "GraphTrack",
       "trackId": "mouse_minigraph_segments",
       "name": "Mouse strain pangenome, read from the walk file",
-      "description": "Zoomed out past 1,000 bp per pixel, this draws a coarser graph. It adds 5 large inversions that haplotypes here carry and the graph itself has no link for, each confirmed by a source outside the graph. The full-resolution graph, drawn zoomed in, does not hold them.",
+      "description": "Zoomed out past 1,000 bp per pixel, this draws a coarser graph. It adds 5 large inversions that haplotypes here carry and the graph itself has no direct link for, each confirmed by a source outside the graph.",
       "assemblyNames": ["mm39"],
       "adapter": {
         "type": "GfaTabixAdapter",
@@ -86,12 +86,17 @@
       "type": "GraphTrack",
       "trackId": "mouse_minigraph_tier",
       "name": "Mouse strain pangenome: variants under 10 kb folded (coarse tier)",
-      "description": "The coarse graph: variants under 10 kb folded into the reference. It adds 5 large inversions that haplotypes here carry and the graph itself has no link for, each confirmed by a source outside the graph.",
+      "description": "The coarse graph: variants under 10 kb folded into the reference. It adds 5 large inversions that haplotypes here carry and the graph itself has no direct link for, each confirmed by a source outside the graph.",
       "assemblyNames": ["mm39"],
       "adapter": {
         "type": "GfaTabixAdapter",
         "uri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.joined.fold10000",
         "format": 2,
+        "coarse": {
+          "uri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.joined.fold10000",
+          "format": 2,
+          "aboveBpPerPx": 0
+        },
         "assemblyNameToPanSN": {
           "mm39": "mm39"
         }

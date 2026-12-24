@@ -239,8 +239,8 @@ const MATRIX_HEIGHT_PX = 300
 // No segments or tier lane opens. The segments lane is the graph track itself,
 // and a view shows a track once. The graph cuts its own tier past the adapter's
 // `coarse.aboveBpPerPx`, which turns on the view's width, so a tier lane
-// switched by span would disagree with it: at 1000 px, HPRC's graph stays fine
-// up to ~1 Mb, and Arabidopsis's goes coarse at ~117 kb.
+// switched by span would disagree with it: a graph stays fine up to ~1 Mb at
+// 1000 px and ~1.5 Mb at 1500.
 //
 // The callset's matrix sits directly under the graph where the window can
 // draw it, in place of the bubbles lane: the graph draws each bubble, and the

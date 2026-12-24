@@ -90,8 +90,7 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'DEFB',
     fullName: 'Beta-defensin cluster',
     // One bubble of 1,113 segments, chr27:6,345,695-7,202,077. A 150 kb cut
-    // would start and end inside it, so the window is the bubble and draws
-    // from the coarse tier.
+    // would start and end inside it, so the window is the bubble.
     chrom: 'chr27',
     start: 6_341_000,
     end: 7_210_000,

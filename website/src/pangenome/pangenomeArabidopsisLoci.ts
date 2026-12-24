@@ -186,8 +186,8 @@ export const ARABIDOPSIS_PANGENOME_LOCI: PangenomeLocus[] = [
     gene: 'Chr4 knob',
     names: ['knob'],
     fullName: 'Chromosome 4 knob inversion',
-    // SyRI's widest call (Chr4:1,612,605-2,782,621) with flank. At 1.28 Mb
-    // the window draws from the coarse tier, where 13 accessions' walks leave
+    // SyRI's widest call (Chr4:1,612,605-2,782,621) with flank. A view under
+    // 1,281 px wide draws it from the coarse tier. 13 accessions' walks leave
     // TAIR10 at 1.61 Mb and rejoin it at 2.78 to 3.06 Mb, little of it
     // aligned inverted; the inversion shows in the SyRI rows.
     chrom: 'Chr4',
