@@ -446,7 +446,8 @@ test('a locus opens as one linear view with the graph over its lanes', () => {
 })
 
 // The hg38 config publishes the same tracks, from the UCSC trackDb or our
-// extension, so a reader finds one definition of each.
+// extension, so a reader finds one definition of each. The graph config reads our
+// copy of a UCSC file (pangenome-config/copyUcscFiles.sh).
 test('the other callsets are in the graph config as hg38 serves them', () => {
   const tracksOf = (url: URL) =>
     (
@@ -472,7 +473,11 @@ test('the other callsets are in the graph config as hg38 serves them', () => {
     const graph = graphTracks.find(t => t.trackId === id)
     const hg38 = hg38Tracks.find(t => t.trackId === id)
     assert.ok(graph && hg38, `${id} is in both configs`)
-    assert.deepEqual(graph.adapter, hg38.adapter, id)
+    const copied = JSON.stringify(hg38.adapter).replaceAll(
+      'https://hgdownload.soe.ucsc.edu/',
+      'https://jbrowse.org/demos/ucsc/',
+    )
+    assert.deepEqual(graph.adapter, JSON.parse(copied), id)
   }
 })
 
