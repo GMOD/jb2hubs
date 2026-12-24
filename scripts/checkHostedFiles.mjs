@@ -86,9 +86,9 @@ const configs = [
   )),
 ]
 // Two tiers folded at sizes of their own by the E. coli tutorials' builds, which
-// the one-version rule leaves out. No record names the version of either
+// the one-version rule leaves out. No record names the version of the second
 const ownBuilds = new Set([
-  `${demos}/ecoli_pangenome/ecoli_pggb.fold50`,
+  `${demos}/ecoli_pangenome/ecoli_pggb.joined.fold50`,
   `${demos}/ecoli_pangenome/cactus/ecoli_cactus.fold1000`,
 ])
 // gfa-to-tabix 6.4.0's release: a fold before it lost large changes made of
