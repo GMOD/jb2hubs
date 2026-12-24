@@ -4,6 +4,7 @@ import {
   enhanceConfigObject,
   generateJBrowseConfigsForMultiGenomeHub,
   readJBrowseConfig,
+  withDefaultGeneTrack,
   withoutV5Only,
   writeJsonIfChanged,
 } from 'hubtools'
@@ -74,7 +75,11 @@ const metadata = configs.map(
     // whether the entry is current.
     const enhanced = writeJsonIfChanged(
       configPath,
-      withoutV5Only(enhanceConfigObject(readJBrowseConfig(configPath))),
+      withoutV5Only(
+        enhanceConfigObject(
+          withDefaultGeneTrack(readJBrowseConfig(configPath)),
+        ),
+      ),
     )
     console.log(
       rawChanged || enhanced

@@ -295,14 +295,14 @@ selection.
   `gap`; `dbSnp155ClinVar` correctly does not match `clinvar`.
 - **The tracks the config's `defaultSession` opens.** The exception is derived
   from the session, so the two cannot disagree. `generateDefaultSessions.ts`
-  picks the best gene track an assembly has (`ncbiRefSeq`, `ncbiRefSeqCurated`,
-  `ncbiGene`, `refGene`, `ensGene`, `augustusGene`, `xenoRefGene`), and the
-  patterns know only the first three. Before this rule, 134 of the 238
-  assemblies opened a track their minimal config had dropped and booted to an
-  empty view: hg18/mm9 named `refGene`, danRer4 `ensGene`, the invertebrates
-  `augustusGene` or `xenoRefGene`. `generateDefaultSessions` therefore precedes
-  `minimalConfig` at the end of `src/buildConfigs.ts`, and the code there says
-  why.
+  picks the best gene track an assembly has by the rule GenArk hubs share
+  (`defaultGeneTrackId` in `hubtools/src/defaultGeneTrack.ts`), and the patterns
+  do not know `refGene`, `ensGene`, `augustusGene` or `xenoRefGene`. Before this
+  rule, 134 of the 238 assemblies opened a track their minimal config had
+  dropped and booted to an empty view: hg18/mm9 named `refGene`, danRer4
+  `ensGene`, the invertebrates `augustusGene` or `xenoRefGene`.
+  `generateDefaultSessions` therefore precedes `minimalConfig` at the end of
+  `src/buildConfigs.ts`, and the code there says why.
 
 `enhLutNer1`'s minimal config is empty because the assembly has no annotation to
 include.

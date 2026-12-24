@@ -3,6 +3,7 @@ import {
   enhanceConfigObject,
   generateJBrowseConfigForAssemblyHub,
   trixAdapter,
+  withDefaultGeneTrack,
 } from 'hubtools'
 
 import type {
@@ -16,7 +17,7 @@ import type {
 // this stays a pure transform: the whole config is assembled in memory and
 // written once, in the order the steps used to run as separate read-modify-write
 // passes (hub.txt -> NCBI GFF track + trix adapter + genetic codes -> extension
-// tracks -> liftOver synteny tracks -> enhance). That order is what the
+// tracks -> liftOver synteny tracks -> default gene track -> enhance). That order is what the
 // published configs hold, so keep it unless a reorder is the point.
 export interface HubBuildInput {
   accession: string
@@ -128,5 +129,7 @@ export function buildHubConfig({
     ),
   ]
 
-  return enhanceConfigObject(withExtension, { ucscDb: accession })
+  return enhanceConfigObject(withDefaultGeneTrack(withExtension), {
+    ucscDb: accession,
+  })
 }

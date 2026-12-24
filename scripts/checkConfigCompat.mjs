@@ -17,6 +17,7 @@
 //     track type throws out of config hydration, and a plugin url that fails to
 //     load rejects PluginLoader's Promise.all, which fails the whole session)
 //   - a plugin named by the config did not load
+//   - a track its default session names never opened
 //   - fewer tracks are readable than the config declares
 //   - a track, display or adapter type is one no loaded plugin registers
 //   - opening a track of some shape (track, display and adapter types) throws or brings
@@ -241,6 +242,9 @@ async function declaredContent(url, localBody) {
   return {
     plugins: config.plugins ?? [],
     trackCount: config.tracks?.length ?? 0,
+    sessionTracks: (config.defaultSession?.views ?? []).flatMap(
+      v => v.init?.tracks ?? [],
+    ),
     assemblyUrls: new Set(urlsIn(config.assemblies ?? [])),
     expectedPlugins: (config.plugins ?? [])
       .filter(p => !VENDORED_BY_HOST.has(p.name))
@@ -497,6 +501,26 @@ async function probe(browser, hostVersion, configUrl, declared, localBody) {
       return session?.tracks?.length ?? session?.jbrowse?.tracks?.length
     })
 
+    // The tracks the config's own session names, before anything else is opened.
+    // A host answers one it cannot open with a notification and an empty view.
+    if (!offline && !result.fatal) {
+      result.unopenedSessionTracks = await page
+        .waitForFunction(
+          expected => {
+            const w = /** @type {Record<string, any>} */ (window)
+            const session = w.JBrowseSession ?? w.__jbrowse_session
+            const open = (session?.views ?? []).flatMap(v =>
+              (v.tracks ?? []).map(t => t.configuration?.trackId),
+            )
+            return expected.every(id => open.includes(id))
+          },
+          { timeout },
+          declared.sessionTracks,
+        )
+        .then(() => [])
+        .catch(() => declared.sessionTracks)
+    }
+
     // Booting proves little about a track: v4.3.0 booted every config while
     // it failed each MafTrack on opening. Open one track of each shape and
     // fail on what the host refuses (an unknown type, a config it cannot
@@ -627,6 +651,8 @@ for (const name of configNames) {
         `no display type ${r.unknownDisplayTypes.join(', ')}`,
       r.unknownAdapterTypes?.length > 0 &&
         `no adapter type ${r.unknownAdapterTypes.join(', ')}`,
+      r.unopenedSessionTracks?.length > 0 &&
+        `its session did not open ${r.unopenedSessionTracks.join(', ')}`,
       ...(r.openFailures ?? []).map(f => `cannot open ${f}`),
       r.readableTracks !== undefined &&
         r.readableTracks < declared.trackCount &&

@@ -159,11 +159,10 @@ function parseTaxId(taxId: string | number | undefined) {
 // panel navigated to a gene symbol also opens the track the index hit came
 // from. Without the GFF3 a hub falls back to that bigBed (`-ncbiGene` on the
 // microbial hubs). Anything else opens what the config's own defaultSession
-// opens, which generateDefaultSessions already picked as the best gene track a
-// UCSC assembly has (refGene, ensGene, ...), rather than re-implementing that
-// order here. A GenArk defaultSession names no tracks at all, and a
-// GenBank-only hub has no NCBI annotation, so the last resort is its gene
-// predictions in UCSC's preference order.
+// opens, which hubtools' defaultGeneTrackId already picked as the best gene
+// track the assembly has (refGene, ensGene, ...), rather than re-implementing
+// that order here. The mouse strains' configs, rebuilt every 30 days, may still
+// name none, so the last resort is the gene predictions.
 function geneTrackFor(name: string, config: Config) {
   const ids = new Set(config.tracks?.map(t => t.trackId))
   const candidates = [

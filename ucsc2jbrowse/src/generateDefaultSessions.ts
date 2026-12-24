@@ -1,3 +1,5 @@
+import { defaultGeneTrackId } from 'hubtools'
+
 import type { DefaultSession, JBrowseConfig, UcscGenome } from './types.ts'
 import type { FinalizeStep } from './utils/finalizeStep.ts'
 
@@ -8,23 +10,6 @@ import type { FinalizeStep } from './utils/finalizeStep.ts'
 // does not exist in the config, which makes the hubs plugin fire its
 // Core-handleUnrecognizedAssembly handler and load the very same config again
 // as a connection, duplicating every track.
-/** the gene track a session on this config opens with, if it has one */
-export function defaultGeneTrackId(
-  config: JBrowseConfig,
-  assemblyName: string,
-) {
-  const trackIds = new Set(config.tracks.map(t => t.trackId))
-  return [
-    `${assemblyName}-ncbiRefSeq`,
-    `${assemblyName}-ncbiRefSeqCurated`,
-    `${assemblyName}-ncbiGene`,
-    `${assemblyName}-refGene`,
-    `${assemblyName}-ensGene`,
-    `${assemblyName}-augustusGene`,
-    `${assemblyName}-xenoRefGene`,
-  ].find(t => trackIds.has(t))
-}
-
 function generateDefaultSession(
   genome: UcscGenome,
   config: JBrowseConfig,

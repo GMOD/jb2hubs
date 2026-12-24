@@ -40,6 +40,7 @@ import { setImmediate } from 'timers/promises'
 
 import {
   alignmentSettings,
+  defaultGeneTrackId,
   enhanceConfigObject,
   fetchIncludes,
   fetchTextEntry,
@@ -85,10 +86,7 @@ import {
 } from './ensureTextSearchAdapters.ts'
 import { ensureUcscAssemblyNames } from './ensureUcscAssemblyNames.ts'
 import { addGencodeTracks } from './gencodeTracks.ts'
-import {
-  defaultGeneTrackId,
-  generateDefaultSessions,
-} from './generateDefaultSessions.ts'
+import { generateDefaultSessions } from './generateDefaultSessions.ts'
 import { readGroupPriorities } from './groupPriorities.ts'
 import { isTrackDb, isUcscGenomeList } from './guards.ts'
 import { applyUcscExtension, readUcscExtension } from './makeUcscExtensions.ts'

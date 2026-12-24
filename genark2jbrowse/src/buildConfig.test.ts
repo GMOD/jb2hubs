@@ -66,6 +66,32 @@ describe('buildHubConfig', () => {
     ])
   })
 
+  it('opens the NCBI GFF, else the best gene track of the hub, else none', () => {
+    const sessionTracks = (extra: Parameters<typeof build>[0]) =>
+      (
+        build(extra).defaultSession as {
+          views: { init: { tracks?: string[] } }[]
+        }
+      ).views[0]!.init.tracks
+    const withRefSeq = `${hubFileText}
+track ncbiRefSeq
+longLabel RefSeq
+shortLabel RefSeq
+bigDataUrl bbi/${acc}.ncbiRefSeq.bb
+type bigGenePred
+group genes
+visibility pack
+`
+    const gff = { fileName: gffName, geneticCodes: {}, circularRefNames: [] }
+    assert.deepEqual(sessionTracks({ hubFileText: withRefSeq, gff }), [
+      `${acc}-ncbiGff`,
+    ])
+    assert.deepEqual(sessionTracks({ hubFileText: withRefSeq }), [
+      `${acc}-ncbiRefSeq`,
+    ])
+    assert.equal(sessionTracks({}), undefined)
+  })
+
   it('adds the tracks of a file the hub includes', () => {
     const withInclude = `${hubFileText}\ninclude ${acc}.userTrackDb.txt\n`
     const includes = {

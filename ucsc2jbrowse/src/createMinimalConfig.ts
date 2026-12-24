@@ -45,9 +45,9 @@ export function shouldIncludeTrack(trackId: string) {
  * The tracks a config's own defaultSession opens, which have to survive the
  * filter or the minimal config boots to an empty view.
  *
- * generateDefaultSessions picks the best gene track an assembly actually has --
- * ncbiRefSeq, ncbiRefSeqCurated, ncbiGene, refGene, ensGene, augustusGene,
- * xenoRefGene -- and only the first three are names the patterns above know.
+ * generateDefaultSessions picks the best gene track an assembly actually has
+ * (hubtools' defaultGeneTrackId), and refGene, ensGene, augustusGene and
+ * xenoRefGene are not names the patterns above know.
  * Every UCSC assembly predating ncbiRefSeq therefore opened a track the minimal
  * config had dropped, which was 134 of the 238: hg18 and mm9 named refGene,
  * danRer4 ensGene, the invertebrates augustusGene or xenoRefGene. Deriving the

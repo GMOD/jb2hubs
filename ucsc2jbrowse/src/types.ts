@@ -15,7 +15,8 @@ export interface DefaultSession {
       // assembly has no gene track it recognizes), but hubtools'
       // makeDefaultSession -- what generateJBrowseConfigForAssemblyHub and
       // generateJBrowseConfigsForMultiGenomeHub emit -- writes an init with no
-      // `tracks` key at all, and generateDefaultSessions only runs for
+      // `tracks` key at all (the GenArk build adds one later, through
+      // withDefaultGeneTrack), and generateDefaultSessions only runs for
       // assemblies list.json still names. Declaring it required did not make it
       // present; it just moved the failure to runtime, where minimalTracks'
       // `for (const trackId of view.init.tracks)` throws on a session hubtools
