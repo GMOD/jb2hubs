@@ -20,9 +20,15 @@ import Pagination from './Pagination.tsx'
 import RedX from './RedX.tsx'
 import SearchBox from './SearchBox.tsx'
 import styles from './SearchPage.module.css'
-import { entryHref, isCurated, rankEntries } from './searchScoring.ts'
+import {
+  entryHref,
+  isCurated,
+  otherVersionsNote,
+  searchGenomes,
+} from './searchScoring.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
+import type { SearchResult } from './searchScoring.ts'
 
 const EXAMPLE_QUERIES = ['human', 'mouse', 'zebrafish', 'GCF_000001405']
 
@@ -73,13 +79,13 @@ export default function SearchPage() {
   // A chosen clade whose member list has not arrived is not "no clade": ranking
   // the whole index meanwhile showed results the filter would have excluded.
   const cladePending = !!clade && !cladeSets
-  const results = useMemo(() => {
+  const { entries: results, otherVersionsOf } = useMemo((): SearchResult => {
     const terms = searchTerms(rankedQuery)
     // A clade the file has no entry for matches nothing, never everything.
     const cladeSet = cladeSets?.get(clade)
     return terms.length === 0 || cladePending
-      ? []
-      : rankEntries(
+      ? { entries: [] }
+      : searchGenomes(
           index,
           terms,
           entry =>
@@ -197,6 +203,11 @@ export default function SearchPage() {
         <div className={styles.resultCount}>
           {results.length.toLocaleString()} results for &ldquo;{rankedQuery}
           &rdquo;
+        </div>
+      )}
+      {otherVersionsOf && (
+        <div className={styles.resultCount}>
+          {otherVersionsNote(otherVersionsOf)}
         </div>
       )}
       {results.length > 0 && (

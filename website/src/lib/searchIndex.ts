@@ -19,9 +19,10 @@ export type IndexEntry = [
   number, // ncbiStatus: bitfield of IS_REFERENCE | IS_SUPPRESSED
   number, // year the assembly was released, 0 if unknown
   number, // UCSC's preference order within the species (1 = first), 0 = unranked
-  string, // altAccession: the GC[AF] accession of a UCSC db, '' for GenArk
-  // names search matches but no page shows, for a UCSC db whose organism field
-  // is an abbreviated binomial: the common names GenArk gives the same taxon
+  string, // altAccession: a UCSC db's GC[AF] accessions, space-separated, '' for GenArk
+  // names search matches but no page shows: for a UCSC db whose organism field
+  // is an abbreviated binomial, the common names GenArk gives the same taxon,
+  // and for any row the everyday names of its taxon (everydayNames.ts)
   string[]?,
 ]
 

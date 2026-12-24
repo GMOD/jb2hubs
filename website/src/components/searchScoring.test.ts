@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { entryHref, scoreEntry, scoreTerm } from './searchScoring.ts'
+import {
+  entryHref,
+  scoreEntry,
+  scoreTerm,
+  searchGenomes,
+  singular,
+} from './searchScoring.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
 
@@ -255,6 +261,126 @@ describe('scoreEntry', () => {
     assert.ok(
       scoreEntry(ucscHg38, ['gca_000001405.15']) >
         scoreEntry(hg19, ['gca_000001405.15']),
+    )
+  })
+})
+
+// Rows as the index held them on 2026-12-24
+describe('searchGenomes', () => {
+  const row = (
+    accession: string,
+    commonName: string,
+    scientificName: string,
+    o: EntryOverrides = {},
+  ) => entry({ accession, commonName, scientificName, year: 2020, ...o })
+  const ucsc = { source: 'ucsc' }
+  const hg38 = row('hg38', 'Human', 'Homo sapiens', {
+    ...ucsc,
+    year: 2013,
+    assemblyName: 'GRCh38',
+    altAccession: 'GCA_000001405.15 GCF_000001405.40 GCA_000001405.29',
+  })
+  const hg19 = row('hg19', 'Human', 'Homo sapiens', {
+    ...ucsc,
+    year: 2009,
+    assemblyName: 'GRCh37',
+    altAccession: 'GCA_000001405.1 GCF_000001405.25',
+  })
+  const hs1 = row('hs1', 'Human', 'Homo sapiens', {
+    ...ucsc,
+    year: 2022,
+    assemblyName: 'T2T CHM13v2.0',
+    altAccession: 'GCA_009914755.4 GCF_009914755.1',
+  })
+  const mm39 = row('mm39', 'Mouse', 'Mus musculus', {
+    ...ucsc,
+    aliases: ['mouse', 'house mouse'],
+  })
+  const dm6 = row('dm6', 'D. melanogaster', 'Drosophila melanogaster', {
+    ...ucsc,
+    aliases: ['fly D.melanogaster', 'fly'],
+  })
+  const xenLae2 = row('xenLae2', 'African clawed frog', 'Xenopus laevis', ucsc)
+  const anoGam3 = row('anoGam3', 'A. gambiae', 'Anopheles gambiae', {
+    ...ucsc,
+    aliases: ['African malaria mosquito', 'mosquito'],
+  })
+  const rice = row('GCF_034140825.1', 'Japanese rice', 'Oryza sativa', {
+    aliases: ['rice'],
+  })
+  const index = [
+    row('GCA_040436485.1', 'rice moth (NJ 2024)', 'Corcyra cephalonica'),
+    row('GCF_026914185.1', 'wheat leaf rust', 'Puccinia triticina'),
+    row('GCF_018294505.1', 'bread wheat', 'Triticum aestivum'),
+    row('GCF_000006645.1', 'Pneumonia virus of mice', 'Murine virus', {
+      source: 'viral',
+    }),
+    row('GCF_000861345.1', 'Potato virus P', 'Potato virus P', {
+      source: 'viral',
+    }),
+    row('GCF_000226075.1', 'potato S.tuberosum', 'Solanum tuberosum'),
+    row('GCF_000005845.2', 'E. coli (K-12 MG1655)', 'Escherichia coli'),
+    row('GCF_000000009.1', 'phage HS1', 'phage HS1'),
+    rice,
+    hg38,
+    hg19,
+    hs1,
+    mm39,
+    dm6,
+    xenLae2,
+    anoGam3,
+  ]
+  const find = (query: string) =>
+    searchGenomes(index, query.toLowerCase().split(' '))
+  const first = (query: string) => find(query).entries[0]?.[0]
+
+  it('puts the organism above the pest, virus or namesake that starts with its name', () => {
+    assert.equal(first('rice'), rice[0])
+    assert.equal(first('wheat'), 'GCF_018294505.1')
+    assert.equal(first('potato'), 'GCF_000226075.1')
+    assert.equal(first('hs1'), 'hs1')
+    assert.equal(first('fly'), 'dm6')
+  })
+
+  it('reads a plural and leaves out a filler word', () => {
+    assert.equal(first('mice'), 'mm39')
+    assert.equal(first('humans'), first('human'))
+    assert.equal(first('human genome'), first('human'))
+    assert.equal(first('mouse reference genome'), 'mm39')
+    assert.deepEqual(
+      ['flies', 'finches', 'virus', 'grass', 'mus', 'mm39s'].map(singular),
+      ['fly', 'finch', undefined, undefined, undefined, undefined],
+    )
+  })
+
+  it('reads a separator written another way, or not at all', () => {
+    assert.equal(first('T2T-CHM13'), 'hs1')
+    assert.equal(first('T2T_CHM13'), 'hs1')
+    assert.equal(first('ecoli'), 'GCF_000005845.2')
+    assert.equal(first('hg 38'), 'hg38')
+  })
+
+  it('still ranks a row by its first borrowed name', () => {
+    assert.equal(first('african'), 'xenLae2')
+    assert.equal(first('potato virus'), 'GCF_000861345.1')
+  })
+
+  it('looks a versioned accession up, and says when it lists other versions', () => {
+    assert.equal(first('GCF_009914755.1'), 'hs1')
+    assert.equal(find('GCF_009914755.1').otherVersionsOf, undefined)
+    // the same number and version, two genomes
+    assert.equal(first('GCF_000001405.25'), 'hg19')
+    assert.equal(find('GCF_000001405.25').otherVersionsOf, undefined)
+    assert.equal(first('GCA_000001405.25'), 'hg38')
+    assert.equal(first('GCF_000001405.39'), 'hg38')
+    assert.equal(find('GCF_000001405.39').otherVersionsOf, 'GCF_000001405.39')
+    assert.deepEqual(find('GCF_123456789.1'), { entries: [] })
+  })
+
+  it('does not call an accession missing when a filter hides it', () => {
+    assert.deepEqual(
+      searchGenomes(index, ['gcf_000001405.40'], e => e[0] !== 'hg38'),
+      { entries: [] },
     )
   })
 })

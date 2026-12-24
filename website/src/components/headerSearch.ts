@@ -1,5 +1,5 @@
 import { loadSearchIndex } from '../lib/searchIndex.ts'
-import { entryHref } from './searchScoring.ts'
+import { entryHref, otherVersionsNote } from './searchScoring.ts'
 import {
   MIN_SUGGEST_LENGTH,
   suggestEntries,
@@ -63,6 +63,7 @@ function attach({
   // search rather than jumping to whichever assembly happens to rank first.
   let highlighted = -1
   let suggestions: IndexEntry[] = []
+  let otherVersionsOf: string | undefined
   let options: HTMLAnchorElement[] = []
 
   const shown = () => open && input.value.trim().length >= MIN_SUGGEST_LENGTH
@@ -163,7 +164,7 @@ function attach({
           status === 'ready' ? `No genomes match “${trimmed}”` : 'Loading…',
         )
       } else {
-        showMessage('')
+        showMessage(otherVersionsOf ? otherVersionsNote(otherVersionsOf) : '')
       }
       all.textContent = `See all results for “${trimmed}”`
       keepInViewport()
@@ -172,7 +173,9 @@ function attach({
   }
 
   const requery = () => {
-    suggestions = suggestEntries(index, input.value)
+    const result = suggestEntries(index, input.value)
+    suggestions = result.entries
+    otherVersionsOf = result.otherVersionsOf
     render()
   }
 

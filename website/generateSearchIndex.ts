@@ -3,8 +3,13 @@ import path from 'path'
 
 import { bareCommonName } from 'hubtools/commonName'
 
+import { EVERYDAY_NAMES } from './src/lib/everydayNames.ts'
 import { releaseYear } from './src/lib/releaseYear.ts'
 import { ncbiStatusOf } from './src/lib/searchIndex.ts'
+import {
+  parseCuratedAccessions,
+  ucscSearchAccessions,
+} from './src/lib/ucscSearchAccessions.ts'
 import { isProcessedHubList, readUcscGenomes } from './src/utils/hubListings.ts'
 import { readCheckedJson } from './src/utils/readJson.ts'
 
@@ -16,6 +21,21 @@ const ucscAliasesPath = path.join(import.meta.dirname, 'src/ucscAliases.json')
 
 const allHubs = readCheckedJson(allHubsPath, isProcessedHubList)
 const ucscGenomes = readUcscGenomes()
+const curatedPath = path.join(
+  import.meta.dirname,
+  '../ucsc2jbrowse/ncbiRefSeqAccessions.tsv',
+)
+const curatedAccessions = parseCuratedAccessions(
+  fs.readFileSync(curatedPath, 'utf-8'),
+)
+if (curatedAccessions.size === 0) {
+  throw new Error(`${curatedPath} names no accession; hg19 and hs1 need it`)
+}
+const searchAccessions = ucscSearchAccessions(
+  ucscGenomes,
+  curatedAccessions,
+  allHubs,
+)
 
 // UCSC packs "<date> (<assembly>/<db>)" into `description`, e.g.
 // "Dec. 2013 (GRCh38/hg38)". The assembly name is the last parenthetical up to
@@ -58,11 +78,24 @@ if (genarkCount === 0 || ucscCount === 0) {
   )
 }
 
+const hostedTaxa = new Set([
+  ...allHubs.map(h => h.taxonId),
+  ...Object.values(ucscGenomes).map(g => g.taxId),
+])
+const unknownTaxa = Object.keys(EVERYDAY_NAMES).filter(
+  id => !hostedTaxa.has(Number(id)),
+)
+if (unknownTaxa.length > 0) {
+  throw new Error(
+    `src/lib/everydayNames.ts names taxa we host nothing for: ${unknownTaxa.join(', ')}`,
+  )
+}
+
 // Array of arrays to avoid repeating key names 50K times; the fields are
 // documented on IndexEntry (src/lib/searchIndex.ts).
 const index: IndexEntry[] = allHubs
   .filter(h => h.accession)
-  .map(h => [
+  .map((h): IndexEntry => [
     h.accession,
     h.commonName,
     h.scientificName,
@@ -77,6 +110,10 @@ const index: IndexEntry[] = allHubs
     releaseYear(h.seqReleaseDate) || releaseYear(h.commonName),
     0,
     '',
+    // left off, not undefined, which JSON writes as null
+    ...((names): [string[]?] => (names ? [names] : []))(
+      EVERYDAY_NAMES[h.taxonId],
+    ),
   ])
 
 // UCSC names 50 of its dbs by an abbreviated binomial ("D. melanogaster",
@@ -126,6 +163,17 @@ function buildBorrowedNames() {
 
 const borrowedNames = buildBorrowedNames()
 
+// The everyday names go last: the first name sets the length tiebreak, and
+// "mosquito" there put anoGam3 above xenLae2 for "african".
+function matchOnlyNames(genome: { organism: string; taxId: number }) {
+  return [
+    ...new Set([
+      ...(borrowedNames.get(genome.organism) ?? []),
+      ...(EVERYDAY_NAMES[genome.taxId] ?? []),
+    ]),
+  ]
+}
+
 // Add UCSC genomes (hg38, mm39, etc.)
 for (const [id, genome] of Object.entries(ucscGenomes)) {
   index.push([
@@ -139,10 +187,8 @@ for (const [id, genome] of Object.entries(ucscGenomes)) {
     0,
     releaseYear(genome.description),
     ucscRanks.get(id) ?? 0,
-    // altAccession: the GC[AF] accession the sourceName records, so the db is
-    // reachable by accession search
-    /GC[AF]_\d+(?:\.\d+)?/.exec(genome.sourceName ?? '')?.[0] ?? '',
-    borrowedNames.get(genome.organism) ?? [],
+    (searchAccessions.get(id) ?? []).join(' '),
+    matchOnlyNames(genome),
   ])
 }
 
@@ -153,8 +199,8 @@ fs.writeFileSync(
   JSON.stringify(
     Object.fromEntries(
       Object.entries(ucscGenomes).flatMap(([id, genome]) => {
-        const names = borrowedNames.get(genome.organism)
-        return names?.length ? [[id, names]] : []
+        const names = matchOnlyNames(genome)
+        return names.length > 0 ? [[id, names]] : []
       }),
     ),
   ),

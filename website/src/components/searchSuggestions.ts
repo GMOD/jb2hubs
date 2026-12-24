@@ -1,9 +1,10 @@
 import { bareCommonName } from 'hubtools/commonName'
 
 import { searchTerms } from '../lib/searchTerms.ts'
-import { rankEntries } from './searchScoring.ts'
+import { searchGenomes } from './searchScoring.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
+import type { SearchResult } from './searchScoring.ts'
 
 // One character matches thousands of assemblies and ranks them almost
 // arbitrarily, so the header dropdown waits for a second character before it
@@ -16,12 +17,14 @@ export function suggestEntries(
   index: IndexEntry[],
   query: string,
   limit = MAX_SUGGESTIONS,
-) {
+): SearchResult {
   const trimmed = query.trim()
   const terms = searchTerms(trimmed)
-  return trimmed.length >= MIN_SUGGEST_LENGTH && terms.length > 0
-    ? rankEntries(index, terms).slice(0, limit)
-    : []
+  if (trimmed.length < MIN_SUGGEST_LENGTH || terms.length === 0) {
+    return { entries: [] }
+  }
+  const { entries, otherVersionsOf } = searchGenomes(index, terms)
+  return { entries: entries.slice(0, limit), otherVersionsOf }
 }
 
 // The assembly leads rather than the species: a query names one organism far

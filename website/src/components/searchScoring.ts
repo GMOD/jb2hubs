@@ -17,6 +17,33 @@ export function scoreTerm(term: string, field: string) {
   return 0
 }
 
+interface Name {
+  full: string
+  // `full` without a trailing abbreviated binomial: "potato S.tuberosum" and
+  // "fly D.melanogaster" name their organism in what comes before it. Empty for
+  // a virus, which is named after its host ("Potato virus P").
+  core: string
+}
+
+function nameOf(full: string, viral: boolean): Name {
+  return {
+    full,
+    core: viral ? '' : full.replace(/(\S) [a-z]\. ?[a-z-]+.*$/, '$1'),
+  }
+}
+
+// English names the thing last, so "bread wheat" is a wheat and "wheat leaf
+// rust" is not. A whole name beats that, and both beat a prefix.
+function scoreName(term: string, { full, core }: Name) {
+  return full === term
+    ? 6
+    : core === term
+      ? 5
+      : core.endsWith(` ${term}`)
+        ? 4
+        : scoreTerm(term, full)
+}
+
 // The GenBank and RefSeq accessions of one genome differ only in their prefix,
 // and a UCSC db records whichever one its sourceName happened to carry — hg38 is
 // GCA_000001405.15 while the GenArk row for the same genome is GCF_000001405.40.
@@ -30,12 +57,44 @@ function recency(year: number) {
   return year ? Math.min(1, Math.max(0, (year - 1995) / 35)) : 0
 }
 
+// Words that say what kind of thing is wanted, not which: "human genome"
+const FILLER = new Set([
+  'genome',
+  'genomes',
+  'assembly',
+  'assemblies',
+  'reference',
+])
+
 // A bare `gcf_` strips to nothing, and an empty term is a substring of every
-// row: typed alone it matched all 52,727. So it is not a term at all.
-function usableTerms(terms: string[]) {
-  return terms
+// row: typed alone it matched all 52,727. So it is not a term at all. A filler
+// word is one only when nothing else was typed.
+function usableTerms(rawTerms: string[]) {
+  const terms = rawTerms
     .map(term => term.trim())
     .filter(term => withoutAccessionPrefix(term) !== '')
+  const meaningful = terms.filter(term => !FILLER.has(term))
+  return meaningful.length > 0 ? meaningful : terms
+}
+
+const IRREGULAR_PLURALS: Record<string, string> = {
+  mice: 'mouse',
+  geese: 'goose',
+  wolves: 'wolf',
+  oxen: 'ox',
+}
+
+export function singular(term: string) {
+  const irregular = IRREGULAR_PLURALS[term]
+  return irregular
+    ? irregular
+    : term.length < 4 || !/^[a-z]+s$/.test(term) || /(ss|us|is)$/.test(term)
+      ? undefined
+      : term.endsWith('ies')
+        ? `${term.slice(0, -3)}y`
+        : /(x|sh|ch|o)es$/.test(term)
+          ? term.slice(0, -2)
+          : term.slice(0, -1)
 }
 
 // What scoring reads off an entry, lowercased and joined once per index rather
@@ -45,11 +104,14 @@ function usableTerms(terms: string[]) {
 // tiebreakers, which depend on the entry alone.
 interface Searchable {
   entry: IndexEntry
+  id: string
   // Without GenArk's parenthetical, which is scored with the assembly name
-  commonName: string
-  // Names the index borrowed for a UCSC db, matched like the common name
-  aliases: string[]
+  commonName: Name
+  // Names the index borrowed or was given, matched like the common name
+  aliases: Name[]
   scientificName: string
+  // Empty for a virus, whose first word is its host's
+  genus: string
   // Then the parenthetical, which in "human (GRCh38.p14 2022)" names the
   // assembly and its year. Scored as the common name, it outranked hg38's own
   // assembly field for "GRCh38", and put hs1 18th for "t2t", under rows such as
@@ -65,6 +127,7 @@ interface Searchable {
 const NO_ALIASES: string[] = []
 
 function prepare(entry: IndexEntry): Searchable {
+  const viral = entry[5] === 'viral'
   const commonName = entry[1].toLowerCase()
   const aliases = entry[11]?.length
     ? entry[11].map(name => name.toLowerCase())
@@ -77,20 +140,25 @@ function prepare(entry: IndexEntry): Searchable {
   const accessionText = `${accessions} ${withoutAccessionPrefix(accessions)}`
   return {
     entry,
-    commonName: bare,
-    aliases,
+    id: entry[0].toLowerCase(),
+    commonName: nameOf(bare, viral),
+    aliases: aliases.map(name => nameOf(name, false)),
     scientificName,
+    genus: viral ? '' : scientificName.split(' ', 1)[0]!,
     assemblyName: label ? `${assemblyName} ${label}` : assemblyName,
     accessionText,
     accessionTokens: ` ${accessionText} `,
     all: `${accessionText} ${commonName} ${aliases.join(' ')} ${scientificName} ${assemblyName}`,
-    bonus: tiebreak(entry, aliases[0] ? bareCommonName(aliases[0]) : bare),
+    bonus: tiebreak(
+      entry,
+      entry[5] === 'ucsc' && aliases[0] ? bareCommonName(aliases[0]) : bare,
+    ),
   }
 }
 
 // Tiebreakers between equally-matching rows, each band an order of magnitude
 // below the one above so a stronger signal always decides. They stay well
-// under 1 so they never outrank a better textual match. A row with borrowed
+// under 1 so they never outrank a better textual match. A UCSC db with borrowed
 // names is measured by the first of them, which is the name search matches it
 // by: "A. gambiae" is short because it is abbreviated, and put anoGam3 above
 // "African clawed frog" for "african".
@@ -141,51 +209,111 @@ function tiebreak(entry: IndexEntry, bareName: string) {
   return bonus
 }
 
-// A term as typed, and as it matches an accession with its GCA_/GCF_ dropped.
+// A term as typed, and the other spellings a row may hold it in.
 interface Term {
   text: string
+  // with its GCA_/GCF_ dropped
   accession: string
+  // "bats" -> "bat", matched as a whole word only
+  singular?: { text: string; word: RegExp }
+  // "t2t-chm13" -> "t2t chm13"
+  spaced?: string
+  // Any separators or none between the characters, for "ecoli" and "fruitfly"
+  loose?: RegExp
 }
 
-function prepareTerms(rawTerms: string[]): Term[] {
-  return usableTerms(rawTerms).map(text => ({
+function wholeWord(body: string) {
+  return `(?<![a-z0-9])(?:${body})(?![a-z0-9])`
+}
+
+function spread(text: string) {
+  return [...text.replace(/[^a-z0-9]/g, '')].join('[^a-z0-9]*')
+}
+
+function prepareTerm(text: string): Term {
+  const isAccession = /^gc[af]_/.test(text)
+  const one = singular(text)
+  const separated = !isAccession && /[a-z0-9][-_][a-z0-9]/.test(text)
+  const letters = spread(text)
+  // Not under three characters, which would match nearly anything. A term with
+  // a separator may stop mid-word ("umd-3" for UMD_3.1); one without has to end
+  // on a word, or "catro" is C. atrox.
+  const body = one ? `${letters}|${spread(one)}` : letters
+  const loosely =
+    !isAccession && text.replace(/[^a-z0-9]/g, '').length >= 3
+      ? new RegExp(separated ? `(?<![a-z0-9])(?:${body})` : wholeWord(body))
+      : undefined
+  return {
     text,
     accession: withoutAccessionPrefix(text),
-  }))
+    singular: one ? { text: one, word: new RegExp(wholeWord(one)) } : undefined,
+    spaced: separated ? text.replace(/[-_]/g, ' ') : undefined,
+    loose: loosely,
+  }
 }
 
-function scoreNames(term: string, commonName: string, aliases: string[]) {
-  let best = scoreTerm(term, commonName)
+function prepareTerms(rawTerms: string[]) {
+  return usableTerms(rawTerms).map(prepareTerm)
+}
+
+function scoreNames(term: string, commonName: Name, aliases: Name[]) {
+  let best = scoreName(term, commonName)
   for (const name of aliases) {
-    best = Math.max(best, scoreTerm(term, name))
+    best = Math.max(best, scoreName(term, name))
   }
   return best
 }
 
-function score(s: Searchable, terms: Term[]) {
-  if (terms.length === 0 || !terms.every(t => s.all.includes(t.accession))) {
-    return -1
+// The best match position across fields, using max (not sum) to avoid rewarding
+// incidental matches in multiple fields
+function scoreText(s: Searchable, text: string, accession = text) {
+  return Math.max(
+    scoreNames(text, s.commonName, s.aliases) * 4,
+    // Weighted equal to the common name: users type genus names ("Arabidopsis",
+    // "Drosophila", "Danio") at least as often, and ranking the common name
+    // higher put viruses named after a host above the host itself.
+    (text === s.genus ? 4 : scoreTerm(text, s.scientificName)) * 4,
+    // "hs1" is the db, not "phage HS1", whose whole name it also is
+    text === s.id ? 24 : 0,
+    // A whole accession outranks one it is a prefix of: GCA_000001405.1 is
+    // hg19, and as a prefix match it tied hg38's GCA_000001405.15, which then
+    // won on recency.
+    s.accessionTokens.includes(` ${accession} `)
+      ? 8
+      : scoreTerm(accession, s.accessionText) * 2,
+    scoreTerm(text, s.assemblyName),
+  )
+}
+
+// -1 when the row holds the term in no spelling
+function scoreOne(s: Searchable, term: Term, loosely: boolean) {
+  const typed = s.all.includes(term.accession)
+    ? scoreText(s, term.text, term.accession)
+    : -1
+  const one = term.singular
+  const best =
+    one && s.all.includes(one.text) && one.word.test(s.all)
+      ? Math.max(typed, scoreText(s, one.text))
+      : typed
+  return best >= 0
+    ? best
+    : term.spaced && s.all.includes(term.spaced)
+      ? scoreText(s, term.spaced)
+      : loosely && term.loose?.test(s.all)
+        ? 4
+        : -1
+}
+
+function score(s: Searchable, terms: Term[], loosely = false) {
+  let total = terms.length > 0 ? s.bonus : -1
+  for (const term of terms) {
+    const value = scoreOne(s, term, loosely)
+    if (value < 0) {
+      return -1
+    }
+    total += value
   }
-  // Score based on best match position per term, using max (not sum)
-  // across fields to avoid rewarding incidental matches in multiple fields
-  let total = 0
-  for (const { text, accession } of terms) {
-    total += Math.max(
-      scoreNames(text, s.commonName, s.aliases) * 4,
-      // Weighted equal to the common name: users type genus names ("Arabidopsis",
-      // "Drosophila", "Danio") at least as often, and ranking the common name
-      // higher put viruses named after a host above the host itself.
-      scoreTerm(text, s.scientificName) * 4,
-      // A whole accession outranks one it is a prefix of: GCA_000001405.1 is
-      // hg19, and as a prefix match it tied hg38's GCA_000001405.15, which then
-      // won on recency.
-      s.accessionTokens.includes(` ${accession} `)
-        ? 8
-        : scoreTerm(accession, s.accessionText) * 2,
-      scoreTerm(text, s.assemblyName),
-    )
-  }
-  return total + s.bonus
+  return total
 }
 
 export function scoreEntry(entry: IndexEntry, rawTerms: string[]) {
@@ -203,29 +331,126 @@ function searchable(index: IndexEntry[]) {
   return rows
 }
 
+type Include = (entry: IndexEntry) => boolean
+
+interface VersionedAccession {
+  prefix: string
+  digits: string
+  version: number
+}
+
+function parseVersioned(text: string): VersionedAccession | undefined {
+  const [, prefix, digits, version] =
+    /^(gc[af])_(\d{9})\.(\d+)$/.exec(text) ?? []
+  return prefix && digits
+    ? { prefix, digits, version: Number(version) }
+    : undefined
+}
+
+// How far a row is from the accession asked for; under 1 is that accession.
+// Then the next higher version a row records, which for a patch release is the
+// assembly it patches, then the same version under the other prefix.
+function accessionDistance(s: Searchable, want: VersionedAccession) {
+  let best = Infinity
+  for (const token of `${s.id} ${s.entry[10].toLowerCase()}`.split(' ')) {
+    const has = parseVersioned(token)
+    if (has?.digits === want.digits) {
+      const ahead = has.version - want.version
+      const samePrefix = has.prefix === want.prefix
+      const distance =
+        samePrefix && ahead === 0
+          ? token === s.id
+            ? 0
+            : 0.5
+          : samePrefix && ahead > 0
+            ? 1 + ahead / 1000
+            : !samePrefix && ahead === 0
+              ? 2
+              : 3 + Math.abs(ahead) / 1000
+      best = Math.min(best, distance)
+    }
+  }
+  return best
+}
+
+export interface SearchResult {
+  entries: IndexEntry[]
+  // The accession typed, when no row holds it and `entries` hold other versions
+  // of it
+  otherVersionsOf?: string
+}
+
+// A versioned accession is looked up, not text-matched: GRC keeps one number
+// across major versions, so GCA_000001405.25 (GRCh38.p10) and GCF_000001405.25
+// (GRCh37.p13) are different genomes, and the reader has to be told when what
+// is listed is not what was asked for.
+function searchAccession(
+  rows: Searchable[],
+  typed: string,
+  want: VersionedAccession,
+  include?: Include,
+): SearchResult {
+  const found = rows
+    .filter(s => s.accessionText.includes(want.digits))
+    .map(s => ({ s, distance: accessionDistance(s, want) }))
+    .filter(f => f.distance < Infinity)
+    .toSorted((a, b) => a.distance - b.distance || b.s.bonus - a.s.bonus)
+  // Judged before `include`, or a clade filter that hides the exact row would
+  // report it as missing.
+  const exact = found.filter(f => f.distance < 1)
+  const entries = (exact.length > 0 ? exact : found)
+    .map(f => f.s.entry)
+    .filter(entry => !include || include(entry))
+  return exact.length > 0 || entries.length === 0
+    ? { entries }
+    : { entries, otherVersionsOf: typed.toUpperCase() }
+}
+
+function searchText(rows: Searchable[], terms: string[], include?: Include) {
+  const query = prepareTerms(terms)
+  // "hg 38"
+  const joined = terms.length > 1 ? terms.join('') : undefined
+  const pass = (loosely: boolean) => {
+    const scored: { entry: IndexEntry; score: number }[] = []
+    if (query.length > 0) {
+      for (const s of rows) {
+        if (!include || include(s.entry)) {
+          const value = joined === s.id ? 100 : score(s, query, loosely)
+          if (value >= 0) {
+            scored.push({ entry: s.entry, score: value })
+          }
+        }
+      }
+    }
+    return scored
+  }
+  // Words run together ("ecoli", "fruitfly") are tried only when nothing
+  // matches as typed, so they cannot reorder a query that works.
+  const typed = pass(false)
+  const scored =
+    typed.length === 0 && query.some(t => t.loose) ? pass(true) : typed
+  return scored.toSorted((a, b) => b.score - a.score).map(s => s.entry)
+}
+
 // Best-first ranking over the whole index, shared by the search page and the
 // header typeahead so both order results the same way. `include` narrows the
 // candidates before scoring (the page's clade / reference-only filters). The
 // index is prepared on its first ranking and reused for every later one.
-export function rankEntries(
+export function searchGenomes(
   index: IndexEntry[],
   terms: string[],
-  include?: (entry: IndexEntry) => boolean,
-) {
-  const query = prepareTerms(terms)
-  const scored: { entry: IndexEntry; score: number }[] = []
-  if (query.length > 0) {
-    for (const s of searchable(index)) {
-      if (!include || include(s.entry)) {
-        const value = score(s, query)
-        if (value >= 0) {
-          scored.push({ entry: s.entry, score: value })
-        }
-      }
-    }
-  }
-  scored.sort((a, b) => b.score - a.score)
-  return scored.map(s => s.entry)
+  include?: Include,
+): SearchResult {
+  const rows = searchable(index)
+  const [first = '', ...others] = terms
+  const want = others.length === 0 ? parseVersioned(first) : undefined
+  return want
+    ? searchAccession(rows, first, want, include)
+    : { entries: searchText(rows, terms, include) }
+}
+
+export function otherVersionsNote(accession: string) {
+  return `${accession} isn’t listed here. These share its number but may be a different assembly; check the assembly name.`
 }
 
 // Someone deliberately designated this assembly as *the* one for its species —

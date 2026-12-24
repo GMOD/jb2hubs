@@ -56,20 +56,20 @@ const index = [hg19, hg38, genarkHuman]
 
 describe('suggestEntries', () => {
   it('puts an exact db-name match first', () => {
-    assert.equal(suggestEntries(index, 'hg19')[0], hg19)
+    assert.equal(suggestEntries(index, 'hg19').entries[0], hg19)
   })
 
   it('ignores case and surrounding whitespace', () => {
-    assert.equal(suggestEntries(index, '  HG19 ')[0], hg19)
+    assert.equal(suggestEntries(index, '  HG19 ').entries[0], hg19)
   })
 
   it('returns nothing below the minimum query length', () => {
-    assert.deepEqual(suggestEntries(index, 'h'), [])
-    assert.deepEqual(suggestEntries(index, ' '), [])
+    assert.deepEqual(suggestEntries(index, 'h').entries, [])
+    assert.deepEqual(suggestEntries(index, ' ').entries, [])
   })
 
   it('matches on species name across sources', () => {
-    const found = suggestEntries(index, 'homo sapiens')
+    const found = suggestEntries(index, 'homo sapiens').entries
     assert.equal(found.length, 3)
   })
 
@@ -90,12 +90,12 @@ describe('suggestEntries', () => {
         '',
       ])
     }
-    assert.equal(suggestEntries(many, 'human').length, MAX_SUGGESTIONS)
-    assert.equal(suggestEntries(many, 'human', 3).length, 3)
+    assert.equal(suggestEntries(many, 'human').entries.length, MAX_SUGGESTIONS)
+    assert.equal(suggestEntries(many, 'human', 3).entries.length, 3)
   })
 
   it('drops non-matching rows rather than ranking them low', () => {
-    assert.deepEqual(suggestEntries(index, 'mouse'), [])
+    assert.deepEqual(suggestEntries(index, 'mouse').entries, [])
   })
 })
 
