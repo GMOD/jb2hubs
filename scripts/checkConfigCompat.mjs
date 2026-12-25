@@ -595,7 +595,7 @@ const browser = await launch({
 
 if (offline) {
   console.log(
-    'UCSC outage drill: aborting every request to UCSC's bucket and hgdownload*.ucsc.edu.\n' +
+    'UCSC outage drill: aborting every request to the UCSC bucket and hgdownload*.ucsc.edu.\n' +
       'The real outage stalls rather than failing, so this tests whether the ' +
       'configs\nname only files we serve, not the hang itself.',
   )
