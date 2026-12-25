@@ -6,7 +6,7 @@ import type { AssemblySidecarTarget, JBrowseConfig } from 'hubtools'
 // UCSC browser launches a synteny view against. That view needs the hub's
 // chrom.sizes and chromAlias and not its 2bit, so these hubs carry both beside
 // config.json and the launch works while hgdownload does not. The other 99% of
-// hubs keep naming upstream (ADR 0003).
+// hubs read theirs from UCSC's bucket (ADR 0003).
 const UCSC_CHAIN = /^liftOver\.(?!GC[AF]_\d+\.\d+\s)\S+\s/m
 
 export function hasUcscChain(hubFileText: string) {

@@ -273,5 +273,4 @@ The consequence accepted above, a GenArk assembly failing whole while hgdownload
 is down, no longer holds. UCSC keeps a copy of `hubs/` in its public Amazon
 bucket, and every GenArk config names it for its chrom.sizes, aliases, 2bit and
 tracks. We store nothing for it. Losing the bucket would now cost what losing
-hgdownload did, and `moveToUcscBucket` taken out of `buildConfigsBatch.ts` plus
-a `./run.sh --configs-only` puts the configs back.
+hgdownload did.

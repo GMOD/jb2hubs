@@ -71,8 +71,16 @@ trap 'rm -rf "$ALL_META_FILE" "$NEEDS_INDEX_FILE" "$UPSTREAM_HUB_LIST" "$STALE_H
 # Phase 4, also the whole of --configs-only, which asks hgdownload for nothing.
 build_configs() {
   log "Listing the hub files in UCSC's Amazon bucket..."
-  node src/listBucketHubs.ts .bucketHubs.txt.gz ||
+  # run.sh's summary reports the marker
+  rm -f .bucket-listing-kept
+  if ! node src/listBucketHubs.ts .bucketHubs.txt.gz; then
+    if [ ! -f .bucketHubs.txt.gz ]; then
+      log "No listing of UCSC's bucket to build from; run 'node src/listBucketHubs.ts .bucketHubs.txt.gz' in genark2jbrowse/ once it answers"
+      exit 1
+    fi
     log "The listing failed; building from the last one"
+    touch .bucket-listing-kept
+  fi
   log "Building configs..."
   node src/buildConfigsBatch.ts "$@" <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
 
@@ -88,6 +96,7 @@ list_hubs() {
 if [ "$CONFIGS_ONLY" = true ]; then
   list_hubs
   build_configs
+  node src/moveMouseStrainsToBucket.ts
   log "Configs rebuilt from the files on disk"
   exit 0
 fi
@@ -292,6 +301,7 @@ if [ "$run_mouse_strains" = true ]; then
 
   log "Adding mm10 synteny tracks to mouse strain configs..."
   node src/createMouseStrainsChainTracks.ts
+  node src/moveMouseStrainsToBucket.ts
 
   log "Generating Ensembl mouse strains portal..."
   node src/processEnsemblMouseStrainsPortal.ts

@@ -554,7 +554,7 @@ export function isCurated(entry: IndexEntry) {
 
 // The genome a row opens in JBrowse: a UCSC row's accession field is its db, and
 // a GenArk row that is a UCSC db's assembly opens the db, as its own page does.
-// GRCh38.p14's hub is gone from hgdownload, so its GenArk config opens nothing.
+// GRCh38.p14's hub is gone from hgdownload, so its GenArk config opens an old copy.
 export function hostedGenome(entry: IndexEntry): HostedGenomeRef {
   return {
     accession: entry[0],

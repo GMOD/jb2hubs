@@ -11,9 +11,9 @@
 // config's RefNameAliasAdapter reads, so we read it too and rename at the source.
 //
 // The config itself is not one thing either. UCSC-native assemblies (hg38,
-// mm39 — anything the assembly index gives a `ucscDb`) have no GenArk hub: the
-// sharded path exists, but its 2bit and chromAlias 404 at hgdownload, so a
-// session pointed there opens with no sequence at all. Those take the curated
+// mm39 — anything the assembly index gives a `ucscDb`) have no GenArk hub
+// that UCSC still updates: hgdownload dropped it, and its bucket keeps an old
+// copy. Those take the curated
 // /ucsc/<db> config; everything else takes its GenArk hub. Same rule as
 // accessionToJbrowseUrl, which is where it was first worked out.
 

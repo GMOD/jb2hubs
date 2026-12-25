@@ -58,9 +58,10 @@ of returning an error.
   file (`hubtools/src/ucscBucket.ts`): a UCSC assembly's files are asked for one
   by one, GenArk's looked up in a listing (`listBucketHubs.ts`). It is refreshed
   monthly and serves some files hgdownload withholds for their licence, so
-  whether a track may ship is still asked of hgdownload.
+  whether a UCSC assembly's track may ship is still asked of hgdownload.
 - **Keep `pnpm check-track-urls` at its hgdownload budget**: 300 urls a run, 1 a
-  second. The bucket is asked for everything every night.
+  second. The bucket is asked every night for every file a UCSC assembly names;
+  GenArk's are checked by each build's listing.
 - **Respect the refusal mark** (`HGDOWNLOAD_BACKOFF_FILE`, `lib/common.sh`).
   hgdownload refuses us for hours after a burst. Whatever first meets the
   refusal touches the mark, and for the next hour nothing on this machine asks

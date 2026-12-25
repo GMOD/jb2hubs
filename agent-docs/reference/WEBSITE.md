@@ -110,9 +110,10 @@ The configs from before the change are on ada as
   gives the same organism; `everydayNames` is `src/lib/everydayNames.ts` (rice,
   corn, fly). `ucscDb` is the db a GenArk row's assembly is, by the accession
   page's own map (`mapAccessionsToUcsc`), and the row's JBrowse link opens that
-  db's config: GRCh38.p14's hub is gone from hgdownload, so its GenArk config
-  opens nothing. A bare number is looked up as a taxon id before it is matched
-  as text. `src/hooks/useSearchIndex.ts` fetches the index through the same
+  db's config: GRCh38.p14's GenArk hub is gone from hgdownload, and its config
+  opens from the copy UCSC's bucket keeps, which nobody updates. A bare number
+  is looked up as a taxon id before it is matched as text.
+  `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
 - A search may name a place as well as a genome: `hg38 BRCA1`,
   `mouse chr11:69,471,173-69,482,698`, a pasted UCSC link. `placeQuery.ts` reads

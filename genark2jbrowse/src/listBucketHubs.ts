@@ -10,6 +10,7 @@
 // comes back much shorter than the last one, which would send configs back to
 // hgdownload.
 import * as fs from 'fs'
+import { fileURLToPath } from 'url'
 import * as zlib from 'zlib'
 
 import {
@@ -26,6 +27,9 @@ const SHARED_FOLDERS = ['hubs/VGP/vgp577way/bbi/']
 
 const CONCURRENCY = 24
 const ATTEMPTS = 4
+// A tenth of the bucket's files are UCSC's archives of virus trees (UShER_*),
+// which no config names and which it could clear out at once. They are left out
+// of the list, so that this measures what the configs need.
 const SHORTEST = 0.95
 
 type Fetch = (
@@ -41,10 +45,15 @@ function values(xml: string, tag: string) {
   )
 }
 
-async function page(params: Record<string, string>, fetchPage: Fetch) {
+async function page(
+  params: Record<string, string>,
+  fetchPage: Fetch,
+  retryDelayMs: number,
+) {
   const url = `${UCSC_BUCKET}?${new URLSearchParams({ 'list-type': '2', ...params })}`
   let failure: unknown
   for (let i = 0; i < ATTEMPTS; i++) {
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs * i))
     try {
       const res = await fetchPage(url)
       const xml = await res.text()
@@ -59,31 +68,44 @@ async function page(params: Record<string, string>, fetchPage: Fetch) {
   throw failure
 }
 
-async function* pages(params: Record<string, string>, fetchPage: Fetch) {
+async function* pages(
+  params: Record<string, string>,
+  fetchPage: Fetch,
+  retryDelayMs: number,
+) {
   let token: string | undefined
   do {
     const xml = await page(
       { ...params, ...(token ? { 'continuation-token': token } : {}) },
       fetchPage,
+      retryDelayMs,
     )
     yield xml
     token = values(xml, 'NextContinuationToken')[0]
   } while (token)
 }
 
-export async function listBucketHubs(fetchPage: Fetch = defaultFetch) {
+export async function listBucketHubs(
+  fetchPage: Fetch = defaultFetch,
+  // Only the tests pass this, to spend their failures in no time.
+  retryDelayMs = 1000,
+) {
   const folders = [...SHARED_FOLDERS]
   for (const prefix of HUB_ROOTS) {
-    for await (const xml of pages({ prefix, delimiter: '/' }, fetchPage)) {
+    for await (const xml of pages(
+      { prefix, delimiter: '/' },
+      fetchPage,
+      retryDelayMs,
+    )) {
       folders.push(...values(xml, 'Prefix').filter(p => p !== prefix))
     }
   }
   const files: string[] = []
   await mapWithConcurrency(folders, CONCURRENCY, async prefix => {
-    for await (const xml of pages({ prefix }, fetchPage)) {
+    for await (const xml of pages({ prefix }, fetchPage, retryDelayMs)) {
       const sizes = values(xml, 'Size')
       values(xml, 'Key').forEach((key, i) => {
-        if (Number(sizes[i]) > 0) {
+        if (Number(sizes[i]) > 0 && !key.includes('/UShER_')) {
           files.push(key.slice('hubs/'.length))
         }
       })
@@ -118,7 +140,7 @@ export function bucketHubLookup(listPath: string) {
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2]
   if (!out) {
     console.error('usage: listBucketHubs.ts <out.txt.gz>')

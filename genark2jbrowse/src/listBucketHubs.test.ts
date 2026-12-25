@@ -40,10 +40,11 @@ test('lists every page of every folder, and no empty file', async () => {
           `${contents([
             ['hubs/GCA/000/a.2bit', 9],
             ['hubs/GCA/000/empty.vcf.gz', 0],
+            ['hubs/GCA/000/UShER_2024/tree.pb.gz', 8],
           ])}<NextContinuationToken>a+b=</NextContinuationToken>`,
         )
   })
-  assert.deepEqual(files.sort(), [
+  assert.deepEqual(files.toSorted(), [
     'GCA/000/a.2bit',
     'GCA/000/b&c.bb',
     'VGP/way.bb',
@@ -52,11 +53,14 @@ test('lists every page of every folder, and no empty file', async () => {
 
 test('a page that never answers fails the listing', async () => {
   await assert.rejects(
-    listBucketHubs(() => answer('', 503)),
+    listBucketHubs(() => answer('', 503), 0),
     /HTTP 503/,
   )
   await assert.rejects(
-    listBucketHubs(() => Promise.resolve(new Response('<ListBucketResult>'))),
+    listBucketHubs(
+      () => Promise.resolve(new Response('<ListBucketResult>')),
+      0,
+    ),
   )
 })
 

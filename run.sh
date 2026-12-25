@@ -446,6 +446,7 @@ elif [ "$DRY_RUN" = false ]; then
   # Each gate a SKIP_* variable let past, so a skipped check is on record
   GATES="pangenome gate: $PANGENOME_GATE"
   [ -n "${SKIP_CONFIG_GATE:-}" ] && GATES="$GATES | config gates: SKIPPED by SKIP_CONFIG_GATE=1"
+  [ -f genark2jbrowse/.bucket-listing-kept ] && GATES="$GATES | UCSC bucket listing: FAILED, GenArk built from the last one"
   log "=== RUN SUMMARY === genark data: $(describe "$GENARK_CHANGED") | ucsc data: $(describe "$UCSC_CHANGED") | website source: $(describe "$WEBSITE_CHANGED") | website deployed: $WEBSITE_DEPLOYED | staging deployed: $STAGING_DEPLOYED | $LOAD_TIMES | $GATES"
 
   # Scoped to pipeline-generated paths, in the add, the check and the commit,
