@@ -60,7 +60,9 @@ const WORKSPACE = new Set(
 )
 
 const leftOut = file =>
-  /(^|\/)[^/]*\.test\.[^/]*$|\.md$|(^|\/)\.[^/]*-uploaded(\.json)?$/.test(file)
+  /(^|\/)[^/]*\.test\.[^/]*$|\.md$|(^|\/)known-places\.tsv$|(^|\/)\.[^/]*-uploaded(\.json)?$/.test(
+    file,
+  )
 
 // An .astro file's imports are in its frontmatter and its <script> blocks,
 // whose bodies esbuild cannot parse (a frontmatter may return), so it reads

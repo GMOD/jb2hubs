@@ -1,0 +1,202 @@
+// A fault planted for each surface of checkKnownPlaces.ts: each surface's raw
+// input goes through the code that turns it into statements, then the judge.
+// No network: the unreadable files are on a closed port.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+
+import { PANGENOME_DATASETS } from '../website/src/pangenome/pangenomeDataset.ts'
+import { structuralForms } from '../website/src/pangenome/pangenomeSvStates.ts'
+import {
+  COLUMNS,
+  READERS,
+  TABLE,
+  checkPlaces,
+  eventStatements,
+  exitCode,
+  parsePlaces,
+  parseShared,
+  rowStatements,
+  tableStatements,
+  withShared,
+} from './checkKnownPlaces.ts'
+
+import type { PangenomeDataset } from '../website/src/pangenome/pangenomeDataset.ts'
+import type { Statement } from './checkKnownPlaces.ts'
+
+const HAPS = ['A#1', 'B#1', 'C#1', 'D#1']
+
+// A loss of `bp` at 1-based `start` carried by the first `n` haplotypes
+const SOURCES: Record<
+  'rows' | 'table' | 'events',
+  (start: number, bp: number, n: number) => Statement[]
+> = {
+  rows: (start, bp, n) =>
+    rowStatements(
+      structuralForms(
+        [
+          {
+            chrom: 'chr1',
+            start: start - 1,
+            end: start - 1 + bp,
+            id: 'x',
+            states: `1:-${bp}`,
+            genotypes: HAPS.map((_, i) => (i < n ? '1' : '0')).join(''),
+          },
+        ],
+        HAPS,
+        1,
+      ),
+    ),
+  table: (start, bp, n) =>
+    tableStatements(
+      `##x\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tA\tB`,
+      [
+        `chr1\t${start - 1}\t.\t${'A'.repeat(bp + 1)}\tA\t.\t.\t.\tGT\t${n > 0 ? 1 : 0}|${n > 1 ? 1 : 0}\t${n > 2 ? 1 : 0}|${n > 3 ? 1 : 0}`,
+      ],
+    ),
+  events: (start, bp, n) =>
+    eventStatements(
+      [
+        {
+          start: start - 1,
+          end: start + bp,
+          leavePos: start - 1,
+          leaveStrand: '+',
+          rejoinPos: start + bp,
+          rejoinStrand: '+',
+          ownBp: 0,
+          haps: HAPS.map((_, i) => i).slice(0, n),
+        },
+      ],
+      HAPS,
+    ),
+}
+
+const table = (...rows: string[][]) =>
+  parsePlaces([COLUMNS.join('\t'), ...rows.map(r => r.join('\t'))].join('\n'))
+const none = (surface: string, until = '') => [
+  'n',
+  'hprc',
+  surface,
+  'chr1:9,000-20,000',
+  '*',
+  'none',
+  '',
+  '',
+  '',
+  '',
+  '',
+  'why',
+  until,
+]
+const states = (surface: string) => [
+  's',
+  'hprc',
+  surface,
+  'chr1:9,000-20,000',
+  '*',
+  'states',
+  'deletion',
+  '10000',
+  '14999',
+  '100',
+  '3',
+  'why',
+  '',
+]
+
+async function run(row: string[], statements: Statement[]) {
+  const read = () => Promise.resolve(statements)
+  const results = await checkPlaces(table(row), PANGENOME_DATASETS, {
+    rows: read,
+    table: read,
+    events: read,
+  })
+  return exitCode(results)
+}
+
+for (const [surface, stated] of Object.entries(SOURCES)) {
+  test(`${surface}: a false loss at a none place fails`, async () => {
+    assert.equal(await run(none(surface), stated(10_000, 500, 4)), 0)
+    assert.equal(await run(none(surface), stated(10_000, 5000, 1)), 1)
+  })
+
+  test(`${surface}: a states place holds, and fails on each fault`, async () => {
+    const row = states(surface)
+    assert.equal(await run(row, stated(10_000, 5000, 3)), 0, 'clean')
+    assert.equal(await run(row, []), 1, 'missing')
+    assert.equal(await run(row, stated(10_000, 5200, 3)), 1, 'end moved')
+    assert.equal(await run(row, stated(10_000, 5000, 2)), 1, 'too few')
+  })
+
+  test(`${surface}: an until note on a row that passes fails`, async () => {
+    const row = none(surface, 'a fix')
+    assert.equal(await run(row, stated(10_000, 5000, 1)), 0, 'waiting')
+    assert.equal(await run(row, []), 1, 'note outlived its reason')
+  })
+
+  test(`${surface}: a file that cannot be read gives 2`, async () => {
+    const gone = 'http://127.0.0.1:9/gone'
+    const hprc = PANGENOME_DATASETS.find(d => d.id === 'hprc')!
+    const broken = {
+      ...hprc,
+      walksUrl: gone,
+      graphVcf: { ...hprc.graphVcf!, url: gone },
+      graphBrowser: { ...hprc.graphBrowser, configUrl: gone },
+    } as PangenomeDataset
+    const results = await checkPlaces(table(none(surface)), [broken], READERS)
+    assert.equal(exitCode(results), 2, results[0]?.line)
+  })
+}
+
+test('the shipped table parses and names datasets that have its surface', () => {
+  for (const place of parsePlaces(fs.readFileSync(TABLE, 'utf8'))) {
+    const dataset = PANGENOME_DATASETS.find(d => d.id === place.dataset)
+    assert.ok(dataset, place.name)
+    assert.ok(place.surface !== 'table' || dataset.graphVcf, place.name)
+  }
+})
+
+const sharedRows = (...rows: string[]) =>
+  parseShared(
+    [
+      '# page\tsequence\tstart\tend\tfold\texpect\tfrom\tto\tleast\tuntil\twhat',
+      ...rows,
+    ].join('\n'),
+  )
+const shared = (expect: string, fold = '100') =>
+  `human\tGRCh38#0#chr1\t1\t2\t${fold}\t${expect}\t10000\t14999\t${expect === 'deleted' ? 3 : '.'}\t.\twhy`
+
+async function runShared(expect: string, statements: Statement[]) {
+  const read = () => Promise.resolve(statements)
+  return exitCode(
+    await checkPlaces(sharedRows(shared(expect)), PANGENOME_DATASETS, {
+      rows: read,
+      table: read,
+      events: read,
+    }),
+  )
+}
+
+test('a shared deleted row holds only with both ends within 1 kb', async () => {
+  assert.equal(await runShared('deleted', SOURCES.rows(10_000, 5000, 3)), 0)
+  assert.equal(await runShared('deleted', SOURCES.rows(11_500, 5000, 3)), 1)
+  assert.equal(await runShared('deleted', SOURCES.rows(10_000, 5000, 2)), 1)
+})
+
+test('a shared not row fails on its own loss and no other beside it', async () => {
+  assert.equal(await runShared('not', SOURCES.rows(10_000, 5000, 1)), 1)
+  assert.equal(await runShared('not', SOURCES.rows(10_000, 9000, 4)), 0)
+})
+
+test('shared tier and bubbles rows are left, and ours take a row over', () => {
+  const rows = sharedRows(
+    shared('deleted'),
+    shared('deleted', 'tier'),
+    shared('not', 'bubbles'),
+  )
+  assert.equal(rows.length, 1)
+  assert.equal(withShared(table(states('rows')), rows).length, 1)
+  assert.equal(withShared(table(states('table')), rows).length, 2)
+})

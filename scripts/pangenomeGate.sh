@@ -133,6 +133,7 @@ staging)
     echo "==> check-pangenome-launches --dataset $id --site $site"
     node scripts/checkPangenomeLaunches.mjs --dataset "$id" --site "$site" || failed+=("check-pangenome-launches --dataset $id")
   done
+  node scripts/checkKnownPlaces.ts || failed+=("check-known-places")
   if [ ${#failed[@]} -gt 0 ]; then
     echo "Pangenome gate: ${#failed[@]} check(s) failed on $site, so production stays refused:" >&2
     printf '  %s\n' "${failed[@]}" >&2

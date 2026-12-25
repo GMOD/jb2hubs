@@ -1,0 +1,108 @@
+# Places the /pangenomes pages are held to, every day, by scripts/checkKnownPlaces.ts.
+#   none    no loss or replacement of 1 kb or more stated there for the haplotype
+#   states  the change, by kind, its start and end within `off` bp, in `haplotypes` haplotypes or more
+# The rows surface is also held to gfa-to-tabix's scripts/check-deletions/known-variants.tsv, so a
+# place listed there is not repeated here. A row here with a shared row's ends takes its place.
+# window, start and end are 1-based. A row with `until` waits for that fix: it fails nothing
+# today, and once it passes the check fails until the note is removed.
+name	dataset	surface	window	haplotype	expect	kind	start	end	off	haplotypes	why	until
+human-chr2-clip	hprc	rows	chr2:88,800,000-88,825,000	*	none						false: 10 kb of contig the graph left out, told as replaced	
+human-IGH-clip	hprc	rows	chr14:106,045,000-106,067,000	*	none						false: 13 kb of contig the graph left out, told as replaced	
+human-reference-gap	hprc	rows	chr2:97,430,001-97,500,000	*	none						false: GRCh38's own 50 kb gap	the rows of tonight's deploy
+human-chr16-assembly-gap	hprc	rows	chr16:30,310,000-33,910,000	NA18879#1	none						false: a gap in its assembly	
+mouse-chr12-N	mouse	rows	chr12:23,864,871-23,994,788	C57BL_6NJ	none						false: its assembly holds 200 N there	the rows of tonight's deploy
+tomato-chr1-graph-length	tomato	rows	chr1:12,244,784-12,362,165	habrochaites_LA1777	none						false: its contig is as long as the reference; the graph allele length was stated	the rows of tonight's deploy
+tomato-chr1-across-gap	tomato	rows	chr6:14,618,307-14,925,904	cerasiforme_BGV006232	none						false: the call was read across a run of N	the rows of tonight's deploy
+cattle-chr27-gap	bovine	table	chr27:6,345,695-7,202,078	ANG	none						false: 500 N in the Angus assembly	cattle's fix
+human-reference-gap	hprc	table	chr2:97,439,619-97,439,620	*	none						false: GRCh38's own 50 kb gap	the deploy after that, which fixes the variant tables and event marks
+human-chr11-inversion	hprc	table	chr11:49,715,166-49,715,167	*	none						false: an inversion written as a deletion plus an insertion	the deploy after that, which fixes the variant tables and event marks
+human-chr11-same-sequence	hprc	table	chr11:118,721,014-118,721,015	*	none						false: the same sequence lost and gained	the deploy after that, which fixes the variant tables and event marks
+human-chrX-merged	hprc	table	chrX:3,769,372-3,780,000	HG03050#2	none						false: merged from a neighbouring loss at 3,785,382	the deploy after that, which fixes the variant tables and event marks
+dog-chr16-gap	dog	table	chr16:14,660,000-14,760,000	Cairn_CA611	none						false: 81 kb read across a gap	
+human-chr11-turned	hprc	events	chr11:50,154,879-50,324,222	*	none						false: the reference turned round, told as replaced	the deploy after that, which fixes the variant tables and event marks
+human-chr16-assembly-gap	hprc	events	chr16:30,310,000-33,910,000	NA18879#1	none						false: a gap in its assembly	
+CFHR3-CFHR1	hprc	table	chr1:196,740,001-196,850,000	*	states	deletion	196758727	196843410	1000	124	CFHR3-CFHR1 deletion, Hughes et al. 2006 doi:10.1038/ng1890	
+CFHR3-CFHR1	hprc	events	chr1:196,740,001-196,850,000	*	states	deletion	196759450	196844134	1000	124	CFHR3-CFHR1 deletion, Hughes et al. 2006 doi:10.1038/ng1890	
+RHD	hprc	events	chr1:25,260,001-25,370,000	*	states	deletion	25265419	25335745	1000	77	RHD deletion, Wagner and Flegel 2000 PMID 10845894	
+UGT2B17	hprc	events	chr4:68,500,001-68,650,000	*	states	deletion	68508115	68625428	1000	206	UGT2B17 deletion, Wilson et al. 2004 doi:10.1016/j.ygeno.2004.06.011	
+HBA-3.7	hprc	rows	chr16:130,001-185,000	*	states	deletion	172431	176234	200	27	-alpha3.7, Embury et al. 1980 doi:10.1172/JCI109984	
+HBA-3.7	hprc	table	chr16:130,001-185,000	*	states	deletion	172419	176222	200	27	-alpha3.7, Embury et al. 1980 doi:10.1172/JCI109984	
+HP1	hprc	rows	chr16:72,040,001-72,090,000	*	states	deletion	72057662	72059376	200	170	Hp1, the reference being Hp2, Maeda et al. 1984 doi:10.1038/309131a0	
+HP1	hprc	table	chr16:72,040,001-72,090,000	*	states	deletion	72057481	72059195	200	170	Hp1, the reference being Hp2, Maeda et al. 1984 doi:10.1038/309131a0	
+CYP2D6*5	hprc	rows	chr22:42,120,001-42,140,000	*	states	deletion	42123718	42135869	1000	18	CYP2D6*5, Gaedigk et al. 1991 PMID 1673290	
+CYP2D6*5	hprc	table	chr22:42,120,001-42,140,000	*	states	deletion	42123232	42135383	1000	18	CYP2D6*5, Gaedigk et al. 1991 PMID 1673290	
+GSTT1	hprc	rows	chr22:23,900,001-24,050,000	*	states	insertion	24001843	24001842	1000	192	GSTT1's 54 kb, absent from GRCh38, Sprenger et al. 2000 doi:10.1097/00008571-200008000-00009	
+GSTT1	hprc	table	chr22:23,900,001-24,050,000	*	states	insertion	24001380	24001380	1000	192	GSTT1's 54 kb, absent from GRCh38, Sprenger et al. 2000 doi:10.1097/00008571-200008000-00009	
+FLNA-EMD	hprc	rows	chrX:154,340,001-154,440,000	*	states	inversion	154347246	154384868	1000	171	FLNA-EMD inversion, Small et al. 1997 doi:10.1038/ng0597-96	
+FLNA-EMD	hprc	table	chrX:154,340,001-154,440,000	*	states	inversion	154347248	154384867	1000	171	FLNA-EMD inversion, Small et al. 1997 doi:10.1038/ng0597-96	
+PGA	hprc	rows	chr11:61,195,001-61,258,000	*	states	deletion	61222086	61240911	1000	99	PGA copy number, Taggart et al. 1985 doi:10.1073/pnas.82.18.6240	
+PGA	hprc	table	chr11:61,195,001-61,258,000	*	states	deletion	61221771	61240596	1000	99	PGA copy number, Taggart et al. 1985 doi:10.1073/pnas.82.18.6240	
+LCE3	hprc	rows	chr1:152,570,001-152,620,000	*	states	deletion	152583074	152615256	1000	237	LCE3's 32 kb deletion, named in pangenome-config/mergeSnarlEvents.py; no page cites a paper	
+LCE3	hprc	table	chr1:152,570,001-152,620,000	*	states	deletion	152583069	152615264	1000	237	LCE3's 32 kb deletion, named in pangenome-config/mergeSnarlEvents.py; no page cites a paper	
+APOBEC3B	hprc	table	chr22:38,950,001-39,000,000	*	states	deletion	38962276	38992211	1000	69	APOBEC3B deletion, on the owner's list of known variants; no page cites a paper	
+AMY2B	dog	table	chr6:47,370,001-47,402,000	*	states	insertion	47387031	47387031	1000	5	AMY2B extra copies, Axelsson et al. 2013 doi:10.1038/nature11837	
+FGF4-chr18	dog	rows	chr18:20,722,001-20,725,500	*	states	insertion	20723877	20723876	200	2	FGF4 retrogene, Parker et al. 2009 doi:10.1126/science.1173275	
+FGF4-chr18	dog	table	chr18:20,722,001-20,725,500	*	states	insertion	20723872	20723872	200	2	FGF4 retrogene, Parker et al. 2009 doi:10.1126/science.1173275	
+FGF4-chr12	dog	rows	chr12:33,932,001-33,938,000	*	states	insertion	33934715	33934714	200	1	FGF4 retrogene, Brown et al. 2017, as pangenomeDogLoci.ts cites it	
+FGF4-chr12	dog	table	chr12:33,932,001-33,938,000	*	states	insertion	33934706	33934706	200	1	FGF4 retrogene, Brown et al. 2017, as pangenomeDogLoci.ts cites it	
+RSPO2	dog	rows	chr13:8,821,001-8,825,500	*	states	insertion	8823201	8823200	50	2	furnishings insertion, Cadieu et al. 2009 doi:10.1126/science.1177808	
+RSPO2	dog	table	chr13:8,821,001-8,825,500	*	states	insertion	8823201	8823201	50	2	furnishings insertion, Cadieu et al. 2009 doi:10.1126/science.1177808	
+KITLG	dog	rows	chr15:30,114,001-30,139,500	*	states	deletion	30123397	30134784	1000	15	KITLG one copy, Weich et al. 2020 doi:10.3390/genes11010075	
+KITLG	dog	table	chr15:30,114,001-30,139,500	*	states	deletion	30120878	30132267	1000	14	KITLG one copy, Weich et al. 2020 doi:10.3390/genes11010075	
+ASIP-exon	dog	rows	chr24:23,891,201-23,892,600	*	states	insertion	23891933	23891932	200	20	ASIP hair cycle exon, Bannasch et al. 2021 doi:10.1038/s41559-021-01524-x	
+ASIP-exon	dog	table	chr24:23,891,201-23,892,600	*	states	insertion	23891911	23891911	200	20	ASIP hair cycle exon, Bannasch et al. 2021 doi:10.1038/s41559-021-01524-x	
+sd1-d	rice	rows	chr1:39,008,001-39,020,000	*	states	deletion	39013076	39013458	50	8	sd1-d, Sasaki et al. 2002 doi:10.1038/416701a	
+sd1-d	rice	table	chr1:39,008,001-39,020,000	*	states	deletion	39013075	39013456	50	8	sd1-d, Sasaki et al. 2002 doi:10.1038/416701a	
+qSW5	rice	rows	chr5:5,374,001-5,390,000	*	states	insertion	5380338	5380337	200	21	qSW5 allele without the 1.2 kb deletion, Shomura et al. 2008 doi:10.1038/ng.169	
+qSW5	rice	table	chr5:5,374,001-5,390,000	*	states	insertion	5380338	5380338	200	21	qSW5 allele without the 1.2 kb deletion, Shomura et al. 2008 doi:10.1038/ng.169	
+DEP1	rice	rows	chr9:20,786,001-20,797,800	*	states	deletion	20795122	20795758	50	2	dep1, Huang et al. 2009 doi:10.1038/ng.352	
+DEP1	rice	table	chr9:20,786,001-20,797,800	*	states	deletion	20795125	20795758	50	2	dep1, Huang et al. 2009 doi:10.1038/ng.352	
+GL7	rice	table	chr7:24,880,001-24,905,000	*	states	insertion	24903112	24903112	1000	1	GL7 second copy, Wang et al. 2015 doi:10.1038/ng.3346	
+PSTOL1	rice	rows	chr12:15,863,001-15,892,500	*	states	insertion	15866618	15866648	1000	2	Pup1, Gamuyao et al. 2012 doi:10.1038/nature11346	
+PSTOL1	rice	table	chr12:15,863,001-15,892,500	*	states	insertion	15866649	15866649	1000	2	Pup1, Gamuyao et al. 2012 doi:10.1038/nature11346	
+SUB1A-tolerant	rice	table	chr9:10,701,001-10,774,000	*	states	insertion	10761999	10761999	1000	2	SUB1A, Xu et al. 2006 doi:10.1038/nature04920	
+SUB1A-other	rice	table	chr9:10,701,001-10,774,000	*	states	insertion	10761999	10761999	1000	7	SUB1A, Xu et al. 2006 doi:10.1038/nature04920	
+RPM1	arabidopsis	table	Chr3:2,219,001-2,234,000	*	states	deletion	2225730	2229594	200	2	loss of RPM1, Grant et al. 1998 doi:10.1073/pnas.95.26.15843	
+HPA1	arabidopsis	table	Chr5:3,240,501-3,260,000	*	states	deletion	3246906	3253309	200	2	loss of HPA1, Bikard et al. 2009 doi:10.1126/science.1165917	
+RPS5	arabidopsis	rows	Chr1:4,132,001-4,157,000	*	states	deletion	4143736	4147725	200	11	RPS5 deletion, Tian et al. 2002 doi:10.1073/pnas.172203599	
+RPS5	arabidopsis	table	Chr1:4,132,001-4,157,000	*	states	deletion	4143737	4147725	200	11	RPS5 deletion, Tian et al. 2002 doi:10.1073/pnas.172203599	
+SMAD2	dog	rows	chr7:43,775,001-43,802,000	*	states	deletion	43778950	43795837	200	2	SMAD2 deletions, Rimbault et al. 2013 doi:10.1101/gr.157339.113	
+garnet-g1	fly	rows	chrX:13,720,001-13,745,000	*	states	insertion	13729723	13729722	200	2	blood in garnet, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+garnet-g1	fly	table	chrX:13,720,001-13,745,000	*	states	insertion	13729723	13729723	200	2	blood in garnet, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+Cyp28d1	fly	rows	chr2L:5,200,001-5,220,000	*	states	insertion	5211419	5211418	1000	2	Cyp28d1 duplication, Chakraborty et al. 2019 doi:10.1038/s41467-019-12884-1	
+Cyp28d1	fly	table	chr2L:5,200,001-5,220,000	*	states	insertion	5211374	5211374	1000	2	Cyp28d1 duplication, Chakraborty et al. 2019 doi:10.1038/s41467-019-12884-1	
+Strn-Mlck-c1	fly	rows	chr2R:15,940,001-15,966,000	*	states	insertion	15953909	15953908	200	1	DM412 in Strn-Mlck, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+Strn-Mlck-c1	fly	table	chr2R:15,940,001-15,966,000	*	states	insertion	15953908	15953908	200	1	DM412 in Strn-Mlck, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+forked-f1	fly	rows	chrX:17,230,001-17,284,000	*	states	insertion	17278206	17278205	200	2	gypsy in forked, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+forked-f1	fly	table	chrX:17,230,001-17,284,000	*	states	insertion	17278205	17278205	200	2	gypsy in forked, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+raspberry-ras2	fly	rows	chrX:10,738,001-10,752,000	*	states	insertion	10740112	10740129	200	1	blastopia in raspberry, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+raspberry-ras2	fly	table	chrX:10,738,001-10,752,000	*	states	insertion	10740096	10740096	200	1	blastopia in raspberry, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+white-Doc	fly	rows	chrX:2,788,001-2,800,000	*	states	insertion	2796498	2796497	200	1	Doc in white, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+white-Doc	fly	table	chrX:2,788,001-2,800,000	*	states	insertion	2796485	2796485	200	1	Doc in white, Samano et al. 2026, as pangenomeFlyLoci.ts cites it	
+CHKov1	fly	rows	chr3R:25,320,001-25,335,000	*	states	deletion	25324412	25328924	200	6	allele without the Doc, Aminetzach et al. 2005 doi:10.1126/science.1112699	
+CHKov1	fly	table	chr3R:25,320,001-25,335,000	*	states	deletion	25324410	25328921	200	6	allele without the Doc, Aminetzach et al. 2005 doi:10.1126/science.1112699	
+Bari-Jheh	fly	rows	chr2R:18,850,001-18,865,000	*	states	deletion	18858292	18860021	200	5	allele without Bari-Jheh, Guio et al. 2014 doi:10.1111/mec.12711	
+Bari-Jheh	fly	table	chr2R:18,850,001-18,865,000	*	states	deletion	18858290	18860018	200	5	allele without Bari-Jheh, Guio et al. 2014 doi:10.1111/mec.12711	
+Nnt	mouse	rows	chr13:119,460,001-119,560,000	*	states	insertion	119511985	119511997	1000	8	the Nnt exons C57BL/6J lacks, Toye et al. 2005 doi:10.1007/s00125-005-1680-z	
+Mx1	mouse	rows	chr16:97,230,001-97,280,000	*	states	insertion	97253671	97253670	200	6	Mx1 exons 9-11, Staeheli et al. 1988 doi:10.1128/mcb.8.10.4518-4523.1988	
+dilute	mouse	rows	chr9:75,065,001-75,125,000	*	states	insertion	75097805	75097804	200	1	dilute provirus, Jenkins et al. 1981 doi:10.1038/293370a0	
+nonagouti	mouse	rows	chr2:154,800,001-154,900,000	*	states	deletion	154856869	154871573	1000	10	allele without the a insertion, Bultman et al. 1994 doi:10.1101/gad.8.4.481	
+rd1	mouse	rows	chr5:108,520,001-108,590,000	*	states	insertion	108538278	108538277	200	2	rd1 provirus, Bowes et al. 1993 doi:10.1073/pnas.90.7.2955	
+ASIP-L1BT	bovine	rows	chr13:63,600,001-63,700,000	*	states	deletion	63639812	63648215	200	7	allele without L1-BT, Girardot et al. 2006 doi:10.1111/j.1600-0749.2006.00312.x	
+ASIP-L1BT	bovine	table	chr13:63,600,001-63,700,000	*	states	deletion	63639813	63648215	200	7	allele without L1-BT, Girardot et al. 2006 doi:10.1111/j.1600-0749.2006.00312.x	
+polled-Celtic	bovine	rows	chr1:2,428,401-2,430,300	*	states	insertion	2429329	2429335	50	1	Celtic polled, Medugorac et al. 2012 doi:10.1371/journal.pone.0039477	
+polled-Celtic	bovine	table	chr1:2,428,401-2,430,300	*	states	insertion	2429330	2429335	50	1	Celtic polled, Medugorac et al. 2012 doi:10.1371/journal.pone.0039477	
+KIT-spotting	bovine	rows	chr6:70,050,001-70,200,000	*	states	insertion	70052679	70052679	200	5	long KIT allele, Jivanji et al. 2025 doi:10.1126/sciadv.adt5913	
+KIT-spotting	bovine	table	chr6:70,050,001-70,200,000	*	states	insertion	70052680	70052680	200	5	long KIT allele, Jivanji et al. 2025 doi:10.1126/sciadv.adt5913	
+KIT-repeats	bovine	rows	chr6:70,050,001-70,200,000	*	states	deletion	70099508	70120129	1000	9	fewer KIT repeats, Milia et al. 2025 doi:10.1101/gr.279064.124	
+KIT-repeats	bovine	table	chr6:70,050,001-70,200,000	*	states	deletion	70099509	70120129	1000	9	fewer KIT repeats, Milia et al. 2025 doi:10.1101/gr.279064.124	
+CSR-D	tomato	rows	chr11:60,714,601-60,721,000	*	states	deletion	60716920	60718383	200	4	CSR-D, Mu et al. 2017 doi:10.1371/journal.pgen.1006930	
+eno	tomato	rows	chr3:63,283,701-63,287,000	*	states	insertion	63285106	63285108	50	11	allele without the eno deletion, Yuste-Lisbona et al. 2020 doi:10.1073/pnas.1913688117	
+site-CFHR3-CFHR1	hprc	rows	chr1:196,757,449-196,846,133	*	states	deletion	196759449	196844133	1000	138	CFHR3 and CFHR1, Hughes 2006: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
+site-chr1-NEGR1	hprc	rows	chr1:72,298,640-72,348,156	*	states	deletion	72300640	72346156	1000	305	45.5 kb by NEGR1, gnomAD DEL_chr1_9470d2ff: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
+site-chr11-21kb	hprc	rows	chr11:1,892,044-1,917,719	*	states	deletion	1894044	1915719	1000	462	21.7 kb that only GRCh38 has: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
+site-fly-chrX-8kb	fly	rows	chrX:18,955,123-18,967,733	*	states	deletion	18957123	18965733	1000	28	8.6 kb that 29 lack: the rows place 28, BDSC_1570#1 being in none	
+site-cattle-chr9-18kb	bovine	rows	chr9:71,957,500-71,979,972	*	states	deletion	71959500	71977972	1000	11	18.5 kb that all 11 assemblies lack; the rows list only how assemblies differ	rows that list a change every assembly carries; none is planned
+site-tomato-chr6-11kb	tomato	rows	chr6:14,251,745-14,266,637	*	states	deletion	14253745	14264637	1000	2	10.9 kb that 2 lack; minigraph --call sizes the whole 71 kb bubble instead	a finer call than minigraph --call; none is planned
+site-chr10-reference-N	hprc	rows	chr10:47,778,368-47,872,368	*	none		47780368	47870368	1000		false: 90 kb of which every base is N in GRCh38, told as replaced	the rows of tonight's deploy
+site-cattle-chr27-gap	bovine	rows	chr27:6,295,695-6,445,694	*	none		6345695	7202077	1000		false: Angus has 500 N here	cattle's fix
