@@ -11,6 +11,11 @@
 #   and an insertion, so its 130 carriers drew "Other / mixed", and CFHR's
 #   record read "Deletion" for 111 haplotypes carrying a same-length rewrite.
 #   Split, a haplotype carrying another allele is reference in this record.
+# - **No genotype at a gap in an assembly** (gapAlleles.py, maskGapAlleles.py).
+#   Minigraph-Cactus keeps a gap, a run of N, as sequence, so a haplotype with
+#   100 N in place of 80 kb it has not read was given an 80 kb deletion. One
+#   whose allele at a snarl has a gap is `.` in all that snarl's records.
+#   Format v4 had 158 such deletions of 10 kb and over in dog, 27 in HPRC.
 # - **Same-site alleles of one event merge back** (collapseSiteAlleles.py).
 #   The graph makes each distinct traversal an allele, so the FLNA/EMD
 #   inversion was 64 records of one or two carriers each. Alleles at one POS
@@ -56,6 +61,20 @@ for suffix in '' .tbi; do
   fi
 done
 tabix -l "$LOCAL_VCF" >"$WORK/chroms.txt"
+# Read from the VCF before vcfbub and vcfwave, which has each snarl's alleles
+# whole. RAW_VCF names a local copy
+GAPS="$WORK/gaps.tsv"
+if [ ! -f "$GAPS" ]; then
+  RAW="${RAW_VCF:-${VCF%.wave.vcf.gz}.raw.vcf.gz}"
+  case "$RAW" in
+    https:*) curl -fsS "$RAW" ;;
+    *) cat "$RAW" ;;
+  esac | bgzip -dc -@ 4 |
+    awk -F'\t' '/^#CHROM/ || $5 ~ /[Nn][Nn][Nn][Nn][Nn][Nn][Nn][Nn][Nn][Nn]/' |
+    python3 -I gapAlleles.py >"$GAPS.part"
+  mv "$GAPS.part" "$GAPS"
+fi
+log "$(wc -l <"$GAPS") haplotype alleles have a gap in them"
 # shellcheck disable=SC2089
 case "$(bcftools view -h "$LOCAL_VCF")" in
   *'##INFO=<ID=INV,Number=0,'*) INV_SET='INFO/INV=1' ;;
@@ -79,7 +98,12 @@ split_chrom() {
       /^#/ { print; next }
       # vcfwave writes the flag bare and as INV=YES (174 and 157 records)
       $8 ~ /(^|;)INV(=YES)?(;|$)/ { $8 = $8 ";SVTYPE=INV" }
-      { print }' >"$tmp/split.vcf"
+      { print }' |
+    python3 -I maskGapAlleles.py "$GAPS" >"$tmp/split.vcf" 2>"$tmp/masked.txt" || {
+    echo "$c: maskGapAlleles.py failed, $tmp kept: $(cat "$tmp/masked.txt")" >&2
+    return 1
+  }
+  echo "$c: $(cat "$tmp/masked.txt")"
   python3 -I collapseSiteAlleles.py "$tmp/members.tsv" <"$tmp/split.vcf" >"$tmp/collapsed.vcf"
   report=$(python3 -I checkSiteAlleles.py "$tmp/split.vcf" "$tmp/collapsed.vcf" "$tmp/members.tsv" 2>&1) || {
     echo "$c: checkSiteAlleles.py failed, $tmp kept: $report" >&2
@@ -98,7 +122,7 @@ split_chrom() {
 }
 export -f split_chrom
 # shellcheck disable=SC2090
-export WORK LOCAL_VCF PARTS EXCLUDE INV_SET
+export WORK LOCAL_VCF PARTS EXCLUDE INV_SET GAPS
 
 xargs -P "$JOBS" -n 1 bash -c 'split_chrom "$@"' _ <"$WORK/chroms.txt"
 

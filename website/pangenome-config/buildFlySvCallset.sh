@@ -22,7 +22,7 @@ source svStates.sh
 WORK="${FLY_SV_CALLSET_DIR:-/mnt/sdb/cdiesh/flyMcSvCallset}"
 CACHE="${FLY_SV_CALLSET_CACHE:-/mnt/sdb/cdiesh/flyMcSvStates}"
 JOBS="${JOBS:-12}"
-FORMAT=v4
+FORMAT=v5
 DEST=jbrowse-data:jbrowse.org/pangenome/fly-dm6/sv-callset
 VCF=https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.wave.vcf.gz
 EXCLUDE=
@@ -39,7 +39,9 @@ within 50 bp of each other's), are then merged into one record: a haplotype
 carries it if it carried any of them, and NumCollapsed counts them. Records of
 one snarl (the ID's first field), SV type and size within 5%, starting within
 the event's size (1 kb at least) of each other and with no carrier in common,
-then merge the same way: vcfwave anchors one event at several bases. AC, AF
+then merge the same way: vcfwave anchors one event at several bases. A
+haplotype whose allele of a snarl has a gap in its assembly, 10 N or more in a
+row, has no genotype in the records of that snarl. AC, AF
 and AN are recomputed after the merges. Built by jb2hubs
 website/pangenome-config/buildFlySvCallset.sh with
 $(bcftools --version | head -1) and $(python3 --version).
