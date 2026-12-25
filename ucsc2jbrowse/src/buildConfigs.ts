@@ -57,6 +57,7 @@ import {
   tracksInTreeOrder,
   withAlfaPopulations,
   withoutV5Only,
+  readFromUcscBucket,
   writeJsonIfChanged,
 } from 'hubtools'
 
@@ -281,6 +282,7 @@ const failures: string[] = []
 const kept: string[] = []
 let written = 0
 const needsIndex: string[] = []
+const notInBucket: string[] = []
 
 // Low concurrency on purpose: the network here is hub.txt fetches, 2bit and
 // bigDataUrl probes on a cold cache, and chromAlias mirroring, and hgdownload
@@ -327,6 +329,8 @@ await mapWithConcurrency(names, 4, async assemblyName => {
     withMultiwayStar(ctx.config, ctx)
     // again, over the tracks the steps after `enhance` added
     const groupPriorities = readGroupPriorities(ctx.dbDir)
+    const { waiting } = await readFromUcscBucket(ctx.config)
+    notInBucket.push(...waiting)
     ctx.config.tracks = tracksInTreeOrder(
       ctx.config.tracks,
       groupRanker(groupPriorities),
@@ -382,6 +386,12 @@ for (const s of [...GOLDEN_PATH_STEPS, ...STEPS]) {
       `  ${s.name}: ${perStep.map(([label, n]) => `${n} ${label}`).join(', ')}`,
     )
   }
+}
+
+if (notInBucket.length > 0) {
+  console.warn(
+    `\n${notInBucket.length} file(s) not in UCSC's bucket yet, so read from hgdownload:\n  ${notInBucket.join('\n  ')}`,
+  )
 }
 
 if (failures.length > 0) {
