@@ -296,6 +296,14 @@ every form where there are at most `COMPLETE_PANEL_SIZE` (10), and the commonest
 the reference end 760 px down a 1440×900 window, and ten end at 865 px, inside a
 1080p window.
 
+**The commonest forms, not the most different ones.** A rule taking each time
+the form farthest from those taken spread the rows wider at LPA (+23 to +134 kb
+against +46 to +90) and chose the same rows at KIR and CYP2D6 (2026-12-25). LPA
+is withheld, and rows picked for difference hold fewer haplotypes, so windows
+shown today would fall under the nine-in-ten rule. Three reviews also turned it
+down for `@gmod/gfa-tabix` and ggbandage: sorting `bandage-haplotypes --table`
+by length and taking evenly spaced versions reaches the same ends.
+
 **Any member of a form can stand for it**, since every member draws the same
 structure, so the panel picks the alphabetically first whose lane would draw
 gene models. Every HPRC haplotype has an annotation since HG002 gained Liftoff's
