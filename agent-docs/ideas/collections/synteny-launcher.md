@@ -2,8 +2,7 @@
 name: synteny-launcher
 description:
   Unbuilt synteny launches and gene-page synteny polish: more whole-genome
-  views, add-a-panel stacks, a multi-way mode, a current-builds toggle, catalog
-  pages, label wording, smaller default stacks, shorter urls.
+  views, a current-builds toggle, catalog pages, label wording, shorter urls.
 ---
 
 # Synteny launches, unbuilt
@@ -24,17 +23,6 @@ jbrowse-components first are in
   - ribbons narrowed to the main chromosomes with a 100 kb filter and no gene
     tracks, in place of the unfiltered ones a launch with no gene opens.
 
-- **An "add an assembly" control.** A six-panel stack boots in 3.5 s from the
-  same `syntenyViewUrl`, so the control is a url change: each added panel needs
-  a chain to its neighbour (hg38 has 302 partners), and `planMultiSynteny`
-  already plans such chains.
-- **A one-versus-many mode.** 207 anchors have three or more liftOver mates (163
-  UCSC dbs, 44 GenArk hubs); hg38 has 180 mates across 102 species, mm39 76
-  across 47. The star track is in every such `config-staging.json`, with a lane
-  picker and a drill-down back to a pairwise stack. In the mode the user picks
-  the anchor, the lanes (the featured list by default) and optionally a gene,
-  and the page launches with `rows: { kept, domain }`. `features.multiwayStar`
-  gates it.
 - **A "current builds" toggle** in place of the UCSC/GenArk sources toggle. 106
   of the 654 listed assemblies are UCSC builds a newer db of the same organism
   supersedes, and 932 of the 1,614 pairs touch one.
@@ -72,9 +60,6 @@ jbrowse-components first are in
   API Gateway url, 91 encoded characters per link. A short path on the
   jbrowse.org bucket (a CloudFront behaviour or redirect at `/merge?hubIds=…`)
   makes it relative.
-- **A `/launch/synteny?g=hg38,mm39&loc=…` page** that expands to the spec
-  client-side would give a readable link that survives a regeneration, from one
-  Astro page and the builder we have.
 
 ## Catalog names
 

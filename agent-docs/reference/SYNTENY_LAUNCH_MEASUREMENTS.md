@@ -243,3 +243,33 @@ off its gene. Boots on 2026-10-15:
   NC_141025.1:25.13 Mb, tp53, and the launch still settles in 2.3 s. A `data:`
   uri is not a documented JBrowse location; it works because jbrowse-web fetches
   it.
+- **A star's height needs its key row.** JBrowse gives every lane a pitch and
+  the key above them 14 px (`KEY_ROW`). One lane short, it draws no mate's genes
+  in any lane, not even those that fit: hg38's configured star had only its own
+  genes until 2026-12-25.
+- **An NCBI lane names the reference as the chains do** (`chainRefName`).
+  JBrowse asks every lane of one track for one sequence name, so a PAF on
+  NC_000017.11 beside chains on chr17 left the chains' lanes blank. Where NCBI
+  places the gene in only one of chicken and zebrafish, all lanes share a track:
+  BRCA1's launch opened with 11 of 12 lanes blank on 2026-12-25, and none after.
+
+## Three genomes or more on /synteny
+
+"Add a genome" keeps the assemblies past the pair in `also=`, and the page then
+launches the first assembly's star over one gene or region
+(`website/src/components/multiSyntenyLaunch.ts`). A person or an agent can write
+the page's url by hand, with a gene's symbol alone:
+
+`/synteny/?assembly=hg38&assembly2=mm39&also=canFam4,monDom5&gene=PAX6`
+
+- **The picker offers `listLanes`,** the star's mates that still open. 60 of
+  hg38's 242 in `synteny_stars.json` are retired UCSC dbs with no hosted config.
+- **Chicken and zebrafish follow NCBI** where it places the gene, as on
+  `/conserved-gene-order`: human TP53's chain puts chicken's lane on TP73. The
+  page says so when that opens another build than the one picked.
+- Booted on `main` on 2026-12-25 without a GPU: four genomes at PAX6 settle in
+  about 5 s, and ten in 8 s.
+- **A session spec can name a genome its config lacks.** On hg38's plain config,
+  hg38, mm39 and `hg38_to_mm39_liftOver` open, since the Hubs plugin loads the
+  mate. It loads a UCSC mate's `minimal.json`, which has no alignments, so
+  hg38–mm39–rn7 needs the merge API's config.

@@ -1,7 +1,7 @@
 import '../styles/ui.css'
 import '../styles/synteny.css'
 
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { checked } from 'hubtools/guards'
 
@@ -22,11 +22,19 @@ import OpenInDesktop from './OpenInDesktop.tsx'
 import { taxonIdOf } from './genePlacements.ts'
 import {
   encodeGeneRef,
+  geneBySymbol,
   parseGeneRef,
   queryGenes,
   resolveGenePair,
+  resolveGenesIn,
 } from './geneSearch.ts'
 import { dotplotUrl } from './jbrowseLinks.ts'
+import {
+  MAX_GENOMES,
+  isNcbiFirst,
+  parseAlso,
+  planMultiLaunch,
+} from './multiSyntenyLaunch.ts'
 import { loadStore } from './orthologDb.ts'
 import {
   alignmentNote,
@@ -65,11 +73,27 @@ export default function SyntenySelector() {
   )
 }
 
+const lookupFailed = (failure: string, retry: () => void) => (
+  <>
+    {`Gene lookup failed (${failure}). `}
+    <button
+      type="button"
+      className="ui-linkbtn"
+      onClick={retry}
+    >
+      Retry
+    </button>
+  </>
+)
+
 function SyntenyPicker({ data }: Props) {
   // URL state makes the link shareable: the pair, and the gene as
   // "<NCBI GeneID>:<symbol>" so a load re-resolves the ortholog without a search.
   const [species1Param, setSpecies1] = useUrlState('assembly', '')
   const [species2Param, setSpecies2] = useUrlState('assembly2', '')
+  // Every assembly past the pair, which the first one's multi-way star draws
+  const [alsoParam, setAlso] = useUrlState('also', '')
+  const [adding, setAdding] = useState(false)
   const [geneValue, setGeneValue] = useUrlState('gene', '')
   const [regionValue, setRegionValue] = useUrlState('region', '')
 
@@ -91,6 +115,18 @@ function SyntenyPicker({ data }: Props) {
     [catalog, species1],
   )
   const species2 = chooseSecondAssembly(partners, species2Param)
+  const lanes = useMemo(
+    () => (species1 ? catalog.listLanes(species1) : []),
+    [catalog, species1],
+  )
+  const laneIds = lanes.map(a => a.id)
+  const starred = laneIds.includes(species2)
+  const { kept: also, ignored: ignoredAlso } = parseAlso(
+    alsoParam,
+    [species1, species2],
+    starred ? laneIds : [],
+  )
+  const many = also.length > 0
   const unlistedParams = [species1Param, species2Param].filter(
     param => param && !assemblies.some(a => a.id === param),
   )
@@ -100,17 +136,24 @@ function SyntenyPicker({ data }: Props) {
     assemblies.some(a => a.id === species2Param)
       ? species2Param
       : ''
-  const tracks = useMemo(
-    () => (species1 && species2 ? catalog.listTracks(species1, species2) : []),
-    [catalog, species1, species2],
-  )
+  const tracks =
+    species1 && species2 ? catalog.listTracks(species1, species2) : []
 
   const taxon1 = data.assemblyInfo[species1]?.taxonId
   const taxon2 = data.assemblyInfo[species2]?.taxonId
   // The gene is searched in the first assembly's taxon, so the box shows as
   // soon as that has one, and a gene can be picked before a partner.
   const canSearchGenes = taxon1 !== undefined
-  const gene = canSearchGenes ? parseGeneRef(geneValue) : undefined
+  const geneRef = parseGeneRef(geneValue)
+  const bareSymbol = geneRef ? '' : geneValue
+  const named = useSWRImmutable(
+    bareSymbol && taxon1 !== undefined
+      ? (['gene-symbol', bareSymbol, taxon1] as const)
+      : null,
+    ([, symbol, taxon]) => geneBySymbol(symbol, taxon),
+    LIVE_QUERY,
+  )
+  const gene = canSearchGenes ? (geneRef ?? named.data) : undefined
   const linkedRegion = parseSyntenyRegion(regionValue)
   const region =
     !gene && [species1, species2].includes(linkedRegion?.assembly ?? '')
@@ -155,9 +198,55 @@ function SyntenyPicker({ data }: Props) {
           region,
         })
       : undefined
+  // Each genome of a multi-way view whose gene is placed by NCBI's ortholog
+  const starTaxa = many
+    ? also
+        .concat(species2)
+        .flatMap(id => data.assemblyInfo[id]?.taxonId ?? [])
+        .filter(isNcbiFirst)
+        .toSorted((a, b) => a - b)
+    : []
+  const starGenes = useSWRImmutable(
+    many && gene && taxon1 !== undefined
+      ? (['gene-star', gene.geneId, taxon1, ...starTaxa] as const)
+      : null,
+    async ([, geneId, ...taxa]) => {
+      const [genes, store] = await Promise.all([
+        resolveGenesIn(geneId, taxa),
+        loadStore(),
+      ])
+      return { genes, store }
+    },
+    LIVE_QUERY,
+  )
+  const multi = many
+    ? planMultiLaunch({
+        anchor: {
+          id: species1,
+          taxonId: taxon1,
+          geneTrack: data.assemblyInfo[species1]?.geneTrack ?? '',
+        },
+        lanes: [species2, ...also].map(id => ({
+          id,
+          taxonId: data.assemblyInfo[id]?.taxonId,
+        })),
+        chains: Object.fromEntries(
+          [species2, ...also].map(id => [
+            id,
+            pickDefaultTrack(catalog.listTracks(species1, id), species1)?.chain,
+          ]),
+        ),
+        region,
+        ...starGenes.data,
+      })
+    : undefined
   const alignedId = launch?.alignedAssembly ?? ''
   // A fallback placement opens a different view than the lookup settles on.
-  const launchUrl = launch && !pair.isLoading ? launch.url : null
+  const launchUrl = many
+    ? (multi?.url ?? null)
+    : launch && !pair.isLoading && !named.isLoading
+      ? launch.url
+      : null
 
   // A dotplot shows the whole of both genomes whatever the box holds. It is
   // offered once both have their chromosomes, and not for a genome that is in
@@ -182,6 +271,41 @@ function SyntenyPicker({ data }: Props) {
           selectedTrack.trackId,
         )
       : undefined
+
+  // What a multi-way view needs or did with the gene box
+  function multiNote(): ReactNode {
+    if (starGenes.isLoading) {
+      return `Finding ${gene?.symbol}…`
+    }
+    const failure = String(starGenes.error)
+    if (starGenes.error !== undefined) {
+      return lookupFailed(failure, () => void starGenes.mutate())
+    }
+    if (!multi && region) {
+      return `This region is of ${nameOf(region.assembly)}: a multi-way view opens at a gene or region of ${nameOf(species1)}.`
+    }
+    if (!multi) {
+      return `Pick a gene or region of ${nameOf(species1)}: a multi-way view opens at one place.`
+    }
+    return multi.moved
+      .map(
+        ({ picked, drawn }) =>
+          `${nameOf(picked)} opens on ${drawn}, where NCBI places ${gene?.symbol}.`,
+      )
+      .join(' ')
+  }
+
+  function geneNote(): ReactNode {
+    const failure = String(named.error)
+    if (bareSymbol && !gene) {
+      return named.isLoading
+        ? `Finding ${bareSymbol}…`
+        : named.error === undefined
+          ? `No gene of ${nameOf(species1)} is named ${bareSymbol}.`
+          : lookupFailed(failure, () => void named.mutate())
+    }
+    return many ? multiNote() : orthologNote()
+  }
 
   function orthologNote(): ReactNode {
     if (region && species2) {
@@ -271,6 +395,8 @@ function SyntenyPicker({ data }: Props) {
   const handleSpecies1Change = (value: string) => {
     setSpecies1(value)
     setSpecies2('')
+    setAlso('')
+    setAdding(false)
     handlePlaceChange('')
   }
 
@@ -279,6 +405,11 @@ function SyntenyPicker({ data }: Props) {
   // and goes with it when that row changes species.
   const handleSpecies2Change = (value: string) => {
     setSpecies2(value)
+    const keeps = laneIds.includes(value)
+    setAlso(keeps ? also.filter(id => id !== value).join(',') : '')
+    if (!keeps) {
+      setAdding(false)
+    }
     if (region && region.assembly !== species1) {
       setRegionValue('')
     }
@@ -291,7 +422,13 @@ function SyntenyPicker({ data }: Props) {
   }
 
   // The gene or region stays, and its panel moves with it.
+  // A symbol from the link names a gene of the first species, so it is kept by
+  // its id.
   const handleSwap = () => {
+    setAdding(false)
+    if (bareSymbol && gene) {
+      setGeneValue(encodeGeneRef(gene.geneId, gene.symbol))
+    }
     setSpecies1(species2)
     setSpecies2(species1)
   }
@@ -301,6 +438,8 @@ function SyntenyPicker({ data }: Props) {
   const handleExample = (example: SyntenyExample) => {
     setSpecies1(example.assembly)
     setSpecies2(example.assembly2)
+    setAlso('')
+    setAdding(false)
     handlePlaceChange(example.gene)
   }
 
@@ -309,6 +448,8 @@ function SyntenyPicker({ data }: Props) {
     [assemblies],
   )
   const species2Options = useMemo(() => assemblyOptions(partners), [partners])
+  const laneOptions = useMemo(() => assemblyOptions(lanes), [lanes])
+  const canAdd = starred && !adding && also.length + 2 < MAX_GENOMES
 
   return (
     <div className="synteny-selector">
@@ -348,7 +489,7 @@ function SyntenyPicker({ data }: Props) {
           />
         </div>
 
-        {species1 && species2 ? (
+        {species1 && species2 && !many ? (
           <button
             type="button"
             className="synteny-swap"
@@ -383,6 +524,55 @@ function SyntenyPicker({ data }: Props) {
         </div>
       </div>
 
+      {(many || adding) && (
+        <div className="synteny-also">
+          {[...also, ...(adding ? [''] : [])].map((id, i) => (
+            <div
+              key={id || 'new'}
+              className="synteny-field"
+            >
+              <label htmlFor={`also-${i}`}>Also compare</label>
+              <Autocomplete
+                id={`also-${i}`}
+                autoFocus={id === ''}
+                options={laneOptions.filter(
+                  o =>
+                    o.value === id ||
+                    ![species1, species2, ...also].includes(o.value),
+                )}
+                value={id}
+                onChange={value => {
+                  const next = id
+                    ? also.map(a => (a === id ? value : a))
+                    : [...also, value]
+                  setAlso(next.filter(Boolean).join(','))
+                  setAdding(false)
+                }}
+                placeholder="Type to search assemblies…"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      {canAdd && (
+        <button
+          type="button"
+          className="ui-linkbtn synteny-add"
+          onClick={() => {
+            setAdding(true)
+          }}
+        >
+          Add a genome
+        </button>
+      )}
+
+      {ignoredAlso.length > 0 && species2 && (
+        <p className="synteny-hint">
+          Ignored {ignoredAlso.map(p => `“${p}”`).join(' and ')} from the link:
+          a multi-way view of {nameOf(species1)} takes at most {MAX_GENOMES}{' '}
+          genomes, each aligned to it.
+        </p>
+      )}
       {unlistedParams.length > 0 && (
         <p className="synteny-hint">
           Ignored {unlistedParams.map(p => `“${p}”`).join(' and ')} from the
@@ -418,7 +608,7 @@ function SyntenyPicker({ data }: Props) {
             className="synteny-gene-note"
             aria-live="polite"
           >
-            {orthologNote()}
+            {geneNote()}
           </div>
         </div>
       )}
@@ -432,13 +622,13 @@ function SyntenyPicker({ data }: Props) {
               rel="noopener noreferrer"
               className="ui-btn"
             >
-              Open synteny view →
+              {many ? 'Open multi-way view →' : 'Open synteny view →'}
             </a>
             <OpenInDesktop
               className="ui-btn-secondary"
               webUrl={launchUrl}
             />
-            {dotplot && (
+            {dotplot && !many && (
               <a
                 href={dotplot}
                 target="_blank"
@@ -455,7 +645,7 @@ function SyntenyPicker({ data }: Props) {
               className="ui-btn"
               disabled
             >
-              Open synteny view →
+              {many ? 'Open multi-way view →' : 'Open synteny view →'}
             </button>
             {species1 && !species2 && (
               <span className="synteny-hint">

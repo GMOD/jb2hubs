@@ -51,3 +51,16 @@ read 2026-10-14 where given. Measurements behind them are in
   row menus and the value colour modes collapsed.
 - **A compressed `spec-` prefix**, next to `SESSION_QUERY_PREFIXES`. Today
   `encoded-` is the only compressed form, and it holds a whole snapshot.
+- **A comparison that names no track says so.** A spec with two genomes and no
+  `tracks` reports `settled: true` with no ribbons and leaves the second genome
+  whole (2026-12-25), which an agent reads as success. Show the one track that
+  joins the pair, or add a notification.
+- **Each lane of a multi-way track asked by its own file's names.** A
+  `MultiPairwiseSyntenyAdapter` whose children name the anchor's sequences two
+  ways blanks the lanes of one of them (`chainRefName` works around it).
+- **The import form offers the genomes a config's alignments name.** On hg38 it
+  lists only hg38, with 243 alignments in the config. A link to `/synteny` from
+  the form would do for our hosts.
+- **The agent docs stop sending two genomes to `all.json`** (19.1 MB on the
+  wire, against 0.2 MB for hg38's config): `website/docs/agents_hosted_data.md`
+  and the `jbrowse-hosted-data` skill. A spec on one genome's config works.

@@ -47,6 +47,18 @@
   width: 34px;
 }
 
+/* The pair's own columns, so an added genome lines up under them */
+.synteny-also {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem calc(1.5rem + 34px);
+  margin-top: 0.75rem;
+}
+
+.synteny-add {
+  margin-top: 0.75rem;
+}
+
 .synteny-hint {
   margin: 0.75rem 0;
   font-size: var(--text-sm);
@@ -103,7 +115,8 @@
 }
 
 @media (max-width: 768px) {
-  .synteny-pair {
+  .synteny-pair,
+  .synteny-also {
     grid-template-columns: 1fr;
   }
 

@@ -34,6 +34,8 @@ interface Props {
   placeholder?: string
   disabled?: boolean
   id?: string
+  // For a box a click just added
+  autoFocus?: boolean
 }
 
 function ClearIcon() {
@@ -57,6 +59,7 @@ export default function Autocomplete({
   placeholder = 'Search...',
   disabled = false,
   id,
+  autoFocus,
 }: Props) {
   const [inputValue, setInputValue] = useState('')
   // Remembers the picked option so async mode can label the input without the
@@ -146,6 +149,7 @@ export default function Autocomplete({
           ref={inputRef}
           id={id}
           type="text"
+          autoFocus={autoFocus}
           value={open ? inputValue : (selectedOption?.label ?? '')}
           onChange={e => {
             setInputValue(e.target.value)

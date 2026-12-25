@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./commonName": "./src/commonName.ts",
     "./lanePitch": "./src/lanePitch.ts",
+    "./multiwayStarTrack": "./src/multiwayStarTrack.ts",
     "./hubPath": "./src/hubPath.ts",
     "./guards": "./src/guards.ts"
   },
@@ -22,6 +23,7 @@
       ".": "./dist/index.mjs",
       "./commonName": "./dist/commonName.mjs",
       "./lanePitch": "./dist/lanePitch.mjs",
+      "./multiwayStarTrack": "./dist/multiwayStarTrack.mjs",
       "./hubPath": "./dist/hubPath.mjs",
       "./guards": "./dist/guards.mjs"
     }
@@ -29,7 +31,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "prebuild": "pnpm clean",
-    "build": "tsdown src/index.ts src/commonName.ts src/lanePitch.ts src/hubPath.ts src/guards.ts",
+    "build": "tsdown src/index.ts src/commonName.ts src/lanePitch.ts src/multiwayStarTrack.ts src/hubPath.ts src/guards.ts",
     "prepack": "pnpm build",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test src/*.test.ts",
     "preversion": "pnpm build",

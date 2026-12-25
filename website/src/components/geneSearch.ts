@@ -121,21 +121,26 @@ export async function queryGenes(
   taxId: number,
   limit = 10,
 ): Promise<GeneHit[]> {
-  const q = encodeURIComponent(`symbol:${query}*`)
-  const url = `${MYGENE}/query?q=${q}&species=${taxId}&fields=symbol,entrezgene&size=${limit * 2}`
-  const res = await fetch(url, { signal: withDeadline() })
-  if (!res.ok) {
-    throw new HttpError(
-      `mygene.info answered ${res.status} for ${query}`,
-      res.status,
-    )
-  }
-  const json = checked(await res.json(), isMyGeneQuery, url)
-  const hits = dedupeHits(json.hits ?? [])
+  const hits = await symbolHits(`${query}*`, taxId, limit * 2)
   const bySymbol = new Map(hits.map(h => [h.symbol, h]))
   return rankSymbols([...bySymbol.keys()], query)
     .map(s => bySymbol.get(s)!)
     .slice(0, limit)
+}
+
+// The records whose symbol matches `pattern`, a whole symbol or a prefix and *
+async function symbolHits(pattern: string, taxId: number, size: number) {
+  const q = encodeURIComponent(`symbol:${pattern}`)
+  const url = `${MYGENE}/query?q=${q}&species=${taxId}&fields=symbol,entrezgene&size=${size}`
+  const res = await fetch(url, { signal: withDeadline() })
+  if (!res.ok) {
+    throw new HttpError(
+      `mygene.info answered ${res.status} for ${pattern}`,
+      res.status,
+    )
+  }
+  const json = checked(await res.json(), isMyGeneQuery, url)
+  return dedupeHits(json.hits ?? [])
 }
 
 // queryGenes, best-effort: an unreachable or erroring service means no
@@ -212,12 +217,36 @@ export async function resolveGenePair(
   taxon1: number,
   taxon2: number,
 ): Promise<GenePair> {
+  return pairGenes(
+    await orthologsIn(geneId, [taxon1, taxon2]),
+    geneId,
+    taxon1,
+    taxon2,
+  )
+}
+
+async function orthologsIn(geneId: string, taxa: number[]) {
   const json = checked(
-    await fetchOrthologReports(geneId, [...new Set([taxon1, taxon2])]),
+    await fetchOrthologReports(geneId, [...new Set(taxa)]),
     isNcbiOrthologResponse,
     `the orthologs of ${geneId}`,
   )
-  return pairGenes(json.reports ?? [], geneId, taxon1, taxon2)
+  return json.reports ?? []
+}
+
+// The gene and its orthologs in the given taxa.
+export async function resolveGenesIn(geneId: string, taxa: number[]) {
+  return (await orthologsIn(geneId, taxa)).map(r => r.gene)
+}
+
+// The gene a link names by symbol alone, `gene=TP53`, which a person or an
+// agent can write without NCBI's id. Asked for whole: a prefix search holds too
+// many genes to reach AR or T.
+export async function geneBySymbol(symbol: string, taxonId: number) {
+  const hit = (await symbolHits(symbol, taxonId, 10)).find(
+    h => h.symbol.toLowerCase() === symbol.toLowerCase(),
+  )
+  return hit?.geneId ? { geneId: hit.geneId, symbol: hit.symbol } : undefined
 }
 
 export interface GeneWindow {

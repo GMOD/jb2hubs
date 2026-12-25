@@ -271,3 +271,25 @@ describe('chooseSecondAssembly', () => {
     assert.equal(chooseSecondAssembly([], 'mm39'), '')
   })
 })
+
+describe('listLanes', () => {
+  const catalog = createStaticCatalog(data)
+  const lanes = (id: string) => catalog.listLanes(id).map(a => a.id)
+
+  it("offers a UCSC assembly's liftOver mates that still open", () => {
+    const human = lanes('hg38')
+    assert.ok(human.includes('mm39') && human.includes('galGal6'))
+    // in hg38's star, with no hosted config of its own
+    assert.ok(!human.includes('papAnu3'))
+    // a partner by a chain of another kind, which the star has no lane for
+    assert.ok(
+      catalog
+        .listPartners('hg38')
+        .some(a => a.id.startsWith('GC') && !human.includes(a.id)),
+    )
+  })
+
+  it('offers none for a GenArk assembly', () => {
+    assert.deepEqual(lanes('GCF_016699485.2'), [])
+  })
+})

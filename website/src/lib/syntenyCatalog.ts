@@ -18,6 +18,7 @@ import {
   isString,
   isStringArray,
 } from 'hubtools/guards'
+import { MIN_MATES, liftOverMateOf } from 'hubtools/multiwayStarTrack'
 
 import type { Guard } from 'hubtools/guards'
 
@@ -72,6 +73,9 @@ export interface SyntenyCatalog {
   listAssemblies(): SyntenyAssembly[]
   // Assemblies that have a synteny track in common with `assemblyId`.
   listPartners(assemblyId: string): SyntenyAssembly[]
+  // The partners the assembly's multi-way star draws as lanes, none where its
+  // config has no star.
+  listLanes(assemblyId: string): SyntenyAssembly[]
   // Synteny tracks linking the two given assemblies.
   listTracks(assembly1: string, assembly2: string): SyntenyTrackSummary[]
   // Distinct assembly pairs with a launchable track, counting both liftOver
@@ -243,6 +247,22 @@ export function createStaticCatalog(data: SyntenyCatalogData): SyntenyCatalog {
         }
       }
       return sortedAssemblies(ids)
+    },
+
+    // Only a UCSC db's star is launched, by its config under /ucsc/. The name
+    // says which one is: `source` is 'ucsc' for a GenArk hub UCSC lists too.
+    // MIN_MATES counts retired mates in the config, so a star of three with one
+    // retired is not offered here.
+    listLanes(assemblyId) {
+      const mates = new Set(
+        launchable.flatMap(track => {
+          const mate = liftOverMateOf(track, assemblyId)
+          return mate === undefined ? [] : [mate]
+        }),
+      )
+      return !/^GC[AF]_/.test(assemblyId) && mates.size >= MIN_MATES
+        ? sortedAssemblies(mates)
+        : []
     },
 
     listTracks(assembly1, assembly2) {
