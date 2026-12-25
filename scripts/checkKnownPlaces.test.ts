@@ -213,11 +213,13 @@ test('the issue opens on a finding of either and closes when both are clean', ()
       workflow,
     )?.[1]
   assert.ok(script, 'no verdict step')
-  const verdict = (graphs: string, pages: string) =>
-    execFileSync('bash', ['-ec', script], {
+  const verdict = (graphs: string, pages: string) => {
+    const said = execFileSync('bash', ['-ec', script], {
       env: { GRAPHS: graphs, PAGES: pages, GITHUB_OUTPUT: '/dev/null' },
       encoding: 'utf8',
-    }).match(/: (\w+)$/m)?.[1]
+    })
+    return /: (\w+)$/m.exec(said)?.[1]
+  }
   const exits = ['0', '1', '2']
   assert.deepEqual(
     exits.map(g => exits.map(p => verdict(g, p))),

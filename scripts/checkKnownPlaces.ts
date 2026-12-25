@@ -572,12 +572,14 @@ async function openEvents(dataset: PangenomeDataset) {
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching ${configUrl}`)
   }
+  // our own config, read by the two names checked below
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const config: {
     tracks: {
       trackId: string
       adapter: { walksUri?: string; eventsLocation?: { uri: string } }
     }[]
-  } = await res.json() // oxlint-disable-line typescript/no-unsafe-assignment -- our own config, read by the two names checked below
+  } = await res.json()
   const adapter = config.tracks.find(
     t => t.trackId === segmentsTrackId,
   )?.adapter
