@@ -178,6 +178,20 @@ test('the shape refuses a VCF in the bucket that is not the callset', () => {
   assert.equal(problems.length, 1)
 })
 
+test('the shape refuses a callset with its gaps from another walk file', () => {
+  const rice = onWalks.find(d => d.id === 'rice')!
+  const problems = walkShapeProblems(
+    rice,
+    configOf(rice.graphBrowser.bucketDir),
+    callsetScripts.map(s => s.replace('.gapmarks.Nipponbare.', '.Nipponbare.')),
+  )
+  assert.deepEqual(
+    problems.map(p => p.rule),
+    ['callset'],
+  )
+  assert.match(problems[0]!.problem, /rice-agis1-mc\.Nipponbare\.walks\.gz/)
+})
+
 test('the reference file list names walk datasets and files they read', () => {
   for (const id of Object.keys(REFERENCE_FILES)) {
     assert.ok(
@@ -197,13 +211,13 @@ test('a callset build names the url it publishes', () => {
   assert.equal(
     mcCallsetUrl(
       [
-        'FORMAT=v5',
+        'FORMAT=v6',
         'DEST=jbrowse-data:jbrowse.org/pangenome/fly-dm6/sv-callset',
         'VCF=https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.wave.vcf.gz',
         'source mcSvCallset.sh',
       ].join('\n'),
     ),
-    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v5.vcf.gz',
+    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v6.vcf.gz',
   )
   assert.equal(
     mcCallsetUrl('FORMAT=v2\nDEST=jbrowse-data:jbrowse.org/x\nVCF=a.vcf.gz'),

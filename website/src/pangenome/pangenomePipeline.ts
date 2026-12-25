@@ -188,11 +188,20 @@ export function walkShapeProblems(
       'callset',
       `its graphVcf ${callset} is not in its bucket's sv-callset/`,
     )
-  } else if (!callsetScripts.some(s => mcCallsetUrl(s) === callset)) {
-    fail(
-      'callset',
-      `no build*SvCallset.sh that sources mcSvCallset.sh publishes ${callset}`,
-    )
+  } else {
+    const script = callsetScripts.find(s => mcCallsetUrl(s) === callset)
+    const gapsFrom = script && shellValue(script, 'WALKS')
+    if (script === undefined) {
+      fail(
+        'callset',
+        `no build*SvCallset.sh that sources mcSvCallset.sh publishes ${callset}`,
+      )
+    } else if (gapsFrom !== walksUrl) {
+      fail(
+        'callset',
+        `its build takes the gaps in the assemblies from ${gapsFrom}, where the page reads ${walksUrl}`,
+      )
+    }
   }
 
   const lanes = trackOf(g.haplotypeLanesTrackId)

@@ -1,38 +1,44 @@
 """Take away the genotypes a gap in an assembly gives a haplotype.
 
-vcfwave cuts one allele of a snarl into several records, so the deletion a gap seems to
-be can be in a record with no N in it, beside the one that has them. So a haplotype
-listed by gapAlleles.py is `.` in every record of that snarl, and a record nobody
-carries any more is dropped.
+A haplotype is `.` in a record that touches the reference it leaves out at a gap, as its
+walks have it (gapSpans.py). A gap can lie on a run of N of the reference's, between two
+snarls, so that no allele of either has it and only the walk shows it: dog Cairn_CA611 was
+given an 81 kb deletion at chr16:14.68 Mb.
 
-Alleles of neighbouring snarls that start at one base are joined into one record, whose
-ID names each snarl. Which allele came from which is not stated, so a haplotype listed
-at any of them is `.`.
+It is `.` as well in every record of a snarl where its allele has the N (gapAlleles.py).
+vcfwave cuts one allele of a snarl into several records, so the deletion a gap seems to be
+can be in a record with no N in it, beside the one that has them. Alleles of neighbouring
+snarls that start at one base are joined into one record, whose ID names each. Which allele
+came from which is not stated, so a haplotype listed at any of them is `.`, though now and
+then the allele is a real one of the other snarl.
 
-Exits 1 at an allele that somebody still carries with more N in it than REF has. REF can
-have N too: the reference's own gap, where a deletion that spans it starts at the same
-base.
+A record nobody carries any more is dropped. Exits 1 at an allele that somebody still
+carries with more N in it than REF has. REF can have N too: the reference's own gap, where a
+deletion that spans it starts at the same base.
 
-Usage: maskGapAlleles.py gaps.tsv < one-allele-per-record.vcf
+Usage: maskGapAlleles.py gaps.tsv spans.tsv < one-allele-per-record.vcf, in order
+  gaps.tsv   snarl, sample, copy in its genotype from 0 (gapAlleles.py)
+  spans.tsv  chromosome, start, end, sample, haplotype, 0-based (gapSpans.py)
 """
 
 import collections
 import re
 import sys
 
-masked = collections.defaultdict(lambda: collections.defaultdict(set))
+masked = collections.defaultdict(set)
 for line in open(sys.argv[1]):
     snarl, sample, copy = line.rstrip('\n').split('\t')
-    masked[snarl][sample].add(int(copy))
+    masked[snarl].add((sample, int(copy)))
+spans = collections.defaultdict(list)
+for line in open(sys.argv[2]):
+    chrom, start, end, sample, haplotype = line.rstrip('\n').split('\t')
+    # haplotype 1 is the first copy of a genotype, and 0 the only one
+    spans[chrom].append((int(start), int(end), sample, max(int(haplotype) - 1, 0)))
 
 
 def listed_at(record_id):
-    """The copies of each sample with a gap at a snarl the ID names, less vcfwave's `_<n>`"""
-    here = collections.defaultdict(set)
-    for name in record_id.split(';'):
-        for sample, copies in masked.get(re.sub(r'_\d+$', '', name), {}).items():
-            here[sample] |= copies
-    return here
+    """Who has a gap in an allele of a snarl the ID names, less vcfwave's `_<n>`"""
+    return {who for name in record_id.split(';') for who in masked.get(re.sub(r'_\d+$', '', name), ())}
 
 
 def gap_bases(allele):
@@ -41,6 +47,7 @@ def gap_bases(allele):
 
 column = {}
 calls = dropped = 0
+now, ahead, near = None, [], []
 for line in sys.stdin:
     if line.startswith('#'):
         if line.startswith('#CHROM'):
@@ -48,17 +55,24 @@ for line in sys.stdin:
         sys.stdout.write(line)
         continue
     f = line.rstrip('\n').split('\t')
-    here = listed_at(f[2])
-    for sample, copies in here.items():
+    # the reference past the base a change of length is anchored on, 0-based
+    start, end = int(f[1]), int(f[1]) + len(f[3]) - 1
+    if f[0] != now:
+        now, ahead, near = f[0], sorted(spans.get(f[0], []), reverse=True), []
+    while ahead and ahead[-1][0] <= end:
+        near.append(ahead.pop())
+    near = [span for span in near if span[1] >= start]
+    here = listed_at(f[2]) | {span[2:] for span in near if span[0] <= end}
+    for sample, copy in here:
         # a second reference's column can be left out of the callset
         at = column.get(sample)
         if at:
             call, *rest = f[at].split(':')
             # alleles are the even parts, their separators the odd ones
             parts = re.split('([|/])', call)
-            for copy in copies:
-                calls += parts[2 * copy] != '.'
-                parts[2 * copy] = '.'
+            allele = 2 * copy if len(parts) > 1 else 0
+            calls += parts[allele] != '.'
+            parts[allele] = '.'
             f[at] = ':'.join([''.join(parts), *rest])
     gap_left = gap_bases(f[4]) > gap_bases(f[3])
     if here or gap_left:

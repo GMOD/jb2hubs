@@ -2,8 +2,9 @@
 # Sourced by buildHprcSvCallset.sh, buildDogSvCallset.sh, buildRiceSvCallset.sh,
 # buildArabidopsisSvCallset.sh and buildFlySvCallset.sh: the callset the
 # /pangenomes matrix reads, from a Minigraph-Cactus vcfwave-normalized callset
-# (VCF, cached in CACHE). The caller sets WORK, CACHE, JOBS, FORMAT, DEST, VCF
-# and EXCLUDE (a second reference's sample, or empty), and defines `readme`.
+# (VCF, cached in CACHE). The caller sets WORK, CACHE, JOBS, FORMAT, DEST, VCF,
+# WALKS (the walk file the page reads) and EXCLUDE (a second reference's sample,
+# or empty), and defines `readme`.
 #
 # - **One allele per record** (`bcftools norm -m -any`). The release merges
 #   every allele starting at a position into one record, and the matrix's
@@ -11,11 +12,14 @@
 #   and an insertion, so its 130 carriers drew "Other / mixed", and CFHR's
 #   record read "Deletion" for 111 haplotypes carrying a same-length rewrite.
 #   Split, a haplotype carrying another allele is reference in this record.
-# - **No genotype at a gap in an assembly** (gapAlleles.py, maskGapAlleles.py).
-#   Minigraph-Cactus keeps a gap, a run of N, as sequence, so a haplotype with
-#   100 N in place of 80 kb it has not read was given an 80 kb deletion. One
-#   whose allele at a snarl has a gap is `.` in all that snarl's records.
-#   Format v4 had 158 such deletions of 10 kb and over in dog, 27 in HPRC.
+# - **No genotype at a gap in an assembly** (gapAlleles.py, gapSpans.py,
+#   maskGapAlleles.py). Minigraph-Cactus keeps a gap, a run of N, as sequence,
+#   so a haplotype with 100 N in place of 80 kb it has not read was given an
+#   80 kb deletion. A haplotype is `.` in a record that touches the reference
+#   its walk leaves out at a gap, and in all the records of a snarl where its
+#   allele has the N. Format v4 had 158 such deletions of 10 kb and over in dog,
+#   27 in HPRC. v5, which no page read, went by the snarls alone and kept dog's
+#   81 kb one at chr16:14.68 Mb.
 # - **Same-site alleles of one event merge back** (collapseSiteAlleles.py).
 #   The graph makes each distinct traversal an allele, so the FLNA/EMD
 #   inversion was 64 records of one or two carriers each. Alleles at one POS
@@ -75,6 +79,23 @@ if [ ! -f "$GAPS" ]; then
   mv "$GAPS.part" "$GAPS"
 fi
 log "$(wc -l <"$GAPS") haplotype alleles have a gap in them"
+# From the walk file, which marks a gap that no snarl's alleles have too.
+# WALKS_FILE names a local copy
+SPANS="$WORK/gapSpans.tsv"
+if [ ! -f "$SPANS" ]; then
+  case "${WALKS_FILE:-$WALKS}" in
+    https:*) curl -fsS "$WALKS" ;;
+    *) cat "$WALKS_FILE" ;;
+  esac | bgzip -dc -@ 4 |
+    awk -F'\t' '$4 == "walk" || $4 == "abridged" || ($4 == "departure" && ($8 == 0 || /\tnBp:i:/))' |
+    python3 -I gapSpans.py >"$SPANS.part"
+  mv "$SPANS.part" "$SPANS"
+fi
+[ -s "$SPANS" ] || {
+  log "$WALKS marks no gap"
+  exit 1
+}
+log "$(wc -l <"$SPANS") gaps in the walks"
 # shellcheck disable=SC2089
 case "$(bcftools view -h "$LOCAL_VCF")" in
   *'##INFO=<ID=INV,Number=0,'*) INV_SET='INFO/INV=1' ;;
@@ -99,7 +120,7 @@ split_chrom() {
       # vcfwave writes the flag bare and as INV=YES (174 and 157 records)
       $8 ~ /(^|;)INV(=YES)?(;|$)/ { $8 = $8 ";SVTYPE=INV" }
       { print }' |
-    python3 -I maskGapAlleles.py "$GAPS" >"$tmp/split.vcf" 2>"$tmp/masked.txt" || {
+    python3 -I maskGapAlleles.py "$GAPS" "$SPANS" >"$tmp/split.vcf" 2>"$tmp/masked.txt" || {
     echo "$c: maskGapAlleles.py failed, $tmp kept: $(cat "$tmp/masked.txt")" >&2
     return 1
   }
@@ -122,7 +143,7 @@ split_chrom() {
 }
 export -f split_chrom
 # shellcheck disable=SC2090
-export WORK LOCAL_VCF PARTS EXCLUDE INV_SET GAPS
+export WORK LOCAL_VCF PARTS EXCLUDE INV_SET GAPS SPANS
 
 xargs -P "$JOBS" -n 1 bash -c 'split_chrom "$@"' _ <"$WORK/chroms.txt"
 
