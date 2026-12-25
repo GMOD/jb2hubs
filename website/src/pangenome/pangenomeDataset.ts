@@ -616,7 +616,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 662_243_931,
     '.graph.bed.gz': 922_933_086,
-    '.bubbles.bed.gz': 47_494_965,
+    '.bubbles.bed.gz': 47_485_767,
     '.joined.fold10000.graph.bed.gz': 314_419,
     '.vcf.gz': 262_410_861,
   },
@@ -682,7 +682,7 @@ export const FLY_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 473_389_309,
     '.graph.bed.gz': 512_196_413,
-    '.bubbles.bed.gz': 33_837_261,
+    '.bubbles.bed.gz': 33_813_789,
     '.joined.fold10000.graph.bed.gz': 247_596,
     '.vcf.gz': 159_061_804,
   },
@@ -767,7 +767,7 @@ export const RICE_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 2_097_786_680,
     '.graph.bed.gz': 1_822_763_021,
-    '.bubbles.bed.gz': 93_674_231,
+    '.bubbles.bed.gz': 93_615_345,
     '.joined.fold10000.graph.bed.gz': 2_125_541,
     '.vcf.gz': 1_089_839_265,
   },
@@ -946,7 +946,7 @@ export const DOG_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 3_193_857_137,
     '.graph.bed.gz': 3_453_948_494,
-    '.bubbles.bed.gz': 289_920_622,
+    '.bubbles.bed.gz': 288_778_799,
     '.joined.fold10000.graph.bed.gz': 344_225,
     '.vcf.gz': 977_902_702,
   },
