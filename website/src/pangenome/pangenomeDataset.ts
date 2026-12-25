@@ -142,6 +142,10 @@ const GRAPH_FILE_KINDS: { suffix: string; what: string }[] = [
     suffix: '.gapmarks.fold10000.graph.bed.gz',
     what: 'the graph with variants under 10 kb folded into the reference, so a chromosome is drawable',
   },
+  {
+    suffix: '.in2lt.fold10000.graph.bed.gz',
+    what: 'the graph with variants under 10 kb folded into the reference, so a chromosome is drawable',
+  },
   { suffix: '.vcf.gz', what: 'the reference-projected callset' },
 ]
 
@@ -689,7 +693,7 @@ export const FLY_DATASET: PangenomeDataset = {
     '.gfa.gz': 473_389_309,
     '.graph.bed.gz': 512_196_413,
     '.inside.bubbles.bed.gz': 33_895_534,
-    '.gapmarks.fold10000.graph.bed.gz': 235_277,
+    '.in2lt.fold10000.graph.bed.gz': 235_284,
     '.vcf.gz': 159_061_804,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_fly/',
