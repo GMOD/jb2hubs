@@ -297,7 +297,7 @@ test("the star opens on the page's window, one lane per species it holds", () =>
       kept: ['panTro6', 'canFam3'],
       sort: ['panTro6', 'canFam3'],
     },
-    height: 150,
+    height: 164,
   })
 })
 

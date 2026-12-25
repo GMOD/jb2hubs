@@ -1,5 +1,5 @@
 import { isPlainRecord, isStringArray } from './guards.ts'
-import { GC_BAND, lanePitch } from './lanePitch.ts'
+import { GC_BAND, KEY_ROW, lanePitch } from './lanePitch.ts'
 
 import type { JBrowseConfig, Track } from './types.ts'
 
@@ -264,9 +264,12 @@ export function multiwayStarTrack({
       {
         type: 'MultiWaySyntenyDisplay',
         displayId: `${anchor}_liftOver_multiway-MultiWaySyntenyDisplay`,
+        // one lane short, and JBrowse draws no mate's genes, not even in the
+        // lanes that fit
         height:
           Math.ceil(
-            ((1 + lanes.length) * starLanePitch(geneTrackId !== undefined)) /
+            ((1 + lanes.length) * starLanePitch(geneTrackId !== undefined) +
+              KEY_ROW) /
               10,
           ) * 10,
         ...(geneTrackId ? { laneGeneTracks: [geneTrackId] } : {}),

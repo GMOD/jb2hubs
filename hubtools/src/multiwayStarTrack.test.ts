@@ -126,7 +126,7 @@ describe('multiwayStarTrack', () => {
       {
         type: 'MultiWaySyntenyDisplay',
         displayId: 'hg38_liftOver_multiway-MultiWaySyntenyDisplay',
-        height: 200,
+        height: 220,
         laneGeneTracks: ['hg38-ncbiRefSeq'],
         laneTracks: [
           {

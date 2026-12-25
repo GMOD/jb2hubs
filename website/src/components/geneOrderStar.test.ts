@@ -212,6 +212,26 @@ test('a lone NCBI lane shares one track with the aligned lanes', () => {
   )
 })
 
+test("an NCBI lane names the reference's chromosome as the chains do", () => {
+  const target = (chromosome: string) => {
+    const [ref] = refGenes
+    const [query] = chicken.genes
+    assert.ok(ref && query)
+    return orthologPaf([query], [{ ...ref, chromosome }], '7157').split('\t')[5]
+  }
+  assert.deepEqual(['17', 'X', 'MT', '2L', 'IV', 'LGa', 'X1'].map(target), [
+    'chr17',
+    'chrX',
+    'chrM',
+    'chr2L',
+    'chrIV',
+    'chrLGa',
+    'chrX1',
+  ])
+  assert.equal(target(''), 'NC_000017.11')
+  assert.equal(target('NW_1.1'), 'NC_000017.11')
+})
+
 test('a panel of one lane is no launch', () => {
   assert.equal(
     geneOrderStarUrl({

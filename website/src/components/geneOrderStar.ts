@@ -1,4 +1,4 @@
-import { lanePitch } from 'hubtools/lanePitch'
+import { KEY_ROW, lanePitch } from 'hubtools/lanePitch'
 
 import {
   genomeAssemblyName,
@@ -89,7 +89,10 @@ function starPanel(
 // them under: hg38's chain put chicken's TP53 lane on chr9, 17.25 Mb
 // (2026-10-15). Where NCBI places the searched gene in one of these, its lane
 // is drawn from NCBI's ortholog pairs instead.
-const NCBI_FIRST: Record<string, number> = { galGal6: 9031, danRer11: 7955 }
+export const NCBI_FIRST: Record<string, number> = {
+  galGal6: 9031,
+  danRer11: 7955,
+}
 
 export const ALIGNED_TRACK_NAME = 'Placed by whole-genome alignment'
 export const ORTHOLOG_TRACK_NAME = 'Placed by NCBI orthologs'
@@ -113,7 +116,7 @@ export function multiWayDisplay(
     ...(lanes.length > 0
       ? {
           rows: { kept: lanes, sort: lanes },
-          height: (lanes.length + 1) * pitch,
+          height: (lanes.length + 1) * pitch + KEY_ROW,
         }
       : {}),
   }
@@ -125,9 +128,22 @@ function chainUrl(ref: string, chain: string) {
   return new URL(chain, hostedUrl(ucscConfigPath(ref))).href
 }
 
-interface OrthologLane {
+export interface OrthologLane {
   name: string
   paf: string
+}
+
+// The reference's sequence as its chain files name it. JBrowse asks every lane
+// of one track for the name it finds first, so a PAF on NC_000017.11 beside
+// chains on chr17 left each chain's lane reading "no alignment in this window"
+// (2026-12-25). NCBI's name for a chromosome (17, 2L, LGa, X1) is UCSC's without
+// the chr; a scaffold's is longer or has a _, and keeps its accession.
+function chainRefName({ chromosome, refName }: PlacedGene) {
+  return chromosome === 'MT'
+    ? 'chrM'
+    : chromosome !== 'Un' && /^[A-Za-z0-9]{1,5}$/.test(chromosome)
+      ? `chr${chromosome}`
+      : refName
 }
 
 // One PAF record per ortholog pair NCBI places on the searched gene's own
@@ -155,7 +171,7 @@ export function orthologPaf(
         g.start - 1,
         g.end,
         g.strand === r.strand ? '+' : '-',
-        r.refName,
+        chainRefName(r),
         tLen,
         r.start - 1,
         r.end,
@@ -242,45 +258,21 @@ function starTrack(
   }
 }
 
-// One genome view on the reference, with the star as session tracks, so the
-// display stays out of every config.json an old JBrowse reads. A track's name
-// says what placed its lanes: the chain, or NCBI's ortholog pairs. A star's
-// anchor is the one assembly all its children name, so a track of one lane has
-// none and JBrowse refuses it (NoCommonAssemblyError): a lone lane shares one
-// track with the others, and a panel of one lane is no launch.
-export function geneOrderStarUrl({
+// A star of the given lanes over one window of the reference, each lane placed by
+// its chain unless `orthologs` holds one for it.
+export function placedStarUrl({
   ref,
   loc,
-  stars,
   geneTrack,
-  species = [],
-  tree,
-  refTaxonId,
-  refGenes = [],
-  queryId,
-  hosted,
-}: StarInput) {
-  const star = ref ? stars[ref] : undefined
-  const panel = (ref ? starPanel(ref, star, tree, refTaxonId) : []).flatMap(
-    mate => {
-      const chain = star?.chains[mate]
-      return chain === undefined ? [] : [{ mate, chain }]
-    },
-  )
-  if (!ref || !loc || panel.length < 2) {
-    return undefined
-  }
-  const orthologs = new Map<string, OrthologLane>()
-  for (const { mate } of panel) {
-    const taxonId = NCBI_FIRST[mate]
-    const lane =
-      taxonId !== undefined && queryId && hosted
-        ? orthologLane(species, taxonId, refGenes, queryId, hosted)
-        : undefined
-    if (lane?.paf) {
-      orthologs.set(mate, lane)
-    }
-  }
+  panel,
+  orthologs,
+}: {
+  ref: string
+  loc: string
+  geneTrack?: string
+  panel: { mate: string; chain: string }[]
+  orthologs: ReadonlyMap<string, OrthologLane>
+}) {
   const placed: StarGroup[] = [
     {
       trackId: `${ref}_gene_order_aligned`,
@@ -338,7 +330,7 @@ export function geneOrderStarUrl({
       geneTrack,
     ),
   }))
-  const url = specUrl(
+  return specUrl(
     ucscConfigPath(ref),
     [
       {
@@ -352,7 +344,51 @@ export function geneOrderStarUrl({
     ],
     tracks.map(t => t.track),
   )
-  return { url, genomes: panel.length }
+}
+
+// One genome view on the reference, with the star as session tracks, so the
+// display stays out of every config.json an old JBrowse reads. A track's name
+// says what placed its lanes: the chain, or NCBI's ortholog pairs. A star's
+// anchor is the one assembly all its children name, so a track of one lane has
+// none and JBrowse refuses it (NoCommonAssemblyError): a lone lane shares one
+// track with the others, and a panel of one lane is no launch.
+export function geneOrderStarUrl({
+  ref,
+  loc,
+  stars,
+  geneTrack,
+  species = [],
+  tree,
+  refTaxonId,
+  refGenes = [],
+  queryId,
+  hosted,
+}: StarInput) {
+  const star = ref ? stars[ref] : undefined
+  const panel = (ref ? starPanel(ref, star, tree, refTaxonId) : []).flatMap(
+    mate => {
+      const chain = star?.chains[mate]
+      return chain === undefined ? [] : [{ mate, chain }]
+    },
+  )
+  if (!ref || !loc || panel.length < 2) {
+    return undefined
+  }
+  const orthologs = new Map<string, OrthologLane>()
+  for (const { mate } of panel) {
+    const taxonId = NCBI_FIRST[mate]
+    const lane =
+      taxonId !== undefined && queryId && hosted
+        ? orthologLane(species, taxonId, refGenes, queryId, hosted)
+        : undefined
+    if (lane?.paf) {
+      orthologs.set(mate, lane)
+    }
+  }
+  return {
+    url: placedStarUrl({ ref, loc, geneTrack, panel, orthologs }),
+    genomes: panel.length,
+  }
 }
 
 // The star for the page's figure: the reference row's whole neighborhood plus
