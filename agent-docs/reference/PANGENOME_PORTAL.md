@@ -16,9 +16,27 @@ records why the configs are kept in this repo. Open work is in
 `agent-docs/ideas/collections/pangenome-followups.md`.
 
 How each hosted graph file was built (source, builder, command, size, sha256) is
-in `website/pangenome-config/hosted-files.tsv`, one row per file;
-`pnpm check-hosted-files` holds it to the bucket and the configs. Build facts
+in `website/pangenome-config/hosted-files.tsv`, one row per file. Build facts
 below that disagree with it are stale.
+
+**A graph file is out of date when a gfa-to-tabix release after the one in its
+row changed the output of its kind**, as gfa-to-tabix's
+[output-changes.tsv](https://github.com/GMOD/gfa-to-tabix/blob/main/docs/output-changes.tsv)
+says. `pnpm check-hosted-files` holds every file that a config, a tutorial, a
+page or a script reads to that, here and in jbrowse-components, and holds what
+reads it to the versions that table names. `hosted-files.yml` runs it daily and
+opens an issue, and `upload.sh` refuses a config that would start to read such a
+file.
+
+- **To bring a file up to date**, rebuild it from its row, or with
+  gfa-to-tabix's `scripts/build-hosted-graphs.sh` where that has the graph.
+  Other bytes get a new name, a row and a line in their folder's README. The
+  same bytes need only the new version in their row
+- **To let one fail for now**, add a line to `hosted-files-exceptions.tsv`: the
+  file's url, or that of the config that reads it, what may fail, such as the
+  release whose change it lacks, and the reason. The check fails on a line that
+  nothing needs any more, so it goes in the commit that switches a config to the
+  rebuilt file
 
 The configs read no file from hgdownload: `copyUcscFiles.sh` beside them copies
 the UCSC reference 2bits, sidecars and bigBeds they name to

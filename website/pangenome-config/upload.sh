@@ -18,6 +18,13 @@ source ../../lib/common.sh
 #
 #   ./upload.sh --check          compare only
 #   UPLOAD_OVER_LIVE=1 ./upload.sh   replace the live files that differ
+#
+# It also refuses a config that starts to read a graph file, one that its stamp does not
+# name, where that file is out of date, is not hosted or has no row in hosted-files.tsv
+# (scripts/checkHostedFiles.mjs). A file that goes out of date where it is read already
+# stops nothing.
+#
+#   UPLOAD_OUT_OF_DATE=1 ./upload.sh upload such a config all the same
 check_only=0
 case "${1:-}" in
 '') ;;
@@ -27,6 +34,15 @@ case "${1:-}" in
   exit 2
   ;;
 esac
+
+# before the comparison below, which can take stamps away
+if [ "$check_only" = 0 ] && [ -z "${UPLOAD_OUT_OF_DATE:-}" ] && ! node ../../scripts/checkHostedFiles.mjs --upload >&2; then
+  {
+    echo "pangenome upload: refusing. A config would start to read graph files, and the check"
+    echo "above did not pass them. UPLOAD_OUT_OF_DATE=1 uploads it all the same."
+  } >&2
+  exit 1
+fi
 
 # Sidecars FIRST, and the order is load-bearing rather than tidy. A config's
 # assembly block names its `chrom.sizes` relatively, so jbrowse-web resolves it

@@ -3,7 +3,8 @@
 # upload.test.sh
 #
 # upload.sh against a bucket that is a folder: it uploads what changed, and
-# refuses, sending nothing, where another checkout has uploaded since.
+# refuses, sending nothing, where another checkout has uploaded since, or where a
+# config would start to read a graph file that is out of date.
 # Run: ./upload.test.sh
 #
 set -uo pipefail
@@ -24,7 +25,7 @@ check() {
   fi
 }
 
-mkdir -p "$tmp/bin" "$tmp/repo/lib" "$tmp/repo/website/pangenome-config/dog"
+mkdir -p "$tmp/bin" "$tmp/repo/lib" "$tmp/repo/scripts" "$tmp/repo/website/pangenome-config/dog"
 cp "$here"/../../lib/*.sh "$tmp/repo/lib/"
 cp "$here/upload.sh" "$tmp/repo/website/pangenome-config/"
 cat >"$tmp/bin/aws" <<'STUB'
@@ -40,6 +41,9 @@ case "$1 $2" in
 esac
 STUB
 chmod +x "$tmp/bin/aws"
+# scripts/hostedFiles.test.mjs plants what this check itself refuses
+echo 'process.exit(process.argv[2] === "--upload" && !process.env.OUT_OF_DATE ? 0 : 1)' \
+  >"$tmp/repo/scripts/checkHostedFiles.mjs"
 export PATH="$tmp/bin:$PATH" BUCKET="$tmp/bucket"
 mkdir -p "$BUCKET/pangenome/other"
 echo other >"$BUCKET/pangenome/other/config.json"
@@ -72,6 +76,12 @@ check "--check passes after" 0 "$(run --check)"
 echo four >dog.json
 cp dog.json "$livecfg"
 check "the same bytes uploaded elsewhere are no collision" 0 "$(run)"
+echo five >dog.json
+check "a config that starts to read a file out of date is refused" "1 four" "$(OUT_OF_DATE=1 run) $(cat "$livecfg")"
+check "that refusal sends nothing by --check either" "0 four" "$(OUT_OF_DATE=1 run --check) $(cat "$livecfg")"
+check "its own override uploads it" "0 five" "$(OUT_OF_DATE=1 UPLOAD_OUT_OF_DATE=1 run) $(cat "$livecfg")"
+echo four >dog.json
+check "a config that reads the same files uploads" "0 four" "$(run) $(cat "$livecfg")"
 echo five >dog.json
 check "a failed listing uploads nothing" "255 four" "$(LIST_FAILS=1 run) $(cat "$livecfg")"
 mv "$BUCKET/pangenome" "$BUCKET/gone" && mkdir "$BUCKET/pangenome"

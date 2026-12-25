@@ -68,6 +68,10 @@ jobs:
       - name: TypeScript tests
         run: pnpm --recursive --if-present run test
 
+      # A fault planted for each rule of the check that hosted-files.yml runs
+      - name: Hosted files check
+        run: node --test scripts/hostedFiles.test.mjs scripts/checkHostedFiles.test.mjs
+
       # parallel is for ucsc2jbrowse/common.test.sh's run_for_assemblies cases
       # and the textIndex.sh runs in lib/jbrowseCli.test.sh; the runner image
       # does not promise GNU parallel. tabix (htslib's bgzip and tabix) is for

@@ -2,154 +2,143 @@
 //
 // checkHostedFiles.mjs
 //
-// website/pangenome-config/hosted-files.tsv records how every hosted graph
-// file the pangenome configs read was built: source, builder, command, and
-// the hosted bytes' size and sha256. This holds the record to the bucket and
-// to the configs, so it cannot drift from either:
+// Whether every graph file on jbrowse.org that a config, a tutorial, a page or a
+// script reads, here and on jbrowse-components' main, is up to date, and so is what
+// reads it. The rule for a file is at the top of hostedFiles.mjs.
 //
-//   recorded  every walksUri, and every uri naming a .fold10000, .graph.bed.gz,
-//             .bubbles.bed.gz or .events.gz file, has a row (a config names a walk file
-//             or a tier by its prefix, so a row whose url starts with it counts)
-//   tiers     every coarse tier a config reads, these and the ones
-//             jbrowse-components hosts, has a row, and all but E. coli's two
-//             were folded by one gfa-to-tabix version, so no page keeps a tier
-//             with faults the others are rid of
-//   whole     a track in any of those configs that reads a tier as its graph
-//             names it as its `coarse` too, at every zoom. Without that the
-//             plugin takes it for a full graph, refuses a window over 5 Mb, and
-//             counts what is hidden, which a tier keeps no record of
-//   size      each row's url answers with the recorded byte count
-//   sha256    with --sha256, the hosted bytes hash to the recorded value
-//             (downloads every file, several GB)
+//   recorded  each file read has a row in website/pangenome-config/hosted-files.tsv,
+//             which says how it was built: source, builder, command, size, sha256
+//   dated     no gfa-to-tabix release since its builder changed its kind, and its
+//             builder's files of that kind are not withdrawn
+//   header    a walk file states nRuns:i: where its row's command read a list of gaps
+//   readme    a README hosted beside it, or in a folder above, names it
+//   readers   what reads it shows the changes it holds, by the versions that
+//             docs/output-changes.tsv names: the site's locked @gmod/gfa-tabix and
+//             @jbrowse/bandage-core for its pages and scripts, and for the rest the
+//             graph plugin that the config names, with the two it is built with. A
+//             version that is not published yet is reported and fails nothing
+//   whole     a track that reads a tier as its graph names it as its coarse too
+//   served    jbrowse.org serves each config that reads one
+//   size      each file read answers, and each row's url with the recorded byte count
+//   sha256    with --sha256, the hosted bytes hash to the recorded value (downloads
+//             every file, several GB)
 //
-// A file rebuilt or uploaded by hand without its row changing fails here.
+// hosted-files-exceptions.tsv beside the rows lists what may fail and why. A line that
+// nothing needs any more fails. Nothing excepts `served`, `size` and `sha256`.
+//
+// `--upload` asks only about the files that a config in website/pangenome-config names
+// and its stamp, the copy last uploaded, does not, and allows no exception. upload.sh
+// runs it, so that no config starts to read a file that fails, while a file that goes
+// out of date where it is read already stops no upload.
+//
+// Exits 1 where something fails, and 2 where it could not find out.
+//
+// Usage: node scripts/checkHostedFiles.mjs [--sha256 | --upload]
 
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { constants, gunzipSync } from 'node:zlib'
 
-const dir = path.join(import.meta.dirname, '../website/pangenome-config')
-const fullHash = process.argv.includes('--sha256')
+import {
+  READERS,
+  SITE,
+  decoded,
+  filesOffered,
+  filesRead,
+  judge,
+  kindOf,
+  report,
+  table,
+} from './hostedFiles.mjs'
 
-const [header, ...lines] = readFileSync(
-  path.join(dir, 'hosted-files.tsv'),
-  'utf8',
-)
-  .trimEnd()
-  .split('\n')
-const cols = header.split('\t')
-const rows = lines.map(line => {
-  const cells = line.split('\t')
-  return Object.fromEntries(cols.map((c, i) => [c, cells[i]]))
-})
+const upload = process.argv.includes('--upload')
+const root = path.join(import.meta.dirname, '..')
+const configs = path.join(root, 'website/pangenome-config')
+const theSite = 'the site'
+const thePlugin = 'the graph plugin at '
+const changesUrl =
+  'https://raw.githubusercontent.com/GMOD/gfa-to-tabix/main/docs/output-changes.tsv'
+// A branch's table at this url says what its release would put out of date
+const planned = process.env.OUTPUT_CHANGES
 
-const failures = new Set()
+const read = file => readFileSync(file, 'utf8')
+const tableAt = file => table(read(path.join(configs, file)))
 
-const graphFile = /\.(fold\d+|graph\.bed\.gz|bubbles\.bed\.gz|events\.gz)/
-for (const file of readdirSync(dir).filter(f => /^[a-z].*\.json$/.test(f))) {
-  const text = readFileSync(path.join(dir, file), 'utf8')
-  for (const [, key, url] of text.matchAll(/"(uri|walksUri)": *"([^"]+)"/g)) {
-    if (key === 'walksUri' || graphFile.test(url)) {
-      if (!rows.some(r => r.hosted_url.startsWith(url))) {
-        failures.add(`${file}: ${url} has no row in hosted-files.tsv`)
+// What `value` makes of a url's answer, or undefined where there is none. A deadline on
+// each try, and two more tries after a transient failure
+async function ask(url, value, init, minutes = 1) {
+  for (let tries = 1; ; tries++) {
+    try {
+      const signal = AbortSignal.timeout(minutes * 60_000)
+      const res = await fetch(url, { signal, ...init })
+      if (res.status === 404 || res.status === 410) {
+        return undefined
       }
-    }
-  }
-}
-
-// The configs jbrowse-components serves that read a coarse tier. Left out are
-// the JBrowse 2 v5 paper's, hprc_cnv.json and paper_hprc.json, which pin the
-// plugin and the tier the paper's figures were drawn with
-const demos = 'https://jbrowse.org/demos'
-const fixtures = 'https://jbrowse.org/code/jb2/main/test_data/graphgenomeview'
-const elsewhere = [
-  `${demos}/hprc/config.json`,
-  `${demos}/arabidopsis_pangenome/config.json`,
-  `${demos}/ecoli_pangenome/config.json`,
-  `${fixtures}/hprc.json`,
-  ...['cattle', 'celegans', 'rice'].map(
-    name => `${fixtures}/pangenome_${name}.json`,
-  ),
-]
-const configs = [
-  ...readdirSync(dir)
-    .filter(f => /^[a-z].*\.json$/.test(f))
-    .map(file => [file, readFileSync(path.join(dir, file), 'utf8')]),
-  ...(await Promise.all(
-    elsewhere.map(async url => {
-      const res = await fetch(url)
       if (!res.ok) {
-        failures.add(`${url}: ${res.status}`)
+        throw new Error(`answers ${res.status}`)
       }
-      return [url, res.ok ? await res.text() : '']
-    }),
-  )),
-]
-// Two tiers folded at sizes of their own by the E. coli tutorials' builds, which
-// the one-version rule leaves out. No record names the version of the second
-const ownBuilds = new Set([
-  `${demos}/ecoli_pangenome/ecoli_pggb.joined.fold50`,
-  `${demos}/ecoli_pangenome/cactus/ecoli_cactus.fold1000`,
-])
-// gfa-to-tabix 6.4.0's release: a fold before it lost large changes made of
-// small alleles
-const FOLD_MENDED = Date.parse('2026-12-22T01:51:39Z')
-for (const row of rows) {
-  if (
-    ownBuilds.has(row.hosted_url.replace(/\.graph\.bed\.gz$/, '')) &&
-    Date.parse(row.last_modified) < FOLD_MENDED
-  ) {
-    console.warn(`stale: ${row.hosted_url} was folded before 6.4.0`)
-  }
-}
-// a tier's url as a config names it, relative to the config where it is hosted
-const tierUrl = (uri, file) =>
-  file.startsWith('https:') ? new URL(uri, file).href : uri
-const readBy = new Map()
-for (const [file, text] of configs) {
-  for (const [, uri] of text.matchAll(/"uri": *"([^"]+\.fold\d+)"/g)) {
-    const tier = tierUrl(uri, file)
-    const row = rows.find(r => r.hosted_url === `${tier}.graph.bed.gz`)
-    const version = /gfa-to-tabix (\d+\.\d+\.\d+)/.exec(row?.builder)?.[1]
-    if (row && ownBuilds.has(tier)) {
-      continue
-    }
-    if (version) {
-      readBy.set(version, [...(readBy.get(version) ?? []), `${file}: ${tier}`])
-    } else {
-      failures.add(`${file}: ${tier} has no row naming its builder's version`)
+      return await value(res)
+    } catch (error) {
+      if (tries === 3) {
+        throw new Error(`${url} could not be read`, { cause: error })
+      }
+      await new Promise(resolve => setTimeout(resolve, tries * 3000))
     }
   }
 }
-const newest = [...readBy.keys()]
-  .toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  .at(-1)
-for (const [version, reads] of readBy) {
-  if (version !== newest) {
-    for (const read of reads) {
-      failures.add(`${read} was folded by ${version}, others by ${newest}`)
-    }
+const textAt = url => ask(url, res => res.text())
+const lengthOf = url =>
+  ask(url, res => res.headers.get('content-length'), { method: 'HEAD' })
+
+async function needed(url) {
+  const text = await textAt(url)
+  if (!text) {
+    throw new Error(`${url} is not there`)
   }
+  return text
 }
 
-for (const [file, text] of configs) {
-  for (const { trackId, adapter } of text ? JSON.parse(text).tracks : []) {
-    const { uri, coarse } = adapter ?? {}
-    if (
-      /\.fold\d+$/.test(uri) &&
-      (!coarse?.uri ||
-        tierUrl(coarse.uri, file) !== tierUrl(uri, file) ||
-        coarse.aboveBpPerPx !== 0)
-    ) {
-      failures.add(
-        `${file}: ${trackId} does not name its tier as its coarse at every zoom`,
-      )
-    }
-  }
+// The version of gfa-to-tabix that crates.io published last
+async function lastRelease() {
+  const versions = await needed('https://index.crates.io/gf/a-/gfa-to-tabix')
+  return JSON.parse(versions.trimEnd().split('\n').at(-1)).vers
 }
 
-async function sha256(url) {
-  const res = await fetch(url)
+// The value of each item, by item, 16 at a time
+async function each(items, value) {
+  const found = {}
+  const left = [...new Set(items)]
+  const worker = async () => {
+    for (let item = left.pop(); item !== undefined; item = left.pop()) {
+      found[item] = await value(item)
+    }
+  }
+  await Promise.all(Array.from({ length: 16 }, worker))
+  return found
+}
+
+// A walk file's first line, from its first few kB
+const headerOf = url =>
+  ask(
+    url,
+    async res => {
+      const start = Buffer.from(await res.arrayBuffer())
+      const flush = { finishFlush: constants.Z_SYNC_FLUSH }
+      return String(gunzipSync(start, flush)).split('\n', 1)[0]
+    },
+    { headers: { range: 'bytes=0-8191' } },
+  )
+
+async function sha256Of(res) {
   const hash = createHash('sha256')
   for await (const chunk of res.body) {
     hash.update(chunk)
@@ -157,25 +146,297 @@ async function sha256(url) {
   return hash.digest('hex')
 }
 
-for (const row of rows) {
-  const res = await fetch(row.hosted_url, { method: 'HEAD' })
-  const bytes = res.headers.get('content-length')
-  if (!res.ok) {
-    failures.add(`${row.hosted_url}: ${res.status}`)
-  } else if (bytes !== row.bytes) {
-    failures.add(
-      `${row.hosted_url}: ${bytes} bytes hosted, ${row.bytes} recorded`,
-    )
-  } else if (fullHash) {
-    const got = await sha256(row.hosted_url)
-    if (got !== row.sha256) {
-      failures.add(`${row.hosted_url}: sha256 ${got}, recorded ${row.sha256}`)
-    }
+async function sizeFault(url, row) {
+  const bytes = await lengthOf(url)
+  if (bytes === undefined) {
+    return 'is not hosted'
+  }
+  if (row && bytes !== row.bytes) {
+    return `${bytes} bytes hosted, ${row.bytes} recorded`
+  }
+  if (row && process.argv.includes('--sha256')) {
+    const got = await ask(url, sha256Of, {}, 60)
+    return got === row.sha256 ? '' : `sha256 ${got}, recorded ${row.sha256}`
+  }
+  return ''
+}
+
+// Where jbrowse.org serves a config that is a file of a repository
+function hostedAt(repository, file) {
+  if (repository === 'jb2hubs') {
+    const own = /^website\/pangenome-config\/([^/.][^/]*)\.json$/.exec(file)
+    return own ? `${SITE}pangenome/${own[1]}/config.json` : undefined
+  }
+  if (/^demos\/.*\.json$/.test(file)) {
+    return SITE + file
+  }
+  return /^test_data\/.*\.json$/.test(file)
+    ? `${SITE}code/jb2/main/${file}`
+    : undefined
+}
+
+function placeOf(repository, file, text, base = hostedAt(repository, file)) {
+  const plugin =
+    /(https:[^\s"'`]*graphgenomeviewer[^\s"'`]*?)\/dist\//.exec(text)?.[1] ??
+    `${SITE}plugins/jbrowse-plugin-graphgenomeviewer/latest`
+  return {
+    name: base ?? `${repository}/${file}`,
+    base,
+    texts: [text],
+    reader: repository === 'jb2hubs' && !base ? theSite : thePlugin + plugin,
   }
 }
 
-for (const f of failures) {
-  console.error(f)
+const graphFiles = String.raw`walksUri|[Gg]faTabixAdapter|\.(walks|graph\.bed|bubbles\.bed|events|paths\.bed)\.gz`
+const configUrls = String.raw`https(://|%3A%2F%2F)jbrowse\.org(/|%2F)(demos|pangenome)(/|%2F)[A-Za-z0-9_./%-]*\.json`
+// What may read a graph file, less tests, the generated hubs, and prose that names
+// files of the past
+const searched = [
+  ...'json md mdx astro html yml sh py js mjs cjs ts tsx'
+    .split(' ')
+    .map(e => `*.${e}`),
+  ...['*.test.*', '*README*', '*-uploaded*', 'agent-docs', 'hubs'].map(
+    e => `:!${e}`,
+  ),
+]
+
+const git = (dir, ...args) =>
+  execFileSync('git', ['-C', dir, ...args], {
+    encoding: 'utf8',
+    maxBuffer: 1e9,
+  })
+    .trimEnd()
+    .split('\n')
+
+// The places of a repository that name a graph file, and the urls of the configs it
+// names. `at` is a commit to search where the files are not checked out
+function search(repository, dir, ...at) {
+  const grep = (option, what) => {
+    try {
+      const pattern = ['-IE', '-e', what, ...at, '--', ...searched]
+      return git(dir, 'grep', option, ...pattern)
+    } catch (error) {
+      // it found none
+      if (error.status === 1) {
+        return []
+      }
+      throw error
+    }
+  }
+  const files = grep('-l', graphFiles).map(f => f.replace(/^HEAD:/, ''))
+  if (at.length) {
+    git(dir, 'checkout', '-q', ...at, '--', ...files)
+  }
+  return {
+    urls: grep('-oh', configUrls).map(decoded),
+    places: files.map(file =>
+      placeOf(repository, file, read(path.join(dir, file))),
+    ),
+  }
 }
-console.log(`${rows.length} rows, ${failures.size} failures`)
-process.exit(failures.size ? 1 : 0)
+
+// The places of both repositories, each config with the copy that jbrowse.org serves,
+// and the configs served there that only a url in one of them names
+async function everyPlace(jbrowse) {
+  const from = 'https://github.com/GMOD/jbrowse-components'
+  const some = ['--depth=1', '--no-checkout', '--filter=blob:limit=1m']
+  git(jbrowse, 'clone', '-q', ...some, from, '.')
+  const here = search('jb2hubs', root)
+  const there = search('jbrowse-components', jbrowse, 'HEAD')
+  const places = [...here.places, ...there.places]
+  const urls = [
+    ...here.urls,
+    ...there.urls,
+    ...places.flatMap(p => p.base ?? []),
+  ]
+  for (const [url, text] of Object.entries(await each(urls, textAt))) {
+    const source = places.find(p => p.base === url)
+    if (source) {
+      source.texts.push(...(text ? [text] : []))
+      source.unserved = !text
+    } else if (new RegExp(graphFiles).test(text)) {
+      places.push(placeOf('jbrowse-components', '', text, url))
+    }
+  }
+  return places
+}
+
+// Each place with the files it reads, less those that its `stamp` names and the guesses
+// that are no file
+async function withReads(places, rows) {
+  const named = places.map(({ texts, base, stamp = '' }) => {
+    const before = filesRead(stamp, base)
+    return texts
+      .flatMap(text => [...filesRead(text, base)])
+      .filter(([url]) => !before.has(url))
+  })
+  const recorded = new Set(rows.map(r => r.hosted_url))
+  const guesses = named
+    .flat()
+    .flatMap(([url, guess]) => (guess && !recorded.has(url) ? [url] : []))
+  const there = await each(
+    guesses,
+    async url => (await lengthOf(url)) !== undefined,
+  )
+  return places.map((place, i) => {
+    const sure = new Set(named[i].flatMap(([url, guess]) => (guess ? [] : url)))
+    const urls = [...new Set(named[i].map(([url]) => url))]
+    return {
+      ...place,
+      reads: urls.filter(url => sure.has(url) || there[url] !== false),
+    }
+  })
+}
+
+function downloads() {
+  const file = 'website/src/pangenome/pangenomeDataset.ts'
+  return {
+    name: `the downloads that jb2hubs/${file} lists`,
+    texts: [],
+    reads: filesOffered(read(path.join(root, file))),
+  }
+}
+
+// The configs that upload.sh uploads, each with its stamp, the copy last uploaded
+function toUpload() {
+  return readdirSync(configs)
+    .filter(file => /^[^.].*\.json$/.test(file))
+    .map(file => {
+      const stamp = path.join(
+        configs,
+        `.${file.replace(/\.json$/, '-uploaded.json')}`,
+      )
+      const text = read(path.join(configs, file))
+      return {
+        ...placeOf('jb2hubs', `website/pangenome-config/${file}`, text),
+        stamp: existsSync(stamp) ? read(stamp) : '',
+      }
+    })
+}
+
+// By file, the text of the hosted READMEs that name it if any does: its own, and those
+// that jbrowse-components keeps for its folder and the ones above
+async function readmesOf(files, jbrowse) {
+  const kept = git(jbrowse, 'ls-tree', '-r', '--name-only', 'HEAD', 'demos')
+    .filter(name => name.endsWith('README.txt'))
+    .map(name => SITE + name)
+  const near = file => [
+    file.replace(/\.(\w+\.bed|walks|events)\.gz$/, '.README.txt'),
+    ...kept.filter(readme => file.startsWith(`${path.dirname(readme)}/`)),
+  ]
+  const hosted = await each(files.flatMap(near), textAt)
+  return Object.fromEntries(
+    files.map(file => [
+      file,
+      near(file)
+        .map(readme => hosted[readme] ?? '')
+        .join('\n'),
+    ]),
+  )
+}
+
+// The version of each package that a reader has: the site's lockfile's, and the graph
+// plugin's own with the lowest of those it is built with
+async function versionsOf(reader) {
+  if (reader === theSite) {
+    const lock = read(path.join(root, 'pnpm-lock.yaml'))
+    const website = /^ {2}website:\n([\s\S]*?)^ {2}\S/m.exec(lock)[1]
+    const locked = name =>
+      /version: (\d+\.\d+\.\d+)/.exec(website.split(`'${name}':\n`)[1])[1]
+    return {
+      'gfa-tabix': locked(READERS['gfa-tabix']),
+      'bandage-core': locked(READERS['bandage-core']),
+    }
+  }
+  const about = `${reader.slice(thePlugin.length)}/package.json`
+  const plugin = JSON.parse(await needed(about))
+  const builtWith = { ...plugin.dependencies, ...plugin.devDependencies }
+  const lowest = name => /\d+\.\d+\.\d+/.exec(builtWith[name])?.[0]
+  return {
+    'graph-plugin': plugin.version,
+    'gfa-tabix': lowest(READERS['gfa-tabix']),
+    'bandage-core': lowest(READERS['bandage-core']),
+  }
+}
+
+// Everything that judge() asks about the files that these places read
+async function factsAbout(places, rows, jbrowse) {
+  const files = [...new Set(places.flatMap(p => p.reads))]
+  const rowOf = Object.fromEntries(rows.map(r => [r.hosted_url, r]))
+  const [changes, released, headers, readers, published, readmes, sizes] =
+    await Promise.all([
+      needed(planned ?? changesUrl).then(table),
+      planned ? undefined : lastRelease(),
+      each(
+        files.filter(url => kindOf(url) === 'walks'),
+        headerOf,
+      ),
+      each(
+        places.flatMap(p => p.reader ?? []),
+        versionsOf,
+      ),
+      each(Object.keys(READERS), async reader => {
+        const latest = `https://registry.npmjs.org/${READERS[reader]}/latest`
+        return JSON.parse(await needed(latest)).version
+      }),
+      upload ? undefined : readmesOf(files, jbrowse),
+      each([...files, ...(upload ? [] : Object.keys(rowOf))], url =>
+        sizeFault(url, rowOf[url]),
+      ),
+    ])
+  return {
+    changes,
+    released,
+    headers,
+    readers,
+    published,
+    readmes,
+    sizes: Object.fromEntries(Object.entries(sizes).filter(([, f]) => f)),
+    unserved: places.filter(p => p.unserved).map(p => p.name),
+  }
+}
+
+// Prints what fails, and whether anything does
+async function check(jbrowse) {
+  const rows = tableAt('hosted-files.tsv')
+  const found = upload
+    ? await withReads(toUpload(), rows)
+    : [...(await withReads(await everyPlace(jbrowse), rows)), downloads()]
+  const places = found.filter(place => place.reads.length)
+  const files = new Set(places.flatMap(p => p.reads)).size
+  if (upload && !files) {
+    console.log('no config here starts to read a graph file')
+    return false
+  }
+  // a search that finds nothing where some have always been is a broken one
+  const empty = [
+    `${SITE}demos/`,
+    `${SITE}pangenome/`,
+    'jb2hubs/website/src/',
+    'jbrowse-components/website/docs/',
+  ].filter(start => !places.some(p => p.name.startsWith(start)))
+  if (!upload && empty.length) {
+    throw new Error(`no graph file is read in ${empty.join(', ')}`)
+  }
+  const exceptions = upload ? [] : tableAt('hosted-files-exceptions.tsv')
+  const facts = await factsAbout(places, rows, jbrowse)
+  const verdict = judge({ places, rows, exceptions, ...facts })
+  const failed = verdict.faults.length + verdict.needless.length > 0
+  const lines = [
+    ...report(verdict, rows),
+    '',
+    `${files} graph files ${upload ? 'newly named' : 'read'} in ${places.length} places, ${rows.length} rows, ${exceptions.length} exceptions: ${failed ? 'FAILED' : 'all up to date'}`,
+  ]
+  console.log(lines.join('\n'))
+  return failed
+}
+
+const jbrowse = mkdtempSync(path.join(tmpdir(), 'jbrowse-components-'))
+try {
+  process.exitCode = (await check(jbrowse)) ? 1 : 0
+} catch (error) {
+  console.error('could not check the hosted files:', error)
+  process.exitCode = 2
+} finally {
+  rmSync(jbrowse, { recursive: true, force: true })
+}

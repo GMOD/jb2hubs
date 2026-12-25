@@ -1,0 +1,111 @@
+name: Hosted files
+
+# Whether every pangenome graph file that a config, a tutorial, a page or a script
+# reads, here and in jbrowse-components, is up to date, and so is what reads it
+# (scripts/checkHostedFiles.mjs). A gfa-to-tabix release that changes a kind of file
+# puts the hosted ones out of date with nothing pushed here, so this asks every day and
+# opens an issue. It also runs on a push to what it holds: the configs and their rows,
+# the site's locked readers and the check.
+
+on:
+  schedule:
+    # 05:40 UTC daily, off the hour and after the track URL canary
+    - cron: '40 5 * * *'
+  push:
+    branches: [main]
+    paths:
+      - website/pangenome-config/**
+      - website/src/pangenome/pangenomeDataset.ts
+      - pnpm-lock.yaml
+      - scripts/checkHostedFiles.mjs
+      - scripts/hostedFiles.mjs
+      - .github/workflows/hosted-files.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: hosted-files
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+
+      # The check has no dependency to install
+      - name: Check every hosted graph file that something reads
+        id: check
+        run: |
+          set +e
+          node scripts/checkHostedFiles.mjs >check.log 2>&1
+          status=$?
+          if [ "$status" != 0 ]; then
+            # A finding has to survive a second run
+            cat check.log
+            sleep 120
+            node scripts/checkHostedFiles.mjs >check.log 2>&1
+            status=$?
+          fi
+          echo "exit=$status" >>"$GITHUB_OUTPUT"
+          cat check.log
+
+      # 1 is a finding. 2 is a run that could not find out, with a server down, which
+      # fails and opens no issue
+      - name: Open or update the alert issue
+        if: steps.check.outputs.exit == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+        run: |
+          # gh issue create fails on a label that does not exist
+          gh label create hosted-files --force \
+            --color B60205 \
+            --description 'A hosted pangenome file, or what reads one, is out of date'
+          existing=$(gh issue list --label hosted-files --state open \
+            --json number --jq '.[0].number')
+          {
+            echo "A hosted pangenome graph file, or something that reads one, is out"
+            echo "of date. Each is below with who reads it and what to rebuild it from."
+            echo "agent-docs/reference/PANGENOME_PORTAL.md says how to update one, or"
+            echo "to list it in hosted-files-exceptions.tsv. Rerun the check with"
+            echo "\`pnpm check-hosted-files\`."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '```'
+            tail -c 60000 check.log
+            echo '```'
+          } >body.md
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+          else
+            gh issue create \
+              --title 'Hosted files: a pangenome file or its reader is out of date' \
+              --label hosted-files --body-file body.md
+          fi
+
+      - name: Close the alert issue on recovery
+        if: steps.check.outputs.exit == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh issue list --label hosted-files --state open \
+            --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" \
+              --comment 'Every hosted graph file that something reads is up to date again; closing automatically.'
+          fi
+
+      - name: Fail the run when one is out of date, or it could not find out
+        if: steps.check.outputs.exit != '0'
+        run: exit 1
