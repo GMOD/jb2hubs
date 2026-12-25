@@ -46,6 +46,9 @@ export interface AssemblyInfo {
   // has none. A LinearSyntenyView sub-view gets no defaultSession, so a panel
   // launched without one is an empty browser at the right locus.
   geneTrack: string
+  // Its chrom.sizes file, which a dotplot takes its axes from: a path on our
+  // bucket, or UCSC's url for a GenArk hub whose files are not mirrored.
+  chromSizes?: string
 }
 
 export interface SyntenyTrackSummary {
@@ -89,6 +92,7 @@ const isAssemblyInfo: Guard<AssemblyInfo> = isShape({
   accession: isOptional(isString),
   build: isOptional(isString),
   geneTrack: isString,
+  chromSizes: isOptional(isString),
 })
 
 const isSyntenyTrackSummary: Guard<SyntenyTrackSummary> = isShape({

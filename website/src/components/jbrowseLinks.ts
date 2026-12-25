@@ -5,6 +5,8 @@
 
 import { JBROWSE_BASE } from '../config/jbrowse.ts'
 
+import type { MainSequences } from '../lib/mainSequences.ts'
+
 export const MERGE_API =
   'https://0hifvzakej.execute-api.us-east-1.amazonaws.com/merge'
 
@@ -134,6 +136,31 @@ export interface SyntenyViewOptions {
 // blocks at BRCA1 (hg38 x mm39) and 0.77x at HOXA, measured 2026-09-19.
 const SYNTENY_VIEW_DEFAULTS: SyntenyViewOptions = {
   indels: { encoding: { opacity: { value: 0 } } },
+}
+
+// Below this share of the smaller genome an alignment is a speck on a dotplot of
+// both, and there are enough to grey the plot over: 27 kb for human and mouse,
+// 120 bp for two yeasts.
+const DOTPLOT_FLOOR = 1 / 100_000
+
+// A launch URL for a dotplot of two whole genomes, the first across. Drawn over
+// each one's main sequences, since a genome's every scaffold leaves no room.
+export function dotplotUrl(
+  genomes: { assembly: string; sequences: MainSequences }[],
+  trackId: string,
+) {
+  const smaller = Math.min(...genomes.map(g => g.sequences.total))
+  return specUrl(mergeConfig(genomes.map(g => g.assembly)), [
+    {
+      type: 'DotplotView',
+      views: genomes.map(({ assembly, sequences }) => ({
+        assembly,
+        regions: sequences.names,
+      })),
+      tracks: [trackId],
+      filter: [{ field: 'length', gte: Math.round(smaller * DOTPLOT_FLOOR) }],
+    },
+  ])
 }
 
 // A launch URL for a LinearSyntenyView over a stack of genome panels. `tracks`

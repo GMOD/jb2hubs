@@ -41,6 +41,33 @@ The catalog asset loads in 0.9 s and an ortholog resolves in about 1 s.
 - **A `[rev]` loc works on `main`**: on the TP53 pair the reversed panel opens
   on Trp53 with parallel ribbons.
 
+## The dotplot link and a typed region
+
+`/synteny` offers a "Whole-genome dotplot" link beside its launch, which stays
+the default (Colin, 2026-12-25). `mainSequences` (`website/src/lib/`) picks each
+axis's sequences from the genome's `chrom.sizes`, which the catalog names as
+`chromSizes`: the longest that hold 99% of what is placed, at most 100. A genome
+whose main sequences are under 60% of it gets no link. Alignments shorter than
+1/100,000 of the smaller genome are filtered out. Booted 2026-12-25 on `main`,
+each drawn within 9 s of its view being ready:
+
+| pair            | axes    |
+| --------------- | ------- |
+| hg38 × mm39     | 24 × 21 |
+| hg38 × GRCg7b   | 24 × 31 |
+| hg38 × danRer11 | 24 × 25 |
+| dm6 × droSim1   | 6 × 5   |
+
+At 1/30,000 human × zebrafish drew about 70 dots. The regions may be NCBI names
+(GRCg7b's file has them) where the axis is labelled `chr1`.
+
+The gene box also takes a region, kept in the url as
+`region=<assembly>:<chrom>:<start>-<end>`, since a swap moves it to the other
+row. Its row is the follow's anchor, so the pair is a liftOver to look at: hg19
+chr7:117,120,017-117,308,718 put hg38 on chr7:117,479,837-117,668,539, CFTR over
+CFTR. The follow places a row to about a pixel, 160 bp here, so it is no
+substitute for liftOver's coordinates.
+
 ## Url length
 
 Measured 2026-09-19: a two-panel row link is ~580 characters, a seven-genome

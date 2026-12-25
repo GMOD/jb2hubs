@@ -7,6 +7,7 @@ import { checked } from 'hubtools/guards'
 
 import { useUrlState } from '../hooks/useUrlState.ts'
 import { fetchJson } from '../lib/fetchJson.ts'
+import { loadMainSequences } from '../lib/mainSequences.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import {
   chooseSecondAssembly,
@@ -25,11 +26,15 @@ import {
   queryGenes,
   resolveGenePair,
 } from './geneSearch.ts'
+import { dotplotUrl } from './jbrowseLinks.ts'
 import { loadStore } from './orthologDb.ts'
 import {
   alignmentNote,
+  encodeSyntenyRegion,
   isForeignGene,
+  parseSyntenyRegion,
   planSyntenyLaunch,
+  typedRegion,
 } from './syntenyLaunch.ts'
 
 import type { SyntenyCatalogData } from '../lib/syntenyCatalog.ts'
@@ -66,6 +71,7 @@ function SyntenyPicker({ data }: Props) {
   const [species1Param, setSpecies1] = useUrlState('assembly', '')
   const [species2Param, setSpecies2] = useUrlState('assembly2', '')
   const [geneValue, setGeneValue] = useUrlState('gene', '')
+  const [regionValue, setRegionValue] = useUrlState('region', '')
 
   const catalog = useMemo(() => createStaticCatalog(data), [data])
   const nameOf = (id: string) => data.assemblyInfo[id]?.commonName ?? id
@@ -105,6 +111,11 @@ function SyntenyPicker({ data }: Props) {
   // soon as that has one, and a gene can be picked before a partner.
   const canSearchGenes = taxon1 !== undefined
   const gene = canSearchGenes ? parseGeneRef(geneValue) : undefined
+  const linkedRegion = parseSyntenyRegion(regionValue)
+  const region =
+    !gene && [species1, species2].includes(linkedRegion?.assembly ?? '')
+      ? linkedRegion
+      : undefined
 
   // The gene and its ortholog in the second taxon, keyed on exactly the inputs
   // they answer for: a response for an earlier gene or partner can never land
@@ -141,13 +152,42 @@ function SyntenyPicker({ data }: Props) {
           trackId: selectedTrack.trackId,
           symbol: gene?.symbol,
           resolved: pair.data,
+          region,
         })
       : undefined
   const alignedId = launch?.alignedAssembly ?? ''
   // A fallback placement opens a different view than the lookup settles on.
   const launchUrl = launch && !pair.isLoading ? launch.url : null
 
+  // A dotplot shows the whole of both genomes whatever the box holds. It is
+  // offered once both have their chromosomes, and not for a genome that is in
+  // too many pieces to have any.
+  const sizes = [species1, species2].map(
+    id => data.assemblyInfo[id]?.chromSizes,
+  )
+  const chromosomes = useSWRImmutable(
+    selectedTrack && sizes[0] && sizes[1]
+      ? (['main-sequences', sizes[0], sizes[1]] as const)
+      : null,
+    ([, a, b]) => Promise.all([loadMainSequences(a), loadMainSequences(b)]),
+  )
+  const [across, up] = chromosomes.data ?? []
+  const dotplot =
+    selectedTrack && across && up
+      ? dotplotUrl(
+          [
+            { assembly: species1, sequences: across },
+            { assembly: species2, sequences: up },
+          ],
+          selectedTrack.trackId,
+        )
+      : undefined
+
   function orthologNote(): ReactNode {
+    if (region && species2) {
+      const other = region.assembly === species1 ? species2 : species1
+      return `${other} opens on what aligns to it.`
+    }
     if (!gene || taxon2 === undefined) {
       return ''
     }
@@ -199,6 +239,17 @@ function SyntenyPicker({ data }: Props) {
   // it as the error it was rather than as "no gene by that name".
   const queryGeneOptions = useCallback(
     async (search: string) => {
+      const loc = typedRegion(search)
+      if (loc) {
+        return {
+          options: [
+            {
+              value: encodeSyntenyRegion({ assembly: species1, loc }),
+              label: loc,
+            },
+          ],
+        }
+      }
       const hits = taxon1 === undefined ? [] : await queryGenes(search, taxon1)
       return {
         options: hits.flatMap(h =>
@@ -208,13 +259,19 @@ function SyntenyPicker({ data }: Props) {
         ),
       }
     },
-    [taxon1],
+    [taxon1, species1],
   )
+
+  const handlePlaceChange = (value: string) => {
+    const isRegion = parseSyntenyRegion(value) !== undefined
+    setGeneValue(isRegion ? '' : value)
+    setRegionValue(isRegion ? value : '')
+  }
 
   const handleSpecies1Change = (value: string) => {
     setSpecies1(value)
     setSpecies2('')
-    setGeneValue('')
+    handlePlaceChange('')
   }
 
   // A new partner keeps a gene of the first assembly's taxon, which may have
@@ -222,6 +279,9 @@ function SyntenyPicker({ data }: Props) {
   // and goes with it when that row changes species.
   const handleSpecies2Change = (value: string) => {
     setSpecies2(value)
+    if (region && region.assembly !== species1) {
+      setRegionValue('')
+    }
     if (
       searchedTaxon !== taxon1 &&
       data.assemblyInfo[value]?.taxonId !== searchedTaxon
@@ -230,7 +290,7 @@ function SyntenyPicker({ data }: Props) {
     }
   }
 
-  // The gene stays, and its panel moves with it.
+  // The gene or region stays, and its panel moves with it.
   const handleSwap = () => {
     setSpecies1(species2)
     setSpecies2(species1)
@@ -241,7 +301,7 @@ function SyntenyPicker({ data }: Props) {
   const handleExample = (example: SyntenyExample) => {
     setSpecies1(example.assembly)
     setSpecies2(example.assembly2)
-    setGeneValue(example.gene)
+    handlePlaceChange(example.gene)
   }
 
   const species1Options = useMemo(
@@ -338,17 +398,21 @@ function SyntenyPicker({ data }: Props) {
 
       {canSearchGenes && (
         <div className="synteny-field synteny-gene">
-          <label htmlFor="gene">Center on gene</label>
+          <label htmlFor="gene">Center on gene or region</label>
           <Autocomplete
             id="gene"
             key={`gene-${species1}`}
-            options={gene ? [{ value: geneValue, label: gene.symbol }] : []}
+            options={
+              gene
+                ? [{ value: geneValue, label: gene.symbol }]
+                : region
+                  ? [{ value: regionValue, label: region.loc }]
+                  : []
+            }
             queryOptions={queryGeneOptions}
-            value={geneValue}
-            onChange={value => {
-              setGeneValue(value)
-            }}
-            placeholder={`Whole genome (or search a ${nameOf(species1)} gene)…`}
+            value={region ? regionValue : geneValue}
+            onChange={handlePlaceChange}
+            placeholder={`Whole genome (or a gene or region of ${species1})…`}
           />
           <div
             className="synteny-gene-note"
@@ -374,6 +438,16 @@ function SyntenyPicker({ data }: Props) {
               className="ui-btn-secondary"
               webUrl={launchUrl}
             />
+            {dotplot && (
+              <a
+                href={dotplot}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="synteny-dotplot"
+              >
+                Whole-genome dotplot
+              </a>
+            )}
           </>
         ) : (
           <>

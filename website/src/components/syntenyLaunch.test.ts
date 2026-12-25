@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { parseGeneRef } from './geneSearch.ts'
+import { dotplotUrl } from './jbrowseLinks.ts'
 import { createStore } from './orthologDb.ts'
-import { alignmentNote, planSyntenyLaunch } from './syntenyLaunch.ts'
+import {
+  alignmentNote,
+  encodeSyntenyRegion,
+  parseSyntenyRegion,
+  planSyntenyLaunch,
+  typedRegion,
+} from './syntenyLaunch.ts'
 
 import type { NcbiGene } from './geneSearch.ts'
 
@@ -227,4 +235,69 @@ test('a panel the alignment places says NCBI gave it no position, not that the g
     }),
     'NCBI lists no Chimp ortholog of HBB, so Chimp follows the alignment',
   )
+})
+
+test('a region opens its own row, and the alignment places the other', () => {
+  const region = { assembly: 'hg38', loc: 'chr7:117480025-117668665' }
+  const launch = (assemblies: (typeof hg38)[]) =>
+    launchedView(
+      planSyntenyLaunch({
+        assemblies,
+        trackId: 'hg38_to_mm39_liftOver',
+        region,
+      }).url,
+    )
+  const view = launch([hg38, mm39])
+  assert.equal(view.views[0]?.loc, region.loc)
+  assert.equal(view.views[1]?.loc, undefined)
+  assert.deepEqual(view.navigation, { follow: true, anchor: 0 })
+  assert.equal(view.autoDiagonalize, undefined)
+  // swapped, it stays on its assembly
+  const swapped = launch([mm39, hg38])
+  assert.equal(swapped.views[1]?.loc, region.loc)
+  assert.deepEqual(swapped.navigation, { follow: true, anchor: 1 })
+})
+
+test('a region keeps its assembly in the url, and is never read as a gene', () => {
+  const region = { assembly: 'GCF_016699485.2', loc: '7:1000-2000' }
+  const text = encodeSyntenyRegion(region)
+  assert.deepEqual(parseSyntenyRegion(text), region)
+  assert.equal(parseGeneRef(text), undefined)
+  assert.equal(parseSyntenyRegion('7157:TP53'), undefined)
+  assert.equal(parseSyntenyRegion(''), undefined)
+})
+
+test('only a region alone is read as one in the gene box', () => {
+  assert.equal(
+    typedRegion('chr7:117,120,017-117,308,718'),
+    'chr7:117120017-117308718',
+  )
+  assert.equal(typedRegion('chr7:15,000'), 'chr7:5000-25000')
+  assert.equal(typedRegion('chr7:500'), 'chr7:1-10500')
+  assert.equal(typedRegion('hg19 chr7:1-2'), undefined)
+  assert.equal(typedRegion('TP53'), undefined)
+})
+
+test('a dotplot has the main sequences of both and drops specks', () => {
+  const url = dotplotUrl(
+    [
+      { assembly: 'hg38', sequences: { names: ['chr1'], total: 3e9 } },
+      { assembly: 'mm39', sequences: { names: ['chr1', 'chr2'], total: 2e9 } },
+    ],
+    'hg38_to_mm39_liftOver',
+  )
+  const spec = new URL(url).searchParams.get('session') ?? ''
+  assert.deepEqual(JSON.parse(spec.replace(/^spec-/, '')), {
+    views: [
+      {
+        type: 'DotplotView',
+        views: [
+          { assembly: 'hg38', regions: ['chr1'] },
+          { assembly: 'mm39', regions: ['chr1', 'chr2'] },
+        ],
+        tracks: ['hg38_to_mm39_liftOver'],
+        filter: [{ field: 'length', gte: 20_000 }],
+      },
+    ],
+  })
 })

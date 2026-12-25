@@ -1,8 +1,8 @@
 ---
 name: synteny-launcher
 description:
-  Unbuilt synteny launches and gene-page synteny polish: a whole-genome entry
-  point, add-a-panel stacks, a multi-way mode, a current-builds toggle, catalog
+  Unbuilt synteny launches and gene-page synteny polish: more whole-genome
+  views, add-a-panel stacks, a multi-way mode, a current-builds toggle, catalog
   pages, label wording, smaller default stacks, shorter urls.
 ---
 
@@ -15,19 +15,14 @@ jbrowse-components first are in
 
 ## On /synteny
 
-- **A whole-genome entry point.** The whole-genome ribbon launch is a hairball
-  (711 × 61 regions). Three launches over the same merged config and liftOver
-  track read well, and none needs a derived file:
-  - a `DotplotView` with `views: [{assembly, regions}, …]` and
-    `minAlignmentLength: 100000`, the classic human–mouse figure;
-  - a `CircularView` with `assembly: [a, b]`, per-assembly `regions`,
-    `minAlignmentLength: 1000000` and `autoDiagonalize`;
-  - ribbons narrowed to the main chromosomes, `minAlignmentLength: 100000`, no
-    gene tracks.
-
-  Every form needs the chromosome list from the sidecar (`chrom.sizes` above a
-  length, or the `chr` names in `chromAlias`). No code in `website/src` launches
-  a dotplot or circular view yet.
+- **More whole-genome views.** The page links a dotplot
+  (`agent-docs/reference/SYNTENY_LAUNCH_MEASUREMENTS.md`). Two more launches
+  over the same merged config and liftOver track read well, with the axes
+  `mainSequences` picks:
+  - a `CircularView` with `assembly: [a, b]`, per-assembly `regions`, a 1 Mb
+    length filter and `autoDiagonalize`;
+  - ribbons narrowed to the main chromosomes with a 100 kb filter and no gene
+    tracks, in place of the unfiltered ones a launch with no gene opens.
 
 - **An "add an assembly" control.** A six-panel stack boots in 3.5 s from the
   same `syntenyViewUrl`, so the control is a url change: each added panel needs

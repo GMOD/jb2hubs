@@ -7,7 +7,7 @@
 // synteny track. An unreadable config fails the run rather than dropping its
 // genome from /synteny.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 
 import {
   checked,
@@ -34,6 +34,7 @@ interface Config {
     name: string
     displayName?: string
     sequence?: {
+      adapter?: { chromSizes?: string }
       metadata?: {
         commonName?: string
         scientificName?: string
@@ -63,6 +64,7 @@ const isConfig: Guard<Config> = isShape({
         displayName: optString,
         sequence: isOptional(
           isShape({
+            adapter: isOptional(isShape({ chromSizes: optString })),
             metadata: isOptional(
               isShape({
                 commonName: optString,
@@ -118,6 +120,7 @@ interface ConfigAssembly {
   scientificName?: string
   taxonId?: number
   geneTrack: string
+  chromSizes?: string
 }
 
 interface ConfigFacts {
@@ -177,7 +180,15 @@ function geneTrackFor(name: string, config: Config) {
   return candidates.find(id => ids.has(id)) ?? ''
 }
 
-async function readConfig(filePath: string) {
+// Where the config at `configDir` on the bucket reads its chrom.sizes from: a
+// path there for a file named relatively, or the url it names.
+function chromSizesAt(configDir: string, chromSizes: string | undefined) {
+  return chromSizes && !/^https?:/.test(chromSizes)
+    ? `${configDir}/${chromSizes}`
+    : chromSizes
+}
+
+async function readConfig(filePath: string, configDir: string) {
   const config = await readFile(filePath, 'utf-8')
     .then((text): unknown => JSON.parse(text))
     .catch((error: unknown) => {
@@ -192,6 +203,7 @@ async function readConfig(filePath: string) {
       scientificName: meta?.scientificName,
       taxonId: parseTaxId(meta?.ucsc?.taxId),
       geneTrack: geneTrackFor(asm.name, config),
+      chromSizes: chromSizesAt(configDir, asm.sequence?.adapter?.chromSizes),
     }
   }
   const tracks = (config.tracks ?? []).flatMap(
@@ -219,10 +231,15 @@ function uniqueTracks(tracks: SyntenyTrackSummary[]) {
   return [...byId.values()]
 }
 
-async function readConfigs(files: AsyncIterable<string> | Iterable<string>) {
+async function readConfigs(
+  files: AsyncIterable<string> | Iterable<string>,
+  // The bucket's directory for a config, which is not always its assembly's
+  // name: GRCg7b's assembly is GCF_016699485.2
+  configDir: (filePath: string) => string,
+) {
   const all: ConfigFacts = { tracks: [], assemblies: {} }
   for await (const filePath of files) {
-    const facts = await readConfig(filePath)
+    const facts = await readConfig(filePath, configDir(filePath))
     all.tracks.push(...facts.tracks)
     Object.assign(all.assemblies, facts.assemblies)
   }
@@ -321,7 +338,10 @@ async function main() {
   )
 
   console.log('Scanning hubs/ ...')
-  const hubs = await readConfigs(walkDirectory('hubs', 'config.json'))
+  const hubs = await readConfigs(
+    walkDirectory('hubs', 'config.json'),
+    file => `/hubs/genark/${relative('hubs', dirname(file))}`,
+  )
   console.log(`Found ${hubs.tracks.length} SyntenyTrack entries in hubs/`)
   refuseEmpty(hubs.tracks.length, 'hubs/')
 
@@ -331,6 +351,7 @@ async function main() {
     (await readdir(ucscConfigDir))
       .filter(f => f.endsWith('.json'))
       .map(f => join(ucscConfigDir, f)),
+    file => `/ucsc/${basename(file, '.json')}`,
   )
   console.log(
     `Found ${ucscConfigs.tracks.length} SyntenyTrack entries in ${ucscConfigDir}/`,
@@ -367,6 +388,7 @@ async function main() {
       accession: fromList?.accession,
       build: fromList?.build,
       geneTrack: fromUcscConfig?.geneTrack ?? fromHub?.geneTrack ?? '',
+      chromSizes: fromUcscConfig?.chromSizes ?? fromHub?.chromSizes,
     }
   }
 

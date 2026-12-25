@@ -2,6 +2,7 @@ import { taxonIdOf } from './genePlacements.ts'
 import { geneWindow } from './geneSearch.ts'
 import { panelTracks, syntenyViewUrl } from './jbrowseLinks.ts'
 import { placePanels } from './panelPlacement.ts'
+import { parseRegionQuery } from './placeQuery.ts'
 
 import type { NcbiGene } from './geneSearch.ts'
 import type { AssemblyStore } from './orthologDb.ts'
@@ -22,6 +23,37 @@ export function isForeignGene(resolved: ResolvedGenePair | undefined) {
   return resolved !== undefined && resolved.gene === undefined
 }
 
+// A region of one of the pair, as the page's url holds it: "hg19:chr7:1000-2000".
+// It names its assembly because a swap moves it to the other row.
+export interface SyntenyRegion {
+  assembly: string
+  loc: string
+}
+
+export function encodeSyntenyRegion({ assembly, loc }: SyntenyRegion) {
+  return `${assembly}:${loc}`
+}
+
+export function parseSyntenyRegion(text: string): SyntenyRegion | undefined {
+  const [, assembly, loc] = /^([^:\s]+):([^:\s]+:\d+-\d+)$/.exec(text) ?? []
+  return assembly && loc ? { assembly, loc } : undefined
+}
+
+// Either side of a position typed alone, so the view has something to align
+const POSITION_FLANK_BP = 10_000
+
+// The region typed into the gene box, or undefined for anything else
+export function typedRegion(text: string) {
+  const typed = parseRegionQuery(text)
+  if (!typed || typed.rest) {
+    return undefined
+  }
+  const position = /^(.+):(\d+)$/.exec(typed.loc)
+  return position
+    ? `${position[1]}:${Math.max(1, Number(position[2]) - POSITION_FLANK_BP)}-${Number(position[2]) + POSITION_FLANK_BP}`
+    : typed.loc
+}
+
 // A whole-genome panel opens no gene track, which would only show "Requested
 // too much data". A lookup that answered without the gene found it in neither
 // taxon, so its symbol anchors no panel.
@@ -30,11 +62,14 @@ export function planSyntenyLaunch({
   trackId,
   symbol,
   resolved,
+  region,
 }: {
   assemblies: LaunchAssembly[]
   trackId: string
   symbol?: string
   resolved?: ResolvedGenePair
+  // Opens on its own assembly's row, and the alignment places the other
+  region?: SyntenyRegion
 }) {
   const searched = isForeignGene(resolved) ? undefined : symbol
   const geneTaxon = resolved?.gene
@@ -46,6 +81,11 @@ export function planSyntenyLaunch({
   )
   const plan = placePanels(
     assemblies.map((assembly, i) => {
+      if (region) {
+        return region.assembly === assembly.id
+          ? { window: { loc: region.loc, strand: 1 as const } }
+          : {}
+      }
       const ncbi =
         assembly.taxonId === geneTaxon ? resolved?.gene : resolved?.ortholog
       return {
