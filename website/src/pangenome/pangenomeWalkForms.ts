@@ -12,7 +12,7 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
-import { alignedIn } from './pangenomeComplex.ts'
+import { alignedIn, walkedSpans } from './pangenomeComplex.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas } from './pangenomeMarks.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
@@ -72,6 +72,7 @@ interface Run {
   refEnd: number
   delta: number
   invertedBp: number
+  gap?: boolean
 }
 
 const isSmall = (d: Departure) =>
@@ -82,7 +83,12 @@ function joinRun(departures: Departure[]) {
   for (const d of departures) {
     const refLength = d.refEnd - d.refStart
     const last = runs.at(-1)
-    if (last && d.refStart - last.refEnd < STRUCTURAL_BP) {
+    if (
+      last &&
+      !last.gap &&
+      !d.gap &&
+      d.refStart - last.refEnd < STRUCTURAL_BP
+    ) {
       last.parts.push(d)
       last.refEnd = Math.max(last.refEnd, d.refEnd)
       last.delta += d.altLength - refLength
@@ -94,6 +100,7 @@ function joinRun(departures: Departure[]) {
         refEnd: d.refEnd,
         delta: d.altLength - refLength,
         invertedBp: d.invertedBp,
+        gap: d.gap,
       })
     }
   }
@@ -111,11 +118,13 @@ const isStructural = (d: Departure) =>
 // turns it, walks it again or runs over contig the read did not load, joined
 // to the run before it where it starts under 50 bp past that run's end, a
 // departure under 50 bp on both sides only to another such, so a repeat's
-// change split into small pieces adds up
+// change split into small pieces adds up. A gap in the assembly is no change
+// and joins none across it
 function joinedRuns(departures: Departure[]) {
   const structural = departures.filter(isStructural)
-  return joinRun(structural.filter(isSmall))
-    .concat(joinRun(structural.filter(d => !isSmall(d))))
+  return joinRun(structural.filter(d => d.gap ?? isSmall(d)))
+    .concat(joinRun(structural.filter(d => d.gap ?? !isSmall(d))))
+    .filter(run => !run.gap)
     .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
 }
 
@@ -126,9 +135,9 @@ interface Span {
 
 function walkedByMost(haplotypes: HaplotypeDepartures[], window: Span) {
   const steps = new Map<number, number>()
-  for (const { covered } of haplotypes) {
+  for (const h of haplotypes) {
     let at = window.start
-    for (const [a, b] of covered.toSorted((x, y) => x[0] - y[0])) {
+    for (const [a, b] of walkedSpans(h).toSorted((x, y) => x[0] - y[0])) {
       const [start, end] = [Math.max(a, at), Math.min(b, window.end)]
       if (start < end) {
         steps.set(start, (steps.get(start) ?? 0) + 1)
@@ -203,7 +212,9 @@ function leftOutWhy(
           )
         })
       ? { why: 'past' }
-      : holes(covered, window).some(h => walked.some(w => overlaps(h, w)))
+      : holes(walkedSpans({ departures, covered }), window).some(h =>
+            walked.some(w => overlaps(h, w)),
+          )
         ? { why: 'partly' }
         : undefined
 }
@@ -593,9 +604,10 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
 
 // Each placed haplotype's list: its own changes, each written as the page
 // writes one, at the place it lies in, and "no call" at each place it has no
-// call over (gfa-tabix's `calledOver`: no covered span holds the place, or it
-// walks reference there twice, as in a tandem copy, unless the place holds the
-// whole copy clear of the window's edges); a form is the haplotypes whose lists are identical. A
+// call over (gfa-tabix's `calledOver`: no covered span holds the place, a gap
+// in its assembly touches it, or it walks reference there twice, as in a tandem
+// copy, unless the place holds the whole copy clear of the window's edges); a
+// form is the haplotypes whose lists are identical. A
 // haplotype with a change running past the window that is not read whole, or
 // one over contig the read did not load, is in no form: it is not read whole
 // here. A mark is drawn where most of its haplotypes make it, its spread is
@@ -621,6 +633,7 @@ export function writtenForms(
           window,
         ),
         covered: h.covered,
+        departures: h.departures,
         passedTwice: h.passedTwice,
         whole,
       }

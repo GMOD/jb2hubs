@@ -31,12 +31,34 @@ export const NOTHING_DRAWS = 'Nothing draws legibly at this window.'
 export const WRONG_COPY =
   'This graph mixes up near-identical gene copies here, so it is not shown.'
 
+// The reference a haplotype's walks cover, less what lies across a gap in its
+// assembly, a run of N: the walk's line stops at one, as where a contig ends.
+// A gap with no reference between its sides takes 1 bp
+export const walkedSpans = ({
+  covered,
+  departures,
+}: Pick<HaplotypeDepartures, 'covered' | 'departures'>) =>
+  departures
+    .filter(d => d.gap)
+    .reduce(
+      (spans, { refStart, refEnd }) =>
+        spans.flatMap(([a, b]) =>
+          [
+            [a, Math.min(b, refStart)] as [number, number],
+            [Math.max(a, refEnd, refStart + 1), b] as [number, number],
+          ].filter(([start, end]) => start < end),
+        ),
+      covered,
+    )
+
 export const alignedIn = (
   haplotypes: readonly HaplotypeDepartures[],
   window: Span,
 ) =>
   haplotypes
-    .filter(h => h.covered.some(([a, b]) => a < window.end && b > window.start))
+    .filter(h =>
+      walkedSpans(h).some(([a, b]) => a < window.end && b > window.start),
+    )
     .map(h => h.haplotype)
 
 // The haplotypes the page compares: none of the reference's or an excluded

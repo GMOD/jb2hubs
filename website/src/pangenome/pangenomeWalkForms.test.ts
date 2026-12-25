@@ -1410,3 +1410,92 @@ test('a stretch of the reference replaced by one of its length takes the outline
     ],
   )
 })
+
+// a run of N in the assembly between the walk's last step before it and its
+// first past it, `own` bp of the contig's own beside the N
+const gap = (refStart: number, refEnd: number, own = 0): Departure => ({
+  ...change(refStart, refEnd, own),
+  loaded: false,
+  gap: true,
+})
+
+const saidOf = (haplotypes: HaplotypeDepartures[]) =>
+  formsOfWalks(haplotypes, WINDOW).forms.map(f => [
+    f.members,
+    f.marks.map(m =>
+      m.kind === 'uncalled'
+        ? `no call ${m.start}-${m.end}`
+        : `${m.state} at ${m.start}`,
+    ),
+  ])
+
+test('a gap in an assembly is no change of its haplotype, which keeps its row with its other changes', () => {
+  const said = saidOf([
+    ...many(20, 'REF'),
+    ...many(2, 'DEL', [change(1000, 7000, 0)]),
+    ...many(1, 'GAP', [change(1000, 7000, 0), gap(9000, 18_000, 120)]),
+  ])
+  assert.deepEqual(said, [
+    [many(20, 'REF').map(h => h.haplotype), []],
+    [['DEL0#1', 'DEL1#1', 'GAP0#1'], ['6 kb deletion at 1000']],
+  ])
+})
+
+test('it has no call at a change another haplotype has inside the gap, or where the gap is', () => {
+  const others = [
+    ...many(20, 'REF'),
+    ...many(2, 'DEL', [change(10_000, 16_000, 0)]),
+    ...many(2, 'INS', [change(5000, 5000, 3000)]),
+  ]
+  const rowOf = (...departures: Departure[]) =>
+    saidOf([...others, ...many(1, 'GAP', departures)]).find(([members]) =>
+      members!.includes('GAP0#1'),
+    )?.[1]
+  assert.deepEqual(rowOf(gap(9000, 18_000)), ['no call 10000-16000'])
+  assert.deepEqual(rowOf(gap(5000, 5000, 200)), ['no call 5000-5001'])
+  assert.deepEqual(rowOf(gap(8000, 9000)), [])
+})
+
+test('it is set apart from the row with no change as one that is read in part, for no change of its own', () => {
+  for (const at of [gap(9000, 18_000, 120), gap(9000, 9000, 4000)]) {
+    assert.deepEqual(
+      formsOfWalks([...many(20, 'REF'), ...many(1, 'GAP', [at])], WINDOW)
+        .leftOut,
+      [{ haplotype: 'GAP0#1', why: 'partly' }],
+    )
+  }
+  // where most have a gap no stretch is one most of them walk
+  assert.deepEqual(
+    formsOfWalks(
+      [
+        ...many(5, 'REF'),
+        ...many(10, 'GAP', [gap(9000, 18_000)]),
+        ...many(3, 'DEL', [change(1000, 7000, 0), gap(9000, 18_000)]),
+      ],
+      WINDOW,
+    ).leftOut,
+    [],
+  )
+})
+
+test('changes either side of a gap stay two, and one beside it is its own size', () => {
+  const [, row] = saidOf([
+    ...many(20, 'REF'),
+    ...many(1, 'GAP', [
+      change(1000, 3000, 0),
+      gap(3010, 3020, 50),
+      change(3030, 6030, 0),
+    ]),
+  ])
+  assert.deepEqual(row, [
+    ['GAP0#1'],
+    ['2 kb deletion at 1000', '3 kb deletion at 3030'],
+  ])
+})
+
+test('a gap past an edge asks for no second read', () => {
+  assert.deepEqual(
+    edgeReadSpans(many(1, 'GAP', [gap(15_000, 60_000, 120)]), WINDOW),
+    [],
+  )
+})
