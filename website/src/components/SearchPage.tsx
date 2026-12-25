@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useRef } from 'react'
 
 import { genomeConfigPath, jbrowseUrl } from '../config/jbrowse.ts'
+import { usePlaceAnswer } from '../hooks/usePlaceAnswer.ts'
 import { useSearchHighlight } from '../hooks/useSearchHighlight.ts'
 import { useSearchIndex } from '../hooks/useSearchIndex.ts'
 import { useTaxonomyFilter } from '../hooks/useTaxonomyFilter.ts'
@@ -14,11 +15,14 @@ import { paginate } from '../utils/paginate.ts'
 import ErrorWithRetry from './ErrorWithRetry.tsx'
 import OrangeStar from './OrangeStar.tsx'
 import Pagination from './Pagination.tsx'
+import PlaceLine from './PlaceLine.tsx'
 import RedX from './RedX.tsx'
 import SearchBox from './SearchBox.tsx'
 import styles from './SearchPage.module.css'
+import { parsePlaceQuery, placeTarget } from './placeQuery.ts'
 import {
   entryHref,
+  genePageHref,
   hostedGenome,
   isCurated,
   otherVersionsNote,
@@ -28,7 +32,13 @@ import {
 import type { IndexEntry } from '../lib/searchIndex.ts'
 import type { SearchResult } from './searchScoring.ts'
 
-const EXAMPLE_QUERIES = ['human', 'mouse', 'zebrafish', 'GCF_000001405']
+const EXAMPLE_QUERIES = [
+  'human',
+  'mouse',
+  'zebrafish',
+  'GCF_000001405',
+  'hg38 BRCA1',
+]
 
 const PAGE_SIZE = 100
 
@@ -47,7 +57,7 @@ function launchUrl(entry: IndexEntry) {
   return jbrowseUrl(genomeConfigPath(hostedGenome(entry)))
 }
 
-// One word that is not an accession may be a gene. A filter left on is the
+// A filter left on is the
 // likelier reason a genome is missing than UCSC not having it.
 function NothingFoundHint({
   query,
@@ -56,11 +66,8 @@ function NothingFoundHint({
   query: string
   filtered: boolean
 }) {
-  const gene = /^(?!GC[AF]_)\S+$/i.test(query) ? (
-    <a href={`/gene/?gene=${encodeURIComponent(query)}`}>
-      Look up {query} as a gene
-    </a>
-  ) : null
+  const href = genePageHref(query)
+  const gene = href ? <a href={href}>Look up {query} as a gene</a> : null
   const other = filtered ? (
     'broaden your filters'
   ) : (
@@ -95,14 +102,18 @@ export default function SearchPage() {
   // Ranked a render behind the box, so a keystroke paints before the index is
   // scanned; the results, their count and their highlight all read this one.
   const rankedQuery = useDeferredValue(trimmedQuery)
-  const highlightRef = useSearchHighlight(rankedQuery)
+  const placeQuery = useMemo(() => parsePlaceQuery(rankedQuery), [rankedQuery])
+  // A pasted link to a genome is a search for its accession
+  const genomeQuery =
+    placeQuery?.kind === 'genome' ? placeQuery.genome : rankedQuery
+  const highlightRef = useSearchHighlight(genomeQuery)
   const tableRef = useRef<HTMLTableElement>(null)
 
   // A chosen clade whose member list has not arrived is not "no clade": ranking
   // the whole index meanwhile showed results the filter would have excluded.
   const cladePending = !!clade && !cladeSets
   const { entries: results, otherVersionsOf } = useMemo((): SearchResult => {
-    const terms = searchTerms(rankedQuery)
+    const terms = searchTerms(genomeQuery)
     // A clade the file has no entry for matches nothing, never everything.
     const cladeSet = cladeSets?.get(clade)
     return terms.length === 0 || cladePending
@@ -114,7 +125,15 @@ export default function SearchPage() {
             (!clade || cladeSet?.has(entry[6]) === true) &&
             (!curatedOnly || isCurated(entry)),
         )
-  }, [index, rankedQuery, clade, curatedOnly, cladeSets, cladePending])
+  }, [index, genomeQuery, clade, curatedOnly, cladeSets, cladePending])
+  const target = useMemo(
+    () =>
+      index.length > 0 && !cladePending
+        ? placeTarget(index, placeQuery, results.length > 0)
+        : undefined,
+    [index, placeQuery, results, cladePending],
+  )
+  const place = usePlaceAnswer(rankedQuery, target)
   const nothingFound =
     !loading &&
     !indexError &&
@@ -213,7 +232,23 @@ export default function SearchPage() {
           {statusLegend}
         </div>
       )}
-      {nothingFound && (
+      {target && target.genomes.length > 0 && (
+        <PlaceLine
+          target={target}
+          lookup={place}
+          quiet={results.length > 0}
+        />
+      )}
+      {target?.kind === 'region' && target.genomes.length === 0 && (
+        <p className={styles.noResults}>
+          Which genome? Put its name first, as in{' '}
+          <a href={`/search/?q=${encodeURIComponent(`hg38 ${target.loc}`)}`}>
+            hg38 {target.loc}
+          </a>
+          .
+        </p>
+      )}
+      {nothingFound && !target && (
         <div className={styles.noResults}>
           No genomes match &ldquo;{rankedQuery}&rdquo;
           {clade ? ' in this clade' : ''}

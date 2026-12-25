@@ -114,6 +114,20 @@ The configs from before the change are on ada as
   opens nothing. A bare number is looked up as a taxon id before it is matched
   as text. `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
+- A search may name a place as well as a genome: `hg38 BRCA1`,
+  `mouse chr11:69,471,173-69,482,698`, a pasted UCSC link. `placeQuery.ts` reads
+  the text and picks the genomes, up to four builds of one species;
+  `genomePlaces.ts`, loaded on demand, finds the gene in each one's published
+  trix index and builds the launch. A lookup is three range reads of our bucket,
+  0.2 to 1 s and about 300 KB a genome (2026-12-25), so it needs no server. The
+  answer is one line on `/search` and rows in the header's list, and shows only
+  when there is one. A search that already has results looks a gene up only
+  where the other words are the whole of a genome's name, or "human herpesvirus"
+  would read four indexes for nothing. 137 of the 239 UCSC configs have no name
+  index, and the line says so rather than that they lack the gene.
+- `robots.txt` blocks the crawlers that take the whole site, 130,000 pages a
+  pass, for what the traffic costs. Agents that fetch a page because someone
+  asked (ChatGPT-User, Claude-User) are let in (Colin, 2026-12-25).
 - The accession and UCSC genome pages share a layout: a list of facts ending in
   an "Open in" row of plain links, then folds. Colin chose the links over
   outlined buttons (2026-12-24). The Files row comes from the config the JBrowse

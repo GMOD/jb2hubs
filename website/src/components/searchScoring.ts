@@ -525,6 +525,21 @@ export function searchGenomes(
       }
 }
 
+// Whether the words are the whole of a row's db, accession or name, rather than
+// parts of one: "fly" and "mm39" are, "house" is not.
+export function namesGenome(index: IndexEntry[], terms: string[]) {
+  const text = terms.join(' ')
+  const isName = ({ full, core }: Name) => full === text || core === text
+  return searchable(index).some(
+    s =>
+      s.id === text ||
+      s.scientificName === text ||
+      s.accessionTokens.includes(` ${text} `) ||
+      isName(s.commonName) ||
+      s.aliases.some(isName),
+  )
+}
+
 export function otherVersionsNote(accession: string) {
   return `${accession} isn’t listed here. These share its number but may be a different assembly; check the assembly name.`
 }
@@ -545,6 +560,14 @@ export function hostedGenome(entry: IndexEntry): HostedGenomeRef {
     accession: entry[0],
     ucscDb: entry[5] === 'ucsc' ? entry[0] : entry[14],
   }
+}
+
+// The gene page for a query no genome matches: one word that is not an accession
+// may be a gene.
+export function genePageHref(query: string) {
+  return /^(?!GC[AF]_)[\w.@-]*[a-z][\w.@-]*$/i.test(query)
+    ? `/gene/?gene=${encodeURIComponent(query)}`
+    : undefined
 }
 
 export function entryHref(entry: IndexEntry) {

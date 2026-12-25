@@ -1,13 +1,16 @@
 import { loadSearchIndex } from '../lib/searchIndex.ts'
-import { entryHref, otherVersionsNote } from './searchScoring.ts'
+import { otherVersionsNote } from './searchScoring.ts'
 import {
   MIN_SUGGEST_LENGTH,
+  entrySuggestion,
+  geneSuggestions,
+  placeSuggestions,
   suggestEntries,
-  suggestionMeta,
-  suggestionTitle,
 } from './searchSuggestions.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
+import type { PlaceTarget } from './placeQuery.ts'
+import type { Suggestion } from './searchSuggestions.ts'
 
 // The typeahead is on all 125K pages, and hydrating it as a React island cost
 // 210KB of JS per page view — react-dom alone was 178KB — to decorate a form
@@ -16,6 +19,9 @@ import type { IndexEntry } from '../lib/searchIndex.ts'
 // /search page, which is still React because it is a real application view.
 
 const OPTION_ID_PREFIX = 'header-search-option-'
+
+// A place is looked for once typing pauses: each genome is ~300 KB of name index
+const PLACE_DELAY_MS = 350
 
 export function initHeaderSearch() {
   const form = document.querySelector('.header-search')
@@ -62,7 +68,12 @@ function attach({
   // -1 means "no suggestion picked", which is what makes Enter run the full
   // search rather than jumping to whichever assembly happens to rank first.
   let highlighted = -1
-  let suggestions: IndexEntry[] = []
+  let suggestions: Suggestion[] = []
+  // A lookup of a gene or region under way, and what stops it being shown once
+  // the text has moved on
+  let looking = false
+  let placeTimer: ReturnType<typeof setTimeout> | undefined
+  let asked = 0
   let otherVersionsOf: string | undefined
   let options: HTMLAnchorElement[] = []
 
@@ -88,7 +99,7 @@ function attach({
     }
   }
 
-  const optionRow = (entry: IndexEntry, i: number) => {
+  const optionRow = (suggestion: Suggestion, i: number) => {
     const li = document.createElement('li')
     li.id = `${OPTION_ID_PREFIX}${i}`
     li.setAttribute('role', 'option')
@@ -96,7 +107,7 @@ function attach({
 
     const anchor = document.createElement('a')
     anchor.className = 'ui-option header-search-option'
-    anchor.href = entryHref(entry)
+    anchor.href = suggestion.href
     anchor.addEventListener('mouseenter', () => {
       if (highlighted !== i) {
         highlighted = i
@@ -106,11 +117,11 @@ function attach({
 
     const title = document.createElement('span')
     title.className = 'header-search-title'
-    title.textContent = suggestionTitle(entry)
+    title.textContent = suggestion.title
 
     const meta = document.createElement('span')
     meta.className = 'header-search-meta'
-    meta.textContent = suggestionMeta(entry)
+    meta.textContent = suggestion.meta
 
     anchor.append(title, meta)
     li.append(anchor)
@@ -153,7 +164,7 @@ function attach({
     popup.hidden = !show
     options = []
     listbox.replaceChildren(
-      ...(show ? suggestions.map((entry, i) => optionRow(entry, i)) : []),
+      ...(show ? suggestions.map((s, i) => optionRow(s, i)) : []),
     )
     listbox.hidden = options.length === 0
     if (show) {
@@ -161,7 +172,9 @@ function attach({
         showMessage("Couldn't load the genome list. ", true)
       } else if (suggestions.length === 0) {
         showMessage(
-          status === 'ready' ? `No genomes match “${trimmed}”` : 'Loading…',
+          status !== 'ready' || looking
+            ? 'Loading…'
+            : `No genomes match “${trimmed}”`,
         )
       } else {
         showMessage(otherVersionsOf ? otherVersionsNote(otherVersionsOf) : '')
@@ -172,10 +185,45 @@ function attach({
     paintHighlight()
   }
 
+  // The place goes above the genomes the same words match. A failed lookup is
+  // left for the search page, which Enter opens and which can retry.
+  const findPlace = async (target: PlaceTarget) => {
+    const mine = asked
+    let found: Suggestion[] = []
+    try {
+      const { answerPlace } = await import('./genomePlaces.ts')
+      found = placeSuggestions(await answerPlace(target))
+    } catch (e: unknown) {
+      console.error(e)
+    }
+    if (mine === asked) {
+      looking = false
+      suggestions = [...found, ...suggestions]
+      highlighted = -1
+      render()
+    }
+  }
+
   const requery = () => {
-    const result = suggestEntries(index, input.value)
-    suggestions = result.entries
-    otherVersionsOf = result.otherVersionsOf
+    const {
+      entries,
+      otherVersionsOf: other,
+      target,
+    } = suggestEntries(index, input.value)
+    clearTimeout(placeTimer)
+    asked += 1
+    looking = false
+    suggestions =
+      entries.length > 0 || index.length === 0
+        ? entries.map(entrySuggestion)
+        : geneSuggestions(input.value.trim())
+    otherVersionsOf = other
+    if (target && target.genomes.length > 0) {
+      looking = true
+      placeTimer = setTimeout(() => {
+        void findPlace(target)
+      }, PLACE_DELAY_MS)
+    }
     render()
   }
 
@@ -244,7 +292,7 @@ function attach({
       const active = highlighted >= 0 ? suggestions[highlighted] : undefined
       if (shown() && active) {
         e.preventDefault()
-        window.location.assign(entryHref(active))
+        window.location.assign(active.href)
       }
     } else if (e.key === 'Escape') {
       open = false
