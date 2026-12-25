@@ -68,7 +68,7 @@ import {
 import type { Copy, CopyFlag, Family, Stretch } from './pangenomeAmy1Copies.ts'
 
 const WALKS =
-  'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz'
+  'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz'
 const CONFIG = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../pangenome-config/amy1',

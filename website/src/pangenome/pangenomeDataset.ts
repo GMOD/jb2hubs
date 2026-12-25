@@ -133,8 +133,13 @@ const GRAPH_FILE_KINDS: { suffix: string; what: string }[] = [
     what: 'one row per node and per link, under its own coordinate',
   },
   { suffix: '.bubbles.bed.gz', what: 'gfatools bubble output' },
+  { suffix: '.gapmarks.bubbles.bed.gz', what: 'gfatools bubble output' },
   {
     suffix: '.joined.fold10000.graph.bed.gz',
+    what: 'the graph with variants under 10 kb folded into the reference, so a chromosome is drawable',
+  },
+  {
+    suffix: '.gapmarks.fold10000.graph.bed.gz',
     what: 'the graph with variants under 10 kb folded into the reference, so a chromosome is drawable',
   },
   { suffix: '.vcf.gz', what: 'the reference-projected callset' },
@@ -292,7 +297,7 @@ export const HPRC_DATASET: PangenomeDataset = {
     // insertion as a block, and merged records color as "Other / mixed".
     url: bucketUrl(
       HPRC_GRAPH_BROWSER,
-      'sv-callset/hprc-v2.1-mc-grch38.sv.v4.vcf.gz',
+      'sv-callset/hprc-v2.1-mc-grch38.sv.v5.vcf.gz',
     ),
     phased: true,
     // 1000 Genomes' code for each sample's population, blank for the four whose
@@ -328,7 +333,7 @@ export const HPRC_DATASET: PangenomeDataset = {
   haplotypeCounts: HAPLOTYPE_COUNTS.hprc,
   graphBrowser: HPRC_GRAPH_BROWSER,
   walksUrl:
-    'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz',
+    'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz',
   loci: PANGENOME_LOCI,
   knownAlleles: HUMAN_KNOWN_ALLELES,
   catalogs: [GWAS_CATALOG],
@@ -593,7 +598,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
     name: 'Arabidopsis 1001G+ pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, TAIR10)',
     url: bucketUrl(
       ARABIDOPSIS_GRAPH_BROWSER,
-      'sv-callset/arabidopsis-tair10-mc.sv.v4.vcf.gz',
+      'sv-callset/arabidopsis-tair10-mc.sv.v5.vcf.gz',
     ),
   },
   build: {
@@ -606,7 +611,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   haplotypeCounts: HAPLOTYPE_COUNTS.arabidopsis,
   graphBrowser: ARABIDOPSIS_GRAPH_BROWSER,
   walksUrl:
-    'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.TAIR10.walks.gz',
+    'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.gapmarks.TAIR10.walks.gz',
   loci: ARABIDOPSIS_PANGENOME_LOCI,
   knownAlleles: ARABIDOPSIS_KNOWN_ALLELES,
   heading: 'Arabidopsis 1001 Genomes Plus pangenome',
@@ -616,8 +621,8 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 662_243_931,
     '.graph.bed.gz': 922_933_086,
-    '.bubbles.bed.gz': 47_485_767,
-    '.joined.fold10000.graph.bed.gz': 314_419,
+    '.gapmarks.bubbles.bed.gz': 47_485_125,
+    '.gapmarks.fold10000.graph.bed.gz': 313_196,
     '.vcf.gz': 262_410_861,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_arabidopsis/',
@@ -662,7 +667,7 @@ export const FLY_DATASET: PangenomeDataset = {
   graphVcf: {
     trackId: 'fly-dm6-mc3-sv-callset',
     name: 'Drosophila melanogaster pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, dm6)',
-    url: bucketUrl(FLY_GRAPH_BROWSER, 'sv-callset/fly-dm6-mc3.sv.v4.vcf.gz'),
+    url: bucketUrl(FLY_GRAPH_BROWSER, 'sv-callset/fly-dm6-mc3.sv.v5.vcf.gz'),
   },
   build: {
     tool: 'Minigraph-Cactus',
@@ -673,7 +678,8 @@ export const FLY_DATASET: PangenomeDataset = {
   },
   haplotypeCounts: HAPLOTYPE_COUNTS.fly,
   graphBrowser: FLY_GRAPH_BROWSER,
-  walksUrl: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.dm6.walks.gz',
+  walksUrl:
+    'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6.walks.gz',
   loci: FLY_PANGENOME_LOCI,
   knownAlleles: FLY_KNOWN_ALLELES,
   heading: 'Drosophila melanogaster pangenome',
@@ -682,8 +688,8 @@ export const FLY_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 473_389_309,
     '.graph.bed.gz': 512_196_413,
-    '.bubbles.bed.gz': 33_813_789,
-    '.joined.fold10000.graph.bed.gz': 247_596,
+    '.gapmarks.bubbles.bed.gz': 33_813_430,
+    '.gapmarks.fold10000.graph.bed.gz': 235_277,
     '.vcf.gz': 159_061_804,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_fly/',
@@ -734,7 +740,7 @@ export const RICE_DATASET: PangenomeDataset = {
   graphVcf: {
     trackId: 'rice-agis1-mc-sv-callset',
     name: 'Rice pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, AGIS-1.0)',
-    url: bucketUrl(RICE_GRAPH_BROWSER, 'sv-callset/rice-agis1-mc.sv.v4.vcf.gz'),
+    url: bucketUrl(RICE_GRAPH_BROWSER, 'sv-callset/rice-agis1-mc.sv.v5.vcf.gz'),
     phased: true,
     samplesTsvUrl: bucketUrl(RICE_GRAPH_BROWSER, 'samples.tsv'),
     rowGroups: {
@@ -758,7 +764,7 @@ export const RICE_DATASET: PangenomeDataset = {
   haplotypeCounts: HAPLOTYPE_COUNTS.rice,
   graphBrowser: RICE_GRAPH_BROWSER,
   walksUrl:
-    'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.Nipponbare.walks.gz',
+    'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.gapmarks.Nipponbare.walks.gz',
   loci: RICE_PANGENOME_LOCI,
   knownAlleles: RICE_KNOWN_ALLELES,
   heading: 'Rice pangenome',
@@ -767,8 +773,8 @@ export const RICE_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 2_097_786_680,
     '.graph.bed.gz': 1_822_763_021,
-    '.bubbles.bed.gz': 93_615_345,
-    '.joined.fold10000.graph.bed.gz': 2_125_541,
+    '.gapmarks.bubbles.bed.gz': 93_615_290,
+    '.gapmarks.fold10000.graph.bed.gz': 2_124_718,
     '.vcf.gz': 1_089_839_265,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_rice/',
@@ -912,7 +918,7 @@ export const DOG_DATASET: PangenomeDataset = {
   graphVcf: {
     trackId: 'dog-canfam4-mc-sv-callset',
     name: 'Dog pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, canFam4)',
-    url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v4.vcf.gz'),
+    url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v5.vcf.gz'),
     phased: true,
     samplesTsvUrl: bucketUrl(DOG_GRAPH_BROWSER, 'samples.tsv'),
     rowGroups: {
@@ -937,7 +943,7 @@ export const DOG_DATASET: PangenomeDataset = {
   haplotypeCounts: HAPLOTYPE_COUNTS.dog,
   graphBrowser: DOG_GRAPH_BROWSER,
   walksUrl:
-    'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.canFam4.walks.gz',
+    'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.gapmarks.canFam4.walks.gz',
   loci: DOG_PANGENOME_LOCI,
   knownAlleles: DOG_KNOWN_ALLELES,
   heading: 'Dog pangenome',
@@ -946,8 +952,8 @@ export const DOG_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 3_193_857_137,
     '.graph.bed.gz': 3_453_948_494,
-    '.bubbles.bed.gz': 288_778_799,
-    '.joined.fold10000.graph.bed.gz': 344_225,
+    '.gapmarks.bubbles.bed.gz': 288_760_432,
+    '.gapmarks.fold10000.graph.bed.gz': 294_583,
     '.vcf.gz': 977_902_702,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_dog/',

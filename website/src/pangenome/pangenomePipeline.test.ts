@@ -197,13 +197,13 @@ test('a callset build names the url it publishes', () => {
   assert.equal(
     mcCallsetUrl(
       [
-        'FORMAT=v4',
+        'FORMAT=v5',
         'DEST=jbrowse-data:jbrowse.org/pangenome/fly-dm6/sv-callset',
         'VCF=https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.wave.vcf.gz',
         'source mcSvCallset.sh',
       ].join('\n'),
     ),
-    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v4.vcf.gz',
+    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v5.vcf.gz',
   )
   assert.equal(
     mcCallsetUrl('FORMAT=v2\nDEST=jbrowse-data:jbrowse.org/x\nVCF=a.vcf.gz'),

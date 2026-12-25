@@ -66,15 +66,6 @@ export interface GraphConfig {
   aggregateTextSearchAdapters?: unknown[]
 }
 
-// A graph file is the dataset's `filePrefix` then `.`, so a sibling build's
-// `<prefix>-minigraph-v1.bubbles.bed.gz` is no graph file. The one exception
-// by name: HPRC's walk file carries its walk format in its prefix
-// (PANGENOME_PORTAL.md), so a later format gets a new name beside the one
-// deployed pages read.
-export const GRAPH_FILE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  hprc: 'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.',
-}
-
 // The files a walk dataset's config reads that are neither the graph's, its
 // callset, its own bucket's nor its reference assembly's, each by url with
 // its role. A url here the config no longer reads fails, and a url the
@@ -275,18 +266,13 @@ export function walkShapeProblems(
     }
   }
   // Every file the config reads, by its provenance: the graph's (under the
-  // prefix then `.`), the callset, the dataset's own bucket (written from
+  // prefix then `.`, so a sibling build's `<prefix>-minigraph-v1.bubbles.bed.gz`
+  // is no graph file), the callset, the dataset's own bucket (written from
   // pangenome-config by upload.sh and its build scripts; a VCF there is the
   // callset or nothing), the reference assembly's own files, or a reference
   // file listed by role
-  const graphPrefixes = [
-    `${filePrefix}.`,
-    ...(GRAPH_FILE_EXCEPTIONS[dataset.id]
-      ? [GRAPH_FILE_EXCEPTIONS[dataset.id]!]
-      : []),
-  ]
-  const isGraphFile = (url: string) =>
-    graphPrefixes.some(prefix => url.startsWith(prefix))
+  const graphPrefix = `${filePrefix}.`
+  const isGraphFile = (url: string) => url.startsWith(graphPrefix)
   const ownBucket = bucketUrl(g, '')
   const listed = REFERENCE_FILES[dataset.id] ?? {}
   const read = new Set<string>()
@@ -306,7 +292,7 @@ export function walkShapeProblems(
     ) {
       fail(
         'files',
-        `${where} reads ${abs}, which is no graph file (${graphPrefixes.join(' or ')}), not its callset, its bucket's or its reference's, and no listed reference file`,
+        `${where} reads ${abs}, which is no graph file (${graphPrefix}), not its callset, its bucket's or its reference's, and no listed reference file`,
       )
     }
   }
@@ -336,10 +322,7 @@ export function walkShapeProblems(
     }
   }
   if (walksUrl !== undefined && !isGraphFile(walksUrl)) {
-    fail(
-      'files',
-      `its walk file ${walksUrl} is no graph file (${graphPrefixes.join(' or ')})`,
-    )
+    fail('files', `its walk file ${walksUrl} is no graph file (${graphPrefix})`)
   }
   // minigraph's graph file; a Minigraph-Cactus graph publishes `.gfa.gz`
   if (dataset.sizes['.rgfa.gz'] !== undefined) {

@@ -144,13 +144,15 @@ Whether a graph can give the per-node list depends on whether it records
 haplotype paths:
 
 - **human: yes.** The minigraph-cactus graph has 464 haplotype walks, which
-  `gfa-to-tabix --walks` indexes on GRCh38 as
-  `demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz` (walk format 8, by
-  gfa-to-tabix 5.0.0 from the GRCh38 graph, so its node ids are the format 5
-  file's). The format is in the prefix, as in the format 5 `-f5s` file before
-  it, so a later format's file gets a new name instead of replacing the one
-  deployed pages read. The untagged `hprc-v2.1-mc-grch38.GRCh38.walks.gz` beside
-  it is the same bytes, for the jbrowse-components tutorials that name it.
+  `gfa-to-tabix --walks --gaps` indexes on GRCh38 as
+  `demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz` (walk format 8, by
+  gfa-to-tabix 6.8.0). `gapmarks` in a file's name says that it marks the gaps
+  in the assemblies: a haplotype's line stops at a run of N, and the pages give
+  the haplotype no call across one. A file with other rows gets a new name, so
+  deployed pages go on reading the file they were built on, and
+  `hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz`, which marks no gap, stays hosted.
+  The untagged `hprc-v2.1-mc-grch38.GRCh38.walks.gz` is the same bytes as that
+  one, for the jbrowse-components tutorials that name it.
 - **bovine: yes, in the callset only.** The Zenodo source GFA has 12 P lines per
   chromosome (`Zenodo/minigraph/10.gfa`: 1 H, 15,349 S, 21,854 L, 12 P), on disk
   under `/mnt/sdb/cdiesh/bovinePangenome/Zenodo/minigraph/`. The BEDs went
@@ -164,11 +166,11 @@ haplotype paths:
   (cactus-pangenome over the same 19 assemblies, which emits paths) never ran:
   its `cactus.log` is 148 bytes from 2026-03-21.
 - **Arabidopsis: yes.** Its Minigraph-Cactus graph's walk file
-  (`arabidopsis-tair10-mc.TAIR10.walks.gz`) holds all 26 accessions. The
-  minigraph graph beside it has no paths, for mouse's reason.
+  (`arabidopsis-tair10-mc.gapmarks.TAIR10.walks.gz`) holds all 26 accessions.
+  The minigraph graph beside it has no paths, for mouse's reason.
 - **fly: yes**, since its Minigraph-Cactus rebuild (2026-12-14): 29 haplotype
   walks, which `gfa-to-tabix --walks` indexes on dm6 as
-  `demos/fly_pangenome/fly-dm6-mc3.dm6.walks.gz`.
+  `demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6.walks.gz`.
 - **rice: no**, for mouse's reason, and its sidecar recovers carriage by mapping
   each assembly back onto the graph (below).
 
@@ -307,10 +309,10 @@ their version):
   mostly lncRNA named by an ENSG id. A lane keeps ~44,000 genes, ~2 MB.
 - **Two coding genes stacked on the same coding exons**, whose source
   transcripts lie apart on GRCh38, keep the gene the graph places there. The
-  converter cuts `hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz` over each stacked
-  gene's GRCh38 span and keeps the gene whose span the haplotype's walk crosses
-  at the model. A haplotype has 6 to 13 such stacks, mostly IG segments, OR4F,
-  GAGE, POTE and HLA-DRB.
+  converter cuts `hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz` over each
+  stacked gene's GRCh38 span and keeps the gene whose span the haplotype's walk
+  crosses at the model. A haplotype has 6 to 13 such stacks, mostly IG segments,
+  OR4F, GAGE, POTE and HLA-DRB.
   - The converter and `generatePangenomeLocusGenes.ts` read every abridged walk
     in full (`expand`). Unexpanded, the HLA-DRB locus cut split 519 walks at
     their summary rows and ran their windows past where they rejoin GRCh38
