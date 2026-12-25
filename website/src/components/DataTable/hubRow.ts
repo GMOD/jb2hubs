@@ -18,6 +18,7 @@ type HubRow = [
   number, // taxonId
   string, // submitterOrg
   number, // ncbiStatus
+  string?, // ucscDb
 ]
 
 export interface RowData {
@@ -31,6 +32,8 @@ export interface RowData {
   submitterOrg: string
   // Bitfield of IS_REFERENCE | IS_SUPPRESSED.
   ncbiStatus: number
+  // The UCSC db this assembly is, whose config the row opens
+  ucscDb?: string
 }
 
 // A processedHubJson record, or as much of one as a row shows
@@ -49,7 +52,7 @@ export type HubSource = Pick<ProcessedHubEntry, 'accession'> &
       | 'suppressed'
       | 'source'
     >
-  >
+  > & { ucscDb?: string }
 
 const HUB_ROW_KINDS = [
   'string',
@@ -66,12 +69,13 @@ const HUB_ROW_KINDS = [
 export function isHubRow(v: unknown): v is HubRow {
   return (
     Array.isArray(v) &&
-    HUB_ROW_KINDS.every((kind, i): boolean => typeof v[i] === kind)
+    HUB_ROW_KINDS.every((kind, i): boolean => typeof v[i] === kind) &&
+    (v[9] === undefined || typeof v[9] === 'string')
   )
 }
 
 export function encodeHubRow(source: HubSource): HubRow {
-  return [
+  const row: HubRow = [
     source.accession,
     source.commonName ?? '',
     source.scientificName ?? '',
@@ -82,6 +86,11 @@ export function encodeHubRow(source: HubSource): HubRow {
     source.submitterOrg ?? '',
     ncbiStatusOf(source),
   ]
+  // Added only where there is one: most rows are no UCSC db's assembly
+  if (source.ucscDb) {
+    row[9] = source.ucscDb
+  }
+  return row
 }
 
 export function decodeHubRow(row: HubRow): RowData {
@@ -95,6 +104,7 @@ export function decodeHubRow(row: HubRow): RowData {
     taxonId: row[6],
     submitterOrg: row[7],
     ncbiStatus: row[8],
+    ...(row[9] ? { ucscDb: row[9] } : {}),
   }
 }
 

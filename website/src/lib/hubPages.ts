@@ -9,7 +9,7 @@ import {
   taxonAccessionsUrl,
 } from '../components/DataTable/hubRow.ts'
 import { notEmpty } from '../components/DataTable/utils.ts'
-import { genarkAccessionsByDb } from '../utils/accessionData.ts'
+import { genarkAccessionsByDb, withUcscDbs } from '../utils/accessionData.ts'
 import {
   hasHubListing,
   readHubListing,
@@ -51,7 +51,7 @@ const categorySlugs = new Set(hubCategories.map(c => c.id))
 export function loadCategoryHubs() {
   return [...categorySlugs]
     .filter(hasHubListing)
-    .map(slug => ({ slug, data: readHubListing(slug) }))
+    .map(slug => ({ slug, data: withUcscDbs(readHubListing(slug)) }))
 }
 
 export function taxonomyPaths(): TaxonomyPath[] {
@@ -79,7 +79,7 @@ const hasListFile = (taxonId: string) =>
 // Refuses rather than building no taxon pages: accession pages link to every
 // taxon in all.newick (taxonomyPageIds), so a silent empty set is 74K 404s.
 function taxonPaths(): TaxonomyPath[] {
-  const allHubs = readHubListing('all')
+  const allHubs = withUcscDbs(readHubListing('all'))
   // Indexed once rather than searched per page: a from-the-root search for
   // each of the 74K taxa cost ~7 minutes of every build.
   const taxonomy = getTaxonomyIndex('all')

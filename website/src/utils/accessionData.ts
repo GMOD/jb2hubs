@@ -93,6 +93,20 @@ export function buildUcscMapping(accessions: Map<string, AssemblyData>) {
   return mapAccessionsToUcsc(readUcscGenomes(), accessions.values())
 }
 
+// The hubs, each with the UCSC db it is where it is one: a table's JBrowse link
+// opens that db, as the hub's accession page does.
+let ucscDbs: Map<string, string> | undefined
+
+export function withUcscDbs<T extends { accession: string }>(
+  hubs: T[],
+): (T & { ucscDb?: string })[] {
+  const dbs = (ucscDbs ??= buildUcscMapping(loadAccessionMap()))
+  return hubs.map(hub => {
+    const ucscDb = dbs.get(hub.accession)
+    return ucscDb ? { ...hub, ucscDb } : hub
+  })
+}
+
 // The taxa /taxonomy/<id> has a page for, the same set taxonomy/[slug].astro
 // builds them from. all.newick is absent on a checkout that has not run
 // generate-taxonomy; the taxonomy pages are absent then too, so nothing links

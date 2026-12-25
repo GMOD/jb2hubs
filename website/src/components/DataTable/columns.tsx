@@ -1,4 +1,4 @@
-import { genarkConfigPath, jbrowseUrl } from '../../config/jbrowse.ts'
+import { genomeConfigPath, jbrowseUrl } from '../../config/jbrowse.ts'
 import { IS_REFERENCE, IS_SUPPRESSED } from '../../lib/searchIndex.ts'
 import OrangeStar from '../OrangeStar.tsx'
 import RedX from '../RedX.tsx'
@@ -46,9 +46,7 @@ const ALL_COLUMNS: ColumnDef[] = [
   {
     id: 'jbrowseLink',
     header: 'JBrowse',
-    cell: row => (
-      <a href={jbrowseUrl(genarkConfigPath(row.accession))}>JBrowse</a>
-    ),
+    cell: row => <a href={jbrowseUrl(genomeConfigPath(row))}>JBrowse</a>,
   },
   {
     id: 'assemblyStatus',

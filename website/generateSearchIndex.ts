@@ -12,6 +12,7 @@ import {
 } from './src/lib/ucscSearchAccessions.ts'
 import { isProcessedHubList, readUcscGenomes } from './src/utils/hubListings.ts'
 import { readCheckedJson } from './src/utils/readJson.ts'
+import { mapAccessionsToUcsc } from './src/utils/ucscMapping.ts'
 
 import type { IndexEntry } from './src/lib/searchIndex.ts'
 
@@ -91,18 +92,23 @@ if (unknownTaxa.length > 0) {
   )
 }
 
-// The trailing fields of a GenArk row, left off where it has neither: most of
-// the 55K rows would otherwise carry three empty ones.
+// The trailing fields of a GenArk row, left off from the last one it has: most
+// of the 55K rows would otherwise carry four empty ones.
 function laterFields(
   accessions: string,
   names: string[],
-): [string[]?, string?, string[]?] {
-  return names.length > 0
-    ? [[], accessions, names]
-    : accessions
-      ? [[], accessions]
-      : []
+  ucscDb: string | undefined,
+): [string[]?, string?, string[]?, string?] {
+  return ucscDb
+    ? [[], accessions, names, ucscDb]
+    : names.length > 0
+      ? [[], accessions, names]
+      : accessions
+        ? [[], accessions]
+        : []
 }
+
+const ucscDbs = mapAccessionsToUcsc(ucscGenomes, allHubs)
 
 // Array of arrays to avoid repeating key names 50K times; the fields are
 // documented on IndexEntry (src/lib/searchIndex.ts).
@@ -129,6 +135,7 @@ const index: IndexEntry[] = allHubs
         h.pairedAccession ? [h.pairedAccession] : [],
       ),
       EVERYDAY_NAMES[h.taxonId] ?? [],
+      ucscDbs.get(h.accession),
     ),
   ])
 

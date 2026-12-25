@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 
 import {
   entryHref,
+  hostedGenome,
   scoreEntry,
   scoreTerm,
   searchGenomes,
@@ -26,6 +27,7 @@ interface EntryOverrides {
   aliases?: string[]
   otherAccessions?: string
   everydayNames?: string[]
+  ucscDb?: string
 }
 
 function entry(o: EntryOverrides = {}) {
@@ -44,6 +46,7 @@ function entry(o: EntryOverrides = {}) {
     o.aliases ?? [],
     o.otherAccessions ?? '',
     o.everydayNames ?? [],
+    o.ucscDb,
   ]
   return e
 }
@@ -402,6 +405,40 @@ describe('searchGenomes', () => {
     })
   })
 
+  it('looks a taxon id up, ahead of rows that only hold its digits', () => {
+    const human = { taxonId: 9606 }
+    const taxa = [
+      row('GCF_960610765.1', 'mite symbiont (44043 2023)', 'Nesciobacter', {
+        taxonId: 2601574,
+      }),
+      row('GCA_000000001.1', 'human (HG00097)', 'Homo sapiens', human),
+      row('hg38', 'Human', 'Homo sapiens', { ...ucsc, ...human }),
+    ]
+    const ids = (query: string) =>
+      searchGenomes(taxa, query.toLowerCase().split(' ')).entries.map(e => e[0])
+    assert.deepEqual(ids('9606'), [
+      'hg38',
+      'GCA_000000001.1',
+      'GCF_960610765.1',
+    ])
+    for (const query of [
+      'txid9606',
+      'taxid 9606',
+      'taxid:9606',
+      'taxon 9606',
+      'NCBI:txid9606',
+    ]) {
+      assert.deepEqual(ids(query), ['hg38', 'GCA_000000001.1'], query)
+    }
+    assert.deepEqual(ids('txid1'), [])
+    // no taxon has the number, so it is text
+    assert.deepEqual(ids('44043'), ['GCF_960610765.1'])
+    assert.deepEqual(
+      searchGenomes(taxa, ['9606'], e => e[0] !== 'hg38').entries[0]?.[0],
+      'GCA_000000001.1',
+    )
+  })
+
   it('keeps a half-typed accession on the row it is becoming', () => {
     assert.equal(first('GCF_000001405.4'), 'hg38')
   })
@@ -410,6 +447,24 @@ describe('searchGenomes', () => {
     assert.deepEqual(
       searchGenomes(index, ['gcf_000001405.40'], e => e[0] !== 'hg38'),
       { entries: [] },
+    )
+  })
+})
+
+describe('hostedGenome', () => {
+  it('opens the UCSC db an accession is, as its page does', () => {
+    assert.equal(
+      hostedGenome(entry({ accession: 'hg38', source: 'ucsc' })).ucscDb,
+      'hg38',
+    )
+    assert.equal(
+      hostedGenome(entry({ accession: 'GCF_000001405.40', ucscDb: 'hg38' }))
+        .ucscDb,
+      'hg38',
+    )
+    assert.equal(
+      hostedGenome(entry({ accession: 'GCF_016699485.2' })).ucscDb,
+      undefined,
     )
   })
 })

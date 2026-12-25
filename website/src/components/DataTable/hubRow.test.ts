@@ -68,6 +68,11 @@ test('ncbiStatus packs reference and suppressed independently', () => {
   assert.equal(status({ ncbiRefSeqCategory: 'representative genome' }), 0)
 })
 
+test('a row carries the UCSC db its assembly is, and no field without one', () => {
+  assert.equal(encodeHubRow(human).length, 9)
+  assert.equal(toRowData({ ...human, ucscDb: 'hg38' }).ucscDb, 'hg38')
+})
+
 test('decodeHubRow reads the same positions encodeHubRow writes', () => {
   assert.deepEqual(decodeHubRow(encodeHubRow(human)), toRowData(human))
 })

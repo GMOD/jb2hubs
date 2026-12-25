@@ -12,6 +12,7 @@ import {
   encodeHubRow,
   taxonAccessionsUrl,
 } from './src/components/DataTable/hubRow.ts'
+import { withUcscDbs } from './src/utils/accessionData.ts'
 import { isProcessedHubList } from './src/utils/hubListings.ts'
 import { readCheckedJson } from './src/utils/readJson.ts'
 import {
@@ -29,7 +30,9 @@ const outputDir = path.join(publicDir, 'hubData')
 fs.mkdirSync(outputDir, { recursive: true })
 
 function readRows(file: string): HubSource[] {
-  return readCheckedJson(path.join(inputDir, file), isProcessedHubList)
+  return withUcscDbs(
+    readCheckedJson(path.join(inputDir, file), isProcessedHubList),
+  )
 }
 
 function writeRows(file: string, rows: HubSource[]) {

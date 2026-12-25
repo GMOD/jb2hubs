@@ -2,6 +2,7 @@ import { bareCommonName, commonNameLabel } from 'hubtools/commonName'
 
 import { IS_REFERENCE, accessionsOf } from '../lib/searchIndex.ts'
 
+import type { HostedGenomeRef } from '../config/jbrowse.ts'
 import type { IndexEntry } from '../lib/searchIndex.ts'
 
 export function scoreTerm(term: string, field: string) {
@@ -441,6 +442,39 @@ function searchAccession(
     : { entries, otherVersionsOf: typed.toUpperCase() }
 }
 
+// "9606", or an id said to be one: "taxid 9606", "txid9606", "NCBI:txid9606"
+function parseTaxonId(terms: string[]) {
+  const [, label, id] =
+    /^((?:ncbi:?)?(?:txid|taxid|taxonid|taxon):?)?(\d+)$/.exec(
+      terms.join(''),
+    ) ?? []
+  return id && (label || terms.length === 1)
+    ? { id: Number(id), labelled: !!label }
+    : undefined
+}
+
+// The assemblies of the taxon, best first. A bare number may also be part of a
+// strain's or an assembly's name ("NBRC 13702"), so rows that hold it follow.
+function searchTaxon(
+  rows: Searchable[],
+  terms: string[],
+  taxon: { id: number; labelled: boolean },
+  include?: Include,
+) {
+  const ofTaxon = rows
+    .filter(s => s.entry[6] === taxon.id && (!include || include(s.entry)))
+    .toSorted((a, b) => b.bonus - a.bonus)
+    .map(s => s.entry)
+  return taxon.labelled
+    ? ofTaxon
+    : [
+        ...ofTaxon,
+        ...searchText(rows, terms, include).filter(
+          entry => entry[6] !== taxon.id,
+        ),
+      ]
+}
+
 function searchText(rows: Searchable[], terms: string[], include?: Include) {
   const query = prepareTerms(terms)
   // "hg 38"
@@ -481,9 +515,14 @@ export function searchGenomes(
   const rows = searchable(index)
   const [first = '', ...others] = terms
   const want = others.length === 0 ? parseVersioned(first) : undefined
+  const taxon = parseTaxonId(terms)
   return want
     ? searchAccession(rows, first, want, include)
-    : { entries: searchText(rows, terms, include) }
+    : {
+        entries: taxon
+          ? searchTaxon(rows, terms, taxon, include)
+          : searchText(rows, terms, include),
+      }
 }
 
 export function otherVersionsNote(accession: string) {
@@ -496,6 +535,16 @@ export function otherVersionsNote(accession: string) {
 // alternate haplotypes and GenBank/RefSeq duplicates out of a big result set.
 export function isCurated(entry: IndexEntry) {
   return entry[5] === 'ucsc' || !!(entry[7] & IS_REFERENCE)
+}
+
+// The genome a row opens in JBrowse: a UCSC row's accession field is its db, and
+// a GenArk row that is a UCSC db's assembly opens the db, as its own page does.
+// GRCh38.p14's hub is gone from hgdownload, so its GenArk config opens nothing.
+export function hostedGenome(entry: IndexEntry): HostedGenomeRef {
+  return {
+    accession: entry[0],
+    ucscDb: entry[5] === 'ucsc' ? entry[0] : entry[14],
+  }
 }
 
 export function entryHref(entry: IndexEntry) {

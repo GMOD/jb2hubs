@@ -1,10 +1,6 @@
 import { useDeferredValue, useMemo, useRef } from 'react'
 
-import {
-  genarkConfigPath,
-  jbrowseUrl,
-  ucscConfigPath,
-} from '../config/jbrowse.ts'
+import { genomeConfigPath, jbrowseUrl } from '../config/jbrowse.ts'
 import { useSearchHighlight } from '../hooks/useSearchHighlight.ts'
 import { useSearchIndex } from '../hooks/useSearchIndex.ts'
 import { useTaxonomyFilter } from '../hooks/useTaxonomyFilter.ts'
@@ -23,6 +19,7 @@ import SearchBox from './SearchBox.tsx'
 import styles from './SearchPage.module.css'
 import {
   entryHref,
+  hostedGenome,
   isCurated,
   otherVersionsNote,
   searchGenomes,
@@ -46,12 +43,8 @@ const statusLegend = (
   </div>
 )
 
-// A UCSC row's accession field is its db name; GenArk configs are addressed by
-// accession.
 function launchUrl(entry: IndexEntry) {
-  return jbrowseUrl(
-    entry[5] === 'ucsc' ? ucscConfigPath(entry[0]) : genarkConfigPath(entry[0]),
-  )
+  return jbrowseUrl(genomeConfigPath(hostedGenome(entry)))
 }
 
 // One word that is not an accession may be a gene. A filter left on is the

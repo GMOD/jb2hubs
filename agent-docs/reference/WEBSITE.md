@@ -100,15 +100,19 @@ The configs from before the change are on ada as
 - `src/lib/searchIndex.ts` declares the `IndexEntry` tuple once, for the
   generator that writes the index, the generators that read it back and the
   client:
-  `[accession, commonName, scientificName, assemblyName, assemblyStatus, source, taxonId, ncbiStatus, year, ucscRank, altAccession, aliases?, otherAccessions?, everydayNames?]`,
+  `[accession, commonName, scientificName, assemblyName, assemblyStatus, source, taxonId, ncbiStatus, year, ucscRank, altAccession, aliases?, otherAccessions?, everydayNames?, ucscDb?]`,
   where `ncbiStatus` is a bitfield of `IS_REFERENCE` (1) and `IS_SUPPRESSED`
   (2). Installed JBrowse Desktops and BandageJS read this file too, so a field
   keeps its meaning and a new one goes at the end: Desktop shows `altAccession`
-  as the paired accession. Search matches the last three fields and no page
-  shows them. `aliases` is for the 50 UCSC dbs whose organism is an abbreviated
-  binomial (`D. melanogaster`) and lists the common names GenArk gives the same
-  organism; `everydayNames` is `src/lib/everydayNames.ts` (rice, corn, fly).
-  `src/hooks/useSearchIndex.ts` fetches the index through the same
+  as the paired accession. Search matches `aliases` to `everydayNames` and no
+  page shows them. `aliases` is for the 50 UCSC dbs whose organism is an
+  abbreviated binomial (`D. melanogaster`) and lists the common names GenArk
+  gives the same organism; `everydayNames` is `src/lib/everydayNames.ts` (rice,
+  corn, fly). `ucscDb` is the db a GenArk row's assembly is, by the accession
+  page's own map (`mapAccessionsToUcsc`), and the row's JBrowse link opens that
+  db's config: GRCh38.p14's hub is gone from hgdownload, so its GenArk config
+  opens nothing. A bare number is looked up as a taxon id before it is matched
+  as text. `src/hooks/useSearchIndex.ts` fetches the index through the same
   `loadJsonOnce` cache as the typeahead, so the two share one download.
 - The accession and UCSC genome pages share a layout: a list of facts ending in
   an "Open in" row of plain links, then folds. Colin chose the links over

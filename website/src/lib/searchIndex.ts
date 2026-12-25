@@ -32,6 +32,9 @@ export type IndexEntry = [
   string?,
   // what people call the taxon (everydayNames.ts), matched like an alias
   string[]?,
+  // the UCSC db a GenArk row's assembly is, whose config the row opens as its
+  // accession page does
+  string?,
 ]
 
 // The ncbiStatus bits, also what the hub tables' rows carry.
@@ -91,7 +94,8 @@ function isIndexEntry(v: unknown): v is IndexEntry {
     INDEX_ENTRY_KINDS.every((kind, i): boolean => typeof v[i] === kind) &&
     (v[11] === undefined || isStringArray(v[11])) &&
     (v[12] === undefined || typeof v[12] === 'string') &&
-    (v[13] === undefined || isStringArray(v[13]))
+    (v[13] === undefined || isStringArray(v[13])) &&
+    (v[14] === undefined || typeof v[14] === 'string')
   )
 }
 
