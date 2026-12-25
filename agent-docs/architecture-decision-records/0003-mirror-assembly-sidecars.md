@@ -45,6 +45,12 @@ directory, so a UCSC outage now costs the **sequence track** and nothing more.
 
 ### The 2bit deliberately stays on hgdownload
 
+**Amended 2026-12-25 for UCSC assemblies:** their 2bit and every other UCSC file
+are read from UCSC's own Amazon bucket when it has them
+(`hubtools/src/ucscBucket.ts`), so an hgdownload outage costs them nothing. The
+bucket is refreshed monthly, so a file UCSC replaces under the same name can be
+a month old. Below is the original reasoning, which still holds for GenArk.
+
 The 2bit is the one large file of the set (hg38's is ~800MB, and there are
 ~51,000 GenArk assemblies). Mirroring it would multiply our storage for a file
 whose failure costs a track rather than the session. Sidecars are kilobytes.

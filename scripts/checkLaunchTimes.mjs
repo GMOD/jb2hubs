@@ -14,8 +14,8 @@
 // The browser gets 4 cores and reaches everything through a proxy that adds
 // --rtt ms to a round trip, which is what a request too many costs a visitor
 // and what ada, 10 ms from the CDN, would hide. The proxy refuses the
-// analytics hosts, so a check is no visit, and hgdownload, whose stalls are
-// not this site's load time.
+// analytics hosts, so a check is no visit, and UCSC's file hosts, whose stalls
+// are not this site's load time.
 //
 // Usage:
 //   pnpm check-launch-times
@@ -100,7 +100,8 @@ if (values.out) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
-const REFUSED = /(^|\.)(google-analytics\.com|googletagmanager\.com|ucsc\.edu)$/
+const REFUSED =
+  /(^|\.)(google-analytics\.com|googletagmanager\.com|ucsc\.edu|genome-browser\.s3\.amazonaws\.com)$/
 const refused = host => REFUSED.test(host) || host === 'analytics.jbrowse.org'
 
 // Node fires timers of one length in the order they were set, so bytes keep

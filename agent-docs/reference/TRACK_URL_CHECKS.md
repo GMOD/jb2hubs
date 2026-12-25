@@ -65,6 +65,10 @@ turn:
 
 ### The budget protects hgdownload
 
+It covers the files a config still reads from hgdownload. UCSC's Amazon bucket
+(`hubtools/src/ucscBucket.ts`) is asked for every file every night, after one
+request that tells a dead bucket from dead files.
+
 hgdownload is a research file server and the same host our users pull from. A
 full sweep is 5,484 distinct urls, so by default the check does not sweep: it
 spends a `--budget` of 300 urls per run, oldest first, at `--rps 1`, and a state
@@ -440,18 +444,18 @@ Four properties to keep:
   diagnoses, and the banner would never appear during the outage it was written
   for.
 - **The banner names the consequence per assembly kind, not just "UCSC is
-  down".** A UCSC assembly still opens (its sidecars are mirrored) and loses the
-  sequence track plus UCSC-served tracks. A GenArk assembly does not open at
-  all, because its `chromSizes` and `refNameAliases` are both remote and both in
-  the same `Promise.all`. That difference tells the reader what to do.
+  down".** A UCSC assembly reads UCSC's Amazon bucket and is not affected. A
+  GenArk assembly does not open at all, because its `chromSizes` and
+  `refNameAliases` are both remote and both in the same `Promise.all`. That
+  difference tells the reader what to do.
 - **The banner mounts only on pages a reader launches from** (`accession/[id]`,
-  `ucsc/[id]`, `ucsc/index`, `hubs/[slug]`, `taxonomy/[slug]`, `search` and the
-  recently-updated pages), probes when the browser is idle, and shares the
-  verdict across tabs and page views in `localStorage` for 2 minutes. Requests
-  to UCSC therefore scale with distinct readers per window instead of with page
-  views, and one bodiless HEAD is negligible beside the hundreds of range
-  requests the reader's session is about to make against the same host. Putting
-  the banner in `Layout.astro` would be simpler and would probe from the blog.
+  `hubs/[slug]`, `taxonomy/[slug]`, `search` and the recently-updated pages),
+  probes when the browser is idle, and shares the verdict across tabs and page
+  views in `localStorage` for 2 minutes. Requests to UCSC therefore scale with
+  distinct readers per window instead of with page views, and one bodiless HEAD
+  is negligible beside the hundreds of range requests the reader's session is
+  about to make against the same host. Putting the banner in `Layout.astro`
+  would be simpler and would probe from the blog.
 - **The banner is a plain script, not a React island.** On the accession and
   `/ucsc/<db>` pages the banner was the only island, so it shipped React to
   them: measured on 2026-09-24 on an accession page, 77 KB of gzipped JavaScript

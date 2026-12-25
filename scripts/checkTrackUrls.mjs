@@ -145,7 +145,7 @@ import {
   recordAnswers,
   tally,
 } from '../hubtools/src/trackUrlProbe.ts'
-import { UCSC_BUCKET } from '../hubtools/src/ucscBucket.ts'
+import { UCSC_BUCKET, upstreamUrl } from '../hubtools/src/ucscBucket.ts'
 import { linkedDescription } from '../ucsc2jbrowse/src/descriptionLink.ts'
 import { resolveBuiltDir } from './builtDir.mjs'
 
@@ -387,7 +387,7 @@ function blockedUrls(db) {
   return blockedByDb.get(db)
 }
 const cachedGone = refs.filter(
-  ref => isRemote(ref.value) && blockedUrls(ref.db).has(ref.value),
+  ref => isRemote(ref.value) && blockedUrls(ref.db).has(upstreamUrl(ref.value)),
 )
 
 // One probe per distinct url, however many tracks name it. hg38's gnomAD and
@@ -484,6 +484,21 @@ if (values.offline) {
 }
 
 if (BUDGET > 0 && bucket.length > 0) {
+  // One dead bucket would otherwise read as thousands of dead files, or, when it
+  // refuses rather than 404s, as nothing found.
+  const file = `${UCSC_BUCKET}goldenPath/hg38/bigZips/hg38.2bit`
+  const first = await createProber({ rps: 1, timeoutMs: TIMEOUT_MS }).probe(
+    file,
+  )
+  if (!first.ok) {
+    console.error(
+      `UCSC's Amazon bucket is not serving: ${first.error ?? `HTTP ${first.status}`} for ${file}. ` +
+        `${bucket.length} files in the configs are read from it. If it is gone for good, ` +
+        `take readFromUcscBucket out of buildConfigs.ts and ship with ./run.sh --configs-only: ` +
+        `the configs go back to hgdownload.`,
+    )
+    process.exit(1)
+  }
   console.log(`${bucket.length} in UCSC's Amazon bucket, all asked for`)
 }
 const ask = (urls, rps, concurrency) =>

@@ -111,12 +111,12 @@ url was fine.
 
 The build copies a **UCSC golden-path/hub** assembly's `chrom.sizes`,
 `chromAlias` and `cytoBand` next to the `config.json` that names them and
-references them relatively, so a UCSC outage costs the sequence track (the 2bit
-is still hgdownload's) instead of the whole session. It mirrors all three
-because jbrowse-core's `assembly.loadPre()` fetches sequence regions,
-`refNameAliases`, `cytobands` and genetic codes in one `Promise.all`, and **any
-one rejection fails the entire assembly**. That is why a UCSC outage looked like
-"the app won't load" rather than "a track is missing".
+references them relatively, so losing UCSC's bucket costs the sequence track and
+the UCSC-served ones instead of the whole session. It mirrors all three because
+jbrowse-core's `assembly.loadPre()` fetches sequence regions, `refNameAliases`,
+`cytobands` and genetic codes in one `Promise.all`, and **any one rejection
+fails the entire assembly**. That is why a UCSC outage looked like "the app
+won't load" rather than "a track is missing".
 
 `hubtools/src/mirrorSidecars.ts` does the rewrite, and
 `ucsc2jbrowse/src/mirrorAssemblySidecars.ts` drives it, local files first: it
@@ -193,8 +193,8 @@ turn one outage into a blocked deploy.
 `cb1` was the last, until it began building like the rest
 (`agent-docs/reference/TRACK_URL_CHECKS.md` has the history). On a mirrored
 assembly `loadPre()` fetches only from jbrowse.org, so a UCSC outage costs the
-sequence track (the 2bit is still UCSC's, too big to mirror) and the individual
-tracks that name hgdownload, and the assembly still opens.
+sequence track and the tracks read from UCSC's bucket, and the assembly still
+opens. An hgdownload outage costs it nothing.
 
 Two details break a change here if missed:
 

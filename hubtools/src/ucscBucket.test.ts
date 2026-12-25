@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { readFromUcscBucket } from './ucscBucket.ts'
+import { readFromUcscBucket, upstreamUrl } from './ucscBucket.ts'
 
 const up = 'https://hgdownload.soe.ucsc.edu'
 const bucket = 'https://genome-browser.s3.amazonaws.com'
@@ -28,12 +28,13 @@ const config = () => ({
 
 test('moves the files the bucket has and leaves the rest', async () => {
   const c = config()
-  const result = await readFromUcscBucket(c, url =>
+  const missing = await readFromUcscBucket(c, url =>
     Promise.resolve(
       new Response(null, { status: url.includes('new.bb') ? 404 : 200 }),
     ),
   )
-  assert.deepEqual(result, { moved: 2, waiting: [`${up}/gbdb/x/new.bb`] })
+  assert.deepEqual(missing, [`${up}/gbdb/x/new.bb`])
+  assert.equal(upstreamUrl(c.tracks[0]!.adapter.uri), `${up}/gbdb/x/a+1.bw`)
   assert.equal(
     c.assemblies[0]!.sequence.adapter.uri,
     `${bucket}/goldenPath/x/bigZips/x.2bit`,
@@ -48,9 +49,25 @@ test('moves the files the bucket has and leaves the rest', async () => {
 test('a bucket that does not answer fails the build rather than moving it back', async () => {
   const c = config()
   await assert.rejects(
-    readFromUcscBucket(c, () =>
-      Promise.resolve(new Response(null, { status: 503 })),
+    readFromUcscBucket(
+      c,
+      () => Promise.resolve(new Response(null, { status: 503 })),
+      0,
     ),
   )
   assert.deepEqual(c, config())
+})
+
+test('a refused or empty file stays where it was', async () => {
+  for (const answer of [
+    { status: 403 },
+    { status: 200, headers: { 'content-length': '0' } },
+  ]) {
+    const c = config()
+    const missing = await readFromUcscBucket(c, () =>
+      Promise.resolve(new Response(null, answer)),
+    )
+    assert.equal(missing.length, 3)
+    assert.deepEqual(c, config())
+  }
 })

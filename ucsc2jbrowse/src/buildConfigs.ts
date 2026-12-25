@@ -26,7 +26,7 @@
 //
 //   --out-root <dir>   write the three files and descriptions/ under
 //                      <dir>/<db>/ instead of in place, and touch nothing else
-//                      (no hard links, no report files, no probes, no cache
+//                      (no hard links, no report files, no hgdownload probes, no cache
 //                      writes): for comparing a build against the tree. Url
 //                      checks answer from fileAccessCache/ as it is, and
 //                      upstream text from .textCache/.
@@ -329,8 +329,7 @@ await mapWithConcurrency(names, 4, async assemblyName => {
     withMultiwayStar(ctx.config, ctx)
     // again, over the tracks the steps after `enhance` added
     const groupPriorities = readGroupPriorities(ctx.dbDir)
-    const { waiting } = await readFromUcscBucket(ctx.config)
-    notInBucket.push(...waiting)
+    notInBucket.push(...(await readFromUcscBucket(ctx.config)))
     ctx.config.tracks = tracksInTreeOrder(
       ctx.config.tracks,
       groupRanker(groupPriorities),

@@ -35,8 +35,8 @@ for the thing you change before changing it.
 - **Ship a converter or builder change with `./run.sh --configs-only`**, which
   runs the upload gates that a build hand-rolled from `buildConfigs.ts` skips.
 - **Verify a builder change on a scratch build** (`--out-root <dir>`, then
-  diff), which answers url checks from `fileAccessCache/`; any other build
-  probes upstream.
+  diff), which answers url checks from `fileAccessCache/` and asks only UCSC's
+  bucket; any other build probes upstream.
 - **Upload what a page reads before deploying the page**: configs, staged
   configs, `website/pangenome-config/` (`upload.sh`) and pangenome sidecars.
   `run.sh` orders its own uploads; its staging check sees only hg38's
@@ -54,7 +54,12 @@ for the thing you change before changing it.
 hgdownload is a research file server our users pull from, and it stalls instead
 of returning an error.
 
-- **Keep `pnpm check-track-urls` at its budget**: 300 urls a run, 1 a second.
+- **A UCSC assembly's config reads UCSC's own Amazon bucket**, wherever the
+  bucket has the file (`hubtools/src/ucscBucket.ts`). It is refreshed monthly
+  and serves some files hgdownload withholds for their licence, so whether a
+  track may ship is still asked of hgdownload.
+- **Keep `pnpm check-track-urls` at its hgdownload budget**: 300 urls a run, 1 a
+  second. The bucket is asked for everything every night.
 - **Respect the refusal mark** (`HGDOWNLOAD_BACKOFF_FILE`, `lib/common.sh`).
   hgdownload refuses us for hours after a burst. Whatever first meets the
   refusal touches the mark, and for the next hour nothing on this machine asks

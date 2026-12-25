@@ -169,9 +169,9 @@ reads or writes `config.json`.
 
 `--out-root <dir>` writes the three files to `<dir>` and touches nothing else,
 so diffing a scratch build is cheap. In that mode the builder reads
-`fileAccessCache/` and `.mitoCodes.json` without writing them and probes no
-file: the url check answers from the cache whatever its age, and keeps a url the
-cache lacks.
+`fileAccessCache/` and `.mitoCodes.json` without writing them and probes
+hgdownload for no file, only UCSC's bucket: the url check answers from the cache
+whatever its age, and keeps a url the cache lacks.
 
 `./run.sh --configs-only` ships a builder change in minutes: both `make.sh`
 rebuild every config from the files on disk and derive and stamp nothing, and

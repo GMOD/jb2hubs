@@ -3,6 +3,7 @@ import {
   hgdownloadFetch,
   hgdownloadRefuses,
 } from './hgdownloadPace.ts'
+import { UCSC_BUCKET } from './ucscBucket.ts'
 import { isUnanswered } from './util.ts'
 
 const PRIMARY = 'hgdownload.soe.ucsc.edu'
@@ -60,7 +61,11 @@ export function createProber({
     await throttle()
     try {
       const res = await hgdownloadFetch(url, { method: 'HEAD', timeoutMs })
-      return { status: res.status, ok: res.ok }
+      // The bucket answers 403 for a file made private, which is gone for us. The
+      // same from hgdownload is a refusal that passes.
+      const status =
+        res.status === 403 && url.startsWith(UCSC_BUCKET) ? 410 : res.status
+      return { status, ok: res.ok }
     } catch (e) {
       if (!isUnanswered(e)) {
         throw e

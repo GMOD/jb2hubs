@@ -291,10 +291,9 @@ function adapterTypes(value) {
 // "has an invalid configuration" while a `source` track of the same types
 // opens. A track whose data is not UCSC's is preferred, so opening them costs
 // UCSC as little as possible.
-function onHgdownload(t) {
-  return /\/\/(hgdownload[\w.-]*\.ucsc\.edu|genome-browser\.s3\.amazonaws\.com)\//.test(
-    JSON.stringify(t.adapter),
-  )
+function onUcsc(t) {
+  const urls = JSON.stringify(t.adapter).match(/https?:\/\/[^"]+/g) ?? []
+  return urls.some(isUcscFileServer)
 }
 
 function trackShapes(tracks) {
@@ -309,7 +308,7 @@ function trackShapes(tracks) {
     })
     const shape = `${t.type} [${displays.join(',')}] {${adapters}}`
     const sample = byShape.get(shape)
-    if (sample === undefined || (onHgdownload(sample) && !onHgdownload(t))) {
+    if (sample === undefined || (onUcsc(sample) && !onUcsc(t))) {
       byShape.set(shape, t)
     }
   }
@@ -596,7 +595,7 @@ const browser = await launch({
 
 if (offline) {
   console.log(
-    'UCSC outage drill: aborting every request to hgdownload*.ucsc.edu.\n' +
+    'UCSC outage drill: aborting every request to UCSC's bucket and hgdownload*.ucsc.edu.\n' +
       'The real outage stalls rather than failing, so this tests whether the ' +
       'configs\nname only files we serve, not the hang itself.',
   )

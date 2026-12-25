@@ -19,7 +19,8 @@ import { writeAtomic } from './writeIfChanged.ts'
 //
 // So the three small ones are copied into the assembly's own directory next to
 // config.json and the config is rewritten to name them relatively. UCSC still
-// serves the 2bit (too big to mirror, and one we accept degrading): with the
+// serves the 2bit (too big to mirror, and one we accept degrading; a UCSC
+// assembly reads it from UCSC's Amazon bucket, ucscBucket.ts): with the
 // sidecars local, a UCSC outage costs the sequence track rather than the
 // session.
 //
