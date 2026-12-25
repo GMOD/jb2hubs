@@ -830,7 +830,8 @@ assemblies to the reference (2026-12-22), not a sample of them:
 - **PGA:** 5 of the 111 of "19 kb deletion" lack PGA5, not PGA4.
 - **Fly Cyp28d1 and Cyp6g1, rice GL7, dog AMY2B:** a tandem copy written as a
   replacement, so a gene the strain has is drawn lost. Great Dane's row at AMY2B
-  was 19 kb of assembly gap.
+  was 19 kb of assembly gap, and it left the list on 2026-12-25, when the walk
+  file began to mark gaps, which the page reads as no call.
 - **KIR (unlisted):** 13 haplotypes.
 
 At C4, FCGR and GSTM1 too many are wrong to leave out: at C4 124 of 462.

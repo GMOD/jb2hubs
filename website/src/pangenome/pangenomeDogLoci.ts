@@ -8,9 +8,11 @@
 //   2 to 6 in the other dogs. Each extra copy adds about 14.85 kb to the walk.
 //   MexicanWolf's haplotypes have one each, on that assembly's chromosome 8,
 //   which it numbers differently, and walk canFam4's structure;
-//   GreatDane_Zoey's holds none and replaces the gene's 22 kb, as an assembly
-//   gap or error might. MixedBreed_N25-0066's 70 kb holds 5 or 6 of the
-//   32-mers, so the rows keep their sizes and no copy-count name.
+//   GreatDane_Zoey's holds none, as a gap of 19,150 N is in place of the
+//   gene's 22 kb. Cairn_CA611 and Labrador_UMich have a gap of 100 N among
+//   their copies, so they have no call there. MixedBreed_N25-0066's 70 kb
+//   holds 5 or 6 of the 32-mers, so the rows keep their sizes and no
+//   copy-count name.
 // - Both FGF4 retrogene insertions hold spliced FGF4: their callset ALTs
 //   carry FGF4's exon 1–2 and 2–3 junctions, which the parent gene at
 //   chr18:48.87 Mb splits with introns.
@@ -72,14 +74,8 @@ export const DOG_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 47_370_000,
     end: 47_402_000,
-    // Part of AMY2B is drawn lost in the first three, which have it beside more
-    // copies. Zoey's assembly has a 19 kb gap here, drawn as sequence.
-    misread: [
-      'Alfie#2',
-      'Cairn_CA611#1',
-      'Labrador_ROS1#1',
-      'GreatDane_Zoey#1',
-    ],
+    // Part of AMY2B is drawn lost in these, which have it beside more copies.
+    misread: ['Alfie#2', 'Cairn_CA611#1', 'Labrador_ROS1#1'],
     // Its walks give rows such as "~800 bp replaced by 71 kb", which do not say
     // how many copies a dog has
     lanes: {
