@@ -38,6 +38,12 @@ file.
   nothing needs any more, so it goes in the commit that switches a config to the
   rebuilt file
 
+`known-variants.yml` holds the live graphs every six hours to the variants we
+know, in gfa-to-tabix's
+[known-variants.tsv](https://github.com/GMOD/gfa-to-tabix/blob/main/scripts/check-deletions/known-variants.tsv):
+the true deletions and inversions are drawn, and none of the false ones we once
+drew. It opens an issue. Add a row there for every variant found drawn wrong.
+
 The configs read no file from hgdownload: `copyUcscFiles.sh` beside them copies
 the UCSC reference 2bits, sidecars and bigBeds they name to
 `jbrowse.org/demos/ucsc/`, under UCSC's own paths (dog's 2bit was already at

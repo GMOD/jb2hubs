@@ -1,0 +1,106 @@
+name: Known variants
+
+# Whether the live pangenome graphs draw the variants we know and none of the false
+# ones we once drew: LCE3's 32 kb deletion is there, and the 90 Mb that a break in one
+# mouse assembly made is not. The table and the check are gfa-to-tabix's
+# (scripts/check-deletions/known-variants.tsv, scripts/check-deletions.sh). They read the
+# configs, the files and the plugin's own core as jbrowse.org serves them, so a file, a
+# config or a plugin release that breaks one shows here with nothing pushed.
+
+on:
+  schedule:
+    # every 6 h, after the config canary
+    - cron: '25 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: known-variants
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: GMOD/gfa-to-tabix
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+
+      - name: Hold the live graphs to the variants we know
+        id: check
+        run: |
+          set +e
+          scripts/check-deletions.sh --known >check.log 2>&1
+          status=$?
+          if [ "$status" != 0 ]; then
+            # A finding has to survive a second run
+            cat check.log
+            sleep 120
+            scripts/check-deletions.sh --known >check.log 2>&1
+            status=$?
+          fi
+          echo "exit=$status" >>"$GITHUB_OUTPUT"
+          cat check.log
+
+      # 1 is a finding. 2 is a run that could not find out, with a server down, which
+      # fails and opens no issue
+      - name: Open or update the alert issue
+        if: steps.check.outputs.exit == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+        run: |
+          # gh issue create fails on a label that does not exist
+          gh label create known-variants --force \
+            --color B60205 \
+            --description 'A live graph draws a false deletion, or lost a true one'
+          existing=$(gh issue list --label known-variants --state open \
+            --json number --jq '.[0].number')
+          {
+            echo "A live pangenome graph draws a deletion we know is false, or no longer"
+            echo "draws one we know is true. \"right now\" is good news: a known fault is"
+            echo "mended, and its row has to stop waiting. The rows are in"
+            echo "scripts/check-deletions/known-variants.tsv of GMOD/gfa-to-tabix. Run the check"
+            echo "again there with \`scripts/check-deletions.sh --known\`."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '```'
+            grep -v 'waits for' check.log | tail -c 60000
+            echo '```'
+          } >body.md
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+          else
+            gh issue create \
+              --title 'Known variants: a live graph draws one wrong' \
+              --label known-variants --body-file body.md
+          fi
+
+      - name: Close the alert issue on recovery
+        if: steps.check.outputs.exit == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          existing=$(gh issue list --label known-variants --state open \
+            --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" \
+              --comment 'The live graphs draw every known variant right again; closing automatically.'
+          fi
+
+      - name: Fail the run when one is wrong, or it could not find out
+        if: steps.check.outputs.exit != '0'
+        run: exit 1
