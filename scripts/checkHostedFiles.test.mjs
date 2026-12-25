@@ -335,7 +335,7 @@ const cases = {
   ],
 }
 for (const [what, [plant, status, says]] of Object.entries(cases)) {
-  test(`exits ${status}: ${what}`, () => {
+  test(`exits ${String(status)}: ${what}`, () => {
     const got = run(plant)
     assert.match(got.said, says)
     assert.equal(got.status, status)
@@ -398,11 +398,11 @@ const uploads = {
   ],
 }
 for (const [what, [plant, status, says]] of Object.entries(uploads)) {
-  test(`--upload exits ${status}: ${what}`, () => {
+  test(`--upload exits ${String(status)}: ${what}`, () => {
     const got = run(plant, '--upload')
     assert.match(got.said, says)
     assert.equal(got.status, status)
     // nothing has to answer for a config that starts to read nothing
-    assert.equal(got.asked === '', /no config here/.test(got.said))
+    assert.equal(got.asked === '', got.said.includes('no config here'))
   })
 }

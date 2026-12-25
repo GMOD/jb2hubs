@@ -312,13 +312,13 @@ const plants = [
   ]),
 ]
 for (const [what, plant, file, rule, says] of plants) {
-  test(`fails: ${what}`, () => {
+  test(`fails: ${String(what)}`, () => {
     const known = good()
     plant(known)
     const { faults, needless } = judge(known)
     assert.deepEqual(
       [...new Set(faults.map(f => `${f.file} ${f.rule}`))],
-      [`${file} ${rule}`],
+      [[file, rule].join(' ')],
     )
     assert.match([...new Set(faults.map(f => f.what))].join('\n'), says)
     assert.deepEqual(needless, [])
