@@ -23,6 +23,7 @@ import {
   isRecordOf,
   isString,
   linkOrCopy,
+  moveToUcscBucket,
   readJBrowseConfig,
   readJSON,
   readNcbiGffAnnotation,
@@ -38,6 +39,7 @@ import { buildChainTracks } from './buildChainTracks.ts'
 import { buildHubConfig } from './buildConfig.ts'
 import { hubFirstSeenPath } from './hubFirstSeen.ts'
 import { mirrorHubSidecars } from './hubSidecars.ts'
+import { bucketHubLookup } from './listBucketHubs.ts'
 import { readHubMeta, readProcessedHubList } from './util.ts'
 
 import type { HubBuildInput } from './buildConfig.ts'
@@ -52,6 +54,10 @@ if (outRootIndex !== -1 && !outRoot) {
 const fetchSidecars = !outRoot && process.argv.includes('--fetch-sidecars')
 let sidecarHubs = 0
 let sidecarHubsUpstream = 0
+
+// written by listBucketHubs.ts
+const isInBucket = bucketHubLookup('.bucketHubs.txt.gz')
+const notInBucket = new Set<string>()
 
 const indexer = textIndexerVersion()
 
@@ -250,6 +256,10 @@ async function processOne(metaPath: string) {
       sidecarHubsUpstream++
     }
   }
+  // after the mirror, which reads the hgdownload urls
+  for (const url of moveToUcscBucket(config, isInBucket)) {
+    notInBucket.add(url)
+  }
   // the star's staging sibling, from before config.json carried it
   writeIfChanged(
     path.join(outRoot ?? '', hubDir, 'config-staging.json'),
@@ -312,6 +322,9 @@ console.error(
 )
 console.error(
   `Sidecars: ${sidecarHubs} hubs have a chain to a UCSC database, ${sidecarHubsUpstream} of them still naming hgdownload`,
+)
+console.error(
+  `UCSC's bucket lacks ${notInBucket.size} files, which stay on hgdownload: ${[...notInBucket].slice(0, 5).join(' ')}`,
 )
 if (processed > 0 && failed === processed) {
   console.error('Every hub failed to build, so the builder is broken')

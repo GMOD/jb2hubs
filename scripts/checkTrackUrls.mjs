@@ -494,7 +494,8 @@ if (BUDGET > 0 && bucket.length > 0) {
     console.error(
       `UCSC's Amazon bucket is not serving: ${first.error ?? `HTTP ${first.status}`} for ${file}. ` +
         `${bucket.length} files in the configs are read from it. If it is gone for good, ` +
-        `take readFromUcscBucket out of buildConfigs.ts and ship with ./run.sh --configs-only: ` +
+        `take readFromUcscBucket out of buildConfigs.ts and moveToUcscBucket out of ` +
+        `buildConfigsBatch.ts, and ship with ./run.sh --configs-only: ` +
         `the configs go back to hgdownload.`,
     )
     process.exit(1)

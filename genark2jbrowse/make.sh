@@ -68,8 +68,11 @@ UPSTREAM_HUB_LIST=$(mktemp)
 STALE_HUB_TXT=$(mktemp)
 trap 'rm -rf "$ALL_META_FILE" "$NEEDS_INDEX_FILE" "$UPSTREAM_HUB_LIST" "$STALE_HUB_TXT" "${CHAIN_MANIFEST:-}"' EXIT
 
-# Phase 4, also the whole of --configs-only, which asks upstream for nothing.
+# Phase 4, also the whole of --configs-only, which asks hgdownload for nothing.
 build_configs() {
+  log "Listing the hub files in UCSC's Amazon bucket..."
+  node src/listBucketHubs.ts .bucketHubs.txt.gz ||
+    log "The listing failed; building from the last one"
   log "Building configs..."
   node src/buildConfigsBatch.ts "$@" <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
 

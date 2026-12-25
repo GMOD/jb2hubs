@@ -7,9 +7,10 @@ import { FETCH_TIMEOUT_MS, HttpError, isUnanswered } from './util.ts'
 // A published config reads its files there: hgdownload stops answering a host
 // for hours after a burst, and one page of tracks is a burst.
 //
-// A file UCSC added since the last refresh is not in the bucket yet, so each is
-// asked for and keeps its hgdownload url until it is. None of these requests
-// reach UCSC's own server.
+// A file UCSC added since the last refresh is not in the bucket yet, so each
+// keeps its hgdownload url until it is: a UCSC assembly's files are asked for one
+// by one, and GenArk's 750,000 looked up in a listing (listBucketHubs.ts). None
+// of these requests reach UCSC's own server.
 const UPSTREAM = /^https?:\/\/hgdownload\.soe\.ucsc\.edu\/+/
 export const UCSC_BUCKET = 'https://genome-browser.s3.amazonaws.com/'
 
@@ -19,6 +20,9 @@ const ATTEMPTS = 3
 // S3 reads a bare + in a path as a space
 const bucketUrl = (url: string) =>
   url.replace(UPSTREAM, UCSC_BUCKET).replaceAll('+', '%2B')
+
+/** Where a file sits below UCSC's download root, which is its key in the bucket. */
+export const upstreamPath = (url: string) => url.replace(UPSTREAM, '')
 
 /**
  * The hgdownload url a bucket url stands for, and any other url as it is. What
@@ -74,39 +78,57 @@ function fileSlots(node: unknown, slots: Slot[] = []) {
   return slots
 }
 
+interface MovableConfig {
+  assemblies?: unknown[]
+  tracks?: unknown[]
+}
+
+// Only what JBrowse fetches: a track's `metadata` keeps the links a person opens
+function configSlots({ assemblies = [], tracks = [] }: MovableConfig) {
+  return [
+    ...assemblies.flatMap(assembly => fileSlots(assembly)),
+    ...tracks.flatMap(track =>
+      isRecord(track) ? fileSlots(track.adapter) : [],
+    ),
+  ]
+}
+
 /**
- * Points a config's hgdownload files at UCSC's bucket, in place. Only what
- * JBrowse fetches: a track's `metadata` keeps the links a person opens. Returns
- * the files the bucket lacks.
+ * Points a config's hgdownload files at UCSC's bucket, in place, where
+ * `inBucket` says the bucket has them. Returns the ones it lacks.
  */
+export function moveToUcscBucket(
+  config: MovableConfig,
+  inBucket: (url: string) => boolean,
+) {
+  const left = new Set<string>()
+  for (const { node, key, url } of configSlots(config)) {
+    if (inBucket(url)) {
+      node[key] = bucketUrl(url)
+    } else {
+      left.add(url)
+    }
+  }
+  return [...left]
+}
+
+/** {@link moveToUcscBucket}, asking the bucket for each file. */
 export async function readFromUcscBucket(
-  config: {
-    assemblies: object[]
-    tracks: { adapter?: unknown }[]
-  },
+  config: MovableConfig,
   fetchFile: Fetch = fetch,
   // Only the tests pass this, to spend their failures in no time.
   retryDelayMs = 1000,
 ) {
-  const slots = [
-    ...fileSlots(config.assemblies),
-    ...config.tracks.flatMap(track => fileSlots(track.adapter)),
-  ]
-  const moved = new Map<string, string | undefined>()
-  const queue = [...new Set(slots.map(s => s.url))]
+  const there = new Set<string>()
+  const queue = [...new Set(configSlots(config).map(s => s.url))]
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
       for (let url = queue.pop(); url; url = queue.pop()) {
-        const there = bucketUrl(url)
-        moved.set(
-          url,
-          (await inBucket(there, fetchFile, retryDelayMs)) ? there : undefined,
-        )
+        if (await inBucket(bucketUrl(url), fetchFile, retryDelayMs)) {
+          there.add(url)
+        }
       }
     }),
   )
-  for (const { node, key, url } of slots) {
-    node[key] = moved.get(url) ?? url
-  }
-  return [...moved].filter(([, there]) => !there).map(([url]) => url)
+  return moveToUcscBucket(config, url => there.has(url))
 }
