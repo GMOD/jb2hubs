@@ -30,6 +30,12 @@
 # HPRC's assembly (36 MB of range reads in about 30 s, kept in the work dir;
 # needs minimap2).
 #
+# CAT can put one copy's name on another, as RHD on RHCE across the inversion
+# between them, so website/src/pangenome/build/pangenomeGeneNames.ts names SMN, C4, RHD and
+# RHCE from each haplotype's own sequence, read by range request and kept in
+# the work dir. checkHprcGeneNames.py holds the files to the sequence by code
+# of its own, before they are published.
+#
 # Which haplotypes is whatever the config names: run
 # website/src/pangenome/build/generatePangenomeHaplotypes.ts first. On the build box, not in run.sh:
 # the first run downloads ~50 GB of CAT GFF3. The download and the BED are kept,
@@ -61,15 +67,19 @@ CONVERTER_HASH=$(source_tree_hash ../.. \
   website/src/pangenome/build/generatePangenomeLocusGenes.ts \
   website/src/pangenome/build/pangenomeHprcIndex.ts \
   website/src/pangenome/build/pangenomeGeneModels.ts \
+  website/src/pangenome/build/pangenomeGeneNames.ts \
+  website/src/pangenome/build/pangenomeAssemblyBases.ts \
   website/src/pangenome/pangenomeGff3.ts \
   website/src/pangenome/build/pangenomeLocusGenes.ts \
   website/pangenome-config/buildHprcGenes.sh)
 
 assert_bgzip_toolchain
-if ! command -v minimap2 >/dev/null; then
-  echo "buildHprcGenes.sh needs minimap2 on PATH" >&2
-  exit 1
-fi
+for tool in minimap2 samtools; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "buildHprcGenes.sh needs $tool on PATH" >&2
+    exit 1
+  fi
+done
 mkdir -p "$WORK/raw" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus"
 exec > >(tee -a "$WORK/build.log") 2>&1
 log "Building gene models in $WORK"
@@ -163,6 +173,7 @@ build_genes() {
   fi
   node --no-warnings=ExperimentalWarning "$CONVERTER" "${input[@]}" \
     --locus-genes "$LOCUS_GENES" \
+    --bases "$WORK/bases" \
     --haplotype "${assembly%.*}#${assembly##*.}" |
     LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$out.part"
   index_genes "$out"
@@ -246,6 +257,26 @@ the release CAT projected:
   Where the walk crosses both spans there or neither, both models stay, named
   as CAT names them.
 - Genes spanning over 5 Mb are dropped.
+
+Genes named from the haplotype's sequence
+-----------------------------------------
+
+CAT names a model by the GRCh38 gene it projected, which between near-identical
+genes can be the wrong one. These are named from the haplotype's own bases, in
+website/src/pangenome/build/pangenomeGeneNames.ts, HG002's too:
+
+- SMN1 or SMN2 by c.840 in exon 7, C or T. A copy without exon 7 is SMN.
+- C4A or C4B by residues 1101 to 1106 in exon 26, PCPVLD or LSPVIH. A model
+  without them is C4.
+- RHD or RHCE by which of GRCh38's two coding sequences has fewer differences.
+  Where the haplotype's walk in the graph puts the model at the other gene, as
+  for an RHD with RHCE's exons 4 to 7, it is RHD/RHCE.
+- AMY1A, AMY1B and AMY1C are all AMY1: the letters are GRCh38's three places,
+  and no base tells the copies apart. GRCh38's own file keeps the letters.
+
+The name says which gene the copy is at those bases. A gene CAT gave no model
+to is still missing: some haplotypes have a further C4 copy, or a CYP2D6, with
+none. Do not count copies from these files.
 
 GRCh38.genes.bed.gz is GRCh38's own, from the same GENCODE v48 by the same
 rules, each transcript standing as its own source, so the reference lane names
@@ -335,6 +366,8 @@ Files
 
 $(cd "$WORK/genes" && for f in *.genes.bed.gz; do printf '  %s  %s bytes\n' "$f" "$(stat -c %s "$f")"; done)
 EOF
+
+./checkHprcGeneNames.py "$WORK/genes"
 
 if [ "${PUBLISH:-1}" = 0 ]; then
   log "PUBLISH=0: built in $WORK/genes, not synced to $DEST"

@@ -5,12 +5,16 @@
 // `src/pangenome/build/pangenomeGeneModels.ts`. With a walk file it cuts the graph
 // over each stacked CAT gene's GRCh38 span to find where the haplotype's walk
 // crosses it, and with `generatePangenomeLocusGenes.ts`'s output it adds the
-// haplotype's genes GRCh38's primary assembly lacks.
+// haplotype's genes GRCh38's primary assembly lacks. With a work dir for bases
+// it reads the haplotype's assembly at the genes of
+// `src/pangenome/build/pangenomeGeneNames.ts` and names them by its rules.
 //   node src/pangenome/build/generatePangenomeGeneModels.ts <cat.gff3.gz> <gencode.v48.gff3.gz>
 //     [--walks <GRCh38.walks.gz> --haplotype HG00097#1]
 //     [--locus-genes <locus-genes.jsonl> --haplotype HG00097#1]
+//     [--bases <work dir> --haplotype HG00097#1]
 //   node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <hg002.v1.1.loff.pat.gff.gz>
 //     [--locus-genes <locus-genes.jsonl> --haplotype HG002#1]
+//     [--bases <work dir> --haplotype HG002#1]
 //   node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>
 import fs from 'fs'
 import path from 'path'
@@ -27,17 +31,24 @@ import {
 } from '@gmod/gfa-tabix'
 import { checked } from 'hubtools/guards'
 
+import { assemblyBasesReader } from './pangenomeAssemblyBases.ts'
 import {
   MAX_GENE_SPAN,
   bed12,
   catGeneModelReader,
   gencodeGeneModelReader,
   liftoffGeneModelReader,
+  placedHere,
   referenceReader,
 } from './pangenomeGeneModels.ts'
+import {
+  geneName,
+  namedBySequence,
+  spansToPlace,
+} from './pangenomeGeneNames.ts'
 import { isLocusModelRow, mergeLocusModels } from './pangenomeLocusGenes.ts'
 
-import type { GeneModel, Placements, Reference } from './pangenomeGeneModels.ts'
+import type { GeneModel, Placement, Placements } from './pangenomeGeneModels.ts'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -46,6 +57,7 @@ const { values, positionals } = parseArgs({
     reference: { type: 'string' },
     walks: { type: 'string' },
     'locus-genes': { type: 'string' },
+    bases: { type: 'string' },
     haplotype: { type: 'string' },
   },
 })
@@ -55,15 +67,19 @@ const gencodeOnly = values.reference
 const locusGenes = values['locus-genes']
 if (
   (gencodeOnly
-    ? positionals.length || liftoff || values.walks || locusGenes
+    ? positionals.length ||
+      liftoff ||
+      values.walks ||
+      locusGenes ||
+      values.bases
     : liftoff
       ? positionals.length || values.walks
       : !input || !gencode || positionals.length > 2) ||
-  (!values.walks && !locusGenes) !== !values.haplotype
+  (!values.walks && !locusGenes && !values.bases) !== !values.haplotype
 ) {
   throw new Error(
-    'usage: node src/pangenome/build/generatePangenomeGeneModels.ts <cat.gff3.gz> <gencode.v48.gff3.gz> [--walks <walks.gz>] [--locus-genes <locus-genes.jsonl>] [--haplotype <sample#hap>]\n' +
-      '       node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <loff.gff.gz> [--locus-genes <locus-genes.jsonl> --haplotype <sample#hap>]\n' +
+    'usage: node src/pangenome/build/generatePangenomeGeneModels.ts <cat.gff3.gz> <gencode.v48.gff3.gz> [--walks <walks.gz>] [--locus-genes <locus-genes.jsonl>] [--bases <work dir>] [--haplotype <sample#hap>]\n' +
+      '       node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <loff.gff.gz> [--locus-genes <locus-genes.jsonl>] [--bases <work dir>] [--haplotype <sample#hap>]\n' +
       '       node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>',
   )
 }
@@ -79,18 +95,16 @@ const gunzipLines = (file: string) =>
 async function place(
   walksFile: string,
   haplotype: string,
-  sources: string[],
-  reference: Reference,
+  spans: Map<string, Placement>,
 ) {
   const walks = new WalkFile({ walksPath: walksFile })
   if (!(await walks.getHeader()).haplotypes.includes(haplotype)) {
     return undefined
   }
   const placements: Placements = new Map()
-  for (const source of sources) {
-    const r = reference.get(source)
-    const refName = r && (await walks.getSequenceName('GRCh38', r.refName))
-    if (!r || !refName) {
+  for (const [source, r] of spans) {
+    const refName = await walks.getSequenceName('GRCh38', r.refName)
+    if (!refName) {
       continue
     }
     try {
@@ -145,8 +159,12 @@ async function catModels(catGff: string, gencodeGff: string) {
       ? await place(
           values.walks,
           values.haplotype,
-          sources,
-          reference.transcripts,
+          new Map(
+            sources.flatMap(source => {
+              const r = reference.transcripts.get(source)
+              return r ? [[source, r] as const] : []
+            }),
+          ),
         )
       : undefined
   const { models, unnamed, tooLong, stacked } = reader.finish(placements)
@@ -205,7 +223,37 @@ const locusModels = locusGenes
       .filter(row => row.haplotype === values.haplotype)
       .map(row => row.model)
   : []
-const models = mergeLocusModels(annotated.models, locusModels)
+// The models with the names their own sequence gives, and what changed
+async function renamed(models: GeneModel[], haplotype: string, dir: string) {
+  const read = models.filter(namedBySequence)
+  const texts = await assemblyBasesReader(dir)(haplotype, read)
+  const bases = new Map(
+    read.map((m, i) => [m, texts[i]!.split('\n').slice(1).join('')]),
+  )
+  const spans = spansToPlace(models)
+  const placements =
+    values.walks && spans.size
+      ? await place(values.walks, haplotype, spans)
+      : undefined
+  const changes: string[] = []
+  const named = models.map(m => {
+    const placed = [...spans.keys()].filter(gene =>
+      placedHere(m, gene, placements),
+    )
+    const name = geneName(m, bases.get(m), placed)
+    if (name !== m.name) {
+      changes.push(`${m.name} is ${name}`)
+    }
+    return { ...m, name }
+  })
+  return { named, changes }
+}
+
+const merged = mergeLocusModels(annotated.models, locusModels)
+const { named: models, changes } =
+  values.bases && values.haplotype
+    ? await renamed(merged, values.haplotype, values.bases)
+    : { named: merged, changes: [] }
 for (const t of models) {
   process.stdout.write(`${bed12(t)}\n`)
 }
@@ -214,5 +262,6 @@ process.stderr.write(
     (locusGenes
       ? `; added ${locusModels.length} locus genes in place of ${annotated.models.length + locusModels.length - models.length} ${liftoff ? 'Liftoff' : 'CAT'} models`
       : '') +
+    (changes.length ? `; by sequence ${changes.join(', ')}` : '') +
     '\n',
 )
