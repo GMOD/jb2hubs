@@ -1,3 +1,4 @@
+import { isRecord } from './guards.ts'
 import { FETCH_TIMEOUT_MS, HttpError, isUnanswered } from './util.ts'
 
 // UCSC keeps a copy of its download server in a public Amazon bucket, under the
@@ -47,10 +48,10 @@ async function inBucket(url: string, fetchFile: Fetch) {
 type Slot = { node: Record<string, unknown>; key: string; url: string }
 
 function fileSlots(node: unknown, slots: Slot[] = []) {
-  if (typeof node === 'object' && node !== null) {
+  if (isRecord(node)) {
     for (const [key, value] of Object.entries(node)) {
       if (typeof value === 'string' && UPSTREAM.test(value)) {
-        slots.push({ node: node as Record<string, unknown>, key, url: value })
+        slots.push({ node, key, url: value })
       } else {
         fileSlots(value, slots)
       }
