@@ -148,11 +148,13 @@ haplotype paths:
   `demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz` (walk format 8, by
   gfa-to-tabix 6.8.0). `gapmarks` in a file's name says that it marks the gaps
   in the assemblies: a haplotype's line stops at a run of N, and the pages give
-  the haplotype no call across one. A file with other rows gets a new name, so
-  deployed pages go on reading the file they were built on, and
-  `hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz`, which marks no gap, stays hosted.
-  The untagged `hprc-v2.1-mc-grch38.GRCh38.walks.gz` is the same bytes as that
-  one, for the jbrowse-components tutorials that name it.
+  the haplotype no call across one. `inside` says that in a bubble file the
+  bubbles inside stand for one that only haplotypes with such a gap make, and
+  `lengths` that cattle's walk index states each sequence's length. A file with
+  other rows gets a new name, so deployed pages go on reading the file they were
+  built on, and `hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz`, which marks no gap,
+  stays hosted. The untagged `hprc-v2.1-mc-grch38.GRCh38.walks.gz` is the same
+  bytes as that one, for the jbrowse-components tutorials that name it.
 - **bovine: yes, in the callset only.** The Zenodo source GFA has 12 P lines per
   chromosome (`Zenodo/minigraph/10.gfa`: 1 H, 15,349 S, 21,854 L, 12 P), on disk
   under `/mnt/sdb/cdiesh/bovinePangenome/Zenodo/minigraph/`. The BEDs went
