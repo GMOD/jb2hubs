@@ -175,8 +175,12 @@ function stacked(a: CatTranscript, b: CatTranscript, reference: Reference) {
 // True when the walk's stretches across the model's source span and the model
 // overlap each other by more than half each, so a walk that runs on through a
 // deletion's flanks does not place the gene; undefined without walk data.
-function placedHere(t: CatTranscript, placements: Placements | undefined) {
-  const spans = placements?.get(t.source)
+export function placedHere(
+  t: GeneModel,
+  source: string,
+  placements: Placements | undefined,
+) {
+  const spans = placements?.get(source)
   if (!spans) {
     return undefined
   }
@@ -201,8 +205,8 @@ function better(
   b: CatTranscript,
   placements: Placements | undefined,
 ) {
-  const pa = placedHere(a, placements)
-  const pb = placedHere(b, placements)
+  const pa = placedHere(a, a.source, placements)
+  const pb = placedHere(b, b.source, placements)
   return pa === undefined || pb === undefined ? 0 : Number(pa) - Number(pb)
 }
 

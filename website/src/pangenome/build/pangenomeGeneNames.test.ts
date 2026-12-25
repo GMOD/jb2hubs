@@ -1,0 +1,134 @@
+import assert from 'node:assert'
+import { test } from 'node:test'
+
+import {
+  RH_EXONS,
+  geneName,
+  namedBySequence,
+  spansToPlace,
+} from './pangenomeGeneNames.ts'
+
+import type { GeneModel } from './pangenomeGeneModels.ts'
+
+const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
+const flip = (s: string) =>
+  [...s].reduceRight((out, b) => out + (COMPLEMENT[b] ?? b), '')
+
+// A model whose exons, in its own reading order, are `exons`, 10 bases apart
+function gene(name: string, strand: string, exons: string[]) {
+  const gap = 'N'.repeat(10)
+  const sense = exons.join(gap)
+  const bases = strand === '-' ? flip(sense) : sense
+  const forward = strand === '-' ? exons.toReversed() : exons
+  let at = 100
+  const ranges = forward.map(e => {
+    const range: [number, number] = [at, at + e.length]
+    at += e.length + gap.length
+    return range
+  })
+  const model: GeneModel = {
+    id: 't',
+    name,
+    refName: 'ctg',
+    start: 100,
+    end: 100 + bases.length,
+    strand,
+    exons: ranges,
+    cds: ranges,
+  }
+  return { model, bases }
+}
+
+// The coding exons of a gene that has, exon by exon, RHD's bases (D) or RHCE's
+// (E) wherever the two differ
+const rh = (from: string) =>
+  RH_EXONS.map(({ length, sites }, i) => {
+    const exon = Array.from({ length }, () => 'N')
+    for (const s of sites) {
+      exon[s.at] = from[i] === 'D' ? s.rhd : s.rhce
+    }
+    return exon.join('')
+  })
+
+const named = ({ model, bases }: ReturnType<typeof gene>, placed?: string[]) =>
+  geneName(model, bases, placed)
+
+const smn = (base: string, c859 = 'G') =>
+  `TTACAGGGTTT${base}AGACAAAATCAAAAAGAA${c859}GAAGG`
+
+test('SMN1 and SMN2 are told apart by c.840, on either strand', () => {
+  for (const strand of ['+', '-']) {
+    assert.equal(named(gene('SMN2', strand, [smn('C')])), 'SMN1')
+    assert.equal(named(gene('SMN1', strand, [smn('T')])), 'SMN2')
+  }
+})
+
+test('an SMN2 with c.859G>C still has its exon 7 read', () => {
+  assert.equal(named(gene('SMN2', '+', [smn('T', 'C')])), 'SMN2')
+})
+
+test('an SMN gene without exon 7, or over two of them, is SMN', () => {
+  assert.equal(named(gene('SMN2', '+', ['ACGTACGT'])), 'SMN')
+  assert.equal(named(gene('SMN2', '+', [smn('C'), smn('T')])), 'SMN')
+})
+
+test('C4A and C4B are told apart by six residues of exon 26', () => {
+  const c4a = 'GACCCCTGTCCAGTGTTAGACAGGAGC'
+  const c4b = 'GACCTCTCTCCAGTGATACATAGGAGC'
+  assert.equal(named(gene('C4B', '+', [c4a])), 'C4A')
+  assert.equal(named(gene('C4A', '-', [c4b])), 'C4B')
+  assert.equal(named(gene('C4A', '+', ['ACGT'])), 'C4')
+})
+
+test('RHD and RHCE that CAT swapped across an inversion get their own names back', () => {
+  // HG01884#1, chr1:25.26-25.37 Mb
+  assert.equal(named(gene('RHCE', '+', rh('DDDDDDDEDD')), ['RHD']), 'RHD')
+  assert.equal(named(gene('RHD', '-', rh('EEEEEEEEEE')), ['RHCE']), 'RHCE')
+})
+
+test("an RHCE with RHD's exon 2, as the C antigen has, stays RHCE", () => {
+  assert.equal(named(gene('RHCE', '-', rh('EDEEEEEEEE')), ['RHCE']), 'RHCE')
+})
+
+test("a gene in RHD's place with RHCE's exons 4 to 7 is named neither", () => {
+  assert.equal(named(gene('RHD', '+', rh('DDDEEEEEDD')), ['RHD']), 'RHD/RHCE')
+})
+
+test('an exon CAT split leaves the other exons to name the gene', () => {
+  const exons = rh('DDDDDDDEDD')
+  const split = [
+    ...exons.slice(0, 3),
+    exons[3]!.slice(0, 9),
+    exons[3]!.slice(9),
+    ...exons.slice(4),
+  ]
+  assert.equal(named(gene('RHCE', '+', split), ['RHD']), 'RHD')
+})
+
+test('where the walk places neither gene the sequence names it', () => {
+  assert.equal(named(gene('RHD', '+', rh('DDDDDDDEDD'))), 'RHD')
+})
+
+test('a copy of AMY1 has no letter, and other genes keep their names', () => {
+  assert.equal(named(gene('AMY1C', '+', ['ACGT'])), 'AMY1')
+  for (const name of ['AMY2A', 'SMNDC1', 'C4BPA', 'RHAG', 'RHCG']) {
+    const g = gene(name, '+', ['ACGT'])
+    assert.equal(namedBySequence(g.model), false)
+    assert.equal(named(g), name)
+  }
+})
+
+test('a model to be read without its bases throws', () => {
+  const { model } = gene('SMN1', '+', [smn('C')])
+  assert.throws(() => geneName(model), /was given no bases/)
+  assert.throws(() => geneName(model, 'ACGT'), /was given 4 bases/)
+})
+
+test('only the genes that need a place are placed', () => {
+  const { model } = gene('SMN1', '+', ['ACGT'])
+  assert.equal(spansToPlace([model]).size, 0)
+  assert.deepEqual(
+    [...spansToPlace([{ ...model, name: 'RHCE' }]).keys()],
+    ['RHD', 'RHCE'],
+  )
+})

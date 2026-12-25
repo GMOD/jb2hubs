@@ -14,20 +14,14 @@ import readline from 'readline'
 import { promisify } from 'util'
 import zlib from 'zlib'
 
-import { BgzfFilehandle } from '@gmod/bgzf-filehandle'
 import { WalkFile, panSNContig, panSNHaplotype } from '@gmod/gfa-tabix'
-import { RemoteFile } from 'generic-filehandle2'
-import {
-  FETCH_TIMEOUT_MS,
-  mapWithConcurrency,
-  myfetchtextWithRetry,
-} from 'hubtools'
+import { mapWithConcurrency, myfetchtextWithRetry } from 'hubtools'
 
 import {
-  ASSEMBLY_INDEX,
-  httpsOf,
-  indexByHaplotype,
-} from './pangenomeHprcIndex.ts'
+  assemblyBasesReader,
+  targetName,
+  writeAtomically,
+} from './pangenomeAssemblyBases.ts'
 import {
   GENE_LOCI,
   altTranscriptReader,
@@ -36,6 +30,7 @@ import {
   windowHit,
 } from './pangenomeLocusGenes.ts'
 
+import type { Stretch } from './pangenomeAssemblyBases.ts'
 import type { LocusModel, WindowHit } from './pangenomeLocusGenes.ts'
 
 function threeArgs(args: string[]): [string, string, string] {
@@ -58,32 +53,6 @@ const READERS = 12
 
 const exec = promisify(execFile)
 const fastaBases = (text: string) => text.split('\n').slice(1).join('')
-
-function writeAtomically(file: string, text: string) {
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(`${file}.part`, text)
-  fs.renameSync(`${file}.part`, file)
-}
-
-async function fetchRetrying(input: RequestInfo, init?: RequestInit) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(input, {
-        ...init,
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      })
-      if (res.status < 500 || attempt === 3) {
-        return res
-      }
-      await res.body?.cancel()
-    } catch (error) {
-      if (attempt === 3) {
-        throw error
-      }
-    }
-    await new Promise(r => setTimeout(r, 2000 * attempt))
-  }
-}
 
 const candidates = new Map(
   GENE_LOCI.flatMap(locus =>
@@ -141,11 +110,8 @@ for (const id of candidates.keys()) {
 const transcripts = path.join(work, 'transcripts.fa')
 writeAtomically(transcripts, transcriptsFasta)
 
-interface Window {
+interface Window extends Stretch {
   locus: string
-  refName: string
-  start: number
-  end: number
 }
 
 const walks = new WalkFile({ walksPath: walksFile })
@@ -181,62 +147,7 @@ for (const locus of GENE_LOCI) {
   }
 }
 
-const assemblies = new Map(
-  [...(await indexByHaplotype(ASSEMBLY_INDEX))].map(([haplotype, r]) => [
-    haplotype,
-    {
-      fasta: httpsOf(r.assembly!),
-      fai: httpsOf(r.assembly_fai!),
-      gzi: httpsOf(r.assembly_gzi!),
-    },
-  ]),
-)
-
-const targetName = (w: Window) => `${w.refName}:${w.start}-${w.end}`
-
-async function windowBases(haplotype: string, ws: Window[]) {
-  const dir = path.join(work, 'windows', haplotype.replace('#', '.'))
-  const fileOf = (w: Window) =>
-    path.join(dir, `${w.refName}_${w.start}_${w.end}.fa`)
-  const missing = ws.filter(w => !fs.existsSync(fileOf(w)))
-  if (missing.length) {
-    const urls = assemblies.get(haplotype)
-    if (!urls) {
-      throw new Error(`${ASSEMBLY_INDEX} lists no assembly of ${haplotype}`)
-    }
-    const fai = new Map(
-      (await myfetchtextWithRetry(urls.fai))
-        .trim()
-        .split('\n')
-        .map(line => {
-          const [name, ...numbers] = line.split('\t')
-          return [name!, numbers.map(Number)]
-        }),
-    )
-    const bgzf = new BgzfFilehandle({
-      filehandle: new RemoteFile(urls.fasta, { fetch: fetchRetrying }),
-      gziFilehandle: new RemoteFile(urls.gzi, { fetch: fetchRetrying }),
-    })
-    for (const w of missing) {
-      const [length, offset, lineBases, lineWidth] =
-        fai.get(`${haplotype}#${w.refName}`) ?? []
-      if (!length || offset === undefined || !lineBases || !lineWidth) {
-        throw new Error(`${urls.fai} has no ${haplotype}#${w.refName}`)
-      }
-      const at = (p: number) =>
-        offset + Math.floor(p / lineBases) * lineWidth + (p % lineBases)
-      const bytes = await bgzf.read(at(w.end) - at(w.start), at(w.start))
-      const bases = new TextDecoder().decode(bytes).replaceAll('\n', '')
-      if (bases.length !== w.end - w.start) {
-        throw new Error(
-          `${urls.fasta} gave ${bases.length} bases of ${targetName(w)}`,
-        )
-      }
-      writeAtomically(fileOf(w), `>${targetName(w)}\n${bases}\n`)
-    }
-  }
-  return ws.map(w => fs.readFileSync(fileOf(w), 'utf8')).join('')
-}
+const readBases = assemblyBasesReader(path.join(work, 'windows'))
 
 const found: { haplotype: string; model: LocusModel }[] = []
 const identities = new Map<string, number[]>()
@@ -247,7 +158,7 @@ await mapWithConcurrency([...windows], READERS, async ([haplotype, ws]) => {
     haplotype.replace('#', '.'),
     'targets.fa',
   )
-  writeAtomically(targets, await windowBases(haplotype, ws))
+  writeAtomically(targets, (await readBases(haplotype, ws)).join(''))
   const { stdout } = await exec(
     'minimap2',
     [
