@@ -101,7 +101,7 @@ test("a gene opens the anchor config's own star, a lane per genome", () => {
   assert.deepEqual(track.rows.kept, ['mm39', 'canFam4'])
   // three lanes of 50 px and the key row: one lane short turns every mate's
   // genes off
-  assert.equal(track.height, 164)
+  assert.equal(track.height, 116)
   assert.deepEqual(plan.moved, [])
 })
 

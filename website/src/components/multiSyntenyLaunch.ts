@@ -1,7 +1,7 @@
 // The /synteny page's launch of three genomes or more: the first assembly's
 // multi-way star over one gene or region, a lane per other assembly.
 
-import { GC_BAND, lanePitch } from 'hubtools/lanePitch'
+import { lanePitch } from 'hubtools/lanePitch'
 
 import { genomeAssemblyName, ucscV5ConfigPath } from '../config/jbrowse.ts'
 import {
@@ -176,7 +176,7 @@ export function planMultiLaunch({
               multiWayDisplay(
                 `${anchor.id}_liftOver_multiway`,
                 lanes.map(l => l.id),
-                lanePitch(true, [GC_BAND]),
+                lanePitch(true),
               ),
             ],
           },

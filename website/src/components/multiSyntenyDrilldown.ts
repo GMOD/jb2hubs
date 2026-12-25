@@ -4,7 +4,7 @@
 //  - the reference's multi-way liftOver star, laned by the page's species.
 
 import { checked } from 'hubtools/guards'
-import { GC_BAND, lanePitch } from 'hubtools/lanePitch'
+import { lanePitch } from 'hubtools/lanePitch'
 
 import { ucscV5ConfigPath } from '../config/jbrowse.ts'
 import { loadJsonOnce } from '../lib/fetchJson.ts'
@@ -26,9 +26,8 @@ import {
 
 import type { PlacedGene } from './neighborhood.ts'
 
-// a configured star's lanes, which name their genes over a GC band (hubtools'
-// starLanePitch)
-const LANE_PITCH = lanePitch(true, [GC_BAND])
+// a configured star's lanes, which name their genes
+const LANE_PITCH = lanePitch(true)
 
 type LaneRow = { taxonId: number; assembly?: string }
 

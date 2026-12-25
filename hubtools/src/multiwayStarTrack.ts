@@ -1,5 +1,6 @@
+import { isAccession } from './chainTracks.ts'
 import { isPlainRecord, isStringArray } from './guards.ts'
-import { GC_BAND, KEY_ROW, lanePitch } from './lanePitch.ts'
+import { KEY_ROW, lanePitch } from './lanePitch.ts'
 
 import type { JBrowseConfig, Track } from './types.ts'
 
@@ -8,18 +9,25 @@ export const MIN_MATES = 3
 // the most lanes a star opens on; the lane picker offers every other mate
 const MAX_DEFAULT_LANES = 9
 
-function gcLaneTrack() {
-  return {
-    name: 'GC',
-    fromSequence: { type: 'GCContentAdapter', window: 1000, step: 1000 },
-    height: GC_BAND,
-    marks: [{ mark: 'bar', encoding: { y: 'score' } }],
-  }
-}
-
-/** px a star gives each lane, by whether its lanes name their genes */
-export const starLanePitch = (geneNames: boolean) =>
-  lanePitch(geneNames, [GC_BAND])
+/** the species most readers compare with, near human to far, by UCSC's name */
+const FAMILIAR = [
+  'Human',
+  'Chimp',
+  'Orangutan',
+  'Rhesus',
+  'Marmoset',
+  'Mouse',
+  'Rat',
+  'Rabbit',
+  'Dog',
+  'Cow',
+  'Pig',
+  'Horse',
+  'Opossum',
+  'Chicken',
+  'X. tropicalis',
+  'Zebrafish',
+]
 
 interface Mate {
   name: string
@@ -127,10 +135,12 @@ function orderKeyOf(genome: StarGenome | undefined) {
 }
 
 /**
- * The lanes a star opens on. UCSC curates which genomes its multiple
- * alignment shows by default (`speciesDefaultOn`), and where the anchor has
- * one that is the comparison it means. Without one, the newest assembly of
- * each other organism, in UCSC's own genome-list order.
+ * The lanes a star opens on, one per organism in its newest UCSC build: the
+ * FAMILIAR species, then what UCSC's multiple alignment of the anchor shows by
+ * default, then the rest in UCSC's genome-list order. A mate off that list is a
+ * GenArk accession, often another assembly of the anchor's own species, or a
+ * genome with no config here, whose lane has no name and no genes: those only
+ * make up MIN_MATES.
  */
 function defaultLanes(
   mates: Mate[],
@@ -138,29 +148,36 @@ function defaultLanes(
   genomes: Record<string, StarGenome>,
   defaultOn: string[],
 ) {
-  const names = new Set(mates.map(mate => mate.name))
-  const curated = defaultOn.filter(db => names.has(db))
-  if (curated.length > 0) {
-    return curated.slice(0, MAX_DEFAULT_LANES)
-  }
-  const anchorOrganism = genomes[anchor]?.organism
+  const organismOf = (name: string) => genomes[name]?.organism ?? name
+  const listed = mates.filter(({ name }) => genomes[name] !== undefined)
   const newest = new Map<string, string>()
-  for (const { name } of mates) {
-    const organism = genomes[name]?.organism ?? name
+  for (const { name } of listed) {
+    const organism = organismOf(name)
     const held = newest.get(organism)
     if (
-      organism !== anchorOrganism &&
+      organism !== organismOf(anchor) &&
       (held === undefined || buildOf(name) > buildOf(held))
     ) {
       newest.set(organism, name)
     }
   }
-  return [...newest.values()]
-    .toSorted(
-      (a, b) =>
-        orderKeyOf(genomes[a]) - orderKeyOf(genomes[b]) || a.localeCompare(b),
-    )
-    .slice(0, MAX_DEFAULT_LANES)
+  const byListOrder = [...newest].toSorted(
+    ([, a], [, b]) =>
+      orderKeyOf(genomes[a]) - orderKeyOf(genomes[b]) || a.localeCompare(b),
+  )
+  const organisms = new Set([
+    ...FAMILIAR,
+    ...defaultOn.map(organismOf),
+    ...byListOrder.map(([organism]) => organism),
+  ])
+  const lanes = [...organisms].flatMap(organism => newest.get(organism) ?? [])
+  const unlisted = mates
+    .map(({ name }) => name)
+    .filter(name => genomes[name] === undefined)
+    .toSorted((a, b) => Number(isAccession(b)) - Number(isAccession(a)))
+  return lanes.length < MIN_MATES
+    ? [...lanes, ...unlisted].slice(0, MIN_MATES)
+    : lanes.slice(0, MAX_DEFAULT_LANES)
 }
 
 /**
@@ -190,8 +207,6 @@ export function alignmentSettings(
  * labelled by organism and grouped by the anchor's multiple-alignment clades,
  * clade by clade, and it opens on `defaultLanes`; the display fetches only the
  * lanes it draws, so the other mates cost nothing until a reader picks them.
- * Every lane draws its own genome's GC content under its genes, computed from
- * that genome's sequence.
  */
 export function multiwayStarTrack({
   config,
@@ -268,12 +283,11 @@ export function multiwayStarTrack({
         // lanes that fit
         height:
           Math.ceil(
-            ((1 + lanes.length) * starLanePitch(geneTrackId !== undefined) +
+            ((1 + lanes.length) * lanePitch(geneTrackId !== undefined) +
               KEY_ROW) /
               10,
           ) * 10,
         ...(geneTrackId ? { laneGeneTracks: [geneTrackId] } : {}),
-        laneTracks: [gcLaneTrack()],
       },
     ],
   }

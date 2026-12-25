@@ -57,6 +57,20 @@ const genomes: Record<string, StarGenome> = {
     organism: 'Mouse',
     orderKey: 269,
   },
+  myoLuc2: {
+    id: 'myoLuc2',
+    description: '',
+    defaultPos: '',
+    organism: 'Microbat',
+    orderKey: 100,
+  },
+  vicPac2: {
+    id: 'vicPac2',
+    description: '',
+    defaultPos: '',
+    organism: 'Alpaca',
+    orderKey: 200,
+  },
   galGal6: {
     id: 'galGal6',
     description: '',
@@ -126,20 +140,8 @@ describe('multiwayStarTrack', () => {
       {
         type: 'MultiWaySyntenyDisplay',
         displayId: 'hg38_liftOver_multiway-MultiWaySyntenyDisplay',
-        height: 220,
+        height: 150,
         laneGeneTracks: ['hg38-ncbiRefSeq'],
-        laneTracks: [
-          {
-            name: 'GC',
-            fromSequence: {
-              type: 'GCContentAdapter',
-              window: 1000,
-              step: 1000,
-            },
-            height: 14,
-            marks: [{ mark: 'bar', encoding: { y: 'score' } }],
-          },
-        ],
       },
     ])
   })
@@ -151,7 +153,7 @@ describe('multiwayStarTrack', () => {
     )
   })
 
-  it('opens on the newest assembly of each other organism, in UCSC list order', () => {
+  it('opens on the familiar species, each in its newest build, near to far', () => {
     const track = star(
       ['hg19', 'panTro5', 'panTro6', 'mm39', 'galGal6'].map(mate =>
         chain('hg38', mate),
@@ -159,13 +161,32 @@ describe('multiwayStarTrack', () => {
     )!
     assert.deepEqual(track.assemblyNames, [
       'hg38',
-      'mm39',
       'panTro6',
+      'mm39',
       'galGal6',
     ])
   })
 
-  it("opens on the anchor alignment's curated species, grouped by its clades", () => {
+  it('fills up with accessions, then genomes with no config, only to three lanes', () => {
+    const lanes = (...mates: string[]) =>
+      star(mates.map(m => chain('hg38', m)))!.assemblyNames.slice(1)
+    assert.deepEqual(lanes('eptFus1', 'GCF_1.1', 'mm39'), [
+      'mm39',
+      'GCF_1.1',
+      'eptFus1',
+    ])
+    assert.deepEqual(
+      lanes('eptFus1', 'GCF_1.1', 'mm39', 'galGal6', 'panTro6'),
+      ['panTro6', 'mm39', 'galGal6'],
+    )
+    assert.deepEqual(lanes('caePb3', 'caeRem4', 'caeJap4'), [
+      'caeJap4',
+      'caePb3',
+      'caeRem4',
+    ])
+  })
+
+  it("groups the lanes by the anchor alignment's clades", () => {
     const multiz: Track = {
       trackId: 'hg38-multiz470way',
       name: 'Multiz',
@@ -187,7 +208,12 @@ describe('multiwayStarTrack', () => {
       ],
       mate => (mate === 'mm39' ? 'Mouse (mm39)' : ''),
     )!
-    assert.deepEqual(track.assemblyNames, ['hg38', 'galGal6', 'panTro6'])
+    assert.deepEqual(track.assemblyNames, [
+      'hg38',
+      'panTro6',
+      'mm39',
+      'galGal6',
+    ])
     assert.deepEqual((track.adapter as { lanes: unknown[] }).lanes, [
       { name: 'panTro5', group: 'Primates' },
       { name: 'panTro6', group: 'Primates' },
@@ -195,16 +221,21 @@ describe('multiwayStarTrack', () => {
       { name: 'mm39', label: 'Mouse (mm39)' },
     ])
   })
-  it('reads the curated species off a trackDb alignment that was never converted', () => {
+  it("follows the familiar species with those UCSC's alignment shows, off a trackDb entry never converted", () => {
     const track = star(
-      ['galGal6', 'mm39', 'panTro6'].map(m => chain('hg38', m)),
+      ['myoLuc2', 'vicPac2', 'mm39'].map(m => chain('hg38', m)),
       undefined,
       [
         { track: 'multiz20way', speciesDefaultOn: 'panTro6' },
-        { track: 'multiz100way', speciesDefaultOn: 'mm39 galGal6 danRer11' },
+        { track: 'multiz100way', speciesDefaultOn: 'vicPac2 mm39' },
         { track: 'knownGene', shortLabel: 'genes' },
       ],
     )!
-    assert.deepEqual(track.assemblyNames, ['hg38', 'mm39', 'galGal6'])
+    assert.deepEqual(track.assemblyNames, [
+      'hg38',
+      'mm39',
+      'vicPac2',
+      'myoLuc2',
+    ])
   })
 })
