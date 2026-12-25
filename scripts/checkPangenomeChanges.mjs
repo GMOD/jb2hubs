@@ -560,6 +560,24 @@ const FAULTS = [
     },
   },
   {
+    fault: 'a haplotype with a gap in its assembly left out of the drawing',
+    at: 'gstt1',
+    plant: read => {
+      const gone = haplotypeOf(gapBetween(read).after.walks[0])
+      const { graph } = read.drawing
+      return redrawn(read, {
+        ...graph,
+        paths: graph.paths
+          .map(p =>
+            p.count === undefined
+              ? p
+              : dropMembers(p, w => haplotypeOf(w) === gone),
+          )
+          .filter(p => p.count !== 0),
+      })
+    },
+  },
+  {
     fault: 'an arrow tip where a thread stops at a gap in the assembly',
     at: 'gstt1',
     plant: read => {

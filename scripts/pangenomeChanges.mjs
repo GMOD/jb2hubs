@@ -38,10 +38,11 @@
 // that walk lies.
 //
 // Nor does a departure across a gap in the haplotype's assembly, a run of N,
-// state a change: what lies there is not known. The page may leave its
-// haplotype out of the drawing. Where a thread of its walk is drawn, one stops
-// at each side of the gap in the span, with no arrow tip, and none goes from
-// one side to the other.
+// state a change: what lies there is not known. Its haplotype is held where the
+// page asks for it to be drawn, which it does not where it shows no rows and
+// draws those read whole. Where a thread of its walk is drawn, one stops at
+// each side of the gap in the span, with no arrow tip, and none goes from one
+// side to the other.
 //
 // And the converse: every move off the reference of 1 kb or more a thread
 // makes is a departure, of any size, of each haplotype on the thread, from
@@ -594,11 +595,19 @@ export const judgedOf = (window, span) => ({
 // makes a change, leaves the drawing or ends; each thread drawn as many as
 // it holds; and no thread lit for the reference's row making a change the
 // row says its haplotypes do not. `placed`, where the page draws the rows'
-// haplotypes alone, are the only ones held. `runs`, where read, are the runs
+// haplotypes alone, are the only ones held, and `asked` are those it asks for
+// at all. `runs`, where read, are the runs
 // of the haplotypes with no call over a move of a thread they are on. `row`,
 // where the page lights the reference's row, is its label, its haplotypes
 // and the size it says they make no change of
-export function changeProblems(truth, { span, threads }, window, placed, row) {
+export function changeProblems(
+  truth,
+  { span, threads },
+  window,
+  placed,
+  row,
+  asked,
+) {
   const { departures, calls, records, pieces, runs = [] } = truth
   const extent = judgedOf(window, span)
   const inSpan = pos => pos >= span.start && pos <= span.end
@@ -712,6 +721,21 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
         ]
       : []
   })
+  // a haplotype with a gap here and a piece of its walk in the span, asked for
+  // and not drawn
+  const notHeldGap = sorted(
+    records
+      .filter(
+        r =>
+          r.gap &&
+          asked.includes(r.haplotype) &&
+          !byHaplotype.has(r.haplotype) &&
+          pieces.some(
+            p => p.walk === r.walk && p.start < span.end && p.end > span.start,
+          ),
+      )
+      .map(r => r.haplotype),
+  )
   // a gap in the assembly: a thread of its walk stops at each side of it in
   // the span, two where both sides are one place
   const pastGap = records.flatMap(r => {
@@ -969,6 +993,11 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
             `${notHeldUnread.length} haplotypes, each leaving the reference here over contig the read did not load, are not in the drawing: ${notHeldUnread.join(', ')}`,
           ]
         : []),
+      ...(notHeldGap.length > 0
+        ? [
+            `${notHeldGap.length} haplotypes, each with a gap in its assembly here, are asked for and not in the drawing: ${notHeldGap.join(', ')}`,
+          ]
+        : []),
       ...drawn,
       ...drawnOfWalks,
       ...leftAt,
@@ -1084,6 +1113,7 @@ export async function pageDrawing(dataset, examples, text) {
       region,
       drawing,
       placed: drawing.rowsOnly ? requested.placed : undefined,
+      asked: drawing.rowsOnly ? requested.placed : requested.haplotypes,
       row,
     }
   } catch (e) {
@@ -1120,14 +1150,14 @@ const NO_WALK_READ = 'no walk read'
 // refuses, or with no walk read, has no drawing and says why, with the name of
 // the error (`readError`) where the read of the walk file failed
 export async function readChanges(dataset, examples, text) {
-  const { region, drawing, placed, row, refused, readError } =
+  const { region, drawing, placed, asked, row, refused, readError } =
     await pageDrawing(dataset, examples, text)
   if (!drawing) {
     return { region, refused: refused ?? NO_WALK_READ, readError }
   }
   const routes = routesOf(drawing)
   const truth = await truthFor(dataset, region, routes)
-  return { region, drawing, placed, row, routes, truth }
+  return { region, drawing, placed, asked, row, routes, truth }
 }
 
 // How the page draws a window, where it does not draw it with every
@@ -1143,9 +1173,9 @@ export const drawnAs = ({ refused, drawing }) =>
 // in the window, how many of them the drawing holds, the haplotypes that
 // depart across the whole window, and what it draws wrong, the caption's
 // threshold among it
-export function judge({ region, drawing, placed, row, routes, truth }) {
+export function judge({ region, drawing, placed, asked, row, routes, truth }) {
   return {
-    ...changeProblems(truth, routes, region, placed, row),
+    ...changeProblems(truth, routes, region, placed, row, asked),
     ...(drawing.foldedBelowBp === CHANGE_BP
       ? {}
       : {
