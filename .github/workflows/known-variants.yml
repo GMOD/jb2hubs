@@ -1,16 +1,30 @@
 name: Known variants
 
-# Whether the live pangenome graphs draw the variants we know and none of the false
-# ones we once drew: LCE3's 32 kb deletion is there, and the 90 Mb that a break in one
+# Whether the live pangenome graphs and the /pangenomes pages show the variants we know
+# and none of the false ones we once showed: LCE3's 32 kb deletion is there, and the 90 Mb that a break in one
 # mouse assembly made is not. The table and the check are gfa-to-tabix's
 # (scripts/check-deletions/known-variants.tsv, scripts/check-deletions.sh). They read the
 # configs, the files and the plugin's own core as jbrowse.org serves them, so a file, a
 # config or a plugin release that breaks one shows here with nothing pushed.
+#
+# The pages' check is scripts/checkKnownPlaces.ts, over gfa-to-tabix's table and
+# website/pangenome-config/known-places.tsv. Each check keeps its own exit code, so one
+# that dies never hides the other.
 
 on:
   schedule:
     # every 6 h, after the config canary
     - cron: '25 1,7,13,19 * * *'
+  push:
+    branches: [main]
+    paths:
+      - website/pangenome-config/**
+      - website/src/pangenome/**
+      - website/src/config/**
+      - website/src/lib/**
+      - pnpm-lock.yaml
+      - scripts/checkKnownPlaces.ts
+      - .github/workflows/known-variants.yml
   workflow_dispatch:
 
 permissions:
@@ -24,39 +38,104 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: GMOD/gfa-to-tabix
+          path: gfa-to-tabix
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: '24'
 
       - name: Hold the live graphs to the variants we know
-        id: check
+        id: graphs
+        working-directory: gfa-to-tabix
+        timeout-minutes: 20
         run: |
           set +e
-          scripts/check-deletions.sh --known >check.log 2>&1
+          log="$GITHUB_WORKSPACE/graphs.log"
+          scripts/check-deletions.sh --known >"$log" 2>&1
           status=$?
           if [ "$status" != 0 ]; then
             # A finding has to survive a second run
-            cat check.log
+            cat "$log"
             sleep 120
-            scripts/check-deletions.sh --known >check.log 2>&1
+            scripts/check-deletions.sh --known >"$log" 2>&1
             status=$?
           fi
           echo "exit=$status" >>"$GITHUB_OUTPUT"
-          cat check.log
+          cat "$log"
 
-      # 1 is a finding. 2 is a run that could not find out, with a server down, which
-      # fails and opens no issue
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        if: ${{ !cancelled() }}
+        with:
+          path: jb2hubs
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        if: ${{ !cancelled() }}
+        with:
+          package_json_file: jb2hubs/package.json
+
+      - name: Install the site's packages
+        id: install
+        if: ${{ !cancelled() }}
+        working-directory: jb2hubs
+        run: pnpm install
+
+      # Without the packages node would exit 1, which reads as a finding
+      - name: Hold the pages to the places we know
+        id: pages
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: jb2hubs
+        timeout-minutes: 15
+        run: |
+          set +e
+          log="$GITHUB_WORKSPACE/pages.log"
+          check() {
+            node scripts/checkKnownPlaces.ts \
+              --shared ../gfa-to-tabix/scripts/check-deletions/known-variants.tsv >"$log" 2>&1
+            status=$?
+            # a finding is told by a run that got to its count; a crash is no finding
+            if [ "$status" = 1 ] && ! grep -q '^known places: ' "$log"; then
+              status=2
+            fi
+          }
+          check
+          if [ "$status" != 0 ]; then
+            cat "$log"
+            sleep 120
+            check
+          fi
+          echo "exit=$status" >>"$GITHUB_OUTPUT"
+          cat "$log"
+
+      # 1 is a finding. 2, or no answer at all, is a check that could not find out.
+      # The issue opens on a finding of either, and closes when both are clean
+      - name: Weigh the two checks
+        id: verdict
+        if: ${{ !cancelled() }}
+        env:
+          GRAPHS: ${{ steps.graphs.outputs.exit }}
+          PAGES: ${{ steps.pages.outputs.exit }}
+        run: |
+          issue=keep
+          if [ "$GRAPHS" = 1 ] || [ "$PAGES" = 1 ]; then
+            issue=open
+          elif [ "$GRAPHS" = 0 ] && [ "$PAGES" = 0 ]; then
+            issue=close
+          fi
+          echo "issue=$issue" >>"$GITHUB_OUTPUT"
+          echo "graphs ${GRAPHS:-none}, pages ${PAGES:-none}: $issue"
+
       - name: Open or update the alert issue
-        if: steps.check.outputs.exit == '1'
+        if: ${{ !cancelled() && steps.verdict.outputs.issue == 'open' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          GRAPHS: ${{ steps.graphs.outputs.exit }}
+          PAGES: ${{ steps.pages.outputs.exit }}
           RUN_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
             github.run_id }}
@@ -64,32 +143,41 @@ jobs:
           # gh issue create fails on a label that does not exist
           gh label create known-variants --force \
             --color B60205 \
-            --description 'A live graph draws a false deletion, or lost a true one'
+            --description 'A live graph or page shows a false deletion, or lost a true one'
           existing=$(gh issue list --label known-variants --state open \
             --json number --jq '.[0].number')
+          touch graphs.log pages.log
           {
-            echo "A live pangenome graph draws a deletion we know is false, or no longer"
-            echo "draws one we know is true. \"right now\" is good news: a known fault is"
-            echo "mended, and its row has to stop waiting. The rows are in"
-            echo "scripts/check-deletions/known-variants.tsv of GMOD/gfa-to-tabix. Run the check"
-            echo "again there with \`scripts/check-deletions.sh --known\`."
+            echo "A live pangenome graph or page shows a deletion we know is false, or no"
+            echo "longer shows one we know is true. \"right now\" or \"passes now\" is good"
+            echo "news: a known fault is mended, and its row has to stop waiting."
+            echo
+            echo "The graphs' rows are in scripts/check-deletions/known-variants.tsv of"
+            echo "GMOD/gfa-to-tabix, run there with \`scripts/check-deletions.sh --known\`. The"
+            echo "pages' are those and website/pangenome-config/known-places.tsv here, run"
+            echo "with \`pnpm check-known-places\`."
             echo
             echo "Run: $RUN_URL"
             echo
+            echo "## Graphs (exit ${GRAPHS:-none})"
             echo '```'
-            grep -v 'waits for' check.log | tail -c 60000
+            grep -v 'waits for' graphs.log | tail -c 28000
+            echo '```'
+            echo "## Pages (exit ${PAGES:-none})"
+            echo '```'
+            grep -vE '^(WAIT|SKIP) ' pages.log | tail -c 28000
             echo '```'
           } >body.md
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file body.md
           else
             gh issue create \
-              --title 'Known variants: a live graph draws one wrong' \
+              --title 'Known variants: a live graph or page is wrong at one' \
               --label known-variants --body-file body.md
           fi
 
       - name: Close the alert issue on recovery
-        if: steps.check.outputs.exit == '0'
+        if: ${{ !cancelled() && steps.verdict.outputs.issue == 'close' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -98,9 +186,11 @@ jobs:
             --json number --jq '.[0].number')
           if [ -n "$existing" ]; then
             gh issue close "$existing" \
-              --comment 'The live graphs draw every known variant right again; closing automatically.'
+              --comment 'The live graphs and pages show every known variant right again; closing automatically.'
           fi
 
-      - name: Fail the run when one is wrong, or it could not find out
-        if: steps.check.outputs.exit != '0'
+      - name: Fail the run when one is wrong, or could not find out
+        if:
+          ${{ !cancelled() && (steps.graphs.outputs.exit != '0' ||
+          steps.pages.outputs.exit != '0') }}
         run: exit 1

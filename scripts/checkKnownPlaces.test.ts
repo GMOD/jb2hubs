@@ -2,6 +2,7 @@
 // input goes through the code that turns it into statements, then the judge.
 // No network: the unreadable files are on a closed port.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import test from 'node:test'
 
@@ -199,4 +200,34 @@ test('shared tier and bubbles rows are left, and ours take a row over', () => {
   assert.equal(rows.length, 1)
   assert.equal(withShared(table(states('rows')), rows).length, 1)
   assert.equal(withShared(table(states('table')), rows).length, 2)
+})
+
+// The workflow's own verdict step, run over every pair of the two checks' exits
+test('the issue opens on a finding of either and closes when both are clean', () => {
+  const workflow = fs.readFileSync(
+    new URL('../.github/workflows/known-variants.yml', import.meta.url),
+    'utf8',
+  )
+  const script =
+    /\n        id: verdict\n[\s\S]*?\n        run: \|\n([\s\S]*?)\n\n/.exec(
+      workflow,
+    )?.[1]
+  assert.ok(script, 'no verdict step')
+  const verdict = (graphs: string, pages: string) =>
+    execFileSync('bash', ['-ec', script], {
+      env: { GRAPHS: graphs, PAGES: pages, GITHUB_OUTPUT: '/dev/null' },
+      encoding: 'utf8',
+    }).match(/: (\w+)$/m)?.[1]
+  const exits = ['0', '1', '2']
+  assert.deepEqual(
+    exits.map(g => exits.map(p => verdict(g, p))),
+    [
+      ['close', 'open', 'keep'],
+      ['open', 'open', 'open'],
+      ['keep', 'open', 'keep'],
+    ],
+  )
+  // a check that gave no answer closes nothing and hides no finding
+  assert.equal(verdict('', '0'), 'keep')
+  assert.equal(verdict('1', ''), 'open')
 })

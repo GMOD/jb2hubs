@@ -65,6 +65,21 @@ export const TABLE = path.join(
   'website/pangenome-config/known-places.tsv',
 )
 
+// gfa-to-tabix's table as its main branch has it; --shared reads a file instead
+const SHARED =
+  'https://raw.githubusercontent.com/GMOD/gfa-to-tabix/main/scripts/check-deletions/known-variants.tsv'
+
+async function textOf(from: string) {
+  if (!from.startsWith('https://')) {
+    return fs.readFileSync(from, 'utf8')
+  }
+  const res = await fetch(from, { signal: AbortSignal.timeout(60_000) })
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} fetching ${from}`)
+  }
+  return res.text()
+}
+
 // A loss or replacement this long, stated at a `none` place, is a finding
 const LOSS_BP = 1000
 const AT_ONCE = 8
@@ -802,13 +817,7 @@ async function main() {
   const { values } = parseArgs({
     options: {
       table: { type: 'string', default: TABLE },
-      shared: {
-        type: 'string',
-        default: path.join(
-          root,
-          '../gfa-to-tabix/scripts/check-deletions/known-variants.tsv',
-        ),
-      },
+      shared: { type: 'string', default: SHARED },
       only: { type: 'string', default: '' },
     },
   })
@@ -817,7 +826,7 @@ async function main() {
   let shared: Place[] = []
   let unread = ''
   try {
-    shared = parseShared(fs.readFileSync(values.shared, 'utf8'))
+    shared = parseShared(await textOf(values.shared))
   } catch (e) {
     unread = `UNREAD the shared table: ${e instanceof Error ? e.message : String(e)}`
   }
