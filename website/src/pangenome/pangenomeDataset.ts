@@ -133,7 +133,7 @@ const GRAPH_FILE_KINDS: { suffix: string; what: string }[] = [
     what: 'one row per node and per link, under its own coordinate',
   },
   { suffix: '.bubbles.bed.gz', what: 'gfatools bubble output' },
-  { suffix: '.gapmarks.bubbles.bed.gz', what: 'gfatools bubble output' },
+  { suffix: '.inside.bubbles.bed.gz', what: 'gfatools bubble output' },
   {
     suffix: '.joined.fold10000.graph.bed.gz',
     what: 'the graph with variants under 10 kb folded into the reference, so a chromosome is drawable',
@@ -621,7 +621,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 662_243_931,
     '.graph.bed.gz': 922_933_086,
-    '.gapmarks.bubbles.bed.gz': 47_485_125,
+    '.inside.bubbles.bed.gz': 48_471_328,
     '.gapmarks.fold10000.graph.bed.gz': 313_196,
     '.vcf.gz': 262_410_861,
   },
@@ -688,7 +688,7 @@ export const FLY_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 473_389_309,
     '.graph.bed.gz': 512_196_413,
-    '.gapmarks.bubbles.bed.gz': 33_813_430,
+    '.inside.bubbles.bed.gz': 33_895_534,
     '.gapmarks.fold10000.graph.bed.gz': 235_277,
     '.vcf.gz': 159_061_804,
   },
@@ -773,7 +773,7 @@ export const RICE_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 2_097_786_680,
     '.graph.bed.gz': 1_822_763_021,
-    '.gapmarks.bubbles.bed.gz': 93_615_290,
+    '.inside.bubbles.bed.gz': 93_615_445,
     '.gapmarks.fold10000.graph.bed.gz': 2_124_718,
     '.vcf.gz': 1_089_839_265,
   },
@@ -952,7 +952,7 @@ export const DOG_DATASET: PangenomeDataset = {
   sizes: {
     '.gfa.gz': 3_193_857_137,
     '.graph.bed.gz': 3_453_948_494,
-    '.gapmarks.bubbles.bed.gz': 288_760_432,
+    '.inside.bubbles.bed.gz': 289_802_375,
     '.gapmarks.fold10000.graph.bed.gz': 294_583,
     '.vcf.gz': 977_902_702,
   },
