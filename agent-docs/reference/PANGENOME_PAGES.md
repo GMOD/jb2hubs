@@ -686,16 +686,19 @@ the margin it draws about the window is judged with it; a walk is drawn along
 the reference where it departs only where a piece of it lies there; a thread
 ends only where each walk on it makes a change of 1 kb or more, leaves the
 drawing or ends its contig; and no thread lit for the reference's row, "No
-change of 1 kb or more", makes such a change. The problems it found with the
-packages installed on 2026-12-19 are a baseline, listed by window in
-`scripts/pangenomeUndrawnChanges.json`, and it fails only on a problem the list
-does not hold. The list also states each window the page refuses or draws with
-the rows' haplotypes alone, and how many haplotypes depart across the whole
-window; a state it does not state, or more haplotypes across, fails too. A
-listed problem no longer found, and any other gain, is printed and does not
-fail; `--out` writes the list as found, to take a gain into the baseline. The
-list froze rather than waiting to empty: drawing the graph at the windows that
-showed only a heading waited on it while it grew with every review.
+change of 1 kb or more", makes such a change. A gap in a haplotype's assembly is
+no change: its thread stops at each side of one, with no arrow tip, and none
+crosses it. The problems it found with the packages installed on 2026-12-19 are
+a baseline, listed by window in `scripts/pangenomeUndrawnChanges.json`, and it
+fails only on a problem the list does not hold. The walk files that mark the
+gaps, read from 2026-12-25, took 35 of the 194 off the list. The list also
+states each window the page refuses or draws with the rows' haplotypes alone,
+and how many haplotypes depart across the whole window; a state it does not
+state, or more haplotypes across, fails too. A listed problem no longer found,
+and any other gain, is printed and does not fail; `--out` writes the list as
+found, to take a gain into the baseline. The list froze rather than waiting to
+empty: drawing the graph at the windows that showed only a heading waited on it
+while it grew with every review.
 
 ### A graph page
 

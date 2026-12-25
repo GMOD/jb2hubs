@@ -37,6 +37,12 @@
 // runs along the reference over 1 kb or more of it only where a piece of
 // that walk lies.
 //
+// Nor does a departure across a gap in the haplotype's assembly, a run of N,
+// state a change: what lies there is not known. The page may leave its
+// haplotype out of the drawing. Where a thread of its walk is drawn, one stops
+// at each side of the gap in the span, with no arrow tip, and none goes from
+// one side to the other.
+//
 // And the converse: every move off the reference of 1 kb or more a thread
 // makes is a departure, of any size, of each haplotype on the thread, from
 // and to the same places, of a length its nodes hold; every end of a thread
@@ -129,8 +135,9 @@ const sorted = xs => [...new Set(xs)].toSorted((a, b) => (a < b ? -1 : 1))
 // `tile` units (columns as gfa-tabix parseDepartureRow and the walk format
 // read them): each walk's departure records, from where it leaves the
 // reference to where it rejoins, read on the reference forward, with its own
-// bp and those of them the graph lacks, and whether it turns strand; and the
-// stretch of the reference each of its pieces, one a tile, decodes to
+// bp and those of them the graph lacks, whether it turns strand, and whether
+// it crosses a gap in the assembly, which its nBp tag counts the N of; and
+// the stretch of the reference each of its pieces, one a tile, decodes to
 async function fileRows(file, chrom, start, end) {
   const sequence = (await file.getReferenceSequences()).find(
     n => n === chrom || n.split('#').at(-1) === chrom,
@@ -165,6 +172,7 @@ async function fileRows(file, chrom, start, end) {
           refStart,
           refEnd,
           switched: c[9] !== c[12],
+          gap: c.slice(13).some(tag => /^nBp:i:[1-9]/.test(tag)),
         })
       }
     } else if (c[3] === 'walk' || c[3] === 'abridged') {
@@ -197,6 +205,7 @@ export async function truthOf(walksUrl, { chrom, start, end }, compared) {
           covered: h.covered,
           passedTwice: h.passedTwice ?? [],
           departures: h.departures.filter(d => d.loaded === false),
+          gaps: h.gaps,
         },
       ]),
     ),
@@ -221,6 +230,7 @@ export async function truthOf(walksUrl, { chrom, start, end }, compared) {
             repeatedBp: d.repeatedBp,
             copied: d.copied,
             loaded: d.loaded !== false,
+            gap: d.gap === true,
             missingBp: of[0]?.missingBp ?? 0,
             walks: of.map(r => r.walk),
           }
@@ -546,6 +556,9 @@ const pastSpan = (c, threads, inSpan) =>
     ? undefined
     : `no thread of it stops at ${comma(nearOf(c, inSpan))}, where it leaves the drawing`
 
+// How many of a thread's two ends are at a place on the reference
+const stopsOn = (t, pos) => (t.first === pos ? 1 : 0) + (t.last === pos ? 1 : 0)
+
 // Whether a thread leaves or rejoins the reference at a place, or starts or
 // stops on it there
 const leavesAt = (t, pos) =>
@@ -606,10 +619,12 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
   // a hop a walk's own record or run states: between the same places,
   // either way round, turning strand as it does, of the bp its nodes hold,
   // or, where the thread starts or stops off the reference, at one end of
-  // one whose other lies past the span
+  // one whose other lies past the span or across a gap in the assembly, which
+  // no hop crosses
   const states = (h, r) =>
     h.from !== undefined && h.to !== undefined
-      ? Math.min(h.from, h.to) === r.refStart &&
+      ? !r.gap &&
+        Math.min(h.from, h.to) === r.refStart &&
         Math.max(h.from, h.to) === r.refEnd &&
         h.switched === r.switched &&
         (r.ownBp >= CHANGE_BP
@@ -617,8 +632,8 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
           : h.own.most < CHANGE_BP)
       : [h.from, h.to].some(
           p =>
-            (p === r.refStart && !inSpan(r.refEnd)) ||
-            (p === r.refEnd && !inSpan(r.refStart)),
+            (p === r.refStart && (r.gap === true || !inSpan(r.refEnd))) ||
+            (p === r.refEnd && (r.gap === true || !inSpan(r.refStart))),
         )
   // a walk's departure record of CHANGE_BP or more where its haplotype has
   // no call and no departure of the haplotype is the record's: a change of
@@ -628,6 +643,7 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
   )
   const ofWalks = records.filter(
     r =>
+      !r.gap &&
       bigEnough(r) &&
       (inJudged(r.refStart) || inJudged(r.refEnd)) &&
       shown(r.haplotype) &&
@@ -636,6 +652,7 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
   )
   const ended = departures.filter(
     c =>
+      !c.gap &&
       bigEnough(c) &&
       (inJudged(leaveOf(c)) || inJudged(rejoinOf(c))) &&
       shown(c.haplotype),
@@ -692,6 +709,24 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
     return own.length > 0 && gone.length > 0
       ? [
           `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} over contig the read did not load${inMargin(c)}: no thread of it leaves the reference at ${gone.map(comma).join(' or ')}`,
+        ]
+      : []
+  })
+  // a gap in the assembly: a thread of its walk stops at each side of it in
+  // the span, two where both sides are one place
+  const pastGap = records.flatMap(r => {
+    const own = threads.filter(t => t.walks.includes(r.walk))
+    const sides = r.gap && own.length > 0 ? [r.refStart, r.refEnd] : []
+    const gone = sides.filter(
+      pos =>
+        pos > span.start &&
+        pos < span.end &&
+        sum(own.map(t => stopsOn(t, pos))) <
+          sides.filter(side => side === pos).length,
+    )
+    return gone.length > 0
+      ? [
+          `${r.walk} has a gap in its assembly from ${comma(r.leave)} to ${comma(r.rejoin)}: no thread of it stops at ${sorted(gone).map(comma).join(' or ')}`,
         ]
       : []
   })
@@ -754,7 +789,7 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
             `${changeText(c)}${where}: a thread of it runs along the reference over it`,
           ]
         : [
-            `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} over contig the read did not load${where}: a thread of it runs along the reference over it where no piece of its walk lies`,
+            `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} ${c.gap ? 'across a gap in its assembly' : 'over contig the read did not load'}${where}: a thread of it runs along the reference over it where no piece of its walk lies`,
           ]
   })
   // a move is a departure of a haplotype on its thread where both lie
@@ -765,7 +800,8 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
   // thread has a record or a run that states each hop of the move
   const explains = (m, c) =>
     m.leave !== undefined && m.rejoin !== undefined
-      ? m.leave === leaveOf(c) &&
+      ? !c.gap &&
+        m.leave === leaveOf(c) &&
         m.rejoin === rejoinOf(c) &&
         (sized(c, m) || holds(c, m))
       : m.rejoin !== undefined
@@ -802,8 +838,8 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
   // CHANGE_BP or more there, by a departure of its haplotype or a record or
   // run of its own, or leaves the drawing or the read there, by one whose
   // far end lies past the span or over contig not loaded, or its contig ends
-  // there, where its haplotype's call starts or stops; and an arrow tip
-  // where one goes on past the span
+  // there, where its haplotype's call starts or stops, or has a gap there; and
+  // an arrow tip where one goes on past the span
   const edgeAt = (h, pos) =>
     [
       ...(calls.get(h)?.covered ?? []),
@@ -827,17 +863,20 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
         )
         const leaving = [
           ...ds.filter(
-            c => !c.loaded || !inSpan(leaveOf(c)) || !inSpan(rejoinOf(c)),
+            c =>
+              !c.gap &&
+              (!c.loaded || !inSpan(leaveOf(c)) || !inSpan(rejoinOf(c))),
           ),
-          ...rs.filter(r => !inSpan(r.refStart) || !inSpan(r.refEnd)),
+          ...rs.filter(
+            r => !r.gap && (!inSpan(r.refStart) || !inSpan(r.refEnd)),
+          ),
         ]
         return {
           h,
           goesOn: leaving.length > 0,
           why:
             leaving.length > 0 ||
-            !!ds.some(bigEnough) ||
-            !!rs.some(bigEnough) ||
+            [...ds, ...rs].some(c => bigEnough(c) || c.gap) ||
             edgeAt(h, pos),
         }
       })
@@ -847,7 +886,7 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
       return [
         ...(none.length > 0
           ? [
-              `a thread of ${n} haplotypes stops at ${comma(pos)}, where ${none.length === n ? 'none of them has a' : `${none.length} of them have no`} change of 1 kb or more, departure out of the drawing or contig end there: ${some(none)}`,
+              `a thread of ${n} haplotypes stops at ${comma(pos)}, where ${none.length === n ? 'none of them has a' : `${none.length} of them have no`} change of 1 kb or more, departure out of the drawing, gap in its assembly or contig end there: ${some(none)}`,
             ]
           : []),
         ...(goOn.length > 0 && !tip
@@ -905,6 +944,7 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
       departures
         .filter(
           c =>
+            !c.gap &&
             bigEnough(c) &&
             c.refStart < window.start &&
             c.refEnd > window.end &&
@@ -932,6 +972,7 @@ export function changeProblems(truth, { span, threads }, window, placed, row) {
       ...drawn,
       ...drawnOfWalks,
       ...leftAt,
+      ...pastGap,
       ...over,
       ...converse,
       ...ends,

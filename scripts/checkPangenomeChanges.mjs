@@ -96,33 +96,35 @@ console.log(
 // the faults are planted in. An example's id gives its own window a count
 const CASES = {
   hprc: [
-    // HG03017#2's 62.8 kb insertion, all of it missing from the graph
-    { id: 'chr7-13.5', region: 'chr7:13,504,664-13,544,663', changes: 1 },
-    // HG03139#2's 115,754 bp missing between two lines of its contig
+    // a gap in the assembly of HG03017#2, in place of the 62.8 kb insertion a
+    // walk file without its gaps marked gives, so no change here
+    { id: 'chr7-13.5', region: 'chr7:13,504,664-13,544,663', changes: 0 },
+    // a gap in HG03139#2's, in place of 116 kb replaced, and the others' changes
     {
       id: 'chr10-133.41',
       region: 'chr10:133,411,278-133,451,278',
-      changes: 170,
+      changes: 20,
     },
-    // HG03209#1's 16.4 kb, most of it missing from the graph
-    { id: 'chr2-205.04', region: 'chr2:205,042,278-205,082,277', changes: 1 },
+    // a gap in HG03209#1's, in place of a 16.4 kb replacement
+    { id: 'chr2-205.04', region: 'chr2:205,042,278-205,082,277', changes: 0 },
     // insertions of 30-39 kb, part of each missing from the graph
     { id: 'chr16-32.28', region: 'chr16:32,265,313-32,305,313', changes: 443 },
     // a 12 kb deletion ending after the window
     { id: 'chr10-46.80', region: 'chr10:46,799,218-46,839,218', changes: 88 },
     // 30-54 kb replacements running past the window, partly missing
     { id: 'chr15-20.29', region: 'chr15:20,290,432-20,330,432', changes: 191 },
-    // changes of 210 and 297 kb past the window's end
-    { id: 'chr1-2.63', region: 'chr1:2,632,022-2,672,022', changes: 533 },
+    // changes of 210 and 297 kb past the window's end, refused as a graph since
+    // the gaps in the assemblies leave the haplotypes in too many pieces
+    { id: 'chr1-2.63', region: 'chr1:2,632,022-2,672,022' },
     // deletions of 10.6 and 34 kb ending past the window
     { id: 'chr7-62.78', region: 'chr7:62,782,097-62,822,096', changes: 4 },
     // the 17q21.31 inversion's start, 45,578,419
-    { id: '17q21.31', region: 'chr17:45,560,001-45,600,000', changes: 15 },
+    { id: '17q21.31', region: 'chr17:45,560,001-45,600,000', changes: 12 },
     // a 66 kb insertion, all of it in the graph
     { id: 'chr10-12.10', region: 'chr10:12,104,165-12,144,165', changes: 7 },
     // HG02071#1's 21.9 kb replacement starting before the window, drawn
     // leaving it with an arrow tip
-    { id: 'chr13-57.24', region: 'chr13:57,245,408-57,285,407', changes: 5 },
+    { id: 'chr13-57.24', region: 'chr13:57,245,408-57,285,407', changes: 13 },
     { id: 'cfhr', changes: 148 },
     { id: 'c4', changes: 552 },
     { id: 'flna', changes: 191 },
@@ -253,6 +255,20 @@ const straight = read => {
   }
   return t
 }
+// a gap in an assembly, with the threads of its walk that stop at its sides
+const gapBetween = read => {
+  const { threads } = read.routes
+  for (const r of read.truth.records.filter(x => x.gap)) {
+    const own = threads.filter(t => t.walks.includes(r.walk))
+    const before = own.find(t => t.last === r.leave)
+    const after = own.find(t => t.first === r.rejoin)
+    if (before && after && before !== after) {
+      return { before, after }
+    }
+  }
+  throw new Error('no gap in an assembly to plant the fault at')
+}
+const asChange = c => (c.gap ? { ...c, gap: false, loaded: true } : c)
 // a thread with its walks, drawn as as many as their haplotypes
 const withMembers = (p, members) => ({
   ...p,
@@ -508,7 +524,7 @@ const FAULTS = [
   },
   {
     fault: 'no arrow tip where a thread leaves the drawing',
-    at: 'chr13-57.24',
+    at: 'chr7-62.78',
     plant: read => {
       const { graph } = read.drawing
       return redrawn(read, {
@@ -517,6 +533,59 @@ const FAULTS = [
         nodes: graph.nodes.map(({ continuesPastRead: _, ...n }) => n),
       })
     },
+  },
+  {
+    fault: 'a thread drawn on across a gap in the assembly',
+    at: 'gstt1',
+    plant: read => {
+      const { before, after } = gapBetween(read)
+      const { graph } = read.drawing
+      const [x, y] = [before, after].map(t => pathNamed(graph, t.name).nodeIds)
+      return redrawn(read, {
+        ...graph,
+        edges: [
+          ...graph.edges.map(e =>
+            e.pathIds?.includes(after.name)
+              ? { ...e, pathIds: [...e.pathIds, before.name] }
+              : e,
+          ),
+          { from: x.at(-1), to: y[0], pathIds: [before.name] },
+        ],
+        paths: graph.paths
+          .filter(p => p.name !== after.name)
+          .map(p =>
+            p.name === before.name ? { ...p, nodeIds: [...x, ...y] } : p,
+          ),
+      })
+    },
+  },
+  {
+    fault: 'an arrow tip where a thread stops at a gap in the assembly',
+    at: 'gstt1',
+    plant: read => {
+      const { before } = gapBetween(read)
+      return {
+        ...read,
+        routes: {
+          ...read.routes,
+          threads: read.routes.threads.map(t =>
+            t === before ? { ...t, tipAtEnd: true } : t,
+          ),
+        },
+      }
+    },
+  },
+  {
+    fault: 'a reader that reads a gap in an assembly as a change',
+    at: 'gstt1',
+    plant: read => ({
+      ...read,
+      truth: {
+        ...read.truth,
+        departures: read.truth.departures.map(asChange),
+        records: read.truth.records.map(asChange),
+      },
+    }),
   },
   {
     fault: 'a reader that reads no departures',
@@ -595,7 +664,7 @@ const FAULTS = [
   },
   {
     fault: 'a walk that departs across the window put on the widest thread',
-    at: 'chr14:104242673-104282672',
+    at: 'chr4:177170012-177210011',
     plant: read => {
       const { start, end } = read.region
       const c = read.truth.departures.find(
@@ -614,7 +683,7 @@ const FAULTS = [
   },
   {
     fault: 'a reader that reads no departure across the window',
-    at: 'chr14:104242673-104282672',
+    at: 'chr4:177170012-177210011',
     plant: read => ({
       ...read,
       truth: {
@@ -634,6 +703,7 @@ const FAULTS = [
       const c = read.truth.departures.find(
         x =>
           !x.loaded &&
+          !x.gap &&
           ((x.refStart >= start && x.refStart <= end) ||
             (x.refEnd >= start && x.refEnd <= end)),
       )
@@ -722,6 +792,7 @@ const FAULTS = [
       const c = read.truth.departures.find(
         x =>
           !x.loaded &&
+          !x.gap &&
           x.refStart < start &&
           x.refEnd > end &&
           !drawn.has(x.haplotype) &&
