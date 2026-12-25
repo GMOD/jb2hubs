@@ -10,16 +10,15 @@ import {
 // buttons will do nothing, and will it tell me".
 //
 // The two arms fail differently, and that difference is the whole reason to say
-// anything. A UCSC assembly's chrom.sizes, chromAlias and cytoBand are mirrored
-// beside its config on our own storage, so loadPre() resolves and the assembly
-// opens — the reference sequence and any track served from UCSC are what hang.
-// So does a GenArk hub with a chain to a UCSC database. Every other GenArk hub's
+// anything. A UCSC assembly reads UCSC's Amazon bucket, so an hgdownload stall
+// costs it nothing (hubtools/src/ucscBucket.ts). A GenArk hub with a chain to a
+// UCSC database opens and its sequence and tracks hang. Every other GenArk hub's
 // chromSizes and refNameAliases come straight from hgdownload, and both sit in
 // that same Promise.all, so the assembly itself never opens. See agent-docs/reference/CONFIG_COMPAT_AND_SIDECARS.md.
 function consequences(verdict: UcscLiveness) {
   const verb = verdict === 'stalled' ? 'will' : 'may'
   return [
-    `UCSC assemblies (hg38, mm39, hs1, …) still open, because their chromosome sizes and aliases come from our storage. The reference sequence and any track served from UCSC ${verb} hang.`,
+    `UCSC assemblies (hg38, mm39, hs1, …) are not affected: they read UCSC's copy of the files on Amazon.`,
     `Most GenArk assemblies (GCA_/GCF_ accessions) ${verb} not open at all: their chromosome sizes come directly from UCSC.`,
   ]
 }

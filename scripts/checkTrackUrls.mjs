@@ -145,6 +145,7 @@ import {
   recordAnswers,
   tally,
 } from '../hubtools/src/trackUrlProbe.ts'
+import { UCSC_BUCKET } from '../hubtools/src/ucscBucket.ts'
 import { linkedDescription } from '../ucsc2jbrowse/src/descriptionLink.ts'
 import { resolveBuiltDir } from './builtDir.mjs'
 
@@ -416,13 +417,18 @@ const state = loadState()
 state.urls ??= {}
 
 const now = Date.now()
+const bucket = []
 const fresh = []
 const stale = []
 for (const url of byUrl.keys()) {
   const seen = state.urls[url]
   // Only a clean answer earns a rest. A url last seen as transient is retried
   // next run, which is what turns "inconclusive" into a real verdict quickly.
-  if (seen?.verdict === 'ok' && now - seen.at < TTL_MS) {
+  // UCSC's bucket is asked for everything every run: it is UCSC's to move or
+  // drop, and Amazon takes in a minute what hgdownload takes weeks to be asked.
+  if (url.startsWith(UCSC_BUCKET)) {
+    bucket.push(url)
+  } else if (seen?.verdict === 'ok' && now - seen.at < TTL_MS) {
     fresh.push(url)
   } else {
     stale.push({ url, at: seen?.at ?? 0 })
@@ -477,13 +483,24 @@ if (values.offline) {
   )
 }
 
-const { probe } = createProber({ rps: RPS, timeoutMs: TIMEOUT_MS })
-const results = await probeAll(
-  queue.map(entry => entry.url),
-  probe,
-  CONCURRENCY,
-  line => process.stderr.write(`${line}\n`),
-)
+if (BUDGET > 0 && bucket.length > 0) {
+  console.log(`${bucket.length} in UCSC's Amazon bucket, all asked for`)
+}
+const ask = (urls, rps, concurrency) =>
+  probeAll(
+    urls,
+    createProber({ rps, timeoutMs: TIMEOUT_MS }).probe,
+    concurrency,
+    line => process.stderr.write(`${line}\n`),
+  )
+const results = new Map([
+  ...(await ask(BUDGET > 0 ? bucket : [], 200, 32)),
+  ...(await ask(
+    queue.map(entry => entry.url),
+    RPS,
+    CONCURRENCY,
+  )),
+])
 
 const { probed, notAsked, gone, primaryOnly, transient, unconfirmedGone } =
   tally(results, state.urls)

@@ -148,7 +148,8 @@ const offline = values['offline-ucsc']
 //     refNameAliases, so they are expected to fail this, and no GenArk assembly
 //     is in the default set.
 //
-// The whole hgdownload family, not just the one spelling the configs use today.
+// UCSC's Amazon bucket, which the configs read, and the whole hgdownload family
+// a config falls back to for a file the bucket lacks.
 // hgdownload2.soe.ucsc.edu is a byte-identical mirror on a different UCSC
 // address block and hgdownload.gi.ucsc.edu is another alias for the same
 // service — all three go down with the same file server, so a config that
@@ -161,7 +162,10 @@ const offline = values['offline-ucsc']
 const isUcscFileServer = url => {
   try {
     const { hostname } = new URL(url)
-    return hostname.startsWith('hgdownload') && hostname.endsWith('.ucsc.edu')
+    return (
+      hostname === 'genome-browser.s3.amazonaws.com' ||
+      (hostname.startsWith('hgdownload') && hostname.endsWith('.ucsc.edu'))
+    )
   } catch {
     return false
   }
@@ -285,10 +289,12 @@ function adapterTypes(value) {
 // field is an enumeration on a quantitative display, so a value the host lacks
 // fails the track's config: beta.21 refuses `rows: { field: 'group' }` with
 // "has an invalid configuration" while a `source` track of the same types
-// opens. A track whose data is off hgdownload is preferred, so opening them
-// costs hgdownload as little as possible.
+// opens. A track whose data is not UCSC's is preferred, so opening them costs
+// UCSC as little as possible.
 function onHgdownload(t) {
-  return /\/\/hgdownload[\w.-]*\.ucsc\.edu\//.test(JSON.stringify(t.adapter))
+  return /\/\/(hgdownload[\w.-]*\.ucsc\.edu|genome-browser\.s3\.amazonaws\.com)\//.test(
+    JSON.stringify(t.adapter),
+  )
 }
 
 function trackShapes(tracks) {

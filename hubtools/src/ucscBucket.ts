@@ -10,14 +10,14 @@ import { FETCH_TIMEOUT_MS, HttpError, isUnanswered } from './util.ts'
 // asked for and keeps its hgdownload url until it is. The bucket takes thousands
 // of HEADs in seconds and none of them reach UCSC's own server.
 const UPSTREAM = /^https?:\/\/hgdownload\.soe\.ucsc\.edu\/+/
-const BUCKET = 'https://genome-browser.s3.amazonaws.com/'
+export const UCSC_BUCKET = 'https://genome-browser.s3.amazonaws.com/'
 
 const CONCURRENCY = 16
 const ATTEMPTS = 3
 
 // S3 reads a bare + in a path as a space
 const bucketUrl = (url: string) =>
-  url.replace(UPSTREAM, BUCKET).replaceAll('+', '%2B')
+  url.replace(UPSTREAM, UCSC_BUCKET).replaceAll('+', '%2B')
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>
 

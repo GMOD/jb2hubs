@@ -2,7 +2,6 @@
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
 import LinkRow from '../../components/LinkRow.astro'
-import UcscStatusBanner from '../../components/UcscStatusBanner.astro'
 import { jbrowseUrl, ucscConfigPath } from '../../config/jbrowse.ts'
 import {
   ncbiTaxonomyUrl,
@@ -54,7 +53,6 @@ const pageDescription = [
   description={pageDescription}
 >
   <Container>
-    <UcscStatusBanner />
     <h1>{ret.scientificName}</h1>
     <dl class={styles.statsTable}>
       <dt>Assembly</dt>
