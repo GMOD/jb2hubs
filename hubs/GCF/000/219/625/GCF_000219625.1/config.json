@@ -29,15 +29,15 @@
         "trackId": "GCF_000219625.1-ReferenceSequenceTrack",
         "adapter": {
           "type": "TwoBitAdapter",
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/GCF_000219625.1.2bit",
-          "chromSizes": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/GCF_000219625.1.chrom.sizes.txt"
+          "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/GCF_000219625.1.2bit",
+          "chromSizes": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/GCF_000219625.1.chrom.sizes.txt"
         }
       },
       "refNameAliases": {
         "adapter": {
           "type": "RefNameAliasAdapter",
           "refNameColumnHeaderName": "ucsc",
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/GCF_000219625.1.chromAlias.txt"
+          "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/GCF_000219625.1.chromAlias.txt"
         }
       }
     }
@@ -65,7 +65,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.augustus.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.augustus.bb"
       }
     },
     {
@@ -100,7 +100,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.bigPsl.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.bigPsl.bb"
       }
     },
     {
@@ -132,7 +132,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.ncbiRefSeq.bb",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.ncbiRefSeq.bb",
         "aggregateField": "name2"
       },
       "formatDetails": {
@@ -234,7 +234,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.ncbiRefSeqOther.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.ncbiRefSeqOther.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'GeneID':feature.GeneID?(replaceAll((''+feature.GeneID),',','')==(''+feature.GeneID)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/gene/'+split((''+feature.GeneID),'|')[0]+'\">'+(split((''+feature.GeneID),'|')[1]?split((''+feature.GeneID),'|')[1]:(''+feature.GeneID))+'</a>':feature.GeneID):feature.GeneID,'MIM':feature.MIM?(replaceAll((''+feature.MIM),',','')==(''+feature.MIM)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/omim/'+split((''+feature.MIM),'|')[0]+'\">'+(split((''+feature.MIM),'|')[1]?split((''+feature.MIM),'|')[1]:(''+feature.MIM))+'</a>':feature.MIM):feature.MIM,'HGNC':feature.HGNC?(replaceAll((''+feature.HGNC),',','')==(''+feature.HGNC)?'<a href=\"'+'http://www.genenames.org/cgi-bin/gene_symbol_report?hgnc_id='+split((''+feature.HGNC),'|')[0]+'\">'+(split((''+feature.HGNC),'|')[1]?split((''+feature.HGNC),'|')[1]:(''+feature.HGNC))+'</a>':feature.HGNC):feature.HGNC,'FlyBase':feature.FlyBase?(replaceAll((''+feature.FlyBase),',','')==(''+feature.FlyBase)?'<a href=\"'+'http://flybase.org/reports/'+split((''+feature.FlyBase),'|')[0]+'\">'+(split((''+feature.FlyBase),'|')[1]?split((''+feature.FlyBase),'|')[1]:(''+feature.FlyBase))+'</a>':feature.FlyBase):feature.FlyBase,'WormBase':feature.WormBase?(replaceAll((''+feature.WormBase),',','')==(''+feature.WormBase)?'<a href=\"'+'http://www.wormbase.org/db/gene/gene?name='+split((''+feature.WormBase),'|')[0]+'\">'+(split((''+feature.WormBase),'|')[1]?split((''+feature.WormBase),'|')[1]:(''+feature.WormBase))+'</a>':feature.WormBase):feature.WormBase,'RGD':feature.RGD?(replaceAll((''+feature.RGD),',','')==(''+feature.RGD)?'<a href=\"'+'https://rgd.mcw.edu/rgdweb/search/search.html?term='+split((''+feature.RGD),'|')[0]+'\">'+(split((''+feature.RGD),'|')[1]?split((''+feature.RGD),'|')[1]:(''+feature.RGD))+'</a>':feature.RGD):feature.RGD,'SGD':feature.SGD?(replaceAll((''+feature.SGD),',','')==(''+feature.SGD)?'<a href=\"'+'https://www.yeastgenome.org/locus/'+split((''+feature.SGD),'|')[0]+'\">'+(split((''+feature.SGD),'|')[1]?split((''+feature.SGD),'|')[1]:(''+feature.SGD))+'</a>':feature.SGD):feature.SGD,'miRBase':feature.miRBase?(replaceAll((''+feature.miRBase),',','')==(''+feature.miRBase)?'<a href=\"'+'http://www.mirbase.org/cgi-bin/mirna_entry.pl?acc='+split((''+feature.miRBase),'|')[0]+'\">'+(split((''+feature.miRBase),'|')[1]?split((''+feature.miRBase),'|')[1]:(''+feature.miRBase))+'</a>':feature.miRBase):feature.miRBase,'ZFIN':feature.ZFIN?(replaceAll((''+feature.ZFIN),',','')==(''+feature.ZFIN)?'<a href=\"'+'https://zfin.org/'+split((''+feature.ZFIN),'|')[0]+'\">'+(split((''+feature.ZFIN),'|')[1]?split((''+feature.ZFIN),'|')[1]:(''+feature.ZFIN))+'</a>':feature.ZFIN):feature.ZFIN,'MGI':feature.MGI?(replaceAll((''+feature.MGI),',','')==(''+feature.MGI)?'<a href=\"'+'http://www.informatics.jax.org/marker/'+split((''+feature.MGI),'|')[0]+'\">'+(split((''+feature.MGI),'|')[1]?split((''+feature.MGI),'|')[1]:(''+feature.MGI))+'</a>':feature.MGI):feature.MGI}"
@@ -278,7 +278,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.ncbiRefSeqPredicted.bb",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.ncbiRefSeqPredicted.bb",
         "aggregateField": "name2"
       },
       "formatDetails": {
@@ -315,7 +315,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.allGaps.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.allGaps.bb"
       }
     },
     {
@@ -346,7 +346,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.assembly.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.assembly.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'NCBI Nucleotide database':feature.name?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
@@ -372,7 +372,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.cytoBand.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.cytoBand.bb"
       }
     },
     {
@@ -397,7 +397,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.gap.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.gap.bb"
       }
     },
     {
@@ -429,7 +429,7 @@
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.gc5Base.bw"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.gc5Base.bw"
       },
       "displays": [
         {
@@ -466,7 +466,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.tandemDups.bb",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.tandemDups.bb",
         "disableGeneHeuristic": true
       }
     },
@@ -490,7 +490,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.Low_complexity.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.Low_complexity.bb"
       }
     },
     {
@@ -513,7 +513,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.LTR.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.LTR.bb"
       }
     },
     {
@@ -536,7 +536,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.RNA.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.RNA.bb"
       }
     },
     {
@@ -559,7 +559,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.Simple.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rmsk.Simple.bb"
       }
     },
     {
@@ -585,7 +585,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rModel.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.rModel.bb"
       }
     },
     {
@@ -609,7 +609,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.simpleRepeat.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.simpleRepeat.bb"
       }
     },
     {
@@ -633,7 +633,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.windowMasker.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.windowMasker.bb"
       }
     },
     {
@@ -664,7 +664,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.xenoRefGene.bb",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.xenoRefGene.bb",
         "aggregateField": "geneName"
       },
       "formatDetails": {
@@ -700,7 +700,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.cpgIslandExt.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.cpgIslandExt.bb"
       }
     },
     {
@@ -723,7 +723,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.cpgIslandExtUnmasked.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/000/219/625/GCF_000219625.1/bbi/GCF_000219625.1_MYCGR_v2.0.cpgIslandExtUnmasked.bb"
       }
     }
   ],

@@ -28,15 +28,15 @@
         "trackId": "GCF_002952275.1-ReferenceSequenceTrack",
         "adapter": {
           "type": "TwoBitAdapter",
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/GCF_002952275.1.2bit",
-          "chromSizes": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/GCF_002952275.1.chrom.sizes.txt"
+          "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/GCF_002952275.1.2bit",
+          "chromSizes": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/GCF_002952275.1.chrom.sizes.txt"
         }
       },
       "refNameAliases": {
         "adapter": {
           "type": "RefNameAliasAdapter",
           "refNameColumnHeaderName": "ucsc",
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/GCF_002952275.1.chromAlias.txt"
+          "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/GCF_002952275.1.chromAlias.txt"
         }
       },
       "geneticCodes": {
@@ -75,7 +75,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Related.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Related.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -120,7 +120,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/codingGene.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/codingGene.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'protein_id':feature.protein_id?(replaceAll((''+feature.protein_id),',','')==(''+feature.protein_id)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/protein/'+split((''+feature.protein_id),'|')[0]+'\">'+(split((''+feature.protein_id),'|')[1]?split((''+feature.protein_id),'|')[1]:(''+feature.protein_id))+'</a>':feature.protein_id):feature.protein_id,'cog_id':feature.cog_id?(replaceAll((''+feature.cog_id),',','')==(''+feature.cog_id)?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/research/cog/cog/'+split((''+feature.cog_id),'|')[0]+'/'+'\">'+(split((''+feature.cog_id),'|')[1]?split((''+feature.cog_id),'|')[1]:(''+feature.cog_id))+'</a>':feature.cog_id):feature.cog_id,'EC_number':feature.EC_number?(replaceAll((''+feature.EC_number),',','')==(''+feature.EC_number)?'<a href=\"'+'https://enzyme.expasy.org/EC/'+split((''+feature.EC_number),'|')[0]+'\">'+(split((''+feature.EC_number),'|')[1]?split((''+feature.EC_number),'|')[1]:(''+feature.EC_number))+'</a>':feature.EC_number):feature.EC_number,'protein_seq':feature.protein_seq?(replaceAll((''+feature.protein_seq),',','')==(''+feature.protein_seq)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/protein/'+split((''+feature.protein_seq),'|')[0]+'\">'+(split((''+feature.protein_seq),'|')[1]?split((''+feature.protein_seq),'|')[1]:(''+feature.protein_seq))+'</a>':feature.protein_seq):feature.protein_seq}"
@@ -175,7 +175,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.ncbiGene.bb",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.ncbiGene.bb",
         "aggregateField": "geneName2"
       },
       "formatDetails": {
@@ -218,7 +218,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/gbRNA.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/gbRNA.bb"
       },
       "displays": [
         {
@@ -329,7 +329,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/Pfam.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/Pfam.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'pfam_acc':feature.pfam_acc?(replaceAll((''+feature.pfam_acc),',','')==(''+feature.pfam_acc)?'<a href=\"'+'https://www.ebi.ac.uk/interpro/entry/pfam/'+split((''+feature.pfam_acc),'|')[0]+'/'+'\">'+(split((''+feature.pfam_acc),'|')[1]?split((''+feature.pfam_acc),'|')[1]:(''+feature.pfam_acc))+'</a>':feature.pfam_acc):feature.pfam_acc}"
@@ -382,7 +382,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/Rfam.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/Rfam.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'rfam_acc':feature.rfam_acc?(replaceAll((''+feature.rfam_acc),',','')==(''+feature.rfam_acc)?'<a href=\"'+'https://rfam.org/family/'+split((''+feature.rfam_acc),'|')[0]+'\">'+(split((''+feature.rfam_acc),'|')[1]?split((''+feature.rfam_acc),'|')[1]:(''+feature.rfam_acc))+'</a>':feature.rfam_acc):feature.rfam_acc}"
@@ -436,7 +436,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/tRNAs.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/tRNAs.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'GtRNAdb annotation':feature.name?'<a href=\"'+'https://gtrnadb.ucsc.edu/genomes/bacteria/Heli_pylo_7_13/genes/'+(''+feature.name)+'.html'+'\">'+(''+feature.name)+'</a>':undefined}"
@@ -482,7 +482,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.allGaps.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.allGaps.bb"
       }
     },
     {
@@ -512,7 +512,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.assembly.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.assembly.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'NCBI Nucleotide database':feature.name?'<a href=\"'+'https://www.ncbi.nlm.nih.gov/nuccore/'+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
@@ -538,7 +538,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.cytoBand.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.cytoBand.bb"
       }
     },
     {
@@ -563,7 +563,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.gap.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.gap.bb"
       }
     },
     {
@@ -595,7 +595,7 @@
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.gc5Base.bw"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.gc5Base.bw"
       },
       "displays": [
         {
@@ -632,7 +632,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.tandemDups.bb",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.tandemDups.bb",
         "disableGeneHeuristic": true
       }
     },
@@ -657,7 +657,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.simpleRepeat.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.simpleRepeat.bb"
       }
     },
     {
@@ -681,7 +681,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.windowMasker.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.windowMasker.bb"
       }
     },
     {
@@ -704,7 +704,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.cpgIslandExt.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.cpgIslandExt.bb"
       }
     },
     {
@@ -727,7 +727,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.cpgIslandExtUnmasked.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/bbi/GCF_002952275.1_ASM295227v1.cpgIslandExtUnmasked.bb"
       }
     },
     {
@@ -756,7 +756,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Actinobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Actinobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -798,7 +798,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Alphaproteobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Alphaproteobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -840,7 +840,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Aquificae.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Aquificae.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -882,7 +882,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Bacteroidetes.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Bacteroidetes.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -924,7 +924,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Betaproteobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Betaproteobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -966,7 +966,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_BacteriaOther.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_BacteriaOther.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1008,7 +1008,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Cyanobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Cyanobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1050,7 +1050,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_DeinococcusThermus.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_DeinococcusThermus.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1092,7 +1092,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Deltaproteobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Deltaproteobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1134,7 +1134,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Epsilonproteobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Epsilonproteobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1176,7 +1176,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Firmicutes.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Firmicutes.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1218,7 +1218,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Gammaproteobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Gammaproteobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1260,7 +1260,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Spirochaetes.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Spirochaetes.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1302,7 +1302,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermotogae.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermotogae.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1344,7 +1344,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Desulfurococcales.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Desulfurococcales.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1386,7 +1386,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Sulfolobales.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Sulfolobales.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1428,7 +1428,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermoproteales.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermoproteales.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1470,7 +1470,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Archaeoglobi.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Archaeoglobi.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1512,7 +1512,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Halobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Halobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1554,7 +1554,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanobacteria.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanobacteria.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1596,7 +1596,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanococci.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanococci.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1638,7 +1638,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanomicrobia.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanomicrobia.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1680,7 +1680,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanopyri.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Methanopyri.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1722,7 +1722,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermococci.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermococci.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1764,7 +1764,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermoplasmata.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thermoplasmata.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1809,7 +1809,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_ArchaeaOther.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_ArchaeaOther.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1854,7 +1854,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thaumarchaeota.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Thaumarchaeota.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1899,7 +1899,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Viruses.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/BlastP_Viruses.bb"
       },
       "formatDetails": {
         "feature": "jexl:{'result_link':feature.result_link?(replaceAll((''+feature.result_link),',','')==(''+feature.result_link)?'<a href=\"'+'https://microbes.ucsc.edu/GCF_002952275.1/blastp/'+split((''+feature.result_link),'|')[0]+'\">'+(split((''+feature.result_link),'|')[1]?split((''+feature.result_link),'|')[1]:(''+feature.result_link))+'</a>':feature.result_link):feature.result_link,'target_rs_acc':feature.target_rs_acc?(replaceAll((''+feature.target_rs_acc),',','')==(''+feature.target_rs_acc)?'<a href=\"'+'https://genome.ucsc.edu/h/'+split((''+feature.target_rs_acc),'|')[0]+'\">'+(split((''+feature.target_rs_acc),'|')[1]?split((''+feature.target_rs_acc),'|')[1]:(''+feature.target_rs_acc))+'</a>':feature.target_rs_acc):feature.target_rs_acc}"
@@ -1941,7 +1941,7 @@
       "adapter": {
         "type": "BigMafAdapter",
         "bigBedLocation": {
-          "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/multiz.bb"
+          "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/multiz.bb"
         },
         "samples": [
           {
@@ -2067,7 +2067,7 @@
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/phastCons.bw"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/phastCons.bw"
       },
       "displays": [
         {
@@ -2109,7 +2109,7 @@
       "type": "FeatureTrack",
       "adapter": {
         "type": "BigBedAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/blastzSelf.bb"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/002/952/275/GCF_002952275.1/contrib/lowelab/blastzSelf.bb"
       }
     }
   ],
