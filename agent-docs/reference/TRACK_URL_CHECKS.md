@@ -2,8 +2,8 @@
 name: track-url-checks
 description:
   'The budgeted track-url canary: the three dead references that motivated it,
-  the hgdownload stall behind the budget, what the gate caught, the cb1 and
-  hgFixed story, and the reader-facing UCSC status banner.'
+  the hgdownload stall behind the budget, what the gate caught, and the cb1 and
+  hgFixed story.'
 ---
 
 # Track url checks
@@ -401,64 +401,3 @@ every run, outside the budget: re-confirming a 404 costs two requests, and the
 size of that set is the number of broken references not yet fixed, which we
 control. A run by hand on 2026-08-30 with `--budget 5` re-checked and reported
 cb1's two urls and still failed.
-
-### `UcscStatusBanner` tells readers when hgdownload stalls
-
-`UcscStatusBanner` (`website/src/components/UcscStatusBanner.astro`, wording in
-`website/src/lib/ucscStatusBanner.ts`, probe in
-`website/src/lib/ucscLiveness.ts`) warns on the launch pages when hgdownload is
-not answering. The reader gets no other signal of the stall described above:
-jbrowse-core sets no timeout on those fetches, so nothing rejects and nothing is
-reported. A track shows a loading spinner forever, and `loadPre()`'s
-`Promise.all` never settles, so the browser stays "loading" with no sign that a
-server elsewhere is the reason.
-
-The fix belongs in the session and cannot be made from this repo: the hang is in
-the hosted jbrowse-web build and in `@cmdcolin/jbrowse-plugin-hubs`, and a fix
-in either would not reach the pinned older hosts our permanent config urls still
-serve. The banner warns one step earlier, on the page the reader launches from.
-It does not cure the hang; that needs a fetch deadline in core or in the Hubs
-plugin, which every UCSC config loads.
-
-**The banner compares two probes instead of timing one.** A dropped wifi link
-times out against hgdownload just as a stalled hgdownload does, and so does a
-tracking blocker or a corporate proxy; `navigator.onLine` reports the network
-interface, not whether packets arrive. Each probe is therefore two parallel
-bodiless HEADs, one for hgdownload's `hg38.chrom.sizes` and one for a
-same-origin control (`/favicon.ico`), and only the combination counts as
-evidence:
-
-- Control slow or failing ⇒ `unknown`, and the banner says nothing.
-- Control fast and UCSC timing out ⇒ `stalled`.
-- Control fast and UCSC over 2.5s ⇒ `slow`.
-- Anything else ⇒ nothing.
-
-A non-timeout error status is `unknown` on purpose: a 5xx means upstream is
-failing in some other way, and describing it as the hang would be wrong.
-`ucscLiveness.test.ts` pins every branch, especially the false-alarm ones.
-
-Four properties to keep:
-
-- **The probe's hard deadline.** The banner detects a connection that never
-  answers, so a probe without `AbortSignal.timeout` would hang like the thing it
-  diagnoses, and the banner would never appear during the outage it was written
-  for.
-- **The banner names the consequence per assembly kind, not just "UCSC is
-  down".** A UCSC assembly reads UCSC's Amazon bucket and is not affected. A
-  GenArk assembly does not open at all, because its `chromSizes` and
-  `refNameAliases` are both remote and both in the same `Promise.all`. That
-  difference tells the reader what to do.
-- **The banner mounts only on pages a reader launches from** (`accession/[id]`,
-  `hubs/[slug]`, `taxonomy/[slug]`, `search` and the recently-updated pages),
-  probes when the browser is idle, and shares the verdict across tabs and page
-  views in `localStorage` for 2 minutes. Requests to UCSC therefore scale with
-  distinct readers per window instead of with page views, and one bodiless HEAD
-  is negligible beside the hundreds of range requests the reader's session is
-  about to make against the same host. Putting the banner in `Layout.astro`
-  would be simpler and would probe from the blog.
-- **The banner is a plain script, not a React island.** On the accession and
-  `/ucsc/<db>` pages the banner was the only island, so it shipped React to
-  them: measured on 2026-09-24 on an accession page, 77 KB of gzipped JavaScript
-  (65 KB of it `react-dom`) plus 4.7 KB of inline island runtime in each of
-  ~52,000 pages' HTML, for a warning that almost never shows. The header search,
-  the page's only other script, is 2.2 KB.

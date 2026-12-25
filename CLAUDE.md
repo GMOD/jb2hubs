@@ -54,10 +54,11 @@ for the thing you change before changing it.
 hgdownload is a research file server our users pull from, and it stalls instead
 of returning an error.
 
-- **A UCSC assembly's config reads UCSC's own Amazon bucket**, wherever the
-  bucket has the file (`hubtools/src/ucscBucket.ts`). It is refreshed monthly
-  and serves some files hgdownload withholds for their licence, so whether a
-  track may ship is still asked of hgdownload.
+- **Every config reads UCSC's own Amazon bucket**, wherever the bucket has the
+  file (`hubtools/src/ucscBucket.ts`): a UCSC assembly's files are asked for one
+  by one, GenArk's looked up in a listing (`listBucketHubs.ts`). It is refreshed
+  monthly and serves some files hgdownload withholds for their licence, so
+  whether a track may ship is still asked of hgdownload.
 - **Keep `pnpm check-track-urls` at its hgdownload budget**: 300 urls a run, 1 a
   second. The bucket is asked for everything every night.
 - **Respect the refusal mark** (`HGDOWNLOAD_BACKOFF_FILE`, `lib/common.sh`).

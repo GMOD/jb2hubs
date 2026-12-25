@@ -31,6 +31,9 @@ test('lists every page of every folder, and no empty file', async () => {
             : ''),
       )
     }
+    if (prefix?.startsWith('hubs/VGP/')) {
+      return answer(contents([['hubs/VGP/way.bb', 7]]))
+    }
     return q.get('continuation-token') === 'a+b='
       ? answer(contents([['hubs/GCA/000/b&amp;c.bb', 5]]))
       : answer(
@@ -40,7 +43,11 @@ test('lists every page of every folder, and no empty file', async () => {
           ])}<NextContinuationToken>a+b=</NextContinuationToken>`,
         )
   })
-  assert.deepEqual(files, ['GCA/000/a.2bit', 'GCA/000/b&c.bb'])
+  assert.deepEqual(files.sort(), [
+    'GCA/000/a.2bit',
+    'GCA/000/b&c.bb',
+    'VGP/way.bb',
+  ])
 })
 
 test('a page that never answers fails the listing', async () => {

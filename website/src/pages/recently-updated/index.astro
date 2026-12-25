@@ -2,7 +2,6 @@
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
 import RecentlyUpdatedTable from '../../components/RecentlyUpdatedTable.astro'
-import UcscStatusBanner from '../../components/UcscStatusBanner.astro'
 import { ALL, categories } from '../../lib/recentlyUpdatedData.ts'
 ---
 
@@ -23,7 +22,6 @@ import { ALL, categories } from '../../lib/recentlyUpdatedData.ts'
     }
   </script>
   <Container wide>
-    <UcscStatusBanner />
     <RecentlyUpdatedTable category={ALL} />
   </Container>
 </Layout>

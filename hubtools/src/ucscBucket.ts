@@ -95,15 +95,15 @@ function configSlots({ assemblies = [], tracks = [] }: MovableConfig) {
 
 /**
  * Points a config's hgdownload files at UCSC's bucket, in place, where
- * `inBucket` says the bucket has them. Returns the ones it lacks.
+ * `bucketHas` says it has them. Returns the ones it lacks.
  */
 export function moveToUcscBucket(
   config: MovableConfig,
-  inBucket: (url: string) => boolean,
+  bucketHas: (url: string) => boolean,
 ) {
   const left = new Set<string>()
   for (const { node, key, url } of configSlots(config)) {
-    if (inBucket(url)) {
+    if (bucketHas(url)) {
       node[key] = bucketUrl(url)
     } else {
       left.add(url)

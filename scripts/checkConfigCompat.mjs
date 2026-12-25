@@ -141,10 +141,9 @@ const offline = values['offline-ucsc']
 //     comes back — and jbrowse-core sets no fetch deadline, so the real symptom
 //     is a session that hangs forever. request.abort() fails fast instead. That
 //     makes this a test of config content (does loadPre() touch only files we
-//     serve) rather than a reproduction of the hang. UcscStatusBanner is the
-//     part that addresses the hang, and it lives in the website.
+//     serve) rather than a reproduction of the hang.
 //   - It says nothing about GenArk. Only the hubs with a chain to a UCSC
-//     database are mirrored; the rest name hgdownload for both chromSizes and
+//     database are mirrored; the rest name UCSC's bucket for both chromSizes and
 //     refNameAliases, so they are expected to fail this, and no GenArk assembly
 //     is in the default set.
 //

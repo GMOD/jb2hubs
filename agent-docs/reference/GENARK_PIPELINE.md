@@ -59,6 +59,24 @@ a `--reprocess-all` built indexes of UUIDs that contradicted the config. The CLI
 rewrites `config.json` in its own layout, and `scripts/formatConfigs.ts`
 restores the oxfmt layout.
 
+### The files come from UCSC's Amazon bucket, by a listing taken each build
+
+The configs name about 750,000 files, so asking for each, as the UCSC build
+does, would take an hour of a 17-second build. `src/listBucketHubs.ts` pages
+through the bucket's `hubs/` instead: 2,473,996 files that hold any bytes in
+under two minutes on 2026-12-25. `buildConfigsBatch.ts` moves a file only when
+it is in that list, with the `.bai` or `.tbi` JBrowse derives from its name.
+
+- **A file the bucket lacks stays on hgdownload** until a later build finds it.
+  UCSC refreshes the bucket monthly, so a new hub can start there. The build
+  prints the count and the first few.
+- **An empty file counts as missing.** The central chimpanzee VCF of
+  GCF_028858775.2 and its `.tbi` were both 0 bytes on 2026-12-25.
+- **UCSC's own `genArkFileList.txt.gz` is no substitute**: it is hgdownload's
+  manifest, so it names files the bucket lacks and shows no sizes.
+- **A listing that fails or comes back 5% short keeps the last one**, so a bad
+  minute at Amazon does not rewrite 55,000 configs.
+
 ### No rebuild gate, because every phase is cheap or gated on its output
 
 genark has no `.pipeline_hash`, unlike `ucsc2jbrowse/make.sh`. A run visits

@@ -2,7 +2,8 @@
 
 - **Status:** Accepted for UCSC; **amended 2026-08-05 to exclude GenArk** (see
   "GenArk reverted, UCSC kept") and **2026-12-21 to include the GenArk hubs with
-  a chain to a UCSC database**
+  a chain to a UCSC database**; the rest of GenArk reads UCSC's Amazon bucket
+  since 2026-12-25 (last amendment)
 - **Date:** 2026-08-05
 - **Affected:** `hubtools/src/mirrorSidecars.ts`,
   `ucsc2jbrowse/src/mirrorAssemblySidecars.ts`, every generated UCSC
@@ -49,7 +50,8 @@ directory, so a UCSC outage now costs the **sequence track** and nothing more.
 are read from UCSC's own Amazon bucket when it has them
 (`hubtools/src/ucscBucket.ts`), so an hgdownload outage costs them nothing. The
 bucket is refreshed monthly, so a file UCSC replaces under the same name can be
-a month old. Below is the original reasoning, which still holds for GenArk.
+a month old. GenArk's followed the same day (last amendment). Below is the
+original reasoning.
 
 The 2bit is the one large file of the set (hg38's is ~800MB, and there are
 ~51,000 GenArk assemblies). Mirroring it would multiply our storage for a file
@@ -264,3 +266,12 @@ The files are fetched inside the config build, once each, and only by a full
 `make.sh` with hgdownload answering. A failed fetch leaves the upstream url and
 is retried by the next run, as on the UCSC side. Everything else about GenArk
 stays as the revert left it.
+
+## Amendment, 2026-12-25 — GenArk reads UCSC's Amazon bucket
+
+The consequence accepted above, a GenArk assembly failing whole while hgdownload
+is down, no longer holds. UCSC keeps a copy of `hubs/` in its public Amazon
+bucket, and every GenArk config names it for its chrom.sizes, aliases, 2bit and
+tracks. We store nothing for it. Losing the bucket would now cost what losing
+hgdownload did, and `moveToUcscBucket` taken out of `buildConfigsBatch.ts` plus
+a `./run.sh --configs-only` puts the configs back.

@@ -141,21 +141,17 @@ files writes those hubs' configs back to the upstream urls.
 101,384 objects against UCSC's 400, and we reverted it the day it shipped (ADR
 0003's amendment has the numbers).
 
-Those configs still name `hgdownload.soe.ucsc.edu` for **two** sidecars. A
-GenArk hub has no cytoBand, so its assembly node has `chromSizes` and
-`refNameAliases` and nothing else (in a 403-config sample of the 50,701,
-chromSizes was on every one, refNameAliases on all but one, and cytobands on
-none). With both remote, a UCSC outage takes a GenArk assembly down whole, since
+Those configs read their `chromSizes` and `refNameAliases` from UCSC's Amazon
+bucket, as they do the 2bit and the tracks, so an hgdownload outage costs them
+nothing. Losing the bucket would take a GenArk assembly down whole, since
 `loadPre()` needs the sequence regions and the aliases in the same
 `Promise.all`.
 
-We accept that trade; don't "fix" it by re-enabling the sweep.
 `check-sidecar-urls` checks that a mirrored GenArk file is on disk and probes no
-upstream GenArk url, because a bulk probe of the ~101k makes about as many
-requests as the reverted sweep did. No gate checks those, so the GenArk side has
-no guard against the `mpxvRivers` failure, where a config names a sidecar that
-404s and cannot open in production while every gate passes. ADR 0003's amendment
-lists the options if this needs revisiting.
+upstream one. The listing each build takes of the bucket
+(`genark2jbrowse/src/listBucketHubs.ts`) is the check on the rest: a file that
+is missing there or empty keeps its hgdownload url, and the build prints how
+many.
 
 When a sidecar's upstream url **404s**, the build removes it from the config
 instead of leaving it pointing at a dead url. That applies to `refNameAliases`

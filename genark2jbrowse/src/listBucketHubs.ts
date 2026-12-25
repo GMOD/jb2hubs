@@ -19,6 +19,11 @@ import {
   writeAtomic,
 } from 'hubtools'
 
+// the hubs, a folder of accessions at a time, and the one other place their
+// configs name files in
+const HUB_ROOTS = ['hubs/GCA/', 'hubs/GCF/']
+const SHARED_FOLDERS = ['hubs/VGP/vgp577way/bbi/']
+
 const CONCURRENCY = 24
 const ATTEMPTS = 4
 const SHORTEST = 0.95
@@ -67,8 +72,8 @@ async function* pages(params: Record<string, string>, fetchPage: Fetch) {
 }
 
 export async function listBucketHubs(fetchPage: Fetch = defaultFetch) {
-  const folders: string[] = []
-  for (const prefix of ['hubs/GCA/', 'hubs/GCF/']) {
+  const folders = [...SHARED_FOLDERS]
+  for (const prefix of HUB_ROOTS) {
     for await (const xml of pages({ prefix, delimiter: '/' }, fetchPage)) {
       folders.push(...values(xml, 'Prefix').filter(p => p !== prefix))
     }

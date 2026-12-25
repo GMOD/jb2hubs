@@ -4,7 +4,6 @@ import Container from '../../components/Container.astro'
 import TaxonomyTree from '../../components/TaxonomyTree.astro'
 import TaxonomyViewToggle from '../../components/TaxonomyViewToggle.tsx'
 import UcscCladeList from '../../components/UcscCladeList.astro'
-import UcscStatusBanner from '../../components/UcscStatusBanner.astro'
 import { taxonomyPaths } from '../../lib/hubPages.ts'
 import type { TaxonomyPageProps } from '../../lib/hubPages.ts'
 import { ncbiTaxonomyUrl } from '../../lib/externalLinks.ts'
@@ -45,7 +44,6 @@ if (isCategory) {
   description={description}
 >
   <Container wide>
-    <UcscStatusBanner />
     {isCategory ? (
       <div class="page-header">
         <h1 class="page-title">GenArk taxonomy - {title}</h1>

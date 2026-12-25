@@ -24,7 +24,6 @@ const ALLOWED = {
   'website/src/pangenome/pangenomeGraphLayout.worker.ts': 1,
   // localStorage throws where site data is blocked
   'website/src/lib/localFlag.ts': 2,
-  'website/src/lib/ucscLiveness.ts': 2,
 }
 
 const UNBOUND =
