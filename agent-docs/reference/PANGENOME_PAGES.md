@@ -739,8 +739,9 @@ with no row lit, opening on the first by name; where nothing differs by 1 kb or
 more that is one line, and it may show a rare change no row holds. Until
 2026-12-19 it showed only its heading, as did a window with rows of which none
 lit a change. A window with no launch, which says "Nothing draws legibly at this
-window." in its place (`graphCollapsed`: SMN, SRGAP2, DEFB), draws no graph, and
-one with no compared haplotype aligned has none to open on.
+window." in its place (`graphCollapsed`: SRGAP2, DEFB, and a window over SMN
+that is not its example), draws no graph, and one with no compared haplotype
+aligned has none to open on.
 
 What its map and graph say:
 
@@ -875,9 +876,9 @@ make exactly the rows' changes. Rice lists GL7, PSTOL1 and SUB1A, each with
 lanes of its own.
 
 An example that draws nothing is `unlisted` (2026-12-22), and
-`check-pangenome-graphs` fails a listed one without rows and a graph.
-Arabidopsis's RPP5, RPP1, S-locus and MAM leave a tenth or more of the
-accessions in no row and fold to 193, 172, 48 and 32 nodes, over
+`check-pangenome-graphs` fails a listed one without rows and a graph, or lanes
+that stand for it. Arabidopsis's RPP5, RPP1, S-locus and MAM leave a tenth or
+more of the accessions in no row and fold to 193, 172, 48 and 32 nodes, over
 `READABLE_NODES`; its knob, at 1.28 Mb, and cattle's DEFB are too wide to map,
 so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1, HPA1
 and RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's
@@ -936,37 +937,37 @@ jbrowse-web, with the gene and annotation rows, and puts the picked row first.
   track it names (see "The reference lane draws GENCODE by CAT's rules").
 
 **A locus may name lanes of its own (`PangenomeLocus.lanes`,
-`pangenomeLocusLanes.ts`), and AMY1, C4 and dog AMY2B do.** At AMY1 its walks
-pair gene copies by graph node, wrongly, and its rows are withheld, so its
-example's fold and header link open `hprc_amy1_ribbons` instead: GRCh38 and the
-ribbon build's rows (`pangenomeAmy1Rows.ts`, generated from that build's
-`rows.tsv` by `generatePangenomeAmy1Page.ts`, which also writes the config's
-tracks and the files to host), each fixed to its stretch by `rows.spans` over a
-window as wide as the longest row. The 13 haplotypes are `rows.kept` and
-`rows.sort`; GRCh38 is the view's own row, named only in `rows.spans`, under the
-page's assembly name (`hg38`). The fold shows under the refused graph; the lanes
-page keeps every rows setting the page sends (`lanesConfig.ts`), and refuses a
-span naming neither a lane nor the reference. "AMY1" typed opens the example
-before the gene lookup (`featuredExample`), since NCBI files it as a synonym of
-AMY1A; AMY1A, or any other window typed over AMY1, still gets the walk-lanes
-rules. It sets `rowHeight` to 50 rather than the display's 34 (`lanePitch`), so
-a reader can follow a band between rows: the lanes page reads it from its
-query's `rowheight`, the launch from the locus. The display shares the height as
-(H − 17)/(rows − ½), so the rows sit about 50.6 px apart, not exactly 50.
-`pnpm check-pangenome-launches --loci amy1` holds the lanes page to the
-committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order, every
-span, each row's genes, the ribbons on each adjacent pair, no notice, and the
-served BEDs (rebuilt and compared byte for byte) and PAF (its lines against the
-snapshot; its sha256 against `pangenome-config/amy1/amy1-ribbons.paf.sha256`,
-which the ribbon build writes and fails on, as it does the snapshot, so the
-CIGARs the snapshot leaves out are held too). It reads the hosted urls unless
-`--site` and `--bucket` name a local stand-in. `--loci amy1-multiway` opens the
-"Multiway synteny" link AMY1's page offers, read off the page, on hosted main:
-the reference lane's header must read 250Kbp, every row be drawn at the
-reference's scale (its px against its span), and no row show a change label.
-Without `rows.spans` in the link the header reads 449Kbp and no row has a span,
-and it fails. The config canary runs it every 6 h, and fails where AMY1's live
-page has no lanes fold.
+`pangenomeLocusLanes.ts`), and AMY1, C4, SMN and dog AMY2B do, among others.**
+At AMY1 its walks pair gene copies by graph node, wrongly, and its rows are
+withheld, so its example's fold and header link open `hprc_amy1_ribbons`
+instead: GRCh38 and the ribbon build's rows (`pangenomeAmy1Rows.ts`, generated
+from that build's `rows.tsv` by `generatePangenomeAmy1Page.ts`, which also
+writes the config's tracks and the files to host), each fixed to its stretch by
+`rows.spans` over a window as wide as the longest row. The 13 haplotypes are
+`rows.kept` and `rows.sort`; GRCh38 is the view's own row, named only in
+`rows.spans`, under the page's assembly name (`hg38`). The fold shows under the
+refused graph; the lanes page keeps every rows setting the page sends
+(`lanesConfig.ts`), and refuses a span naming neither a lane nor the reference.
+"AMY1" typed opens the example before the gene lookup (`featuredExample`), since
+NCBI files it as a synonym of AMY1A; AMY1A, or any other window typed over AMY1,
+still gets the walk-lanes rules. It sets `rowHeight` to 50 rather than the
+display's 34 (`lanePitch`), so a reader can follow a band between rows: the
+lanes page reads it from its query's `rowheight`, the launch from the locus. The
+display shares the height as (H − 17)/(rows − ½), so the rows sit about 50.6 px
+apart, not exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the
+lanes page to the committed data (`pangenomeAmy1Expected.ts`): the rows in
+rows.tsv's order, every span, each row's genes, the ribbons on each adjacent
+pair, no notice, and the served BEDs (rebuilt and compared byte for byte) and
+PAF (its lines against the snapshot; its sha256 against
+`pangenome-config/amy1/amy1-ribbons.paf.sha256`, which the ribbon build writes
+and fails on, as it does the snapshot, so the CIGARs the snapshot leaves out are
+held too). It reads the hosted urls unless `--site` and `--bucket` name a local
+stand-in. `--loci amy1-multiway` opens the "Multiway synteny" link AMY1's page
+offers, read off the page, on hosted main: the reference lane's header must read
+250Kbp, every row be drawn at the reference's scale (its px against its span),
+and no row show a change label. Without `rows.spans` in the link the header
+reads 449Kbp and no row has a span, and it fails. The config canary runs it
+every 6 h, and fails where AMY1's live page has no lanes fold.
 
 **Dog AMY2B has lanes of its own too, and a drawing of its graph
 (`LocusLanes.figure`).** Its walk rows read "~800 bp replaced by 71 kb", which
@@ -1047,6 +1048,35 @@ add up to.
   (`-s 2000 -l 10000 -p 98`) on 25 varieties. pggb's defaults send SL039 round
   three times and once along a detour. FMMM at quality 2 crosses the loop over
   itself, so the figure states quality 4.
+
+**SMN has lanes and no loop** (`pangenome-config/buildHprcSmnLanes.py`): GRCh38
+and one haplotype of each common arrangement of SMN1 and SMN2. Its graph is a
+bare thread, so its lanes stand for it alone (`LocusLanes.alone`), and it is on
+the example list. `lanesAlone` is that rule for a figure or this.
+
+- **Genes are named by exon 7's base**, C for SMN1 and T for SMN2, read in every
+  SMN gene CAT annotates in the 464 haplotypes (2026-12-25). CAT's own names
+  call 59 genes SMN2 that are SMN1 and 2 the other way round: by them 4
+  haplotypes have SMN1 more than once, by the base 60 do. 11 genes have no
+  exon 7.
+- **The counts are the rows of `smn/haplotypes.tsv`**, the 438 haplotypes whose
+  region is on one sequence; 26 are split or could not be read whole. SMN1 is
+  there twice on 34% of the African haplotypes and 0 to 7% of each other
+  group's; Hendrickson et al. found 27% and 3.3 to 8.1%.
+- **The gene without exon 7 is a known deletion.** All seven lose the same 6,310
+  bp, exons 7 and 8, with 16 to 33 HiFi reads straight across the join in each.
+- **Each row was picked by rule**: no error called by Flagger or NucFlag, reads
+  placed uniquely over 97% or more of it, and its set of genes' commonest
+  directions; of the four or five best of each set, the ones whose bands cross
+  least. Three of the first four, picked by eye, failed it: one had a third of
+  its row checked and a misjoin called over the gene without exon 7. No error
+  called means nothing where reads cannot be placed, so the strip draws both.
+- **Of 436 haplotypes HPRC checked, 420 have no error called over an SMN gene**,
+  and in 213 of those reads also place uniquely over every SMN gene whole.
+- **GRCh38's layout is rare**: SMN2 then SMN1, both forward, is 20 of the 295
+  with one of each. In 192 SMN2 is reversed.
+- **A segmental duplication strip was tried and dropped**: one bar over most of
+  every row.
 
 **RPM1, HPA1, PSTOL1 and SUB1A show who has a gene** (`buildPresenceLanes.py`):
 two routes from a graph, over rows labelled has, no or broken.
@@ -1711,9 +1741,10 @@ problems were in what the links showed, and each finding below is a rule in
   the window's zoom. At SMN the callset had no record at all and the track never
   left "Loading…"; after three minutes the browser crashed. A window nobody
   curated can still land on such a hole.
-- **SRGAP2, DEFB (8p23.1) and SMN1 / SMN2 are not HPRC examples.** Every launch
-  of SRGAP2 and DEFB showed nothing: a 5-node and a 7-node graph, a blank or
-  hung matrix, and no panel or one lane. The callset has no record between
+- **SRGAP2 and DEFB (8p23.1) are not HPRC examples, and SMN1 / SMN2 was not one
+  until it had lanes read from the assemblies (2026-12-25).** Every launch of
+  SRGAP2 and DEFB showed nothing: a 5-node and a 7-node graph, a blank or hung
+  matrix, and no panel or one lane. The callset has no record between
   chr8:7,546,668 and 8,096,808. SMN's one launch drew 4 of 8 lanes, the
   commonest labelled "a rarer change at 1 site", over 24 forms. SRGAP2's window
   reads no haplotype departing from GRCh38 in the walks and has no launch, so

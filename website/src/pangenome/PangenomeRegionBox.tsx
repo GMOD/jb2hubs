@@ -185,8 +185,8 @@ function Answer({
     unplaced && !locusLanesOf(dataset, answer)
       ? undefined
       : lanesLaunch(dataset, answer, focused?.haplotype)
-  // A locus with a figure of its graph has no launch but its lanes
-  const open = launches[0]?.url ?? (fold?.figure ? lanesUrl : undefined)
+  // A locus whose lanes stand for it has no launch but them
+  const open = launches[0]?.url ?? (fold?.alone ? lanesUrl : undefined)
   // The window folded with the focused row lit, else the row a visit opens
   // on, so the page shows a graph before any click. A window with no such
   // row, whose changes are not listed or where no haplotype's differ from the
@@ -324,63 +324,61 @@ function Answer({
       </div>
       {!shows.rows ? (
         <>
-          {shows.note && !fold?.figure && (
+          {shows.note && !fold?.alone && (
             <p className="ui-note ui-refused">{shows.note}</p>
           )}
+          {fold?.alone && <KnownAlleles alleles={answer.alleles} />}
           {fold?.figure && (
-            <>
-              <KnownAlleles alleles={answer.alleles} />
-              <figure className="ui-graph ui-locus-figure">
-                <img
-                  src={fold.figure.src}
-                  width={fold.figure.width}
-                  height={fold.figure.height}
-                  alt={fold.figure.alt}
-                />
-                <figcaption>
-                  <ul>
-                    {fold.figure.key.map(k => (
-                      <li key={k.name}>
-                        <span
-                          className="ui-line-swatch"
-                          style={{ background: k.color }}
-                          aria-hidden="true"
-                        />
-                        <span>
-                          <strong>{k.name}</strong> {k.text}
-                        </span>
-                      </li>
-                    ))}
-                    {fold.figure.genes?.map(g => (
-                      <li key={g.name}>
-                        <span
-                          className={
-                            g.mark === 'outline'
-                              ? 'ui-outline-swatch'
-                              : 'ui-line-swatch'
-                          }
-                          style={
-                            g.mark === 'outline'
-                              ? { borderColor: g.color }
-                              : { background: g.color }
-                          }
-                          aria-hidden="true"
-                        />
-                        <span>{g.name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {fold.figure.notes.map(note => (
-                    <p
-                      key={note}
-                      className="ui-hint"
-                    >
-                      {note}
-                    </p>
+            <figure className="ui-graph ui-locus-figure">
+              <img
+                src={fold.figure.src}
+                width={fold.figure.width}
+                height={fold.figure.height}
+                alt={fold.figure.alt}
+              />
+              <figcaption>
+                <ul>
+                  {fold.figure.key.map(k => (
+                    <li key={k.name}>
+                      <span
+                        className="ui-line-swatch"
+                        style={{ background: k.color }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <strong>{k.name}</strong> {k.text}
+                      </span>
+                    </li>
                   ))}
-                </figcaption>
-              </figure>
-            </>
+                  {fold.figure.genes?.map(g => (
+                    <li key={g.name}>
+                      <span
+                        className={
+                          g.mark === 'outline'
+                            ? 'ui-outline-swatch'
+                            : 'ui-line-swatch'
+                        }
+                        style={
+                          g.mark === 'outline'
+                            ? { borderColor: g.color }
+                            : { background: g.color }
+                        }
+                        aria-hidden="true"
+                      />
+                      <span>{g.name}</span>
+                    </li>
+                  ))}
+                </ul>
+                {fold.figure.notes.map(note => (
+                  <p
+                    key={note}
+                    className="ui-hint"
+                  >
+                    {note}
+                  </p>
+                ))}
+              </figcaption>
+            </figure>
           )}
           {shows.graph && graph}
           {fold?.withoutRows && lanes}

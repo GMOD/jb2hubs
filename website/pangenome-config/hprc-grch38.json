@@ -17336,6 +17336,196 @@
           }
         }
       ]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg38_smn_genes",
+      "name": "SMN1 and SMN2, named by exon 7 (GRCh38)",
+      "assemblyNames": ["hg38"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "hg38.smn-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00099.1_smn_genes",
+      "name": "SMN1 and SMN2, named by exon 7 (HG00099#1)",
+      "assemblyNames": ["HG00099.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00099.1.smn-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG02984.1_smn_genes",
+      "name": "SMN1 and SMN2, named by exon 7 (HG02984#1)",
+      "assemblyNames": ["HG02984.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG02984.1.smn-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG02486.2_smn_genes",
+      "name": "SMN1 and SMN2, named by exon 7 (HG02486#2)",
+      "assemblyNames": ["HG02486.2"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG02486.2.smn-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00733.1_smn_genes",
+      "name": "SMN1 and SMN2, named by exon 7 (HG00733#1)",
+      "assemblyNames": ["HG00733.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00733.1.smn-genes.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00099.1_smn_check",
+      "name": "Whether reads support the assembly at SMN (HG00099#1)",
+      "assemblyNames": ["HG00099.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00099.1.smn-check.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG02984.1_smn_check",
+      "name": "Whether reads support the assembly at SMN (HG02984#1)",
+      "assemblyNames": ["HG02984.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG02984.1.smn-check.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG02486.2_smn_check",
+      "name": "Whether reads support the assembly at SMN (HG02486#2)",
+      "assemblyNames": ["HG02486.2"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG02486.2.smn-check.bed"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG00733.1_smn_check",
+      "name": "Whether reads support the assembly at SMN (HG00733#1)",
+      "assemblyNames": ["HG00733.1"],
+      "adapter": {
+        "type": "BedAdapter",
+        "uri": "HG00733.1.smn-check.bed"
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "hprc_smn_copies",
+      "name": "SMN1 and SMN2: GRCh38 and one haplotype of each common arrangement",
+      "assemblyNames": [
+        "hg38",
+        "HG00099.1",
+        "HG02984.1",
+        "HG02486.2",
+        "HG00733.1"
+      ],
+      "adapter": {
+        "type": "PAFAdapter",
+        "uri": "smn.paf",
+        "assemblyNames": [
+          "hg38",
+          "HG00099.1",
+          "HG02984.1",
+          "HG02486.2",
+          "HG00733.1"
+        ],
+        "assemblyNameToPanSN": {
+          "hg38": "GRCh38#0",
+          "HG00099.1": "HG00099#1",
+          "HG02984.1": "HG02984#1",
+          "HG02486.2": "HG02486#2",
+          "HG00733.1": "HG00733#1"
+        }
+      },
+      "displays": [
+        {
+          "type": "MultiWaySyntenyDisplay",
+          "displayId": "hprc_smn_copies-MultiWaySyntenyDisplay",
+          "rows": {
+            "labels": {
+              "hg38": "Reference genome"
+            }
+          },
+          "laneGeneTracks": ["{assembly}_smn_genes"],
+          "laneTracks": [
+            {
+              "name": "",
+              "tracks": ["{assembly}_smn_check"],
+              "height": 8,
+              "marks": [
+                {
+                  "mark": "rect",
+                  "encoding": {
+                    "color": {
+                      "field": "name",
+                      "legend": {
+                        "title": "Do reads support the assembly?"
+                      },
+                      "scale": {
+                        "type": "ordinal",
+                        "domain": [
+                          "reads agree",
+                          "reads cannot be placed",
+                          "possible error"
+                        ],
+                        "range": ["#8fc79a", "#cfd3d7", "#f08c00"]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "encoding": {
+            "color": {
+              "field": "name",
+              "scale": {
+                "type": "ordinal",
+                "domain": ["SMN1", "SMN2", "SMN, no exon 7"],
+                "range": ["#d6431f", "#1f6fd6", "#8a5cc4"],
+                "unknown": "#9aa0a6"
+              }
+            }
+          },
+          "axis": {
+            "show": false
+          },
+          "ribbons": {
+            "encoding": {
+              "color": {
+                "field": "strand",
+                "scale": {
+                  "domain": ["1", "-1"],
+                  "names": [
+                    "Aligns in the same direction",
+                    "Aligns in the opposite direction"
+                  ],
+                  "range": ["tomato", "cornflowerblue"]
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

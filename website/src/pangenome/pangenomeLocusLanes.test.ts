@@ -193,6 +193,7 @@ const OWN_LANES = [
   'hprc amy1',
   'hprc c4',
   'hprc pga',
+  'hprc smn',
   'arabidopsis rpm1',
   'arabidopsis hpa1',
   'rice gl7',
@@ -491,6 +492,79 @@ test("a copy locus's page opens its lanes and never the walks' graph, which draw
     assert.equal(read.reading, undefined)
     assert.ok(!read.wrongCopy)
     assert.ok(read.alleles.some(a => a.id === `${id}-copies`))
+  }
+})
+
+test("SMN's rows have the genes their labels say, on assemblies that reads support", async t => {
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError('no network')),
+  )
+  const { rows, about } = HPRC_DATASET.loci.find(l => l.id === 'smn')!.lanes!
+  const bed = (row: string, kind: string) =>
+    readFileSync(
+      new URL(
+        `../../pangenome-config/hprc-grch38/${row === 'GRCh38' ? 'hg38' : row.replace('#', '.')}.smn-${kind}.bed`,
+        import.meta.url,
+      ),
+      'utf8',
+    )
+      .trim()
+      .split('\n')
+      .map(l => l.split('\t'))
+  const counted: number[] = []
+  for (const { name, label, contig, start, end, genes } of rows) {
+    const drawn = bed(name, 'genes')
+    for (const [seq, from, to] of drawn) {
+      assert.equal(seq, contig, name)
+      assert.ok(Number(from) >= start && Number(to) <= end, name)
+    }
+    const smn = drawn.map(g => g[3]!).filter(g => g.startsWith('SMN'))
+    assert.equal(smn.join(', '), genes)
+    if (name === 'GRCh38') {
+      assert.equal(label, 'Reference genome')
+    } else {
+      const [, says, n, of] = /^(.+): (\d+) of (\d+) chromosomes$/.exec(label!)!
+      assert.deepEqual(
+        smn.toSorted(),
+        {
+          'SMN1 alone': ['SMN1'],
+          'SMN2 and SMN1': ['SMN1', 'SMN2'],
+          'SMN1 twice': ['SMN1', 'SMN1'],
+          'SMN1 and an SMN gene without exon 7': ['SMN, no exon 7', 'SMN1'],
+        }[says!],
+        name,
+      )
+      assert.equal(of, '438')
+      counted.push(Number(n))
+      // the check covers the row end to end, and the page says it has no error
+      const strip = bed(name, 'check')
+      assert.equal(Number(strip[0]![1]), start)
+      assert.equal(Number(strip.at(-1)![2]), end)
+      assert.ok(strip.every((s, i) => i === 0 || s[1] === strip[i - 1]![2]))
+      const bp = (kind: string) =>
+        strip
+          .filter(s => s[3] === kind)
+          .reduce((sum, s) => sum + Number(s[2]) - Number(s[1]), 0)
+      assert.equal(
+        bp('reads agree') + bp('reads cannot be placed'),
+        end - start,
+      )
+      assert.ok(bp('reads agree') > 0.97 * (end - start), name)
+    }
+  }
+  assert.deepEqual(counted, [71, 295, 56, 7])
+  assert.equal(438 - counted.reduce((a, b) => a + b), 9)
+  assert.match(about.join(' '), /Nine of the 438 /)
+
+  const examples = pangenomeExamples(HPRC_DATASET)
+  for (const typed of ['SMN', 'smn1', 'SMN2']) {
+    const read = await regionAnswer(HPRC_DATASET, examples, typed)
+    assert.equal(read.example?.id, 'smn', typed)
+    assert.deepEqual(read.launches, [])
+    assert.equal(read.reading, undefined)
+    assert.ok(read.alleles.some(a => a.id === 'smn-copies'))
+    const fold = lanesFold(HPRC_DATASET, read, { unplaced: true })
+    assert.ok(fold?.alone && fold.startsOpen && !fold.figure)
   }
 })
 

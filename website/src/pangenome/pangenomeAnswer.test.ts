@@ -243,16 +243,18 @@ test('only the windows on a wrong copy are withheld', () => {
   )
 })
 
-test('the change check reads the walks at a locus whose page shows a figure in their place', () => {
+test('the change check reads the walks at a locus whose own lanes stand for it', () => {
   const lanes = (loci: PangenomeDataset['loci']) =>
     loci.find(l => l.id === 'amy2b')!.lanes
   assert.ok(lanes(DOG_DATASET.loci)?.figure)
   assert.equal(lanes(withWrongCopies(DOG_DATASET).loci), undefined)
-  // AMY1 has lanes and no figure, and keeps them
-  const own = HPRC_DATASET.loci.filter(l => l.lanes && !l.lanes.figure)
-  assert.ok(own.length > 0)
+  // AMY1's lanes do not stand for it, so it keeps them, and SMN's do
   const { loci } = withWrongCopies(HPRC_DATASET)
-  assert.ok(own.every(o => loci.some(l => l.id === o.id && l.lanes)))
+  assert.ok(HPRC_DATASET.loci.find(l => l.id === 'smn')!.lanes)
+  assert.deepEqual(
+    loci.filter(l => l.lanes).map(l => l.id),
+    ['amy1'],
+  )
 })
 
 test('the haplotypes misread at a locus are those of the windows touching it', () => {

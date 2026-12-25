@@ -21,6 +21,7 @@ import {
   onWrongCopy,
   regionLaunches,
 } from './pangenomeLinks.ts'
+import { lanesAlone } from './pangenomeLocusLanes.ts'
 import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
 import { referenceRowLabel } from './pangenomeProse.ts'
 import {
@@ -346,9 +347,10 @@ export async function regionAnswer(
   // walks, so the page does not read them: AMY1's read took seconds only to
   // say its changes are not listed.
   const own = locusLanesOf(dataset, { example })
-  // A figure and lanes made from the assemblies' own sequence are true where the
+  // Lanes made from the assemblies' own sequence are true where the
   // walks are not (C4)
-  const askedWrong = !own?.figure && onWrongCopy(dataset, placedRegion)
+  const alone = lanesAlone(own)
+  const askedWrong = !alone && onWrongCopy(dataset, placedRegion)
   const [answered, askedGenes] = await Promise.all([
     isWide(placedRegion) || own || askedWrong
       ? { ...unread, formsError: undefined }
@@ -365,7 +367,7 @@ export async function regionAnswer(
   ])
   // A window beside the locus whose changes run into it reads on over it
   const wrongCopy =
-    askedWrong || (!own?.figure && onWrongCopy(dataset, answered.region))
+    askedWrong || (!alone && onWrongCopy(dataset, answered.region))
   const { reading, region, alleles, formsError } = wrongCopy
     ? { ...unread, alleles: [], formsError: undefined }
     : answered
@@ -403,9 +405,9 @@ export async function regionAnswer(
     reading,
     formsError,
     wrongCopy,
-    // a locus with a figure of its graph opens its lanes alone (LocusLanes)
+    // a locus whose lanes stand for it opens them alone
     launches:
-      wrongCopy || own?.figure
+      wrongCopy || alone
         ? []
         : regionLaunches(
             dataset,
@@ -538,6 +540,7 @@ export function lanesFold(
       expectedHeight: (own.rowHeight ?? lanePitch(true)) * own.rows.length,
       about: own.about,
       figure: own.figure,
+      alone: lanesAlone(own),
       note: undefined,
       withoutRows: true,
       // nothing else on the page to see, so it starts open
@@ -557,6 +560,7 @@ export function lanesFold(
           (syntenyLanes(answer, dataset.reference.label).length + 1),
         about: undefined,
         figure: undefined,
+        alone: false,
         note: dataset.graphBrowser.laneGenes?.drawn,
         withoutRows: false,
         startsOpen: false,

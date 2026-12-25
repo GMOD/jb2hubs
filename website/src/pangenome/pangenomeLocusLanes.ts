@@ -39,9 +39,12 @@ export interface LocusLanes {
   rows: readonly LocusRow[]
   // the lanes' heading
   title: string
-  // The graph of the locus. With one, the page opens the lanes and never the
-  // walks' graph, in JBrowse either, and does not say its changes are unlisted
+  // The graph of the locus. With one, the lanes stand for the locus
+  // (`lanesAlone`)
   figure?: LocusFigure
+  // The lanes stand for the locus with no figure (`lanesAlone`): SMN's graph is
+  // a bare thread, so there is none to draw or to open
+  alone?: boolean
   // how to read the lanes and what they leave out, a paragraph each,
   // printed above them where they show as they open
   about: readonly string[]
@@ -54,6 +57,11 @@ export interface LocusLanes {
   // prints them above at every width
   inlineFrom?: number
 }
+
+// Whether the page opens the lanes and never the walks' graph, in JBrowse
+// either, and does not say its changes are unlisted
+export const lanesAlone = (lanes?: LocusLanes) =>
+  lanes !== undefined && (lanes.figure !== undefined || lanes.alone === true)
 
 // A row's `rows.spans` value: a 1-based locstring, `[rev]` for a row drawn
 // reversed. Bare digits, as `locOf` writes a window.

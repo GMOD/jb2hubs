@@ -120,6 +120,7 @@ const { graphRow } = await site('pangenomePanels.ts')
 const { locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
+const { lanesAlone } = await site('pangenomeLocusLanes.ts')
 const { WIDE_WINDOW_NOTE, isWide } = await site('pangenomeWindow.ts')
 const { pangenomeExamples, unlistedExamples } = await site(
   'pangenomeExamples.ts',
@@ -688,7 +689,9 @@ async function mapShown(page, { unmapped, own }) {
       unmapped
         ? '.ui-answer, .ui-error'
         : own
-          ? '.ui-locus-figure, .ui-error'
+          ? own.figure
+            ? '.ui-locus-figure, .ui-error'
+            : '.ui-lanes-fold, .ui-error'
           : '.ui-lanes, .ui-refused, .ui-no-graph, .ui-error',
       { timeout: TIMEOUT },
     )
@@ -797,7 +800,7 @@ async function expectedCase(example) {
   const answer = await regionAnswer(DATASET, allExamples, example.region)
   const { region, reading } = answer
   const own = locusLanesOf(DATASET, answer)
-  if (own?.figure) {
+  if (lanesAlone(own)) {
     return { own }
   }
   const reads = unmappedAs(answer)
@@ -911,7 +914,8 @@ const refusedAs = value => e => {
 
 // Each of the four cases: rows iff the row test passes, the graph iff the
 // graph tests pass, and the note of the case
-// A locus with a figure of its graph (LocusLanes): the figure drawn, its own
+// A locus whose lanes stand for it (`lanesAlone`): its figure drawn, where it
+// has one, its own
 // lanes open under it with every row, the JBrowse button, and nothing read off
 // the walks, which draw it wrongly or do not say what it shows
 // a size alone: puppeteer reloads a page it turns into a mobile one
@@ -963,6 +967,14 @@ async function checkOwnOnPhone(page, own) {
   }
 }
 
+// A line of the lanes' text that is a row's name: alone, or with the contig and
+// coordinates the display writes after a name above its row, which the lanes page
+// hides with a stylesheet and the text keeps
+const namesRow = (line, label) =>
+  line === label ||
+  (line.startsWith(`${label} `) &&
+    /^\S+:[\d,]+\.\.[\d,]+$/.test(line.slice(label.length + 1)))
+
 async function checkOwn(page, own) {
   const lanes = await page
     .waitForFunction(
@@ -988,7 +1000,7 @@ async function checkOwn(page, own) {
     const img = document.querySelector('figure.ui-locus-figure img')
     await img?.decode().catch(() => undefined)
     return img ? { src: img.src === src, width: img.naturalWidth } : undefined
-  }, own.figure.src)
+  }, own.figure?.src)
   const labels = own.rows.map(r => r.label ?? r.name)
   const drawn = await (
     await page.$('.ui-lanes-frame')
@@ -1005,12 +1017,12 @@ async function checkOwn(page, own) {
       }),
     )
   return [
-    ...(figure?.src && figure.width > 0
+    ...(!own.figure || (figure?.src && figure.width > 0)
       ? []
       : [`its figure ${own.figure.src} is not drawn`]),
     ...(lanes === 'ready' ? [] : [`its lanes: ${lanes}`]),
     ...labels
-      .filter(label => !drawn?.text.includes(label))
+      .filter(label => !drawn?.text.some(line => namesRow(line, label)))
       .map(label => `its lanes have no row "${label}"`),
     ...(drawn?.notices ?? []).map(n => `its lanes say "${n}"`),
     ...(seen.opens ? [] : ['no "Open in JBrowse"']),

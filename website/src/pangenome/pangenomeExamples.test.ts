@@ -22,7 +22,6 @@ test('a locus is an example under its own name, on its launch window', () => {
       'mhc-hla',
       'amy1',
       'lpa',
-      'smn',
       'kir',
       'fcgr',
       'mns',
@@ -33,8 +32,7 @@ test('a locus is an example under its own name, on its launch window', () => {
       'defb',
     ],
   )
-  assert.equal(examples.length, 10)
-  assert.ok(!examples.some(e => e.id === 'smn'))
+  assert.equal(examples.length, 11)
   assert.deepEqual(
     examples.find(e => e.id === 'pga'),
     {

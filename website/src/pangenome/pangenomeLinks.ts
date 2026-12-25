@@ -10,7 +10,11 @@ import {
 import { specUrl } from '../components/jbrowseLinks.ts'
 import { catalogRows } from './pangenomeCatalogs.ts'
 import { knownAllelesTrack } from './pangenomeKnownAlleles.ts'
-import { locusLanesRows, locusLanesWindow } from './pangenomeLocusLanes.ts'
+import {
+  lanesAlone,
+  locusLanesRows,
+  locusLanesWindow,
+} from './pangenomeLocusLanes.ts'
 import { MAX_FULL_GRAPH_BP, isWide } from './pangenomeWindow.ts'
 
 import type {
@@ -464,8 +468,8 @@ export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
   )
 
 // The dataset with no locus or haplotype withheld, for the checks that hold the reader and
-// the drawing to the walk file, which these windows still test. A locus with a figure of its
-// graph loses its own lanes too, since the page reads no walks there (dog AMY2B)
+// the drawing to the walk file, which these windows still test. A locus whose lanes
+// stand for it loses them too, since the page reads no walks there (dog AMY2B)
 export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
   dataset: T,
 ): T => ({
@@ -474,7 +478,7 @@ export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
     ...l,
     wrongCopy: undefined,
     misread: undefined,
-    lanes: l.lanes?.figure ? undefined : l.lanes,
+    lanes: lanesAlone(l.lanes) ? undefined : l.lanes,
   })),
 })
 
