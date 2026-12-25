@@ -151,6 +151,22 @@ test('a gene CAT names only by an Ensembl or novel-gene id, or not at all, is dr
     ),
     row('transcript', 301, 400, 'ID=T4'),
     row('exon', 301, 400, 'Parent=T4'),
+    row(
+      'gene',
+      321,
+      360,
+      'ID=HG01943_pa_G0041310;gene_name=HG01943_pa_G0041310',
+    ),
+    row('transcript', 321, 360, 'ID=T6'),
+    row('exon', 321, 360, 'Parent=T6'),
+    row(
+      'gene',
+      361,
+      399,
+      'ID=HG01943_ma_G0000017;gene_name=HG01943_ma_G0000017',
+    ),
+    row('transcript', 361, 399, 'ID=T7'),
+    row('exon', 361, 399, 'Parent=T7'),
     row('gene', 401, 500, 'ID=G3;gene_name=GSTM4'),
     row('transcript', 401, 500, 'ID=T3'),
     row('exon', 401, 500, 'Parent=T3'),
@@ -162,7 +178,7 @@ test('a gene CAT names only by an Ensembl or novel-gene id, or not at all, is dr
     result.models.map(t => t.name),
     ['GSTM4', 'Y_RNA'],
   )
-  assert.equal(result.unnamed, 3)
+  assert.equal(result.unnamed, 5)
 })
 
 test('Ensembl canonical transcript stands for its gene over a longer isoform', () => {
