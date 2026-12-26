@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   MAX_GENE_SPAN,
   bed12,
+  bed12Model,
   catGeneModelReader,
   gencodeGeneModelReader,
   liftoffGeneModelReader,
@@ -670,4 +671,23 @@ test('a Liftoff exon before its transcript is refused', () => {
       ]),
     /precedes its transcript/,
   )
+})
+
+test('a published row read back prints the row it was', () => {
+  for (const published of [
+    'CM1.1\t100\t900\tCYP2D6\t0\t-\t150\t410\t0\t3\t60,10,40\t0,300,760',
+    'CM1.1\t950\t990\tNDUFA6-DT\t0\t+\t950\t950\t0\t1\t40\t0',
+  ]) {
+    assert.equal(bed12(bed12Model(published)), published)
+  }
+  assert.deepEqual(
+    bed12Model(
+      'CM1.1\t100\t900\tCYP2D6\t0\t-\t150\t410\t0\t3\t60,10,40\t0,300,760',
+    ).cds,
+    [
+      [150, 160],
+      [400, 410],
+    ],
+  )
+  assert.throws(() => bed12Model('CM1.1\t100\t900\tCYP2D6'))
 })

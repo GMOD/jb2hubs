@@ -2097,6 +2097,12 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
     coding base between the ends of FCGR2A and FCGR2C, is borne out by bases of
     the intron before it. All 2,326 FCGR2 and FCGR3 genes of the 459 haplotypes
     counted by other code read the same (2026-12-26).
+- **The build box is not needed to change a name or add a copy** (2026-12-26).
+  `FROM_PUBLISHED=1` starts `buildHprcGenes.sh` from the files hosted now, 1 GB,
+  where a full build starts from 50 GB of annotation. On seven haplotypes,
+  HG002#1 among them, the two gave the same bytes. It uploads nothing. The full
+  build's last step is a sync, which deletes what the folder lacks, so copy the
+  changed files up by hand.
 - **CAT gives some copies no model, which draws as a deletion.** On 2026-12-25
   213 of 462 haplotypes lacked a CYP2D6 they have, 158 of them their only one,
   and two rows of the CYP2D6 page showed a duplication as one gene. The loci in

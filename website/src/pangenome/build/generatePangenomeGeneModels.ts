@@ -15,7 +15,13 @@
 //   node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <hg002.v1.1.loff.pat.gff.gz>
 //     [--locus-genes <locus-genes.jsonl> --haplotype HG002#1]
 //     [--bases <work dir> --haplotype HG002#1]
+//   node src/pangenome/build/generatePangenomeGeneModels.ts --published <HG00097.1.genes.bed.gz>
+//     [--walks <GRCh38.walks.gz> --haplotype HG00097#1]
+//     [--locus-genes <locus-genes.jsonl> --haplotype HG00097#1]
+//     [--bases <work dir> --haplotype HG00097#1]
 //   node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>
+// `--published` starts from a file this program wrote, in place of the
+// annotation it reduced: the locus genes and the names are given again over it.
 import fs from 'fs'
 import path from 'path'
 import readline from 'readline'
@@ -24,7 +30,6 @@ import zlib from 'zlib'
 
 import {
   RegionTooLargeError,
-  WalkFile,
   panSNContig,
   panSNHaplotype,
   walksKept,
@@ -35,6 +40,7 @@ import { assemblyBasesReader } from './pangenomeAssemblyBases.ts'
 import {
   MAX_GENE_SPAN,
   bed12,
+  bed12Model,
   catGeneModelReader,
   gencodeGeneModelReader,
   liftoffGeneModelReader,
@@ -47,6 +53,7 @@ import {
   spansToPlace,
 } from './pangenomeGeneNames.ts'
 import { isLocusModelRow, mergeLocusModels } from './pangenomeLocusGenes.ts'
+import { walksAt } from './pangenomeWalksAt.ts'
 
 import type { GeneModel, Placement, Placements } from './pangenomeGeneModels.ts'
 
@@ -54,6 +61,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     liftoff: { type: 'string' },
+    published: { type: 'string' },
     reference: { type: 'string' },
     walks: { type: 'string' },
     'locus-genes': { type: 'string' },
@@ -62,24 +70,26 @@ const { values, positionals } = parseArgs({
   },
 })
 const [input, gencode] = positionals
-const { liftoff } = values
+const { liftoff, published } = values
 const gencodeOnly = values.reference
 const locusGenes = values['locus-genes']
 if (
   (gencodeOnly
     ? positionals.length ||
       liftoff ||
+      published ||
       values.walks ||
       locusGenes ||
       values.bases
-    : liftoff
-      ? positionals.length || values.walks
+    : (liftoff ?? published)
+      ? positionals.length || (liftoff && (values.walks || published))
       : !input || !gencode || positionals.length > 2) ||
   (!values.walks && !locusGenes && !values.bases) !== !values.haplotype
 ) {
   throw new Error(
     'usage: node src/pangenome/build/generatePangenomeGeneModels.ts <cat.gff3.gz> <gencode.v48.gff3.gz> [--walks <walks.gz>] [--locus-genes <locus-genes.jsonl>] [--bases <work dir>] [--haplotype <sample#hap>]\n' +
       '       node src/pangenome/build/generatePangenomeGeneModels.ts --liftoff <loff.gff.gz> [--locus-genes <locus-genes.jsonl>] [--bases <work dir>] [--haplotype <sample#hap>]\n' +
+      '       node src/pangenome/build/generatePangenomeGeneModels.ts --published <genes.bed.gz> [--walks <walks.gz>] [--locus-genes <locus-genes.jsonl>] [--bases <work dir>] [--haplotype <sample#hap>]\n' +
       '       node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>',
   )
 }
@@ -97,7 +107,7 @@ async function place(
   haplotype: string,
   spans: Map<string, Placement>,
 ) {
-  const walks = new WalkFile({ walksPath: walksFile })
+  const walks = walksAt(walksFile)
   if (!(await walks.getHeader()).haplotypes.includes(haplotype)) {
     return undefined
   }
@@ -208,12 +218,25 @@ async function gencodeModels(gencodeGff: string) {
   }
 }
 
-const source = gencodeOnly ?? liftoff ?? input!
+async function publishedModels(bed: string) {
+  const models: GeneModel[] = []
+  for await (const line of gunzipLines(bed)) {
+    models.push(bed12Model(line))
+  }
+  if (!models.length) {
+    throw new Error(`${bed} holds no gene models`)
+  }
+  return { models, summary: 'read as published' }
+}
+
+const source = gencodeOnly ?? liftoff ?? published ?? input!
 const annotated: { models: GeneModel[]; summary: string } = gencodeOnly
   ? await gencodeModels(gencodeOnly)
   : liftoff
     ? await liftoffModels(liftoff)
-    : await catModels(input!, gencode!)
+    : published
+      ? await publishedModels(published)
+      : await catModels(input!, gencode!)
 const locusModels = locusGenes
   ? fs
       .readFileSync(locusGenes, 'utf8')

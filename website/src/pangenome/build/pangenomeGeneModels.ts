@@ -516,3 +516,35 @@ export function bed12(t: GeneModel) {
     exons.map(([s]) => s - t.start).join(','),
   ].join('\t')
 }
+
+// The model a `bed12` row states, so a published file can stand for the
+// annotation it was reduced from: its CDS is what its exons hold of the coding
+// span
+export function bed12Model(line: string): GeneModel {
+  const f = line.split('\t')
+  if (f.length !== 12) {
+    throw new Error(`not a BED12 row: ${line}`)
+  }
+  const start = Number(f[1])
+  const end = Number(f[2])
+  const thickStart = Number(f[6])
+  const thickEnd = Number(f[7])
+  const sizes = f[10]!.split(',').map(Number)
+  const starts = f[11]!.split(',').map(Number)
+  const exons = sizes.map((size, i): Range => {
+    const from = start + starts[i]!
+    return [from, from + size]
+  })
+  return {
+    id: f[3]!,
+    name: f[3]!,
+    refName: f[0]!,
+    start,
+    end,
+    strand: f[5]!,
+    exons,
+    cds: exons
+      .map(([s, e]): Range => [Math.max(s, thickStart), Math.min(e, thickEnd)])
+      .filter(([s, e]) => s < e),
+  }
+}

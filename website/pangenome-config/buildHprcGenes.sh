@@ -49,6 +49,15 @@
 #   HPRC_GENES_DIR  work dir (default /mnt/sdb/cdiesh/hprcCatGenes)
 #   JOBS            haplotypes processed at once (default 8)
 #   PUBLISH=0       build and write the README, then stop before the sync
+#   FROM_PUBLISHED=1  start from the gene files published now, in place of the
+#                   CAT and Liftoff annotations they were reduced from: about
+#                   2 GB of disk and no build box. It finds the locus genes and
+#                   names the genes again, which is all that a change to
+#                   pangenomeLocusGenes.ts or pangenomeGeneNames.ts changes. A
+#                   change to pangenomeGeneModels.ts needs the full build. It
+#                   gave seven haplotypes the bytes a full build gives them.
+#                   It publishes nothing: it lists the files whose genes
+#                   changed in <work dir>/changed.txt, to copy up by hand.
 set -euo pipefail
 cd "$(dirname "$0")"
 source ../../lib/common.sh
@@ -63,16 +72,22 @@ WALKS_URL=https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.wal
 DEST=jbrowse-data:jbrowse.org/pangenome/hprc-grch38/genes
 CONVERTER="$(pwd)/../src/pangenome/build/generatePangenomeGeneModels.ts"
 LOCUS_GENERATOR="$(pwd)/../src/pangenome/build/generatePangenomeLocusGenes.ts"
-CONVERTER_HASH=$(source_tree_hash ../.. \
-  website/src/pangenome/build/generatePangenomeGeneModels.ts \
-  website/src/pangenome/build/generatePangenomeLocusGenes.ts \
-  website/src/pangenome/build/pangenomeHprcIndex.ts \
-  website/src/pangenome/build/pangenomeGeneModels.ts \
-  website/src/pangenome/build/pangenomeGeneNames.ts \
-  website/src/pangenome/build/pangenomeAssemblyBases.ts \
-  website/src/pangenome/pangenomeGff3.ts \
-  website/src/pangenome/build/pangenomeLocusGenes.ts \
-  website/pangenome-config/buildHprcGenes.sh)
+PUBLISHED_URL=https://jbrowse.org/pangenome/hprc-grch38/genes
+FROM_PUBLISHED="${FROM_PUBLISHED:-0}"
+CONVERTER_HASH=from-published
+if [ "$FROM_PUBLISHED" = 0 ]; then
+  CONVERTER_HASH=$(source_tree_hash ../.. \
+    website/src/pangenome/build/generatePangenomeGeneModels.ts \
+    website/src/pangenome/build/generatePangenomeLocusGenes.ts \
+    website/src/pangenome/build/pangenomeHprcIndex.ts \
+    website/src/pangenome/build/pangenomeGeneModels.ts \
+    website/src/pangenome/build/pangenomeGeneNames.ts \
+    website/src/pangenome/build/pangenomeAssemblyBases.ts \
+    website/src/pangenome/pangenomeGff3.ts \
+    website/src/pangenome/build/pangenomeLocusGenes.ts \
+    website/src/pangenome/build/pangenomeWalksAt.ts \
+    website/pangenome-config/buildHprcGenes.sh)
+fi
 
 assert_bgzip_toolchain
 for tool in minimap2 samtools; do
@@ -81,14 +96,18 @@ for tool in minimap2 samtools; do
     exit 1
   fi
 done
-mkdir -p "$WORK/raw" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus"
+mkdir -p "$WORK/raw" "$WORK/published" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus"
 exec > >(tee -a "$WORK/build.log") 2>&1
 log "Building gene models in $WORK"
 
 curl -fsSL -o "$WORK/cat_index.csv" "$CAT_INDEX"
 GENCODE="$WORK/${GENCODE_URL##*/}"
 GENCODE_ALT="$WORK/${GENCODE_ALT_URL##*/}"
-for url in "$GENCODE_URL" "$GENCODE_ALT_URL"; do
+GENCODE_URLS=("$GENCODE_ALT_URL")
+if [ "$FROM_PUBLISHED" = 0 ]; then
+  GENCODE_URLS+=("$GENCODE_URL")
+fi
+for url in "${GENCODE_URLS[@]}"; do
   file="$WORK/${url##*/}"
   if [ ! -f "$file" ]; then
     curl -fsS -o "$file.part" "$url"
@@ -96,24 +115,32 @@ for url in "$GENCODE_URL" "$GENCODE_ALT_URL"; do
   fi
 done
 
-WALKS="$WORK/walks/${WALKS_URL##*/}"
-curl -fsS -o "$WALKS.idx.part" "$WALKS_URL.idx"
-if [ ! -f "$WALKS" ] || ! cmp -s "$WALKS.idx.part" "$WALKS.idx"; then
-  curl -fsS -o "$WALKS.part" "$WALKS_URL"
-  mv "$WALKS.part" "$WALKS"
+if [ "$FROM_PUBLISHED" = 1 ]; then
+  WALKS="$WORK/walks/${WALKS_URL##*/}"
+  if [ ! -f "$WALKS" ]; then
+    WALKS=$WALKS_URL
+  fi
+  BUILD_STAMP=from-published
+else
+  WALKS="$WORK/walks/${WALKS_URL##*/}"
+  curl -fsS -o "$WALKS.idx.part" "$WALKS_URL.idx"
+  if [ ! -f "$WALKS" ] || ! cmp -s "$WALKS.idx.part" "$WALKS.idx"; then
+    curl -fsS -o "$WALKS.part" "$WALKS_URL"
+    mv "$WALKS.part" "$WALKS"
+  fi
+  mv "$WALKS.idx.part" "$WALKS.idx"
+  # Both converters cut walks with gfa-tabix, whose majors have changed what a
+  # cut returns, so its installed version is part of what built a file.
+  GFA_TABIX_VERSION=$(jq -r .version ../node_modules/@gmod/gfa-tabix/package.json)
+  BUILD_STAMP="$CONVERTER_HASH gfa-tabix@$GFA_TABIX_VERSION $(xxhsum -H3 "$WALKS.idx" 2>/dev/null | awk '{print $NF}')"
 fi
-mv "$WALKS.idx.part" "$WALKS.idx"
-# Both converters cut walks with gfa-tabix, whose majors have changed what a
-# cut returns, so its installed version is part of what built a file.
-GFA_TABIX_VERSION=$(jq -r .version ../node_modules/@gmod/gfa-tabix/package.json)
-BUILD_STAMP="$CONVERTER_HASH gfa-tabix@$GFA_TABIX_VERSION $(xxhsum -H3 "$WALKS.idx" 2>/dev/null | awk '{print $NF}')"
 
 LOCUS_GENES="$WORK/locus/locus-genes.jsonl"
 built=''
 if [ -f "$WORK/stamps/locus-genes" ]; then
   read -r built <"$WORK/stamps/locus-genes"
 fi
-if [ ! -f "$LOCUS_GENES" ] || [ "$built" != "$BUILD_STAMP" ]; then
+if [ "$FROM_PUBLISHED" = 1 ] || [ ! -f "$LOCUS_GENES" ] || [ "$built" != "$BUILD_STAMP" ]; then
   node --no-warnings=ExperimentalWarning "$LOCUS_GENERATOR" \
     "$WALKS" "$GENCODE_ALT" "$WORK/locus" >"$LOCUS_GENES.part"
   mv "$LOCUS_GENES.part" "$LOCUS_GENES"
@@ -142,7 +169,11 @@ built=''
 if [ -f "$WORK/stamps/GRCh38.converter" ]; then
   read -r built <"$WORK/stamps/GRCh38.converter"
 fi
-if [ ! -f "$REFERENCE_GENES" ] || [ "$built" != "$CONVERTER_HASH" ]; then
+if [ "$FROM_PUBLISHED" = 1 ]; then
+  for suffix in '' .tbi .csi; do
+    curl -fsS -o "$REFERENCE_GENES$suffix" "$PUBLISHED_URL/GRCh38.genes.bed.gz$suffix"
+  done
+elif [ ! -f "$REFERENCE_GENES" ] || [ "$built" != "$CONVERTER_HASH" ]; then
   node --no-warnings=ExperimentalWarning "$CONVERTER" --reference "$GENCODE" |
     LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$REFERENCE_GENES.part"
   index_genes "$REFERENCE_GENES"
@@ -161,8 +192,12 @@ build_genes() {
   if [ -f "$stamp" ]; then
     read -r built <"$stamp"
   fi
-  if [ -f "$out" ] && [ -f "$out.tbi" ] && [ "$built" = "$BUILD_STAMP" ]; then
+  if [ "$FROM_PUBLISHED" = 0 ] && [ -f "$out" ] && [ -f "$out.tbi" ] && [ "$built" = "$BUILD_STAMP" ]; then
     return
+  fi
+  if [ "$FROM_PUBLISHED" = 1 ]; then
+    raw="$WORK/published/$assembly.genes.bed.gz"
+    url="$PUBLISHED_URL/$assembly.genes.bed.gz"
   fi
   if [ ! -f "$raw" ]; then
     curl -fsS -o "$raw.part" "$url"
@@ -171,6 +206,14 @@ build_genes() {
   local input=("$raw" "$GENCODE" --walks "$WALKS")
   if [ "$source" = liftoff ]; then
     input=(--liftoff "$raw")
+  fi
+  if [ "$FROM_PUBLISHED" = 1 ]; then
+    input=(--published "$raw")
+    # RHD and RHCE are named by their place too, as in the full build, which
+    # gives HG002 none
+    if [ "$source" = cat ]; then
+      input+=(--walks "$WALKS")
+    fi
   fi
   node --no-warnings=ExperimentalWarning "$CONVERTER" "${input[@]}" \
     --locus-genes "$LOCUS_GENES" \
@@ -181,7 +224,7 @@ build_genes() {
   echo "$BUILD_STAMP" >"$stamp"
 }
 export -f build_genes
-export WORK CONVERTER BUILD_STAMP GENCODE WALKS LOCUS_GENES
+export WORK CONVERTER BUILD_STAMP GENCODE WALKS LOCUS_GENES FROM_PUBLISHED PUBLISHED_URL
 
 # `HG00097.1` is the assembly for PanSN `HG00097#1`; the index is keyed by
 # sample and haplotype number.
@@ -387,6 +430,16 @@ EOF
 ./checkHprcGeneNames.py "$WORK/genes"
 ./checkHprcKirNames.py "$WORK/genes"
 
+if [ "$FROM_PUBLISHED" = 1 ]; then
+  # by their rows, since another bgzip writes the same rows as other bytes
+  for out in "$WORK"/genes/*.genes.bed.gz; do
+    if ! cmp -s <(bgzip -dc "$out") <(curl -fsS "$PUBLISHED_URL/${out##*/}" | bgzip -dc); then
+      echo "${out##*/}"
+    fi
+  done >"$WORK/changed.txt"
+  log "FROM_PUBLISHED=1: $(wc -l <"$WORK/changed.txt") file(s) of $WORK/genes differ from those published, listed in $WORK/changed.txt; not synced"
+  exit 0
+fi
 if [ "${PUBLISH:-1}" = 0 ]; then
   log "PUBLISH=0: built in $WORK/genes, not synced to $DEST"
   exit 0

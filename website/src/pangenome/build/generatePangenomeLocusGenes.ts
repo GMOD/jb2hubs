@@ -5,7 +5,7 @@
 // of the walk from HPRC's bgzipped assembly, splices GENCODE's alt-contig
 // transcripts onto it with minimap2, and writes a line per locus to stderr and
 // <work dir>/summary.txt, beside the fetched bases.
-//   node src/pangenome/build/generatePangenomeLocusGenes.ts <GRCh38.walks.gz>
+//   node src/pangenome/build/generatePangenomeLocusGenes.ts <GRCh38.walks.gz, or its url>
 //     <gencode.v48.chr_patch_hapl_scaff.annotation.gff3.gz> <work dir>
 import { execFile } from 'child_process'
 import fs from 'fs'
@@ -14,7 +14,7 @@ import readline from 'readline'
 import { promisify } from 'util'
 import zlib from 'zlib'
 
-import { WalkFile, panSNContig, panSNHaplotype } from '@gmod/gfa-tabix'
+import { panSNContig, panSNHaplotype } from '@gmod/gfa-tabix'
 import { mapWithConcurrency, myfetchtextWithRetry } from 'hubtools'
 
 import {
@@ -28,6 +28,7 @@ import {
   spliced,
   windowHit,
 } from './pangenomeLocusGenes.ts'
+import { walksAt } from './pangenomeWalksAt.ts'
 
 import type { Stretch } from './pangenomeAssemblyBases.ts'
 import type { LocusModel } from './pangenomeLocusGenes.ts'
@@ -116,7 +117,7 @@ interface Window extends Stretch {
   locus: string
 }
 
-const walks = new WalkFile({ walksPath: walksFile })
+const walks = walksAt(walksFile)
 const windows = new Map<string, Window[]>()
 for (const locus of GENE_LOCI) {
   const refName = await walks.getSequenceName('GRCh38', locus.window.refName)
