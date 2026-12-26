@@ -1,9 +1,11 @@
 import assert from 'node:assert'
 import { mock, test } from 'node:test'
 
+import { delay } from '../lib/delay.ts'
 import {
   canonicalCandidate,
   collapsedLoc,
+  fetchGeneStructure,
   fetchUniProtCandidates,
   geneTableReference,
   leadWithEntry,
@@ -15,6 +17,7 @@ import {
   pickUniProt,
   tablePlacement,
 } from './geneStructure.ts'
+import { fetchOrthologCount } from './ncbiFetch.ts'
 
 // + strand: one UTR-only exon then three coding exons (last partial). Columns are
 // tab-separated with empty "coding" columns collapsed to double tabs.
@@ -669,4 +672,38 @@ test('parseProductTranscripts: one transcript per sequence the product is placed
     transcripts.map(t => t.refName),
     ['NC_141023.1', 'NC_133178.1'],
   )
+})
+
+// SWR hands a gene asked for again the lookup still in flight, so one that
+// outlived its abort would answer the second ask with an abort error.
+test('fetchGeneStructure: an aborted lookup ends at once, behind another NCBI request too', async () => {
+  let answer = () => {}
+  const fetching = mock.method(
+    globalThis,
+    'fetch',
+    () =>
+      new Promise<Response>(resolve => {
+        answer = () => {
+          resolve(Response.json({ total_count: 1 }))
+        }
+      }),
+  )
+  try {
+    const ahead = fetchOrthologCount('3043')
+    const controller = new AbortController()
+    const lookup = fetchGeneStructure('TP53', 9606, controller.signal).then(
+      () => 'resolved',
+      (e: unknown) => (e instanceof Error ? e.name : String(e)),
+    )
+    controller.abort()
+    const ended = await Promise.race([
+      lookup,
+      delay(50).then(() => 'still waiting'),
+    ])
+    answer()
+    await ahead
+    assert.equal(ended, 'AbortError')
+  } finally {
+    fetching.mock.restore()
+  }
 })

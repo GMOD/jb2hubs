@@ -21,6 +21,7 @@ import {
 import { fetchAlphaFoldModels, searchUniProtEntries } from 'p2s_mapper'
 
 import { bareAccession } from '../lib/accession.ts'
+import { untilAborted } from '../lib/delay.ts'
 import {
   HttpError,
   fetchServiceJson,
@@ -902,7 +903,16 @@ async function candidatesAndOnlyEntry(
   }
 }
 
-export async function fetchGeneStructure(
+export function fetchGeneStructure(
+  symbol: string,
+  taxId: number,
+  signal?: AbortSignal,
+) {
+  const lookup = assembleStructure(symbol, taxId, signal)
+  return signal ? untilAborted(lookup, signal) : lookup
+}
+
+async function assembleStructure(
   symbol: string,
   taxId: number,
   signal?: AbortSignal,

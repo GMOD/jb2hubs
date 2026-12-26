@@ -26,3 +26,20 @@ export function within<T>(work: Promise<T>, ms: number, what: string) {
     }),
   ])
 }
+
+// `work`'s answer, or the signal's reason as soon as it fires, whether or not
+// everything `work` waits on reads the signal.
+export async function untilAborted<T>(work: Promise<T>, signal: AbortSignal) {
+  const fired = new Promise<void>(resolve => {
+    signal.addEventListener(
+      'abort',
+      () => {
+        resolve()
+      },
+      { once: true },
+    )
+  })
+  await Promise.race([work, fired])
+  signal.throwIfAborted()
+  return work
+}
