@@ -1961,6 +1961,22 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
   (`generatePangenomeGeneModels.ts`) and publishes it under
   `jbrowse.org/pangenome/hprc-grch38/genes/`, ~2 MB a haplotype (the sizes are
   in PANGENOME_PORTAL.md). It keeps what it has built.
+- **CAT's names can be on the wrong copy.** CAT names a model by the GRCh38 gene
+  it projected. Read against the assemblies on 2026-12-25, 135 of 2,598 SMN, C4,
+  RHD and RHCE models in 464 haplotypes had another gene's name, and 20 could
+  not be told: 59 "SMN2" are SMN1, and RHD and RHCE were swapped in all nine
+  haplotypes with the 33 kb inversion, which the RHD page draws.
+  `pangenomeGeneNames.ts` now names these from the haplotype's bases, and
+  `checkHprcGeneNames.py`, with code of its own, fails the build on a wrong one.
+  - A family goes in only where a published definition reads the name from
+    stated bases. A copy they do not name takes the family's name, `SMN`, `C4`
+    or `RHD/RHCE`, never a best guess.
+  - For RHD and RHCE the sequence is not enough alone: some RHD genes have
+    RHCE's exons 4 to 7, and counting differences calls them RHCE. The walk has
+    to put the model at the same gene, or it is `RHD/RHCE`.
+  - Names do not fix a missing model. 41 haplotypes have a C4 copy CAT gave
+    none, and 157 have a CYP2D6-like gene with none, so the files are no copy
+    count.
 
 Then `upload.sh` publishes the config. `pangenomePanels.test.ts` fails if a
 haplotype the lane track maps has no gene track.
