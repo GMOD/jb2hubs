@@ -1290,7 +1290,7 @@ test('entryShowing: the entry where the residue is seen doing something', () => 
 
 // RPS6's RNA contacts, cut to four of the entries PDBe lists: 6FEC shows the
 // most, at 6.3 Å, and the best-resolved, 7R4X, shows 91 to its 119.
-test('rankedByResolution: of the entries showing nearly as many contacts, the sharpest', () => {
+test('rankedByResolution: of the entries showing nearly as many contacts, the sharp one with the most', () => {
   const shown = (pdbId: string, from: number, count: number) =>
     contact(from, [pdbId], from + count - 1)
   const rna = parseInterfaceRegions(
@@ -1322,15 +1322,15 @@ test('rankedByResolution: of the entries showing nearly as many contacts, the sh
   ]
   const ranked = rankedByResolution(rna, listed)
   assert.deepEqual(ranked?.[0]?.pdbIds, [
-    '8t4s',
     '9kn0',
+    '8t4s',
     '6fec',
     '2nmr',
     '7r4x',
   ])
-  assert.equal(entryShowing(2, ranked), '8t4s')
-  // 8t4s does not show this residue's contact, and then 6fec alone does
-  assert.equal(entryShowing(100, ranked), '9kn0')
+  assert.equal(entryShowing(2, ranked), '9kn0')
+  // 9kn0 does not show this residue's contact, and then 6fec alone does
+  assert.equal(entryShowing(1, ranked), '8t4s')
   assert.equal(entryShowing(110, ranked), '6fec')
   // entries the list lacks, and all of them without a list, go by contacts
   assert.equal(

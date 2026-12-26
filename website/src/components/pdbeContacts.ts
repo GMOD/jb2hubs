@@ -71,16 +71,27 @@ type Resolutions = ReadonlyMap<string, number>
 // count. RPS6's RNA contacts are 119 in 6FEC at 6.3 Å and 96 in 8T4S at 2.6 Å.
 const NEARLY_AS_MANY = 0.8
 
-// The entries showing nearly as many contacts as the best one, sharpest first,
-// then the rest, most contacts first. An entry with no resolution (NMR, or one
-// not in `resolutions`) follows the sharp ones, in order of contacts.
+// How far behind the sharpest of those, in Å, still counts as sharp. TP53's DNA
+// contacts are 1.8 Å in wild-type 2AC0 and 1.7 Å in a mutant with fewer.
+const NEARLY_AS_SHARP = 0.5
+
+// Of the entries showing nearly as many contacts as the best one, the sharp
+// ones by contacts, the others sharpest first, then the rest by contacts. An
+// entry with no resolution (NMR, or one not in `resolutions`) follows those that
+// have one.
 function rankedEntries(
   entries: [id: string, contacts: number][],
   resolutions: Resolutions,
 ) {
   const enough = NEARLY_AS_MANY * Math.max(0, ...entries.map(([, n]) => n))
+  const resolution = (id: string) => resolutions.get(id) ?? Number.MAX_VALUE
+  const sharp =
+    NEARLY_AS_SHARP +
+    Math.min(
+      ...entries.flatMap(([id, n]) => (n < enough ? [] : resolution(id))),
+    )
   const sharpness = ([id, contacts]: [string, number]) =>
-    contacts < enough ? Infinity : (resolutions.get(id) ?? Number.MAX_VALUE)
+    contacts < enough ? Infinity : resolution(id) <= sharp ? 0 : resolution(id)
   return entries
     .toSorted((a, b) => {
       const [sharpA, sharpB] = [sharpness(a), sharpness(b)]

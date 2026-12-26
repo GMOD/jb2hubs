@@ -241,9 +241,12 @@ with cross-origin headers.
     HBB, BRAF, NOTCH1 and MET opened an entry without that contact.
   - Of the entries that show the contact in focus, `rankedByResolution` puts
     first those showing at least 80% as many of the region's contacts as the
-    best one, sharpest first. The resolutions are those of RCSB's entry list,
-    which Advanced's Structure select also reads. Contacts alone opened human
-    RPS6's RNA contacts in 6FEC (119 contacts at 6.3 Å); 8T4S has 96 at 2.6 Å.
+    best one, and of those within 0.5 Å of the sharpest, the one with the most.
+    The resolutions are those of RCSB's entry list, which Advanced's Structure
+    select also reads. Contacts alone opened human RPS6's RNA contacts in 6FEC
+    (119 contacts at 6.3 Å), where 8XXL has 102 at 2.9 Å; the sharpest alone
+    opened TP53's DNA contacts in a mutant, 4IBU, 0.1 Å sharper than wild-type
+    2AC0.
   - A region's first entry need not show the residue in focus. `entryAt` holds
     the first entry for each residue.
   - The lanes and the Open button wait for the entry list, so the entry does not
@@ -265,7 +268,7 @@ translation is residue 6 in 2HHB and 1A00). An interface focus sends the contact
 runs the map draws (`residueRuns`, which bridges gaps of up to two residues),
 instead of one span from its first contact to its last. TP53's 165 homo-oligomer
 contacts make 15 runs totalling 201 residues between 17 and 356 (PDBe,
-2026-09-25), where the span would be 340. 3Q05, the entry it opens, lights those
+2026-09-25), where the span would be 340. 3TS8, the entry it opens, lights those
 it resolves.
 
 The map's regions and a typed residue are numbered on the UniProt canonical.
