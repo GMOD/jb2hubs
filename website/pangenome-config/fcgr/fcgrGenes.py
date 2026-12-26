@@ -20,12 +20,12 @@ import re, subprocess, tempfile
 from pathlib import Path
 
 REGION = (161475456, 161708654)      # GRCh38 chr1, 0-based like every place here: FCGR2A to FCGR2B, 30 kb either side
-GENES = {                            # RefSeq's, by family
+GENES = {                            # RefSeq's, by family, but FCGR2C to its stop codon, where RefSeq runs on to 161601220
     'FCGR2A': ('FCGR2', 161505456, 161519829, '+'), 'FCGR2C': ('FCGR2', 161581339, 161599803, '+'), 'FCGR2B': ('FCGR2', 161663142, 161678654, '+'),
     'HSPA6': ('HSPA', 161524539, 161526894, '+'), 'HSPA7': ('HSPA', 161606171, 161608550, '+'),     # HSPA7 with all that is like HSPA6
     'FCGR3A': ('FCGR3', 161541758, 161549818, '-'), 'FCGR3B': ('FCGR3', 161623195, 161631176, '-'),
 }
-HSPA7 = (161606290, 161608217)       # as RefSeq has it, and as it is written out
+HSPA7 = (161606290, 161608217)       # the part that is written out and drawn, inside RefSeq's
 SITES = {                            # FCGR3's four: the base in FCGR3A and in FCGR3B, and the coding strand's base in each
     'c.440': (161544837, 161626281, 'G', 'A'), 'c.472': (161544805, 161626249, 'T', 'C'),
     'c.608': (161543168, 161624608, 'T', 'C'), 'c.700': (161543076, 161624516, 'C', 'T'),

@@ -7,7 +7,7 @@ Writes hprc-grch38/fcgr.paf, a gene file for each assembly, the tracks that read
 rows, ../src/pangenome/pangenomeFcgrRows.ts. Run oxfmt on the config and the rows after it.
 
 fcgr/rows.tsv says which haplotypes, picked by rule, and fcgr/haplotypes.tsv which genes each has and where. GRCh38's are
-RefSeq's. This reads the four it draws again, from sequence downloaded apart from the count's, and stops where they disagree.
+fcgrGenes.py's. This reads the four it draws again, from sequence downloaded apart from the count's, and stops where they disagree.
 A row runs from its first gene to its last with FLANK either side. Its label is made from its genes and GRCh38's.
 A gene is one block, so that its color shows.
 The gene files are GFF3, so that a fused gene can have a transcript whose name says it is one, which a hover shows. A page is
@@ -66,7 +66,7 @@ def joined(row):
             out += [((a + q[0], a + q[1]), *rest) for q, *rest in cut(h)]
     bare = len(row.bases) - sum(b - a for (a, b), *_ in out); assert abs(bare) < SPLIT_BP, f'{row.assembly}: {bare} bp of it are joined to nothing'
     for a, b, name, _ in row.genes:
-        # a fused gene is held to one gene near its start and to the other near its end, where RefSeq's FCGR2C stops 1.7 kb sooner than FCGR2A
+        # a fused gene is held to one gene near its start and to the other near its end, where FCGR2C, drawn to its stop codon, ends 1.7 kb sooner than FCGR2A
         for at, own in ((a + 100, name.split('/')[0]), (max(a + 100, b - 2000), name.split('/')[-1])):
             to = [n for q, t, *_ in out if q[0] <= at - row.start < q[1] for x, y, n, _ in ref.genes if x <= ref.start + t[0] + at - row.start - q[0] < y]
             assert to == [own], f'{row.assembly}: {name} at {at} is joined to {to}'
