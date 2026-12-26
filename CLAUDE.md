@@ -85,9 +85,8 @@ of returning an error.
   catch that never binds its error.
 - **Make a gate over hundreds of inputs refuse an empty answer**: a derivation
   that yields zero is a broken run.
-- **Keep `typescript` pinned exactly to the 7.1 release tsrs ports**
-  (`7.1.0-beta`): `pnpm update --latest` takes the `latest` tag, 7.0, and a
-  caret range takes a 7.1 nightly.
+- **Keep `typescript` pinned exactly to a 7.1 release** (`7.1.2`), the version
+  tsrs ports, so the editor and `pnpm typecheck` read one `lib.dom`.
 - **Call the JBrowse CLI as `$JBROWSE_CLI`** (`lib/derive.sh`), the repo's pin,
   never the `jbrowse` on PATH.
 - **Guard a `.ts` entry point with

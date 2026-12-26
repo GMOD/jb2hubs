@@ -94,14 +94,12 @@ error, so a passing build does not prove the types survived.
 `website/.astro/types.d.ts`.
 
 Since 2026-11-08 `pnpm typecheck` runs tsrs, oxc's Rust port of tsc at
-TypeScript 7.1 beta, which takes tsc's flags. The `tsrs` package also installs
+TypeScript 7.1, which takes tsc's flags. The `tsrs` package also installs
 `tsrs-lint`, and oxlint's type-aware mode prefers it to `tsgolint` whenever it
 is in `node_modules/.bin`. The `typescript` package, which editors use, is
-pinned to the same 7.1 beta, so every tool reads one `lib.dom`. The pin is
-exact: `pnpm update --latest` takes the `latest` tag, 7.0, and `^7.1.0-beta`
-resolves to a nightly, since `-dev` sorts after `-beta`. If tsrs-lint reports a
-false positive, put lint back on tsgolint by setting
-`OXLINT_TSGOLINT_PATH=node_modules/.bin/tsgolint` in `pnpm lint`.
+pinned to the same 7.1, `7.1.2` since 2026-12-26, so every tool reads one
+`lib.dom`. If tsrs-lint reports a false positive, put lint back on tsgolint by
+setting `OXLINT_TSGOLINT_PATH=node_modules/.bin/tsgolint` in `pnpm lint`.
 
 The type-aware linter validates every `tsconfig.json` it loads and is stricter
 than TS 6 was. An `outDir` needs an explicit `rootDir`, and it rejects
