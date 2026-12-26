@@ -6,6 +6,7 @@ import {
   canonicalCandidate,
   collapsedLoc,
   fetchGeneStructure,
+  fetchProteinSequence,
   fetchUniProtCandidates,
   geneTableReference,
   leadWithEntry,
@@ -703,6 +704,24 @@ test('fetchGeneStructure: an aborted lookup ends at once, behind another NCBI re
     answer()
     await ahead
     assert.equal(ended, 'AbortError')
+  } finally {
+    fetching.mock.restore()
+  }
+})
+
+test('fetchProteinSequence: an answer that is not a FASTA record is an error to retry', async () => {
+  const answers = [
+    '>NP_000537.3 p53\nMEEP\nQSDP\n',
+    '',
+    'Error: cannot get document',
+  ]
+  const fetching = mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(new Response(answers.shift())),
+  )
+  try {
+    assert.equal(await fetchProteinSequence('NP_000537.3'), 'MEEPQSDP')
+    await assert.rejects(fetchProteinSequence('NP_000537.3'), /NP_000537\.3/)
+    await assert.rejects(fetchProteinSequence('NP_000537.3'), /NP_000537\.3/)
   } finally {
     fetching.mock.restore()
   }

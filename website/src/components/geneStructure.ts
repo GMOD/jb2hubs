@@ -814,12 +814,18 @@ export function orderIsoforms(
 }
 
 // The protein a RefSeq transcript encodes, off its NP_/XP_ record.
-async function fetchProteinSequence(accession: string, signal?: AbortSignal) {
+export async function fetchProteinSequence(
+  accession: string,
+  signal?: AbortSignal,
+) {
   const text = await ncbiText(
     `${EUTILS}/efetch.fcgi?db=protein&id=${accession}&rettype=fasta&retmode=text`,
     { signal },
   )
-  const [, ...seq] = text.trim().split('\n')
+  const [header = '', ...seq] = text.trim().split('\n')
+  if (!header.startsWith('>') || seq.length === 0) {
+    throw new Error(`NCBI returned no sequence for the protein ${accession}`)
+  }
   return seq.join('')
 }
 
