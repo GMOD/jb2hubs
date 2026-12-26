@@ -53,6 +53,10 @@
 // lanes of its own, to the lanes with no walk read (AMY1), and neither reads
 // the window whose rows are withheld.
 //
+// A locus off the list whose own lanes stand for it (FCGR) is opened by its
+// name too, as a reader types it: its rows have to be drawn, in the page's
+// order, each with the genes the page lists for it and joined to the reference.
+//
 // A staging deploy runs it for every walk dataset whenever the pangenome inputs
 // change, and production waits on its pass (scripts/pangenomeGate.sh). Run it
 // by hand against a dev server before that.
@@ -1012,11 +1016,12 @@ async function checkOwnOnPhone(page, own) {
 
 // A line of the lanes' text that is a row's name: alone, or with the contig and
 // coordinates the display writes after a name above its row, which the lanes page
-// hides with a stylesheet and the text keeps
+// hides with a stylesheet and the text keeps. A row that is one contig of its
+// genome has a space where another has a colon
 const namesRow = (line, label) =>
   line === label ||
   (line.startsWith(`${label} `) &&
-    /^\S+:[\d,]+\.\.[\d,]+$/.test(line.slice(label.length + 1)))
+    /^\S+[: ][\d,]+\.\.[\d,]+$/.test(line.slice(label.length + 1)))
 
 async function checkOwn(page, own) {
   const lanes = await page
@@ -1273,6 +1278,78 @@ async function checkLanes(page, example) {
           ]
 }
 
+// What the lanes page draws, off its display: each row's label, top to bottom,
+// the genes it holds and how many bands join it to the reference
+const lanesDrawn = page =>
+  page
+    .$('.ui-lanes-frame')
+    .then(frame => frame?.contentFrame())
+    .then(frame =>
+      frame?.evaluate(() => {
+        const d =
+          window.JBrowseRootModel?.session?.view?.tracks?.[0]?.displays?.[0]
+        return (d?.laneOrder ?? []).map(lane => {
+          const [, genome] = /^\{(.+?)\}/.exec(lane) ?? [undefined, lane]
+          return {
+            label: d.laneLabel(lane),
+            genes: (d.laneGenes.held.get(d.laneKey(lane))?.genes ?? [])
+              .map(g => g.feature)
+              .toSorted((a, b) => a.get('start') - b.get('start'))
+              .map(f => f.get('name')),
+            bands: d.features.filter(
+              f => d.laneKey(f.get('mate')?.assemblyName ?? '') === genome,
+            ).length,
+          }
+        })
+      }),
+    )
+
+async function checkNamedRows(page, own) {
+  const [reference, ...others] = own.rows
+  const want = others.toSpliced(own.above ?? 0, 0, reference)
+  const drawn = (await lanesDrawn(page)) ?? []
+  if (drawn.length !== want.length) {
+    return [`draws ${drawn.length} rows of ${want.length}`]
+  }
+  return want.flatMap((row, i) => {
+    const { label, genes, bands } = drawn[i]
+    return [
+      // a row joined to the reference has its contig after its label
+      ...(label === row.label || label === `${row.label} ${row.contig}`
+        ? []
+        : [`row ${i + 1} is "${label}", not "${row.label}"`]),
+      ...(genes.join(', ') === row.genes
+        ? []
+        : [
+            `row ${i + 1} draws the genes "${genes.join(', ')}", not "${row.genes}"`,
+          ]),
+      ...(row === reference || bands > 0
+        ? []
+        : [`row ${i + 1} is joined to nothing`]),
+    ]
+  })
+}
+
+// The name a reader types for a locus off the list, whose window alone shows
+// nothing of it
+async function checkNamed(example, own) {
+  const name = example.names[0] ?? example.label
+  const page = await browser.newPage()
+  await page.goto(`${pangenomePage}?region=${encodeURIComponent(name)}`, {
+    waitUntil: 'domcontentloaded',
+  })
+  const shown = await mapShown(page, { own })
+  const error = shown ? (await answerState(page)).error : undefined
+  const problems = !shown
+    ? [`draws no rows in ${TIMEOUT / 1000} s`]
+    : error !== undefined
+      ? [`answers with an error: ${error}`]
+      : [...(await checkOwn(page, own)), ...(await checkNamedRows(page, own))]
+  const warnings = problems.length === 0 ? await checkOwnOnPhone(page, own) : []
+  await page.close()
+  return { id: `${example.id}, typed as ${name}`, problems, warnings }
+}
+
 async function checkExample(example) {
   const want = await expectedCase(example)
   const page = await browser.newPage()
@@ -1335,9 +1412,22 @@ async function checkExample(example) {
   return { id: example.id, problems, warnings }
 }
 
+const lanesAloneOf = ({ id }) => {
+  const own = DATASET.loci.find(l => l.id === id)?.lanes
+  return lanesAlone(own) ? own : undefined
+}
+
+const checks = examples.flatMap(example => {
+  const own = example.unlisted ? lanesAloneOf(example) : undefined
+  return [
+    () => checkExample(example),
+    ...(own ? [() => checkNamed(example, own)] : []),
+  ]
+})
+
 const results = []
-for (const example of examples) {
-  const result = await checkExample(example)
+for (const check of checks) {
+  const result = await check()
   results.push(result)
   console.log(`${result.problems.length ? 'FAIL' : 'ok  '} ${result.id}`)
   for (const line of result.problems) {
