@@ -324,9 +324,9 @@ class Runs:
     def bases(self, run, start, end):
         """The reference from the last base before `start` that the run steps on to the first after
         `end`, as (from, to, the reference's bases, the haplotype's between the same two, how far
-        those are at least and at most ahead of the reference's in between, where the first and the
-        last of them are on the contig). None where part of the run is on another reference
-        sequence, or on no line of the file"""
+        those are ahead of the reference's at each step the two share, as (place, bases), where the
+        first and the last of them are on the contig). None where part of the run is on another
+        reference sequence, or on no line of the file"""
         i = bisect.bisect_left(run.skips, (start, 0)) - 1
         if i >= 0 and run.skips[i][1] >= start:
             start = run.skips[i][0]
@@ -364,6 +364,6 @@ class Runs:
         ahead, at = [], -head
         for _, place, size, _ in steps:
             if place is not None:
-                ahead.append(at - (place - start))
+                ahead.append((place, at - (place - start)))
             at += size
-        return start, end, self.reference(start, end), own[head : len(own) - tail], min(ahead), max(ahead), first, last
+        return start, end, self.reference(start, end), own[head : len(own) - tail], ahead, first, last

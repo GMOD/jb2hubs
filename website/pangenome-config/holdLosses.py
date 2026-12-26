@@ -31,30 +31,9 @@ import sys
 # python3 -I leaves a script's own folder out
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lineUp import Contigs, around, reach
+from contigs import Contigs
+from lineUp import LEAST, around, change, longer, overlap, reach
 from segments import COMPLEMENT
-
-LEAST = 50
-
-
-def change(f):
-    """The stretch of the reference that a record replaces, 0-based, and what it puts there, less
-    the bases REF and ALT share at either end"""
-    ref, alt = f[3].upper(), f[4].upper()
-    shared = min(len(ref), len(alt))
-    head = 0
-    while head < shared and ref[head] == alt[head]:
-        head += 1
-    tail = 0
-    while tail < shared - head and ref[-1 - tail] == alt[-1 - tail]:
-        tail += 1
-    start = int(f[1]) - 1
-    return start + head, start + len(ref) - tail, alt[head : len(alt) - tail].encode()
-
-
-def longer(f):
-    """How many bases the record adds, below 0 for a loss, and 0 for an inversion"""
-    return 0 if 'SVTYPE=INV' in f[7].split(';') else len(f[4]) - len(f[3])
 
 
 def carriers(f, names):
@@ -103,10 +82,6 @@ def together(changes, where):
         out[-1].append(k)
         upto = max(upto, where[k][1] + far)
     return out
-
-
-def overlap(one, other):
-    return one[0] < other[1] and other[0] < one[1]
 
 
 def ask(contigs, haplotype, losses, gains, where, windows, note):

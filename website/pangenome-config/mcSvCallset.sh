@@ -12,10 +12,11 @@
 # it out: lined up end to end with the reference from 10 kb before the loss to
 # 10 kb after, ten times its length where that is more, the contig is nearer to
 # the reference with the loss than to the reference as it is (lineUp.mjs). One
-# test decides, of the haplotype's own sequence. checkLosses.py then takes 300
-# losses of the finished table at random, aligns those haplotypes' contigs from
-# their assemblies with minimap2, which knows no graph, and stops the build where
-# too many are not borne out.
+# test decides, of the haplotype's own sequence. checkCalls.py then takes 300
+# losses of the finished table at random and asks the same of the assemblies
+# themselves, with minimap2 as well, neither of which knows the graph, and stops
+# the build where too many are not borne out. It needs REFERENCE_FASTA and
+# HAPLOTYPES, see its head.
 #
 # - **One allele per record** (`bcftools norm -m -any`). The release merges
 #   every allele starting at a position into one record, and the matrix's
@@ -206,7 +207,7 @@ if [ "${CHECK:-1}" = 0 ]; then
   log "NOT held to the assemblies"
   export PUBLISH=0
 else
-  python3 -I checkLosses.py "$WORK/out/$NAME.vcf.gz" "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" "$REFERENCE_FASTA" "$ASSEMBLIES" --jobs "$JOBS" --out "$WORK/checked-losses.tsv" | tee "$WORK/checked-losses.txt"
+  python3 -I checkCalls.py "$WORK/out/$NAME.vcf.gz" "$REFERENCE_FASTA" "$HAPLOTYPES" --out "$WORK/checked-losses.tsv" | tee "$WORK/checked-losses.txt"
 fi
 
 # The sum over the sequences of the number after each `<name>: ` in their steps
@@ -224,8 +225,8 @@ the loss where its contig is nearer to the reference with the loss than to the
 reference as it is, which $(counted 'losses, it is so') of the haplotypes' losses are.
 $(counted 'losses, it has the stretch') were of sequence the haplotype has: the graph had left it out at one place
 and set the same bases down at another, or the callset had put the loss on the
-wrong bases. The haplotype is reference there, and $(($(counted 'gains near one of those, it has the stretch') + $(counted 'gains near one of those, part of it') + $(counted 'gains near one of those, the contig stops'))) gains beside those went with
-them. $(($(counted 'losses, part of it') + $(counted 'losses, turned round') + $(counted 'losses, another contig has it') + $(counted 'losses, overlaps a longer loss') + $(counted 'losses, the contig stops') + $(counted 'losses, no contig goes through'))) more are not known, and the haplotype has no genotype there: its contig
+wrong bases. The haplotype is reference there, and $(($(counted 'gains near one of those, it has the stretch') + $(counted 'gains near one of those, part of it') + $(counted 'gains near one of those, it cannot be told in the window'))) gains beside those went with
+them. $(($(counted 'losses, part of it') + $(counted 'losses, turned round') + $(counted 'losses, another contig has it') + $(counted 'losses, overlaps a longer loss') + $(counted 'losses, it cannot be told in the window') + $(counted 'losses, no contig goes through'))) more are not known, and the haplotype has no genotype there: its contig
 has part of the stretch, or has it turned round, or ends or has a gap before that
 can be told.
 
@@ -234,7 +235,7 @@ assembly, 10 N or more in a row, nor in the records of a snarl where its allele
 has the N. $(counted 'reference gap') records were left out because they span a gap in the reference,
 whose length is not known. $(counted 'alleles cut to their change') alleles were cut to the bases that change: they had
 kept those of their whole site.
-$(if [ -s "$WORK/checked-losses.txt" ]; then echo; echo "Checked against the assemblies with minimap2: $(cat "$WORK/checked-losses.txt")."; fi)
+$(if [ -s "$WORK/checked-losses.txt" ]; then echo; echo "Checked against the assemblies: $(head -1 "$WORK/checked-losses.txt")."; fi)
 
 The table lacks the changes that the graph's own list of sites does not give.
 ${ABSENT:-}

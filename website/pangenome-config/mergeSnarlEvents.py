@@ -37,8 +37,8 @@ import sys
 # python3 -I leaves a script's own folder out
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from holdLosses import change
-from lineUp import Contigs, around
+from contigs import Contigs
+from lineUp import around, change
 
 PCTSIZE = 0.95
 RESIDUAL_BP = 50

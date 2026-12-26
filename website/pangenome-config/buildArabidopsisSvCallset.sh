@@ -45,8 +45,8 @@ carries it if it carried any of them, and NumCollapsed counts them. Records of
 one snarl (the ID's first field), SV type and size within 5%, starting within
 the event's size (1 kb at least) of each other and with no carrier in common,
 then merge the same way: vcfwave anchors one event at several bases.
-Losses merge only where every carrier loses 95% or more of the stretch that the
-merged record names.
+Losses merge only where every carrier's contig bears out the merged record as
+well as its own.
 
 $(readme_losses)
 

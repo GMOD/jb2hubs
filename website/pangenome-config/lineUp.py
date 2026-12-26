@@ -1,37 +1,54 @@
-"""Whether a haplotype's contig bears out a change that a variant table gives it.
+"""Whether a haplotype's contig bears out a change of the reference, a loss before all.
 
-`Contigs.verdict(haplotype, start, end, put, window)` reads the haplotype's contig over a window,
-from REACH bp before the change to REACH bp after it, ten times its length where that is more
-(around()), and lines it up end to end with the reference as it is and with the change made to it
-(lineUp.mjs). The answer is
+`LineUp().answer(...)` lines the contig up end to end with the reference as it is and with the
+change made to it (lineUp.mjs), over a window from REACH bp before the change to REACH bp after it,
+ten times its length where that is more (around()). The answer is
 
 - `it is so` where the reference with the change is about as near to the contig as the reference
   is made to come, under BEARS_OUT on lineUp.mjs' scale
 - `it has the stretch` where the change takes the two apart and HAS of the stretch has a partner
-  on the contig: the graph left the stretch out in one place and set the same bases down in another
+  on the contig: the contig has the same bases, there or a little further on
 - `part of it`, between the two
 - `turned round`, where the contig has the stretch turned round in its place
-- `no contig goes through`, where none has reference on both sides with no gap in the assembly and
-  no contig that the graph lacks between them
-- `another contig has it`, where they differ from contig to contig
-- `the contig stops`, where a gap or a contig's end comes before the window's and what lies past it could
-  change the answer
+- `it cannot be told in the window`, where an end of the window is free and what lies past it could
+  change the answer: the contig stops there or has a gap, or a repeat goes on, in which the window's
+  ends could lie a unit further on as well
 """
 
-import collections
 import os
 import subprocess
 
-from segments import Segments
-from walkRuns import Runs
-
+LEAST = 50
 REACH = 10_000
 TIMES = 10
 NEXT = 1000
+NOT_TOLD = 'it cannot be told in the window'
 BEARS_OUT = 0.4
 HAS = 0.8
-# the walks are read for the changes that start in one BATCH at a time
-BATCH = 1_000_000
+
+
+def change(f):
+    """The stretch of the reference that a record replaces, 0-based, and what it puts there, less
+    the bases REF and ALT share at either end"""
+    ref, alt = f[3].upper(), f[4].upper()
+    shared = min(len(ref), len(alt))
+    head = 0
+    while head < shared and ref[head] == alt[head]:
+        head += 1
+    tail = 0
+    while tail < shared - head and ref[-1 - tail] == alt[-1 - tail]:
+        tail += 1
+    start = int(f[1]) - 1
+    return start + head, start + len(ref) - tail, alt[head : len(alt) - tail].encode()
+
+
+def longer(f):
+    """How many bases the record adds, below 0 for a loss, and 0 for an inversion"""
+    return 0 if 'SVTYPE=INV' in f[7].split(';') else len(f[4]) - len(f[3])
+
+
+def overlap(one, other):
+    return one[0] < other[1] and other[0] < one[1]
 
 
 def reach(start, end, put=b''):
@@ -51,33 +68,15 @@ def around(change, others=()):
     return low, high
 
 
-class Contigs:
-    def __init__(self, walks, seq, segments):
-        self.walks, self.seq, self.segments = walks, seq, Segments(segments)
-        self.wanted = collections.defaultdict(lambda: collections.defaultdict(set))
-        self.held = collections.OrderedDict()
-        self.told = {}
+class LineUp:
+    """lineUp.mjs, asked from Python, each distinct question once"""
+
+    def __init__(self):
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lineUp.mjs')
         self.node = subprocess.Popen(['node', script], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        # the last answer's numbers, and the part of the contig it read
-        self.why = None
-
-    def want(self, start, window, haplotypes):
-        """The window of every change that will be asked about, before the first is"""
-        self.wanted[start // BATCH][max(1, window[0]), window[1]].update(haplotypes)
-
-    def runs(self, start):
-        batch = start // BATCH
-        if batch not in self.held:
-            if len(self.held) == 3:
-                self.held.popitem(last=False)
-                self.told.clear()
-            self.held[batch] = Runs(self.walks, self.seq, self.wanted[batch], self.segments)
-        self.held.move_to_end(batch)
-        return self.held[batch]
+        self.told = {}
 
     def weigh(self, *question):
-        """The three shares that lineUp.mjs gives, each distinct question asked once"""
         key = tuple(map(hash, question))
         if key not in self.told:
             self.node.stdin.write(b'\t'.join(question) + b'\n')
@@ -85,55 +84,39 @@ class Contigs:
             self.told[key] = tuple(map(float, self.node.stdout.readline().split()))
         return self.told[key]
 
-    def verdict(self, haplotype, start, end, put, window, taken=()):
-        """`window` is the part of the reference to line up. `taken` has the changes the haplotype
-        is known to have, each as (start, end, what is there instead): they are made to the
-        reference before that"""
-        runs = self.runs(start)
-        through = runs.through(haplotype, start, end)
-        self.why = None
-        if not through:
-            return 'no contig goes through'
-        answers = {self._ask(runs, run, start, end, put, window, taken) for run in through}
-        if len(answers) > 1:
-            return 'another contig has it'
-        answer = answers.pop()
-        others = [run for run in runs.of(haplotype) if run not in through]
-        if answer == 'it is so' and end > start and runs.stepped(others, start, end) >= BEARS_OUT * (end - start):
-            return 'another contig has it'
-        return answer
-
-    def _ask(self, runs, run, start, end, put, window, taken):
-        left, right = window
-        free = ('<' if run.low + 1 > left else '') + ('>' if run.high - 1 < right else '')
-        got = runs.bases(run, max(left, run.low + 1), min(right, run.high - 1))
-        if got is None:
-            return 'no contig goes through'
-        first, last, reference, contig, low, high, *place = got
-        spare = 2 * (end - start + len(put)) + 50
-        if '<' in free:
-            more = runs.reference(max(0, first - spare), first)
-            first, reference = first - len(more), more + reference
-            low, high = low - len(more), high - len(more)
-        if '>' in free:
-            more = runs.reference(last, last + spare)
-            last, reference = last + len(more), reference + more
-        # the reference with what the haplotype is known to have, and where the change is on it
-        parts, at, shift, wide = [], first, 0, spare
+    def answer(self, reference, first, contig, change, taken=(), free='', lines=None):
+        """Whether a contig bears out a change, as in the head of this file, and lineUp.mjs' three
+        shares. `reference` starts at `first`, and the contig lies between its ends, or stops before
+        them where they are free. `taken` has changes the haplotype is known to have, which are made
+        to the reference before. `lines` says how far the contig is ahead of the reference at places
+        along it, as (place, bases), which spares looking anywhere else"""
+        start, end, put = change
+        parts, at, shift, moved = [], first, 0, []
         for a, b, other in sorted(taken):
-            if a >= at and b <= last:
+            if a >= at and b <= first + len(reference):
                 parts += [reference[at - first : a - first], other]
                 at = b
-                wide += abs(len(other) - (b - a))
+                moved.append((b, len(other) - (b - a)))
                 if b <= start:
                     shift += len(other) - (b - a)
         parts.append(reference[at - first :])
+        made = b''.join(parts)
+        bands = [[-len(made), len(contig)]]
+        if lines is not None:
+            # as far to each side of each line as the contig would lie if it had the stretch or not
+            wide, bands = end - start + len(put) + 50, []
+            ahead = {on - (sum(n for b, n in moved if b <= place) if moved else 0) for place, on in lines}
+            for line in sorted(ahead):
+                if bands and line - wide <= bands[-1][1]:
+                    bands[-1][1] = line + wide
+                else:
+                    bands.append([line - wide, line + wide])
+        near = ','.join(f'{low}:{high}' for low, high in bands).encode()
         a, b = start - first + shift, end - first + shift
-        better, has, turned = self.weigh(b''.join(parts), contig, b'%d' % a, b'%d' % b, put, free.encode(), b'%d' % (low - wide), b'%d' % (high + wide))
-        self.why = better, has, turned, run.path, *place, free
+        shares = better, has, turned = self.weigh(made, contig, b'%d' % a, b'%d' % b, put, free.encode(), near)
         # past a free end there may be more to line up with, so it takes a clearer answer
         if better < (BEARS_OUT / 2 if free else BEARS_OUT):
-            return 'turned round' if turned >= BEARS_OUT else 'it is so'
+            return ('turned round' if turned >= BEARS_OUT else 'it is so'), shares
         if better >= HAS or has >= HAS and not free:
-            return 'it has the stretch'
-        return 'the contig stops' if free else 'part of it'
+            return 'it has the stretch', shares
+        return (NOT_TOLD if free else 'part of it'), shares

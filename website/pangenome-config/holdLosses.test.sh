@@ -1,12 +1,10 @@
 #!/bin/bash
 #
-# checkLosses.test.sh
+# holdLosses.test.sh
 #
-# The scripts that hold a loss to its haplotype's contig, on a graph made up here
-# (walksFixture.py): holdLosses.py must take one planted fault of each kind away
-# and keep every true loss, and checkLosses.py, which aligns the contigs from the
-# assemblies, must pass a true table and fail each fault.
-# Run: ./checkLosses.test.sh
+# holdLosses.py on a graph made up here (walksFixture.py): it must take one
+# planted fault of each kind away and keep every true loss.
+# Run: ./holdLosses.test.sh
 #
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -147,20 +145,7 @@ def table(name, records):
         f.write('\n'.join([*head, *(text for _, text in sorted(records))]) + '\n')
 
 
-table('true', held)
-for name, records in planted.items():
-    table(f'plant.{name}', records)
 table('all', held + [r for records in planted.values() for r in records])
-with open(f'{tmp}/assemblies.tsv', 'w') as f:
-    for name in samples:
-        print(f'{name}#1\t{tmp}/{name}.fa', file=f)
-for name in samples:
-    with open(f'{tmp}/{name}.fa', 'w') as f:
-        for path, _ in g.walks:
-            if path.split('#')[0] == name:
-                print(f'>{path}\n{g.spelled(path)}', file=f)
-with open(f'{tmp}/ref.fa', 'w') as f:
-    print(f'>chr1\n{ref}', file=f)
 EOPY
 grep '^S' "$tmp/x.gfa" | python3 -I "$here/segments.py" "$tmp/seg" 2>/dev/null
 
@@ -190,18 +175,4 @@ check "a contig one unit short loses one, not two" "-300" "$(calls twounits)"
 check "a haplotype that is not known at a loss is so in the other records there" ". . . . 0" "$(grep -v '^##' "$tmp/held.vcf" | awk -F'\t' '
   NR == 1 { for (i = 10; i <= NF; i++) at[$i] = i; next }
   $2 == 3000 { print $at["gap"], $at["missing"], $at["turn"], $at["other"], $at["has"]; exit }')"
-
-audit() {
-  bgzip -f "$tmp/$1.vcf" && tabix -f -p vcf "$tmp/$1.vcf.gz" &&
-    python3 -I "$here/checkLosses.py" "$tmp/$1.vcf.gz" "$tmp/x.walks.gz" 'R#0#' "$tmp/seg" "$tmp/ref.fa" "$tmp/assemblies.tsv" --take 90 --out "$tmp/$1.tsv" >"$tmp/$1.out" 2>&1
-  echo "$? $(awk -F'\t' '$7 != "borne out" { print $5 }' "$tmp/$1.tsv" | sort -u | tr '\n' ' ')"
-}
-cp "$tmp/held.vcf" "$tmp/after.vcf"
-check "the check passes a table whose losses are true" "0 " "$(audit true)"
-check "and the table that the step made of all these" "0 " "$(audit after)"
-check "and fails a table with no loss" "1" "$(grep '^#' "$tmp/held.vcf" | bgzip >"$tmp/none.vcf.gz" && tabix -p vcf "$tmp/none.vcf.gz" &&
-  python3 -I "$here/checkLosses.py" "$tmp/none.vcf.gz" "$tmp/x.walks.gz" 'R#0#' "$tmp/seg" "$tmp/ref.fa" "$tmp/assemblies.tsv" 2>/dev/null; echo $?)"
-for plant in has gap missing turn inverted beside shifted phase; do
-  check "it fails $plant" "1 $plant#0 " "$(audit "plant.$plant")"
-done
 exit $fail
