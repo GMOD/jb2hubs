@@ -64,7 +64,11 @@ interface SessionView {
     pdbId?: string
     connectedViewId?: string
     userProvidedTranscriptSequence?: string
-    feature?: { refName: string; uniqueId?: string }
+    feature?: {
+      refName: string
+      uniqueId?: string
+      subfeatures?: { refName?: string }[]
+    }
     initialTranscriptResidues?: { start: number; end: number }[]
   }[]
 }
@@ -107,7 +111,13 @@ test('buildSessionUrl: renames the sequence everywhere the session names it', ()
   const protein = views.find(v => v.type === 'ProteinView')!
   assert.equal(lgv.loc, 'chr11:61-240 chr11:961-1120')
   assert.equal(loc, lgv.loc)
-  assert.equal(protein.structures?.[0]?.feature?.refName, 'chr11')
+  const feature = protein.structures?.[0]?.feature
+  assert.equal(feature?.refName, 'chr11')
+  // which protein3d's schema/ProteinView.schema.json requires of each
+  assert.deepEqual(
+    feature?.subfeatures?.map(s => s.refName),
+    ['chr11', 'chr11'],
+  )
 })
 
 test('buildSessionUrl: no structure source, or no translation, means no 3D view', () => {

@@ -169,6 +169,7 @@ function connectedFeature(transcript: Transcript) {
     name: transcript.name,
     subfeatures: transcript.cds.map(c => ({
       type: 'CDS',
+      refName: transcript.refName,
       start: c.start,
       end: c.end,
       strand: transcript.strand,
