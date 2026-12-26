@@ -1,3 +1,5 @@
+import { abortError } from 'p2s_mapper'
+
 // Waits `ms`, or rejects with the signal's reason as soon as it fires.
 export async function delay(ms: number, signal?: AbortSignal) {
   signal?.throwIfAborted()
@@ -27,19 +29,21 @@ export function within<T>(work: Promise<T>, ms: number, what: string) {
   ])
 }
 
-// `work`'s answer, or the signal's reason as soon as it fires, whether or not
-// everything `work` waits on reads the signal.
-export async function untilAborted<T>(work: Promise<T>, signal: AbortSignal) {
-  const fired = new Promise<void>(resolve => {
+// The answer of the work `start` begins, or the signal's reason as soon as it
+// fires, whether or not everything the work waits on reads the signal.
+export async function untilAborted<T>(
+  start: () => Promise<T>,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted()
+  const aborted = new Promise<never>((_, reject) => {
     signal.addEventListener(
       'abort',
       () => {
-        resolve()
+        reject(abortError(signal))
       },
       { once: true },
     )
   })
-  await Promise.race([work, fired])
-  signal.throwIfAborted()
-  return work
+  return Promise.race([start(), aborted])
 }

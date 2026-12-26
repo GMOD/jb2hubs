@@ -909,8 +909,8 @@ export function fetchGeneStructure(
   taxId: number,
   signal?: AbortSignal,
 ) {
-  const lookup = assembleStructure(symbol, taxId, signal)
-  return signal ? untilAborted(lookup, signal) : lookup
+  const lookup = () => assembleStructure(symbol, taxId, signal)
+  return signal ? untilAborted(lookup, signal) : lookup()
 }
 
 async function assembleStructure(
