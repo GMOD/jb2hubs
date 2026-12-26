@@ -406,16 +406,16 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // Its walks leave nine rows of "19 kb insertion", "11 bp replaced by 19 kb"
     // and the like, which do not say that each 19 kb is one gene
     lanes: {
-      trackId: 'hprc_pga_copies',
+      trackId: 'hprc_pga_copies_NA19043',
       rows: PGA_ROWS,
       title: 'PGA copies side by side, in five genomes',
       rowHeight: 100,
       inlineFrom: 920,
       figure: {
-        src: 'https://jbrowse.org/pangenome/hprc-grch38/pga-loop.svg',
+        src: 'https://jbrowse.org/pangenome/hprc-grch38/pga-loop-NA19043.svg',
         width: 560,
-        height: 500,
-        alt: 'One loop drawn as a graph, with a line for each of three genomes. Each pass through the marked gene is one copy of PGA. NA20799 passes it once, the reference genome three times and HG02602 six times.',
+        height: 390,
+        alt: 'One loop drawn as a graph, with a line for each of three genomes. Each pass through the marked gene is one copy of PGA. NA20799 passes it once, the reference genome three times and NA19043 six times.',
         key: [
           {
             color: '#555555',
@@ -429,7 +429,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
           },
           {
             color: '#b83fd0',
-            name: 'HG02602',
+            name: 'NA19043',
             text: '6 copies',
           },
         ],

@@ -1039,6 +1039,16 @@ key counts passes of the gene, which the loop marks, and not trips round. All
 members of each of the walks' ten rows all have the number their row's changes
 add up to.
 
+- **NA19043#2 stands for six copies**, where HG02602#1 did until 2026-12-25.
+  HG02602's HiFi reads thin from 25 deep to 2 over its copies and NucFlag calls
+  an error there. NA19043's place uniquely over every base. No error is called
+  on the other three rows.
+- **The loop is simplified** (`pga/cutLoop.py`): between two places every pass
+  goes through, routes that differ by under 1 kb are drawn as the commonest.
+  1,609 pieces become 1,050, and every line passes the whole gene once a copy.
+  Unfolded, the layout turned slivers back on themselves as small curls. It is
+  drawn with bandage-core 37's figure CLI, as the other loops were.
+
 - **The repeat starts at GL7's stop codon**, so each copy has the whole coding
   sequence and only the leftmost has GL7's own 3' end. The lanes draw the coding
   exons, and the builder stops on a copy that does not read as one protein of
