@@ -9,6 +9,8 @@ import {
   STRUCTURAL_BP,
 } from '../pangenomeSvStates.ts'
 
+import type { Shown } from './pangenomeOwnLengths.ts'
+
 // The callset's sample columns the sidecar packs
 export const comparedColumns = (samples: string[]) =>
   samples.flatMap((s, i) => (EXCLUDED_SAMPLES.includes(s) ? [] : [i]))
@@ -84,43 +86,74 @@ function packStates(called: string[]) {
   }
 }
 
-// One record's genotypes as states. `inverted` is a flag on the whole record
-// (vcfwave's INV) or one per ALT (`invertedAlleles`).
+// One record's genotypes as states. `alleleLengths` has each allele's, the first
+// one's too, and `refLength` the reference's own. `inverted` is a flag on every
+// ALT of the record (vcfwave's INV) or one per allele (`invertedAlleles`,
+// `backwardWalks`). `shown`, one per haplotype, is what its own sequence shows
+// of its call (`pangenomeOwnLengths`).
 export function packRecord({
   refLength,
-  altLengths,
+  alleleLengths,
   inverted,
   calls,
   ploidy,
+  shown,
 }: {
   refLength: number
-  altLengths: number[]
+  alleleLengths: number[]
   inverted: boolean | boolean[]
   calls: string[]
   ploidy?: number
+  shown?: readonly Shown[]
 }) {
-  const keys = [
-    REFERENCE_STATE,
-    ...altLengths.map((n, i) =>
-      stateKey(
-        n - refLength,
-        typeof inverted === 'boolean' ? inverted : inverted[i]!,
-      ),
-    ),
-  ]
+  const turned = (allele: number) =>
+    typeof inverted === 'boolean' ? inverted && allele > 0 : inverted[allele]!
+  const delta = (allele: number) => alleleLengths[allele]! - refLength
   return packStates(
-    calledAlleles(calls, ploidy).map(allele =>
-      allele === undefined ? MISSING_STATE : keys[allele]!,
-    ),
+    calledAlleles(calls, ploidy).map((allele, i) => {
+      const own = shown?.[i] ?? '='
+      if (allele === undefined || own === '.') {
+        return MISSING_STATE
+      }
+      if (own === '=') {
+        return stateKey(delta(allele), turned(allele))
+      }
+      // The turn is the route's, and the haplotype has not the route's sequence
+      return turned(allele) && Math.abs(own) < STRUCTURAL_BP
+        ? MISSING_STATE
+        : stateKey(own, false)
+    }),
   )
 }
 
-// Which ALTs of a `vg deconstruct` record step through a node against the
-// reference's orientation, from its AT field (`>1>2>4,>1<3>4`): minigraph
-// writes an inversion as a bubble whose allele walks the segment backwards,
-// and no INFO flag says so.
+// A file of what each haplotype's own sequence shows of its calls, by the
+// record's sequence and id: chrom, start and id, then one answer each
+export const ownKey = (chrom: string, id: string) => `${chrom}\t${id}`
+
+export const parseShown = (fields: readonly string[]): Shown[] =>
+  fields.map(field => {
+    const n = Number(field)
+    if (field === '=' || field === '.') {
+      return field
+    }
+    if (field === '' || !Number.isInteger(n)) {
+      throw new Error(`"${field}" is no answer of generatePangenomeOwnLengths`)
+    }
+    return n
+  })
+
+// Which alleles of a `vg deconstruct` record step through a node against the
+// reference's orientation, from its AT field (`>1>2>4,>1<3>4`), whose first is
+// the reference's: minigraph writes an inversion as a bubble whose allele walks
+// the segment backwards, and no INFO flag says so.
 export function invertedAlleles(traversals: string) {
-  const [ref = '', ...alts] = traversals.split(',')
-  const against = ref.startsWith('<') ? '>' : '<'
-  return alts.map(at => at.includes(against))
+  const alleles = traversals.split(',')
+  const against = alleles[0]!.startsWith('<') ? '>' : '<'
+  return alleles.map((at, i) => i > 0 && at.includes(against))
 }
+
+// Which alleles of a minigraph record step a segment backwards. The first is
+// how the reference's own assembly was called, which may itself: the
+// reference's path runs forward through every segment of an rGFA
+export const backwardWalks = (walks: string) =>
+  walks.split(',').map(walk => walk.includes('<'))

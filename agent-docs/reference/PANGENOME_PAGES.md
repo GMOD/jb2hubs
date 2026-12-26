@@ -1912,7 +1912,58 @@ The sidecar's rows:
   `~` or a `_` (checked 2026-12-14), so their "another change" and "another
   route" went too. The build throws on a record of more size states than the
   sidecar names.
-- **The object name includes the format** (`…sv-states.v2.tsv.gz`), and the
+- **Each call is held to the assembly's own sequence** (v3, 2026-12-25;
+  `build/pangenomeOwnLengths.ts`). A call's size was that of its route through
+  the graph, so a route short of the reference read as a loss over a gap in the
+  assembly, and where the contig has sequence the graph lacks. The build now
+  aligns each assembly to the graph base by base and compares its contig with
+  the reference between the two nearest places that match over 50 bases in a
+  row:
+  - A run of 10 N or more there, in the assembly or in the reference, is no
+    call. C57BL_6NJ read "130 kb shorter" at chr12:23,864,871-23,994,788 of
+    mm39, over 200 N, and thousands of calls of the reference's own allele over
+    a gap read "Same length as GRCm39 (within 50 bp)". Nor is there a call where
+    the stretch minigraph read it from, out to its nearest seeds, holds a gap:
+    cerasiforme_BGV006232 has 13 kb of a repeat between one and a jump of 306 kb
+    at tomato chr6:14.62 Mb
+  - Nor is there a call where the contig matches under 80% of the graph in the 2
+    kb on either side of the site, or has N in them. Beside a gap an aligner
+    puts what is left of a contig where a repeat matches: BALB_cJ has 492 bp at
+    93% between 27,500 N and a jump of 10 kb at chr5:146.10 Mb. The worse of a
+    loss's two flanks matches at 98% in the strains and at 93-95% in wild
+    tomatoes, by the median, and is under 80% for 1% of losses in most strains
+    and 2-3% in wild tomatoes
+  - Where the contig's own size change is 50 bp or more off the route's, or
+    under half of it, the row states the contig's. It is no call where 50 bp or
+    more of that change, and a tenth, lies beside the site: AKR_J has 26 kb less
+    than mm39 round chrX:121,830,619, a site of 2 bp
+  - Where other bubbles lie between the two places as well, what the contig has
+    beyond its route in one piece of 50 bp or more could lie at any of them. The
+    call stands where that is under 50 bp or a tenth of it, the contig has its
+    route's length at the site to within as much, and the contig over the whole
+    stretch bears it out. It is no call elsewhere: habrochaites_LA1777's 117 kb
+    at tomato chr1:12,244,784, where its contig has 125 kb that the graph lacks
+  - A loss of 1 kb or more is no call where the contig has the stretch right
+    beside the site, in line with the reference (`inLineLosses.py`). Of two like
+    copies the aligner may take either for the missing one: 16 strains' calls
+    lack 5.3 kb at chr13:97.98 Mb that their contigs have as sequence of their
+    own next to it. `besideLoss` picks the losses with 80% of their length or
+    more beside them, and minimap2 reads the contig against the reference in one
+    go. A transposon that is missing here and there at another place near by is
+    not in line, and is a loss
+  - Nor is there a call at the 202 losses of `mouseContradictedLosses.tsv` and
+    the 92 of `tomatoContradictedLosses.tsv`. A contig that the aligner laid on
+    another copy of a repeated stretch has nothing beside the loss, so the rules
+    above pass it: 15 strains read "170 kb shorter" at chr7:105.80-105.94 Mb,
+    and 9 of them have that stretch in one block. Heinz1706 read "18 kb shorter"
+    at tomato chr8:10,746,655, and its contig has 19,062 of the 19,067 bp there.
+    minimap2 read the losses whose two sides match the reference unequally well,
+    or badly, once and by hand. Testing them in the build is left to do
+  - An inversion is read off the route, so it is stated only where the contig's
+    size is the route's
+  - Each build fails where one of the places above reads as a loss again
+    (`assert_no_loss` in `svStates.sh`)
+- **The object name includes the format** (`…sv-states.v3.tsv.gz`), and the
   build copies to the bucket and never syncs, so the file deployed pages read
   stays. Bump `FORMAT` in the script and `svStatesUrl` together whenever a row's
   meaning changes, and upload before deploying the reader.
@@ -1928,6 +1979,9 @@ Cattle has a sidecar in the same format, from
 - **The build keeps only top-level records.** `vg deconstruct -a` writes every
   nested snarl beside its parent; none of the 11,441 nested records lacks one,
   so nothing is restored and every no call is `.`.
+- **Its calls are the callset's own**, not yet held to the assemblies as mouse's
+  and tomato's are. The assemblies have gaps: Angus has 500 N at 6,368,957 of
+  its chr27, across which the callset has it lose 790 kb.
 - **An inversion is an ALT whose traversal walks a node backwards**
   (`invertedAlleles`, `--traversals`), since minigraph writes no INV flag: 196
   rows.
@@ -1939,8 +1993,8 @@ Cattle has a sidecar in the same format, from
 
 Mouse has a sidecar in the same format, from
 `website/pangenome-config/buildMouseSvStates.sh`
-(`mouse-mm39-minigraph.sv-states.v2.tsv.gz`, 7.4 MB, 433,036 rows over 18
-strains, built 2026-10-21):
+(`mouse-mm39-minigraph.sv-states.v3.tsv.gz`, 7.5 MB, 433,036 rows over 18
+strains, its calls of 2026-10-21 held to the strains' sequence on 2026-12-25):
 
 - **Each strain's chromosome is called against that chromosome's graph**, the
   files `build_mouse_pangenome.sh` built the graph from: 379 calls took 4 h 52 m

@@ -317,7 +317,12 @@ export function structuralForms(
         carriesRare.add(haplotypes[i]!)
       }
     }
-    if (ranked.length > 1 && ranked[1]![1] >= minCarriers) {
+    // Where most have no call the site says so of them, though it tells no two
+    // of them apart: "Same length" over it is not known
+    if (
+      majorityState === MISSING_STATE ||
+      (ranked.length > 1 && ranked[1]![1] >= minCarriers)
+    ) {
       const deltas = stateDeltas(row.states)
       informative.push({
         start: row.start,

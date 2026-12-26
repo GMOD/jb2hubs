@@ -472,7 +472,7 @@ export const MOUSE_DATASET: PangenomeDataset = {
   knownAlleles: MOUSE_KNOWN_ALLELES,
   svStatesUrl: bucketUrl(
     MOUSE_GRAPH_BROWSER,
-    'sv-states/mouse-mm39-minigraph.sv-states.v2.tsv.gz',
+    'sv-states/mouse-mm39-minigraph.sv-states.v3.tsv.gz',
   ),
   heading: 'Mouse strain pangenome',
   filePrefix: 'https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph',
@@ -835,7 +835,7 @@ export const TOMATO_DATASET: PangenomeDataset = {
   knownAlleles: TOMATO_KNOWN_ALLELES,
   svStatesUrl: bucketUrl(
     TOMATO_GRAPH_BROWSER,
-    'sv-states/tomato-microtom-minigraph.sv-states.v2.tsv.gz',
+    'sv-states/tomato-microtom-minigraph.sv-states.v3.tsv.gz',
   ),
   heading: 'Tomato pangenome',
   filePrefix:

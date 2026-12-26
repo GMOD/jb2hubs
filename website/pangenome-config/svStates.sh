@@ -1,12 +1,87 @@
 # shellcheck shell=bash
 # Sourced by the sidecar builds, after lib/common.sh: the steps they share,
-# writing a sidecar and publishing what a build made, and for
-# buildMouseSvStates.sh and buildTomatoSvStates.sh the turn of one
-# `minigraph -cxasm --call` file per assembly into the VCF, and of the VCF into
-# the sidecar rows `pangenomeSvStates.ts` reads. Each function logs what it counted with `log`.
+# holding each assembly's calls to its own sequence, writing a sidecar and
+# publishing what a build made, and for buildMouseSvStates.sh and
+# buildTomatoSvStates.sh the turn of one `minigraph -cxasm --call` file per
+# assembly into the VCF, and of the VCF into the sidecar rows
+# `pangenomeSvStates.ts` reads. Each function logs what it counted with `log`.
 
 MGUTILS="${MGUTILS_DIR:-$HOME/src/minigraph/misc}"
-PACKER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/src/pangenome/build/generatePangenomeSvStates.ts"
+BUILD_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/src/pangenome/build"
+PACKER="$BUILD_SRC/generatePangenomeSvStates.ts"
+OWN_LENGTHS="$BUILD_SRC/generatePangenomeOwnLengths.ts"
+IN_LINE_LOSSES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/inLineLosses.py"
+export OWN_LENGTHS IN_LINE_LOSSES
+
+# Prints each segment of the rGFA on stdin: its id, its length, and its start
+# and rank on the sequence it came from.
+rgfa_segments() {
+  awk -F'\t' -v OFS='\t' '$1 == "S" {
+    len = length($3); start = rank = ""
+    for (i = 4; i <= NF; i++) {
+      if ($i ~ /^LN:i:/) { len = substr($i, 6) }
+      if ($i ~ /^SO:i:/) { start = substr($i, 6) }
+      if ($i ~ /^SR:i:/) { rank = substr($i, 6) }
+    }
+    if (start == "" || rank == "") { print "segment " $2 " has no SO or SR tag" > "/dev/stderr"; exit 1 }
+    print $2, len, start, rank
+  }'
+}
+
+# Writes <out>, what an assembly's own sequence shows of each line of its
+# <calls.bed> (`pangenomeOwnLengths.ts`), from its alignments to the graph.
+# <gaps.bed> holds the runs of N in the assembly and <reference gaps.bed> those
+# in the reference, both under the names the graph and its alignments use, as
+# are those in the two FASTAs. A loss that the assembly has right beside is no
+# call (`inLineLosses.py`), and <out>.in-line has its line in <calls.bed>.
+own_lengths() {
+  local calls="$1" segments="$2" gaps="$3" reference_gaps="$4" fasta="$5" reference="$6" out="$7"
+  shift 7
+  [ -s "$out" ] && return 0
+  node --max-old-space-size="${OWN_LENGTHS_HEAP:-12000}" "$OWN_LENGTHS" "$calls" "$segments" "$gaps" \
+    "$reference_gaps" "$out.beside" "$@" >"$out.shown"
+  "$IN_LINE_LOSSES" "$out.beside" "$fasta" "$reference" >"$out.in-line"
+  no_call_at "$out.in-line" <"$out.shown" >"$out.part"
+  if [ "$(wc -l <"$out.part")" -ne "$(wc -l <"$calls")" ]; then
+    echo "$out.part has not one line for each of $calls" >&2
+    return 1
+  fi
+  rm "$out.shown"
+  mv "$out.part" "$out"
+}
+
+# Prints stdin with `.` on each line that <lines> names, counted from 0
+no_call_at() {
+  awk -v lines="$1" 'BEGIN { while ((getline n < lines) > 0) { held[n] } }
+    { if ((NR - 1) in held) { print "." } else { print } }'
+}
+export -f own_lengths no_call_at
+
+# Prints the own.tsv on stdin with `.` for each loss of <list>: an assembly of
+# the ones named after it, in the order of own.tsv's columns, and its bubble's
+# chromosome and start. Fails where the list names an assembly or a bubble that
+# is not there.
+no_call_listed() {
+  local list="$1"
+  shift
+  awk -F'\t' -v OFS='\t' -v assemblies="$*" '
+    BEGIN { n = split(assemblies, names, " "); for (i = 1; i <= n; i++) { column[names[i]] = i + 3 } }
+    NR == FNR {
+      if ($0 !~ /^#/) { listed++; at[$2 "\t" $3] = at[$2 "\t" $3] " " column[$1]; known += $1 in column }
+      next
+    }
+    ($1 "\t" $2) in at { n = split(at[$1 "\t" $2], held, " "); for (i = 1; i <= n; i++) { $(held[i]) = "."; found++ } }
+    { print }
+    END { if (found != listed || known != listed) { print FILENAME ": " listed " losses listed, " found + 0 " found" > "/dev/stderr"; exit 1 } }
+  ' "$list" -
+}
+
+# Logs how many of the calls in <own.tsv>, from its fourth column on, stand,
+# take the contig's own size, and are no call.
+log_own_lengths() {
+  log "$(awk -F'\t' '{ for (i = 4; i <= NF; i++) { n[$i == "=" ? "stand" : $i == "." ? "none" : "own"]++ } }
+    END { printf "%d calls stand as the graph has them, %d take the size of the assembly'"'"'s own sequence, %d are no call", n["stand"], n["own"], n["none"] }' "$1")"
+}
 
 # Writes the sidecar rows on stdin to <out.tsv.gz> and its .tbi, under a
 # `#haplotypes` line naming <haplotypes.txt>'s haplotypes in the order the
@@ -20,6 +95,25 @@ write_sv_states() {
   mv "$out.part" "$out"
   tabix -f -0 -s 1 -b 2 -e 3 -c '#' "$out"
   log "$(gzip -dc "$out" | tail -n +2 | wc -l) records over $(wc -l <"$haplotypes") haplotypes, $(stat -c %s "$out") bytes"
+}
+
+# Fails where the sidecar <out.tsv.gz> gives <haplotype> a loss at its row
+# starting at <chrom> <start>, 0-based, or has no such row: a place once read as
+# deleted over a gap in the assembly, or over sequence the graph lacks.
+assert_no_loss() {
+  local out="$1" chrom="$2" start="$3" haplotype="$4" said
+  said=$(tabix -h "$out" "$chrom:$((start + 1))-$((start + 1))" | awk -F'\t' -v start="$start" -v haplotype="$haplotype" '
+    /^#haplotypes/ { n = split($2, names, ","); for (i = 1; i <= n; i++) { if (names[i] == haplotype) { at = i } } next }
+    $2 == start && at {
+      state = substr($6, at, 1); says = state; m = split($5, states, ",")
+      for (i = 1; i <= m; i++) { if (substr(states[i], 1, 2) == state ":") { says = substr(states[i], 3) } }
+      print says; exit
+    }')
+  if [ -z "$said" ] || [[ "$said" == -* ]]; then
+    echo "$out gives $haplotype \"${said:-no row}\" at $chrom:$start, where its own sequence shows no loss" >&2
+    return 1
+  fi
+  log "$haplotype at $chrom:$start: $said"
 }
 
 # Copies <dir>'s <name>.* to <dest>, an rclone remote under jbrowse.org/, and
@@ -81,18 +175,20 @@ EOF
 }
 
 # Packs every record of <vcf> with an allele at least 50 bp long into
-# <out.tsv.gz> and its .tbi, the haplotypes named on its first line.
+# <out.tsv.gz> and its .tbi, the haplotypes named on its first line, each call
+# as <own.tsv> has the assembly's own sequence show it: chrom, start and id,
+# then `own_lengths`' answer for each haplotype in the VCF's order.
 #
 # Bubbles do not nest, so every record is kept and no parent is restored. A
 # bubble whose span overlaps the one before starts at that one's end segment,
 # so the two sit side by side in the graph; the log counts them.
 pack_minigraph_sv_states() {
-  local vcf="$1" out="$2" work
+  local vcf="$1" out="$2" own="$3" work
   work=$(dirname "$vcf")
   bcftools query -l "$vcf" >"$work/haplotypes.txt"
   bcftools query -i 'MAX(INFO/ALEN)>=50' \
-    -f '%CHROM\t%POS\t%ID\t.\t.\t%INFO/AWALK\t%INFO/ALEN\t%ALT[\t%GT]\n' "$vcf" |
-    node "$PACKER" --haploid --traversals --symbolic "$work/haplotypes.txt" |
+    -f '%CHROM\t%POS\t%ID\t.\t.\t%INFO/AWALK\t%INFO/ALEN\t%INFO/END[\t%GT]\n' "$vcf" |
+    node "$PACKER" --haploid --symbolic --own "$own" "$work/haplotypes.txt" |
     cut -f1-4,7,8 | LC_ALL=C sort -k1,1V -k2,2n -k3,3n >"$work/kept.tsv"
   if [ ! -s "$work/kept.tsv" ]; then
     echo "no structural record kept from $vcf" >&2

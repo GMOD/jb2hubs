@@ -76,6 +76,27 @@ test('a rare no call is not a rare change', () => {
   assert.deepEqual(result.rareCarriers, [])
 })
 
+test('a site where nobody has a call is said to have none', () => {
+  const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2', 'C#1', 'C#2']
+  const forms = (...genotypes: string[]) =>
+    structuralForms(
+      genotypes.map(g => parseSvStateRow(`chr1\t100\t200\tid\t1:-1700\t${g}`)),
+      haplotypes,
+      2,
+    ).forms.map(f => [f.key, f.members.length, f.uncalled])
+  assert.deepEqual(forms('......', '000000'), [['.', 6, 1]])
+  assert.deepEqual(forms('.....0', '110000'), [
+    ['.0', 3, 1],
+    ['.1', 2, 1],
+    ['00', 1, 0],
+  ])
+  // a rare one still tells nothing
+  assert.deepEqual(forms('.00000', '110000'), [
+    ['0', 4, 0],
+    ['1', 2, 0],
+  ])
+})
+
 test('a form says what it changes against the reference, largest first', () => {
   const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2', 'C#1', 'C#2']
   const row = (states: string, genotypes: string) =>
@@ -234,7 +255,8 @@ test('a site the haplotypes share against the reference is counted', () => {
     haplotypes,
     3,
   )
-  assert.equal(result.informative, 0)
+  // the site nobody has a call at, which says so
+  assert.equal(result.informative, 1)
   assert.equal(result.nonReferenceMajority, 2)
 })
 
