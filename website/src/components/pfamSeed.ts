@@ -4,7 +4,7 @@
 // InterPro serves the seed per family (gzipped Stockholm, 4-15 KB,
 // cross-origin) and Pfam's tree for it is hosted beside the msafam demo. The
 // seed lacks the query, so the query is aligned locally (Smith-Waterman,
-// BLOSUM62, affine gaps) against each row's ungapped segment and projected
+// BLOSUM62) against each row's ungapped segment and projected
 // through the best one onto the seed's columns. A query residue the row lacks
 // opens a new column every other row gaps. The query row is that segment alone,
 // Pfam-style (`TP53/99-289`), and `domain` says which residues of the
@@ -12,6 +12,8 @@
 //
 // A query that is itself a seed member (P53_HUMAN in PF00870) replaces its row,
 // and the tree leaf takes its name.
+
+import { smithWaterman } from 'p2s_mapper'
 
 import { bareAccession } from '../lib/accession.ts'
 import { fetchText, isGone } from '../lib/fetchJson.ts'
@@ -106,42 +108,8 @@ export async function fetchPfamTree(pfam: string): Promise<string | undefined> {
 
 // --- scoring -----------------------------------------------------------------
 
-const AMINO = 'ARNDCQEGHILKMFPSTWYV'
-const BLOSUM62 = [
-  [4, -1, -2, -2, 0, -1, -1, 0, -2, -1, -1, -1, -1, -2, -1, 1, 0, -3, -2, 0],
-  [-1, 5, 0, -2, -3, 1, 0, -2, 0, -3, -2, 2, -1, -3, -2, -1, -1, -3, -2, -3],
-  [-2, 0, 6, 1, -3, 0, 0, 0, 1, -3, -3, 0, -2, -3, -2, 1, 0, -4, -2, -3],
-  [-2, -2, 1, 6, -3, 0, 2, -1, -1, -3, -4, -1, -3, -3, -1, 0, -1, -4, -3, -3],
-  [
-    0, -3, -3, -3, 9, -3, -4, -3, -3, -1, -1, -3, -1, -2, -3, -1, -1, -2, -2,
-    -1,
-  ],
-  [-1, 1, 0, 0, -3, 5, 2, -2, 0, -3, -2, 1, 0, -3, -1, 0, -1, -2, -1, -2],
-  [-1, 0, 0, 2, -4, 2, 5, -2, 0, -3, -3, 1, -2, -3, -1, 0, -1, -3, -2, -2],
-  [0, -2, 0, -1, -3, -2, -2, 6, -2, -4, -4, -2, -3, -3, -2, 0, -2, -2, -3, -3],
-  [-2, 0, 1, -1, -3, 0, 0, -2, 8, -3, -3, -1, -2, -1, -2, -1, -2, -2, 2, -3],
-  [-1, -3, -3, -3, -1, -3, -3, -4, -3, 4, 2, -3, 1, 0, -3, -2, -1, -3, -1, 3],
-  [-1, -2, -3, -4, -1, -2, -3, -4, -3, 2, 4, -2, 2, 0, -3, -2, -1, -2, -1, 1],
-  [-1, 2, 0, -1, -3, 1, 1, -2, -1, -3, -2, 5, -1, -3, -1, 0, -1, -3, -2, -2],
-  [-1, -1, -2, -3, -1, 0, -2, -3, -2, 1, 2, -1, 5, 0, -2, -1, -1, -1, -1, 1],
-  [-2, -3, -3, -3, -2, -3, -3, -3, -1, 0, 0, -3, 0, 6, -4, -2, -2, 1, 3, -1],
-  [
-    -1, -2, -2, -1, -3, -1, -1, -2, -2, -3, -3, -1, -2, -4, 7, -1, -1, -4, -3,
-    -2,
-  ],
-  [1, -1, 1, 0, -1, 0, 0, 0, -1, -2, -2, 0, -1, -2, -1, 4, 1, -3, -2, -2],
-  [0, -1, 0, -1, -1, -1, -1, -2, -2, -1, -1, -1, -1, -2, -1, 1, 5, -2, -2, 0],
-  [
-    -3, -3, -4, -4, -2, -2, -3, -2, -2, -3, -2, -3, -1, 1, -4, -3, -2, 11, 2,
-    -3,
-  ],
-  [-2, -2, -2, -3, -2, -1, -2, -3, 2, -1, -1, -2, -1, 3, -3, -2, -2, 2, 7, -1],
-  [0, -3, -3, -3, -1, -2, -2, -3, -3, 3, 1, -2, 1, -1, -2, -2, 0, -3, -1, 4],
-]
-const INDEX = new Map(Array.from(AMINO, (a, i) => [a, i]))
-const UNKNOWN = -1
-const GAP_OPEN = 11
-const GAP_EXTEND = 1
+const GAP_OPEN = -11
+const GAP_EXTEND = -1
 
 // Smith-Waterman returns its best cell whether or not the domain is there, so a
 // placement needs an E-value under BLAST's gapped statistics (λ 0.267, K 0.041;
@@ -154,12 +122,6 @@ const K = 0.041
 const MAX_EVALUE = 1e-3
 const MIN_ANCHOR_COVERAGE = 0.5
 
-function score(a: string, b: string) {
-  const i = INDEX.get(a)
-  const j = INDEX.get(b)
-  return i === undefined || j === undefined ? UNKNOWN : BLOSUM62[i]![j]!
-}
-
 interface LocalAlignment {
   score: number
   // aligned residue pairs [queryIndex, targetIndex], both 0-based and strictly
@@ -167,77 +129,27 @@ interface LocalAlignment {
   pairs: [number, number][]
 }
 
-// Smith-Waterman with affine gaps (Gotoh), traceback from the best cell. Local,
-// because a seed row is one domain and the query is a whole protein.
+// Local, because a seed row is one domain and the query is a whole protein.
 export function localAlign(query: string, target: string): LocalAlignment {
-  const n = query.length
-  const m = target.length
-  const w = m + 1
-  // H: best ending in a match; E: gap in query (consumes target); F: gap in
-  // target (consumes query). Traceback: 0 stop, 1 diagonal, 2 from E, 3 from F.
-  const H = new Int32Array((n + 1) * w)
-  const E = new Int32Array((n + 1) * w)
-  const F = new Int32Array((n + 1) * w)
-  const from = new Uint8Array((n + 1) * w)
-  let best = 0
-  let bi = 0
-  let bj = 0
-  for (let i = 1; i <= n; i++) {
-    const qi = query[i - 1]!
-    for (let j = 1; j <= m; j++) {
-      const k = i * w + j
-      const e = Math.max(H[k - 1]! - GAP_OPEN, E[k - 1]! - GAP_EXTEND)
-      const f = Math.max(H[k - w]! - GAP_OPEN, F[k - w]! - GAP_EXTEND)
-      const d = H[k - w - 1]! + score(qi, target[j - 1]!)
-      E[k] = e
-      F[k] = f
-      let h = 0
-      let src = 0
-      if (d > h) {
-        h = d
-        src = 1
-      }
-      if (e > h) {
-        h = e
-        src = 2
-      }
-      if (f > h) {
-        h = f
-        src = 3
-      }
-      H[k] = h
-      from[k] = src
-      if (h > best) {
-        best = h
-        bi = i
-        bj = j
-      }
-    }
-  }
+  const { alignedSeq1, alignedSeq2, score } = smithWaterman(
+    query,
+    target,
+    GAP_OPEN,
+    GAP_EXTEND,
+  )
   const pairs: [number, number][] = []
-  let i = bi
-  let j = bj
-  // Walk back: a gap state may have been entered by an open (from H) or an
-  // extend (from itself), decided by re-deriving which term won.
-  let state = from[i * w + j]
-  while (i > 0 && j > 0 && state !== 0) {
-    const k = i * w + j
-    if (state === 1) {
-      pairs.push([i - 1, j - 1])
-      i--
-      j--
-      state = from[i * w + j]
-    } else if (state === 2) {
-      const opened = E[k] === H[k - 1]! - GAP_OPEN
-      j--
-      state = opened ? from[i * w + j] : 2
-    } else {
-      const opened = F[k] === H[k - w]! - GAP_OPEN
-      i--
-      state = opened ? from[i * w + j] : 3
+  let q = 0
+  let t = 0
+  for (let c = 0; c < alignedSeq1.length; c++) {
+    const inQuery = alignedSeq1[c] !== '-'
+    const inTarget = alignedSeq2[c] !== '-'
+    if (inQuery && inTarget) {
+      pairs.push([q, t])
     }
+    q += +inQuery
+    t += +inTarget
   }
-  return { score: best, pairs: pairs.toReversed() }
+  return { score, pairs }
 }
 
 // --- placing the query --------------------------------------------------------
