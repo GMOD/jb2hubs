@@ -124,7 +124,10 @@ export interface Place {
     end: number
     off: number
     haplotypes: number
+    exact?: boolean
   }
+  // the page's rows never list it, for the reason `why` gives
+  unlisted?: boolean
   // of a `none` place: only a loss with these ends is a finding
   ends?: { start: number; end: number; off: number }
   why: string
@@ -150,39 +153,6 @@ function count(text: string, what: string) {
   return n
 }
 
-function columnsOf(cells: string[]) {
-  const [
-    name = '',
-    dataset = '',
-    surface = '',
-    window = '',
-    haplotype = '',
-    expect = '',
-    kind = '',
-    start = '',
-    end = '',
-    off = '',
-    haplotypes = '',
-    why = '',
-    until = '',
-  ] = cells
-  return {
-    name,
-    dataset,
-    surface,
-    window,
-    haplotype,
-    expect,
-    kind,
-    start,
-    end,
-    off,
-    haplotypes,
-    why,
-    until,
-  }
-}
-
 export function parsePlaces(text: string): Place[] {
   const [header, ...lines] = text
     .split('\n')
@@ -198,47 +168,59 @@ export function parsePlaces(text: string): Place[] {
     if (cells.length < COLUMNS.length - 1) {
       throw new Error(`too few columns: ${line}`)
     }
-    const row = columnsOf(cells)
-    const at = /^([^:]+):([\d,]+)-([\d,]+)$/.exec(row.window)
-    const surface = SURFACES.find(s => s === row.surface)
-    if (!at || !surface || !row.why) {
+    const row = (column: (typeof COLUMNS)[number]) =>
+      cells[COLUMNS.indexOf(column)] ?? ''
+    const at = /^([^:]+):([\d,]+)-([\d,]+)$/.exec(row('window'))
+    const surface = SURFACES.find(s => s === row('surface'))
+    if (!at || !surface || !row('why')) {
       throw new Error(`bad window, surface or why: ${line}`)
     }
-    const kind = KINDS.find(k => k === row.kind)
-    if (row.expect !== 'none' && (row.expect !== 'states' || !kind)) {
-      throw new Error(`expect is none, or states with a kind: ${line}`)
+    const kind = KINDS.find(k => k === row('kind'))
+    if (
+      row('expect') !== 'none' &&
+      (!['states', 'unlisted'].includes(row('expect')) || !kind)
+    ) {
+      throw new Error(
+        `expect is none, or states or unlisted with a kind: ${line}`,
+      )
     }
     return {
-      name: row.name,
-      dataset: row.dataset,
+      name: row('name'),
+      dataset: row('dataset'),
       surface,
       chrom: at[1]!,
       from: count(at[2]!, 'window start'),
       to: count(at[3]!, 'window end'),
-      haplotype: row.haplotype,
+      haplotype: row('haplotype'),
+      unlisted: row('expect') === 'unlisted',
       states:
-        row.expect === 'states'
+        row('expect') !== 'none'
           ? {
               kind: kind!,
-              start: count(row.start, `${row.name} start`),
-              end: count(row.end, `${row.name} end`),
-              off: count(row.off, `${row.name} off`),
+              start: count(row('start'), `${row('name')} start`),
+              end: count(row('end'), `${row('name')} end`),
+              off: count(row('off'), `${row('name')} off`),
+              // `=3` is exactly 3, `3` is 3 or more
+              exact: row('haplotypes').startsWith('='),
               haplotypes: Math.max(
                 1,
-                count(row.haplotypes, `${row.name} haplotypes`),
+                count(
+                  row('haplotypes').replace('=', ''),
+                  `${row('name')} haplotypes`,
+                ),
               ),
             }
           : undefined,
       ends:
-        row.expect === 'none' && row.start
+        row('expect') === 'none' && row('start')
           ? {
-              start: count(row.start, `${row.name} start`),
-              end: count(row.end, `${row.name} end`),
-              off: count(row.off, `${row.name} off`),
+              start: count(row('start'), `${row('name')} start`),
+              end: count(row('end'), `${row('name')} end`),
+              off: count(row('off'), `${row('name')} off`),
             }
           : undefined,
-      why: row.why,
-      until: row.until,
+      why: row('why'),
+      until: row('until'),
     }
   })
 }
@@ -309,7 +291,8 @@ export function parseShared(text: string): Place[] {
             ? {
                 ...ends,
                 kind: 'deletion' as const,
-                haplotypes: count(cell('least'), 'least'),
+                haplotypes: count(cell('haplotypes'), 'haplotypes'),
+                exact: true,
               }
             : undefined,
         ends: expect === 'not' ? ends : undefined,
@@ -348,14 +331,16 @@ export const withShared = (own: Place[], shared: Place[]) => [
 // it does
 export function listsNoRows(dataset: PangenomeDataset, place: Place) {
   const { states } = place
-  return !states || !place.name.startsWith('shared ')
-    ? undefined
-    : onWrongCopy(dataset, region(place))
-      ? 'the page shows no rows there, the graph mixing up gene copies'
-      : dataset.walksUrl !== undefined &&
-          states.end - states.start > MAX_DETAIL_WINDOW_BP
-        ? 'longer than the widest window the page lists rows for'
-        : undefined
+  return place.unlisted
+    ? place.why
+    : !states || !place.name.startsWith('shared ')
+      ? undefined
+      : onWrongCopy(dataset, region(place))
+        ? 'the page shows no rows there, the graph mixing up gene copies'
+        : dataset.walksUrl !== undefined &&
+            states.end - states.start > MAX_DETAIL_WINDOW_BP
+          ? 'longer than the widest window the page lists rows for'
+          : undefined
 }
 
 // ---- what each surface states
@@ -486,6 +471,17 @@ const region = ({ chrom, from, to }: Place) => ({
   end: to,
 })
 
+// how far around an empty window a callset is asked whether it has the sequence
+const NEAR_BP = 1_000_000
+
+// A reader that finds nothing at all in a window has not looked at the place:
+// a renamed sequence would otherwise pass every `none` row
+function read(anything: boolean) {
+  if (!anything) {
+    throw new Error('the file gives nothing in this window')
+  }
+}
+
 // The page reads no forms for a window wider than MAX_DETAIL_WINDOW_BP, so a
 // wide one is read as the windows a reader can ask, side by side
 export function tiles({ start, end }: { start: number; end: number }) {
@@ -519,6 +515,7 @@ function shownRows(
 const readRows: Reader = async (dataset, place) => {
   const asked = region(place)
   const out: Statement[] = []
+  let placed = false
   for (const tile of tiles(asked)) {
     const window = { chrom: place.chrom, ...tile }
     let forms: StructuralFormsResult
@@ -531,13 +528,25 @@ const readRows: Reader = async (dataset, place) => {
         haplotypes,
         minCarriersFor(haplotypes.length),
       )
+      placed ||= rows.length > 0
     } else {
       forms = await readWalkForms(dataset.walksUrl, window)
+      placed ||= !!forms.aligned?.length
     }
     if (!onWrongCopy(dataset, window)) {
       out.push(...shownRows(dataset, window, forms))
     }
   }
+  // a sidecar has no row where no assembly differs, so ask around the window
+  if (!placed && dataset.walksUrl === undefined) {
+    const near = await openSvStates(dataset.svStatesUrl).query(
+      place.chrom,
+      Math.max(0, asked.start - NEAR_BP),
+      asked.end + NEAR_BP,
+    )
+    placed = near.rows.length > 0
+  }
+  read(placed)
   return out
 }
 
@@ -561,6 +570,16 @@ const readTable: Reader = async (dataset, place) => {
       },
     }),
   ])
+  // a point window may rightly hold no record once a false one is gone
+  if (lines.length === 0) {
+    let near = false
+    await file.getLines(chrom, Math.max(0, start - NEAR_BP), end + NEAR_BP, {
+      lineCallback: () => {
+        near = true
+      },
+    })
+    read(near)
+  }
   return tableStatements(header, lines)
 }
 
@@ -599,18 +618,15 @@ const readEvents: Reader = async (dataset, place) => {
     eventFiles.set(dataset.id, opened)
   }
   const walks = await opened
-  const [{ haplotypes }, read] = await Promise.all([
+  const [{ haplotypes }, found] = await Promise.all([
     walks.getHeader(),
     walks.getEvents(place.chrom, { level: 'all' }),
   ])
-  if (!read) {
-    throw new Error(`no events for ${place.chrom}`)
-  }
   const { start, end } = region(place)
-  return eventStatements(
-    read.events.filter(e => e.start < end && e.end > start),
-    haplotypes,
-  )
+  const here = (r: { start: number; end: number }) =>
+    r.start < end && r.end > start
+  read(!!found?.cover.some(c => here(c) && c.haps.length > 0))
+  return eventStatements(found!.events.filter(here), haplotypes)
 }
 
 export const READERS: Record<Surface, Reader> = {
@@ -685,20 +701,20 @@ export function judge(place: Place, statements: Statement[]) {
       ? `expected no loss or replacement of 1 kb or more for ${who}; stated for ${haplotypesIn(losses)} haplotype(s), most often ${first.words} (${first.n})${rest.length ? `, and ${rest.length} other(s)` : ''}`
       : undefined
   }
-  const { kind, start, end, off, haplotypes } = place.states
+  const { kind, start, end, off, haplotypes, exact } = place.states
   const ofKind = own.filter(s => isKind(kind, s))
   const held = haplotypesIn(
     ofKind.filter(
       s => Math.abs(s.start - start) <= off && Math.abs(s.end - end) <= off,
     ),
   )
-  if (held >= haplotypes) {
+  if (exact ? held === haplotypes : held >= haplotypes) {
     return undefined
   }
   const [near] = commonest(
     ofKind.filter(s => s.start <= end + off && s.end >= start - off),
   ).toSorted((a, b) => b.n - a.n)
-  return `expected ${kind} at ${bp(start)}-${bp(end)} (within ${bp(off)} bp) in ${haplotypes} haplotype(s) or more for ${who}; stated by ${held}${near ? `; the commonest ${kind} there is ${near.words} (${near.n})` : ''}`
+  return `expected ${kind} at ${bp(start)}-${bp(end)} (within ${bp(off)} bp) in ${exact ? `exactly ${haplotypes} haplotype(s)` : `${haplotypes} haplotype(s) or more`} for ${who}; stated by ${held}${near ? `; the commonest ${kind} there is ${near.words} (${near.n})` : ''}`
 }
 
 interface Result {

@@ -162,7 +162,7 @@ test('the shipped table parses and names datasets that have its surface', () => 
 const sharedRows = (...rows: string[]) =>
   parseShared(
     [
-      '# page\tsequence\tstart\tend\tfold\texpect\tfrom\tto\tleast\tuntil\twhat',
+      '# page\tsequence\tstart\tend\tfold\texpect\tfrom\tto\thaplotypes\tuntil\twhat',
       ...rows,
     ].join('\n'),
   )
@@ -184,6 +184,8 @@ test('a shared deleted row holds only with both ends within 1 kb', async () => {
   assert.equal(await runShared('deleted', SOURCES.rows(10_000, 5000, 3)), 0)
   assert.equal(await runShared('deleted', SOURCES.rows(11_500, 5000, 3)), 1)
   assert.equal(await runShared('deleted', SOURCES.rows(10_000, 5000, 2)), 1)
+  // one more is as wrong as one less
+  assert.equal(await runShared('deleted', SOURCES.rows(10_000, 5000, 4)), 1)
 })
 
 test('a shared not row fails on its own loss and no other beside it', async () => {
@@ -232,4 +234,28 @@ test('the issue opens on a finding of either and closes when both are clean', ()
   // a check that gave no answer closes nothing and hides no finding
   assert.equal(verdict('', '0'), 'keep')
   assert.equal(verdict('1', ''), 'open')
+})
+
+// Reads the hosted files: each reader's own answer to a sequence its file lacks,
+// which once passed a `none` row on the rows surface
+test('a sequence no file has gives 2 on every surface', async () => {
+  const planted = [
+    ['hprc', 'rows'],
+    ['mouse', 'rows'],
+    ['bovine', 'rows'],
+    ['tomato', 'rows'],
+    ['bovine', 'table'],
+    ['hprc', 'events'],
+  ].map(([dataset, surface]) => {
+    const row = none(surface!)
+    row[1] = dataset!
+    row[3] = 'chrNOSUCH:88,800,000-88,825,000'
+    return row
+  })
+  const results = await checkPlaces(table(...planted))
+  assert.deepEqual(
+    results.map(r => r.status),
+    planted.map(() => 'unread'),
+    results.map(r => r.line).join('\n'),
+  )
 })

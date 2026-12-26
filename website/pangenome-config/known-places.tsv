@@ -1,6 +1,7 @@
 # Places the /pangenomes pages are held to, every day, by scripts/checkKnownPlaces.ts.
 #   none    no loss or replacement of 1 kb or more stated there for the haplotype
-#   states  the change, by kind, its start and end within `off` bp, in `haplotypes` haplotypes or more
+#   states  the change, by kind, its start and end within `off` bp, in `haplotypes` haplotypes or more, or with `=` exactly
+#   unlisted  a true change the rows never list, with the reason; not checked
 # The rows surface is also held to gfa-to-tabix's scripts/check-deletions/known-variants.tsv, so a
 # place listed there is not repeated here. A row here with a shared row's ends takes its place.
 # window, start and end are 1-based. A row with `until` waits for that fix: it fails nothing
@@ -98,11 +99,13 @@ KIT-repeats	bovine	rows	chr6:70,050,001-70,200,000	*	states	deletion	70099508	70
 KIT-repeats	bovine	table	chr6:70,050,001-70,200,000	*	states	deletion	70099509	70120129	1000	9	fewer KIT repeats, Milia et al. 2025 doi:10.1101/gr.279064.124	
 CSR-D	tomato	rows	chr11:60,714,601-60,721,000	*	states	deletion	60716920	60718383	200	4	CSR-D, Mu et al. 2017 doi:10.1371/journal.pgen.1006930	
 eno	tomato	rows	chr3:63,283,701-63,287,000	*	states	insertion	63285106	63285108	50	11	allele without the eno deletion, Yuste-Lisbona et al. 2020 doi:10.1073/pnas.1913688117	
-site-CFHR3-CFHR1	hprc	rows	chr1:196,757,449-196,846,133	*	states	deletion	196759449	196844133	1000	138	CFHR3 and CFHR1, Hughes 2006: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
-site-chr1-NEGR1	hprc	rows	chr1:72,298,640-72,348,156	*	states	deletion	72300640	72346156	1000	305	45.5 kb by NEGR1, gnomAD DEL_chr1_9470d2ff: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
-site-chr11-21kb	hprc	rows	chr11:1,892,044-1,917,719	*	states	deletion	1894044	1915719	1000	462	21.7 kb that only GRCh38 has: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
-site-fly-chrX-8kb	fly	rows	chrX:18,955,123-18,967,733	*	states	deletion	18957123	18965733	1000	28	8.6 kb that 29 lack: the rows place 28 and not BDSC_1570#1, whose contig passes the stretch twice (a tandem copy), so it has no one allele there	
-site-cattle-chr9-18kb	bovine	rows	chr9:71,957,500-71,979,972	*	states	deletion	71959500	71977972	1000	11	18.5 kb that all 11 assemblies lack: the sidecar has it, and structuralForms (pangenomeSvStates.ts) lists only sites where the assemblies differ	the rows list a change every assembly carries
-site-tomato-chr6-11kb	tomato	rows	chr6:14,251,745-14,266,637	*	states	deletion	14253745	14264637	1000	2	10.9 kb that cerasiforme_BGV006232 and pimpinellifolium_LA2093 lack: the rows give them one net loss, 58 and 51 kb, for the whole 71 kb bubble, as minigraph --call reads it	the rows size this deletion apart from the rest of its bubble
+site-CFHR3-CFHR1	hprc	rows	chr1:196,757,449-196,846,133	*	states	deletion	196759449	196844133	1000	=138	CFHR3 and CFHR1, Hughes 2006: the rows list the 139 drawn less CHM13. By their assemblies 11 of them have CFHR3 and lack CFHR1 and CFHR4 instead, so the graph check holds 128	
+site-chr1-NEGR1	hprc	rows	chr1:72,298,640-72,348,156	*	states	deletion	72300640	72346156	1000	=305	45.5 kb by NEGR1, gnomAD DEL_chr1_9470d2ff: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
+site-chr11-21kb	hprc	rows	chr11:1,892,044-1,917,719	*	states	deletion	1894044	1915719	1000	=462	21.7 kb that only GRCh38 has: the site has one fewer than the graph, which counts CHM13; the page leaves it out	
+site-fly-chrX-8kb	fly	rows	chrX:18,955,123-18,967,733	*	states	deletion	18957123	18965733	1000	=28	8.6 kb that 29 lack: the rows place 28 and not BDSC_1570#1, whose contig passes the stretch twice (a tandem copy), so it has no one allele there	
+site-cattle-chr9-18kb	bovine	rows	chr9:71,957,500-71,979,972	*	unlisted	deletion	71959500	71977972	1000	11	18.5 kb that all 11 assemblies lack: the sidecar has it, and structuralForms (pangenomeSvStates.ts) lists only sites where the assemblies differ	
+site-tomato-chr6-11kb	tomato	rows	chr6:14,251,745-14,266,637	*	unlisted	deletion	14253745	14264637	1000	2	10.9 kb that cerasiforme_BGV006232 and pimpinellifolium_LA2093 lack: the rows give them one net loss, 58 and 51 kb, for the whole 71 kb bubble, as minigraph --call reads it	
 site-chr10-reference-N	hprc	rows	chr10:47,778,368-47,872,368	*	none		47780368	47870368	1000		false: 90 kb of which every base is N in GRCh38, told as replaced	the rows of tonight's deploy
 site-cattle-chr27-gap	bovine	rows	chr27:6,295,695-6,445,694	*	none		6345695	7202077	1000		false: Angus has 500 N here	cattle's fix
+table-GSTM1	hprc	table	chr1:109,681,912-109,704,357	*	states	deletion	109683912	109702357	1000	=307	false today: v6 says GSTM1 lost in 390, and many of those have the copy set down beside the skip	the deploy after that, which fixes the variant tables and event marks
+table-C4-one-copy	hprc	table	chr6:31,994,629-32,031,366	*	states	deletion	31996629	32029366	1000	=46	false today: v6 says a C4 copy lost in 154; 46 have one C4 gene, the rest another copy before it	the deploy after that, which fixes the variant tables and event marks
