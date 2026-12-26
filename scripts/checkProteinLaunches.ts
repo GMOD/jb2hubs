@@ -446,7 +446,7 @@ function compactResidues(residues: string[]) {
 // A construct may carry engineered substitutions (3TS8's p53 has 13 in the 175
 // residues of the homo-oligomer interface); a numbering that is off misreads
 // nearly every letter.
-const MAX_ENGINEERED = 0.2
+const MAX_ENGINEERED = 0.1
 
 let failures = 0
 const selections = new Map<string, string[]>()
