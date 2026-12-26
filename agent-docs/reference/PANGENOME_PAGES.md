@@ -1984,9 +1984,15 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
   - For RHD and RHCE the sequence is not enough alone: some RHD genes have
     RHCE's exons 4 to 7, and counting differences calls them RHCE. The walk has
     to put the model at the same gene, or it is `RHD/RHCE`.
-  - Names do not fix a missing model. 41 haplotypes have a C4 copy CAT gave
-    none, and 157 have a CYP2D6-like gene with none, so the files are no copy
-    count.
+  - CYP2D6 and CYP2D7 are held to exon 1 as well as to the best alignment, and a
+    hybrid is `CYP2D6/CYP2D7`. An exon 1 marker one codon off called all 976
+    copies CYP2D6, so try a marker on every copy before trusting it.
+- **CAT gives some copies no model, which draws as a deletion.** On 2026-12-25
+  213 of 462 haplotypes lacked a CYP2D6 they have, 158 of them their only one,
+  and two rows of the CYP2D6 page showed a duplication as one gene. The loci in
+  `pangenomeLocusGenes.ts` add them. To test a page, splice its genes'
+  transcripts onto each haplotype's stretch and compare with the models, with
+  GRCh38 as the control: DDT over DDTL and HPR over HP1 are the method's noise.
 
 Then `upload.sh` publishes the config. `pangenomePanels.test.ts` fails if a
 haplotype the lane track maps has no gene track.

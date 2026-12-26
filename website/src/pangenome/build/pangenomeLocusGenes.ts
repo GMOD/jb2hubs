@@ -19,8 +19,10 @@ export interface GeneLocus {
   // GENCODE transcript ids from the alt-aware annotation, by gene name; each
   // hit in a window is named by the candidate that aligns best there
   genes: Record<string, string[]>
-  // CAT models a locus model replaces where they overlap it, by name
-  replaces: RegExp
+  // CAT models a locus model replaces where they overlap it, by name. Without
+  // it the locus only fills in copies: a model is added where CAT has no coding
+  // gene at all, since CAT gives some further copies of a gene no model
+  replaces?: RegExp
   // The longest intron minimap2 may splice over, where copies of the genes stand
   // so close that a copy takes its first exon from the one before it
   maxIntron?: number
@@ -28,11 +30,50 @@ export interface GeneLocus {
 
 export const GENE_LOCI: GeneLocus[] = [
   {
-    // 54 kb insertion at chr22:24,001,842 in 213 of 460 haplotypes
+    // 54 kb insertion at chr22:24,001,842 in 213 of 460 haplotypes. It is
+    // inside GRCh38's GSTT4: a haplotype with GSTT1 has GSTT4 on one side of it
+    // and GSTTP2 on the other, where CAT has one gene, GSTT4 on GSTTP2
     id: 'gstt1',
-    window: { refName: 'chr22', start: 24_001_000, end: 24_002_700 },
-    genes: { GSTT1: ['ENST00000612885.4'] },
-    replaces: /^GSTT/,
+    window: { refName: 'chr22', start: 23_996_000, end: 24_008_000 },
+    genes: {
+      GSTT1: ['ENST00000612885.4'],
+      GSTT4: ['ENST00000621179.6', 'ENST00000630463.3'],
+      GSTTP2: ['ENST00000625476.2'],
+    },
+    replaces: /^GSTT(1|4|P2)$/,
+  },
+  {
+    // GSTT2 and GSTT2B, a mirrored pair 99.8% alike
+    id: 'gstt2',
+    window: { refName: 'chr22', start: 23_950_000, end: 23_990_000 },
+    genes: {
+      GSTT2: ['ENST00000634759.1', 'ENST00000618279.3'],
+      GSTT2B: ['ENST00000290765.9'],
+    },
+  },
+  {
+    // A chromosome can have two or more CYP2D6 side by side before CYP2D7, and
+    // CAT gives 215 of the 509 no model. Every copy is aligned here, since
+    // pangenomeGeneNames.ts tells a hybrid by the gene that aligns best
+    id: 'cyp2d6',
+    window: { refName: 'chr22', start: 42_120_000, end: 42_150_000 },
+    genes: {
+      CYP2D6: ['ENST00000645361.2'],
+      CYP2D7: ['ENST00000433992.2'],
+    },
+    replaces: /^CYP2D[67]$/,
+  },
+  {
+    // Further copies of HPR beside HP
+    id: 'hpr',
+    window: { refName: 'chr16', start: 72_040_000, end: 72_090_000 },
+    genes: { HP: ['ENST00000355906.10'], HPR: ['ENST00000540303.7'] },
+  },
+  {
+    // A third or fourth C4, whose name pangenomeGeneNames.ts reads again
+    id: 'c4',
+    window: { refName: 'chr6', start: 31_975_000, end: 32_045_000 },
+    genes: { C4A: ['ENST00000428956.7'], C4B: ['ENST00000435363.7'] },
   },
   {
     // 6.7 kb insertion at chr19:54,297,005 in 359 of 460 haplotypes
@@ -322,20 +363,22 @@ export const isLocusModelRow = isShape({
   model: isLocusModel,
 })
 
-// The locus models in place of the annotation's models they replace
+const overlap = (a: GeneModel, b: GeneModel) =>
+  a.refName === b.refName && a.start < b.end && b.start < a.end
+
+// The locus models in place of the annotation's models they replace, and those
+// of a locus that replaces none where the annotation has no coding gene
 export function mergeLocusModels(
   models: GeneModel[],
   locusModels: LocusModel[],
   loci = GENE_LOCI,
 ): GeneModel[] {
   const replaces = new Map(loci.map(l => [l.id, l.replaces]))
+  const coding = models.filter(t => t.cds.length)
+  const added = locusModels.filter(
+    l => replaces.get(l.locus) || !coding.some(t => overlap(l, t)),
+  )
   const replaced = (t: GeneModel) =>
-    locusModels.some(
-      l =>
-        !!replaces.get(l.locus)?.test(t.name) &&
-        l.refName === t.refName &&
-        l.start < t.end &&
-        t.start < l.end,
-    )
-  return [...models.filter(t => !replaced(t)), ...locusModels]
+    added.some(l => !!replaces.get(l.locus)?.test(t.name) && overlap(l, t))
+  return [...models.filter(t => !replaced(t)), ...added]
 }

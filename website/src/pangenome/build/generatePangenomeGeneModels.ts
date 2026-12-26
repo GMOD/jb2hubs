@@ -260,7 +260,7 @@ for (const t of models) {
 process.stderr.write(
   `  ${path.basename(source)}: ${models.length} genes; ${annotated.summary}` +
     (locusGenes
-      ? `; added ${locusModels.length} locus genes in place of ${annotated.models.length + locusModels.length - models.length} ${liftoff ? 'Liftoff' : 'CAT'} models`
+      ? `; ${annotated.models.length} before ${locusModels.length} locus genes were merged`
       : '') +
     (changes.length ? `; by sequence ${changes.join(', ')}` : '') +
     '\n',

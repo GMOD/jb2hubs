@@ -111,6 +111,14 @@ test('where the walk places neither gene the sequence names it', () => {
   assert.equal(named(gene('RHD', '+', rh('DDDDDDDEDD'))), 'RHD')
 })
 
+test('a CYP2D6 or CYP2D7 whose exon 1 is the other gene is named neither', () => {
+  const exon1 = (t: string) => `CTGGGCAACCT${t}GCTGCATGTGG`
+  assert.equal(named(gene('CYP2D6', '-', [exon1('')])), 'CYP2D6')
+  assert.equal(named(gene('CYP2D7', '-', [exon1('T')])), 'CYP2D7')
+  assert.equal(named(gene('CYP2D7', '-', [exon1('')])), 'CYP2D6/CYP2D7')
+  assert.equal(named(gene('CYP2D6', '+', [exon1('T')])), 'CYP2D6/CYP2D7')
+})
+
 test('a copy of AMY1 has no letter, and other genes keep their names', () => {
   assert.equal(named(gene('AMY1C', '+', ['ACGT'])), 'AMY1')
   for (const name of ['AMY2A', 'SMNDC1', 'C4BPA', 'RHAG', 'RHCG']) {
