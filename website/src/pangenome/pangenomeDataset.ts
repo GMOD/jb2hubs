@@ -107,6 +107,9 @@ export interface PangenomeGraphBrowser extends InBucket {
   // from the walk file at query time.
   haplotypeLanesTrackId?: string
   laneGenes?: { trackIds: string[]; drawn: string }
+  // The folder of each haplotype's own genes, `<sample>.<haplotype>.genes.bed.gz`,
+  // which name the graph's loops
+  haplotypeGenesUrl?: string
   // Optional rearrangements called between assemblies, opened under the lanes
   // (the Arabidopsis chromosome 4 inversion has no bubble; SyRI's rows show
   // it).
@@ -244,6 +247,7 @@ export const HPRC_GRAPH_BROWSER: PangenomeGraphBrowser = {
     drawn:
       "Each lane draws one canonical coding model per gene: the GRCh38 lane GENCODE v48's, each haplotype's lane its CAT genes by the same rules, and HG002's JHU's Liftoff of RefSeq.",
   },
+  haplotypeGenesUrl: bucketUrl({ bucketDir: 'hprc-grch38' }, 'genes'),
   // hg38.chrom.sizes, primary chromosomes only: the graph's rGFA has no
   // alts or unplaced contigs to draw.
   chromosomes: [

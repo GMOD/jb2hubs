@@ -41,6 +41,8 @@ export interface GraphRequest {
   layout: GraphLayout
   // the window's genes, outlined and named on the reference they lie on
   genes: WindowGene[]
+  // the folder of the haplotypes' own genes, which name the loops
+  haplotypeGenesUrl?: string
   // the row whose walk is read in full where the file abridged it
   haplotype?: string
   // every haplotype of the read, in a row of the map or not, the only walks
