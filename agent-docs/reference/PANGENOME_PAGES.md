@@ -847,13 +847,13 @@ What its map and graph say:
 ### Where the graph lines up the wrong gene copy
 
 C4, FCGR and GSTM1 are `wrongCopy` loci: a mapped window touching one shows no
-rows, graph, card or JBrowse launch, only `WRONG_COPY`. C4's own example is the
-exception: it shows a loop and lanes read from the assemblies (below), not the
-walks. The graph itself puts some haplotypes' copy of a gene on GRCh38's other
-copy, or at GSTM1 deletes the gene and inserts it again 20 bp on, and HPRC's
-VCF, made from it, agrees with it, so the claims gate, the change gate and the
-graph check all passed. Aligning HPRC release 2 assemblies to GRCh38 showed it
-(2026-12-22):
+rows, graph, card or JBrowse launch, only `WRONG_COPY`. C4's own example and
+FCGR's name are the exceptions: they show lanes read from the assemblies
+(below), not the walks. The graph itself puts some haplotypes' copy of a gene on
+GRCh38's other copy, or at GSTM1 deletes the gene and inserts it again 20 bp on,
+and HPRC's VCF, made from it, agrees with it, so the claims gate, the change
+gate and the graph check all passed. Aligning HPRC release 2 assemblies to
+GRCh38 showed it (2026-12-22):
 
 - **C4:** all three aligned of the 95 in "33 kb insertion, 33 kb deletion" run
   along GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2). Both aligned of the
@@ -1145,10 +1145,45 @@ the example list. `lanesAlone` is that rule for a figure or this.
 - **A segmental duplication strip was tried and dropped**: one bar over most of
   every row.
 
-**FCGR's genes are counted and its rows are picked, but nothing is drawn yet**
-(`pangenome-config/fcgr/`). `countHaplotypes.py` writes `haplotypes.tsv`,
-`checkReads.py` `reads.tsv`, `comparePublished.py` `counts.json` and
-`pickRows.py` `rows.tsv`; `fcgr.test.py` holds them to each other.
+**FCGR has lanes and no loop** (`pangenome-config/buildHprcFcgrLanes.py`):
+GRCh38 and three haplotypes, one with no FCGR3B, one with two and one with no
+FCGR3A. The locus stays `wrongCopy` and `unlisted`: "FCGR" typed opens the rows,
+which stand for it alone (`LocusLanes.alone`), and its window or one of its
+genes typed still shows nothing. `check-pangenome-graphs` opens it both ways,
+and fails where the name draws no rows, other genes than the page lists, or a
+row joined to nothing.
+
+- **Every row is joined to GRCh38, which is second from the top**
+  (`LocusLanes.above`). The bands of other loci join neighbors, and a reader
+  compared a row with the wrong one. The display does this for a track whose
+  `rows.field` is `refName`. It then names each row by its contig, so the page
+  writes its span under `{HG01123#2}CM089095.1`: under the genome's name alone
+  every haplotype draws twice. A row that is not next to GRCh38 gets a black
+  line for it, which the display draws and the page's text explains.
+- **The row with no FCGR3A is the one over GRCh38**, since its FCGR3B is where
+  GRCh38 has FCGR3A, and only the bands say which it is. The row with two FCGR3B
+  is at the foot, where its genes line up with GRCh38's and the extra ones
+  follow.
+- **A label is made from the row's genes and GRCh38's**, and a test makes it
+  again from `haplotypes.tsv`. It says what the one copy of chromosome 1 has.
+- **The bands are minimap2's.** A row is laid along GRCh38 whole and cut at 500
+  bp. The 82 kb that HG03834#1 has more of are laid along it by themselves,
+  which draws the second band to FCGR2C, HSPA7 and FCGR3B. Where a band starts
+  or ends between two genes is one of many places that match about as well.
+- **A fused gene is named by its two ends, head first**: FCGR2A/FCGR2C. The page
+  is too narrow to print that beside HSPA7, so the rows print FCGR2A/2C. A hover
+  gives the whole name and says that it is a fusion, by a transcript in the gene
+  file, which is GFF3 for that.
+- **Exons are GRCh38's, placed by aligning the two genes**, a fused gene's by
+  FCGR2A. Most are drawn wider than they are, at the least width the display
+  gives one. None is marked as coding, since nobody read whether a gene works.
+  FCGR2C is drawn to its stop codon, 1.4 kb short of RefSeq's, as the count has
+  it.
+
+The count is in `pangenome-config/fcgr/`. `countHaplotypes.py` writes
+`haplotypes.tsv`, `checkReads.py` `reads.tsv`, `comparePublished.py`
+`counts.json` and `pickRows.py` `rows.tsv`; `fcgr.test.py` holds them to each
+other.
 
 - **FCGR3A or FCGR3B is told by four amino acids, never by exon 3**, which tells
   FCGR3B's alleles apart: 15 FCGR3B genes have FCGR3A's bases there. NA18940#1

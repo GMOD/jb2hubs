@@ -6,6 +6,7 @@
 
 import { AMY1_ROWS } from './pangenomeAmy1Rows.ts'
 import { C4_ROWS } from './pangenomeC4Rows.ts'
+import { FCGR_ROWS } from './pangenomeFcgrRows.ts'
 import { PGA_ROWS } from './pangenomePgaRows.ts'
 import { SMN_ROWS } from './pangenomeSmnRows.ts'
 
@@ -283,6 +284,24 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // the copy that holds FCGR3B.
     wrongCopy: true,
     unlisted: true,
+    // Read from each assembly's own sequence, not from the walks
+    // (buildHprcFcgrLanes.py), so its name shows these where a typed window
+    // over it stays withheld
+    lanes: {
+      trackId: 'hprc_fcgr_copies',
+      rows: FCGR_ROWS,
+      above: 1,
+      title: 'FCGR genes on four copies of chromosome 1',
+      alone: true,
+      rowHeight: 100,
+      // no page is wide enough for names this long to clear the genes
+      inlineFrom: 10_000,
+      about: [
+        'FCGR3A is orange, FCGR3B is dark blue and other genes are gray. Boxes are exons, and arrows show which way a gene points. FCGR2A/2C starts as FCGR2A and ends as FCGR2C.',
+        "Every row but the reference genome is one of a person's two copies of chromosome 1. The two can differ, so a gene missing here may be on the other. The three were picked to show different sets of genes, not how common each is.",
+        'Tan bands join each row to its matching DNA in the reference genome, which the black line stands for over the bottom row. Two bands cross there because FCGR2C, HSPA7 and FCGR3B match twice.',
+      ],
+    },
   },
   {
     id: 'hp',
@@ -529,6 +548,24 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
       {
         label: 'Taggart et al. 1985, PNAS',
         url: 'https://doi.org/10.1073/pnas.82.18.6240',
+      },
+    ],
+  },
+  {
+    id: 'fcgr3b-copies',
+    name: 'FCGR3B copy number',
+    chrom: 'chr1',
+    start: 161_623_195,
+    end: 161_631_176,
+    about:
+      'FCGR3B makes a receptor on neutrophils, a white blood cell, that binds antibodies. In people from the UK and France, having few copies of it, and above all none, went with a higher risk of lupus and of two diseases that inflame blood vessels. FCGR3A, a near copy beside it, is a gene of its own.',
+    inPanel:
+      'Of 459 haplotypes counted in their own assemblies, 37 have no FCGR3B, 381 have one, 38 two and 3 three. 4 have no FCGR3A',
+    drawn: [],
+    citations: [
+      {
+        label: 'Fanciulli et al. 2007, Nat Genet',
+        url: 'https://doi.org/10.1038/ng2046',
       },
     ],
   },

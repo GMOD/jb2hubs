@@ -48,6 +48,10 @@ export interface LocusLanes {
   // how to read the lanes and what they leave out, a paragraph each,
   // printed above them where they show as they open
   about: readonly string[]
+  // Every row is joined to the reference rather than to the row beside it, and
+  // this many of them stack over the reference's. The track has to set
+  // `rows.field: 'refName'` (buildHprcFcgrLanes.py)
+  above?: number
   // px each row is given, where the display's own pitch (lanePitch) is too
   // tight for what the rows draw; carried to the lanes page in its query and
   // to the launch's display height
@@ -67,6 +71,11 @@ export const lanesAlone = (lanes?: LocusLanes) =>
 // reversed. Bare digits, as `locOf` writes a window.
 export const rowSpan = (row: LocusRow) =>
   `${row.contig}:${row.start + 1}-${row.end}${row.direction === '-' ? '[rev]' : ''}`
+
+// The name a row's span goes by. Joined to the reference, a row is one contig
+// of its genome, which the display writes so
+const spanName = ({ name, contig }: LocusRow, joinedToReference: boolean) =>
+  joinedToReference ? `{${name}}${contig}` : name
 
 const WINDOW_STEP_BP = 10_000
 
@@ -88,10 +97,11 @@ export function locusLanesWindow({ rows }: LocusLanes) {
 // The display's rows: the haplotype rows kept and stacked in the build's
 // order, each labelled by its label or else its name, and every row fixed to its
 // span.
-// The reference's row is the view's own, so it is neither kept nor sorted;
-// its span is keyed by the page's assembly name (`referenceAssembly`).
+// The reference's row is the view's own, so it is never kept, and sorted only
+// where rows stack over it (`above`); its span is keyed by the page's assembly
+// name (`referenceAssembly`).
 export function locusLanesRows(
-  { rows }: LocusLanes,
+  { rows, above }: LocusLanes,
   referenceAssembly: string,
 ) {
   const [reference, ...haplotypes] = rows
@@ -101,10 +111,16 @@ export function locusLanesRows(
   const names = haplotypes.map(r => r.name)
   return {
     kept: names,
-    sort: names,
+    sort:
+      above === undefined
+        ? names
+        : names.toSpliced(above, 0, referenceAssembly),
     spans: Object.fromEntries<string>([
       [referenceAssembly, rowSpan(reference)],
-      ...haplotypes.map((r): [string, string] => [r.name, rowSpan(r)]),
+      ...haplotypes.map((r): [string, string] => [
+        spanName(r, above !== undefined),
+        rowSpan(r),
+      ]),
     ]),
     labels: Object.fromEntries([
       ...(reference.label

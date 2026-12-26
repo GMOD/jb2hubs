@@ -83,6 +83,10 @@ const labelsAbove = (display: object) => ({
   lanes: { placement: 'above' },
 })
 
+// The genome a span names: `{HG01123#2}CM089095.1` is one contig of it, as the
+// display writes a row where `rows.field` is `refName`
+const genomeOf = (lane: string) => /^\{([^}]+)\}/.exec(lane)?.[1] ?? lane
+
 // The names alone where they print above their rows: the display writes the
 // contig and its coordinates after each, which take the width a phone has. It
 // keys a row by any name its assembly goes by, so each has its rule.
@@ -96,10 +100,16 @@ export function bareNamesCss(
       const label = names.map(n => labels[n]).find(isString)
       return label === undefined
         ? []
-        : names.map(n => {
-            const at = `.names-above [data-testid=${JSON.stringify(`multiway-lane-label-${n}`)}]`
-            return `${at}{font-size:0}${at}::before{font-size:10px;content:${JSON.stringify(label)}}`
-          })
+        : names
+            .flatMap(n => [
+              `=${JSON.stringify(`multiway-lane-label-${n}`)}`,
+              // a row that is one contig of the genome (`genomeOf`)
+              `^=${JSON.stringify(`multiway-lane-label-{${n}}`)}`,
+            ])
+            .map(match => {
+              const at = `.names-above [data-testid${match}]`
+              return `${at}{font-size:0}${at}::before{font-size:10px;content:${JSON.stringify(label)}}`
+            })
     })
     .join('\n')
 }
@@ -119,7 +129,7 @@ export function lanesConfig(
   const anchorNames = new Set([anchor.name, ...(anchor.aliases ?? [])])
   const haplotypes = query.lanes.map(l => l.haplotype)
   const stray = Object.keys(query.spans ?? {}).find(
-    lane => !anchorNames.has(lane) && !haplotypes.includes(lane),
+    lane => !anchorNames.has(lane) && !haplotypes.includes(genomeOf(lane)),
   )
   if (stray !== undefined) {
     throw new Error(

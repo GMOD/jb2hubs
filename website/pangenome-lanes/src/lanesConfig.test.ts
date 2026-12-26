@@ -306,3 +306,35 @@ test('names above their rows print alone, under every name the display may key t
     )
   }
 })
+
+// FCGR's rows: joined to the reference, each is one contig of its genome
+test('a span may name one contig of a lane asked for, whose name prints alone too', () => {
+  const asked = {
+    config: CONFIG_URL,
+    trackId: 'hprc_fcgr_copies',
+    loc: 'chr1:161495457-161775456',
+    lanes: [{ haplotype: 'HG03540#2', label: 'No FCGR3B' }],
+    sort: ['HG03540#2', 'hg38'],
+    spans: { '{HG03540#2}JAGYVX020000002.1': 'JAGYVX020000002.1:1-9' },
+  }
+  const { assemblies, labels, tracks } = lanesConfig(served(), asked, true)
+  const [display] = tracks.at(-1)?.displays ?? []
+  assert.ok(display && 'rows' in display && 'labels' in display)
+  assert.deepEqual(display.rows, {
+    field: 'refName',
+    kept: ['HG03540#2'],
+    labels: { hg38: 'Reference genome', 'HG03540#2': 'No FCGR3B' },
+    sort: asked.sort,
+    spans: asked.spans,
+  })
+  assert.ok(
+    bareNamesCss(assemblies, labels).includes(
+      '.names-above [data-testid^="multiway-lane-label-{HG03540.2}"]::before{font-size:10px;content:"No FCGR3B"}',
+    ),
+  )
+  assert.throws(
+    () =>
+      lanesConfig(served(), { ...asked, spans: { '{HG00001#1}c': 'c:1-2' } }),
+    /neither a lane asked for nor hg38/,
+  )
+})

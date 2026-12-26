@@ -17,7 +17,8 @@ export interface LanesQuery {
   loc: string
   lanes: Lane[]
   first?: string
-  // the lanes' stacking order, in place of `first` alone
+  // the lanes' stacking order, in place of `first` alone. It may place the
+  // reference too, by the name its span has
   sort?: string[]
   // `rows.spans`: a lane's stretch of its contig, by lane name, or the
   // reference's by the config's name for it (`lanesConfig` checks which)
@@ -84,7 +85,7 @@ export function parseLanesQuery(search: string): LanesQuery {
     const at = s.indexOf('=')
     return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s, '']
   })
-  const named = new Set(haplotypes)
+  const named = new Set([...haplotypes, ...spanned.map(([lane]) => lane)])
   const rowHeightParam = params.get('rowheight')
   const rowHeight = rowHeightParam === null ? undefined : Number(rowHeightParam)
   const inlineFromParam = params.get('inlinefrom')

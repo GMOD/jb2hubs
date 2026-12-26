@@ -192,6 +192,7 @@ test("AMY1's frame sends the same rows, and a picked row does not reorder them",
 const OWN_LANES = [
   'hprc amy1',
   'hprc c4',
+  'hprc fcgr',
   'hprc pga',
   'hprc smn',
   'arabidopsis rpm1',
@@ -636,6 +637,255 @@ test("SMN's counts are the table's rows with no gap, each gene holding one exon 
       row.label,
     )
   }
+})
+
+// The genes each FCGR row draws and the bands under them, held to the count's
+// table, which read every haplotype's genes from its own bases
+const fcgr = () => {
+  const text = (file: string) =>
+    readFileSync(
+      new URL(`../../pangenome-config/${file}`, import.meta.url),
+      'utf8',
+    )
+  const lines = (file: string) =>
+    text(file)
+      .trim()
+      .split('\n')
+      .filter(l => !l.startsWith('#'))
+      .map(l => l.split('\t'))
+  const genesOf = (file: string) => {
+    const all = lines(file).map(l => ({
+      kind: l[2]!,
+      contig: l[0]!,
+      start: Number(l[3]) - 1,
+      end: Number(l[4]),
+      strand: l[6]!,
+      about: l[8]!,
+    }))
+    return all
+      .filter(l => l.kind === 'gene')
+      .map(({ contig, start, end, strand, about }) => ({
+        name: /Name=([^;]+)/.exec(about)![1]!,
+        contig,
+        start,
+        end,
+        strand,
+        exons: all.filter(
+          e =>
+            e.kind === 'exon' &&
+            e.about ===
+              about.replace(/^ID=gene(\d+);.*/, 'Parent=transcript$1'),
+        ),
+      }))
+  }
+  const [head, ...table] = lines('fcgr/haplotypes.tsv')
+  const { lanes } = HPRC_DATASET.loci.find(l => l.id === 'fcgr')!
+  return {
+    rows: lanes!.rows,
+    counted: new Map(
+      table.map(l => [l[0]!, new Map(head!.map((k, i) => [k, l[i]!]))]),
+    ),
+    drawn: new Map(
+      lanes!.rows.map(({ name }) => [
+        name,
+        genesOf(
+          `hprc-grch38/${name === 'GRCh38' ? 'hg38' : name.replace('#', '.')}.fcgr-genes.gff3`,
+        ),
+      ]),
+    ),
+    bands: lines('hprc-grch38/fcgr.paf').map(l => ({
+      row: l[5]!.split('#').slice(0, 2).join('#'),
+      identity: Number(l[9]) / Number(l[10]),
+      reference: [Number(l[2]), Number(l[3])] as const,
+      own: [Number(l[7]), Number(l[8])] as const,
+    })),
+  }
+}
+
+type Fcgr = ReturnType<typeof fcgr>
+
+const NUMBERS = new Map([
+  [2, 'two'],
+  [3, 'three'],
+])
+
+const inWords = (names: string[], last: string) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(', ')} ${last} ${names.at(-1)}`
+    : names[0]!
+
+// What a row's label has to say, from the genes the table gives it
+function fcgrLabel(who: string, genes: string[], reference: string[]) {
+  const fused = genes.filter(g => g.includes('/'))
+  const halves = new Set(fused.flatMap(g => g.split('/')))
+  const times = (g: string) => genes.filter(x => x === g).length
+  const gone = reference.filter(g => times(g) === 0 && !halves.has(g))
+  const says = [
+    ...(gone.length > 0 ? [`no ${inWords(gone, 'or')}`] : []),
+    ...[...NUMBERS].flatMap(([n, word]) => {
+      const more = reference.filter(g => times(g) === n)
+      return more.length > 0 ? [`${word} each of ${inWords(more, 'and')}`] : []
+    }),
+    ...fused.map(g => g.split('/').join(' fused to ')),
+  ].join(', and ')
+  return `${says[0]!.toUpperCase()}${says.slice(1)}${fused.length > 0 ? ',' : ''} on one of ${who.split('#')[0]}'s two copies of chromosome 1`
+}
+
+function fcgrFaults({ rows, counted, drawn, bands }: Fcgr) {
+  const reference = drawn.get('GRCh38')!
+  const names = reference.map(g => g.name)
+  return rows.flatMap(({ name: who, contig, start, end, genes, label }) => {
+    const genesDrawn = drawn.get(who)!
+    const wrong = genesDrawn.flatMap(g => [
+      ...(g.contig === contig && g.start >= start && g.end <= end
+        ? []
+        : [`${who}: ${g.name} is off the row`]),
+      ...((g.strand === '-') === g.name.startsWith('FCGR3')
+        ? []
+        : [`${who}: ${g.name} points the wrong way`]),
+      ...(g.exons.length ===
+        reference.find(r => r.name === g.name.split('/')[0])?.exons.length &&
+      g.exons.every(e => e.start >= g.start && e.end <= g.end)
+        ? []
+        : [`${who}: ${g.name} has not the exons of the reference's`]),
+    ])
+    if (genes !== genesDrawn.map(g => g.name).join(', ')) {
+      wrong.push(`${who}: the page lists ${genes}`)
+    }
+    if (who === 'GRCh38') {
+      return wrong
+    }
+    const row = counted.get(who)!
+    const table = row.get('genes')!.split('; ')
+    if (
+      row.get('state') !== 'counted' ||
+      row.get('sequence') !== contig ||
+      row.get('strand') !== '+'
+    ) {
+      wrong.push(`${who}: not a row of the table`)
+    }
+    if (genesDrawn.map(g => g.name).join('; ') !== table.join('; ')) {
+      wrong.push(`${who}: the genes drawn are not the table's`)
+    }
+    if (
+      genesDrawn.map(g => `${g.start}-${g.end}`).join('; ') !== row.get('at')
+    ) {
+      wrong.push(`${who}: the genes are not where the table has them`)
+    }
+    if (label !== fcgrLabel(who, table, names)) {
+      wrong.push(`${who}: the label says ${label}`)
+    }
+    // each gene is joined to the reference's of its name, a fused one's start
+    // to the one and its end, less the 1.7 kb FCGR2A runs on, to the other
+    for (const g of genesDrawn) {
+      const ends = [
+        [g.start + 100, g.name.split('/')[0]],
+        [Math.max(g.start + 100, g.end - 2000), g.name.split('/').at(-1)],
+      ] as const
+      for (const [at, want] of ends) {
+        const to = bands
+          .filter(b => b.row === who && b.own[0] <= at && at < b.own[1])
+          .map(b => b.reference[0] + at - b.own[0])
+          .map(x => reference.find(r => r.start <= x && x < r.end)?.name)
+        if (to.join() !== want) {
+          wrong.push(`${who}: ${g.name} is joined to ${to.join() || 'nothing'}`)
+        }
+      }
+    }
+    return wrong
+  })
+}
+
+test("FCGR's rows draw the genes the count's table has, named, placed, labelled and joined as it says", () => {
+  const right = fcgr()
+  assert.deepEqual(
+    right.rows.map(r => r.name),
+    ['GRCh38', 'HG01123#2', 'HG03540#2', 'HG03834#1'],
+  )
+  assert.deepEqual(
+    right.drawn.get('GRCh38')!.map(g => g.name),
+    ['FCGR2A', 'HSPA6', 'FCGR3A', 'FCGR2C', 'HSPA7', 'FCGR3B', 'FCGR2B'],
+  )
+  assert.deepEqual(fcgrFaults(right), [])
+  assert.deepEqual(
+    right.drawn.get('GRCh38')!.map(g => g.exons.length),
+    [7, 0, 5, 7, 0, 5, 8],
+  )
+  assert.ok(right.bands.every(b => b.identity > 0.99))
+})
+
+test('a wrong gene, a gene left out, FCGR3A and FCGR3B swapped, a gene moved, a false label and a band to the wrong copy each fail', () => {
+  const planted = (change: (f: Fcgr) => void, says: RegExp) => {
+    const f = structuredClone(fcgr())
+    change(f)
+    assert.match(fcgrFaults(f).join('\n'), says)
+  }
+  const swap: Record<string, string> = { FCGR3A: 'FCGR3B', FCGR3B: 'FCGR3A' }
+  for (const who of ['HG01123#2', 'HG03540#2', 'HG03834#1']) {
+    const genesOf = (f: Fcgr) => f.drawn.get(who)!
+    const wrongGenes = new RegExp(`${who}: the genes drawn are not the table's`)
+    planted(f => {
+      genesOf(f)[1]!.name = 'FCGR2C'
+    }, wrongGenes)
+    planted(f => {
+      genesOf(f).splice(1, 1)
+    }, wrongGenes)
+    planted(f => {
+      for (const g of genesOf(f)) {
+        g.name = swap[g.name] ?? g.name
+      }
+    }, wrongGenes)
+    planted(f => {
+      genesOf(f)[2]!.start += 1
+    }, /not where the table has them/)
+    planted(f => {
+      genesOf(f)[0]!.exons.pop()
+    }, /has not the exons/)
+    planted(f => {
+      f.rows.find(r => r.name === who)!.label = 'No FCGR3B'
+    }, /the label says/)
+    planted(f => {
+      const band = f.bands.findLast(b => b.row === who)!
+      Object.assign(band, { reference: [161_495_456, 161_588_887] })
+    }, /is joined to/)
+  }
+})
+
+test('FCGR typed opens its rows, the reference second and every row joined to it, and its window or a gene of it still shows nothing', async t => {
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError('no network')),
+  )
+  const examples = pangenomeExamples(HPRC_DATASET)
+  assert.ok(!examples.some(e => e.id === 'fcgr'))
+  for (const typed of ['FCGR', 'fcgr']) {
+    const read = await regionAnswer(HPRC_DATASET, examples, typed)
+    assert.equal(read.example?.id, 'fcgr', typed)
+    assert.ok(!read.wrongCopy)
+    assert.deepEqual(read.launches, [])
+    assert.equal(read.reading, undefined)
+    const fold = lanesFold(HPRC_DATASET, read, { unplaced: true })
+    assert.ok(fold?.alone && fold.startsOpen && !fold.figure)
+    const query = parseLanesQuery(fold.src.slice(fold.src.indexOf('?')))
+    assert.deepEqual(query.sort, [
+      'HG01123#2',
+      'hg38',
+      'HG03540#2',
+      'HG03834#1',
+    ])
+    assert.deepEqual(Object.keys(query.spans!), [
+      'hg38',
+      '{HG01123#2}CM089095.1',
+      '{HG03540#2}JAGYVX020000002.1',
+      '{HG03834#1}CM085793.1',
+    ])
+  }
+  const { region, wrongCopy } = await regionAnswer(
+    HPRC_DATASET,
+    examples,
+    'chr1:161,495,001-161,640,000',
+  )
+  assert.ok(wrongCopy)
+  assert.equal(formatRegion(region), 'chr1:161,495,001-161,640,000')
 })
 
 test('a row says a gene is there, broken or missing as its own files draw it', () => {

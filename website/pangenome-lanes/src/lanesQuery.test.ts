@@ -123,3 +123,17 @@ test('the width names print inline from reads back as written; one not a whole n
     )
   }
 })
+
+test('the order may place the reference, by the name its span has, and nothing else that is not a lane', () => {
+  const placed = {
+    ...query,
+    first: undefined,
+    sort: ['HG00126#2', 'hg38', 'HG00097#1'],
+    spans: { hg38: 'chr1:1-100', '{HG00126#2}CM1.1': 'CM1.1:1-90' },
+  }
+  assert.deepEqual(parseLanesQuery(lanesQueryString(placed)), placed)
+  assert.throws(
+    () => parseLanesQuery(lanesQueryString({ ...query, sort: ['hg38'] })),
+    BadLanesQuery,
+  )
+})

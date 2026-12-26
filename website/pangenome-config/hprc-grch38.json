@@ -17639,6 +17639,118 @@
           }
         }
       ]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg38_fcgr_genes",
+      "name": "FCGR genes, named from the sequence (GRCh38)",
+      "assemblyNames": ["hg38"],
+      "adapter": {
+        "type": "Gff3Adapter",
+        "uri": "hg38.fcgr-genes.gff3"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG01123.2_fcgr_genes",
+      "name": "FCGR genes, named from the sequence (HG01123#2)",
+      "assemblyNames": ["HG01123.2"],
+      "adapter": {
+        "type": "Gff3Adapter",
+        "uri": "HG01123.2.fcgr-genes.gff3"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG03540.2_fcgr_genes",
+      "name": "FCGR genes, named from the sequence (HG03540#2)",
+      "assemblyNames": ["HG03540.2"],
+      "adapter": {
+        "type": "Gff3Adapter",
+        "uri": "HG03540.2.fcgr-genes.gff3"
+      }
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "HG03834.1_fcgr_genes",
+      "name": "FCGR genes, named from the sequence (HG03834#1)",
+      "assemblyNames": ["HG03834.1"],
+      "adapter": {
+        "type": "Gff3Adapter",
+        "uri": "HG03834.1.fcgr-genes.gff3"
+      }
+    },
+    {
+      "type": "SyntenyTrack",
+      "trackId": "hprc_fcgr_copies",
+      "name": "FCGR genes: GRCh38 and three haplotypes with other sets of them",
+      "assemblyNames": ["hg38", "HG01123.2", "HG03540.2", "HG03834.1"],
+      "adapter": {
+        "type": "PAFAdapter",
+        "uri": "fcgr.paf",
+        "assemblyNames": ["hg38", "HG01123.2", "HG03540.2", "HG03834.1"],
+        "assemblyNameToPanSN": {
+          "hg38": "GRCh38#0",
+          "HG01123.2": "HG01123#2",
+          "HG03540.2": "HG03540#2",
+          "HG03834.1": "HG03834#1"
+        }
+      },
+      "displays": [
+        {
+          "type": "MultiWaySyntenyDisplay",
+          "displayId": "hprc_fcgr_copies-MultiWaySyntenyDisplay",
+          "rows": {
+            "field": "refName",
+            "labels": {
+              "hg38": "Reference genome"
+            }
+          },
+          "laneGeneTracks": ["{assembly}_fcgr_genes"],
+          "laneTracks": [
+            {
+              "name": "",
+              "tracks": [],
+              "height": 4,
+              "marks": [
+                {
+                  "mark": "rect"
+                }
+              ]
+            }
+          ],
+          "encoding": {
+            "color": {
+              "field": "name",
+              "scale": {
+                "type": "ordinal",
+                "domain": ["FCGR3A", "FCGR3B"],
+                "range": ["#e8590c", "#12306b"],
+                "unknown": "#8d959d"
+              }
+            }
+          },
+          "axis": {
+            "show": false
+          },
+          "labels": {
+            "name": {
+              "field": "jexl:replace(feature.name,'/FCGR','/')"
+            }
+          },
+          "ribbons": {
+            "encoding": {
+              "opacity": 0.25,
+              "color": {
+                "value": "#b99a4a"
+              }
+            },
+            "mark": {
+              "interpolate": "linear"
+            }
+          }
+        }
+      ]
     }
   ]
 }
