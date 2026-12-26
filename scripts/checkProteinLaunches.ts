@@ -159,7 +159,7 @@ type Launch =
       // an edit lights the residues it removes: at least this many
       expectSelectedAtLeast?: number
       // the canonical, when the structure numbers residues as UniProt does:
-      // each lit residue's letter must be the canonical's at its number
+      // the lit residues' letters must be the canonical's at their numbers
       expectLettersOf?: string
     }
 
@@ -443,6 +443,11 @@ function compactResidues(residues: string[]) {
     : residues.join(',')
 }
 
+// A construct may carry engineered substitutions (3TS8's p53 has 13 in the 175
+// residues of the homo-oligomer interface); a numbering that is off misreads
+// nearly every letter.
+const MAX_ENGINEERED = 0.2
+
 let failures = 0
 const selections = new Map<string, string[]>()
 for (const launchSpec of launches) {
@@ -592,7 +597,7 @@ for (const launchSpec of launches) {
         const misread = letters
           ? selected.filter(r => letters[Number(r.slice(1)) - 1] !== r[0])
           : []
-        if (misread.length) {
+        if (misread.length > selected.length * MAX_ENGINEERED) {
           problems.push(
             `lit ${misread.join(',')}, whose letters are not the canonical's at those numbers`,
           )
