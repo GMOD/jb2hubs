@@ -53,7 +53,6 @@ function launchedOn(
     symbol: lead.transcript.geneName,
     geneId: '1',
     taxId: 9606,
-    assemblyAccession: 'GCF_000001405.40',
     target: {
       configUrl: '/ucsc/hg38/config.json',
       assemblyName: 'hg38',
@@ -64,8 +63,6 @@ function launchedOn(
     proteinSequence: launched.sequence,
     canonical: canonical.sequence,
     alphafold: [],
-    isoforms,
-    refseq: [],
     canonicalIsoform: isoform(isoforms, canonical.protein),
   }
 }

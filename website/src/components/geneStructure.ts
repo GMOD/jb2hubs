@@ -73,7 +73,6 @@ export interface GeneStructure {
   taxId: number
   // the organism as NCBI names it, its common name where it has one
   organism?: string
-  assemblyAccession: string
   // the genome this gene's session opens on, resolved from the accession
   target: GenomeTarget
   transcript: Transcript
@@ -81,15 +80,11 @@ export interface GeneStructure {
   // The translation of `transcript`, which the ProteinView aligns to the
   // structure's residues. Never the UniProt canonical: that would make the
   // alignment an identity and mis-index the CDS whenever the isoforms differ.
-  proteinSequence?: string
+  proteinSequence: string
   // UniProt's canonical sequence for `uniprotId`, as UniProt serves it
   canonical?: string
   // every AlphaFold model the accession has, in the API's order
   alphafold: AlphaFoldModel[]
-  // every isoform NCBI lists for the gene, the launched one first
-  isoforms: Isoform[]
-  // the RefSeq proteins the UniProt entry says it describes
-  refseq: RefSeqXref[]
   // The isoform whose RefSeq protein spells `canonical` letter for letter,
   // where the launched one does not. Its codons carry a canonical residue onto
   // the launched translation exactly; without it the two are aligned.
@@ -954,11 +949,10 @@ async function assembleStructure(
       fetchProteinSequence(picked.protein, signal),
       structure(),
     ])
-  const refseq = entry?.refseq ?? []
   const candidate =
     proteinSequence === canonical
       ? undefined
-      : canonicalCandidate(isoforms.slice(1), refseq, canonical)
+      : canonicalCandidate(isoforms.slice(1), entry?.refseq ?? [], canonical)
   const spelled = candidate
     ? await fetchProteinSequence(candidate.protein, signal)
     : undefined
@@ -967,22 +961,19 @@ async function assembleStructure(
     geneId: gene.geneId,
     taxId,
     organism: gene.organism,
-    assemblyAccession: placement.assemblyAccession,
     target,
     uniprotId,
     proteinSequence,
     transcript: picked.transcript,
     canonical,
     alphafold,
-    isoforms,
-    refseq,
     canonicalIsoform: spelled === canonical ? candidate : undefined,
   }
 }
 
 // --- collapsed-intron geometry -----------------------------------------------
 
-const DEFAULT_PADDING = 40
+const EXON_PADDING = 40
 
 export function blockBounds(blocks: Exon[]) {
   return {
@@ -991,38 +982,25 @@ export function blockBounds(blocks: Exon[]) {
   }
 }
 
-interface LocOptions {
-  // false shows the whole coding span (introns intact) as a single region
-  collapse?: boolean
-  padding?: number
-  // list the regions last-to-first, each reversed, so a minus-strand gene reads
-  // 5'->3' left to right
-  flip?: boolean
-}
-
-// Expands each CDS by padding, merges overlaps, and emits one locstring per
-// block; space-separated regions squeeze the introns out (the LGV has no
-// collapseIntrons option). Flipping adds core's `[rev]` suffix and reverses the
-// order, as CollapseIntronsDialog does for a minus-strand gene.
+// Pads each CDS, merges overlaps, and emits one locstring per block;
+// space-separated regions squeeze the introns out (the LGV has no
+// collapseIntrons option). `flip` adds core's `[rev]` suffix and reverses the
+// order, so a minus-strand gene reads 5'->3' left to right, as
+// CollapseIntronsDialog does.
 export function collapsedLoc(
-  transcript: Pick<Transcript, 'refName' | 'cds'>,
-  { collapse = true, padding = DEFAULT_PADDING, flip = false }: LocOptions = {},
+  { refName, cds }: Pick<Transcript, 'refName' | 'cds'>,
+  { flip = false }: { flip?: boolean } = {},
 ) {
-  const { refName, cds } = transcript
   const merged: Exon[] = []
-  if (collapse) {
-    for (const c of cds.toSorted((a, b) => a.start - b.start)) {
-      const start = Math.max(0, c.start - padding)
-      const end = c.end + padding
-      const last = merged.at(-1)
-      if (last && start <= last.end) {
-        last.end = Math.max(last.end, end)
-      } else {
-        merged.push({ start, end })
-      }
+  for (const c of cds.toSorted((a, b) => a.start - b.start)) {
+    const start = Math.max(0, c.start - EXON_PADDING)
+    const end = c.end + EXON_PADDING
+    const last = merged.at(-1)
+    if (last && start <= last.end) {
+      last.end = Math.max(last.end, end)
+    } else {
+      merged.push({ start, end })
     }
-  } else {
-    merged.push(blockBounds(cds))
   }
   const suffix = flip ? '[rev]' : ''
   const locs = merged.map(e => `${refName}:${e.start + 1}-${e.end}${suffix}`)

@@ -518,14 +518,10 @@ const transcript = {
   ],
 }
 
-test('collapsedLoc: one region per exon collapsed, whole-gene when not', () => {
+test('collapsedLoc: one region per exon', () => {
   assert.equal(
     collapsedLoc(transcript),
     'NC_000077.7:61-240 NC_000077.7:961-1120',
-  )
-  assert.equal(
-    collapsedLoc(transcript, { collapse: false }),
-    'NC_000077.7:101-1080',
   )
 })
 
@@ -533,10 +529,6 @@ test('collapsedLoc: flipping reverses the order and marks each region', () => {
   assert.equal(
     collapsedLoc(transcript, { flip: true }),
     'NC_000077.7:961-1120[rev] NC_000077.7:61-240[rev]',
-  )
-  assert.equal(
-    collapsedLoc(transcript, { collapse: false, flip: true }),
-    'NC_000077.7:101-1080[rev]',
   )
 })
 

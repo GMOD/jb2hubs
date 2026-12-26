@@ -38,14 +38,11 @@ const structure: GeneStructure = {
   symbol: 'Test',
   geneId: '1',
   taxId: 10090,
-  assemblyAccession: 'GCF_000001635.27',
   target,
   uniprotId: 'P02340',
   proteinSequence: 'MEEP',
   transcript,
   alphafold: [],
-  isoforms: [],
-  refseq: [],
 }
 
 const alphafold = { uniprotId: 'P02340' }
@@ -105,12 +102,11 @@ test('buildSessionUrl: opens the target config with its gene and variant tracks'
 // the connectedFeature must BOTH carry the config's own name for the sequence.
 // One of the two left on NCBI's accession is the silent-no-highlight failure.
 test('buildSessionUrl: renames the sequence everywhere the session names it', () => {
-  const { session, loc } = buildSessionUrl({ structure, primary: alphafold })
+  const { session } = buildSessionUrl({ structure, primary: alphafold })
   const views = viewsOf(session)
   const lgv = views[0]!
   const protein = views.find(v => v.type === 'ProteinView')!
   assert.equal(lgv.loc, 'chr11:61-240 chr11:961-1120')
-  assert.equal(loc, lgv.loc)
   const feature = protein.structures?.[0]?.feature
   assert.equal(feature?.refName, 'chr11')
   // which protein3d's schema/ProteinView.schema.json requires of each
@@ -120,20 +116,11 @@ test('buildSessionUrl: renames the sequence everywhere the session names it', ()
   )
 })
 
-test('buildSessionUrl: no structure source, or no translation, means no 3D view', () => {
+test('buildSessionUrl: no structure source means no 3D view', () => {
   assert.equal(
     viewsOf(buildSessionUrl({ structure }).session).some(
       v => v.type === 'ProteinView',
     ),
-    false,
-  )
-  assert.equal(
-    viewsOf(
-      buildSessionUrl({
-        structure: { ...structure, proteinSequence: undefined },
-        primary: alphafold,
-      }).session,
-    ).some(v => v.type === 'ProteinView'),
     false,
   )
 })
@@ -197,7 +184,7 @@ test('buildSessionUrl: the protein view id names its structure', () => {
 // own transcript, translation and selection, and the genome view shows the
 // exons of both, since each isoform may have one the other skips.
 test('buildSessionUrl: a superposed isoform maps to its own transcript, and the genome view shows both', () => {
-  const { session, loc } = buildSessionUrl({
+  const { session } = buildSessionUrl({
     structure,
     primary: { uniprotId: 'P02340-2' },
     initialTranscriptResidues: [{ start: 2, end: 3 }],
@@ -245,11 +232,14 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
       },
     ],
   )
-  assert.equal(loc, 'chr11:61-240 chr11:461-600 chr11:961-1120')
+  assert.equal(
+    viewsOf(session)[0]?.loc,
+    'chr11:61-240 chr11:461-600 chr11:961-1120',
+  )
 })
 
 test('buildSessionUrl: with no structure there is nothing to superpose on', () => {
-  const { session, loc } = buildSessionUrl({
+  const { session } = buildSessionUrl({
     structure,
     superposed: {
       source: { uniprotId: 'P02340' },
@@ -261,7 +251,7 @@ test('buildSessionUrl: with no structure there is nothing to superpose on', () =
     viewsOf(session).some(v => v.type === 'ProteinView'),
     false,
   )
-  assert.equal(loc, 'chr11:61-240 chr11:961-1120')
+  assert.equal(viewsOf(session)[0]?.loc, 'chr11:61-240 chr11:961-1120')
 })
 
 // A pick that can be honoured wins; else the focused complex; else the entry

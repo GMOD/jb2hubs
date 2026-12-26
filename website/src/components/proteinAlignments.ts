@@ -77,14 +77,12 @@ const SEED_BUDGET = 250_000
 async function loadPfam(
   structure: GeneStructure,
   domain: ProteinRegion,
+  pfam: string,
 ): Promise<LoadedAlignment> {
   const { proteinSequence, symbol, uniprotId } = structure
-  if (!proteinSequence || !domain.pfam) {
-    throw new SeedRefused('No translation to place in the seed alignment')
-  }
   const [seed, tree] = await Promise.all([
-    fetchPfamSeed(domain.pfam),
-    fetchPfamTree(domain.pfam),
+    fetchPfamSeed(pfam),
+    fetchPfamTree(pfam),
   ])
   const placed = placeQuery(proteinSequence, seed, {
     queryName: queryLabel(symbol),
@@ -94,7 +92,7 @@ async function loadPfam(
     maxChars: SEED_BUDGET,
   })
   const rowCount = placed.kept + 1
-  const family = `${domain.pfam} ${seed.id ?? domain.name}`
+  const family = `${pfam} ${seed.id ?? domain.name}`
   const anchorNote = placed.replaced
     ? `${symbol} is itself a seed member (${placed.anchor.name}); its row is the linked one.`
     : `${symbol} residues ${placed.domain.start}–${placed.domain.end} placed through ${placed.anchor.name} at ${Math.round(placed.anchor.identity * 100)}% identity.`
@@ -240,11 +238,11 @@ export async function loadLaunchAlignment(
   structure: GeneStructure,
   family: ProteinRegion | undefined,
 ): Promise<LoadedAlignment> {
-  if (!family) {
+  if (!family?.pfam) {
     return loadOrthologs(structure)
   }
   try {
-    return await loadPfam(structure, family)
+    return await loadPfam(structure, family, family.pfam)
   } catch (e) {
     if (!(e instanceof SeedRefused)) {
       throw e

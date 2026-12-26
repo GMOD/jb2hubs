@@ -67,6 +67,10 @@ export function focusRanges(focus: Focus): ResidueRange[] {
   return residues?.length ? residueRuns(residues) : [{ start, end }]
 }
 
+function inverted(map: Map<number, number>) {
+  return new Map([...map].map(([a, b]) => [b, a]))
+}
+
 // The alignment behind translationRanges is up to 40M cells (KMT2A), and a
 // render asks for the same pair several times, in both directions; the
 // reverse is the forward map inverted, so a residue carried there and back
@@ -78,7 +82,7 @@ function sharedResidues(from: string, translation: string) {
   if (!shared) {
     const reverse = sharedCache.get(`${translation}>${from}`)
     shared = reverse
-      ? new Map([...reverse].map(([a, b]) => [b, a]))
+      ? inverted(reverse)
       : sharedIsoformResidues(from, translation)
     if (sharedCache.size >= 4) {
       sharedCache.delete(sharedCache.keys().next().value!)
@@ -141,10 +145,6 @@ function canonicalCodons(structure: GeneStructure) {
   return shared
 }
 
-function inverted(map: Map<number, number>) {
-  return new Map([...map].map(([a, b]) => [b, a]))
-}
-
 function unmapped(length: number, mapped: Set<number>) {
   return residueRuns(
     Array.from({ length }, (_, i) => i).flatMap(i =>
@@ -159,7 +159,7 @@ function unmapped(length: number, mapped: Set<number>) {
 export function privateResidues(structure: GeneStructure) {
   const shared = canonicalCodons(structure)
   const { canonical, proteinSequence } = structure
-  return shared && canonical && proteinSequence
+  return shared && canonical
     ? {
         canonical: unmapped(canonical.length, new Set(shared.keys())),
         launched: unmapped(proteinSequence.length, new Set(shared.values())),
@@ -168,8 +168,8 @@ export function privateResidues(structure: GeneStructure) {
 }
 
 // A focus is numbered on the canonical, and the plugin lights residues of the
-// launched translation. Undefined where either sequence is missing or the pair
-// is too long to align (TTN): canonical numbers read as the translation's land
+// launched translation. Undefined where the canonical is missing or the pair is
+// too long to align (TTN): canonical numbers read as the translation's land
 // thousands of residues off, on a neighbouring repeat.
 export function toTranslation(
   structure: GeneStructure,
@@ -177,11 +177,10 @@ export function toTranslation(
 ) {
   const codons = canonicalCodons(structure)
   const canonical = canonicalSequence(structure)
-  const translation = structure.proteinSequence
   return codons
     ? carried(ranges, codons)
-    : canonical && translation
-      ? translationRanges(ranges, canonical, translation)
+    : canonical
+      ? translationRanges(ranges, canonical, structure.proteinSequence)
       : undefined
 }
 
@@ -192,11 +191,10 @@ export function toCanonical(
 ) {
   const codons = canonicalCodons(structure)
   const canonical = canonicalSequence(structure)
-  const translation = structure.proteinSequence
   return codons
     ? carried(ranges, inverted(codons))
-    : canonical && translation
-      ? translationRanges(ranges, translation, canonical)
+    : canonical
+      ? translationRanges(ranges, structure.proteinSequence, canonical)
       : undefined
 }
 

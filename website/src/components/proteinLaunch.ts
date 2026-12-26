@@ -31,18 +31,17 @@ export function residueConsequences(
   structure: GeneStructure,
   focus: Focus | undefined,
 ) {
-  const translation = structure.proteinSequence
   const at =
     focus?.kind === 'residue'
       ? toTranslation(structure, focusRanges(focus))?.[0]?.start
       : undefined
-  if (!translation || at === undefined) {
+  if (at === undefined) {
     return []
   }
   return EDITS.flatMap(edit => {
     const c = editConsequence(
       structure.transcript,
-      translation.length,
+      structure.proteinSequence.length,
       at,
       edit,
     )
@@ -58,11 +57,9 @@ export function residueConsequences(
 }
 
 function launchModel(structure: GeneStructure) {
-  const translation = structure.proteinSequence
-  return pickAlphaFoldModel(
-    structure.alphafold,
-    translation ? { translation: { seq: translation } } : undefined,
-  )
+  return pickAlphaFoldModel(structure.alphafold, {
+    translation: { seq: structure.proteinSequence },
+  })
 }
 
 const MAX_COMPLEXES = 6
@@ -164,7 +161,6 @@ export interface LaunchInputs {
 export function launchPlan(inputs: LaunchInputs) {
   const { structure, alignment, focus, consequence, colorChoice } = inputs
   const { uniprotId, taxId } = structure
-  const translation = structure.proteinSequence
   const { model, complexIds, needsList, chosen: decided } = inputs.choice
   const chosen = decided ?? inputs.bestEntry ?? 'none'
   const primary: StructureSource | undefined =
@@ -178,7 +174,7 @@ export function launchPlan(inputs: LaunchInputs) {
     ? superposedCanonical(structure, model, focus, consequence)
     : undefined
   // the plugin's pairwise alignment is then an identity
-  const identical = predicted && model?.sequence === translation
+  const identical = predicted && model?.sequence === structure.proteinSequence
   const colors = colorsFor({
     predicted,
     isoformModel: !!model?.accession.includes('-'),

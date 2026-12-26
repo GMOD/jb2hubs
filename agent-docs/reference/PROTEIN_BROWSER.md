@@ -270,7 +270,7 @@ launched translation, `translationRanges` maps the ranges across, and the card
 says so.
 
 **Codons carry a residue between isoforms where they can** (2026-11-11).
-`fetchGeneStructure` keeps every isoform's coding exons and the UniProt entry's
+`fetchGeneStructure` reads every isoform's coding exons and the UniProt entry's
 RefSeq map. Where the launched translation is not the canonical, it looks for
 the isoform that is: one the entry maps to its displayed isoform, of the
 canonical's length, whose RefSeq protein it then reads and compares letter for

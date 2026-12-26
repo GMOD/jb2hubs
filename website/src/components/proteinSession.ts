@@ -212,8 +212,8 @@ function msaView(
   transcript: Transcript,
   feature: Feature,
   source: MsaSource,
-  uniprotId?: string,
-  proteinSequence?: string,
+  uniprotId: string | undefined,
+  proteinSequence: string,
 ) {
   const base = {
     id: `msa-${transcript.geneName}`,
@@ -249,14 +249,12 @@ function msaView(
         },
       }
     }
-    case 'built': {
-      const query = proteinSequence ? { proteinSequence } : {}
+    case 'built':
       return {
         ...base,
         allowedGappyness: 50,
-        orthologParams: { ...source.msa.orthologParams, ...query },
+        orthologParams: { ...source.msa.orthologParams, proteinSequence },
       }
-    }
   }
 }
 
@@ -384,7 +382,7 @@ export function buildSessionUrl({
   const transcript = named(structure.transcript)
   const feature = connectedFeature(transcript)
   const beside =
-    primary && proteinSequence && superposed
+    primary && superposed
       ? { ...superposed, transcript: named(superposed.transcript) }
       : undefined
   // both isoforms' exons, or the one private to the superposed isoform falls
@@ -401,31 +399,30 @@ export function buildSessionUrl({
   const alignment = msa
     ? msaView(transcript, feature, msa, uniprotId, proteinSequence)
     : undefined
-  const protein =
-    primary && proteinSequence
-      ? proteinView(
-          transcript.geneName,
-          [
-            {
-              source: primary,
-              feature,
-              proteinSequence,
-              initialTranscriptResidues,
-            },
-            ...(beside
-              ? [
-                  {
-                    source: beside.source,
-                    feature: connectedFeature(beside.transcript),
-                    proteinSequence: beside.proteinSequence,
-                    initialTranscriptResidues: beside.initialTranscriptResidues,
-                  },
-                ]
-              : []),
-          ],
-          { showAlignment, colorField },
-        )
-      : undefined
+  const protein = primary
+    ? proteinView(
+        transcript.geneName,
+        [
+          {
+            source: primary,
+            feature,
+            proteinSequence,
+            initialTranscriptResidues,
+          },
+          ...(beside
+            ? [
+                {
+                  source: beside.source,
+                  feature: connectedFeature(beside.transcript),
+                  proteinSequence: beside.proteinSequence,
+                  initialTranscriptResidues: beside.initialTranscriptResidues,
+                },
+              ]
+            : []),
+        ],
+        { showAlignment, colorField },
+      )
+    : undefined
 
   const carried = alignment ? [alignment] : []
   const session = {
@@ -436,5 +433,5 @@ export function buildSessionUrl({
       : {}),
   }
   const url = `${JBROWSE_BASE}/#config=${encodeURIComponent(target.configUrl)}&session=encoded-${toUrlSafeB64(JSON.stringify(session))}`
-  return { session, url, loc: lgv.loc }
+  return { session, url }
 }
