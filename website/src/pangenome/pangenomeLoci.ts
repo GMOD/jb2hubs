@@ -291,15 +291,15 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
       trackId: 'hprc_fcgr_copies',
       rows: FCGR_ROWS,
       above: 1,
+      headed: true,
       title: 'FCGR genes on four copies of chromosome 1',
       alone: true,
       rowHeight: 100,
       // no page is wide enough for names this long to clear the genes
       inlineFrom: 10_000,
       about: [
-        'FCGR3A is orange, FCGR3B is dark blue and other genes are gray. Boxes are exons, and arrows show which way a gene points. FCGR2A/2C starts as FCGR2A and ends as FCGR2C.',
-        "Every row but the reference genome is one of a person's two copies of chromosome 1. The two can differ, so a gene missing here may be on the other. The three were picked to show different sets of genes, not how common each is.",
-        'Tan bands join each row to its matching DNA in the reference genome, which the black line stands for over the bottom row. Two bands cross there because FCGR2C, HSPA7 and FCGR3B match twice.',
+        'Orange is FCGR3A and dark blue is FCGR3B. FCGR2A/2C starts as FCGR2A and ends as FCGR2C.',
+        "Each row but the reference is one of a person's two copies of chromosome 1, so a gene missing here may be on the other. The three were picked to show different sets of genes, not how common each is. Tan joins matching DNA; the black line above the bottom row is the reference again.",
       ],
     },
   },
@@ -558,7 +558,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     start: 161_623_195,
     end: 161_631_176,
     about:
-      'FCGR3B makes a receptor on neutrophils, a white blood cell, that binds antibodies. In people from the UK and France, having few copies of it, and above all none, went with a higher risk of lupus and of two diseases that inflame blood vessels. FCGR3A, a near copy beside it, is a gene of its own.',
+      'FCGR3B makes a receptor on neutrophils, a white blood cell, that binds antibodies. In people from the UK, having fewer than two copies went with a higher risk of lupus. FCGR3A, a near copy beside it, is a gene of its own.',
     inPanel:
       'Of 459 haplotypes counted in their own assemblies, 37 have no FCGR3B, 381 have one, 38 two and 3 three. 4 have no FCGR3A',
     drawn: [],

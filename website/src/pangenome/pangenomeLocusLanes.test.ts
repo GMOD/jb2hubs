@@ -27,6 +27,7 @@ import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import {
   locusLanesRows,
   locusLanesWindow,
+  referenceStretch,
   rowSpan,
 } from './pangenomeLocusLanes.ts'
 import { formatRegion } from './pangenomeRegion.ts'
@@ -653,31 +654,16 @@ const fcgr = () => {
       .split('\n')
       .filter(l => !l.startsWith('#'))
       .map(l => l.split('\t'))
-  const genesOf = (file: string) => {
-    const all = lines(file).map(l => ({
-      kind: l[2]!,
-      contig: l[0]!,
-      start: Number(l[3]) - 1,
-      end: Number(l[4]),
-      strand: l[6]!,
-      about: l[8]!,
-    }))
-    return all
-      .filter(l => l.kind === 'gene')
-      .map(({ contig, start, end, strand, about }) => ({
-        name: /Name=([^;]+)/.exec(about)![1]!,
-        contig,
-        start,
-        end,
-        strand,
-        exons: all.filter(
-          e =>
-            e.kind === 'exon' &&
-            e.about ===
-              about.replace(/^ID=gene(\d+);.*/, 'Parent=transcript$1'),
-        ),
+  const genesOf = (file: string) =>
+    lines(file)
+      .filter(l => l[2] === 'gene')
+      .map(l => ({
+        name: /Name=([^;]+)/.exec(l[8]!)![1]!,
+        contig: l[0]!,
+        start: Number(l[3]) - 1,
+        end: Number(l[4]),
+        strand: l[6]!,
       }))
-  }
   const [head, ...table] = lines('fcgr/haplotypes.tsv')
   const { lanes } = HPRC_DATASET.loci.find(l => l.id === 'fcgr')!
   return {
@@ -743,11 +729,6 @@ function fcgrFaults({ rows, counted, drawn, bands }: Fcgr) {
       ...((g.strand === '-') === g.name.startsWith('FCGR3')
         ? []
         : [`${who}: ${g.name} points the wrong way`]),
-      ...(g.exons.length ===
-        reference.find(r => r.name === g.name.split('/')[0])?.exons.length &&
-      g.exons.every(e => e.start >= g.start && e.end <= g.end)
-        ? []
-        : [`${who}: ${g.name} has not the exons of the reference's`]),
     ])
     if (genes !== genesDrawn.map(g => g.name).join(', ')) {
       wrong.push(`${who}: the page lists ${genes}`)
@@ -807,10 +788,6 @@ test("FCGR's rows draw the genes the count's table has, named, placed, labelled 
     ['FCGR2A', 'HSPA6', 'FCGR3A', 'FCGR2C', 'HSPA7', 'FCGR3B', 'FCGR2B'],
   )
   assert.deepEqual(fcgrFaults(right), [])
-  assert.deepEqual(
-    right.drawn.get('GRCh38')!.map(g => g.exons.length),
-    [7, 0, 5, 7, 0, 5, 8],
-  )
   assert.ok(right.bands.every(b => b.identity > 0.99))
 })
 
@@ -838,9 +815,6 @@ test('a wrong gene, a gene left out, FCGR3A and FCGR3B swapped, a gene moved, a 
     planted(f => {
       genesOf(f)[2]!.start += 1
     }, /not where the table has them/)
-    planted(f => {
-      genesOf(f)[0]!.exons.pop()
-    }, /has not the exons/)
     planted(f => {
       f.rows.find(r => r.name === who)!.label = 'No FCGR3B'
     }, /the label says/)
@@ -879,6 +853,13 @@ test('FCGR typed opens its rows, the reference second and every row joined to it
       '{HG03834#1}CM085793.1',
     ])
   }
+  // the page's heading, which names all that is drawn
+  const lanes = HPRC_DATASET.loci.find(l => l.id === 'fcgr')!.lanes!
+  assert.ok(lanes.headed)
+  assert.equal(
+    formatRegion(referenceStretch(lanes)),
+    'chr1:161,495,457-161,688,654',
+  )
   const { region, wrongCopy } = await regionAnswer(
     HPRC_DATASET,
     examples,

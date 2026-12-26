@@ -52,6 +52,9 @@ export interface LocusLanes {
   // this many of them stack over the reference's. The track has to set
   // `rows.field: 'refName'` (buildHprcFcgrLanes.py)
   above?: number
+  // The page's heading names the stretch the reference's row draws in place of
+  // the locus's window, which is narrower
+  headed?: boolean
   // px each row is given, where the display's own pitch (lanePitch) is too
   // tight for what the rows draw; carried to the lanes page in its query and
   // to the launch's display height
@@ -71,6 +74,16 @@ export const lanesAlone = (lanes?: LocusLanes) =>
 // reversed. Bare digits, as `locOf` writes a window.
 export const rowSpan = (row: LocusRow) =>
   `${row.contig}:${row.start + 1}-${row.end}${row.direction === '-' ? '[rev]' : ''}`
+
+// The stretch the reference's row draws
+export function referenceStretch({ rows }: LocusLanes) {
+  const [reference] = rows
+  if (!reference) {
+    throw new Error('a locus lanes entry needs its reference row')
+  }
+  const { contig, start, end } = reference
+  return { chrom: contig, start, end }
+}
 
 // The name a row's span goes by. Joined to the reference, a row is one contig
 // of its genome, which the display writes so

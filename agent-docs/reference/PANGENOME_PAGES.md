@@ -1151,7 +1151,8 @@ FCGR3A. The locus stays `wrongCopy` and `unlisted`: "FCGR" typed opens the rows,
 which stand for it alone (`LocusLanes.alone`), and its window or one of its
 genes typed still shows nothing. `check-pangenome-graphs` opens it both ways,
 and fails where the name draws no rows, other genes than the page lists, or a
-row joined to nothing.
+row joined to nothing. `check-pangenome-launches` opens its JBrowse link and its
+lanes page.
 
 - **Every row is joined to GRCh38, which is second from the top**
   (`LocusLanes.above`). The bands of other loci join neighbors, and a reader
@@ -1174,11 +1175,11 @@ row joined to nothing.
   is too narrow to print that beside HSPA7, so the rows print FCGR2A/2C. A hover
   gives the whole name and says that it is a fusion, by a transcript in the gene
   file, which is GFF3 for that.
-- **Exons are GRCh38's, placed by aligning the two genes**, a fused gene's by
-  FCGR2A. Most are drawn wider than they are, at the least width the display
-  gives one. None is marked as coding, since nobody read whether a gene works.
-  FCGR2C is drawn to its stop codon, 1.4 kb short of RefSeq's, as the count has
-  it.
+- **A gene is one block.** Exons were tried: they can be seen at this scale, but
+  the two colors, which are the point, grow faint. FCGR2C is drawn to its stop
+  codon, 1.4 kb short of RefSeq's, as the count has it.
+- **The heading names the stretch GRCh38's row draws** (`LocusLanes.headed`).
+  The locus's own window ends inside it, before FCGR2B.
 
 The count is in `pangenome-config/fcgr/`. `countHaplotypes.py` writes
 `haplotypes.tsv`, `checkReads.py` `reads.tsv`, `comparePublished.py`

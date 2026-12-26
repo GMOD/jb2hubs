@@ -89,7 +89,9 @@ const genomeOf = (lane: string) => /^\{([^}]+)\}/.exec(lane)?.[1] ?? lane
 
 // The names alone where they print above their rows: the display writes the
 // contig and its coordinates after each, which take the width a phone has. It
-// keys a row by any name its assembly goes by, so each has its rule.
+// keys a row by any name its assembly goes by, so each has its rule. It clips a
+// name to a box as tall as its font size, which cuts the tails off g and p, so
+// only the sides are clipped here.
 export function bareNamesCss(
   assemblies: readonly { name: string; aliases?: string[] }[],
   labels: Readonly<Record<string, unknown>>,
@@ -108,7 +110,7 @@ export function bareNamesCss(
             ])
             .map(match => {
               const at = `.names-above [data-testid${match}]`
-              return `${at}{font-size:0}${at}::before{font-size:10px;content:${JSON.stringify(label)}}`
+              return `${at}{font-size:0;overflow:clip visible!important}${at}::before{font-size:10px;content:${JSON.stringify(label)}}`
             })
     })
     .join('\n')

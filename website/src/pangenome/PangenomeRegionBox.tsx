@@ -39,6 +39,7 @@ import {
   graphLayoutOf,
   readWhole,
 } from './pangenomeGraphLayout.ts'
+import { referenceStretch } from './pangenomeLocusLanes.ts'
 import { graphRow } from './pangenomePanels.ts'
 import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
@@ -169,7 +170,8 @@ function Answer({
     ? reading.tooManyUnplaced
     : locusLanesOf(dataset, answer) !== undefined
   const panel = unplaced ? undefined : reading?.panel
-  const located = formatRegion(region)
+  const own = locusLanesOf(dataset, answer)
+  const located = formatRegion(own?.headed ? referenceStretch(own) : region)
   const referenceLabel = dataset.reference.label
   const focusable = rowsFocusable(dataset)
   const focused = focus
@@ -182,7 +184,7 @@ function Answer({
   // A window whose changes are not listed links to no walk lanes (lanesFold),
   // only to lanes of its locus's own
   const lanesUrl =
-    unplaced && !locusLanesOf(dataset, answer)
+    unplaced && !own
       ? undefined
       : lanesLaunch(dataset, answer, focused?.haplotype)
   // A locus whose lanes stand for it has no launch but them

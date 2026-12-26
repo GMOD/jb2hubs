@@ -9,8 +9,7 @@ rows, ../src/pangenome/pangenomeFcgrRows.ts. Run oxfmt on the config and the row
 fcgr/rows.tsv says which haplotypes, picked by rule, and fcgr/haplotypes.tsv which genes each has and where. GRCh38's are
 RefSeq's. This reads the four it draws again, from sequence downloaded apart from the count's, and stops where they disagree.
 A row runs from its first gene to its last with FLANK either side. Its label is made from its genes and GRCh38's.
-A gene's exons are those of GRCh38's, placed by aligning the two genes. They say where the DNA matches an exon, not that the gene
-works, so none is marked as coding. A fused gene has FCGR2A's.
+A gene is one block, so that its color shows.
 The gene files are GFF3, so that a fused gene can have a transcript whose name says it is one, which a hover shows. A page is
 too narrow to print FCGR2A/FCGR2C beside the gene after it, so the picture prints FCGR2A/2C, and a hover the name.
 
@@ -20,10 +19,10 @@ other lacks. What a row has more of is then laid along GRCh38 by itself, so a ge
 It stops on a gap in the sequence, a gene the sequence does not have where the table says, a stretch of a row left unjoined,
 and a gene joined to another of GRCh38's than its own.
 """
-import csv, gzip, json, os, sys, urllib.request
+import csv, gzip, json, os, sys
 from collections import Counter
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.append(f'{HERE}/fcgr')
-from copyLanes import SPLIT_BP, align, cut, exons_at, genbank_length, paf_line, window
+from copyLanes import SPLIT_BP, align, cut, genbank_length, paf_line, window
 from fcgrGenes import GENES, HSPA7, Reference, findGenes
 
 WINDOWS = sys.argv[1]; OUT = f'{HERE}/hprc-grch38'
@@ -31,18 +30,9 @@ HG38_CHR1_BP, FLANK = 248956422, 10000
 ORDER = ['no FCGR3A', 'no FCGR3B', 'two FCGR3B']     # rows.tsv's groups, top to bottom; GRCh38 goes under the first
 COLORS = {'FCGR3A': '#e8590c', 'FCGR3B': '#12306b'}; OTHER, BAND = '#8d959d', '#b99a4a'
 NUMBER = {2: 'two', 3: 'three'}
-MODELS = {'FCGR2A': 'NM_001136219.3', 'FCGR2C': 'NR_047648.1', 'FCGR2B': 'NM_001394477.1', 'FCGR3A': 'NM_000569.8', 'FCGR3B': 'NM_001244753.2'}    # HSPA6 and HSPA7 are one exon
 table = lambda name: list(csv.DictReader(open(f'{HERE}/fcgr/{name}'), delimiter='\t'))
 KNOWN = sorted((HSPA7 if n == 'HSPA7' else (a, b)) + (n, s) for n, (_, a, b, s) in GENES.items())
-def exon_table():
-    """Each gene's exons on GRCh38, inside the gene as the count has it: its FCGR2C stops at the stop codon"""
-    path = f'{WINDOWS}/fcgr-genes.json'
-    if not os.path.exists(path):
-        open(path, 'wb').write(urllib.request.urlopen(f'https://api.genome.ucsc.edu/getData/track?genome=hg38;track=ncbiRefSeqCurated;chrom=chr1;start={KNOWN[0][0]};end={KNOWN[-1][1]}', timeout=60).read())
-    models = {x['name']: list(zip(*([int(n) for n in x[k].strip(',').split(',')] for k in ('exonStarts', 'exonEnds')))) for x in json.load(open(path))['ncbiRefSeqCurated']}
-    return {g: [(max(a, GENES[g][1]), min(b, GENES[g][2])) for a, b in models[name]] for g, name in MODELS.items()}
-
-REFERENCE, EXONS = Reference(gzip.open(f'{HERE}/fcgr/GRCh38.fcgr.txt.gz', 'rt').read().strip()), exon_table()
+REFERENCE = Reference(gzip.open(f'{HERE}/fcgr/GRCh38.fcgr.txt.gz', 'rt').read().strip())
 
 
 class Row:
@@ -56,13 +46,6 @@ class Row:
         found = [(self.start + g['start'], self.start + g['end'], g['name'], g['strand']) for g in findGenes(REFERENCE, self.bases)[0]]
         assert found == genes, f'{assembly}: its sequence has {found} and the table {genes}'
     def place(self, a, b): return self.start + a, self.start + b
-    def exons(self, a, b, name):
-        """Where the gene at a-b has the exons of GRCh38's"""
-        model = name.split('/')[0]
-        if model not in EXONS: return []
-        _, x, y, _ = GENES[model]; found = exons_at(x, EXONS[model], REFERENCE.at(x, y), self.bases[a - self.start:b - self.start])
-        assert None not in found, f'{self.assembly}: {name} at {a} lacks an exon'
-        return [(a + s, a + e) for s, e in found]
 
 
 def of(group):
@@ -102,13 +85,12 @@ def label(row):
 
 
 def gene_lines(row):
-    """GFF3: each gene, its transcript, which says so where the gene is fused, and its exons"""
+    """GFF3: a gene a line, and under a fused one a transcript that says so"""
     yield '##gff-version 3\n'
     for i, (a, b, name, strand) in enumerate(row.genes, 1):
-        line = lambda kind, a, b, about: '\t'.join(map(str, [row.seq, 'fcgrGenes.py', kind, a + 1, b, '.', strand, '.', about])) + '\n'
-        yield line('gene', a, b, f'ID=gene{i};Name={name}'); exons = row.exons(a, b, name)
-        if exons: yield line('transcript', a, b, f"ID=transcript{i};Parent=gene{i};Name=" + (f"A fusion: starts as {name.split('/')[0]}%2C ends as {name.split('/')[1]}" if '/' in name else name))
-        yield from (line('exon', s, e, f'Parent=transcript{i}') for s, e in exons)
+        line = lambda kind, about: '\t'.join(map(str, [row.seq, 'fcgrGenes.py', kind, a + 1, b, '.', strand, '.', about])) + '\n'
+        yield line('gene', f'ID=gene{i};Name={name}')
+        if '/' in name: yield line('transcript', f"ID=transcript{i};Parent=gene{i};Name=A fusion: starts as {name.split('/')[0]}%2C ends as {name.split('/')[1]}")
 
 
 ref = Row('hg38', 'GRCh38', 'chr1', KNOWN); others = [of(g) for g in ORDER]; rows = [ref, *others]; out = lambda n: open(f'{OUT}/{n}', 'w')
