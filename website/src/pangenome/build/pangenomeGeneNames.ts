@@ -4,7 +4,7 @@
 //
 // A family is here only where a published definition reads the name from stated
 // bases. A model those bases do not name takes the family's name, which is true
-// of every copy: `SMN`, `C4`, `RHD/RHCE`.
+// of every copy: `SMN`, `C4`, `RHD/RHCE`, `CYP2D6/CYP2D7`.
 import type { GeneModel, Placement } from './pangenomeGeneModels.ts'
 
 interface Family {
@@ -16,6 +16,9 @@ interface Family {
   // where each gene lies on GRCh38, 0-based, for a family whose sequence alone
   // can mislead: the place has to agree with it
   places?: Record<string, Placement>
+  // for a family whose models are named by the gene that aligns best over the
+  // whole copy: a hybrid reads as one gene and aligns best to the other
+  matchesName?: true
 }
 
 const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
@@ -43,6 +46,10 @@ const SMN_EXON_7 = /CAGGGTTT([CT])AGACAAAATCAAAAAGAA/g
 // (https://pmc.ncbi.nlm.nih.gov/articles/PMC8577214), as codons
 const C4_EXON_26 =
   /GA[CT](?:(CC[ACGT]TG[CT]CC[ACGT]GT[ACGT](?:CT[ACGT]|TT[AG])GA[CT])|((?:CT[ACGT]|TT[AG])(?:TC[ACGT]|AG[CT])CC[ACGT]GT[ACGT]AT[ACT]CA[CT]))(?:CG[ACGT]|AG[AG])(?:TC[ACGT]|AG[CT])/g
+
+// Exon 1 at c.137, where CYP2D7 has a T that CYP2D6 lacks
+// (https://a.storyblok.com/f/70677/x/23b673ba0c/cyp2d6_structural-variation_v3-5.pdf)
+const CYP2D_EXON_1 = /GGCAACCT(T?)GCTGCA/g
 
 // The 44 bases where the coding exons of GRCh38's RHD and RHCE differ
 // (ENST00000328664 and ENST00000294413, whose exons are the same lengths):
@@ -108,6 +115,19 @@ function readRh(model: GeneModel, bases: string) {
 }
 
 const FAMILIES: Family[] = [
+  {
+    // CYP2D6*36, a CYP2D6 with CYP2D7's exon 9, is CYP2D6 by both. *68, exon 1
+    // of CYP2D6 on the rest of CYP2D7, and *13, the other way round, are neither
+    names: /^CYP2D[67]$/,
+    family: 'CYP2D6/CYP2D7',
+    read: (model, bases) =>
+      only(
+        [...sense(model, bases).matchAll(CYP2D_EXON_1)].map(m =>
+          m[1] ? 'CYP2D7' : 'CYP2D6',
+        ),
+      ),
+    matchesName: true,
+  },
   {
     names: /^SMN[12]$/,
     family: 'SMN',
@@ -175,5 +195,9 @@ export function geneName(
     )
   }
   const read = family.read(model, bases.toUpperCase())
-  return read && placed.every(gene => gene === read) ? read : family.family
+  return read &&
+    placed.every(gene => gene === read) &&
+    (!family.matchesName || read === model.name)
+    ? read
+    : family.family
 }

@@ -275,9 +275,11 @@ website/src/pangenome/build/pangenomeGeneNames.ts, HG002's too:
 - AMY1A, AMY1B and AMY1C are all AMY1: the letters are GRCh38's three places,
   and no base tells the copies apart. GRCh38's own file keeps the letters.
 
-The name says which gene the copy is at those bases. A gene CAT gave no model
-to is still missing: some haplotypes have a further C4 copy, or a CYP2D6, with
-none. Do not count copies from these files.
+- CYP2D6 or CYP2D7 by the one that aligns best, where exon 1 agrees: CYP2D7 has
+  a T at c.137 that CYP2D6 lacks. A hybrid, as CYP2D6*68 is, is CYP2D6/CYP2D7.
+  CYP2D6*36, whose exon 9 is CYP2D7's, is CYP2D6.
+
+The name says which gene the copy is at those bases.
 
 GRCh38.genes.bed.gz is GRCh38's own, from the same GENCODE v48 by the same
 rules, each transcript standing as its own source, so the reference lane names
@@ -285,11 +287,12 @@ and draws a gene as the haplotype lanes do. The config draws only the coding
 models of every file here (thickStart < thickEnd); the non-coding ones stay in
 the files.
 
-Genes GRCh38's primary assembly lacks
--------------------------------------
+Genes and copies CAT gives no model
+-----------------------------------
 
 CAT projects GENCODE's primary-assembly annotation, so it gives no model to a
-gene that only GRCh38's alt contigs hold. website/src/pangenome/build/generatePangenomeLocusGenes.ts
+gene that only GRCh38's alt contigs hold. It also gives none to some further
+copies of a gene, and to CYP2D6 on 158 haplotypes that have it once. website/src/pangenome/build/generatePangenomeLocusGenes.ts
 adds one for each locus in website/src/pangenome/build/pangenomeLocusGenes.ts:
 
 $(cat "$WORK/locus/summary.txt")
@@ -306,12 +309,18 @@ $(cat "$WORK/locus/summary.txt")
 - The candidate gene that aligns best names each copy, and the copy gets a
   model when that gene aligns at 95% identity or more over 90% of its
   transcript. The model replaces the CAT models of the gene's family that
-  overlap it.
+  overlap it. At GSTT2, HPR and C4 it is added only where CAT has no coding
+  gene, and CAT's own models stay.
+- A haplotype with GSTT1 has GSTT4 on one side of it and GSTTP2 on the other.
+  CAT calls GSTTP2 GSTT4 and gives GSTT4 no model.
+- GSTT2 and GSTT2B are 99.8% alike, and the name of either can be the other's.
 - KIR2DL5 stands for KIR2DL5A and KIR2DL5B, whose coding sequences one base
   tells apart. Which it is, its place in the cluster says.
 
 What these miss, because CAT does:
 
+- A further copy of a gene outside the loci above. Count copies from these
+  files at those loci alone.
 - A gene only GRCh38's alt contigs hold, outside the loci above, has no model
   of its own. A copy of one is labelled with whichever GRCh38 paralog CAT
   projected onto it.

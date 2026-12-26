@@ -115,11 +115,12 @@ test('a pseudogene, with no CDS, gives a model with none', () => {
 })
 
 test('the KIR locus replaces every KIR gene of the cluster and not KIR3DX1 beside it', () => {
-  const kir = GENE_LOCI.find(locus => locus.id === 'kir')!
-  for (const gene of Object.keys(kir.genes)) {
-    assert.match(gene, kir.replaces)
+  const { genes, replaces } = GENE_LOCI.find(locus => locus.id === 'kir')!
+  assert.ok(replaces)
+  for (const gene of Object.keys(genes)) {
+    assert.match(gene, replaces)
   }
-  assert.doesNotMatch('KIR3DX1', kir.replaces)
+  assert.doesNotMatch('KIR3DX1', replaces)
 })
 
 const hit = (
@@ -184,5 +185,34 @@ test('a locus model replaces the CAT models of its family it overlaps, and no ot
   assert.deepEqual(
     merged.map(t => t.name),
     ['LINC01', 'GSTT4', 'GSTT1'],
+  )
+})
+
+test('a locus that replaces nothing adds a copy only where CAT has no coding gene', () => {
+  const coding = (name: string, start: number, end: number) => ({
+    ...cat(name, start, end),
+    cds: [[start, end]] as [number, number][],
+  })
+  const merged = mergeLocusModels(
+    [coding('CYP2D6', 1000, 5000), cat('NDUFA6-DT', 14000, 16000)],
+    [
+      { ...coding('CYP2D7', 1000, 5000), locus: 'cyp2d6' },
+      { ...coding('CYP2D6', 13000, 17000), locus: 'cyp2d6' },
+    ],
+    [
+      {
+        id: 'cyp2d6',
+        window: { refName: 'chr22', start: 0, end: 1 },
+        genes: {},
+      },
+    ],
+  )
+  assert.deepEqual(
+    merged.map(t => [t.name, t.start]),
+    [
+      ['CYP2D6', 1000],
+      ['NDUFA6-DT', 14000],
+      ['CYP2D6', 13000],
+    ],
   )
 })
