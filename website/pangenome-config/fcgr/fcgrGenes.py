@@ -13,8 +13,8 @@ NA1's base at some of its sites and NA2's at others, and 15 FCGR3B genes of this
 FCGR2C is FCGR2B up to exon 6 and FCGR2A from there on, so an FCGR2 gene is named from both ends: exon 3 is FCGR2A's or
 FCGR2B's and C's, the last exon is FCGR2B's or FCGR2A's and C's, and residue 273, Leu or Pro, tells FCGR2A's from FCGR2C's.
 The rest of the last exon, which codes for nothing, has to say the same of FCGR2A and of a fusion. In one FCGR2C, HG03098#1's
-first, it is FCGR2A's; that gene codes for FCGR2C to its end and keeps the name. Two fusions are named: FCGR2A that ends as FCGR2C, left where a copy with
-FCGR3A was lost, and FCGR2C that ends as FCGR2A, left where one was gained. Exon 3 does not tell FCGR2C from FCGR2B.
+first, it is FCGR2A's; that gene codes for FCGR2C to its end and keeps the name. Two fusions are named, head first:
+FCGR2A/FCGR2C, left where a copy with FCGR3A was lost, and FCGR2C/FCGR2A, left where one was gained. Exon 3 does not tell FCGR2C from FCGR2B.
 """
 import re, subprocess, tempfile
 from pathlib import Path
@@ -47,7 +47,7 @@ PIECES = {                           # the telling pieces: the same stretch of e
 }
 HOLDS = {'FCGR3': ('exon4', 'exon5'), 'FCGR2': ('head', 'tail'), 'HSPA': ('hspa',)}
 WHOLE, PIECE_BP, SEED, UNLIKE = 0.7, 500, 16, 0.08
-MIXED, FUSED, BACK = 'FCGR3, mixed', 'FCGR2A/2C fused', 'FCGR2C/2A fused'
+MIXED, FUSED, BACK = 'FCGR3, mixed', 'FCGR2A/FCGR2C', 'FCGR2C/FCGR2A'    # a fusion by its two ends, head first
 COMPLEMENT = str.maketrans('ACGTN', 'TGCAN')
 flip = lambda s: s[::-1].translate(COMPLEMENT)
 
