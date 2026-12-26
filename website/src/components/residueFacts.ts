@@ -56,22 +56,17 @@ const contactRank = (r: ProteinRegion) =>
 
 // The PDB entry that shows what a residue does: the one its nucleic-acid
 // contact, else its best-attested ligand site, else its largest protein
-// interface was seen in, antibodies aside. Undefined when PDBe has seen
-// nothing touch it, and the AlphaFold model opens.
+// interface was seen in, antibodies aside; PDBe's lists arrive in those orders.
+// Undefined when PDBe has seen nothing touch it, and the AlphaFold model opens.
 export function entryShowing(
   position: number,
   partners: ProteinRegion[] = [],
   ligands: ProteinRegion[] = [],
 ) {
-  const touches = (r: ProteinRegion) =>
-    !!r.residues?.includes(position) && !!r.pdbIds?.length
   return [...partners.filter(r => !isAntibody(r)), ...ligands]
-    .filter(touches)
-    .toSorted(
-      (a, b) =>
-        contactRank(a) - contactRank(b) ||
-        (b.residues?.length ?? 0) - (a.residues?.length ?? 0),
-    )[0]?.pdbIds?.[0]
+    .toSorted((a, b) => contactRank(a) - contactRank(b))
+    .map(r => r.entryAt?.get(position))
+    .find(Boolean)
 }
 
 // The accessions whose species the sentence needs, or none when every partner

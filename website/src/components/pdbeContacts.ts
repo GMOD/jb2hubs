@@ -15,7 +15,6 @@ import {
   isRecord,
   isShape,
   isString,
-  isStringArray,
 } from 'hubtools/guards'
 
 import { fetchJsonOr404 } from '../lib/fetchJson.ts'
@@ -28,13 +27,13 @@ const PDBE_GRAPH = 'https://www.ebi.ac.uk/pdbe/graph-api'
 interface ContactRows {
   startIndex?: number | null
   endIndex?: number | null
-  allPDBEntries?: string[] | null
+  interactingPDBEntries?: { pdbId: string }[] | null
 }
 
 const isContactRows: Guard<ContactRows> = isShape({
   startIndex: isAbsentOr(isNumber),
   endIndex: isAbsentOr(isNumber),
-  allPDBEntries: isAbsentOr(isStringArray),
+  interactingPDBEntries: isAbsentOr(isArrayOf(isShape({ pdbId: isString }))),
 })
 
 function proteinEntry<T>(json: unknown, uniprotId: string, guard: Guard<T>) {
@@ -45,9 +44,10 @@ function proteinEntry<T>(json: unknown, uniprotId: string, guard: Guard<T>) {
   )
 }
 
-// The residues a partner or ligand touches, and which of them each PDB entry
-// shows. A row is a range of residues, so an entry is credited per residue,
-// not per row.
+// The residues a partner or ligand touches, and which of them it touches in
+// each PDB entry. A row is a range of residues, so an entry is credited per
+// residue, not per row. PDBe's `allPDBEntries` beside it lists every entry that
+// holds the residue, the partner in it or not, and is missing for DNA.
 function collectContacts(rows: ContactRows[] | null | undefined) {
   const residues = new Set<number>()
   const entries = new Map<string, Set<number>>()
@@ -55,8 +55,8 @@ function collectContacts(rows: ContactRows[] | null | undefined) {
     if (typeof r.startIndex === 'number') {
       for (let p = r.startIndex; p <= (r.endIndex ?? r.startIndex); p++) {
         residues.add(p)
-        for (const id of r.allPDBEntries ?? []) {
-          entries.set(id, (entries.get(id) ?? new Set<number>()).add(p))
+        for (const { pdbId } of r.interactingPDBEntries ?? []) {
+          entries.set(pdbId, (entries.get(pdbId) ?? new Set<number>()).add(p))
         }
       }
     }
@@ -64,12 +64,21 @@ function collectContacts(rows: ContactRows[] | null | undefined) {
   return { residues, entries }
 }
 
-// The entries touching most of the residues, first.
+// The entries touching most of the residues, first, and for each residue the
+// first of them that touches it.
 function rankedEntries(entries: Map<string, Set<number>>) {
-  return [...entries]
-    .toSorted((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))
-    .slice(0, MAX_PDB_PER_PARTNER)
-    .map(([id]) => id)
+  const ranked = [...entries].toSorted(
+    (a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]),
+  )
+  const entryAt = new Map<number, string>()
+  for (const [id, shown] of ranked) {
+    for (const p of shown) {
+      if (!entryAt.has(p)) {
+        entryAt.set(p, id)
+      }
+    }
+  }
+  return { pdbIds: ranked.map(([id]) => id), entryAt }
 }
 
 interface InterfacePartner {
@@ -99,7 +108,6 @@ const isInterfaceSummary: Guard<InterfaceSummary> = isShape({
 // How many partners to keep. TP53 has 56, most of them a single peptide
 // crystallised once; the residue count is what ranks the ones worth a click.
 const MAX_PARTNERS = 12
-const MAX_PDB_PER_PARTNER = 6
 
 // Partners with no molecule behind them: PDBe files unassigned chains under
 // `Other`, and a fusion or crystallisation tag is a partner in the file but
@@ -149,7 +157,7 @@ export function parseInterfaceRegions(
       end: sorted.at(-1)!,
       accession,
       residues: sorted,
-      pdbIds: rankedEntries(entries),
+      ...rankedEntries(entries),
     })
   }
   return regions
@@ -294,7 +302,7 @@ export function parseLigandSites(
         accession: first!.id,
         residues,
         ligands: s.ligands,
-        pdbIds: rankedEntries(s.entries),
+        ...rankedEntries(s.entries),
       }
     })
 }

@@ -65,11 +65,13 @@ function launchModel(structure: GeneStructure) {
   )
 }
 
-// The entries a focused interface or ligand site was seen in
+const MAX_COMPLEXES = 6
+
+// The entries showing most of a focused interface or ligand site
 function complexIdsOf(focus: Focus | undefined) {
   return focus?.kind === 'region' &&
     (focus.region.kind === 'interface' || focus.region.kind === 'ligand')
-    ? (focus.region.pdbIds ?? [])
+    ? (focus.region.pdbIds ?? []).slice(0, MAX_COMPLEXES)
     : []
 }
 

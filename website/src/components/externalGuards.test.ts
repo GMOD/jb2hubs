@@ -325,9 +325,13 @@ test('isAbsentOr: missing or null passes, another type does not', () => {
 })
 
 const contactRows = [
-  { startIndex: null, endIndex: null, allPDBEntries: null },
-  { startIndex: 10, endIndex: null, allPDBEntries: ['1tup'] },
-  { startIndex: 11, endIndex: 12, allPDBEntries: null },
+  { startIndex: null, endIndex: null, interactingPDBEntries: null },
+  {
+    startIndex: 10,
+    endIndex: null,
+    interactingPDBEntries: [{ pdbId: '1tup' }],
+  },
+  { startIndex: 11, endIndex: 12, interactingPDBEntries: null },
 ]
 
 test('PDBe interface residues: nulls in optional fields are absent ones', () => {

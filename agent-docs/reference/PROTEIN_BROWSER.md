@@ -234,6 +234,13 @@ with cross-origin headers.
 - PDBe-KB's `graph-api/uniprot/interface_residues/<acc>` returns every residue
   seen touching another molecule in any PDB entry, grouped by partner, with the
   entries it was seen in.
+  - A row's `interactingPDBEntries` are the entries it was seen in. Its
+    `allPDBEntries` are every entry that holds the residue, the partner in it or
+    not, and DNA's rows have none. Until 2026-12-26 the page read the second, so
+    TP53's DNA contacts opened no entry, and the homo-oligomer lanes of TP53,
+    HBB, BRAF, NOTCH1 and MET opened an entry without that contact.
+  - A region's first entry touches most of its residues, which need not include
+    the one in focus. `entryAt` holds the first entry for each residue.
 
 On 2026-09-11 InterPro answered TP53 in 13 KB and NOTCH1's 117 regions in two
 pages. The interface list was 496 KB for TP53 (56 partners, 12 kept), 504 KB for

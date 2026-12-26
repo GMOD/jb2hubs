@@ -474,39 +474,85 @@ const interfaces = {
         name: 'DNA',
         accession: 'DNA',
         residues: [
-          { startIndex: 120, endIndex: 120, allPDBEntries: ['1tup', '1tsr'] },
+          {
+            startIndex: 120,
+            endIndex: 120,
+            interactingPDBEntries: [{ pdbId: '1tup' }, { pdbId: '1tsr' }],
+          },
           {
             startIndex: 241,
             endIndex: 243,
-            allPDBEntries: ['1tup', '1tsr', '2ac0'],
+            interactingPDBEntries: [
+              { pdbId: '1tup' },
+              { pdbId: '1tsr' },
+              { pdbId: '2ac0' },
+            ],
           },
-          { startIndex: 248, endIndex: 248, allPDBEntries: ['1tup'] },
-          { startIndex: 273, endIndex: 280, allPDBEntries: ['1tup', '2ac0'] },
+          {
+            startIndex: 248,
+            endIndex: 248,
+            interactingPDBEntries: [{ pdbId: '1tup' }],
+          },
+          {
+            startIndex: 273,
+            endIndex: 280,
+            interactingPDBEntries: [{ pdbId: '1tup' }, { pdbId: '2ac0' }],
+          },
         ],
       },
       {
         name: 'E3 ubiquitin-protein ligase Mdm2',
         accession: 'Q00987',
         residues: [
-          { startIndex: 17, endIndex: 20, allPDBEntries: ['1ycr'] },
-          { startIndex: 22, endIndex: 23, allPDBEntries: ['1ycr'] },
-          { startIndex: 25, endIndex: 26, allPDBEntries: ['1ycr', '4hfz'] },
+          {
+            startIndex: 17,
+            endIndex: 20,
+            interactingPDBEntries: [{ pdbId: '1ycr' }],
+          },
+          {
+            startIndex: 22,
+            endIndex: 23,
+            interactingPDBEntries: [{ pdbId: '1ycr' }],
+          },
+          {
+            startIndex: 25,
+            endIndex: 26,
+            interactingPDBEntries: [{ pdbId: '1ycr' }, { pdbId: '4hfz' }],
+          },
         ],
       },
       {
         name: 'Other',
         accession: 'Other',
-        residues: [{ startIndex: 1, endIndex: 5, allPDBEntries: ['9xyz'] }],
+        residues: [
+          {
+            startIndex: 1,
+            endIndex: 5,
+            interactingPDBEntries: [{ pdbId: '9xyz' }],
+          },
+        ],
       },
       {
         name: 'Maltose/maltodextrin-binding periplasmic protein',
         accession: 'P0AEX9',
-        residues: [{ startIndex: 100, endIndex: 290, allPDBEntries: ['4xr8'] }],
+        residues: [
+          {
+            startIndex: 100,
+            endIndex: 290,
+            interactingPDBEntries: [{ pdbId: '4xr8' }],
+          },
+        ],
       },
       {
         name: 'Cellular tumor antigen p53',
         accession: 'P04637',
-        residues: [{ startIndex: 326, endIndex: 356, allPDBEntries: ['1c26'] }],
+        residues: [
+          {
+            startIndex: 326,
+            endIndex: 356,
+            interactingPDBEntries: [{ pdbId: '1c26' }],
+          },
+        ],
       },
     ],
   },
@@ -538,7 +584,8 @@ test('parseInterfaceRegions: an unknown accession or a 404 body is no partners',
 const contact = (residue: number, entries: string[]) => ({
   startIndex: residue,
   endIndex: residue,
-  allPDBEntries: entries,
+  allPDBEntries: [...entries, '9all'],
+  interactingPDBEntries: entries.map(pdbId => ({ pdbId })),
 })
 const ligandSites = {
   P04637: {
@@ -1179,50 +1226,65 @@ test('kinaseLandmarks: BRAF by its motifs, V600 in the activation segment', () =
 // The entry a focused residue opens: its DNA contact first, then a ligand
 // site, then the largest protein interface, never an antibody.
 test('entryShowing: the entry where the residue is seen doing something', () => {
-  const entryRegion = (
-    kind: 'interface' | 'ligand',
-    name: string,
-    accession: string,
-    residues: number[],
-    pdbIds: string[],
-  ) => ({
-    kind,
-    name,
-    accession,
-    start: residues[0]!,
-    end: residues.at(-1)!,
-    residues,
-    pdbIds,
-  })
-  const dna = entryRegion('interface', 'DNA', 'DNA', [248, 273], ['3kmd'])
-  const mdm2 = entryRegion(
-    'interface',
-    'MDM2',
-    'Q00987',
-    [19, 23, 26],
-    ['1ycr'],
-  )
-  const self = entryRegion(
-    'interface',
-    'itself',
+  const seen = (residues: number[], ...entries: string[]) =>
+    residues.map(p => contact(p, entries))
+  const partners = parseInterfaceRegions(
+    {
+      P04637: {
+        data: [
+          {
+            name: 'Cellular tumor antigen p53',
+            accession: 'P04637',
+            residues: [
+              ...seen([248, 337, 338, 340, 341], '6xre'),
+              ...seen([243], '1tsr'),
+            ],
+          },
+          {
+            name: 'E3 ubiquitin-protein ligase Mdm2',
+            accession: 'Q00987',
+            residues: seen([19, 23, 26, 341], '1ycr'),
+          },
+          { name: 'DNA', accession: 'DNA', residues: seen([248, 273], '3kmd') },
+          {
+            name: 'IG-heavy chain',
+            accession: 'IG-heavy chain',
+            residues: seen([99, 248], '7abc'),
+          },
+        ],
+      },
+    },
     'P04637',
-    [248, 340, 341],
-    ['6xre'],
   )
-  const antibody = entryRegion(
-    'interface',
-    'IG-heavy chain',
-    'IG-heavy chain',
-    [248],
-    ['7abc'],
+  const ligands = parseLigandSites(
+    {
+      P04637: {
+        data: [
+          {
+            accession: 'EXQ',
+            name: 'EXQ',
+            residues: seen([145, 147, 150, 220, 238], '5o1i'),
+          },
+          {
+            accession: 'ZN',
+            name: 'ZINC ION',
+            residues: seen([176, 179, 238, 242], '2ocj', '3kmd'),
+          },
+        ],
+      },
+    },
+    'P04637',
   )
-  const zinc = entryRegion('ligand', 'ZN', 'ZN', [176, 179, 238, 242], ['2ocj'])
-  assert.equal(entryShowing(248, [self, antibody, dna], [zinc]), '3kmd')
-  assert.equal(entryShowing(238, [self], [zinc]), '2ocj')
-  assert.equal(entryShowing(340, [mdm2, self], [zinc]), '6xre')
-  assert.equal(entryShowing(248, [antibody], []), undefined)
-  assert.equal(entryShowing(23, [mdm2]), '1ycr')
-  assert.equal(entryShowing(5), undefined)
+  const at = (position: number) => entryShowing(position, partners, ligands)
+  assert.equal(at(248), '3kmd')
+  assert.equal(at(341), '6xre')
+  assert.equal(at(23), '1ycr')
+  assert.equal(at(99), undefined)
+  assert.equal(at(5), undefined)
+  // 6xre shows most of the interface, but not this residue's contact
+  assert.equal(at(243), '1tsr')
+  // of two sites, the one seen in most entries rather than the larger
+  assert.equal(at(238), '2ocj')
 })
 
 test('residueFlag: the variant a label names, else the number', () => {
