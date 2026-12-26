@@ -688,17 +688,19 @@ ends only where each walk on it makes a change of 1 kb or more, leaves the
 drawing or ends its contig; and no thread lit for the reference's row, "No
 change of 1 kb or more", makes such a change. A gap in a haplotype's assembly is
 no change: its thread stops at each side of one, with no arrow tip, and none
-crosses it. The problems it found with the packages installed on 2026-12-19 are
-a baseline, listed by window in `scripts/pangenomeUndrawnChanges.json`, and it
-fails only on a problem the list does not hold. The walk files that mark the
-gaps, read from 2026-12-25, took 35 of the 194 off the list. The list also
-states each window the page refuses or draws with the rows' haplotypes alone,
-and how many haplotypes depart across the whole window; a state it does not
-state, or more haplotypes across, fails too. A listed problem no longer found,
-and any other gain, is printed and does not fail; `--out` writes the list as
-found, to take a gain into the baseline. The list froze rather than waiting to
-empty: drawing the graph at the windows that showed only a heading waited on it
-while it grew with every review.
+crosses it. The drawing still joins a thread across contig the graph left out
+and across N in the reference, where the rows give no call: bandage-core stops
+one at a gap in the assembly alone. The problems it found with the packages
+installed on 2026-12-19 are a baseline, listed by window in
+`scripts/pangenomeUndrawnChanges.json`, and it fails only on a problem the list
+does not hold. The walk files that mark the gaps, read from 2026-12-25, took 35
+of the 194 off the list. The list also states each window the page refuses or
+draws with the rows' haplotypes alone, and how many haplotypes depart across the
+whole window; a state it does not state, or more haplotypes across, fails too. A
+listed problem no longer found, and any other gain, is printed and does not
+fail; `--out` writes the list as found, to take a gain into the baseline. The
+list froze rather than waiting to empty: drawing the graph at the windows that
+showed only a heading waited on it while it grew with every review.
 
 ### A graph page
 
@@ -774,6 +776,55 @@ What its map and graph say:
   hover gives its members' own sizes to three figures, one where all agree, else
   least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and
   no row counts them. A sidecar reading keeps the older merging (`panelRows`).
+- **A haplotype has no call where what it has is not known** (2026-12-25). A row
+  says that reference is deleted, shorter or replaced only where one unbroken
+  stretch of the haplotype's own assembly, with no gap in it, shows it. Three
+  things leave it unknown, and gfa-tabix marks a departure over any of them
+  `gap: true` (its `docs/structural-forms.md`): a run of N in the assembly,
+  contig the graph left out (`missingBp`), and a run of N in the reference
+  (`pangenomeReferenceGaps.ts`, whose list
+  `build/generatePangenomeReferenceGaps.ts` writes from the list of N each walk
+  file was built with). Such a departure is no change, joins none beside it and
+  widens no window.
+  - Minigraph-Cactus leaves out a stretch of 10 kb or more that it aligned
+    nowhere, and it can be the reference's own sequence. At
+    chr2:88,807,032-88,817,606 the graph lacks some 10.5 kb of 423 haplotypes,
+    and their rows read "10 kb replaced by 10 kb" and "11 kb replaced by 11 kb".
+    HG00128#2's 10,571 bp there match GRCh38 at all but 5 bases
+  - GRCh38's gaps are 50 kb wherever nobody measured them. At chr2:97.44-97.49
+    Mb 459 haplotypes read "50 kb replaced by 1 kb"
+  - Many windows over either then have too many haplotypes in no row to list
+    their changes, and say so. In a window with no row at all a haplotype with a
+    gap of the floor or more counts as in none (`gappedIn`). At NPHP1 the graph
+    lacks over 60 kb of 331 of the 457 haplotypes aligned, so the page can't
+    draw one path and say nothing
+  - A jump under 50 bp from where a walk stops at any of these is no call too.
+    The graph may hold 1 to 4 bp between contig it left out and the next jump:
+    it has 1 bp of fly's GUM_HiFi between 457 kb it lacks and 4.6 kb at
+    chr2L:2.22 Mb that the haplotype has in those
+- **A copy the graph moved is no loss** (2026-12-25, `pangenomeMovedCopies.ts`).
+  Of two near-identical stretches side by side the graph has some haplotypes
+  skip one, and gives them it again right beside as sequence of their own. 342
+  of 462 read "4.9 kb deletion, 4.9 kb insertion" at HBG1 and HBG2, and their
+  contigs match both genes in line with GRCh38. A haplotype has no call at the
+  skip of a listed stretch and at the copy beside it, where the skip and the
+  copy are each four fifths of the stretch or more
+  - Whose copy moved is read at the stretch with its own length on either side,
+    since a window can end between the two. At chr15:75,264,811-75,337,642 16 of
+    107 haplotypes with "24 kb deletion" have the 24 kb just past the window
+  - The copy is the nearest gain of that size, or where there is none the
+    nearest pieces that make it up. Every other change nearby stays: at
+    chr19:39.9 Mb 461 of 462 haplotypes have 16 kb more 7 kb past the skip,
+    whether or not they skip the stretch
+  - The lists: 16 places on GRCh38, those of 300 with the lost sequence beside
+    the loss whose rows stated it and whose contigs, 3 to 6 a place, are in line
+    by `pangenome-config/inLineLosses.py`; and every skip in line of dog, fly
+    and Arabidopsis. Rice has no list yet
+  - The haplotypes that do lack the stretch keep their loss: 4 at HBG, and 438
+    at chr11:3.29-3.34 Mb
+  - The page's graph still draws the skip and the copy beside it
+  - A rule for every place is to replace the lists: a loss with a gain of its
+    length within a fiftieth of that from its end is one copy that moved
 - **A deletion or an insertion has 0 bp on its other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.

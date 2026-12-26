@@ -28,17 +28,27 @@ function haplotypesSaid(
         .join(', ')}`
 }
 
-const formsSaid = (dataset: PangenomeDataset) =>
-  dataset.svStatesCalls === undefined
+// Cattle's sidecar has vg deconstruct's calls as they are. The other two's were
+// held to the assemblies' own sequence (build/pangenomeOwnLengths.ts)
+const formsSaid = ({ svStatesCalls }: PangenomeDataset) =>
+  svStatesCalls === undefined
     ? "Read from each haplotype's walk through the graph"
-    : dataset.svStatesCalls === 'minigraph --call'
-      ? 'The graph records no paths, so each assembly was mapped back onto it with minigraph --call'
+    : svStatesCalls === 'minigraph --call'
+      ? "The graph records no paths, so each assembly was mapped back onto it with minigraph --call, and each call was checked against the assembly's own sequence"
       : "Read from vg deconstruct's calls of each assembly's path through the graph"
 
+const noCallSaid = ({
+  svStatesCalls,
+  reference: { label },
+}: PangenomeDataset) =>
+  svStatesCalls === undefined
+    ? `its walk does not cover that stretch of ${label}, or crosses a gap in the assembly, a gap in ${label} or a part of the assembly that the graph left out`
+    : svStatesCalls === 'minigraph --call'
+      ? `it does not align well across that site, there is a gap in the assembly or in ${label} there, or another change lies too close to tell the two apart`
+      : 'it does not align across that site'
+
 const termsSaid = (dataset: PangenomeDataset) =>
-  dataset.walksUrl === undefined
-    ? 'A haplotype is one assembly; no call means it does not align across that site'
-    : `A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of ${dataset.reference.label}`
+  `A haplotype is one ${dataset.walksUrl === undefined ? 'assembly' : 'assembled copy of a genome'}; no call means ${noCallSaid(dataset)}`
 
 const leftOutSaid = ({ build, haplotypeCounts, loci }: PangenomeDataset) => {
   const misread = loci.filter(l => l.misread && !l.unlisted)

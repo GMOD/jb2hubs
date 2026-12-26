@@ -8,6 +8,7 @@ import {
   alignedIn,
   answerParts,
   compared,
+  gappedIn,
   graphLeavesOutMany,
   graphRefused,
   tooManyNodesAlone,
@@ -54,6 +55,34 @@ test('haplotypes not aligned in the window are not counted', () => {
     tooManyUnplaced(aligned, [{ members: members(80, 'A') }]),
     false,
   )
+})
+
+// NPHP1's window of HPRC v2.1, whose graph lacks over 60 kb of 331 haplotypes
+test('a haplotype with a gap of the floor or more in the window is told apart', () => {
+  const over = (
+    refStart: number,
+    refEnd: number,
+    unknown = true,
+  ): HaplotypeDepartures => ({
+    ...covering('A1#1', [[0, 300]]),
+    departures: [
+      {
+        refStart,
+        refEnd,
+        altLength: 500,
+        invertedBp: 0,
+        repeatedBp: 0,
+        ...(unknown ? { gap: true, loaded: false } : {}),
+      },
+    ],
+  })
+  const told = (h: HaplotypeDepartures) => gappedIn([h], window, 50).length > 0
+  assert.strictEqual(told(over(120, 170)), true)
+  assert.strictEqual(told(over(120, 169)), false)
+  // what lies past the window's edge is not of it
+  assert.strictEqual(told(over(0, 150)), true)
+  assert.strictEqual(told(over(0, 149)), false)
+  assert.strictEqual(told(over(120, 170, false)), false)
 })
 
 const form = (haplotypes: string[], marks: StructuralForm['marks']) => ({

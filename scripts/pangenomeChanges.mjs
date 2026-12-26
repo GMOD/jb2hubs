@@ -38,7 +38,8 @@
 // that walk lies.
 //
 // Nor does a departure across a gap in the haplotype's assembly, a run of N,
-// state a change: what lies there is not known. Its haplotype is held where the
+// state a change, nor one over contig the graph left out or over a run of N in
+// the reference: what lies there is not known. Its haplotype is held where the
 // page asks for it to be drawn, which it does not where it shows no rows and
 // draws those read whole. Where a thread of its walk is drawn, one stops at
 // each side of the gap in the span, with no arrow tip, and none goes from one
@@ -109,6 +110,7 @@ const { drawEveryOrPlaced, graphHaplotypes, readWhole } = await site(
 const { graphRow } = await site('pangenomePanels.ts')
 const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { refusedPicks } = await site('pangenomeComplex.ts')
+const { referenceGapsIn } = await site('pangenomeReferenceGaps.ts')
 
 // The worker module registers its handler on `self` as it loads; node has no
 // `self`, and nothing posts to it here
@@ -191,8 +193,9 @@ const bigEnough = d =>
 // compared walk's departure records there, and its pieces
 export async function truthOf(walksUrl, { chrom, start, end }, compared) {
   const file = walkFile(walksUrl)
+  const referenceGaps = await referenceGapsIn(file, chrom)
   const [haplotypes, { records, pieces }] = await Promise.all([
-    file.getFormsForRange(chrom, start, end),
+    file.getFormsForRange(chrom, start, end, { referenceGaps }),
     fileRows(file, chrom, start, end),
   ])
   const held = haplotypes.filter(h => compared(h.haplotype))
@@ -813,7 +816,7 @@ export function changeProblems(
             `${changeText(c)}${where}: a thread of it runs along the reference over it`,
           ]
         : [
-            `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} ${c.gap ? 'across a gap in its assembly' : 'over contig the read did not load'}${where}: a thread of it runs along the reference over it where no piece of its walk lies`,
+            `${c.haplotype} leaves the reference at ${comma(c.refStart)} and rejoins it at ${comma(c.refEnd)} ${c.gap ? 'across a gap or contig the graph left out' : 'over contig the read did not load'}${where}: a thread of it runs along the reference over it where no piece of its walk lies`,
           ]
   })
   // a move is a departure of a haplotype on its thread where both lie
@@ -891,13 +894,22 @@ export function changeProblems(
               !c.gap &&
               (!c.loaded || !inSpan(leaveOf(c)) || !inSpan(rejoinOf(c))),
           ),
+          // nor does one go on over contig the graph left out, which is no
+          // change either, though its record is not one across a gap
           ...rs.filter(
-            r => !r.gap && (!inSpan(r.refStart) || !inSpan(r.refEnd)),
+            r =>
+              !r.gap &&
+              r.missingBp === 0 &&
+              (!inSpan(r.refStart) || !inSpan(r.refEnd)),
           ),
         ]
         return {
           h,
           goesOn: leaving.length > 0,
+          // the core may draw it with an arrow tip or with none
+          leftOut: rs.some(
+            r => r.missingBp > 0 && (!inSpan(r.refStart) || !inSpan(r.refEnd)),
+          ),
           why:
             leaving.length > 0 ||
             [...ds, ...rs].some(c => bigEnough(c) || c.gap) ||
@@ -918,7 +930,7 @@ export function changeProblems(
               `a thread of ${n} haplotypes stops at ${comma(pos)} with no arrow tip, where ${goOn.length === n ? 'each of them goes' : `${goOn.length} of them go`} on past the drawing: ${some(goOn)}`,
             ]
           : []),
-        ...(goOn.length === 0 && tip
+        ...(goOn.length === 0 && tip && !reasons.every(r => r.leftOut)
           ? [
               `a thread of ${n} haplotypes stops at ${comma(pos)} with an arrow tip, where none of them goes on past the drawing`,
             ]

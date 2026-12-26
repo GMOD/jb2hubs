@@ -239,6 +239,8 @@ export interface StructuralFormsResult {
   written?: { start: number; end: number }
   // walks only: the haplotypes aligned in the window (pangenomeComplex.ts)
   aligned?: string[]
+  // and those of them a gap leaves with no call over the floor or more of it
+  gapped?: string[]
 }
 
 export interface LeftOut {
@@ -270,6 +272,7 @@ export function withoutHaplotypes(
         leftOut: keptWhy(forms.leftOut),
         otherLeftOut: keptWhy(forms.otherLeftOut),
         aligned: forms.aligned && kept(forms.aligned),
+        gapped: forms.gapped && kept(forms.gapped),
       }
 }
 

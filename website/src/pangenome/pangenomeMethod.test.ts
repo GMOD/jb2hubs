@@ -63,7 +63,7 @@ test('HPRC states its haplotypes, CHM13 and the row rule', () => {
       'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
     Rows: 'A form fewer than 5 haplotypes share has no row of its own',
     Terms:
-      'A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of GRCh38',
+      'A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of GRCh38, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out',
   })
 })
 
@@ -76,9 +76,20 @@ test('a mixed panel counts its samples by haplotypes, and a small one has no row
   assert.equal(lines.Rows, undefined)
 })
 
-test('a sidecar says which caller read its assemblies', () => {
-  assert.match(said(methodLines(TOMATO_DATASET)).Forms!, /minigraph --call/)
-  assert.match(said(methodLines(BOVINE_DATASET)).Forms!, /vg deconstruct/)
+test('a sidecar says which caller read its assemblies, and whether each call was checked', () => {
+  const tomato = said(methodLines(TOMATO_DATASET))
+  assert.match(tomato.Forms!, /minigraph --call, .*own sequence$/)
+  assert.equal(
+    tomato.Terms,
+    'A haplotype is one assembly; no call means it does not align well across that site, there is a gap in the assembly or in Micro-Tom there, or another change lies too close to tell the two apart',
+  )
+  const cattle = said(methodLines(BOVINE_DATASET))
+  assert.match(cattle.Forms!, /vg deconstruct/)
+  assert.doesNotMatch(cattle.Forms!, /own sequence/)
+  assert.equal(
+    cattle.Terms,
+    'A haplotype is one assembly; no call means it does not align across that site',
+  )
 })
 
 test("a GenArk reference names its accession, a UCSC one its README's only", () => {

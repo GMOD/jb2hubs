@@ -20,3 +20,7 @@ export const inBucket = (bucketDir: string) => ({
   bucketDir,
   configUrl: bucketUrl({ bucketDir }, 'config.json'),
 })
+
+// The reference a walk file is on, as its name ends: `….GRCh38.walks.gz`
+export const walkReference = (walksUrl: string) =>
+  /\.([^./]+)\.walks\.gz$/.exec(walksUrl)?.[1] ?? ''

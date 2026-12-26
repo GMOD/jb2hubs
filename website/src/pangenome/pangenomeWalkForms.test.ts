@@ -1499,3 +1499,65 @@ test('a gap past an edge asks for no second read', () => {
     [],
   )
 })
+
+// chr2 of HPRC v2.1 at two places, the stretches between them one node.
+// HG00128#2's graph lacks 10,571 bp of its contig at 88,807,032, which match
+// GRCh38 at all but 5 bases, and HG00133#1 here lacks that stretch. GRCh38 has
+// 50,000 N at 97,439,618, where every haplotype has 1,032 bp
+const readUnknown = (start: number, end: number) =>
+  walkFileForms(
+    new WalkFile({
+      walksPath: fileURLToPath(
+        new URL('fixtures/unknown.GRCh38.walks.gz', import.meta.url),
+      ),
+    }),
+    { chrom: 'chr2', start, end },
+  )
+
+// Each form's changes by its haplotypes, and those with no call at any
+const saidIn = async (start: number, end: number) => {
+  const { forms, unplaced, widened } = await readUnknown(start, end)
+  return {
+    said: Object.fromEntries(
+      forms.map(f => [
+        f.members.join(),
+        f.marks.map(m => (m.kind === 'uncalled' ? 'no call' : m.state)),
+      ]),
+    ),
+    unplaced,
+    widened,
+  }
+}
+
+test('contig the graph left out is no call, where the row said the reference there is replaced', async () => {
+  assert.deepEqual(await saidIn(88_800_000, 88_830_000), {
+    said: { 'HG00126#1': [], 'HG00133#1': ['11 kb deletion'] },
+    unplaced: ['HG00128#2'],
+    widened: undefined,
+  })
+})
+
+test("the reference's own N is never lost: no haplotype has a change over it", async () => {
+  assert.deepEqual(await saidIn(97_430_000, 97_500_000), {
+    said: { 'HG00126#1,HG00128#2,HG00133#1': [] },
+    unplaced: [],
+    widened: undefined,
+  })
+  const read = await readUnknown(97_430_000, 97_500_000)
+  assert.equal(structuralPanel(read), undefined)
+  // each is aligned beside the N, and none inside it
+  assert.deepEqual(read.aligned, ['HG00126#1', 'HG00128#2', 'HG00133#1'])
+  assert.deepEqual((await readUnknown(97_440_000, 97_480_000)).aligned, [])
+  // and with no row to say so, each is counted as in none
+  assert.deepEqual(read.gapped, read.aligned)
+  assert.deepEqual((await readUnknown(88_800_000, 88_830_000)).gapped, [
+    'HG00128#2',
+  ])
+})
+
+test('neither widens a window it runs past, where a deletion does', async () => {
+  const atDeletion = await saidIn(88_790_000, 88_815_000)
+  assert.deepEqual(atDeletion.widened, { start: 88_790_000, end: 88_818_606 })
+  assert.deepEqual(atDeletion.unplaced, ['HG00128#2'])
+  assert.equal((await saidIn(97_410_000, 97_450_000)).widened, undefined)
+})

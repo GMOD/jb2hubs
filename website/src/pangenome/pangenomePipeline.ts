@@ -8,6 +8,7 @@
 
 import { bucketUrl } from './pangenomeBucket.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
+import { listsGapsOf } from './pangenomeReferenceGaps.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 
@@ -174,6 +175,11 @@ export function walkShapeProblems(
   // The type allows a walk file or a sidecar, never both
   if (walksUrl === undefined) {
     fail('walks', `reads the sidecar ${dataset.svStatesUrl}, not walks`)
+  } else if (!listsGapsOf(walksUrl)) {
+    fail(
+      'walks',
+      `pangenomeReferenceGaps.generated.ts lists no runs of N for the reference of ${walksUrl}`,
+    )
   }
 
   if (dataset.build.tool !== 'Minigraph-Cactus') {

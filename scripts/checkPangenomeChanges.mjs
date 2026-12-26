@@ -108,18 +108,18 @@ const CASES = {
     // a gap in HG03209#1's, in place of a 16.4 kb replacement
     { id: 'chr2-205.04', region: 'chr2:205,042,278-205,082,277', changes: 0 },
     // insertions of 30-39 kb, part of each missing from the graph
-    { id: 'chr16-32.28', region: 'chr16:32,265,313-32,305,313', changes: 443 },
+    { id: 'chr16-32.28', region: 'chr16:32,265,313-32,305,313', changes: 359 },
     // a 12 kb deletion ending after the window
-    { id: 'chr10-46.80', region: 'chr10:46,799,218-46,839,218', changes: 88 },
+    { id: 'chr10-46.80', region: 'chr10:46,799,218-46,839,218', changes: 94 },
     // 30-54 kb replacements running past the window, partly missing
-    { id: 'chr15-20.29', region: 'chr15:20,290,432-20,330,432', changes: 191 },
+    { id: 'chr15-20.29', region: 'chr15:20,290,432-20,330,432', changes: 173 },
     // changes of 210 and 297 kb past the window's end, refused as a graph since
     // the gaps in the assemblies leave the haplotypes in too many pieces
     { id: 'chr1-2.63', region: 'chr1:2,632,022-2,672,022' },
     // deletions of 10.6 and 34 kb ending past the window
     { id: 'chr7-62.78', region: 'chr7:62,782,097-62,822,096', changes: 4 },
     // the 17q21.31 inversion's start, 45,578,419
-    { id: '17q21.31', region: 'chr17:45,560,001-45,600,000', changes: 12 },
+    { id: '17q21.31', region: 'chr17:45,560,001-45,600,000', changes: 9 },
     // a 66 kb insertion, all of it in the graph
     { id: 'chr10-12.10', region: 'chr10:12,104,165-12,144,165', changes: 7 },
     // HG02071#1's 21.9 kb replacement starting before the window, drawn
@@ -524,7 +524,7 @@ const FAULTS = [
   },
   {
     fault: 'no arrow tip where a thread leaves the drawing',
-    at: 'chr7-62.78',
+    at: 'mhc-hla',
     plant: read => {
       const { graph } = read.drawing
       return redrawn(read, {
@@ -714,19 +714,20 @@ const FAULTS = [
   },
   {
     fault:
-      'a haplotype leaving over contig not loaded put on the widest thread',
-    at: 'chr16-32.28',
+      'a haplotype leaving over contig the graph left out put on the widest thread',
+    at: 'gstt1',
     plant: read => {
       const { start, end } = read.region
+      const drawn = new Set(read.routes.threads.flatMap(t => t.haplotypes))
       const c = read.truth.departures.find(
         x =>
-          !x.loaded &&
-          !x.gap &&
+          x.gap &&
+          drawn.has(x.haplotype) &&
           ((x.refStart >= start && x.refStart <= end) ||
             (x.refEnd >= start && x.refEnd <= end)),
       )
       if (!c) {
-        throw new Error('no departure over contig not loaded to plant')
+        throw new Error('no departure over contig left out to plant')
       }
       return redrawn(
         read,

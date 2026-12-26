@@ -19,3 +19,4 @@ build ecoli_pggb ecoli_pggb.K12.gfa --refs K12 --tile 65536
 build ecoli_pggb_abridged ecoli_pggb.K12.gfa --refs K12 --tile 65536 --abridge-steps 20
 build reach reach.R.gfa --refs R --tile 1000
 build copies copies.R.gfa --refs R --tile 1000
+build unknown unknown.GRCh38.gfa --refs GRCh38 --tile 65536

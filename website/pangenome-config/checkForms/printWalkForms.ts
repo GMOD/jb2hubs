@@ -79,8 +79,14 @@ if (values.truth) {
   }
 }
 
+// Whether a haplotype's walk covers a span and every departure in it states a
+// change: one across a gap or over contig the read did not load states none
 const covers = (h: HaplotypeDepartures, a: number, b: number) =>
-  a >= b || h.covered.some(([s, e]) => s <= a && e >= b)
+  a >= b ||
+  (h.covered.some(([s, e]) => s <= a && e >= b) &&
+    !h.departures.some(
+      d => d.loaded === false && d.refStart <= b && d.refEnd >= a,
+    ))
 
 // Departures nearer than structuralForms' join, joined as it joins them
 function joined(h: HaplotypeDepartures) {

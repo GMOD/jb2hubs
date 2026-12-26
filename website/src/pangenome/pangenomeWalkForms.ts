@@ -12,10 +12,12 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
-import { alignedIn, walkedSpans } from './pangenomeComplex.ts'
+import { alignedIn, gappedIn, walkedSpans } from './pangenomeComplex.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas } from './pangenomeMarks.ts'
+import { movedCopiesReader } from './pangenomeMovedCopies.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
+import { referenceGapsIn } from './pangenomeReferenceGaps.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
 import { CONTEXT_BP, walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
@@ -118,8 +120,10 @@ const isStructural = (d: Departure) =>
 // turns it, walks it again or runs over contig the read did not load, joined
 // to the run before it where it starts under 50 bp past that run's end, a
 // departure under 50 bp on both sides only to another such, so a repeat's
-// change split into small pieces adds up. A gap in the assembly is no change
-// and joins none across it
+// change split into small pieces adds up. One whose two sides cannot be
+// compared (gfa-tabix's `gap`: across a run of N in the assembly or in the
+// reference, or over contig the graph left out) is no change and joins none
+// across it
 function joinedRuns(departures: Departure[]) {
   const structural = departures.filter(isStructural)
   return joinRun(structural.filter(d => d.gap ?? isSmall(d)))
@@ -604,10 +608,10 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
 
 // Each placed haplotype's list: its own changes, each written as the page
 // writes one, at the place it lies in, and "no call" at each place it has no
-// call over (gfa-tabix's `calledOver`: no covered span holds the place, a gap
-// in its assembly touches it, or it walks reference there twice, as in a tandem
-// copy, unless the place holds the whole copy clear of the window's edges); a
-// form is the haplotypes whose lists are identical. A
+// call over (gfa-tabix's `calledOver`: no covered span holds the place, a
+// departure with `gap` touches it, or it walks reference there twice, as in a
+// tandem copy, unless the place holds the whole copy clear of the window's
+// edges); a form is the haplotypes whose lists are identical. A
 // haplotype with a change running past the window that is not read whole, or
 // one over contig the read did not load, is in no form: it is not read whole
 // here. A mark is drawn where most of its haplotypes make it, its spread is
@@ -826,11 +830,17 @@ export async function walkFileForms(
 ) {
   const asked = { start: region.start, end: region.end }
   onProgress?.({ stage: 'reading' })
+  const referenceGaps = await referenceGapsIn(walks, region.chrom, signal)
+  const withoutMovedCopies = await movedCopiesReader(walks, region.chrom, {
+    signal,
+    referenceGaps,
+  })
   const read = await walks
     .getWholeFormsForRange(region.chrom, region.start, region.end, {
       signal,
       maxBp: MAX_DETAIL_WINDOW_BP,
       exclude: EXCLUDED_SAMPLES,
+      referenceGaps,
       onProgress: progress => {
         onProgress?.(readingProgress(progress, asked))
       },
@@ -851,10 +861,15 @@ export async function walkFileForms(
       }
     })
   const window = { start: read.start, end: read.end }
-  const result = placing(read.haplotypes, window)
+  const haplotypes = await withoutMovedCopies(read.haplotypes, window).catch(
+    (e: unknown) => {
+      throw walkFormsError(e)
+    },
+  )
+  const result = placing(haplotypes, window)
   const placed = placedBy(result)
   const spans = edgeReadSpans(
-    read.haplotypes.filter(h => placed.has(h.haplotype)),
+    haplotypes.filter(h => placed.has(h.haplotype)),
     window,
   )
   let edgesDone = 0
@@ -867,8 +882,13 @@ export async function walkFileForms(
   const edgeReads = await Promise.all(
     spans.map(span =>
       walks
-        .getFormsForRange(region.chrom, span.start, span.end, { signal })
-        .then((haplotypes): EdgeRead[] => [{ ...span, haplotypes }])
+        .getFormsForRange(region.chrom, span.start, span.end, {
+          signal,
+          referenceGaps,
+        })
+        .then(async (past): Promise<EdgeRead[]> => [
+          { ...span, haplotypes: await withoutMovedCopies(past, span) },
+        ])
         .catch((e: unknown) => {
           if (walkFormsError(e) instanceof WalkFormsTooLarge) {
             return []
@@ -883,8 +903,12 @@ export async function walkFileForms(
     ),
   )
   onProgress?.({ stage: 'placing' })
-  const formed = formsOfWalks(read.haplotypes, window, edgeReads.flat(), result)
-  const forms = { ...formed, aligned: alignedIn(read.haplotypes, window) }
+  const formed = formsOfWalks(haplotypes, window, edgeReads.flat(), result)
+  const forms = {
+    ...formed,
+    aligned: alignedIn(haplotypes, window),
+    gapped: gappedIn(haplotypes, window, result.floorBp),
+  }
   return window.start < asked.start || window.end > asked.end
     ? { ...forms, widened: window }
     : forms

@@ -188,13 +188,20 @@ async function readForms(
   const aligned = forms.aligned
     ? compared(forms.aligned, dataset.reference.label)
     : undefined
+  const gapped = new Set(forms.gapped)
   const reading: Reading = {
     source,
     haplotypes,
     panel,
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    tooManyUnplaced: tooManyUnplaced(aligned, panel?.rows ?? forms.forms),
+    tooManyUnplaced: tooManyUnplaced(
+      aligned,
+      panel?.rows ??
+        forms.forms.map(f => ({
+          members: f.members.filter(h => !gapped.has(h)),
+        })),
+    ),
     aligned: aligned ?? [],
     floorBp: forms.floorBp,
     matrixRows: {

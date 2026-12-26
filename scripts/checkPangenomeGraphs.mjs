@@ -126,6 +126,8 @@ const { pangenomeExamples, unlistedExamples } = await site(
   'pangenomeExamples.ts',
 )
 const { referenceRowLabel } = await site('pangenomeProse.ts')
+const { referenceGapsIn } = await site('pangenomeReferenceGaps.ts')
+const { movedCopiesReader } = await site('pangenomeMovedCopies.ts')
 const { abridgedWalks, cutWalks, readWindow, walkFile } = await site(
   'pangenomeWalkCut.ts',
 )
@@ -157,12 +159,12 @@ const haplotypeOf = name => panSNHaplotype(name) ?? name
 // reference, nor a sample left out everywhere, nor one misread there
 async function comparedForms(region) {
   const misread = misreadIn(DATASET, region)
-  const forms = await walkFile(DATASET.walksUrl).getFormsForRange(
-    region.chrom,
-    region.start,
-    region.end,
-  )
-  return forms.filter(h => {
+  const walks = walkFile(DATASET.walksUrl)
+  const { chrom, start, end } = region
+  const opts = { referenceGaps: await referenceGapsIn(walks, chrom) }
+  const forms = await walks.getFormsForRange(chrom, start, end, opts)
+  const withoutMovedCopies = await movedCopiesReader(walks, chrom, opts)
+  return (await withoutMovedCopies(forms, { start, end })).filter(h => {
     const name = haplotypeOf(h.haplotype)
     return !notCompared.has(name.split('#')[0]) && !misread.has(name)
   })
@@ -223,12 +225,34 @@ function routes(graph) {
   return { reference: new Set(reference ? marksOf(reference) : []), of }
 }
 
+// Where a haplotype's walk covers some of the window past its gaps: a run of N
+// in its assembly or in the reference, or contig the graph left out
+const alignedHere = ({ covered, departures }, { start, end }) => {
+  const gaps = departures.filter(d => d.gap === true)
+  const spans = gaps.reduce(
+    (held, g) =>
+      held.flatMap(([a, b]) => [
+        [a, Math.min(b, g.refStart)],
+        [Math.max(a, g.refEnd), b],
+      ]),
+    covered,
+  )
+  return spans.some(([a, b]) => a < b && Math.max(a, start) < Math.min(b, end))
+}
+
+// Where a gap leaves a haplotype no call over the page's floor or more of a
+// window: with no row to say so, it is in none
+const gappedHere = ({ departures }, { start, end }, floorBp) =>
+  departures.some(
+    d =>
+      d.gap === true &&
+      Math.min(d.refEnd, end) - Math.max(d.refStart, start) >= floorBp,
+  )
+
 // The rule a graph page meets, read off the walks alone
 function graphRule({ rows, graph, departures, region }) {
   const inRows = new Set(rows.flatMap(r => r.members))
-  const aligned = [...departures.values()].filter(h =>
-    h.covered.some(([a, b]) => a < region.end && b > region.start),
-  )
+  const aligned = [...departures.values()].filter(h => alignedHere(h, region))
   const other = aligned.filter(h => !inRows.has(h.haplotype)).length
   const { reference, of } = routes(graph)
   const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
@@ -269,13 +293,14 @@ const piece = d => ({
   own: d.altLength,
   turned: d.invertedBp > 0,
   pieces: 1,
+  gap: d.gap === true,
 })
 const changed = d => d.refEnd - d.refStart !== d.altLength || d.invertedBp > 0
 const small = d => Math.max(d.refEnd - d.refStart, d.altLength) < 50
 const joinRuns = ds =>
   ds.reduce((out, d) => {
     const last = out.at(-1)
-    return last && d.refStart - last.refEnd < 50
+    return last && !last.gap && !d.gap && d.refStart - last.refEnd < 50
       ? [
           ...out.slice(0, -1),
           {
@@ -291,12 +316,15 @@ const joinRuns = ds =>
   }, [])
 // as gfa-tabix's joinDepartures joins them: a departure under 50 bp on both
 // sides only to another such, so a repeat's change split into small pieces
-// adds up, the rest among themselves
+// adds up, the rest among themselves. One across a gap is no change and joins
+// none across it
 const joinedBySize = ds =>
   [
-    ...joinRuns(ds.filter(d => changed(d) && small(d))),
-    ...joinRuns(ds.filter(d => changed(d) && !small(d))),
-  ].toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
+    ...joinRuns(ds.filter(d => d.gap ?? (changed(d) && small(d)))),
+    ...joinRuns(ds.filter(d => d.gap ?? (changed(d) && !small(d)))),
+  ]
+    .filter(run => !run.gap)
+    .toSorted((a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd)
 // a change at the page's floor, which gfa-tabix's autoFloor sets by the
 // window's width: 50 bp under 25 kb, 1 kb under 300 kb
 const atFloor = floorBp => c =>
@@ -356,7 +384,9 @@ const fits = (cs, marks, tokens) =>
 // as gfa-tabix joins them (the page's one reading), pair one to one with its changes, same
 // kind, both sides within a tenth or 50 bp and within 1 kb of it, and no
 // other. A haplotype spans the window where gfa-tabix's `calledOver` calls it
-// there, as the page's reader does
+// there, as the page's reader does. One with a gap in the window
+// (`alignedHere`) has no call over it: its row states its other changes, and
+// it may be in none where it makes no other
 function rowTruths({ rows, departures, region, panel }) {
   if (rows.length > 0 && panel?.floorBp === undefined) {
     throw new Error('a panel with rows states no floorBp')
@@ -372,12 +402,20 @@ function rowTruths({ rows, departures, region, panel }) {
         : [],
     ),
   )
+  const gapped = new Set()
   const ways = new Map(
     [...departures].flatMap(([h, haplotype]) => {
       const inWindow = haplotype.departures.filter(
         d => d.refEnd >= region.start && d.refStart <= region.end,
       )
-      return calledOver(haplotype, region.start, region.end, region)
+      if (inWindow.some(d => d.gap === true)) {
+        gapped.add(h)
+      }
+      const pastGaps = {
+        ...haplotype,
+        departures: haplotype.departures.filter(d => d.gap !== true),
+      }
+      return calledOver(pastGaps, region.start, region.end, region)
         ? [[h, [joinedBySize(inWindow).filter(big)]]]
         : []
     }),
@@ -403,7 +441,7 @@ function rowTruths({ rows, departures, region, panel }) {
     const fitting = fittingOf[k]
     const off = r.members.filter(h => !fitting.has(h))
     const outside = [...fitting].filter(
-      h => !r.members.includes(h) && !placed.has(h),
+      h => !r.members.includes(h) && !placed.has(h) && !gapped.has(h),
     )
     return [
       ...(off.length > 0
@@ -824,12 +862,17 @@ async function expectedCase(example) {
   }
   const departures = await comparedForms(region)
   const aligned = departures
-    .filter(h => h.covered.some(([a, b]) => a < region.end && b > region.start))
+    .filter(h => alignedHere(h, region))
     .map(h => h.haplotype)
+  const gapped = new Set(
+    departures
+      .filter(h => gappedHere(h, region, reading?.floorBp ?? 0))
+      .map(h => h.haplotype),
+  )
   const inRows = new Set(
     reading?.panel
       ? reading.panel.rows.flatMap(r => r.members)
-      : (reading?.matrixRows.order ?? []),
+      : (reading?.matrixRows.order ?? []).filter(h => !gapped.has(h)),
   )
   const other = aligned.filter(h => !inRows.has(h)).length
   const rows = aligned.length === 0 || other < UNPLACED_SHARE * aligned.length

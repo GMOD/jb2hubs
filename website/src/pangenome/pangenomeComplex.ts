@@ -31,9 +31,10 @@ export const NOTHING_DRAWS = 'Nothing draws legibly at this window.'
 export const WRONG_COPY =
   'This graph mixes up near-identical gene copies here, so it is not shown.'
 
-// The reference a haplotype's walks cover, less what lies across a gap in its
-// assembly, a run of N: the walk's line stops at one, as where a contig ends.
-// A gap with no reference between its sides takes 1 bp
+// The reference a haplotype's walks cover, less what lies across a gap: a run
+// of N in its assembly or in the reference, or contig the graph left out. The
+// walk's line stops at one, as where a contig ends. A gap with no reference
+// between its sides takes 1 bp
 export const walkedSpans = ({
   covered,
   departures,
@@ -58,6 +59,24 @@ export const alignedIn = (
   haplotypes
     .filter(h =>
       walkedSpans(h).some(([a, b]) => a < window.end && b > window.start),
+    )
+    .map(h => h.haplotype)
+
+// The haplotypes a gap leaves with no call over `floorBp` or more of the
+// window's reference
+export const gappedIn = (
+  haplotypes: readonly HaplotypeDepartures[],
+  window: Span,
+  floorBp: number,
+) =>
+  haplotypes
+    .filter(h =>
+      h.departures.some(
+        d =>
+          d.gap === true &&
+          Math.min(d.refEnd, window.end) - Math.max(d.refStart, window.start) >=
+            floorBp,
+      ),
     )
     .map(h => h.haplotype)
 
@@ -91,7 +110,9 @@ export const refusedPicks = (
 // of `rows`: the rows the page shows, where no call, not read whole, set apart
 // from the reference row, a form under minCarriers and the rows past those
 // drawn all leave a haplotype out. A window with no rows
-// to show passes its forms, so only no call or not read whole leaves one out.
+// to show passes its forms less the haplotypes with a gap (`gappedIn`), so only
+// no call or not read whole leaves one out: at NPHP1 the graph lacks over 60 kb
+// of 331 of the 457 haplotypes aligned, and the page can't say they are alike.
 // A window with none aligned, as where the walk file lacks the sequence, is
 // not judged
 export function tooManyUnplaced(
