@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import { bed12 } from './pangenomeGeneModels.ts'
 import {
+  GENE_LOCI,
   altTranscriptReader,
   mergeLocusModels,
   nameHits,
@@ -106,6 +107,19 @@ test('a spliced hit becomes a model in contig coordinates, its exons split at th
   ])
   assert.equal(hit.identity, 1)
   assert.equal(hit.coverage, 1)
+})
+
+test('a pseudogene, with no CDS, gives a model with none', () => {
+  const { cds } = spliced({ ...alt, cds: [] }, 'ACGTNNNNNNGGATCC', 10)
+  assert.deepEqual(windowHit(paf, 'KIR2DP1', cds).model.cds, [])
+})
+
+test('the KIR locus replaces every KIR gene of the cluster and not KIR3DX1 beside it', () => {
+  const kir = GENE_LOCI.find(locus => locus.id === 'kir')!
+  for (const gene of Object.keys(kir.genes)) {
+    assert.match(gene, kir.replaces)
+  }
+  assert.doesNotMatch('KIR3DX1', kir.replaces)
 })
 
 const hit = (

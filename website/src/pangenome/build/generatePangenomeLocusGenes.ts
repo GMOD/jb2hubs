@@ -19,7 +19,6 @@ import { mapWithConcurrency, myfetchtextWithRetry } from 'hubtools'
 
 import {
   assemblyBasesReader,
-  targetName,
   writeAtomically,
 } from './pangenomeAssemblyBases.ts'
 import {
@@ -31,7 +30,7 @@ import {
 } from './pangenomeLocusGenes.ts'
 
 import type { Stretch } from './pangenomeAssemblyBases.ts'
-import type { LocusModel, WindowHit } from './pangenomeLocusGenes.ts'
+import type { LocusModel } from './pangenomeLocusGenes.ts'
 
 function threeArgs(args: string[]): [string, string, string] {
   const [first, second, third] = args
@@ -82,8 +81,8 @@ const accessionOf = new Map(
 )
 
 const cdsOf = new Map<string, [number, number]>()
-let transcriptsFasta = ''
-for (const id of candidates.keys()) {
+const transcriptsOf = new Map(GENE_LOCI.map(locus => [locus.id, '']))
+for (const [id, { locus }] of candidates) {
   const t = reader.transcripts.get(id)
   if (!t) {
     throw new Error(`${altGff} has no exons of ${id}`)
@@ -105,10 +104,13 @@ for (const id of candidates.keys()) {
   }
   const s = spliced(t, bases, start)
   cdsOf.set(id, s.cds)
-  transcriptsFasta += `>${id}\n${s.bases}\n`
+  transcriptsOf.set(locus, `${transcriptsOf.get(locus)!}>${id}\n${s.bases}\n`)
 }
-const transcripts = path.join(work, 'transcripts.fa')
-writeAtomically(transcripts, transcriptsFasta)
+const transcriptsFile = (locus: string) =>
+  path.join(work, `transcripts.${locus}.fa`)
+for (const [locus, fasta] of transcriptsOf) {
+  writeAtomically(transcriptsFile(locus), fasta)
+}
 
 interface Window extends Stretch {
   locus: string
@@ -152,46 +154,48 @@ const readBases = assemblyBasesReader(path.join(work, 'windows'))
 const found: { haplotype: string; model: LocusModel }[] = []
 const identities = new Map<string, number[]>()
 await mapWithConcurrency([...windows], READERS, async ([haplotype, ws]) => {
-  const targets = path.join(
-    work,
-    'windows',
-    haplotype.replace('#', '.'),
-    'targets.fa',
-  )
-  writeAtomically(targets, (await readBases(haplotype, ws)).join(''))
-  const { stdout } = await exec(
-    'minimap2',
-    [
-      '-c',
-      '-x',
-      'splice:hq',
-      '-uf',
-      '-N',
-      '50',
-      '-p',
-      '0.5',
-      targets,
-      transcripts,
-    ],
-    { maxBuffer: 1 << 28 },
-  )
-  const locusOf = new Map(ws.map(w => [targetName(w), w.locus]))
-  const hits = new Map<string, WindowHit[]>()
-  for (const line of stdout.split('\n').filter(Boolean)) {
-    const [qname, , , , , target] = line.split('\t')
-    const candidate = candidates.get(qname!)
-    const locus = locusOf.get(target!)
-    if (candidate && locus === candidate.locus) {
-      hits.set(locus, [
-        ...(hits.get(locus) ?? []),
-        windowHit(line, candidate.gene, cdsOf.get(qname!)!),
-      ])
-    }
-  }
-  for (const [locus, locusHits] of hits) {
-    for (const h of nameHits(locusHits)) {
-      found.push({ haplotype, model: { ...h.model, locus } })
-      identities.set(locus, [...(identities.get(locus) ?? []), h.identity])
+  for (const { id: locus, maxIntron } of GENE_LOCI) {
+    const here = ws.filter(w => w.locus === locus)
+    if (here.length) {
+      const targets = path.join(
+        work,
+        'windows',
+        haplotype.replace('#', '.'),
+        `targets.${locus}.fa`,
+      )
+      writeAtomically(targets, (await readBases(haplotype, here)).join(''))
+      const { stdout } = await exec(
+        'minimap2',
+        [
+          '-c',
+          '-x',
+          'splice:hq',
+          '-uf',
+          '-N',
+          '50',
+          '-p',
+          '0.5',
+          ...(maxIntron ? ['-G', `${maxIntron}`] : []),
+          targets,
+          transcriptsFile(locus),
+        ],
+        { maxBuffer: 1 << 28 },
+      )
+      const hits = stdout
+        .split('\n')
+        .filter(Boolean)
+        .map(line => {
+          const [qname] = line.split('\t')
+          return windowHit(
+            line,
+            candidates.get(qname!)!.gene,
+            cdsOf.get(qname!)!,
+          )
+        })
+      for (const h of nameHits(hits)) {
+        found.push({ haplotype, model: { ...h.model, locus } })
+        identities.set(locus, [...(identities.get(locus) ?? []), h.identity])
+      }
     }
   }
 })

@@ -21,6 +21,9 @@ export interface GeneLocus {
   genes: Record<string, string[]>
   // CAT models a locus model replaces where they overlap it, by name
   replaces: RegExp
+  // The longest intron minimap2 may splice over, where copies of the genes stand
+  // so close that a copy takes its first exon from the one before it
+  maxIntron?: number
 }
 
 export const GENE_LOCI: GeneLocus[] = [
@@ -66,6 +69,39 @@ export const GENE_LOCI: GeneLocus[] = [
       'HLA-DRB5': ['ENST00000374975.4'],
     },
     replaces: /^HLA-DRB/,
+  },
+  {
+    // The KIR cluster, KIR3DL3 to KIR3DL2. GRCh38's chr19 has the A haplotype,
+    // so CAT gives KIR2DL2, KIR2DL5, KIR2DS1, KIR2DS2, KIR2DS3, KIR2DS5 and
+    // KIR3DS1 the names of the genes there: one KIR2DS3 is KIR2DL1 in some
+    // haplotypes and KIR2DS4 in others. Every KIR gene competes for each copy,
+    // the pseudogenes with them, since any two are over 90% alike. GENCODE's
+    // KIR2DS3 and KIR2DS5 on KV575249.1 are left out: their coding sequence is
+    // KIR2DL5's.
+    id: 'kir',
+    window: { refName: 'chr19', start: 54_723_000, end: 54_868_500 },
+    genes: {
+      KIR2DL1: ['ENST00000336077.11', 'ENST00000611611.4'],
+      KIR2DL2: ['ENST00000614650.5', 'ENST00000612594.3'],
+      KIR2DL3: ['ENST00000342376.4', 'ENST00000617150.4'],
+      KIR2DL4: ['ENST00000345540.10', 'ENST00000619868.4'],
+      // KIR2DL5A and KIR2DL5B, which one base of their coding sequence tells apart
+      KIR2DL5: ['ENST00000621304.1', 'ENST00000611422.1', 'ENST00000611411.4'],
+      KIR2DP1: ['ENST00000415311.1'],
+      KIR2DS1: ['ENST00000617661.1', 'ENST00000612447.1'],
+      KIR2DS2: ['ENST00000617284.5', 'ENST00000617984.1'],
+      KIR2DS3: ['ENST00000611193.2', 'ENST00000614725.2'],
+      KIR2DS4: ['ENST00000339924.12', 'ENST00000613654.1'],
+      KIR2DS5: ['ENST00000618443.1', 'ENST00000614053.1'],
+      KIR3DL1: ['ENST00000391728.8', 'ENST00000614720.4'],
+      KIR3DL2: ['ENST00000326321.7', 'ENST00000610296.4'],
+      KIR3DL3: ['ENST00000291860.2', 'ENST00000615690.1'],
+      KIR3DP1: ['ENST00000580853.1', 'ENST00000616130.1'],
+      KIR3DS1: ['ENST00000614217.4'],
+    },
+    replaces: /^KIR[23]D[LSP]/,
+    // The longest in these transcripts is under 8 kb, and genes start 15 kb apart
+    maxIntron: 10_000,
   },
 ]
 
@@ -123,7 +159,7 @@ const reverseComplement = (bases: string) =>
     .join('')
 
 // The transcript's bases 5' to 3' and its CDS in transcript coordinates, from
-// `bases`, its contig from `offset`
+// `bases`, its contig from `offset`. A pseudogene's CDS is empty
 export function spliced(t: AltTranscript, bases: string, offset: number) {
   const exons = t.exons.toSorted((a, b) => a[0] - b[0])
   const forward = exons
@@ -136,10 +172,12 @@ export function spliced(t: AltTranscript, bases: string, offset: number) {
     }
     return n
   }
-  const cds: Range = [
-    intoTranscript(Math.min(...t.cds.map(c => c[0]))),
-    intoTranscript(Math.max(...t.cds.map(c => c[1]))),
-  ]
+  const cds: Range = t.cds.length
+    ? [
+        intoTranscript(Math.min(...t.cds.map(c => c[0]))),
+        intoTranscript(Math.max(...t.cds.map(c => c[1]))),
+      ]
+    : [0, 0]
   return t.strand === '-'
     ? {
         bases: reverseComplement(forward),

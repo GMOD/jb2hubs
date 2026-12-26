@@ -306,13 +306,14 @@ $(cat "$WORK/locus/summary.txt")
   model when that gene aligns at 95% identity or more over 90% of its
   transcript. The model replaces the CAT models of the gene's family that
   overlap it.
+- KIR2DL5 stands for KIR2DL5A and KIR2DL5B, whose coding sequences one base
+  tells apart. Which it is, its place in the cluster says.
 
 What these miss, because CAT does:
 
 - A gene only GRCh38's alt contigs hold, outside the loci above, has no model
-  of its own: KIR2DL2, KIR2DL5A, KIR2DS1, KIR2DS2, KIR2DS3 and KIR3DS1. A copy
-  of one of them is labelled with whichever GRCh38 paralog CAT projected onto
-  it.
+  of its own. A copy of one is labelled with whichever GRCh38 paralog CAT
+  projected onto it.
 - An extra copy CAT calls a novel isoform of a neighbouring gene has no model:
   HG01346#1's second GSTM1 is a "GSTM2" putative_novel_isoform.
 
