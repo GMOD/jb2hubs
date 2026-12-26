@@ -1368,9 +1368,9 @@ with a change the graph can place. Clicking a row relights the same drawing.
   inverted stretch. Colin picked the named genes over all of them (2026-11-25).
   A gene on an insertion's loop is named from the gene files of five of the
   haplotypes that take it (`pangenomeHaplotypeGenes.ts`, human alone), where
-  more than half of them have it. It is the name alone: the page counts no
-  haplotypes, and at C4, FCGR and GSTM1, where the graph takes one copy for
-  another, it draws no graph to name.
+  more than half of them have it, and not on a loop fewer than five take. It is
+  the name alone: the page counts no haplotypes, and at C4, FCGR and GSTM1,
+  where the graph takes one copy for another, it draws no graph to name.
 - **Up to four rows are lit, each as wide as its share** (`litRows`,
   `countLaneWidth: 'share'`, bandage-core 14.7.0): the reference's row in blue,
   the row a visit opens on in orange, then the next two commonest. A click

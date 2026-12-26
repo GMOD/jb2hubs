@@ -74,3 +74,13 @@ test('five haplotypes spread over each loop are read, on the ten loops most take
     ['L0x1.1', 'L0x3.1', 'L0x5.1', 'L0x7.1', 'L0x9.1'],
   )
 })
+
+test('a loop fewer than five haplotypes take is not read', async () => {
+  globalThis.fetch = () => Promise.reject(new Error('asked for a file'))
+  const genes = await loopGenes(
+    'https://example.test/genes',
+    [loop('Rare', 4)],
+    AbortSignal.timeout(5000),
+  )
+  assert.equal(genes.size, 0)
+})

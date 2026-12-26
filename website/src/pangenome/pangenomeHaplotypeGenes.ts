@@ -21,7 +21,8 @@ interface Loop<C extends LoopCarrier> {
 }
 
 // The loops named and the haplotypes read for each: an annotation misses
-// copies, so a gene is named by most of the haplotypes read
+// copies, so a gene is named by most of the haplotypes read. A loop fewer take
+// has no name: RHD's on one haplotype drew the eye first
 const LOOPS = 10
 const CARRIERS = 5
 
@@ -94,7 +95,7 @@ export async function loopGenes<C extends LoopCarrier>(
 ) {
   const read = nodes
     .flatMap(({ id, length, carriers }) =>
-      carriers?.length ? [{ id, length, carriers }] : [],
+      carriers && carriers.length >= CARRIERS ? [{ id, length, carriers }] : [],
     )
     .toSorted(
       (a, b) => b.carriers.length - a.carriers.length || b.length - a.length,
