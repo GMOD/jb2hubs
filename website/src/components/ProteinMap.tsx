@@ -270,7 +270,7 @@ export default function ProteinMap({
 }: {
   // residues in the canonical sequence
   length: number
-  // InterPro domains, repeats and sites
+  // InterPro domains and repeats
   regions: ProteinRegion[]
   partners: OnRequest
   onLoadPartners: () => void

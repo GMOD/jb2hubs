@@ -7,6 +7,7 @@ import { useSpeciesResolution } from '../hooks/useSpeciesResolution.ts'
 import { readFlag, writeFlag } from '../lib/localFlag.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import { errorText } from './ErrorMessage.tsx'
+import ErrorWithRetry from './ErrorWithRetry.tsx'
 import GeneCombobox from './GeneCombobox.tsx'
 import ProteinLaunchCard from './ProteinLaunchCard.tsx'
 import ProteinMap, { type OnRequest } from './ProteinMap.tsx'
@@ -388,6 +389,7 @@ function GeneResults({
     data: regions,
     error: regionsError,
     isLoading: regionsLoading,
+    mutate: retryRegions,
   } = useSWRImmutable(
     uniprotId ? (['interpro-regions', uniprotId] as const) : null,
     ([, id]) => fetchInterProRegions(id),
@@ -565,11 +567,16 @@ function GeneResults({
               Reading InterPro…
             </p>
           )}
-          {regionsError ? (
-            <p className="ui-note">
-              No InterPro annotation could be read: {errorText(regionsError)}
-            </p>
-          ) : null}
+          {!regionsLoading && (
+            <ErrorWithRetry
+              error={regionsError}
+              onRetry={() => {
+                void retryRegions()
+              }}
+              className="ui-note"
+              context="InterPro's domains did not load"
+            />
+          )}
           {regions && proteinLength !== undefined && (
             <ProteinMap
               length={proteinLength}
