@@ -21,9 +21,8 @@ interface Family {
 const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
 
 const reverseComplement = (bases: string) =>
-  [...bases]
+  Array.from(bases, b => COMPLEMENT[b] ?? 'N')
     .toReversed()
-    .map(b => COMPLEMENT[b] ?? 'N')
     .join('')
 
 // The model's bases on its own strand

@@ -12,7 +12,9 @@ import type { GeneModel } from './pangenomeGeneModels.ts'
 
 const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
 const flip = (s: string) =>
-  [...s].reduceRight((out, b) => out + (COMPLEMENT[b] ?? b), '')
+  Array.from(s, b => COMPLEMENT[b] ?? b)
+    .toReversed()
+    .join('')
 
 // A model whose exons, in its own reading order, are `exons`, 10 bases apart
 function gene(name: string, strand: string, exons: string[]) {
