@@ -9,7 +9,7 @@ largest part of its 31-mers with the copy's own bases. KIR2DL5 is IPD-KIR's KIR2
 
 IPD-KIR: Robinson et al., Nucleic Acids Research (2005) 331:D523-526, https://www.ebi.ac.uk/ipd/kir/
 """
-import collections, concurrent.futures, csv, gzip, io, json, multiprocessing, os, re, subprocess, sys, tempfile, urllib.request
+import collections, concurrent.futures, csv, gzip, io, json, multiprocessing, os, re, subprocess, sys, tempfile, time, urllib.request
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else 'https://jbrowse.org/pangenome/hprc-grch38/genes'
 INDEX = 'https://raw.githubusercontent.com/human-pangenomics/hprc_intermediate_assembly/main/data_tables/assemblies_release2_v1.0.index.csv'
@@ -49,6 +49,15 @@ def alleles():
         out[gene] = list(one.values())
     return out
 
+def faidx(url, region, tries=4):
+    """The region's FASTA; one of thousands of range requests fails now and then"""
+    for wait in range(1, tries + 1):
+        got = subprocess.run(['samtools', 'faidx', url, region], capture_output=True, text=True, cwd=CACHE)
+        if got.returncode == 0:
+            return got.stdout
+        time.sleep(5 * wait)
+    raise RuntimeError(f'samtools faidx {url} {region} failed {tries} times: {got.stderr.strip()[-300:]}')
+
 def check(assembly):
     file = f'{DIR}/{assembly}.genes.bed.gz'
     raw = get(file) if file.startswith('http') else open(file, 'rb').read()
@@ -57,7 +66,7 @@ def check(assembly):
     for contig in sorted({f[0] for f in rows}):
         here = [f for f in rows if f[0] == contig]; start, end = min(int(f[1]) for f in here), max(int(f[2]) for f in here)
         region = f"{assembly.replace('.', '#')}#{contig}:{start + 1}-{end}"
-        fasta = subprocess.run(['samtools', 'faidx', url, region], capture_output=True, text=True, check=True, cwd=CACHE).stdout
+        fasta = faidx(url, region)
         bases = ''.join(fasta.split('\n')[1:]).upper(); assert len(bases) == end - start, f'{assembly} {region}: {len(bases)} bases'
         for f in here:
             own = bases[int(f[1]) - start:int(f[2]) - start]; own = words(flip(own) if f[5] == '-' else own)

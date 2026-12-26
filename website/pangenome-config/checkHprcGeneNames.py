@@ -8,7 +8,7 @@ held to c.840, C4 to the residues of exon 26, and RHD and RHCE, and
 CYP2D6 and CYP2D7, to which of GRCh38's two coding sequences has fewer differences. `SMN`, `C4`, `RHD/RHCE` and
 `CYP2D6/CYP2D7` say the copy was not told apart, so they are counted and never wrong.
 """
-import collections, concurrent.futures, csv, io, itertools, json, os, re, subprocess, sys, tempfile, urllib.request
+import collections, concurrent.futures, csv, io, itertools, json, os, re, subprocess, sys, tempfile, time, urllib.request
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else 'https://jbrowse.org/pangenome/hprc-grch38/genes'
 INDEX = 'https://raw.githubusercontent.com/human-pangenomics/hprc_intermediate_assembly/main/data_tables/assemblies_release2_v1.0.index.csv'
@@ -53,12 +53,21 @@ def read(f, bases):
         found = [g for g, n in away.items() if n == min(away.values())]
     return found[0] if len(found) == 1 else 'unread'
 
+def faidx(url, region, tries=4):
+    """The region's FASTA; one of thousands of range requests fails now and then"""
+    for wait in range(1, tries + 1):
+        got = subprocess.run(['samtools', 'faidx', url, region], capture_output=True, text=True, cwd=CACHE)
+        if got.returncode == 0:
+            return got.stdout
+        time.sleep(5 * wait)
+    raise RuntimeError(f'samtools faidx {url} {region} failed {tries} times: {got.stderr.strip()[-300:]}')
+
 def check(assembly):
     out = []
     for f in genes(assembly):
         url = re.sub('^s3://([^/]+)/', r'https://s3-us-west-2.amazonaws.com/\1/', FASTA[assembly])
         region = f"{assembly.replace('.', '#')}#{f[0]}:{int(f[1]) + 1}-{f[2]}"
-        fasta = subprocess.run(['samtools', 'faidx', url, region], capture_output=True, text=True, check=True, cwd=CACHE).stdout
+        fasta = faidx(url, region)
         bases = ''.join(fasta.split('\n')[1:]).upper()
         assert len(bases) == int(f[2]) - int(f[1]), f'{assembly} {region}: {len(bases)} bases'
         out.append((assembly, f, read(f, bases)))
