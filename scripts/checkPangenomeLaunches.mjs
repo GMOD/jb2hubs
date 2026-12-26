@@ -110,8 +110,10 @@ const {
   regionAnswer,
   syntenyLanes,
 } = await import('../website/src/pangenome/pangenomeAnswer.ts')
-const { pangenomeExamples } =
+const { pangenomeExamples, unlistedExamples } =
   await import('../website/src/pangenome/pangenomeExamples.ts')
+const { lanesAlone, locusLanesRows } =
+  await import('../website/src/pangenome/pangenomeLocusLanes.ts')
 const { drawsCallset, graphRegionUrl } =
   await import('../website/src/pangenome/pangenomeLinks.ts')
 const { isWide } = await import('../website/src/pangenome/pangenomeWindow.ts')
@@ -131,6 +133,8 @@ const annotated = annotatedHaplotypes(
   hprcConfig,
   HPRC_GRAPH_BROWSER.haplotypeLanesTrackId,
 )
+// A row joined to the reference is named by its contig, `{HG01123#2}CM089095.1`
+const hasGenes = lane => annotated.has(/^\{(.+?)\}/.exec(lane)?.[1] ?? lane)
 
 // The other callsets under the matrix, as the display their track type opens.
 const displayOf = trackId =>
@@ -157,10 +161,21 @@ for (const dataset of datasets) {
     type: 'LinearGraphDisplay',
   }
   const examples = pangenomeExamples(dataset)
-  for (const example of examples.filter(
+  // A locus off the list whose own lanes stand for it (FCGR) is asked for by
+  // its name, since its window alone has no launch
+  const named = unlistedExamples(dataset).filter(e =>
+    lanesAlone(dataset.loci.find(l => l.id === e.id)?.lanes),
+  )
+  for (const example of [...examples, ...named].filter(
     e => !wanted || wanted.includes(e.id),
   )) {
-    const answer = await regionAnswer(dataset, examples, example.region)
+    const answer = await regionAnswer(
+      dataset,
+      examples,
+      named.includes(example)
+        ? (example.names[0] ?? example.label)
+        : example.region,
+    )
     const wide = isWide(answer.region)
     // A single-row display means the declaration was ignored, silently.
     const matrix = drawsCallset(dataset, answer.region)
@@ -206,7 +221,9 @@ for (const dataset of datasets) {
     // one haplotype per row, or the rows of the locus's own lanes.
     const own = locusLanesOf(dataset, answer)
     const expectLanes = own
-      ? own.rows.slice(1).map(r => r.name)
+      ? Object.keys(
+          locusLanesRows(own, dataset.reference.assembly).spans,
+        ).slice(1)
       : syntenyLanes(answer, dataset.reference.label).map(l => l.haplotype)
     const lanesDisplays = [
       {
@@ -345,7 +362,7 @@ async function serveLocalConfigs(page) {
 // and is reported as the data it is rather than as an unfetched gene track.
 async function readLanes(page, expected, mayDrawEmpty) {
   const deadline = Date.now() + TIMEOUT
-  const withGenes = expected.filter(h => annotated.has(h))
+  const withGenes = expected.filter(hasGenes)
   let lanes
   while (Date.now() < deadline) {
     lanes = await page.evaluate(
@@ -487,8 +504,6 @@ const {
 } = await import('../website/src/pangenome/build/pangenomeAmy1Expected.ts')
 const { AMY1_RIBBONS_FILE, assemblyOfRow, copiesFile } =
   await import('../website/src/pangenome/build/pangenomeAmy1Page.ts')
-const { unlistedExamples } =
-  await import('../website/src/pangenome/pangenomeExamples.ts')
 const { tabixFile } = await import('../website/src/pangenome/pangenomeTabix.ts')
 
 const runAmy1 =
@@ -1245,7 +1260,7 @@ for (const {
       }
       const unfetched = expectLanes.filter(
         h =>
-          annotated.has(h) &&
+          hasGenes(h) &&
           !lanes?.missing.includes(h) &&
           !lanes?.offWindow.includes(h) &&
           !lanes?.bare.includes(h) &&
