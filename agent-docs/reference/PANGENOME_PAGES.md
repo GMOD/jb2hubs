@@ -2168,11 +2168,11 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
 - **CAT gives some copies no model, which draws as a deletion.** On 2026-12-25
   213 of 462 haplotypes lacked a CYP2D6 they have, 158 of them their only one,
   and two rows of the CYP2D6 page showed a duplication as one gene. The loci in
-  `pangenomeLocusGenes.ts` add them, from the next run of `buildHprcGenes.sh`:
-  the files hosted on 2026-12-26 are from before it, and lack those copies. To
-  test a page, splice its genes' transcripts onto each haplotype's stretch and
-  compare with the models, with GRCh38 as the control: DDT over DDTL and HPR
-  over HP1 are the method's noise.
+  `pangenomeLocusGenes.ts` add them. The files hosted since the evening of
+  2026-12-26 have them; `genes-backup-2026-12-26/` beside `genes/` in the bucket
+  is what was there before. To test a page, splice its genes' transcripts onto
+  each haplotype's stretch and compare with the models, with GRCh38 as the
+  control: DDT over DDTL and HPR over HP1 are the method's noise.
 
 Then `upload.sh` publishes the config. `pangenomePanels.test.ts` fails if a
 haplotype the lane track maps has no gene track.
