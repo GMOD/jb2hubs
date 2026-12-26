@@ -104,7 +104,8 @@ const LANE_PITCH = lanePitch(true)
 
 // A MultiWaySyntenyDisplay drawing `lanes` in that order, tall enough that it
 // never scrolls; `sort` pins the order, since the display otherwise sorts
-// lanes densest-first
+// lanes densest-first. `laneTracks` is what the height leaves room for: a
+// hosted config's own strips, such as GC content, would push lanes out of it
 export function multiWayDisplay(
   trackId: string,
   lanes: string[],
@@ -116,6 +117,7 @@ export function multiWayDisplay(
     ...(lanes.length > 0
       ? {
           rows: { kept: lanes, sort: lanes },
+          laneTracks: [],
           height: (lanes.length + 1) * pitch + KEY_ROW,
         }
       : {}),
