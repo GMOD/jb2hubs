@@ -27,11 +27,14 @@ source svStates.sh
 WORK="${HPRC_SV_CALLSET_DIR:-/mnt/sdb/cdiesh/hprcSvCallset}"
 CACHE="${HPRC_SV_STATES_DIR:-/mnt/sdb/cdiesh/hprcSvStates}"
 JOBS="${JOBS:-12}"
-FORMAT=v6
+FORMAT=v7
 DEST=jbrowse-data:jbrowse.org/pangenome/hprc-grch38/sv-callset
 VCF=https://s3-us-west-2.amazonaws.com/human-pangenomics/pangenomes/freeze/release2/minigraph-cactus/v2.1/hprc-v2.1-mc-grch38/hprc-v2.1-mc-grch38.wave.vcf.gz
 WALKS=https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz
+GRAPH=https://s3-us-west-2.amazonaws.com/human-pangenomics/pangenomes/freeze/release2/minigraph-cactus/v2.1/hprc-v2.1-mc-grch38/hprc-v2.1-mc-grch38.gfa.gz
+PREFIX='GRCh38#0#'
 EXCLUDE=CHM13
+ABSENT='The deletions of UGT2B17 (117 kb) and of RHD (70 kb) are two of them.'
 
 readme() {
   cat <<EOF
@@ -46,12 +49,13 @@ merged into one record: a haplotype carries it if it carried any of them, and
 NumCollapsed counts them. Records of one snarl (the ID's first field), SV type
 and size within 5%, starting within the event's size (1 kb at least) of each
 other and with no carrier in common, then merge the same way: vcfwave anchors
-one event at several bases. A
-haplotype has no genotype in a record that touches a gap in its assembly, 10 N
-or more in a row, as its walk in
-$WALKS
-has it, nor in the records of a snarl where its allele has the N. AC, AF and AN
-are recomputed after the merges. Built by jb2hubs
+one event at several bases.
+Losses merge only where every carrier loses 95% or more of the stretch the
+merged record names.
+
+$(readme_losses)
+
+AC, AF and AN are recomputed after the merges. Built by jb2hubs
 website/pangenome-config/buildHprcSvCallset.sh with
 $(bcftools --version | head -1) and $(python3 --version).
 EOF

@@ -217,7 +217,7 @@ test('a callset build names the url it publishes', () => {
         'source mcSvCallset.sh',
       ].join('\n'),
     ),
-    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v6.vcf.gz',
+    'https://jbrowse.org/pangenome/fly-dm6/sv-callset/fly-dm6-mc3.sv.v7.vcf.gz',
   )
   assert.equal(
     mcCallsetUrl('FORMAT=v2\nDEST=jbrowse-data:jbrowse.org/x\nVCF=a.vcf.gz'),

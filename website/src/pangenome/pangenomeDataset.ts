@@ -297,7 +297,7 @@ export const HPRC_DATASET: PangenomeDataset = {
     // insertion as a block, and merged records color as "Other / mixed".
     url: bucketUrl(
       HPRC_GRAPH_BROWSER,
-      'sv-callset/hprc-v2.1-mc-grch38.sv.v6.vcf.gz',
+      'sv-callset/hprc-v2.1-mc-grch38.sv.v7.vcf.gz',
     ),
     phased: true,
     // 1000 Genomes' code for each sample's population, blank for the four whose
@@ -598,7 +598,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
     name: 'Arabidopsis 1001G+ pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, TAIR10)',
     url: bucketUrl(
       ARABIDOPSIS_GRAPH_BROWSER,
-      'sv-callset/arabidopsis-tair10-mc.sv.v6.vcf.gz',
+      'sv-callset/arabidopsis-tair10-mc.sv.v7.vcf.gz',
     ),
   },
   build: {
@@ -667,7 +667,7 @@ export const FLY_DATASET: PangenomeDataset = {
   graphVcf: {
     trackId: 'fly-dm6-mc3-sv-callset',
     name: 'Drosophila melanogaster pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, dm6)',
-    url: bucketUrl(FLY_GRAPH_BROWSER, 'sv-callset/fly-dm6-mc3.sv.v6.vcf.gz'),
+    url: bucketUrl(FLY_GRAPH_BROWSER, 'sv-callset/fly-dm6-mc3.sv.v7.vcf.gz'),
   },
   build: {
     tool: 'Minigraph-Cactus',
@@ -740,7 +740,7 @@ export const RICE_DATASET: PangenomeDataset = {
   graphVcf: {
     trackId: 'rice-agis1-mc-sv-callset',
     name: 'Rice pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, AGIS-1.0)',
-    url: bucketUrl(RICE_GRAPH_BROWSER, 'sv-callset/rice-agis1-mc.sv.v6.vcf.gz'),
+    url: bucketUrl(RICE_GRAPH_BROWSER, 'sv-callset/rice-agis1-mc.sv.v7.vcf.gz'),
     phased: true,
     samplesTsvUrl: bucketUrl(RICE_GRAPH_BROWSER, 'samples.tsv'),
     rowGroups: {
@@ -918,7 +918,7 @@ export const DOG_DATASET: PangenomeDataset = {
   graphVcf: {
     trackId: 'dog-canfam4-mc-sv-callset',
     name: 'Dog pangenome structural variants, normalized with vcfwave (Minigraph-Cactus, canFam4)',
-    url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v6.vcf.gz'),
+    url: bucketUrl(DOG_GRAPH_BROWSER, 'sv-callset/dog-canfam4-mc.sv.v7.vcf.gz'),
     phased: true,
     samplesTsvUrl: bucketUrl(DOG_GRAPH_BROWSER, 'samples.tsv'),
     rowGroups: {

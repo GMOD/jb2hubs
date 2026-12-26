@@ -23,11 +23,14 @@ source svStates.sh
 WORK="${ARABIDOPSIS_SV_CALLSET_DIR:-/mnt/sdb/cdiesh/arabidopsisMcSvCallset}"
 CACHE="${ARABIDOPSIS_SV_CALLSET_CACHE:-/mnt/sdb/cdiesh/arabidopsisMcSvStates}"
 JOBS="${JOBS:-5}"
-FORMAT=v6
+FORMAT=v7
 DEST=jbrowse-data:jbrowse.org/pangenome/arabidopsis-tair10/sv-callset
 VCF=https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.wave.vcf.gz
 WALKS=https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.gapmarks.TAIR10.walks.gz
+GRAPH=https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.gfa.gz
+PREFIX='TAIR10#0#'
 EXCLUDE=
+ABSENT='A 59 kb deletion at Chr5:14,405,560, in 26 haplotypes, is one of them.'
 
 readme() {
   cat <<EOF
@@ -41,12 +44,13 @@ within 50 bp of each other's), are then merged into one record: a haplotype
 carries it if it carried any of them, and NumCollapsed counts them. Records of
 one snarl (the ID's first field), SV type and size within 5%, starting within
 the event's size (1 kb at least) of each other and with no carrier in common,
-then merge the same way: vcfwave anchors one event at several bases. A
-haplotype has no genotype in a record that touches a gap in its assembly, 10 N
-or more in a row, as its walk in
-$WALKS
-has it, nor in the records of a snarl where its allele has the N. AC, AF and AN
-are recomputed after the merges. Built by jb2hubs
+then merge the same way: vcfwave anchors one event at several bases.
+Losses merge only where every carrier loses 95% or more of the stretch that the
+merged record names.
+
+$(readme_losses)
+
+AC, AF and AN are recomputed after the merges. Built by jb2hubs
 website/pangenome-config/buildArabidopsisSvCallset.sh with
 $(bcftools --version | head -1) and $(python3 --version).
 EOF

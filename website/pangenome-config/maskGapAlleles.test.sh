@@ -62,7 +62,7 @@ check 'they have no genotype in any record of the snarl' \
     '103 >1>90 0|1 0|0 1' '300 >12>15_4 0|1 0|0 0')" \
   "$(grep -v '^#' "$tmp/masked.vcf" | cut -f2,3,10- | tr '\t' ' ')"
 check 'what it says it did' \
-  '6 genotypes at a gap taken away, 1 records left with no carrier dropped' \
+  "$(printf '%s\n' '6 genotypes at a gap taken away, 1 records left with no carrier dropped' 'reference gap: 0')" \
   "$(cat "$tmp/said")"
 
 # the walks' own gaps: b's from 200 to 300, read backwards; c's at a point, 500; a's
@@ -119,7 +119,7 @@ VCF
 check 'nor in a record that names the snarl second' '99 0|. 1|0 .' \
   "$(mask "$tmp/gaps.tsv" "$tmp/none.tsv" <"$tmp/joined.vcf" 2>/dev/null | rows)"
 
-# a gap at a snarl the list lacks; one nobody carries; the reference's own, in both
+# a gap at a snarl the list lacks; one nobody carries; the reference's own
 left() {
   printf '%s\n' '#CHROM POS ID REF ALT QUAL FILTER INFO FORMAT a' "$1" | tabs |
     { mask "$tmp/gaps.tsv" "$tmp/none.tsv" >/dev/null; } 2>&1
@@ -129,10 +129,22 @@ check 'a gap that is left stops the build' \
   "$(printf '%s\n' 'chr1:500 >20>22 still has a gap in its allele' 'exit 1')" \
   "$(left "chr1 500 >20>22 A A${gap}C . . . GT 0|1")"
 none='0 genotypes at a gap taken away, 0 records left with no carrier dropped'
-check 'unless nobody carries it' "$(printf '%s\n' "$none" 'exit 0')" \
+check 'unless nobody carries it' "$(printf '%s\n' "$none" 'reference gap: 0' 'exit 0')" \
   "$(left "chr1 500 >20>22 A A${gap}C . . . GT 0|0")"
-check 'or the reference has it too' "$(printf '%s\n' "$none" 'exit 0')" \
+check 'a record over a gap of the reference is left out and counted' "$(printf '%s\n' "$none" 'reference gap: 1' 'exit 0')" \
   "$(left "chr1 500 >20>22 A${gap}C ATTTT${gap}C . . . GT 0|1")"
+
+# alleles less what they share: a loss whose site is longer, a gain whose site spans a gap of the
+# reference, one that is as short as it can be, and an inversion, which stays
+check 'an allele is no longer than its change' \
+  "$(printf '%s\n' '10 ACGT A' '13 G GTT' '20 CAAAA C' '30 AC GT' | tr ' ' '\t')" \
+  "$(tabs <<VCF | python3 -I "$here/trimAlleles.py" | cut -f2,4,5
+chr1 10 >1>2 ACGTTTTTTTTT ATTTTTTTT . . . GT 0|1
+chr1 11 >1>2 CTG${gap}C CTGTT${gap}C . . . GT 0|1
+chr1 20 >1>2 CAAAA C . . . GT 0|1
+chr1 30 >1>2 AC GT . . SVTYPE=INV GT 0|1
+VCF
+  )"
 
 # the callset leaves a sample out
 cut -f1-9,11- "$tmp/wave.vcf" >"$tmp/without.vcf"

@@ -2,7 +2,8 @@
 #
 # mergeSnarlEvents.test.sh
 #
-# Tests for mergeSnarlEvents.py on synthetic snarls, and for
+# Tests for mergeSnarlEvents.py on synthetic snarls, with a walk file of the
+# haplotypes that have their losses (walksFixture.py), and for
 # checkSnarlEvents.py: it must pass the real merge and fail each sabotaged
 # copy, or a green build proves nothing.
 # Run: ./mergeSnarlEvents.test.sh
@@ -12,6 +13,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+export PYTHONDONTWRITEBYTECODE=1
 
 fail=0
 check() {
@@ -44,6 +46,13 @@ print('\n'.join([
     # a 1.5 kb deletion vcfwave anchored twice in one snarl
     rec(5000, '>7>8_80', 1501, 1, ['1|0', '0|0', '0|0', '.|0']),
     rec(5004, '>7>8_82', 1501, 1, ['0|0', '0|1', '0|0', '.|0']),
+    # two losses of one size side by side: within reach, and neither haplotype has the other's
+    rec(6600, '>7>8_90', 1501, 1, ['0|0', '0|0', '1|0', '.|0']),
+    # two anchors of one loss, and a further loss of one carrier's that the other anchor would
+    # run into: apart, though the walks lose all of it
+    rec(18000, '>60>61_1', 1001, 1, ['0|0', '0|0', '0|1', '0|0']),
+    rec(18040, '>60>61_2', 1001, 1, ['0|0', '0|0', '0|0', '1|1']),
+    rec(19010, '>60>61_3', 301, 1, ['0|0', '0|0', '0|1', '0|0']),
     # one haplotype carrying both: two copies stay two
     rec(7000, '>10>11', 1, 301, ['1|0', '0|0', '0|0', '0|0']),
     rec(7100, '>10>11', 1, 301, ['1|0', '0|1', '0|0', '0|0']),
@@ -65,7 +74,37 @@ print('\n'.join([
 ]))
 EOF
 
-python3 -I "$here/mergeSnarlEvents.py" "$tmp/members.tsv" <"$tmp/in.vcf" >"$tmp/out.vcf"
+# Each haplotype skips what it is said to lose: 0-based, from the base after POS
+python3 - "$here" "$tmp" <<'EOF'
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from walksFixture import Graph, bases
+
+losses = {
+    'a#1': [(5000, 6500), (13000, 16000)],
+    'b#2': [(5004, 6504)],
+    'b#1': [(13002, 15882)],
+    'c#1': [(6600, 8100)],
+    'c#2': [(18000, 19000), (19010, 19310)],
+    'd#1': [(18000, 19310)],
+    'd#2': [(18000, 19310)],
+}
+cuts = sorted({*range(0, 20001, 500), *(x for v in losses.values() for pair in v for x in pair)})
+g = Graph(sys.argv[2], tile=4000)
+whole = bases('chr1', 20000)
+for lo, hi in zip(cuts, cuts[1:]):
+    g.node(f'at{lo}', whole[lo:hi])
+g.reference([f'at{lo}' for lo in cuts[:-1]])
+for sample in 'abcd':
+    for copy in '12':
+        gone = losses.get(f'{sample}#{copy}', [])
+        g.walk(f'{sample}#{copy}#c', [[f'at{lo}' for lo in cuts[:-1] if not any(a <= lo < b for a, b in gone)]])
+g.write()
+EOF
+grep '^S' "$tmp/x.gfa" | python3 -I "$here/segments.py" "$tmp/seg" 2>/dev/null
+merge() { python3 -I "$1" "$tmp/x.walks.gz" 'R#0#' "$tmp/seg" "$2" <"$tmp/in.vcf"; }
+merge "$here/mergeSnarlEvents.py" "$tmp/members.tsv" >"$tmp/out.vcf"
 records() { grep -v '^#' "$tmp/out.vcf" | awk -F'\t' -v lo="$1" -v hi="$2" '$2 >= lo && $2 <= hi'; }
 gts() { cut -f10- | tr '\t' ' '; }
 
@@ -75,6 +114,8 @@ check "NumCollapsed sums the members'" "NumCollapsed=4" "$(records 100 3999 | cu
 check "CONFLICT carries over" "CONFLICT=d" "$(records 100 3999 | cut -f8 | tr ';' '\n' | grep CONFLICT)"
 check "the same event past its reach stays apart" "4000" "$(records 4000 4999 | cut -f2)"
 check "a deletion's two vcfwave anchors merge" "1" "$(records 5000 5999 | wc -l)"
+check "a loss beside it that no carrier of the two shares stays apart" "0|0 0|0 1|0 .|0" "$(records 6600 6699 | gts)"
+check "two anchors stay apart where one would run into a carrier's next loss" "18000 18040 19010" "$(records 18000 19999 | cut -f2 | tr '\n' ' ' | sed 's/ $//')"
 check "a haplotype missing on every member stays missing" "1|0 0|1 0|0 .|0" "$(records 5000 5999 | gts)"
 check "a haplotype with two copies keeps two records" "2" "$(records 7000 7999 | wc -l)"
 check "two snarls stay apart" "2" "$(records 9000 9999 | wc -l)"
@@ -90,14 +131,14 @@ check "the checker passes the real merge" "0" "$?"
 
 # Each sabotage breaks one rule the checker owns; each must fail it.
 python3 -I - "$here/mergeSnarlEvents.py" "$tmp" <<'EOF'
+import os
 import sys
 src, tmp = sys.argv[1], sys.argv[2]
-s = open(src).read()
+# a copy lies outside the folder its modules are in
+s = open(src).read().replace('os.path.dirname(os.path.abspath(__file__))', repr(os.path.dirname(os.path.abspath(src))))
 cases = {
     'any_snarl': s.replace("'snarl': snarl_of(f[2]),", "'snarl': 'one',"),
-    'shared_carrier': s.replace(
-        "return not any(rec['carriers'] & r['carriers'] for r in cluster)", 'return True'
-    ),
+    'shared_carrier': s.replace("if any(rec['carriers'] & r['carriers'] for r in cluster):", 'if False:'),
     'unbounded_reach': s.replace('> max(max(sizes), MIN_REACH)', '> 10**9'),
     'any_size': s.replace('if min(sizes) < PCTSIZE * max(sizes):', 'if False:'),
     'no_residual_rule': s.replace('if max(alts) - min(alts) >= RESIDUAL_BP:', 'if False:'),
@@ -127,7 +168,7 @@ for name, text in cases.items():
 EOF
 for sabotage in "$tmp"/sabotage_*.py; do
   name=$(basename "$sabotage" .py)
-  python3 -I "$sabotage" "$tmp/$name.tsv" <"$tmp/in.vcf" >"$tmp/$name.vcf" 2>/dev/null
+  merge "$sabotage" "$tmp/$name.tsv" >"$tmp/$name.vcf" 2>/dev/null
   python3 -I "$here/checkSnarlEvents.py" "$tmp/in.vcf" "$tmp/$name.vcf" "$tmp/$name.tsv" >/dev/null 2>&1
   status=$?
   check "the checker fails ${name#sabotage_}" "1" "$([[ $status -ne 0 ]] && echo 1 || echo 0)"

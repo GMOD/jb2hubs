@@ -13,8 +13,11 @@ came from which is not stated, so a haplotype listed at any of them is `.`, thou
 then the allele is a real one of the other snarl.
 
 A record nobody carries any more is dropped. Exits 1 at an allele that somebody still
-carries with more N in it than REF has. REF can have N too: the reference's own gap, where a
-deletion that spans it starts at the same base.
+carries with more N in it than REF has.
+
+A record whose REF has 10 N or more in a row is left out: it spans the reference's own gap, whose
+length is not known, so neither is the change's. GRCh38's 50 kb gap at chr2:97.44 Mb was a
+deletion in all 462 haplotypes. The last line on stderr is `reference gap: <records>`.
 
 Usage: maskGapAlleles.py gaps.tsv spans.tsv < one-allele-per-record.vcf, in order
   gaps.tsv   snarl, sample, copy in its genotype from 0 (gapAlleles.py)
@@ -46,7 +49,7 @@ def gap_bases(allele):
 
 
 column = {}
-calls = dropped = 0
+calls = dropped = over_gap = 0
 now, ahead, near = None, [], []
 for line in sys.stdin:
     if line.startswith('#'):
@@ -55,6 +58,9 @@ for line in sys.stdin:
         sys.stdout.write(line)
         continue
     f = line.rstrip('\n').split('\t')
+    if gap_bases(f[3]):
+        over_gap += 1
+        continue
     # the reference past the base a change of length is anchored on, 0-based
     start, end = int(f[1]), int(f[1]) + len(f[3]) - 1
     if f[0] != now:
@@ -74,7 +80,7 @@ for line in sys.stdin:
             calls += parts[allele] != '.'
             parts[allele] = '.'
             f[at] = ':'.join([''.join(parts), *rest])
-    gap_left = gap_bases(f[4]) > gap_bases(f[3])
+    gap_left = gap_bases(f[4])
     if here or gap_left:
         carried = any(re.search('[1-9]', call.split(':')[0]) for call in f[9:])
         if here and not carried:
@@ -85,3 +91,4 @@ for line in sys.stdin:
         line = '\t'.join(f) + '\n'
     sys.stdout.write(line)
 print(f'{calls} genotypes at a gap taken away, {dropped} records left with no carrier dropped', file=sys.stderr)
+print(f'reference gap: {over_gap}', file=sys.stderr)

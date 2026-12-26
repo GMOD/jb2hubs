@@ -1,6 +1,7 @@
 """Merge one snarl's records that state one event at different anchors.
 
-Usage: mergeSnarlEvents.py [members.tsv] < collapsed.vcf > merged.vcf
+Usage: mergeSnarlEvents.py <x.walks.gz> <prefix of its sequence names> <segments.py's prefix>
+         [members.tsv] < collapsed.vcf > merged.vcf
 
 Reads the uncompressed output of collapseSiteAlleles.py for one chromosome.
 vcfwave anchors an event at a different base for each sequence variant of it,
@@ -15,6 +16,9 @@ merge when they:
   reach mergeSplitEvents in pangenomeSvStates.ts gives the map
 - share no carrier haplotype, so a haplotype with two copies keeps both, and
   have no unphased carrier, whose haplotype cannot be told
+- are losses whose every carrier, by its walks, loses 95% or more of the stretch that the merged
+  record names (holdLosses.py), and has no other loss that overlaps it. By distance alone HG03050#2 was given a 16 kb deletion at
+  chrX:3.77 Mb that it walks 99.5% of, for the 15.3 kb one it has right after it
 
 The merged record takes the fields of the member with the most carriers, the
 union of CONFLICT and NumCollapsed summed. A haplotype carries it if it carried
@@ -25,7 +29,16 @@ members.tsv, when named, gets one line per output record: CHROM, POS and the
 comma-joined ordinals of the input records it holds.
 """
 
+import collections
+import os
 import sys
+
+# python3 -I leaves a script's own folder out
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from holdLosses import bears_out, stretch
+from segments import Segments
+from walkRuns import Runs
 
 PCTSIZE = 0.95
 RESIDUAL_BP = 50
@@ -80,7 +93,7 @@ def merge_gt(gts):
     return ('/' if all('/' in a for a in alleles) else '|').join(out)
 
 
-def fits(cluster, rec):
+def fits(cluster, rec, lose, others, home):
     first = cluster[0]
     if rec['snarl'] is None or rec['snarl'] != first['snarl'] or rec['kind'] != first['kind']:
         return False
@@ -95,7 +108,20 @@ def fits(cluster, rec):
             return False
     if rec['pos'] - max(r['end'] for r in cluster) > max(max(sizes), MIN_REACH):
         return False
-    return not any(rec['carriers'] & r['carriers'] for r in cluster)
+    if any(rec['carriers'] & r['carriers'] for r in cluster):
+        return False
+    if rec['kind'] != 'DEL':
+        return True
+    start, end = where = representative([*cluster, rec])['stretch']
+    for haplotype in (h for r in [*cluster, rec] for h in r['carriers']):
+        for other in others[haplotype]:
+            among = home.get(other['order'], [other])
+            a, b = representative(among)['stretch']
+            if among is not cluster and other is not rec and a < end and b > start:
+                return False
+        if not lose(haplotype, where):
+            return False
+    return True
 
 
 def num_collapsed(info):
@@ -136,12 +162,35 @@ def emit(cluster):
     return f
 
 
+def losses_of(records, walks, prefix, segments, names):
+    """Whether a haplotype loses a stretch that a loss of its snarl names, asked of its walks"""
+    in_snarl = collections.defaultdict(set)
+    for rec in records:
+        if rec['kind'] == 'DEL' and rec['snarl'] is not None:
+            in_snarl[rec['snarl']] |= rec['carriers'] or set()
+    wanted = collections.defaultdict(set)
+    for rec in records:
+        if rec['kind'] == 'DEL' and rec['snarl'] is not None:
+            start, end = rec['stretch']
+            # as far each side as the loss is long, where the walk may have one that reads the same
+            wanted[max(1, 2 * start - end), 2 * end - start] |= {f'{names[i]}#{hp}' for i, hp in in_snarl[rec['snarl']]}
+    runs = Runs(walks, prefix + records[0]['fields'][0], wanted, Segments(segments))
+    asked = {}
+
+    def lose(haplotype, where):
+        if (haplotype, where) not in asked:
+            i, hp = haplotype
+            asked[haplotype, where] = bears_out(runs, f'{names[i]}#{hp}', *where)
+        return asked[haplotype, where]
+
+    return lose
+
+
 def main():
     out = sys.stdout
-    members = open(sys.argv[1], 'w') if len(sys.argv) > 1 else None
-    clusters = []
-    by_snarl = {}
-    order = 0
+    walks, prefix, segments = sys.argv[1:4]
+    members = open(sys.argv[4], 'w') if len(sys.argv) > 4 else None
+    names, records = [], []
     for line in sys.stdin:
         if line.startswith('##INFO=<ID=NumCollapsed,'):
             continue
@@ -149,29 +198,45 @@ def main():
             out.write(line)
             continue
         if line.startswith('#'):
+            names = line.rstrip('\n').split('\t')[9:]
             out.write(NUM_COLLAPSED)
             out.write(line)
             continue
         f = line.rstrip('\n').split('\t')
         kind, size = kind_and_size(f)
-        rec = {
-            'fields': f,
-            'order': order,
-            'pos': int(f[1]),
-            'end': int(f[1]) + len(f[3]) - 1,
-            'snarl': snarl_of(f[2]),
-            'kind': kind,
-            'size': size,
-            'carriers': phased_carriers(f[9:]),
-        }
-        order += 1
-        candidates = [c for c in by_snarl.get(rec['snarl'], []) if fits(c, rec)]
+        records.append(
+            {
+                'fields': f,
+                'order': len(records),
+                'pos': int(f[1]),
+                'end': int(f[1]) + len(f[3]) - 1,
+                'snarl': snarl_of(f[2]),
+                'kind': kind,
+                'size': size,
+                'carriers': phased_carriers(f[9:]),
+                'stretch': stretch(f),
+            }
+        )
+    lose = losses_of(records, walks, prefix, segments, names) if records else None
+    clusters = []
+    by_snarl = {}
+    # the losses each haplotype has, and the cluster each record is in, once it is
+    others, home = collections.defaultdict(list), {}
+    for rec in records:
+        if rec['kind'] == 'DEL':
+            for haplotype in rec['carriers'] or ():
+                others[haplotype].append(rec)
+    for rec in records:
+        candidates = [c for c in by_snarl.get(rec['snarl'], []) if fits(c, rec, lose, others, home)]
         if candidates:
-            max(candidates, key=lambda c: max(r['end'] for r in c)).append(rec)
+            cluster = max(candidates, key=lambda c: max(r['end'] for r in c))
+            cluster.append(rec)
         else:
-            clusters.append([rec])
+            cluster = [rec]
+            clusters.append(cluster)
             if rec['snarl'] is not None:
-                by_snarl.setdefault(rec['snarl'], []).append(clusters[-1])
+                by_snarl.setdefault(rec['snarl'], []).append(cluster)
+        home[rec['order']] = cluster
     clusters.sort(key=lambda c: (representative(c)['pos'], c[0]['order']))
     for cluster in clusters:
         f = emit(cluster)
