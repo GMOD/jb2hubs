@@ -518,7 +518,14 @@ function shownRows(
   const aligned = forms.aligned
     ? compared(forms.aligned, dataset.reference.label)
     : undefined
-  return tooManyUnplaced(aligned, panel?.rows ?? forms.forms)
+  const gapped = new Set(forms.gapped)
+  return tooManyUnplaced(
+    aligned,
+    panel?.rows ??
+      forms.forms.map(f => ({
+        members: f.members.filter(h => !gapped.has(h)),
+      })),
+  )
     ? []
     : rowStatements(forms)
 }
