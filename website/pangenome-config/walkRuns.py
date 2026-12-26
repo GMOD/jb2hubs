@@ -7,16 +7,11 @@ is asked about and joins each contig's pieces into runs. A run goes one way alon
 with no gap in the assembly and no contig that the graph lacks inside it, and holds what it skips
 on the way. Then:
 
-- `stepped(haplotype, start, end)` counts the bases of the stretch that any of its walks steps
-  on, on whichever contig. A walk that spans the stretch and jumps over it steps on none of it
-- `joined(haplotype, start, end)` says whether one run has reference on both sides of the
-  stretch, so that what it skips there lies between two sides the assembly puts together
-- `bases(haplotype, start, end)` gives the sequence that run has from the one side to the other,
-  along the reference, and the reference's own, from the graph's segments (segments.py)
-- `losses(haplotype, start, end, least)` gives what the haplotype skips there, and `site(id)` where
-  the snarl a record names lies
-- `beside(haplotype, start, end)` gives what the contig has as sequence of its own near the
-  stretch, where the graph may have set down the haplotype's copy of it
+- `through(haplotype, start, end)` gives the runs that have reference on both sides of the stretch
+- `stepped(runs, start, end)` counts the bases of the stretch that these runs step on. A run that
+  spans the stretch and jumps over it steps on none of it
+- `bases(run, start, end)` gives the sequence that a run has from the one side to the other, along
+  the reference, and the reference's own, from the graph's segments (segments.py)
 
 Positions are 0-based and half-open. A haplotype is `sample#copy`, the copy counted from 0 as in
 a genotype, where the walks have PanSN names: haplotype 1 is copy 0, and so is 0, the only one.
@@ -25,14 +20,10 @@ a genotype, where the walks have PanSN names: haplotype 1 is copy 0, and so is 0
 import bisect
 import collections
 import gzip
-import re
 from itertools import accumulate
 
-from segments import COMPLEMENT
 
-
-# the shortest run off the reference that counts as sequence of a haplotype's own
-OWN_RUN = 50
+Run = collections.namedtuple('Run', 'low high skips along path first last')
 
 
 def copy_of(path):
@@ -52,23 +43,18 @@ def handles(column, previous):
 
 
 class Runs:
-    def __init__(self, path, seq, wanted, segments=None):
-        """`wanted` maps a stretch (start, end) to the haplotypes asked about there"""
-        self.segments = segments
+    def __init__(self, path, seq, wanted, segments=None, least=1):
+        """`wanted` maps a stretch (start, end) to the haplotypes asked about there. A run holds
+        what it skips of `least` bp or more"""
+        self.segments, self.least = segments, least
         self.tiles, self.details = [], collections.defaultdict(list)
         # the tiles read last, whole, and the contigs' steps through them
         self.held, self.decoded = collections.OrderedDict(), {}
-        # where the piece that starts at a place on a contig is followed by the next one read
-        self.stop = {}
         lines = [line.split('\t') for line in open(path + '.idx').read().split('\n') if line]
         if 'format:i:8' not in lines[0] or 'revisited:i:0' not in lines[0]:
             raise SystemExit(f'{path} is no walk file of format 8 whose reference has each node once')
         self.file = open(path, 'rb')
         self.pieces = collections.defaultdict(list)
-        # each contig's runs off the reference: where they stand on it, and their bp
-        self.off = collections.defaultdict(list)
-        # where each node of the reference starts and ends
-        self.nodes = {}
         self.runs = {}
         table = {f[0]: (int(f[1]), int(f[2])) for f in lines if f[0][0] != '#'}.get(seq)
         if table:
@@ -89,7 +75,7 @@ class Runs:
                 tile, number = name.split(':')
                 details[tile].append((number, unit))
             elif kind == 'departures':
-                departures.append(unit)
+                departures.append((int(start), int(end), unit))
         tiles.sort()
         self.starts, self.ends = starts, ends = [t[0] for t in tiles], [t[1] for t in tiles]
         # a tile matters where it holds a stretch or the base on either side of one
@@ -102,8 +88,10 @@ class Runs:
         for i in sorted(need):
             for unit, R, at, end, index in self._units(i, need[i]):
                 self._walks(unit, need[i], R, at, end, index)
-            self.nodes.update((h >> 1, (a, b)) for h, a, b in zip(R, at, end))
-        self._join(departures, set().union(*need.values()) if need else set())
+        if need:
+            low, high = starts[min(need)], ends[max(need)]
+            near = [unit for start, end, unit in departures if start <= high and end >= low]
+            self._join(near, set().union(*need.values()))
 
     def _units(self, i, haplotypes):
         """A tile's rows, and those moved out of it to units of their own, each with the reference's
@@ -143,14 +131,13 @@ class Runs:
                 leave, previous = handles(f[6], previous)
                 i = index[entry[0] >> 1] if entry else None
                 j = index[leave[0] >> 1] if leave else None
-                own = sum(map(self.segments.size, interior)) if self.segments and interior else 0
                 skip = None
                 if entry and leave:
                     along, on = entry[0] == R[i], leave[0] == R[j]
                     if along == on:
                         lo, hi = (end[i], at[j]) if along else (end[j], at[i])
-                        skip = (lo, hi, own) if lo <= hi else None
-                routes.append((entry[0] if entry else None, len(interior), leave[0] if leave else None, i, j, skip, own))
+                        skip = (lo, hi) if lo <= hi else None
+                routes.append((entry[0] if entry else None, len(interior), leave[0] if leave else None, i, j, skip))
         for f in rows:
             if f[3] != 'walk' or copy_of(f[4]) not in haplotypes:
                 continue
@@ -163,9 +150,7 @@ class Runs:
             for token in () if f[10] == '.' else f[10].split(','):
                 t = int(token)
                 k += t >> 1
-                entry, steps, leave, a, b, skip, own = routes[k]
-                if own >= OWN_RUN:
-                    self.off[f[4]].append((at[b] if a is None else end[a], own))
+                entry, steps, leave, a, b, skip = routes[k]
                 if t & 1:
                     entry, leave, a, b = leave, entry, b, a
                     leave = None if leave is None else leave ^ 1
@@ -183,7 +168,7 @@ class Runs:
                     runs.append((along, min(begin, stop), max(begin, stop), skips))
                     along = R[b] == leave
                     begin, skips = (at[b] if along else end[b]), []
-                elif skip[1] > skip[0]:
+                elif skip[1] - skip[0] >= self.least:
                     skips.append(skip)
                 i = b
             last = ended if ended is not None else i + (left if along else -left)
@@ -202,26 +187,24 @@ class Runs:
                 f = line.split('\t')
                 if copy_of(f[4]) in haplotypes:
                     gap = any(t.startswith('nBp:i:') and t != 'nBp:i:0' for t in f[15:])
-                    leaves[f[4], int(f[8]), f[9]].append((int(f[5]), int(f[7]) > 0 or gap, int(f[11]), f[12], int(f[6])))
+                    leaves[f[4], int(f[8]), f[9]].append((int(f[5]), int(f[7]) > 0 or gap, int(f[11]), f[12]))
         out = collections.defaultdict(list)
         for path, pieces in self.pieces.items():
             now = None
-            begins = sorted({start for start, _ in pieces})
-            self.stop.update({(path, a): b for a, b in zip(begins, [*begins[1:], float('inf')])})
             for start, runs in sorted(pieces, key=lambda p: p[0]):
                 for n, (along, lo, hi, skips) in enumerate(runs):
                     opens = lo if along else hi
                     if n == 0 and now and now[0] == along:
                         closes = now[2] if along else now[1]
                         strand = '+' if along else '-'
-                        whole, own = closes == opens, 0
-                        for at, lacks, rejoin, on, bp in leaves[path, closes, strand]:
+                        whole = closes == opens
+                        for at, lacks, rejoin, on in leaves[path, closes, strand]:
                             # the departure between this piece and the one before it
                             if now[4] <= at <= start and rejoin == opens and on == strand:
-                                whole, own = not lacks and (opens >= closes if along else opens <= closes), bp
+                                whole = not lacks and (opens >= closes if along else opens <= closes)
                         if whole:
-                            if closes != opens:
-                                now[3].append((min(closes, opens), max(closes, opens), own))
+                            if abs(closes - opens) >= self.least:
+                                now[3].append((min(closes, opens), max(closes, opens)))
                             now[1], now[2] = min(now[1], lo), max(now[2], hi)
                             now[3] += skips
                             now[4] = start
@@ -231,22 +214,25 @@ class Runs:
                     now = [along, lo, hi, list(skips), start, path, start]
             if now:
                 out[copy_of(path)].append(now)
-        for off in self.off.values():
-            off.sort()
         for haplotype, runs in out.items():
             runs.sort(key=lambda r: r[1])
             self.runs[haplotype] = [
-                (lo, hi, sorted(skips), along, path, first, last) for along, lo, hi, skips, last, path, first in runs
+                Run(lo, hi, sorted(skips), along, path, first, last) for along, lo, hi, skips, last, path, first in runs
             ]
 
-    def stepped(self, haplotype, start, end, runs=None):
+    def of(self, haplotype):
+        return self.runs.get(haplotype, ())
+
+    def through(self, haplotype, start, end):
+        return [run for run in self.of(haplotype) if run.low < start and run.high > end]
+
+    @staticmethod
+    def stepped(runs, start, end):
         on = []
-        for lo, hi, skips, *_ in self.runs.get(haplotype, ()) if runs is None else runs:
-            if lo >= end:
-                break
-            if hi <= start:
+        for run in runs:
+            if run.low >= end or run.high <= start:
                 continue
-            at, stop = max(lo, start), min(hi, end)
+            at, stop, skips = max(run.low, start), min(run.high, end), run.skips
             i = max(bisect.bisect_right(skips, (at, at)) - 1, 0)
             while at < stop:
                 if i == len(skips) or skips[i][0] >= stop:
@@ -263,111 +249,6 @@ class Runs:
                 n += b - a
                 at = b
         return n
-
-    def joined(self, haplotype, start, end):
-        return any(run[0] < start and run[1] > end for run in self.runs.get(haplotype, ()))
-
-    def walked(self, haplotype, start, end):
-        """The most of the stretch that one run from side to side steps on"""
-        across = [run for run in self.runs.get(haplotype, ()) if run[0] < start and run[1] > end]
-        return max((self.stepped(haplotype, start, end, [run]) for run in across), default=0)
-
-    def beside(self, haplotype, start, end, least=OWN_RUN, enough=0):
-        """The contig's own runs of `least` bp or more in place of the stretch or within its
-        length of either side, each as (where it stands on the reference, its bases along the
-        reference, whether it is in place of the stretch). None where the haplotype has no run
-        past both ends, and nothing where those runs hold less than `enough` of its length"""
-        run = next((r for r in self.runs.get(haplotype, ()) if r[0] < start and r[1] > end), None)
-        if run is None:
-            return None
-        _, _, _, along, path, first, last = run
-        reach = end - start
-        off = self.off.get(path, ())
-        close = off[bisect.bisect_left(off, (start - 2 * reach, 0)) : bisect.bisect_right(off, (end + 2 * reach, 0))]
-        if sum(size for _, size in close) < enough * reach:
-            return []
-        for times in (2, 8, 32):
-            own, near, far, whole = self._own(path, along, first, last, start, end, times * reach)
-            # the contig can be near and stand far off on the reference, past another skip
-            if near is None or far is None or whole[0] <= near - reach and whole[1] >= far + reach:
-                break
-        if near is None or far is None:
-            return None
-        out = []
-        for a, b, place, steps in own:
-            if b - a >= least and b > near - reach and a < far + reach:
-                bases = self.segments.of(steps)
-                bases = bases if along else bases.translate(COMPLEMENT)[::-1]
-                out.append((start if place is None else place, bases, a >= near and b <= far))
-        return out
-
-    def _own(self, path, along, first, last, start, end, reach):
-        """A contig's runs off the reference in the tiles near a stretch, each as [contig start,
-        end, where it stands on the reference, steps]; where the contig is at the stretch's two
-        sides; and the part of the contig, about those, that was read"""
-        pieces = []
-        i = bisect.bisect_right(self.ends, start - reach)
-        while i < len(self.tiles) and self.starts[i] < end + reach:
-            pieces += self._steps(i, path)
-            i += 1
-        own, near, far, came, at, before = [], None, None, None, None, None
-        breaks = []
-        for offset, piece in sorted(pieces, key=lambda p: p[0]):
-            in_run = first <= offset <= last
-            if at != offset:
-                came = before = None
-                breaks.append((at, offset))
-            at = offset
-            for step, place in piece:
-                size = self.segments.size(step)
-                if place is None:
-                    if came is None:
-                        came = [at, at, before, []]
-                        own.append(came)
-                    came[1] = at + size
-                    came[3].append(step)
-                else:
-                    came = None
-                    before = place + size if along else place
-                    if in_run and (place + size <= start if along else place >= end):
-                        near = at + size
-                    elif in_run and far is None and (place >= end if along else place + size <= start):
-                        far = at
-                at += size
-        if near is None or far is None:
-            return own, near, far, None
-        opens = max((b for a, b in breaks if b <= near), default=0)
-        closes = min((a for a, b in breaks if a is not None and a >= far), default=at)
-        return own, near, far, (opens, closes)
-
-    def losses(self, haplotype, start, end, least):
-        """What the haplotype skips inside the stretch and has `least` bp less of, each as
-        (start, end, the bp it has in place)"""
-        out = []
-        for lo, hi, skips, *_ in self.runs.get(haplotype, ()):
-            if lo >= end or hi <= start:
-                continue
-            i = max(bisect.bisect_right(skips, (start, start)) - 1, 0)
-            for a, b, own in skips[i:]:
-                if a >= end:
-                    break
-                if b > start and b - a - own >= least:
-                    out.append((a, b, own))
-        return out
-
-    def site(self, record_id):
-        """Where the snarls a record's ID names lie on the reference: from the end of the node
-        each opens with to the start of the one it closes with, as far as the tiles read tell"""
-        low, high = float('inf'), 0
-        for snarl in record_id.split(';'):
-            nodes = [int(n) for n in re.findall('[<>]([0-9]+)', snarl)]
-            if len(nodes) == 2:
-                ends = [self.nodes.get(n) for n in nodes]
-                if ends[0] and ends[1] and ends[0] > ends[1]:
-                    ends.reverse()
-                low = min(low, ends[0][1] if ends[0] else 0)
-                high = max(high, ends[1][0] if ends[1] else float('inf'))
-        return low, high
 
     def reference(self, start, end):
         """The reference's own bases"""
@@ -440,40 +321,49 @@ class Runs:
                 steps.append((here, at[i]))
         return steps
 
-    def bases(self, haplotype, start, end, contig=None):
-        """The reference from the last base before `start` that the haplotype's run steps to the
-        first after `end`, as (from, to, its bases, the haplotype's bases between the same two).
-        `contig`, a path and a place on it, says which run where the haplotype has several"""
-        for lo, hi, skips, along, path, first, last in self.runs.get(haplotype, ()):
-            if lo < start and hi > end and (contig is None or contig[0] == path and first <= contig[1] <= self.stop[path, last]):
-                break
-        else:
-            return None
-        for a, b, _ in skips:
-            if a < start <= b:
-                start = a
-            if a <= end < b:
-                end = b
+    def bases(self, run, start, end):
+        """The reference from the last base before `start` that the run steps on to the first after
+        `end`, as (from, to, the reference's bases, the haplotype's between the same two, how far
+        those are at least and at most ahead of the reference's in between, where the first and the
+        last of them are on the contig). None where part of the run is on another reference
+        sequence, or on no line of the file"""
+        i = bisect.bisect_left(run.skips, (start, 0)) - 1
+        if i >= 0 and run.skips[i][1] >= start:
+            start = run.skips[i][0]
+        i = bisect.bisect_right(run.skips, (end, float('inf'))) - 1
+        if i >= 0 and run.skips[i][1] > end:
+            end = run.skips[i][1]
         start, end = start - 1, end + 1
         i = bisect.bisect_right(self.ends, start)
-        steps, tiles = [], []
+        pieces = []
         while i < len(self.tiles) and self.starts[i] < end:
-            tiles.append(i)
+            pieces += [p for p in self._steps(i, run.path) if run.first <= p[0] <= run.last]
             i += 1
-        pieces = sorted(p for i in tiles for p in self._steps(i, path) if first <= p[0] <= last)
-        at = None
-        for offset, piece in pieces:
+        steps, at = [], None
+        for offset, piece in sorted(pieces, key=lambda p: p[0]):
             if at is not None and offset != at:
-                # some of the run lies on another reference sequence, or on no line of the file
                 return None
-            steps += piece
-            at = offset + sum(self.segments.size(h) for h, _ in piece)
-        on = [k for k, (h, p) in enumerate(steps) if p is not None and p < end and p + self.segments.size(h) > start]
+            at = offset
+            for step, place in piece:
+                size = self.segments.size(step)
+                steps.append((step, place, size, at))
+                at += size
+        on = [k for k, (_, p, size, _) in enumerate(steps) if p is not None and p < end and p + size > start]
         if not on:
             return None
         steps = steps[on[0] : on[-1] + 1]
-        if not along:
-            steps = [(h ^ 1, p) for h, p in reversed(steps)]
-        own = self.segments.of(h for h, _ in steps)
-        own = own[start - steps[0][1] : len(own) - (steps[-1][1] + self.segments.size(steps[-1][0]) - end)]
-        return start, end, self.reference(start, end), own
+        before, after = steps[0], steps[-1]
+        if not run.along:
+            before, after = after, before
+            steps = [(step ^ 1, *rest) for step, *rest in reversed(steps)]
+        own = self.segments.of(step for step, *_ in steps)
+        head, tail = start - before[1], after[1] + after[2] - end
+        # a base a from the left of a node is a from its start on a contig that runs along
+        first = before[3] + (head if run.along else before[2] - 1 - head)
+        last = after[3] + (after[2] - 1 - tail if run.along else tail)
+        ahead, at = [], -head
+        for _, place, size, _ in steps:
+            if place is not None:
+                ahead.append(at - (place - start))
+            at += size
+        return start, end, self.reference(start, end), own[head : len(own) - tail], min(ahead), max(ahead), first, last

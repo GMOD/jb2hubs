@@ -8,12 +8,14 @@
 # EXCLUDE (a second reference's sample, or empty) and ABSENT (a sentence for the
 # README on a known change the callset lacks, or empty), and defines `readme`.
 #
-# **What a loss states.** A haplotype has a loss only where its own walks bear it
-# out: one contig has the two sides of the stretch next to each other, the same
-# way round, with nothing missing between, and no contig of the haplotype has the
-# stretch, there or as a copy beside it. Else it has no genotype in the record.
-# checkLosses.mjs holds every loss of 1 kb and over in the finished table to the
-# walk file with the page's own reader, and stops the build on one that fails.
+# **What a loss states.** A haplotype has a loss only where its own contig bears
+# it out: lined up end to end with the reference from 10 kb before the loss to
+# 10 kb after, ten times its length where that is more, the contig is nearer to
+# the reference with the loss than to the reference as it is (lineUp.mjs). One
+# test decides, of the haplotype's own sequence. checkLosses.py then takes 300
+# losses of the finished table at random, aligns those haplotypes' contigs from
+# their assemblies with minimap2, which knows no graph, and stops the build where
+# too many are not borne out.
 #
 # - **One allele per record** (`bcftools norm -m -any`). The release merges
 #   every allele starting at a position into one record, and the matrix's
@@ -35,14 +37,11 @@
 # - **No record over a gap in the reference** (maskGapAlleles.py): its length is
 #   not known. chr2:97.44 Mb, 50 kb of N in GRCh38, was a deletion in all 462
 #   haplotypes of format v6.
-# - **Each loss is held to its haplotype's walks** (holdLosses.py, walkRuns.py).
-#   vcfwave aligns a snarl's alleles anew and can put a deletion on a stretch
-#   the haplotype walks. The loss moves to where its walk has one of the same
-#   length in the same site, and is else not known.
-# - **A copy the graph set down elsewhere is no loss** (ownCopies.py): turned
-#   round in place it is an inversion, which vcfwave wrote as a deletion and an
-#   insertion, and beside its place, as GSTM1 in 84 HPRC haplotypes, it is the
-#   reference's own order.
+# - **Each loss is held to its haplotype's contig** (holdLosses.py). A graph can
+#   leave a stretch out of a walk at one place and set the same bases down as the
+#   haplotype's own at another, so GSTM1 was lost in 84 HPRC haplotypes that have
+#   it, and vcfwave can put a deletion on a stretch the haplotype has. Such a
+#   haplotype is `0`, or `.` where it cannot be told.
 # - **Same-site alleles of one event merge back** (collapseSiteAlleles.py).
 #   The graph makes each distinct traversal an allele, so the FLNA/EMD
 #   inversion was 64 records of one or two carriers each. Alleles at one POS
@@ -57,8 +56,9 @@
 #   32 kb deletion two records 4 bp apart. Records of one snarl, SV type and
 #   size within 5%, starting within the event's size (1 kb at least) of each
 #   other and sharing no carrier, become one, the reach the map's
-#   mergeSplitEvents uses. Losses merge only where every carrier loses 95% of
-#   the stretch the merged record names. checkSnarlEvents.py audits every merge.
+#   mergeSplitEvents uses. Losses merge only where every carrier's contig bears
+#   out the merged record as well as its own. checkSnarlEvents.py audits every
+#   merge.
 # - **Structural alleles only**: a length change of 50 bp or more, or an
 #   inversion, so a window is a fraction of the release's bytes. Format v1 kept
 #   any allele whose REF or ALT reached 50 bp, and 190,441 of its 1,650,445
@@ -164,19 +164,15 @@ split_chrom() {
     echo "$c: maskGapAlleles.py failed, $tmp kept: $(cat "$tmp/maskGapAlleles.txt")" >&2
     return 1
   }
-  python3 -I holdLosses.py "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" <"$tmp/masked.vcf" >"$tmp/held.vcf" 2>"$tmp/holdLosses.txt" || {
+  python3 -I holdLosses.py "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" "$PARTS/$c.losses.tsv" <"$tmp/masked.vcf" >"$tmp/split.vcf" 2>"$tmp/holdLosses.txt" || {
     echo "$c: holdLosses.py failed, $tmp kept: $(cat "$tmp/holdLosses.txt")" >&2
     return 1
   }
-  python3 -I ownCopies.py "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" <"$tmp/held.vcf" >"$tmp/split.vcf" 2>"$tmp/ownCopies.txt" || {
-    echo "$c: ownCopies.py failed, $tmp kept: $(cat "$tmp/ownCopies.txt")" >&2
-    return 1
-  }
-  for step in trimAlleles maskGapAlleles holdLosses ownCopies; do
+  for step in trimAlleles maskGapAlleles holdLosses; do
     sed "s/^/$c: /" "$tmp/$step.txt"
   done
   # what each step took away, for the README
-  cat "$tmp"/{trimAlleles,maskGapAlleles,holdLosses,ownCopies}.txt >"$PARTS/$c.steps.txt"
+  cat "$tmp"/{trimAlleles,maskGapAlleles,holdLosses}.txt >"$PARTS/$c.steps.txt"
   python3 -I collapseSiteAlleles.py "$tmp/members.tsv" <"$tmp/split.vcf" >"$tmp/collapsed.vcf"
   report=$(python3 -I checkSiteAlleles.py "$tmp/split.vcf" "$tmp/collapsed.vcf" "$tmp/members.tsv" 2>&1) || {
     echo "$c: checkSiteAlleles.py failed, $tmp kept: $report" >&2
@@ -189,14 +185,7 @@ split_chrom() {
     return 1
   }
   echo "$c: $report"
-  # a merged gain stands where most of its carriers have it, so ask once more
-  python3 -I ownCopies.py "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" <"$tmp/merged.vcf" >"$tmp/last.vcf" 2>"$tmp/last.txt" || {
-    echo "$c: ownCopies.py failed after the merges, $tmp kept: $(cat "$tmp/last.txt")" >&2
-    return 1
-  }
-  sed "s/^/$c: after the merges, /" "$tmp/last.txt"
-  grep -v 'looked for' "$tmp/last.txt" >>"$PARTS/$c.steps.txt"
-  bcftools +fill-tags "$tmp/last.vcf" -Oz -o "$out.part" -- -t AC,AF,AN
+  bcftools +fill-tags "$tmp/merged.vcf" -Oz -o "$out.part" -- -t AC,AF,AN
   mv "$out.part" "$out"
   rm -rf "$tmp"
 }
@@ -212,7 +201,13 @@ mv "$WORK/out/$NAME.vcf.gz.part" "$WORK/out/$NAME.vcf.gz"
 tabix -f -p vcf "$WORK/out/$NAME.vcf.gz"
 log "$(bcftools index -n "$WORK/out/$NAME.vcf.gz") records, $(stat -c %s "$WORK/out/$NAME.vcf.gz") bytes"
 
-node checkLosses.mjs "$WORK/out/$NAME.vcf.gz" "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" --jobs "$JOBS" --out "$WORK/failed-losses.tsv"
+# CHECK=0 leaves the check for another machine, one that has the assemblies, and publishes nothing
+if [ "${CHECK:-1}" = 0 ]; then
+  log "NOT held to the assemblies"
+  export PUBLISH=0
+else
+  python3 -I checkLosses.py "$WORK/out/$NAME.vcf.gz" "$LOCAL_WALKS" "$PREFIX" "$SEGMENTS" "$REFERENCE_FASTA" "$ASSEMBLIES" --jobs "$JOBS" --out "$WORK/checked-losses.tsv" | tee "$WORK/checked-losses.txt"
+fi
 
 # The sum over the sequences of the number after each `<name>: ` in their steps
 counted() {
@@ -222,31 +217,27 @@ counted() {
 # What a loss states and how many each rule took away, which every README has
 readme_losses() {
   cat <<TEXT
-Each allele is cut to its own change (REF and ALT share the base before it and
-no more). A haplotype has a loss of 50 bp or more only where its walk in
-$WALKS
-has the two sides of the stretch next to each other, the same way round, with
-no gap in its assembly and no contig that the graph lacks between them, and
-where none of its contigs has more than 5% of the stretch. Of the losses vcfwave
-gave the haplotypes, $(counted 'losses right as they stood') are so. $(counted 'losses right after all') more leave the same bases as the one the
-walk has a little to one side. $(counted 'losses moved') are moved to where the walk has them in the
-same site, with MOVED in the record, $(counted 'losses of reference the haplotype walks') were of reference the haplotype has,
-and $(counted 'losses not known') are not known: the haplotype has no genotype there. It has none
-either in a record that touches a gap in its assembly, 10 N or more in a row, nor
-in the records of a snarl where its allele has the N.
+Each loss of 50 bp or more was held to the contig of each haplotype that has it.
+The contig was lined up end to end with the reference from 10 kb before the loss
+to 10 kb after it, or ten times its length where that is more. A haplotype keeps
+the loss where its contig is nearer to the reference with the loss than to the
+reference as it is, which $(counted 'losses, it is so') of the haplotypes' losses are.
+$(counted 'losses, it has the stretch') were of sequence the haplotype has: the graph had left it out at one place
+and set the same bases down at another, or the callset had put the loss on the
+wrong bases. The haplotype is reference there, and $(($(counted 'gains near one of those, it has the stretch') + $(counted 'gains near one of those, part of it') + $(counted 'gains near one of those, the contig stops'))) gains beside those went with
+them. $(($(counted 'losses, part of it') + $(counted 'losses, turned round') + $(counted 'losses, another contig has it') + $(counted 'losses, overlaps a longer loss') + $(counted 'losses, the contig stops') + $(counted 'losses, no contig goes through'))) more are not known, and the haplotype has no genotype there: its contig
+has part of the stretch, or has it turned round, or ends or has a gap before that
+can be told.
+
+A haplotype has no genotype either in a record that touches a gap in its
+assembly, 10 N or more in a row, nor in the records of a snarl where its allele
+has the N. $(counted 'reference gap') records were left out because they span a gap in the reference,
+whose length is not known. $(counted 'alleles cut to their change') alleles were cut to the bases that change: they had
+kept those of their whole site.
+$(if [ -s "$WORK/checked-losses.txt" ]; then echo; echo "Checked against the assemblies with minimap2: $(cat "$WORK/checked-losses.txt")."; fi)
 
 The table lacks the changes that the graph's own list of sites does not give.
-${ABSENT:+$ABSENT
-}
-$(counted 'reference gap') records were left out because they span a gap in the reference, whose
-length is not known.
-
-A stretch of 1 kb or more that the haplotype has as sequence of its own beside
-its place, as far from the outer side of the two as the reference has it, is no
-loss, and its gain there is no gain: that took $(counted 'own copies in line, now reference') genotypes away, and $(counted 'own copies not told') more
-are not known, where it has part of the stretch so. A stretch turned round in
-its place is one record with SVTYPE=INV: $(counted 'own copies turned round in place') genotypes that had been a loss and
-a gain.
+${ABSENT:-}
 TEXT
 }
 readme >"$WORK/out/$NAME.README.txt"

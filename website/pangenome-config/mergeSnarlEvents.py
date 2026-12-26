@@ -16,9 +16,10 @@ merge when they:
   reach mergeSplitEvents in pangenomeSvStates.ts gives the map
 - share no carrier haplotype, so a haplotype with two copies keeps both, and
   have no unphased carrier, whose haplotype cannot be told
-- are losses whose every carrier, by its walks, loses 95% or more of the stretch that the merged
-  record names (holdLosses.py), and has no other loss that overlaps it. By distance alone HG03050#2 was given a 16 kb deletion at
-  chrX:3.77 Mb that it walks 99.5% of, for the 15.3 kb one it has right after it
+- are losses whose every carrier has a contig that bears out the stretch the merged record names as
+  well as the one its own names, give or take AS_WELL on lineUp.mjs' scale (holdLosses.py). By
+  distance alone HG03050#2 was given a 16 kb deletion at chrX:3.77 Mb that it walks 99.5% of, for
+  the 15.3 kb one it has right after it
 
 The merged record takes the fields of the member with the most carriers, the
 union of CONFLICT and NumCollapsed summed. A haplotype carries it if it carried
@@ -36,13 +37,13 @@ import sys
 # python3 -I leaves a script's own folder out
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from holdLosses import bears_out, stretch
-from segments import Segments
-from walkRuns import Runs
+from holdLosses import change
+from lineUp import Contigs, around
 
 PCTSIZE = 0.95
 RESIDUAL_BP = 50
 MIN_REACH = 1000
+AS_WELL = 0.1
 NUM_COLLAPSED = (
     '##INFO=<ID=NumCollapsed,Number=1,Type=Integer,'
     'Description="Alleles of one SV type and size merged into this record, '
@@ -112,15 +113,14 @@ def fits(cluster, rec, lose, others, home):
         return False
     if rec['kind'] != 'DEL':
         return True
-    start, end = where = representative([*cluster, rec])['stretch']
-    for haplotype in (h for r in [*cluster, rec] for h in r['carriers']):
-        for other in others[haplotype]:
-            among = home.get(other['order'], [other])
-            a, b = representative(among)['stretch']
-            if among is not cluster and other is not rec and a < end and b > start:
+    where = representative([*cluster, rec])['change']
+    for one in [*cluster, rec]:
+        for haplotype in one['carriers'] if one['change'] != where else ():
+            # the other losses it has, each as the record it is in now names it
+            now = [home.get(o['order'], [o]) for o in others[haplotype] if o is not rec]
+            rest = sorted({representative(c)['change'] for c in now if c is not cluster})
+            if not lose(haplotype, where, one['change'], rest):
                 return False
-        if not lose(haplotype, where):
-            return False
     return True
 
 
@@ -163,25 +163,35 @@ def emit(cluster):
 
 
 def losses_of(records, walks, prefix, segments, names):
-    """Whether a haplotype loses a stretch that a loss of its snarl names, asked of its walks"""
-    in_snarl = collections.defaultdict(set)
+    """Whether a haplotype's contig bears out a loss that another record of its snarl names"""
+    in_snarl = collections.defaultdict(list)
     for rec in records:
         if rec['kind'] == 'DEL' and rec['snarl'] is not None:
-            in_snarl[rec['snarl']] |= rec['carriers'] or set()
-    wanted = collections.defaultdict(set)
-    for rec in records:
-        if rec['kind'] == 'DEL' and rec['snarl'] is not None:
-            start, end = rec['stretch']
-            # as far each side as the loss is long, where the walk may have one that reads the same
-            wanted[max(1, 2 * start - end), 2 * end - start] |= {f'{names[i]}#{hp}' for i, hp in in_snarl[rec['snarl']]}
-    runs = Runs(walks, prefix + records[0]['fields'][0], wanted, Segments(segments))
-    asked = {}
+            in_snarl[rec['snarl']].append(rec)
+    contigs = Contigs(walks, prefix + records[0]['fields'][0], segments)
+    windows = {}
+    for recs in in_snarl.values():
+        everyone = set().union(*(r['carriers'] or () for r in recs))
+        for rec in recs if len(recs) > 1 else ():
+            where = rec['change']
+            windows[where] = around(where, [r['change'] for r in recs])
+            contigs.want(where[0], windows[where], [f'{names[i]}#{hp}' for i, hp in everyone])
 
-    def lose(haplotype, where):
-        if (haplotype, where) not in asked:
-            i, hp = haplotype
-            asked[haplotype, where] = bears_out(runs, f'{names[i]}#{hp}', *where)
-        return asked[haplotype, where]
+    def fit(haplotype, change, others):
+        """How far the haplotype's contig is from bearing the loss out, None where it does not"""
+        i, hp = haplotype
+        start, end, _ = change
+        low, high = windows[change]
+        near = [o for o in others if o[0] > low and o[1] < high]
+        if any(a < end and b > start for a, b, _ in near):
+            return None
+        answer = contigs.verdict(f'{names[i]}#{hp}', *change, (low, high), near)
+        return contigs.why[0] if answer == 'it is so' else None
+
+    def lose(haplotype, merged, own, others):
+        new = fit(haplotype, merged, others)
+        old = None if new is None else fit(haplotype, own, others)
+        return old is not None and new <= max(old, 0) + AS_WELL
 
     return lose
 
@@ -214,7 +224,7 @@ def main():
                 'kind': kind,
                 'size': size,
                 'carriers': phased_carriers(f[9:]),
-                'stretch': stretch(f),
+                'change': change(f),
             }
         )
     lose = losses_of(records, walks, prefix, segments, names) if records else None

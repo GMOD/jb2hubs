@@ -79,11 +79,12 @@ jobs:
       # does not promise GNU parallel. tabix (htslib's bgzip and tabix) is for
       # write_indexed_gz and `jbrowse make-pif`, which shells out to both. Its
       # bgzip is not the build box's, which assert_bgzip_toolchain reports as a
-      # note unless BGZIP_STRICT=1.
+      # note unless BGZIP_STRICT=1. bcftools, samtools and minimap2 are for
+      # checkLosses.test.sh, which aligns contigs to a reference.
       - name: Install shell test dependencies
         run:
           sudo apt-get update && sudo apt-get install -y xxhash pigz parallel
-          tabix
+          tabix bcftools samtools minimap2
 
       # Every suite runs, and the step fails afterwards if any did. A plain list
       # under `bash -e` stops at the first failure, and lib/common.test.sh had
