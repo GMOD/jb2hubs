@@ -221,6 +221,7 @@ function Answer({
           lit: panel && lit ? litRows(panel, lit, focused !== undefined) : [],
           expand,
           genes,
+          haplotypeGenesUrl: dataset.graphBrowser.haplotypeGenesUrl,
         }
       : undefined
   const drawing = useGraphDrawing(graphed)

@@ -5,6 +5,7 @@
 
 import { panSNHaplotype } from '@gmod/gfa-tabix'
 import { figureSvg } from '@jbrowse/bandage-core/figure'
+import { siteGenes } from '@jbrowse/bandage-core/genes/siteGenes'
 import { NODE_PX, widthAt } from '@jbrowse/bandage-core/grammar/channels'
 import { MISSING_COLOR } from '@jbrowse/bandage-core/grammar/scale'
 import { layoutEngine } from '@jbrowse/bandage-core/layoutEngines'
@@ -21,6 +22,7 @@ import {
   threadsShareANode,
   windowKey,
 } from './pangenomeGraphLayout.ts'
+import { loopGenes } from './pangenomeHaplotypeGenes.ts'
 import {
   abridgedWalks,
   readWindow,
@@ -37,6 +39,7 @@ import type {
 } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 import type { GraphSpec } from '@jbrowse/bandage-core/grammar/spec'
+import type { GraphNode, SiteCarrier } from '@jbrowse/bandage-core/types'
 
 // half bandage-core's: Colin found the thick paths distracting (2026-11-25)
 const PATH_PX = NODE_PX / 2
@@ -79,11 +82,12 @@ export const SPEC = {
   // and no node states its length or share: a fold groups lengths its own
   // way, HBA drew "3.8-4.3 kb" beside a row named −α3.7, and a node's share
   // would be of the haplotypes drawn, GRCh38's walk among them, where the
-  // map's are of the haplotypes it places
+  // map's are of the haplotypes it places. A gene on a loop is its name alone
   labels: {
     lengths: { show: false },
     loops: { show: false },
     shares: { show: false },
+    carriers: { show: false },
   },
   legend: { compact: true, counts: false },
   width: 900,
@@ -156,6 +160,30 @@ function memo<T>() {
 
 const cuts = memo<Awaited<ReturnType<typeof readWindow>>>()
 const layouts = memo<Awaited<ReturnType<typeof layOut>>>()
+const loops = memo<Awaited<ReturnType<typeof loopGenes<SiteCarrier>>>>()
+
+// The drawing waits no longer than this for its loops' names
+const NAMES_MS = 4000
+
+// The genes to name on the loops: none where half of the haplotypes read or
+// fewer have it, whose `?` the page's key does not explain
+async function namesOnLoops(
+  key: string,
+  url: string,
+  nodes: readonly GraphNode[],
+  genes: WindowGene[],
+) {
+  const read = await loops(key, () =>
+    loopGenes(url, nodes, AbortSignal.timeout(NAMES_MS)),
+  )
+  const held = siteGenes(
+    read,
+    genes.map(({ symbol }) => ({ name: symbol })),
+  )
+  return new Map(
+    [...held].map(([id, on]) => [id, on.filter(gene => !gene.unsure)] as const),
+  )
+}
 
 const cutKey = (
   walksUrl: string,
@@ -257,7 +285,16 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
 // the rows lit, its layout, spec and genes. checkPangenomeChanges reads the
 // drawing's geometry off it in node
 export async function painted(
-  { walksUrl, region, layout, haplotype, lit, expand, genes }: GraphRequest,
+  {
+    walksUrl,
+    region,
+    layout,
+    haplotype,
+    lit,
+    expand,
+    genes,
+    haplotypeGenesUrl,
+  }: GraphRequest,
   haplotypes: string[],
 ) {
   const { tables } = await cutOf(walksUrl, region, [], haplotypes)
@@ -273,6 +310,14 @@ export async function painted(
   } = await layouts(layoutKey(walksUrl, region, full, haplotypes, layout), () =>
     layOut(walksUrl, region, full, haplotypes, layout),
   )
+  const named =
+    haplotypeGenesUrl &&
+    (await namesOnLoops(
+      cutKey(walksUrl, region, full, haplotypes),
+      haplotypeGenesUrl,
+      graph.nodes,
+      genes,
+    ))
   const rows = lit.slice(0, LIT_COLOURS.length)
   // after the layout, which the turn leaves where it was
   const turned = turnedContigs(graph)
@@ -298,7 +343,11 @@ export async function painted(
   return {
     graph: split,
     placed,
-    figure: { spec, genes: pinned(genes, graph.referencePath) },
+    figure: {
+      spec,
+      genes: pinned(genes, graph.referencePath),
+      ...(named ? { siteGenes: named } : {}),
+    },
     folded: graph,
     foldedBelowBp,
     abridged,
