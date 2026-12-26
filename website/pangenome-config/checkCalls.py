@@ -52,6 +52,8 @@ MOST = 0.02
 GAP = 10
 TURNED = 0.4
 NOISE = 0.25
+# minimap2 is not asked over a longer window, where it takes minutes and many GB
+SECOND_UP_TO = 700_000
 COMPLEMENT = bytes.maketrans(b'ACGTNacgtn', b'TGCANtgcan')
 HAS_IT = 'it has the stretch'
 
@@ -348,10 +350,12 @@ class Check:
         window = self.window(reference, contig, this[0] - origin, this[1] - origin, low - origin, high - origin)
         if isinstance(window, str):
             return window, None, None, where
-        (near, near_on), (far, far_on) = window
+        (near, near_on), (far, far_on), pieces = window
         contig = contig[near_on:far_on]
         near = max(0, near - spare)
         bases, begin = reference[near : far + spare], origin + near
+        # the lines the contig takes along the reference, for lineUp.py
+        lines = [(origin + x, on - near_on - (x - near)) for x, _, on in pieces]
 
         def longest_first(one):
             return one[0] - one[1] + len(one[2]), one[0]
@@ -360,18 +364,19 @@ class Check:
         for other in sorted((o for o in others if longest_first(o) < longest_first(this)), key=longest_first):
             if other[0] <= begin or other[1] >= begin + len(bases) or any(overlap(other, t) for t in taken):
                 continue
-            if self.line_up.answer(bases, begin, contig, other, taken, '<>')[0] == 'it is so':
+            if self.line_up.answer(bases, begin, contig, other, taken, '<>', lines)[0] == 'it is so':
                 taken.append(other)
         if any(overlap(this, t) for t in taken):
             return 'it overlaps a longer loss', None, None, where
-        answer, shares = self.line_up.answer(bases, begin, contig, this, taken, '<>')
+        answer, shares = self.line_up.answer(bases, begin, contig, this, taken, '<>', lines)
         moved = [(a - begin, b - begin, put) for a, b, put in (this, *taken)]
-        return answer, shares, minimap2_says(bases, contig, moved[0], moved[1:]), where
+        other = minimap2_says(bases, contig, moved[0], moved[1:]) if len(bases) <= SECOND_UP_TO else None
+        return answer, shares, other, where
 
     @staticmethod
     def window(reference, contig, start, end, low, high):
-        """The two ends of what is lined up, each as (place on the reference, on the contig), in what
-        was cut out"""
+        """The two ends of what is lined up, each as (place on the reference, on the contig), and the
+        aligned pieces between them, all in what was cut out"""
         sides = [s for s in Aligned(paf(reference, contig, '-x', 'asm10')).sides('r', start, end) if s[1]]
         if not sides:
             return 'the contig does not align on both sides'
@@ -389,7 +394,7 @@ class Check:
         x, y, on = whole[-1]
         keep = min(y - x, high - x, last - on)
         far = x + keep, on + keep
-        return near, far
+        return near, far, whole
 
 
 def main():

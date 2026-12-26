@@ -31,14 +31,16 @@ const LONG = 100_000
 const UNLIKE = 6
 const DROP = 50
 const WORTH = 30
-const WORTH_AT_MOST = 100
+const WORTH_AT_MOST = 300
 // In a repeat of short units there is a segment at every unit's shift. The ones that matter go on into
 // what lies beside the repeat, so where a question has over MANY segments, only the best ABREAST over
-// each PLACE are kept. A word that is there over OFTEN times is looked up at every eighth place
+// each PLACE are kept. A word that is there over OFTEN times is looked up at every eighth place, and over
+// a long reach, where only long segments count, one that is there over LONG_OFTEN times at every 16th
 const PLACE = 64
 const MANY = 10_000
 const ABREAST = 150
 const OFTEN = 2000
+const LONG_OFTEN = 100
 const ENOUGH = 0.4
 
 const code = new Int8Array(256).fill(-1)
@@ -65,10 +67,8 @@ function words(bases, size, each) {
   }
 }
 
-// how many of the sorted places lie before this one
-function firstFrom(places, at) {
-  let low = 0
-  let high = places.length
+// the first of the sorted places that does not lie before this one
+function firstFrom(places, at, low = 0, high = places.length) {
   while (low < high) {
     const middle = (low + high) >> 1
     if (places[middle] < at) {
@@ -129,21 +129,28 @@ class Contig {
     this.bases = bases
     this.worth = Math.max(WORTH, Math.min(WORTH_AT_MOST, touched / 50))
     this.size = long ? LONG_WORD : WORD
+    this.often = long ? LONG_OFTEN : OFTEN
+    this.step = long ? 16 : 8
     let slots = 1024
     while (slots < bases.length) {
       slots *= 2
     }
     this.mask = slots - 1
-    this.head = new Int32Array(slots).fill(-1)
-    this.next = new Int32Array(bases.length)
+    // where each word starts, all of one slot together and in order: those of slot s are at
+    // places[first[s]] up to places[first[s + 1]]
+    this.first = new Int32Array(slots + 1)
+    this.places = new Int32Array(bases.length)
     this.word = new Int32Array(bases.length)
-    this.times = new Int32Array(slots)
     words(bases, this.size, (j, word) => {
-      const slot = this.slot(word)
-      this.times[slot]++
       this.word[j] = word
-      this.next[j] = this.head[slot]
-      this.head[slot] = j
+      this.first[this.slot(word) + 1]++
+    })
+    for (let s = 0; s < slots; s++) {
+      this.first[s + 1] += this.first[s]
+    }
+    const next = this.first.slice()
+    words(bases, this.size, (j, word) => {
+      this.places[next[this.slot(word)]++] = j
     })
   }
 
@@ -153,7 +160,7 @@ class Contig {
 
   // the segments that it shares with the reference, by where they start there
   segments(reference, bands) {
-    const { bases, size, head, next, word: at } = this
+    const { bases, size, first, places, word: at } = this
     const low = bands[0][0]
     const high = bands.at(-1)[1]
     // how far on the reference the segments of each shift go, past its end where there are to be none
@@ -164,10 +171,16 @@ class Contig {
     const out = []
     words(reference, size, (i, word) => {
       const slot = this.slot(word)
-      if (i % 8 && this.times[slot] > OFTEN) {
+      const last = first[slot + 1]
+      if (i % this.step && last - first[slot] > this.often) {
         return
       }
-      for (let j = head[slot]; j >= 0; j = next[j]) {
+      for (
+        let k = firstFrom(places, i + low, first[slot], last);
+        k < last && places[k] <= i + high;
+        k++
+      ) {
+        const j = places[k]
         const shift = j - i
         if (
           at[j] !== word ||

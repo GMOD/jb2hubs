@@ -22,6 +22,7 @@ LEAST = 50
 REACH = 10_000
 TIMES = 10
 NEXT = 1000
+ASIDE = 500
 NOT_TOLD = 'it cannot be told in the window'
 BEARS_OUT = 0.4
 HAS = 0.8
@@ -103,8 +104,9 @@ class LineUp:
         made = b''.join(parts)
         bands = [[-len(made), len(contig)]]
         if lines is not None:
-            # as far to each side of each line as the contig would lie if it had the stretch or not
-            wide, bands = end - start + len(put) + 50, []
+            # as far to each side of each line as the contig would lie if it had the stretch or not, and
+            # as a repeat may have a better partner for it
+            wide, bands = max(ASIDE, end - start + len(put) + 50), []
             ahead = {on - (sum(n for b, n in moved if b <= place) if moved else 0) for place, on in lines}
             for line in sorted(ahead):
                 if bands and line - wide <= bands[-1][1]:
