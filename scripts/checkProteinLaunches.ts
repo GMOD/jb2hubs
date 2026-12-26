@@ -60,6 +60,7 @@ import {
   focusFamily,
   focusFromPreset,
   focusLabel,
+  rankedByResolution,
 } from '../website/src/components/proteinFeatures.ts'
 import {
   launchPlan,
@@ -200,7 +201,11 @@ const NUMBERING_CASES: Record<string, FocusCase[]> =
         TP53: [
           { focus: { partner: 'P04637' }, numberedAsUniProt: true },
           { focus: { partner: 'Q12888' }, numberedAsUniProt: true },
+          { focus: { partner: 'DNA' }, numberedAsUniProt: true },
         ],
+        // entries picked by resolution among those showing the contact
+        RPS6: [{ focus: { residue: 2 }, numberedAsUniProt: true }],
+        MET: [{ focus: { partner: 'P08581' }, numberedAsUniProt: true }],
         KMT2A: [{ focus: { partner: 'P61964' }, numberedAsUniProt: true }],
         // inside the paired domain, after the 14 residues isoform b's exon 5a
         // adds: the focus carries onto the translation and opens the seed
@@ -237,14 +242,22 @@ async function focusedLaunch(
     !!uniprotId &&
     !!preset.residue &&
     (await fetchPdbEntryCount(uniprotId)) <= EAGER_PDB_ENTRIES
-  const partners =
-    uniprotId && (preset.partner || forSentence)
+  const readPartners = !!preset.partner || forSentence
+  const readLigands = !!preset.ligand || forSentence
+  const experimental =
+    uniprotId && (readPartners || readLigands)
+      ? await fetchExperimentalStructures(uniprotId)
+      : undefined
+  const partners = rankedByResolution(
+    uniprotId && readPartners
       ? await fetchInterfaceRegions(uniprotId)
-      : undefined
-  const ligands =
-    uniprotId && (preset.ligand || forSentence)
-      ? await fetchLigandSites(uniprotId)
-      : undefined
+      : undefined,
+    experimental,
+  )
+  const ligands = rankedByResolution(
+    uniprotId && readLigands ? await fetchLigandSites(uniprotId) : undefined,
+    experimental,
+  )
   const focus = focusFromPreset(preset, regions, partners, ligands)
   if (!focus) {
     return {

@@ -17,6 +17,7 @@ import {
   parseInterProRegions,
   parseInterfaceRegions,
   parseLigandSites,
+  rankedByResolution,
   parseLigandSynonyms,
   parseOrigins,
   parseResidue,
@@ -581,9 +582,9 @@ test('parseInterfaceRegions: an unknown accession or a 404 body is no partners',
 // the zinc of the DNA-binding domain in hundreds of entries, two Y220C-pocket
 // compounds crystallised once each, glycerol, sulfate the list does not flag
 // as solvent, and NAD touching one lysine through a sirtuin it is bound to.
-const contact = (residue: number, entries: string[]) => ({
+const contact = (residue: number, entries: string[], end = residue) => ({
   startIndex: residue,
-  endIndex: residue,
+  endIndex: end,
   allPDBEntries: [...entries, '9all'],
   interactingPDBEntries: entries.map(pdbId => ({ pdbId })),
 })
@@ -1285,6 +1286,59 @@ test('entryShowing: the entry where the residue is seen doing something', () => 
   assert.equal(at(243), '1tsr')
   // of two sites, the one seen in most entries rather than the larger
   assert.equal(at(238), '2ocj')
+})
+
+// RPS6's RNA contacts, cut to four of the entries PDBe lists: 6FEC shows the
+// most, at 6.3 Å, and the best-resolved, 7R4X, shows 91 to its 119.
+test('rankedByResolution: of the entries showing nearly as many contacts, the sharpest', () => {
+  const shown = (pdbId: string, from: number, count: number) =>
+    contact(from, [pdbId], from + count - 1)
+  const rna = parseInterfaceRegions(
+    {
+      P62753: {
+        data: [
+          {
+            name: 'RNA',
+            accession: 'RNA',
+            residues: [
+              shown('6fec', 1, 119),
+              shown('9kn0', 2, 101),
+              shown('8t4s', 1, 96),
+              shown('7r4x', 1, 91),
+              shown('2nmr', 1, 100),
+            ],
+          },
+        ],
+      },
+    },
+    'P62753',
+  )
+  const listed = [
+    { pdbId: '7r4x', resolution: 2.15 },
+    { pdbId: '8t4s', resolution: 2.6 },
+    { pdbId: '9kn0', resolution: 2.65 },
+    { pdbId: '6fec', resolution: 6.3 },
+    { pdbId: '2nmr' },
+  ]
+  const ranked = rankedByResolution(rna, listed)
+  assert.deepEqual(ranked?.[0]?.pdbIds, [
+    '8t4s',
+    '9kn0',
+    '6fec',
+    '2nmr',
+    '7r4x',
+  ])
+  assert.equal(entryShowing(2, ranked), '8t4s')
+  // 8t4s does not show this residue's contact, and then 6fec alone does
+  assert.equal(entryShowing(100, ranked), '9kn0')
+  assert.equal(entryShowing(110, ranked), '6fec')
+  // entries the list lacks, and all of them without a list, go by contacts
+  assert.equal(
+    entryShowing(2, rankedByResolution(rna, listed.slice(3))),
+    '6fec',
+  )
+  assert.equal(entryShowing(2, rankedByResolution(rna, undefined)), '6fec')
+  assert.equal(rankedByResolution(undefined, listed), undefined)
 })
 
 test('residueFlag: the variant a label names, else the number', () => {

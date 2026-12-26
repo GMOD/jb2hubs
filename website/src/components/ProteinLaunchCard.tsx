@@ -3,10 +3,6 @@ import '../styles/proteinBrowser.css'
 
 import { useState } from 'react'
 
-import { fetchExperimentalStructures } from 'p2s_mapper'
-
-import { withDeadline } from '../lib/fetchJson.ts'
-import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import { errorText } from './ErrorMessage.tsx'
 import ErrorWithRetry from './ErrorWithRetry.tsx'
 import OpenInDesktop from './OpenInDesktop.tsx'
@@ -22,6 +18,8 @@ import {
   PDB_ID,
 } from './proteinSession.ts'
 import { geneUrl } from './referenceSpecies.ts'
+
+import type { ExperimentalStructure } from 'p2s_mapper'
 
 // TP53 has 322 entries; past the first few the coverage is a peptide.
 const MAX_EXPERIMENTAL = 6
@@ -45,6 +43,10 @@ export default function ProteinLaunchCard({
   onStructure,
   residueEntry,
   consequence,
+  experimental,
+  listing,
+  listError,
+  onRetryList,
 }: {
   structure: GeneStructure
   advanced: boolean
@@ -67,6 +69,11 @@ export default function ProteinLaunchCard({
   residueEntry?: string
   // the edit the focus carries, counted on the translation
   consequence?: EditConsequence
+  // RCSB's entries for the protein, best-covering first, once asked for
+  experimental: ExperimentalStructure[] | undefined
+  listing: boolean
+  listError: unknown
+  onRetryList: () => void
 }) {
   const { uniprotId, taxId } = structure
   const [colorChoice, setColorChoice] = useState<ColorChoice>()
@@ -78,19 +85,6 @@ export default function ProteinLaunchCard({
     residueEntry,
   })
   const { needsList } = choice
-  const listNeeded = advanced || needsList
-  const {
-    data: experimental,
-    error: listError,
-    isLoading: listing,
-    mutate: retryList,
-  } = useSWRImmutable(
-    uniprotId && listNeeded
-      ? (['experimental-structures', uniprotId] as const)
-      : null,
-    ([, id]) => fetchExperimentalStructures(id, { signal: withDeadline() }),
-    LIVE_QUERY,
-  )
   const {
     model,
     complexIds,
@@ -283,12 +277,10 @@ export default function ProteinLaunchCard({
         )}
         {advanced && !pending && !listFailed && <OpenInDesktop webUrl={url} />}
       </div>
-      {listNeeded && (
+      {(advanced || needsList) && (
         <ErrorWithRetry
           error={listError}
-          onRetry={() => {
-            void retryList()
-          }}
+          onRetry={onRetryList}
           className="ui-error"
           context="The structure list did not load"
         />

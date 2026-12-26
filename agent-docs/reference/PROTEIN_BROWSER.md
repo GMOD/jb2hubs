@@ -239,8 +239,15 @@ with cross-origin headers.
     not, and DNA's rows have none. Until 2026-12-26 the page read the second, so
     TP53's DNA contacts opened no entry, and the homo-oligomer lanes of TP53,
     HBB, BRAF, NOTCH1 and MET opened an entry without that contact.
-  - A region's first entry touches most of its residues, which need not include
-    the one in focus. `entryAt` holds the first entry for each residue.
+  - Of the entries that show the contact in focus, `rankedByResolution` puts
+    first those showing at least 80% as many of the region's contacts as the
+    best one, sharpest first. The resolutions are those of RCSB's entry list,
+    which Advanced's Structure select also reads. Contacts alone opened human
+    RPS6's RNA contacts in 6FEC (119 contacts at 6.3 Å); 8T4S has 96 at 2.6 Å.
+  - A region's first entry need not show the residue in focus. `entryAt` holds
+    the first entry for each residue.
+  - The lanes and the Open button wait for the entry list, so the entry does not
+    change once shown. If the list fails, contacts alone decide.
 
 On 2026-09-11 InterPro answered TP53 in 13 KB and NOTCH1's 117 regions in two
 pages. The interface list was 496 KB for TP53 (56 partners, 12 kept), 504 KB for
@@ -258,8 +265,8 @@ translation is residue 6 in 2HHB and 1A00). An interface focus sends the contact
 runs the map draws (`residueRuns`, which bridges gaps of up to two residues),
 instead of one span from its first contact to its last. TP53's 165 homo-oligomer
 contacts make 15 runs totalling 201 residues between 17 and 356 (PDBe,
-2026-09-25), where the span would be 340. 3TS8, the entry with most of those
-contacts, lights the 175 of them it resolves.
+2026-09-25), where the span would be 340. 3Q05, the entry it opens, lights those
+it resolves.
 
 The map's regions and a typed residue are numbered on the UniProt canonical.
 `GeneStructure.canonical` holds the canonical as UniProt serves it, because a
@@ -321,12 +328,12 @@ only for the canonical AlphaFold model folded from the launched translation) nor
 `initialResidues` in the entry's author numbering, which needed a PDBe SIFTS
 read before the link could enable. Each was exact for only some structures.
 
-A focused partner also changes the structure. The first PDB entry the two
-proteins were seen in together opens instead of the monomer, with the partner's
-chain loaded. The protein3d plugin loads every polymer entity, maps the
-transcript onto the one whose sequence matches it, and offers the rest in its
-chain picker. The launch link waits for the PDBe list that names the partner's
-complex, as it waits for an isoform's translation.
+A focused partner also changes the structure. The best PDB entry the two
+proteins were seen in together (`rankedByResolution`) opens instead of the
+monomer, with the partner's chain loaded. The protein3d plugin loads every
+polymer entity, maps the transcript onto the one whose sequence matches it, and
+offers the rest in its chain picker. The launch link waits for the PDBe list
+that names the partner's complex, as it waits for an isoform's translation.
 
 **An alignment chosen by the question.** A focused domain, or a residue inside
 one, opens the Pfam family's **seed**: the curated few dozen sequences the
@@ -717,8 +724,8 @@ reads the lists the line under the map already reads. `chooseStructure`
 chip's or link's pick, the focused complex, the residue's entry, the model, the
 best-covering entry. A residue PDBe has seen nothing touch opens the model, and
 a protein past `EAGER_PDB_ENTRIES` never reads the lists unasked, so Spike opens
-the model too. The Open button waits for the entry count and the two lists
-unless a chip named the structure.
+the model too. The Open button waits for the entry count, the two contact lists
+and RCSB's entry list unless a chip or link named the structure.
 
 ## The feature modules
 

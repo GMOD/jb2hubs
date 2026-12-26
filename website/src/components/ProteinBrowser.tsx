@@ -3,7 +3,10 @@ import '../styles/proteinBrowser.css'
 
 import { useRef, useState } from 'react'
 
+import { fetchExperimentalStructures } from 'p2s_mapper'
+
 import { useSpeciesResolution } from '../hooks/useSpeciesResolution.ts'
+import { withDeadline } from '../lib/fetchJson.ts'
 import { readFlag, writeFlag } from '../lib/localFlag.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import { errorText } from './ErrorMessage.tsx'
@@ -43,9 +46,11 @@ import {
   focusFromPreset,
   focusLabel,
   presetOf,
+  rankedByResolution,
   sameFocus,
 } from './proteinFeatures.ts'
 import { residueConsequences } from './proteinLaunch.ts'
+import { honouredPick } from './proteinSession.ts'
 import { PROTEIN_SPECIES, knownTaxon } from './referenceSpecies.ts'
 import { useResidueFacts } from './useResidueFacts.ts'
 
@@ -99,17 +104,11 @@ function useOnRequest(
     ([, id]) => fetcher(id),
     LIVE_QUERY,
   )
-  const state: OnRequest = !wanted
-    ? { status: 'idle' }
-    : isLoading
-      ? { status: 'loading' }
-      : error
-        ? { status: 'error', message: errorText(error) }
-        : { status: 'loaded', regions: data ?? [] }
   return {
     data,
+    error,
     loading: isLoading,
-    state,
+    wanted,
     request: () => {
       if (error) {
         void mutate()
@@ -117,6 +116,22 @@ function useOnRequest(
       setWanted(true)
     },
   }
+}
+
+// What a lane shows of such a read. Its regions name the PDB entry each opens,
+// so it waits for the entry list that orders them.
+function laneState(
+  read: ReturnType<typeof useOnRequest>,
+  ranked: ProteinRegion[] | undefined,
+  listing: boolean,
+): OnRequest {
+  return !read.wanted
+    ? { status: 'idle' }
+    : read.loading || listing
+      ? { status: 'loading' }
+      : read.error
+        ? { status: 'error', message: errorText(read.error) }
+        : { status: 'loaded', regions: ranked ?? [] }
 }
 
 export default function ProteinBrowser() {
@@ -426,28 +441,51 @@ function GeneResults({
     residueFocused &&
     pdbEntries !== undefined &&
     pdbEntries <= EAGER_PDB_ENTRIES
-  const partners = useOnRequest(
+  const partnerRead = useOnRequest(
     'pdbe-interfaces',
     uniprotId,
     fetchInterfaceRegions,
     !!preset?.partner,
     forSentence,
   )
-  const ligands = useOnRequest(
+  const ligandRead = useOnRequest(
     'pdbe-ligand-sites',
     uniprotId,
     fetchLigandSites,
     !!preset?.ligand,
     forSentence,
   )
-  const presetFocus = presetFits
-    ? focusFromPreset(preset, regions, partners.data, ligands.data)
-    : undefined
-  const focus = focusChoice === null ? undefined : (focusChoice ?? presetFocus)
   // The structure named by the chip, the link or a pick in Advanced. A new
   // focus starts it over, since the entry may not cover the new focus and a
   // partner's complex is the point of focusing on it.
   const [structureChoice, setStructureChoice] = useState(structurePick)
+  const hasModel = structure.alphafold.length > 0
+  const structureNamed = !!honouredPick(structureChoice, hasModel)
+  // RCSB's entries: Advanced's Structure select, what opens where there is no
+  // model, and the resolutions that decide which entry shows a contact.
+  const {
+    data: experimental,
+    error: listError,
+    isLoading: listing,
+    mutate: retryList,
+  } = useSWRImmutable(
+    uniprotId &&
+      (advanced ||
+        !hasModel ||
+        partnerRead.wanted ||
+        ligandRead.wanted ||
+        (forSentence && !structureNamed))
+      ? (['experimental-structures', uniprotId] as const)
+      : null,
+    ([, id]) => fetchExperimentalStructures(id, { signal: withDeadline() }),
+    LIVE_QUERY,
+  )
+  const partners = rankedByResolution(partnerRead.data, experimental)
+  const ligands = rankedByResolution(ligandRead.data, experimental)
+  const presetFocus = presetFits
+    ? focusFromPreset(preset, regions, partners, ligands)
+    : undefined
+  const focus = focusChoice === null ? undefined : (focusChoice ?? presetFocus)
   const setFocus = (next: Focus | undefined) => {
     const keepStructure = sameFocus(focus, next)
     setFocusChoice(next ?? null)
@@ -465,14 +503,15 @@ function GeneResults({
   // the lists the headline waits on, including PDBe's entry count, which
   // decides whether they are read at all
   const contactsPending =
-    pdbEntriesPending || (forSentence && (partners.loading || ligands.loading))
+    pdbEntriesPending ||
+    (forSentence && (partnerRead.loading || ligandRead.loading))
   const { headline, clauses, conserved, variantLines } = useResidueFacts({
     uniprotId,
     canonical,
     regions,
     focus,
-    partners: partners.data,
-    ligands: ligands.data,
+    partners,
+    ligands,
     contactsPending,
   })
   const residueFocus = focus?.kind === 'residue' ? focus : undefined
@@ -489,8 +528,8 @@ function GeneResults({
     (focus?.kind === 'residue' || (focusChoice === undefined && !!preset?.pfam))
   const partnerPending =
     focusChoice === undefined &&
-    ((partners.loading && !!preset?.partner) ||
-      (ligands.loading && !!preset?.ligand))
+    ((!!preset?.partner && (partnerRead.loading || listing)) ||
+      (!!preset?.ligand && (ligandRead.loading || listing)))
 
   // Only the seed alignment is keyed on the domain instance, which its placed
   // rows are cut from.
@@ -524,10 +563,12 @@ function GeneResults({
   // The structure a focused residue is seen doing something in, unless a chip
   // or link named one, and what an edit at it does to the protein.
   const residueEntry = residueFocus
-    ? entryShowing(residueFocus.position, partners.data, ligands.data)
+    ? entryShowing(residueFocus.position, partners, ligands)
     : undefined
   const residueEntryPending =
-    !!residueFocus && !structureChoice && contactsPending
+    !!residueFocus &&
+    !structureNamed &&
+    (contactsPending || (listing && !!residueEntry))
   const consequences = residueConsequences(structure, residueFocus)
   const consequence = consequences.find(c => c.kind === residueFocus?.edit)
 
@@ -547,6 +588,12 @@ function GeneResults({
         onFocus={setFocus}
         residueEntry={residueEntry}
         consequence={consequence}
+        experimental={experimental}
+        listing={listing}
+        listError={listError}
+        onRetryList={() => {
+          void retryList()
+        }}
         proteinLength={proteinLength}
         structureChoice={structureChoice}
         onStructure={choice => {
@@ -581,10 +628,10 @@ function GeneResults({
             <ProteinMap
               length={proteinLength}
               regions={regions}
-              partners={partners.state}
-              onLoadPartners={partners.request}
-              ligands={ligands.state}
-              onLoadLigands={ligands.request}
+              partners={laneState(partnerRead, partners, listing)}
+              onLoadPartners={partnerRead.request}
+              ligands={laneState(ligandRead, ligands, listing)}
+              onLoadLigands={ligandRead.request}
               offerContacts={advanced}
               focus={focus}
               onFocus={setFocus}

@@ -260,8 +260,17 @@ function msaView(
 
 export const PDB_ID = /^\d\w{3}$/
 
-// Which structure a launch opens, by precedence: the reader's or the link's
-// pick where it can be honoured (`none`, `alphafold` with a model, a PDB id);
+// The reader's or the link's pick, where it can be honoured: `none`,
+// `alphafold` with a model, or a PDB id.
+export function honouredPick(pick: string | undefined, hasModel: boolean) {
+  return pick === 'none' ||
+    (pick === 'alphafold' && hasModel) ||
+    (pick && PDB_ID.test(pick))
+    ? pick
+    : undefined
+}
+
+// Which structure a launch opens, by precedence: the honoured pick;
 // the complex a focused partner or ligand was seen in; the entry a focused
 // residue is seen touching something in; the AlphaFold model. Past those,
 // `chosen` is unset and `needsList` is true: the best-covering experimental
@@ -277,14 +286,11 @@ export function chooseStructure({
   residueEntry?: string
   hasModel: boolean
 }) {
-  const picked =
-    pick === 'none' ||
-    (pick === 'alphafold' && hasModel) ||
-    (pick && PDB_ID.test(pick))
-      ? pick
-      : undefined
   const chosen =
-    picked ?? complexId ?? residueEntry ?? (hasModel ? 'alphafold' : undefined)
+    honouredPick(pick, hasModel) ??
+    complexId ??
+    residueEntry ??
+    (hasModel ? 'alphafold' : undefined)
   return { needsList: chosen === undefined, chosen }
 }
 

@@ -64,21 +64,63 @@ function collectContacts(rows: ContactRows[] | null | undefined) {
   return { residues, entries }
 }
 
-// The entries touching most of the residues, first, and for each residue the
-// first of them that touches it.
-function rankedEntries(entries: Map<string, Set<number>>) {
-  const ranked = [...entries].toSorted(
-    (a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]),
-  )
-  const entryAt = new Map<number, string>()
-  for (const [id, shown] of ranked) {
-    for (const p of shown) {
-      if (!entryAt.has(p)) {
-        entryAt.set(p, id)
-      }
-    }
+type Contacts = NonNullable<ProteinRegion['contacts']>
+type Resolutions = ReadonlyMap<string, number>
+
+// The share of the best entry's contacts an entry needs for its resolution to
+// count. RPS6's RNA contacts are 119 in 6FEC at 6.3 Å and 96 in 8T4S at 2.6 Å.
+const NEARLY_AS_MANY = 0.8
+
+// The entries showing nearly as many contacts as the best one, sharpest first,
+// then the rest, most contacts first. An entry with no resolution (NMR, or one
+// not in `resolutions`) follows the sharp ones, in order of contacts.
+function rankedEntries(
+  entries: [id: string, contacts: number][],
+  resolutions: Resolutions,
+) {
+  const enough = NEARLY_AS_MANY * Math.max(0, ...entries.map(([, n]) => n))
+  const sharpness = ([id, contacts]: [string, number]) =>
+    contacts < enough ? Infinity : (resolutions.get(id) ?? Number.MAX_VALUE)
+  return entries
+    .toSorted((a, b) => {
+      const [sharpA, sharpB] = [sharpness(a), sharpness(b)]
+      return sharpA === sharpB
+        ? b[1] - a[1] || a[0].localeCompare(b[0])
+        : sharpA - sharpB
+    })
+    .map(([id]) => id)
+}
+
+function showing(contacts: Contacts, resolutions: Resolutions = new Map()) {
+  const entries = [...contacts]
+  const residues = new Set(entries.flatMap(([, shown]) => [...shown]))
+  const ranked = (at?: number) =>
+    rankedEntries(
+      entries.flatMap(([id, shown]) =>
+        at === undefined || shown.has(at) ? [[id, shown.size]] : [],
+      ),
+      resolutions,
+    )
+  return {
+    contacts,
+    pdbIds: ranked(),
+    entryAt: new Map([...residues].map(p => [p, ranked(p)[0]!])),
   }
-  return { pdbIds: ranked.map(([id]) => id), entryAt }
+}
+
+// PDBe's regions with their entries ordered by RCSB's resolutions as well.
+export function rankedByResolution(
+  regions: ProteinRegion[] | undefined,
+  experimental: { pdbId: string; resolution?: number }[] | undefined,
+) {
+  const resolutions = new Map(
+    (experimental ?? []).flatMap(e =>
+      e.resolution ? [[e.pdbId, e.resolution]] : [],
+    ),
+  )
+  return regions?.map(r =>
+    r.contacts ? { ...r, ...showing(r.contacts, resolutions) } : r,
+  )
 }
 
 interface InterfacePartner {
@@ -157,7 +199,7 @@ export function parseInterfaceRegions(
       end: sorted.at(-1)!,
       accession,
       residues: sorted,
-      ...rankedEntries(entries),
+      ...showing(entries),
     })
   }
   return regions
@@ -302,7 +344,7 @@ export function parseLigandSites(
         accession: first!.id,
         residues,
         ligands: s.ligands,
-        ...rankedEntries(s.entries),
+        ...showing(s.entries),
       }
     })
 }

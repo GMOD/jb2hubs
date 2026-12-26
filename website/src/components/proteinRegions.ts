@@ -26,10 +26,11 @@ export interface ProteinRegion {
   // the Pfam match's own residues, when narrower than the entry's
   pfamSpan?: { start: number; end: number }
   // interface and ligand only: which residues actually touch the partner or
-  // the ligand, and which PDB entries hold them, most-covering first
+  // the ligand, and which of them each PDB entry shows touching it
   residues?: number[]
+  contacts?: ReadonlyMap<string, ReadonlySet<number>>
+  // those entries, the one to open first, and the one to open for each residue
   pdbIds?: string[]
-  // the first of those entries in which each residue makes its contact
   entryAt?: ReadonlyMap<number, string>
   // ligand only: every ligand seen at the site, best-attested first, with the
   // residues it touches, a site pooling ligands that touch different ones
