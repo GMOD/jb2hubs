@@ -4,7 +4,7 @@
 //
 // A family is here only where a published definition reads the name from stated
 // bases. A model those bases do not name takes the family's name, which is true
-// of every copy: `SMN`, `C4`, `RHD/RHCE`, `CYP2D6/CYP2D7`.
+// of every copy: `SMN`, `C4`, `RHD/RHCE`, `CYP2D6/CYP2D7`, `FCGR2`, `FCGR3`.
 import type { GeneModel, Placement } from './pangenomeGeneModels.ts'
 
 interface Family {
@@ -114,6 +114,98 @@ function readRh(model: GeneModel, bases: string) {
   return rhd > rhce ? 'RHD' : rhce > rhd ? 'RHCE' : undefined
 }
 
+// One base two genes differ at, between bases they share: `sites` on the gene's
+// own strand as `left first/second right`
+const tellingBases = (sites: string[]) =>
+  sites.map(site => {
+    const [, left, first, second, right] =
+      /^(\w+) (\w)\/(\w) (\w+)$/.exec(site) ?? []
+    return { pattern: new RegExp(`${left}(\\w)${right}`, 'g'), first, second }
+  })
+
+// How many of the sites read as each gene, of those found once
+function votes(bases: string, sites: ReturnType<typeof tellingBases>) {
+  const read = sites.map(({ pattern, first, second }) => {
+    const base = only([...bases.matchAll(pattern)].map(m => m[1]!))
+    return base === first ? 'first' : base === second ? 'second' : undefined
+  })
+  return {
+    first: read.filter(r => r === 'first').length,
+    second: read.filter(r => r === 'second').length,
+  }
+}
+
+// c.440, c.472, c.608 and c.700, FCGR3A's base then FCGR3B's
+// (https://pmc.ncbi.nlm.nih.gov/articles/PMC6786274). Exon 3 also differs, but
+// between FCGR3B's alleles
+const FCGR3_SITES = tellingBases([
+  'AATGGCAAAG G/A CAGGAAGTAT',
+  'TTCTGACTTC T/C ACATTCCAAA',
+  'TCATCATTCT T/C TCCACCTGGG',
+  'GACAAACATT C/T GAAGCTCAAC',
+])
+
+function readFcgr3(model: GeneModel, bases: string) {
+  const { first, second } = votes(sense(model, bases), FCGR3_SITES)
+  // a variant beside one of the four can hide it, and a gene with some of each
+  // is neither
+  return first >= 3 && second === 0
+    ? 'FCGR3A'
+    : second >= 3 && first === 0
+      ? 'FCGR3B'
+      : undefined
+}
+
+// FCGR2C is FCGR2B up to its last exons and FCGR2A from there, so a gene is read
+// at both ends. The head is exon 3, whose start all three share, at the bases
+// GRCh38's FCGR2A has apart from the other two: offset, FCGR2A's, theirs
+const FCGR2_EXON_3 = /CAGCTCCCCCAAAGGCTGTGCTGAAACT\w{230}/g
+const FCGR2_HEAD = [
+  [28, 'T', 'C'],
+  [36, 'C', 'A'],
+  [81, 'A', 'G'],
+  [86, 'G', 'A'],
+  [90, 'G', 'A'],
+  [256, 'C', 'T'],
+] as const
+// The last coding exon of FCGR2B, and the one FCGR2A and FCGR2C share but for
+// c.818, T in FCGR2A
+const FCGR2B_LAST = /AACACAATCACCTATTCACTTCTCATG/g
+const FCGR2AC_LAST = /CATCAGAAAGAGACAAC(\w)TGAAGAAACCAACA/g
+// Bases in the 500 before that exon where GRCh38's FCGR2A and FCGR2C differ,
+// which bear c.818 out: one base alone may be a variant of the gene it is in
+const FCGR2AC_TAIL = tellingBases([
+  'GGCTATTTTAAA A/G CTGGTTAAAGTT',
+  'GACAGGAATAGG A/G AAACAGAATAAT',
+  'TGGCCTGTTTGG G/A AAATTAGATTTT',
+  'AGTTTCTGTTTG A/G TGACTTGAAACT',
+  'TGCTTTCCTGCA G/C CCACCTGGACGT',
+])
+
+function readFcgr2(model: GeneModel, bases: string) {
+  const own = sense(model, bases)
+  const exon3 = only([...own.matchAll(FCGR2_EXON_3)].map(m => m[0]))
+  const like = (at: 1 | 2) =>
+    FCGR2_HEAD.filter(site => exon3?.[site[0]] === site[at]).length
+  const head =
+    like(1) > like(2) ? 'FCGR2A' : like(2) > like(1) ? 'FCGR2C' : undefined
+  const c818 = only([...own.matchAll(FCGR2AC_LAST)].map(m => m[1]!))
+  const before = votes(own, FCGR2AC_TAIL)
+  if (c818 === undefined) {
+    return head === 'FCGR2C' && [...own.matchAll(FCGR2B_LAST)].length === 1
+      ? 'FCGR2B'
+      : undefined
+  }
+  // the end is the other gene's where c.818 and most of the bases before it say so
+  return head === 'FCGR2A'
+    ? c818 === 'C' && before.second > before.first
+      ? 'FCGR2A/FCGR2C'
+      : head
+    : head === 'FCGR2C' && c818 === 'T' && before.first > before.second
+      ? 'FCGR2C/FCGR2A'
+      : head
+}
+
 const FAMILIES: Family[] = [
   {
     // CYP2D6*36, a CYP2D6 with CYP2D7's exon 9, is CYP2D6 by both. *68, exon 1
@@ -148,6 +240,8 @@ const FAMILIES: Family[] = [
         ),
       ),
   },
+  { names: /^FCGR3[AB]$/, family: 'FCGR3', read: readFcgr3 },
+  { names: /^FCGR2[ABC]$/, family: 'FCGR2', read: readFcgr2 },
   {
     // The two swap stretches of sequence. Some RHD genes have RHCE's exons 4 to
     // 7 and are RHD by their place, so neither the place nor the sequence names

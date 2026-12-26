@@ -2092,6 +2092,11 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
   - CYP2D6 and CYP2D7 are held to exon 1 as well as to the best alignment, and a
     hybrid is `CYP2D6/CYP2D7`. An exon 1 marker one codon off called all 976
     copies CYP2D6, so try a marker on every copy before trusting it.
+  - FCGR2 needs both ends: FCGR2C is FCGR2B up to its last exons and FCGR2A from
+    there, and ten haplotypes have a gene with the ends of two. c.818, the one
+    coding base between the ends of FCGR2A and FCGR2C, is borne out by bases of
+    the intron before it. All 2,326 FCGR2 and FCGR3 genes of the 459 haplotypes
+    counted by other code read the same (2026-12-26).
 - **CAT gives some copies no model, which draws as a deletion.** On 2026-12-25
   213 of 462 haplotypes lacked a CYP2D6 they have, 158 of them their only one,
   and two rows of the CYP2D6 page showed a duplication as one gene. The loci in

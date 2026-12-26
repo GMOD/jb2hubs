@@ -119,6 +119,56 @@ test('a CYP2D6 or CYP2D7 whose exon 1 is the other gene is named neither', () =>
   assert.equal(named(gene('CYP2D6', '+', [exon1('T')])), 'CYP2D6/CYP2D7')
 })
 
+test('FCGR3A and FCGR3B are told by four bases, one of which may be hidden, and a gene with some of each is neither', () => {
+  const sites = [
+    ['AATGGCAAAG', 'G', 'A', 'CAGGAAGTAT'],
+    ['TTCTGACTTC', 'T', 'C', 'ACATTCCAAA'],
+    ['TCATCATTCT', 'T', 'C', 'TCCACCTGGG'],
+    ['GACAAACATT', 'C', 'T', 'GAAGCTCAAC'],
+  ]
+  const fcgr3 = (read: string) =>
+    named(
+      gene(
+        'FCGR3A',
+        '-',
+        sites.map(
+          ([left, a, b, right], i) =>
+            `${left}${read[i] === 'A' ? a : read[i] === 'B' ? b : 'NN'}${right}`,
+        ),
+      ),
+    )
+  assert.equal(fcgr3('AAAA'), 'FCGR3A')
+  assert.equal(fcgr3('BBBB'), 'FCGR3B')
+  assert.equal(fcgr3('B-BB'), 'FCGR3B')
+  assert.equal(fcgr3('ABBB'), 'FCGR3')
+  assert.equal(fcgr3('B--B'), 'FCGR3')
+})
+
+test('an FCGR2 is read at both ends, and a gene with the ends of two is named for both', () => {
+  // exon 3 of FCGR2A, and its bases where FCGR2B and FCGR2C differ
+  const exon3 =
+    'CAGCTCCCCCAAAGGCTGTGCTGAAACTTGAGCCCCCGTGGATCAACGTGCTCCAGGAGGACTCTGTGACTCTGACATGCCAGGGGGCTCGCAGCCCTGAGAGCGACTCCATTCAGTGGTTCCACAATGGGAATCTCATTCCCACCCACACGCAGCCCAGCTACAGGTTCAAGGCCAACAACAATGACAGCGGGGAGTACACGTGCCAGACTGGCCAGACCAGCCTCAGCGACCCTGTGCATCTGACTGTGCTTTCCG'
+  const bc = { 28: 'C', 36: 'A', 81: 'G', 86: 'A', 90: 'A', 256: 'T' }
+  const headBC = Array.from(
+    exon3,
+    (base, i) => (bc as Record<number, string>)[i] ?? base,
+  ).join('')
+  const before = (a: boolean) =>
+    `GGCTATTTTAAA${a ? 'A' : 'G'}CTGGTTAAAGTTNNAGTTTCTGTTTG${a ? 'A' : 'G'}TGACTTGAAACT`
+  const last = (c818: string) => `CATCAGAAAGAGACAAC${c818}TGAAGAAACCAACA`
+  const lastB = 'AACACAATCACCTATTCACTTCTCATG'
+  const fcgr2 = (...exons: string[]) => named(gene('FCGR2A', '+', exons))
+  assert.equal(fcgr2(exon3, before(true), last('T')), 'FCGR2A')
+  assert.equal(fcgr2(headBC, before(false), last('C')), 'FCGR2C')
+  assert.equal(fcgr2(headBC, lastB), 'FCGR2B')
+  assert.equal(fcgr2(exon3, before(false), last('C')), 'FCGR2A/FCGR2C')
+  assert.equal(fcgr2(headBC, before(true), last('T')), 'FCGR2C/FCGR2A')
+  // c.818 alone is no fusion
+  assert.equal(fcgr2(exon3, before(true), last('C')), 'FCGR2A')
+  assert.equal(fcgr2(headBC), 'FCGR2')
+  assert.equal(fcgr2(exon3, lastB), 'FCGR2')
+})
+
 test('a copy of AMY1 has no letter, and other genes keep their names', () => {
   assert.equal(named(gene('AMY1C', '+', ['ACGT'])), 'AMY1')
   for (const name of ['AMY2A', 'SMNDC1', 'C4BPA', 'RHAG', 'RHCG']) {
