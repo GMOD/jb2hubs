@@ -1,41 +1,28 @@
 #!/usr/bin/env python3
-"""cut.py <walks.gfa.gz> <dir> [assembly ...]: ends each assembly's path at a change that no gap-free piece of the assembly holds.
+"""cut.py <walks.gfa.gz> <dir>: ends each assembly's path at every change that the assembly doesn't bear out.
 
-A published path runs from one end of the reference's chromosome to the other, also where the assembly has a gap or has ended.
-A change is reference it skips, or sequence of its own, 50 bp or more. A contig (the assembly between two runs of N) holds the
-change where its place on the reference covers both sides: the reference 1 kb before and 1 kb after. A contig's place is its best
-chain (minimap2's primary ones, map.py) and those that carry it on: same strand, same order, and placing more sequence than the
-jump to them leaves out, so a stray hit of a repeat carries nothing on. Where both sides are not on one contig the walk ends
-before the change and starts again after it, or ends for good past the last contig. So it does at sequence of
-its own where the end of one contig and the start of the next lie over each other.
+A published path runs from one end of the reference's chromosome to the other, also where the assembly has a gap or has ended,
+and marks neither. A change is reference it skips, or sequence of its own, 50 bp or more. What decides, the first that can:
+  1. a change that skips 10 kb or has 10 kb of its own: ../judgeChanges.py looks it up in the assembly (judged.tsv). A true one stays, whatever 2
+     and 3 say. At a false one the walk ends before it and starts again after it. Where it can't tell, 2 and 3 decide
+  2. a contig's end at a run of N that lies on the path within 1 kb of the change (joins.tsv, joins.py)
+  3. the contigs' places on the reference, which the change has to be inside of, 1 kb out on both sides. A contig (the assembly
+     between two runs of N) has the place of its best chain (minimap2's primary ones, map.py) and of those that carry it on: same
+     strand, same order, and placing more sequence than the jump to them leaves out. A true change carries it on too.
+     Before the first contig and past the last the walk has nothing
 
-Writes walks.gfa, gaps.walks.bed (for --walks --gaps), changes.tsv (every change that is not held) and tally.tsv"""
+Reads <dir>/judged.tsv, joins.tsv, gaps.fasta.bed and paf/. Writes walks.gfa, gaps.walks.bed (for --walks --gaps: the run of N at
+each end, or 1 bp where there is none), changes.tsv (every change of 10 kb or more, and each smaller one that ends the walk) and
+tally.tsv"""
 
-import collections, glob, gzip, os, sys
+import collections, gzip, sys
+from graph import BIG, LEAST, Graph, runs_of_n
 
-gfa, d, *only = sys.argv[1:]
-NEAR, LEAST, REF = 1000, 50, "bosTau9"
-length, paths, order = {}, {}, []
-for l in gzip.open(gfa, "rt"):
-    if l[0] == "S":
-        c = l.rstrip("\n").split("\t", 3)
-        length[c[1]] = len(c[2])
-    elif l[0] == "P":
-        c = l.split("\t", 3)
-        paths[c[1]] = c[2].split(",")
-        order.append(c[1])
-at = {}
-for p in order:
-    if p.startswith(REF + "#"):
-        x = 0
-        for s in paths[p]:
-            at[s[:-1]] = (x, x + length[s[:-1]])
-            x += length[s[:-1]]
+NEAR = 1000
 
 
-def contigs(
-    f,
-):  # each contig's place: (from, to, name, strand, the chains it is made of)
+def contigs(f):
+    """each contig's place: [from, to, name, strand]"""
     by, r = collections.defaultdict(list), []
     for l in open(f):
         c = l.split("\t")
@@ -59,11 +46,41 @@ def contigs(
         for c in reversed(cs):
             if follows(c, line[0]) and jump(c, line[0]) < c[1] - c[0]:
                 line.insert(0, c)
-        r.append((line[0][0], line[-1][1], name, best[4], line))
+        r.append([line[0][0], line[-1][1], name, best[4]])
     return r
 
 
-def side(cs, x, left):  # the contigs at x, or the nearest one that way
+def carry_on(cs, held):
+    """a contig reaches as far as the changes it holds, unless another contig's place lies between"""
+    for x, y, at in held:
+        place, strand = int(at.split("-")[0]), at[-1]
+        name = next(
+            (
+                c
+                for c in cs
+                if int(c[2].split("_")[0]) <= place <= int(c[2].split("_")[1])
+            ),
+            None,
+        )
+        lo, hi = x - NEAR, y + NEAR
+        if name and name[3] == strand:
+            gap = (
+                (name[1], lo)
+                if lo > name[1]
+                else (hi, name[0])
+                if hi < name[0]
+                else None
+            )
+            if not gap or not any(
+                c is not name and c[0] < gap[1] and c[1] > gap[0] for c in cs
+            ):
+                name[0], name[1] = min(name[0], lo), max(name[1], hi)
+                continue
+        cs.append([lo, hi, f"{place}_{place}", strand])
+
+
+def side(cs, x, left):
+    """the contigs at x, or the nearest one that way"""
     r = [c for c in cs if c[0] <= x <= c[1]]
     if r:
         return r
@@ -75,162 +92,147 @@ def side(cs, x, left):  # the contigs at x, or the nearest one that way
     )
 
 
-def as_long(
-    line, x, y, big, nets
-):  # whether the contig is as much longer or shorter as the path between its chains there
-    if any(c[0] <= x and c[1] >= y for c in line):
-        return True
-    jumps = [
-        (min(a[1], b[0]) - NEAR, max(a[1], b[0]) + NEAR, (b[2] - a[3]) - (b[0] - a[1]))
-        for a, b in zip(line, line[1:])
-        if b[0] >= x and a[1] <= y
-    ]
-    lo, hi = min(j[0] for j in jumps), max(j[1] for j in jumps)
-    return abs(
-        sum(j[2] for j in jumps) - sum(n for u, v, n in nets if u < hi and v > lo)
-    ) <= max(NEAR, big / 2)
+gfa, d = sys.argv[1:]
+G, gaps = Graph(gfa), runs_of_n(f"{d}/gaps.fasta.bed")
 
 
-gaps = collections.defaultdict(list)
-for l in open(f"{d}/gaps.fasta.bed"):
-    p, a, b = l.split()
-    gaps[p].append((int(a), int(b)))
+judged, joins = collections.defaultdict(dict), collections.defaultdict(list)
+for l in list(open(f"{d}/judged.tsv"))[1:]:
+    p, _, x, y, own, verdict, why, place = l.rstrip("\n").split("\t")[:8]
+    judged[p][int(x), int(y), int(own)] = verdict, why, place.split(":")[-1]
+for l in list(open(f"{d}/joins.tsv"))[1:]:
+    asm, chrom, n0, n1, left, right, _, _, *mapq, _ = l.rstrip("\n").split("\t")
+    for place, q in zip((left, right), mapq):
+        if place != "." and int(q) >= 20:
+            joins[f"{asm}#0#{chrom}"].append((int(place), int(n1) - int(n0)))
 W, tally = {}, collections.defaultdict(collections.Counter)
 out = open(f"{d}/changes.tsv", "w")
 print(
-    "assembly",
-    "chrom",
-    "ref_from",
-    "ref_to",
-    "own_bp",
-    "why",
-    "contig_before",
-    "contig_after",
+    *"assembly chrom ref_from ref_to own_bp size walk why judged because place".split(),
     sep="\t",
     file=out,
 )
 wbed = open(f"{d}/gaps.walks.bed", "w")
-for p, steps in paths.items():
+for p in G.others():
     asm, _, chrom = p.split("#")
-    f = f"{d}/paf/{asm}.{chrom}.paf"
-    t = tally[asm]
-    if asm == REF or only and asm not in only:
-        continue
-    cs = contigs(f)
-    keep, last = [], -1
-    for k, s in enumerate(steps):
-        if s[-1] == "+" and s[:-1] in at and at[s[:-1]][0] >= last:
-            keep.append(k)
-            last = at[s[:-1]][1]
-    cuts, moves = (
-        [],
+    t, steps = tally[asm], G.paths[p]
+    cs = contigs(f"{d}/paf/{asm}.{chrom}.paf")
+    carry_on(
+        cs,
         [
-            (
-                i,
-                j,
-                at[steps[i][:-1]][1],
-                at[steps[j][:-1]][0],
-                sum(length[s[:-1]] for s in steps[i + 1 : j]),
-            )
-            for i, j in zip(keep, keep[1:])
+            (x, y, place)
+            for (x, y, _), (verdict, _, place) in judged[p].items()
+            if verdict == "true"
         ],
     )
-    nets = [(x, y, own - y + x) for _, _, x, y, own in moves if own != y - x]
-    for i, j, x, y, own in moves:
-        if y - x < LEAST and own < LEAST:
+    cuts = []  # [step before, step after, N there, what ends the walk]
+    kept = False  # whether a change of 10 kb or more stays since the last end
+    for c in G.changes(p):
+        skips, size = c.y - c.x, c.own - c.y + c.x
+        if skips < LEAST and c.own < LEAST:
             continue
-        big = y - x >= 10000
-        t["changes"] += 1
-        t["deletions_10kb"] += big
-        L, R = side(cs, x - NEAR, True), side(cs, y + NEAR, False)
-        both = [c for c in L if c in R]
-        # where the end of one contig and the start of the next have the same sequence, the path has it twice
-        twice = own - y + x >= LEAST and next(
-            ((a, b) for a in L for b in R if a[0] < b[0] <= x and y <= a[1] < b[1]),
-            None,
-        )
-        if both and not twice:
-            if not any(
-                as_long(c[4], x - NEAR, y + NEAR, max(y - x, own), nets) for c in both
-            ):
-                why = "one contig, another length"
-                t[why] += 1
-                t[why + ", deletions_10kb"] += big
-                print(
-                    asm,
-                    chrom,
-                    x,
-                    y,
-                    own,
-                    why,
-                    f"{both[0][2]}{both[0][3]}",
-                    ".",
-                    sep="\t",
-                    file=out,
+        big = max(skips, c.own) >= BIG
+        kind = ("loss" if size < 0 else "gain") if big else "under 10 kb"
+        says, because, place = judged[p][c.x, c.y, c.own] if big else ("", "", ".")
+        why = key = None
+        n = 0
+        if says != "true":
+            L, R = side(cs, c.x - NEAR, True), side(cs, c.y + NEAR, False)
+            join = min(
+                (j for j in joins[p] if c.a - NEAR <= j[0] <= c.b + NEAR), default=None
+            )
+            if not any(a is b for a in L for b in R):
+                a, b = (
+                    max(s, key=lambda v: v[1] - v[0]) if s else None for s in (L, R)
                 )
-            continue
-        a, b = (max(s, key=lambda c: c[1] - c[0]) if s else None for s in (L, R))
-        why = "two contigs" if a and b else "past the last contig"
-        if twice:
-            (a, b), why = twice, "twice, at a gap"
-        t[why] += 1
-        t[why + ", deletions_10kb"] += big
-        print(
-            asm,
-            chrom,
-            x,
-            y,
-            own,
-            why,
-            *(f"{c[2]}{c[3]}@{c[0]}-{c[1]}" if c else "." for c in (a, b)),
-            sep="\t",
-            file=out,
-        )
-        size = 0
-        if a and b:
-            ends = [int(v) for v in a[2].split("_")]
-            size = {e: h - g for g, h in gaps[p] for e in ends if e in (g, h)}
-            size = size.get(ends[a[3] == "+"]) or next(iter(size.values()))
-        # one gap, though the path has several changes across it: nothing between them is the assembly's
-        if cuts and cuts[-1][3:] == (a, b):
-            cuts[-1] = (cuts[-1][0], j, size, a, b)
-        else:
-            cuts.append((i, j, size, a, b))
-    t["cuts"] += len(cuts)
-    end = at[steps[keep[-1]][:-1]][1]
-    t["ref_bp_cut"] += sum(
-        (at[steps[j][:-1]][0] if b else end) - (at[steps[i][:-1]][1] if a else 0)
-        for i, j, _, a, b in cuts
-    )
+                why, key = (
+                    (
+                        "two contigs"
+                        if a and b
+                        else "before the first contig"
+                        if b
+                        else "past the last contig"
+                    ),
+                    (id(a), id(b)),
+                )
+                if a and b:
+                    ends = {int(v) for v in a[2].split("_") + b[2].split("_")}
+                    n = max(
+                        (h - g for g, h in gaps[p] if g in ends or h in ends), default=1
+                    )
+            elif join:
+                why, key, n = "a run of N there", join, join[1]
+            elif says == "false":
+                why, key, n = "not as the assembly has it", c.i, 1
+        t[f"{kind}: {why or 'stays'}" + (f"; {says}, {because}" if big else "")] += 1
+        if big or why:
+            print(
+                asm,
+                chrom,
+                c.x,
+                c.y,
+                c.own,
+                size,
+                "ends" if why else "stays",
+                why or ".",
+                says or ".",
+                because or ".",
+                place,
+                sep="\t",
+                file=out,
+            )
+        if why:
+            # one gap, though the path has several changes across it: nothing between them is the assembly's
+            if cuts and cuts[-1][3] == key and not kept:
+                cuts[-1][1], cuts[-1][2] = c.j, max(n, cuts[-1][2])
+            else:
+                cuts.append([c.i, c.j, n, key, why])
+        kept = not why if big or why else kept
+    t["walk ends"] += len(cuts)
     pieces, start, x = [], 0, 0
-    for i, j, size, a, b in cuts + [(len(steps) - 1, None, 0, 1, None)]:
+    for i, j, n, _, why in cuts + [[len(steps) - 1, None, 0, None, "the end"]]:
         walk = steps[start : i + 1]
-        bp = sum(length[s[:-1]] for s in walk)
-        if a:
+        bp = sum(map(G.bp, walk))
+        if why == "before the first contig":
+            t["bp of path before the first contig"] += bp
+        else:
             pieces.append((x, x + bp, walk))
-        if j is None or b is None:
+        if why in ("past the last contig", "the end"):
             break
-        x += bp + sum(length[s[:-1]] for s in steps[i + 1 : j])
+        x += bp + sum(map(G.bp, steps[i + 1 : j]))
+        print(p, x, x + max(n, 1), sep="\t", file=wbed)
+        x += max(n, 1)
         start = j
-        if a:
-            print(p, x, x + size, sep="\t", file=wbed)
-            x += size
     W[p] = pieces
 keys = sorted({k for t in tally.values() for k in t})
 with open(f"{d}/tally.tsv", "w") as f:
-    print("assembly", *keys, sep="\t", file=f)
-    for a, t in tally.items():
-        print(a, *(t[k] for k in keys), sep="\t", file=f)
+    print("what", *tally, "all", sep="\t", file=f)
+    for k in keys:
+        print(
+            k,
+            *(t[k] for t in tally.values()),
+            sum(t[k] for t in tally.values()),
+            sep="\t",
+            file=f,
+        )
 with open(f"{d}/walks.gfa", "w") as f:
     for l in gzip.open(gfa, "rt"):
         if l[0] != "P":
             f.write(l)
             continue
-        n = l.split("\t", 2)[1]
-        s, h, c = n.split("#")
+        p = l.split("\t", 2)[1]
+        s, h, c = p.split("#")
         for a, b, walk in (
-            W[n] if n in W else [(0, sum(length[x[:-1]] for x in paths[n]), paths[n])]
+            W[p] if p in W else [(0, sum(map(G.bp, G.paths[p])), G.paths[p])]
         ):
-            f.write(
-                f"W\t{s}\t{h}\t{c}\t{a}\t{b}\t{''.join(('>' if x[-1] == '+' else '<') + x[:-1] for x in walk)}\n"
+            print(
+                "W",
+                s,
+                h,
+                c,
+                a,
+                b,
+                "".join((">" if v[-1] == "+" else "<") + v[:-1] for v in walk),
+                sep="\t",
+                file=f,
             )
