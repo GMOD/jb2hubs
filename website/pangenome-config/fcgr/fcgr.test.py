@@ -152,12 +152,11 @@ class Table(unittest.TestCase):
         self.assertFalse(set(want.values()) & {c['best'][0][1] for c in pickRows.pick(self.rows, reads).values()}, 'a row with an error called was picked')
 
 
-    def test_the_page_says_how_many_haplotypes_have_each_rows_genes(self):
+    def test_the_page_says_how_many_haplotypes_have_the_references_genes(self):
         page = Path(f'{HERE}/../../src/pangenome/pangenomeLoci.ts').read_text()
-        said = re.search(r"Of (\d+) copies counted in this pangenome, (\d+) have the reference's genes; (\d+), (\d+) and (\d+) have", page)
-        sets = [r['genes'] for r in self.rows if r['state'] == 'counted']; by = {r['group']: r['genes'] for r in read('rows.tsv')}
-        want = [len(sets), *(sets.count(g) for g in ('; '.join(NORMAL), *(by[k] for k in ('no FCGR3A', 'no FCGR3B', 'two FCGR3B'))))]
-        self.assertEqual([int(n) for n in said.groups()], want)
+        said = re.search(r"Of the (\d+) chromosomes counted, (\d+) have the reference's genes\.", page)
+        sets = [r['genes'] for r in self.rows if r['state'] == 'counted']
+        self.assertEqual([int(n) for n in said.groups()], [len(sets), sets.count('; '.join(NORMAL))])
 
 
 if __name__ == '__main__': unittest.main()

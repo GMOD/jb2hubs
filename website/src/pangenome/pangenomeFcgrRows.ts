@@ -17,7 +17,7 @@ export const FCGR_ROWS: LocusRow[] = [
     order: 1,
     name: 'HG01123#2',
     label:
-      "No HSPA6 or FCGR3A, and FCGR2A fused to FCGR2C, on one of HG01123's two copies of chromosome 1",
+      'No HSPA6 or FCGR3A, and FCGR2A fused to FCGR2C: 3 of 459 chromosomes',
     contig: 'CM089095.1',
     start: 158203281,
     end: 158314908,
@@ -27,8 +27,7 @@ export const FCGR_ROWS: LocusRow[] = [
   {
     order: 2,
     name: 'HG03540#2',
-    label:
-      "No FCGR2C, HSPA7 or FCGR3B on one of HG03540's two copies of chromosome 1",
+    label: 'No FCGR2C, HSPA7 or FCGR3B: 36 of 459 chromosomes',
     contig: 'JAGYVX020000002.1',
     start: 22440951,
     end: 22552299,
@@ -38,8 +37,7 @@ export const FCGR_ROWS: LocusRow[] = [
   {
     order: 3,
     name: 'HG03834#1',
-    label:
-      "Two each of FCGR2C, HSPA7 and FCGR3B on one of HG03834's two copies of chromosome 1",
+    label: 'Two each of FCGR2C, HSPA7 and FCGR3B: 37 of 459 chromosomes',
     contig: 'CM085793.1',
     start: 157810118,
     end: 158085098,

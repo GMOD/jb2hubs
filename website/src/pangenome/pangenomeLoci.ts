@@ -292,15 +292,14 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
       rows: FCGR_ROWS,
       above: 1,
       headed: true,
-      title:
-        'FCGR genes on the reference and three other copies of chromosome 1',
+      title: "FCGR genes on the reference and three people's chromosomes",
       alone: true,
       rowHeight: 100,
       // no page is wide enough for names this long to clear the genes
       inlineFrom: 10_000,
       about: [
         'Orange is FCGR3A and dark blue is FCGR3B. FCGR2A/2C starts as FCGR2A and ends as FCGR2C.',
-        "Each row but the reference is one of a person's two copies of chromosome 1, so a gene missing here may be on the other. Of 459 copies counted in this pangenome, 369 have the reference's genes; 3, 36 and 37 have those of the other rows, top to bottom. Tan joins matching DNA; the black line above the bottom row is the reference again.",
+        "Each row but the reference is one chromosome of a person's pair, so a gene missing here may be on the other. Of the 459 chromosomes counted, 369 have the reference's genes. Tan joins matching DNA; the black line above the bottom row is the reference again.",
       ],
     },
   },

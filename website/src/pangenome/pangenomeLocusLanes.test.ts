@@ -700,8 +700,17 @@ const inWords = (names: string[], last: string) =>
     ? `${names.slice(0, -1).join(', ')} ${last} ${names.at(-1)}`
     : names[0]!
 
-// What a row's label has to say, from the genes the table gives it
-function fcgrLabel(who: string, genes: string[], reference: string[]) {
+// What a row's label has to say, from the genes the table gives it and how many
+// of the haplotypes counted have just those
+function fcgrLabel(
+  genes: string[],
+  reference: string[],
+  counted: Fcgr['counted'],
+) {
+  const sets = [...counted.values()]
+    .filter(r => r.get('state') === 'counted')
+    .map(r => r.get('genes'))
+  const same = sets.filter(s => s === genes.join('; ')).length
   const fused = genes.filter(g => g.includes('/'))
   const halves = new Set(fused.flatMap(g => g.split('/')))
   const times = (g: string) => genes.filter(x => x === g).length
@@ -714,7 +723,7 @@ function fcgrLabel(who: string, genes: string[], reference: string[]) {
     }),
     ...fused.map(g => g.split('/').join(' fused to ')),
   ].join(', and ')
-  return `${says[0]!.toUpperCase()}${says.slice(1)}${fused.length > 0 ? ',' : ''} on one of ${who.split('#')[0]}'s two copies of chromosome 1`
+  return `${says[0]!.toUpperCase()}${says.slice(1)}: ${same} of ${sets.length} chromosomes`
 }
 
 function fcgrFaults({ rows, counted, drawn, bands }: Fcgr) {
@@ -753,7 +762,7 @@ function fcgrFaults({ rows, counted, drawn, bands }: Fcgr) {
     ) {
       wrong.push(`${who}: the genes are not where the table has them`)
     }
-    if (label !== fcgrLabel(who, table, names)) {
+    if (label !== fcgrLabel(table, names, counted)) {
       wrong.push(`${who}: the label says ${label}`)
     }
     // each gene is joined to the reference's of its name, a fused one's start
@@ -817,6 +826,10 @@ test('a wrong gene, a gene left out, FCGR3A and FCGR3B swapped, a gene moved, a 
     }, /not where the table has them/)
     planted(f => {
       f.rows.find(r => r.name === who)!.label = 'No FCGR3B'
+    }, /the label says/)
+    planted(f => {
+      const row = f.rows.find(r => r.name === who)!
+      row.label = row.label!.replace(/: \d+/, ': 9')
     }, /the label says/)
     planted(f => {
       const band = f.bands.findLast(b => b.row === who)!

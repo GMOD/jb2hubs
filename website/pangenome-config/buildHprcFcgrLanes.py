@@ -8,7 +8,8 @@ rows, ../src/pangenome/pangenomeFcgrRows.ts. Run oxfmt on the config and the row
 
 fcgr/rows.tsv says which haplotypes, picked by rule, and fcgr/haplotypes.tsv which genes each has and where. GRCh38's are
 fcgrGenes.py's. This reads the four it draws again, from sequence downloaded apart from the count's, and stops where they disagree.
-A row runs from its first gene to its last with FLANK either side. Its label is made from its genes and GRCh38's.
+A row runs from its first gene to its last with FLANK either side. Its label is made from its genes and GRCh38's,
+with how many of the chromosomes counted have just these genes.
 A gene is one block, so that its color shows.
 The gene files are GFF3, so that a fused gene can have a transcript whose name says it is one, which a hover shows. A page is
 too narrow to print FCGR2A/FCGR2C beside the gene after it, so the picture prints FCGR2A/2C, and a hover the name.
@@ -31,6 +32,7 @@ ORDER = ['no FCGR3A', 'no FCGR3B', 'two FCGR3B']     # rows.tsv's groups, top to
 COLORS = {'FCGR3A': '#e8590c', 'FCGR3B': '#12306b'}; OTHER, BAND = '#8d959d', '#b99a4a'
 NUMBER = {2: 'two', 3: 'three'}
 table = lambda name: list(csv.DictReader(open(f'{HERE}/fcgr/{name}'), delimiter='\t'))
+COUNTED = [r for r in table('haplotypes.tsv') if r['state'] == 'counted']
 KNOWN = sorted((HSPA7 if n == 'HSPA7' else (a, b)) + (n, s) for n, (_, a, b, s) in GENES.items())
 REFERENCE = Reference(gzip.open(f'{HERE}/fcgr/GRCh38.fcgr.txt.gz', 'rt').read().strip())
 
@@ -81,7 +83,7 @@ def label(row):
     gone = [n for n in want if not have[n] and n not in half]; more = {k: [n for n in want if have[n] == k] for k in NUMBER}
     says = ([f"no {said(gone, 'or')}"] if gone else []) + [f"{NUMBER[k]} each of {said(v, 'and')}" for k, v in more.items() if v] + [f"{' fused to '.join(n.split('/'))}" for n in fused]
     assert says and all(have[n] in (0, 1, *NUMBER) for n in have), f'{row.assembly}: {have}'
-    says = ', and '.join(says); return f"{says[0].upper()}{says[1:]}{',' * (len(fused) > 0)} on one of {row.haplotype.split('#')[0]}'s two copies of chromosome 1"
+    says = ', and '.join(says); return f"{says[0].upper()}{says[1:]}: {sum(c['genes'].split('; ') == [g[2] for g in row.genes] for c in COUNTED)} of {len(COUNTED)} chromosomes"
 
 
 def gene_lines(row):
