@@ -648,8 +648,10 @@ export const READERS: Record<Surface, Reader> = {
 
 // ---- judging
 
+// `asked` is `*`, a name, or names with a comma between them
 const named = (asked: string, haplotype: string) =>
-  asked === '*' || haplotype === asked || haplotype.startsWith(`${asked}#`)
+  asked === '*' ||
+  asked.split(',').some(a => haplotype === a || haplotype.startsWith(`${a}#`))
 
 const isLoss = (surface: Surface, s: Statement) =>
   surface === 'table'
@@ -699,13 +701,13 @@ export function judge(place: Place, statements: Statement[]) {
   const who = place.haplotype === '*' ? 'any haplotype' : place.haplotype
   if (!place.states) {
     const { ends } = place
-    const losses = own.filter(
-      s =>
-        isLoss(place.surface, s) &&
-        (ends
-          ? Math.abs(s.start - ends.start) <= ends.off &&
-            Math.abs(s.end - ends.end) <= ends.off
-          : at(place, s)),
+    // a record with the ends a row names is meant whatever bases it keeps
+    const losses = own.filter(s =>
+      ends
+        ? s.refLength >= LOSS_BP &&
+          Math.abs(s.start - ends.start) <= ends.off &&
+          Math.abs(s.end - ends.end) <= ends.off
+        : isLoss(place.surface, s) && at(place, s),
     )
     const [first, ...rest] = commonest(losses)
     return first

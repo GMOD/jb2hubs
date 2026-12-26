@@ -265,3 +265,20 @@ test('a shared skipped row reads as not, and an unknown word is an error', async
   assert.equal(await runShared('skipped', []), 0)
   assert.throws(() => sharedRows(shared('deleted'), shared('moved')), /unknown/)
 })
+
+test("a shared row's until, which the graph waits for, changes nothing here", () => {
+  const [row] = sharedRows(shared('deleted').replace('\t.\t', '\ta release\t'))
+  assert.equal(row?.until, '')
+})
+
+test('a table row with ends fails on a record that long, whatever it keeps', async () => {
+  const row = none('table')
+  row[4] = 'A#1,B#1'
+  row.splice(7, 3, '10000', '14999', '100')
+  const stated = [
+    { start: 10_000, end: 14_999, refLength: 5000, altLength: 4900 },
+  ]
+  const of = (haplotype: string) => stated.map(s => ({ ...s, haplotype }))
+  assert.equal(await run(row, of('B#1')), 1)
+  assert.equal(await run(row, of('C#1')), 0)
+})
