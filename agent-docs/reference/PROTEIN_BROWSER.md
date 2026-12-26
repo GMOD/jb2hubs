@@ -258,7 +258,8 @@ translation is residue 6 in 2HHB and 1A00). An interface focus sends the contact
 runs the map draws (`residueRuns`, which bridges gaps of up to two residues),
 instead of one span from its first contact to its last. TP53's 165 homo-oligomer
 contacts make 15 runs totalling 201 residues between 17 and 356 (PDBe,
-2026-09-25), where the span would be 340, and 6XRE lights all 201.
+2026-09-25), where the span would be 340. 3TS8, the entry with most of those
+contacts, lights the 175 of them it resolves.
 
 The map's regions and a typed residue are numbered on the UniProt canonical.
 `GeneStructure.canonical` holds the canonical as UniProt serves it, because a
