@@ -72,11 +72,6 @@ export function ucscV5ConfigPath(db: string) {
   return `/ucsc/${db}/config-staging.json`
 }
 
-// The merged all-species config, a sibling of the per-assembly ones.
-export function ucscAllConfigPath() {
-  return `/ucsc/${stagingSibling('all.json', features.staging)}`
-}
-
 // GenArk hub configs are sharded by the accession's digits, as hubtools lays
 // out hubs/, so the config path is derivable from the accession alone:
 // GCF_000298275.1 -> /hubs/genark/GCF/000/298/275/GCF_000298275.1/config.json

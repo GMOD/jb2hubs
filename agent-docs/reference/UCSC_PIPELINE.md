@@ -238,9 +238,9 @@ configs' 29.7 MB and 1.6 MB of their `minimal.json`s' 4.2 MB.
   link in its Metadata card.
 - **The href is absolute, though a config names its data relatively.** `main`
   reads the anchor as a page only when its href is http(s), so a relative one
-  shows no card. `config-staging.json`, `minimal.json`, `all.json` and the merge
-  API's output all name the one production page, which is what the relative rule
-  is for; a copy of the tree served from another origin still fetches its
+  shows no card. `config-staging.json`, `minimal.json` and the merge API's
+  output all name the one production page, which is what the relative rule is
+  for; a copy of the tree served from another origin still fetches its
   descriptions from jbrowse.org.
 - **A page's links are absolute UCSC urls.** trackDb prose is written to render
   inside `https://genome.ucsc.edu/cgi-bin/hgTrackUi`; each `href` and `src` is
@@ -329,17 +329,17 @@ selection.
 `enhLutNer1`'s minimal config is empty because the assembly has no annotation to
 include.
 
-## A stray config: the append-only mirror and the plugin dedup
+## A stray config in the append-only mirror
 
 Until 2026-08-05 a stray copy of `ucscRenames/hg38.json` sat in
 `configs/renames.json`, processed as a config with `assemblies: [{}]` and four
-frozen plugin urls. Two things let it stay:
+frozen plugin urls. One thing let it stay:
 
 - **`configs/` was an append-only mirror.** `make.sh` copied
   `$UCSC_BUILT_DIR/<db>/config.json` to `configs/<db>.json` and never pruned, so
   a db that disappeared upstream left a config behind forever, still read by
-  `mergeAll`, `checkPluginUrls` and `checkConfigCompat`. Two checks now close
-  that, split by what each can prove:
+  `checkPluginUrls` and `checkConfigCompat`. Two checks now close that, split by
+  what each can prove:
 
   `prune_stray_configs` (`ucsc2jbrowse/common.sh`, called from make.sh's copy
   step for both directories) deletes a file only when the genome list lacks it
@@ -370,18 +370,6 @@ frozen plugin urls. Two things let it stay:
   The two walks over `$UCSC_BUILT_DIR`, make.sh's copy step and
   `src/buildConfigs.ts`, iterate the genome list's keys instead of the
   directories on disk, so a stray `renames` cannot become a config.
-
-- **`mergeAll` deduped plugins on whole-object identity**, so one plugin under
-  two urls made two entries, and `all.json` asked PluginLoader to install each
-  of the four plugins three times. `mergePlugins` in `src/mergeAll.ts` now
-  dedupes by name, preferring the canonical `latest/` path. The merged plugin
-  list is the one part of `all.json` that is a union instead of a copy of one
-  assembly's, so `all.json` is a `CONFIGS` entry in `checkConfigCompat.mjs` and
-  gets booted. It boots on the floor and `latest` only (the file is 26MB, and
-  the merged plugin list is config content, identical on every host), read from
-  `$UCSC_BUILT_DIR` under `--local` so the pre-upload gate reads the file it is
-  about to publish. On 2026-08-27 it held 10,968 tracks and 4 plugins and booted
-  clean on both.
 
 ## Gene tracks come from UCSC's genePred tables, enriched from NCBI's GFF
 
@@ -527,9 +515,8 @@ never caught the bug because the script exited 0.
 
 Two rules came out of the bug:
 
-- Use `process.argv[1] === fileURLToPath(import.meta.url)`, which `mergeAll.ts`
-  and `gencodeTracks.ts` already use and which is verified to work under
-  stripping.
+- Use `process.argv[1] === fileURLToPath(import.meta.url)`, which
+  `gencodeTracks.ts` already uses and which is verified to work under stripping.
 - **A derivation over hundreds of inputs that yields zero refuses.** The
   emptiness gate in `downloadNcbiGff.sh` exits 1 instead of proceeding, as
   `prune_stray_configs` and `check-orphan-configs` do: an answer of "none" from

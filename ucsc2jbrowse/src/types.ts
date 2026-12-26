@@ -86,9 +86,7 @@ export interface JBrowseConfig {
   assemblies: UcscAssembly[]
   // Reuses hubtools' JBrowsePlugin rather than restating `{ name }`: `url` is
   // not decoration, it is the one field that can kill a whole session
-  // (PluginLoader runs Promise.all over the list). Declaring it away here meant
-  // mergeAll could not tell two entries for the same plugin apart -- see the
-  // dedupe in mergeAll.ts.
+  // (PluginLoader runs Promise.all over the list).
   plugins?: JBrowsePlugin[]
   aggregateTextSearchAdapters?: Record<string, unknown>[]
 }

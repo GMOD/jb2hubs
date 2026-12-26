@@ -33,7 +33,7 @@ export function applyUcscExtension(
   // An assembly with no `name` is not a config with no assemblies, it is an
   // assembly jbrowse cannot load, so drop it and say so: spreading two absent
   // assemblies used to emit `[{}]`, and configs/renames.json is what that
-  // looked like once it reached the tree and got merged into all.json.
+  // looked like once it reached the tree.
   const mergedAssembly = {
     ...existingConfig.assemblies[0],
     ...extensionConfig.assemblies?.[0],

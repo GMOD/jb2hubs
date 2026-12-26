@@ -9,9 +9,8 @@
 // $UCSC_BUILT_DIR/<db>/config.json in, and nothing took one out until the prune
 // in common.sh. That is how `ucscRenames/hg38.json` -- a trackId -> new-name map
 // with `assemblies: [{}]` -- was swept up, processed as a config, mirrored as
-// `configs/renames.json`, and fed four frozen unpkg.com plugin urls into
-// all.json for a year. Deleting the file fixed the symptom twice; it came back
-// both times.
+// `configs/renames.json`, with four frozen unpkg.com plugin urls, and stayed a
+// year. Deleting the file fixed the symptom twice; it came back both times.
 //
 // Two halves, and the split is the point:
 //
@@ -207,9 +206,8 @@ if (orphans.length > 0 || builtOrphans.length > 0) {
   }
   console.error(
     `\n${orphans.length + builtOrphans.length} orphaned config(s): the UCSC genome list has ` +
-      `no such db. Each one is published anyway -- the mirrors are merged into ` +
-      `all.json, and a built-tree directory is synced to /ucsc/<db>/ at its ` +
-      `permanent url. Delete it if the db really disappeared upstream; that call ` +
+      `no such db. A built-tree directory is published anyway, synced to ` +
+      `/ucsc/<db>/ at its permanent url. Delete it if the db really disappeared upstream; that call ` +
       `is deliberately left to a human.`,
   )
   process.exit(1)

@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import {
-  genarkConfigPath,
-  stagingSibling,
-  ucscAllConfigPath,
-  ucscConfigPath,
-} from './jbrowse.ts'
+import { genarkConfigPath, stagingSibling, ucscConfigPath } from './jbrowse.ts'
 
 // The staging config has to be a sibling of the production one — same directory,
 // different filename — because the config's relative data uris resolve against
@@ -19,12 +14,10 @@ describe('stagingSibling', () => {
       'config-staging.json',
       'per-assembly config',
     )
-    assert.equal(stagingSibling('all.json', true), 'all-staging.json')
   })
 
   it('is the identity off staging', () => {
     assert.equal(stagingSibling('config.json', false), 'config.json')
-    assert.equal(stagingSibling('all.json', false), 'all.json')
   })
 })
 
@@ -33,7 +26,6 @@ describe('stagingSibling', () => {
 describe('config paths', () => {
   it('addresses UCSC assemblies by db name', () => {
     assert.equal(ucscConfigPath('hg38'), '/ucsc/hg38/config.json')
-    assert.equal(ucscAllConfigPath(), '/ucsc/all.json')
   })
 
   it('shards GenArk accessions by digit triples', () => {

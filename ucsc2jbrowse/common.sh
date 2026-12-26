@@ -234,8 +234,8 @@ run_for_assemblies_lenient() {
 # Removes a configs/<name>.json that the copy loop will never write again and
 # that is demonstrably not a config. `configs/` is an append-only mirror --
 # make.sh copies a built config in, and nothing ever took one out -- which is how
-# `ucscRenames/hg38.json` rode in as `configs/renames.json` and fed four
-# unpkg.com plugin urls into all.json for a year.
+# `ucscRenames/hg38.json` rode in as `configs/renames.json`, with four unpkg.com
+# plugin urls, and stayed for a year.
 #
 # Deliberately narrow: a file goes only when it is both absent from the wanted
 # list AND has no `assemblies[0].name`, the same discriminator

@@ -16,10 +16,9 @@ configs, so regenerating `config.json` publishes to production too.
 
 To stage something that lives in the config (a plugin, a track), have
 `ucsc2jbrowse/src/buildConfigs.ts` write it into the **sibling**
-`config-staging.json` it emits beside every `config.json` (and `mergeAll.ts`
-into `all-staging.json`), and read the filename through `ucscConfigPath` /
-`ucscAllConfigPath` in `website/src/config/jbrowse.ts`. The staged file has to
-sit beside `config.json`, not in a `/ucsc-staging/` tree. A UCSC config names
+`config-staging.json` it emits beside every `config.json`, and read the filename
+through `ucscConfigPath` in `website/src/config/jbrowse.ts`. The staged file has
+to sit beside `config.json`, not in a `/ucsc-staging/` tree. A UCSC config names
 ~600 of its files relatively (`centromeres.bed.gz`, `ncbiRefSeq.gff.gz`,
 `trix/*`), and jbrowse-web resolves those against the config's URL, so only a
 file in the same directory reaches the data production serves. The build makes
@@ -196,8 +195,6 @@ Two details break a change here if missed:
 
 - `chromSizes` is a **bare string** on TwoBitAdapter, not a `{ uri }` node, so
   anything that rewrites relative locations has to name it explicitly.
-  `mergeAll.ts` does, and without that `all.json` would resolve it against
-  `/ucsc/`.
 - Relative locations are safe back to the v4.0.0 support floor only because
   jbrowse-web sets `baseUri` beside the adapter's `uri`, and TwoBitAdapter's
   `preProcessSnapshot` forwards it to `chromSizesLocation`. The full reasoning

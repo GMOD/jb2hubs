@@ -141,9 +141,6 @@ build_and_collect_configs() {
   prune_stray_configs configs "$wanted_names"
   prune_stray_configs configs-minimal "$wanted_names"
 
-  log "Merging all assembly configs into a single file..."
-  node src/mergeAll.ts
-
   log "Merging file access caches..."
   node src/mergeFileAccessCache.ts
 
@@ -441,7 +438,7 @@ explain_run() {
   echo "  NCBI RefSeq GFFs (a newly fetched one re-derives its db's gene tracks),"
   echo "  chain PIFs, hs1 PIFs, GENCODE, the config build"
   echo "  (all $total, written only where changed), text indexing where stale,"
-  echo "  mergeAll, the configs/ copy and prune, and the file listing."
+  echo "  the configs/ copy and prune, and the file listing."
   echo
   echo "So a clean report here means nothing is REBUILT -- not that nothing runs."
   echo

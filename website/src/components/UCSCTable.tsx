@@ -2,7 +2,6 @@ import '../styles/common-table.css'
 
 import { useMemo } from 'react'
 
-import { jbrowseUrl, ucscAllConfigPath } from '../config/jbrowse.ts'
 import { useUrlState } from '../hooks/useUrlState.ts'
 import { matchesAllTerms, searchTerms } from '../lib/searchTerms.ts'
 import TableHeader from './DataTable/components/TableHeader.tsx'
@@ -79,10 +78,6 @@ export default function UCSCTable({ rows }: { rows: UcscRow[] }) {
         <p>
           This page contains a list of all the &quot;main&quot; genomes from the
           UCSC genome browser, converted into a format that JBrowse 2 can load
-        </p>
-        <p>
-          <a href={jbrowseUrl(ucscAllConfigPath())}>Click here</a> for single
-          JBrowse 2 instance containing ALL the species
         </p>
       </div>
       <div className={styles.searchRow}>

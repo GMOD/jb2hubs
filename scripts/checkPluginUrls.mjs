@@ -100,7 +100,7 @@ const addRef = (plugin, source) => {
 
 // A file in `configs/` that is not an assembly config at all. `configs/` is an
 // append-only mirror of the built dir, so anything that ever got swept into it
-// stays forever, still feeding mergeAll and both gates.
+// stays forever, still feeding both gates.
 //
 // This is not hypothetical: `ucscRenames/hg38.json` (a trackId -> new-name map,
 // `DELETE` sentinels and all) was processed as a config once and left
