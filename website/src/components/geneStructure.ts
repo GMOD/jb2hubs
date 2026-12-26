@@ -808,20 +808,15 @@ export function orderIsoforms(
     .toSorted((a, b) => rank(a) - rank(b) || b.aaLength - a.aaLength)
 }
 
-// The protein a RefSeq transcript encodes, off its NP_/XP_ record.
-export async function fetchProteinSequence(
-  accession: string,
-  signal?: AbortSignal,
-) {
+// The protein a RefSeq transcript encodes, off its NP_/XP_ record. NCBI can
+// answer a 200 with an empty body or a line of error text, which is no sequence.
+async function fetchProteinSequence(accession: string, signal?: AbortSignal) {
   const text = await ncbiText(
     `${EUTILS}/efetch.fcgi?db=protein&id=${accession}&rettype=fasta&retmode=text`,
     { signal },
   )
   const [header = '', ...seq] = text.trim().split('\n')
-  if (!header.startsWith('>') || seq.length === 0) {
-    throw new Error(`NCBI returned no sequence for the protein ${accession}`)
-  }
-  return seq.join('')
+  return (header.startsWith('>') && seq.join('')) || undefined
 }
 
 // --- assembling a GeneStructure ----------------------------------------------
@@ -949,6 +944,11 @@ async function assembleStructure(
       fetchProteinSequence(picked.protein, signal),
       structure(),
     ])
+  if (!proteinSequence) {
+    throw new Error(
+      `NCBI returned no sequence for the protein ${picked.protein}`,
+    )
+  }
   const candidate =
     proteinSequence === canonical
       ? undefined

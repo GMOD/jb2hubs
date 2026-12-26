@@ -6,7 +6,6 @@ import {
   canonicalCandidate,
   collapsedLoc,
   fetchGeneStructure,
-  fetchProteinSequence,
   fetchUniProtCandidates,
   geneTableReference,
   leadWithEntry,
@@ -701,19 +700,131 @@ test('fetchGeneStructure: an aborted lookup ends at once, behind another NCBI re
   }
 })
 
-test('fetchProteinSequence: an answer that is not a FASTA record is an error to retry', async () => {
-  const answers = [
-    '>NP_000537.3 p53\nMEEP\nQSDP\n',
-    '',
-    'Error: cannot get document',
+// Two isoforms of one gene on a hosted genome, the launched one a codon shorter
+// than the canonical UniProt serves.
+function answersFor(proteins: Record<string, string>) {
+  const coding = (mrna: string, protein: string, end: number) =>
+    [
+      `Exon table for  mRNA  ${mrna} and protein ${protein}`,
+      `101-${end}\t\t101-${end}\t\t${end - 100}`,
+    ].join('\n')
+  const answers: [RegExp, () => Response][] = [
+    [
+      /ortholog_index/,
+      () =>
+        Response.json({
+          schema: 'ortholog-index/2',
+          accessions: ['GCF_1.1'],
+          ucscDb: {},
+        }),
+    ],
+    [
+      /gene\/symbol/,
+      () =>
+        Response.json({
+          reports: [
+            {
+              gene: {
+                gene_id: '1',
+                symbol: 'TOY',
+                annotations: [
+                  {
+                    assembly_accession: 'GCF_1.1',
+                    genomic_locations: [
+                      {
+                        genomic_accession_version: 'NC_000001.1',
+                        genomic_range: { begin: '101', orientation: 'plus' },
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    ],
+    [
+      /product_report/,
+      () =>
+        Response.json({
+          reports: [
+            {
+              product: {
+                transcripts: [
+                  {
+                    accession_version: 'NM_1.1',
+                    select_category: 'MANE_SELECT',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    ],
+    [
+      /rettype=gene_table/,
+      () =>
+        new Response(
+          [
+            'Reference GRCx NC_000001.1  from: 101 to: 118',
+            '',
+            coding('NM_1.1', 'NP_1.1', 115),
+            '',
+            coding('NM_2.1', 'NP_2.1', 118),
+          ].join('\n'),
+        ),
+    ],
+    [
+      /uniprotkb\/search/,
+      () =>
+        Response.json({
+          results: [
+            {
+              primaryAccession: 'P1',
+              entryType: 'UniProtKB reviewed (Swiss-Prot)',
+              uniProtKBCrossReferences: [
+                { database: 'RefSeq', id: 'NP_1.1', isoformId: 'P1-2' },
+                { database: 'RefSeq', id: 'NP_2.1', isoformId: 'P1-1' },
+              ],
+            },
+          ],
+        }),
+    ],
+    [/P1\.fasta/, () => new Response('>P1\nMEEPQ\n')],
+    [/alphafold/, () => Response.json([])],
+    [/config\.json/, () => Response.json({ assemblies: [], tracks: [] })],
+    [/db=protein&id=(\S+?)&/, () => new Response('Error: cannot get document')],
   ]
-  const fetching = mock.method(globalThis, 'fetch', () =>
-    Promise.resolve(new Response(answers.shift())),
+  return (url: string) => {
+    const protein = /db=protein&id=([^&]+)/.exec(url)?.[1]
+    const known = protein ? proteins[protein] : undefined
+    const answer = answers.find(([re]) => re.test(url))?.[1]
+    return Promise.resolve(
+      known
+        ? new Response(`>${protein}\n${known}\n`)
+        : (answer?.() ?? new Response('', { status: 404 })),
+    )
+  }
+}
+
+test('fetchGeneStructure: only the launched protein has to be read', async () => {
+  const fetching = mock.method(
+    globalThis,
+    'fetch',
+    answersFor({ 'NP_1.1': 'MEEP', 'NP_2.1': 'MEEPQ' }),
   )
   try {
-    assert.equal(await fetchProteinSequence('NP_000537.3'), 'MEEPQSDP')
-    await assert.rejects(fetchProteinSequence('NP_000537.3'), /NP_000537\.3/)
-    await assert.rejects(fetchProteinSequence('NP_000537.3'), /NP_000537\.3/)
+    const both = await fetchGeneStructure('TOY', 9606)
+    assert.equal(both.proteinSequence, 'MEEP')
+    assert.equal(both.canonicalIsoform?.protein, 'NP_2.1')
+
+    fetching.mock.mockImplementation(answersFor({ 'NP_1.1': 'MEEP' }))
+    const without = await fetchGeneStructure('TOY', 9606)
+    assert.equal(without.proteinSequence, 'MEEP')
+    assert.equal(without.canonicalIsoform, undefined)
+
+    fetching.mock.mockImplementation(answersFor({ 'NP_2.1': 'MEEPQ' }))
+    await assert.rejects(fetchGeneStructure('TOY', 9606), /NP_1\.1/)
   } finally {
     fetching.mock.restore()
   }
