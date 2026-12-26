@@ -237,7 +237,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
       about: [
         'SMN1 is red and SMN2 is blue, each named by the one base in exon 7 that tells them apart. Purple is an SMN gene that has lost exon 7. Arrows show which way a gene points. The gray genes, MARVELD2 and BDP1, mark the ends of the region.',
         "The strip above each person's genes is green where their own sequencing reads support the assembly, and gray where the reads fit more than one place and cannot tell. It would be orange at a possible error, and these four have none.",
-        "Each person's row is one chromosome with the usual layout for its set of genes. Nine of the 438 counted have other sets. Bands join matching stretches of neighboring rows, pink in the same direction and blue in the opposite one. The region is mostly repeats, so each stretch is joined only to its longest match, and matches under 75 kb are left out.",
+        "Each person's row is one chromosome with the usual layout for its set of genes. Ten of the 411 counted have other sets. Bands join matching stretches of neighboring rows, pink in the same direction and blue in the opposite one. The region is mostly repeats, so each stretch is joined only to its longest match, and matches under 75 kb are left out.",
       ],
     },
   },
@@ -542,7 +542,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     about:
       'SMN1 and SMN2 encode the same protein. Losing SMN1 from both chromosomes causes spinal muscular atrophy, and SMN2 does not fully make up for it, because one base in its exon 7 makes many of its transcripts skip that exon. Published estimates put carriers, who have one chromosome without a working SMN1, at 1 in 25 to 1 in 50 people. Some chromosomes carry SMN1 twice.',
     inPanel:
-      'Of 438 haplotypes counted in their own assemblies, 295 have SMN1 and SMN2, 71 SMN1 alone, 56 SMN1 twice, 7 SMN1 and an SMN gene without exon 7, and 9 another set',
+      'Of 411 haplotypes counted in their own assemblies, 275 have SMN1 and SMN2, 65 SMN1 alone, 54 SMN1 twice, 7 SMN1 and an SMN gene without exon 7, and 10 another set',
     drawn: [],
     citations: [
       {

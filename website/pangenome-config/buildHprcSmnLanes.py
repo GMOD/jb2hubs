@@ -8,9 +8,9 @@ read them in hprc-grch38.json, and the page's rows, ../src/pangenome/pangenomeSm
 
 Each row is one assembly from MARVELD2 to BDP1, which have one copy each on every row, with 30 kb either side.
 An SMN gene is SMN1 or SMN2 by one base of exon 7, C or T. CAT's names are not used: it calls 59 genes SMN2 that are SMN1.
-smn/haplotypes.tsv has the genes of every haplotype whose region is on one sequence, worked out beforehand
-(PANGENOME_PAGES.md, "SMN"). The counts are its rows. This reads the four it draws again, from the sequence alone, and
-stops where the two disagree.
+smn/haplotypes.tsv has the genes of every haplotype whose region is on one sequence, read from the sequence by
+smn/countHaplotypes.py. The counts are its rows with no gap. This reads the four it draws again, and stops where the two
+disagree.
 
 The assembly check is HPRC's: green where HiFi reads place uniquely and neither Flagger nor NucFlag calls an error,
 gray where reads do not place uniquely, orange where one of them calls an error.
@@ -21,7 +21,7 @@ joined once, to its longest match, and a match under 75 kb is left out. That is 
 It stops on an SMN gene it cannot name, an exon 7 outside the genes it draws, a gap in the sequence, a flanking gene
 without exactly one whole copy or not joined to itself, and an error called over a gene.
 """
-import json, os, re, sys, urllib.request
+import csv, json, os, re, sys, urllib.request
 from copyLanes import align, flip, gene_line, genbank_length, window
 
 WINDOWS = sys.argv[1]
@@ -38,7 +38,7 @@ ROWS = [  # assembly, haplotype, sequence, the stretch read (0-based), what the 
     ('HG02486.2', 'HG02486#2', 'CM088218.1', 71956546, 73948795, 'SMN1 twice'),
     ('HG00733.1', 'HG00733#1', 'CM099629.1', 69674004, 71739285, 'SMN1 and an SMN gene without exon 7'),
 ]
-COUNTED = [dict(zip(('haplotype', 'sequence', 'start', 'end', 'genes'), l.split('\t'))) for l in open(f'{HERE}/smn/haplotypes.tsv').read().splitlines()[1:]]
+COUNTED = [r for r in csv.DictReader(open(f'{HERE}/smn/haplotypes.tsv'), delimiter='\t') if r['gap_bp'] == '0']  # a gap can hide a gene
 kinds = lambda genes: sorted(g[:-1] for g in genes.split())          # SMN1, SMN2 or SMNx, which has no exon 7, less its direction
 S3 = 'https://s3-us-west-2.amazonaws.com/human-pangenomics/submissions'
 QC = f'{S3}/ca366a13-5bad-487b-8a57-97344e9aa0e4--HPRC_RELEASE_2_SUPPLEMENTARY_ASSEMBLY_QC'

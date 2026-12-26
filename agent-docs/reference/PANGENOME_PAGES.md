@@ -1054,27 +1054,33 @@ and one haplotype of each common arrangement of SMN1 and SMN2. Its graph is a
 bare thread, so its lanes stand for it alone (`LocusLanes.alone`), and it is on
 the example list. `lanesAlone` is that rule for a figure or this.
 
-- **Genes are named by exon 7's base**, C for SMN1 and T for SMN2, read in every
-  SMN gene CAT annotates in the 464 haplotypes (2026-12-25). CAT's own names
-  call 59 genes SMN2 that are SMN1 and 2 the other way round: by them 4
-  haplotypes have SMN1 more than once, by the base 60 do. 11 genes have no
-  exon 7.
-- **The counts are the rows of `smn/haplotypes.tsv`**, the 438 haplotypes whose
-  region is on one sequence; 26 are split or could not be read whole. SMN1 is
-  there twice on 34% of the African haplotypes and 0 to 7% of each other
-  group's; Hendrickson et al. found 27% and 3.3 to 8.1%.
+- **Genes are counted and named from the sequence** (`smn/countHaplotypes.py`):
+  GRCh38's SMN1 laid along each haplotype's region, and exon 7's base for the
+  name, C for SMN1 and T for SMN2. CAT's annotation cannot be used for either.
+  It leaves out 7 whole genes in 7 of the 438 haplotypes, and calls 59 genes
+  SMN2 that are SMN1. The first count, on main for a day, took its genes from
+  CAT and had those 7 wrong (2026-12-25).
+- **`smn/haplotypes.tsv` lists every exon 7 beside the genes**, searched for
+  apart from them, and a test holds the two to each other and the page's numbers
+  to the table. A second session searched the 438 regions with its own script
+  and found the same 812 exon 7s.
+- **A region with a gap is not counted**, since a gap can hide a gene: 27 of the
+  438 have one, which leaves 411. 26 more haplotypes have the region split over
+  sequences, or could not be read whole.
 - **The gene without exon 7 is a known deletion.** All seven lose the same 6,310
   bp, exons 7 and 8, with 16 to 33 HiFi reads straight across the join in each.
-- **Each row was picked by rule**: no error called by Flagger or NucFlag, reads
-  placed uniquely over 97% or more of it, and its set of genes' commonest
-  directions; of the four or five best of each set, the ones whose bands cross
-  least. Three of the first four, picked by eye, failed it: one had a third of
-  its row checked and a misjoin called over the gene without exon 7. No error
-  called means nothing where reads cannot be placed, so the strip draws both.
-- **Of 436 haplotypes HPRC checked, 420 have no error called over an SMN gene**,
-  and in 213 of those reads also place uniquely over every SMN gene whole.
-- **GRCh38's layout is rare**: SMN2 then SMN1, both forward, is 20 of the 295
-  with one of each. In 192 SMN2 is reversed.
+- **Each row was picked by rule**: no gap, no error called by Flagger or
+  NucFlag, reads placed uniquely over 97% or more of it, and its set of genes'
+  commonest directions; of the four or five best of each set, the ones whose
+  bands cross least. Three of the first four, picked by eye, failed it: one had
+  a third of its row checked and a misjoin called over the gene without exon 7.
+  No error called means nothing where reads cannot be placed, so the strip draws
+  both.
+- **Of the 409 counted that HPRC checked, 394 have no error called over an SMN
+  gene**, and in 204 of those reads also place uniquely over every SMN gene
+  whole.
+- **GRCh38's layout is rare**: SMN2 then SMN1, both forward, is 18 of the 275
+  with one of each. In 178 SMN2 is reversed.
 - **A segmental duplication strip was tried and dropped**: one bar over most of
   every row.
 

@@ -534,7 +534,7 @@ test("SMN's rows have the genes their labels say, on assemblies that reads suppo
         }[says!],
         name,
       )
-      assert.equal(of, '438')
+      assert.equal(of, '411')
       counted.push(Number(n))
       // the check covers the row end to end, and the page says it has no error
       const strip = bed(name, 'check')
@@ -552,9 +552,9 @@ test("SMN's rows have the genes their labels say, on assemblies that reads suppo
       assert.ok(bp('reads agree') > 0.97 * (end - start), name)
     }
   }
-  assert.deepEqual(counted, [71, 295, 56, 7])
-  assert.equal(438 - counted.reduce((a, b) => a + b), 9)
-  assert.match(about.join(' '), /Nine of the 438 /)
+  assert.deepEqual(counted, [65, 275, 54, 7])
+  assert.equal(411 - counted.reduce((a, b) => a + b), 10)
+  assert.match(about.join(' '), /Ten of the 411 /)
 
   const examples = pangenomeExamples(HPRC_DATASET)
   for (const typed of ['SMN', 'smn1', 'SMN2']) {
@@ -565,6 +565,76 @@ test("SMN's rows have the genes their labels say, on assemblies that reads suppo
     assert.ok(read.alleles.some(a => a.id === 'smn-copies'))
     const fold = lanesFold(HPRC_DATASET, read, { unplaced: true })
     assert.ok(fold?.alone && fold.startsOpen && !fold.figure)
+  }
+})
+
+// The counts once came from genes an annotation named, which left out whole genes:
+// the table lists every exon 7 found in the sequence apart from the genes, and
+// each has to be one gene's
+test("SMN's counts are the table's rows with no gap, each gene holding one exon 7 of its own kind", () => {
+  const [head, ...lines] = readFileSync(
+    new URL('../../pangenome-config/smn/haplotypes.tsv', import.meta.url),
+    'utf8',
+  )
+    .trim()
+    .split('\n')
+    .map(l => l.split('\t'))
+  const table = lines.map(l => new Map(head!.map((k, i) => [k, l[i]!])))
+  assert.equal(table.length, 438)
+  const sets = new Map<string, number>()
+  for (const row of table) {
+    const who = row.get('haplotype')!
+    const genes = row.get('genes')!.split(' ')
+    const sevens = row
+      .get('exon7')!
+      .split(' ')
+      .filter(e => e !== '.')
+    assert.deepEqual(
+      genes.filter(g => !g.startsWith('SMNx')),
+      sevens.map(e => e.split('@')[0]),
+      who,
+    )
+    for (const e of sevens) {
+      const at = Number(e.split('@')[1])
+      assert.ok(
+        at >= Number(row.get('start')) && at < Number(row.get('end')),
+        who,
+      )
+    }
+    if (row.get('gap_bp') === '0') {
+      const set = genes
+        .map(g => g.slice(0, -1))
+        .toSorted()
+        .join(' ')
+      sets.set(set, (sets.get(set) ?? 0) + 1)
+    }
+  }
+  // the one exon 7 that is no gene's: 11 kb of an SMN2 beside a whole one
+  assert.deepEqual(
+    table
+      .filter(r => r.get('exon7_in_piece') !== '.')
+      .map(r => r.get('haplotype')),
+    ['NA18959#1'],
+  )
+  const { rows } = HPRC_DATASET.loci.find(l => l.id === 'smn')!.lanes!
+  for (const row of rows.slice(1)) {
+    const genes = row.genes.replace('SMN, no exon 7', 'SMNx').split(', ')
+    const drawn = table.find(r => r.get('haplotype') === row.name)!
+    assert.equal(drawn.get('gap_bp'), '0', row.name)
+    assert.deepEqual(
+      drawn
+        .get('genes')!
+        .split(' ')
+        .map(g => g.slice(0, -1)),
+      genes,
+      row.name,
+    )
+    assert.ok(
+      row.label!.endsWith(
+        `: ${sets.get(genes.toSorted().join(' '))} of ${[...sets.values()].reduce((a, b) => a + b)} chromosomes`,
+      ),
+      row.label,
+    )
   }
 })
 

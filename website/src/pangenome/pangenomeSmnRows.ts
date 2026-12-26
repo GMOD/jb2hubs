@@ -16,7 +16,7 @@ export const SMN_ROWS: LocusRow[] = [
   {
     order: 1,
     name: 'HG00099#1',
-    label: 'SMN1 alone: 71 of 438 chromosomes',
+    label: 'SMN1 alone: 65 of 411 chromosomes',
     contig: 'CM087318.1',
     start: 69959599,
     end: 71327709,
@@ -26,7 +26,7 @@ export const SMN_ROWS: LocusRow[] = [
   {
     order: 2,
     name: 'HG02984#1',
-    label: 'SMN2 and SMN1: 295 of 438 chromosomes',
+    label: 'SMN2 and SMN1: 275 of 411 chromosomes',
     contig: 'CM098790.1',
     start: 70568813,
     end: 72364243,
@@ -36,7 +36,7 @@ export const SMN_ROWS: LocusRow[] = [
   {
     order: 3,
     name: 'HG02486#2',
-    label: 'SMN1 twice: 56 of 438 chromosomes',
+    label: 'SMN1 twice: 54 of 411 chromosomes',
     contig: 'CM088218.1',
     start: 71956546,
     end: 73948795,
@@ -46,7 +46,7 @@ export const SMN_ROWS: LocusRow[] = [
   {
     order: 4,
     name: 'HG00733#1',
-    label: 'SMN1 and an SMN gene without exon 7: 7 of 438 chromosomes',
+    label: 'SMN1 and an SMN gene without exon 7: 7 of 411 chromosomes',
     contig: 'CM099629.1',
     start: 69674004,
     end: 71739285,
