@@ -83,11 +83,11 @@ jobs:
       # does not promise GNU parallel. tabix (htslib's bgzip and tabix) is for
       # write_indexed_gz and `jbrowse make-pif`, which shells out to both. Its
       # bgzip is not the build box's, which assert_bgzip_toolchain reports as a
-      # note unless BGZIP_STRICT=1.
+      # note unless BGZIP_STRICT=1. minimap2 is for fcgr.test.py.
       - name: Install shell test dependencies
         run:
           sudo apt-get update && sudo apt-get install -y xxhash pigz parallel
-          tabix
+          tabix minimap2
 
       # Every suite runs, and the step fails afterwards if any did. A plain list
       # under `bash -e` stops at the first failure, and lib/common.test.sh had
@@ -114,6 +114,7 @@ jobs:
             ./genark2jbrowse/listUpstreamHubs.test.sh \
             ./genark2jbrowse/xenoSymbolIndex.test.sh \
             ./website/pangenome-config/collapseSiteAlleles.test.sh \
+            ./website/pangenome-config/fcgr/fcgr.test.py \
             ./website/pangenome-config/maskGapAlleles.test.sh \
             ./website/pangenome-config/mergeSnarlEvents.test.sh \
             ./website/pangenome-config/upload.test.sh; do

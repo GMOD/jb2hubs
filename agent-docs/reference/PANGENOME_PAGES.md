@@ -1145,6 +1145,29 @@ the example list. `lanesAlone` is that rule for a figure or this.
 - **A segmental duplication strip was tried and dropped**: one bar over most of
   every row.
 
+**FCGR's genes are counted and its rows are picked, but nothing is drawn yet**
+(`pangenome-config/fcgr/`). `countHaplotypes.py` writes `haplotypes.tsv`,
+`checkReads.py` `reads.tsv`, `comparePublished.py` `counts.json` and
+`pickRows.py` `rows.tsv`; `fcgr.test.py` holds them to each other.
+
+- **FCGR3A or FCGR3B is told by four amino acids, never by exon 3**, which tells
+  FCGR3B's alleles apart: 15 FCGR3B genes have FCGR3A's bases there. NA18940#1
+  has a gene with some of each, which is named "FCGR3, mixed" and not counted.
+- **Length does not say which gene is missing.** HG01071#1 is full length with
+  two FCGR3A and no FCGR3B, HG03710#1 full length with two FCGR3B and no FCGR3A.
+- **A person's count hides pairs of changes.** HG03834 has no FCGR3B on one
+  haplotype and two on the other, so two in all.
+- **Two haplotypes are split over sequences.** Both have an error called there:
+  the second sequence is a copy Flagger calls a duplicate (HG02273#1), and
+  NucFlag calls a misjoin where HG005#2 looks a copy short.
+- **All 41 losses are backed by reads**: in each, 4 to 22 ONT reads run whole
+  across the place of the missing gene, and all HiFi reads but one have the
+  assembly's bases at the four sites.
+- **The shares are HPRC's, not a population's.** 19 of its 70 African people
+  have fewer than two FCGR3B; 9 of those 19 are among its 17 Gambians. West
+  Africans were published at 27 of 93 and 12 of 65, all Africans of one study at
+  11% (`published.tsv`). No published count of Gambians was found.
+
 **RPM1, HPA1, PSTOL1 and SUB1A show who has a gene** (`buildPresenceLanes.py`):
 two routes from a graph, over rows labelled has, no or broken.
 
