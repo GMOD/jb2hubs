@@ -34,7 +34,8 @@
 # between them, so website/src/pangenome/build/pangenomeGeneNames.ts names SMN, C4, RHD and
 # RHCE from each haplotype's own sequence, read by range request and kept in
 # the work dir. checkHprcGeneNames.py holds the files to the sequence by code
-# of its own, before they are published.
+# of its own, and checkHprcKirNames.py the KIR genes to IPD-KIR's alleles, before
+# they are published.
 #
 # Which haplotypes is whatever the config names: run
 # website/src/pangenome/build/generatePangenomeHaplotypes.ts first. On the build box, not in run.sh:
@@ -314,6 +315,9 @@ What these miss, because CAT does:
 - A gene only GRCh38's alt contigs hold, outside the loci above, has no model
   of its own. A copy of one is labelled with whichever GRCh38 paralog CAT
   projected onto it.
+- HG00272 has no walk in the graph's file, so the loci above are not read in it
+  and CAT's names stay: HG00272.2's KIR2DS2 is KIR2DP1 and its KIR2DL2 is
+  KIR2DL3.
 - An extra copy CAT calls a novel isoform of a neighbouring gene has no model:
   HG01346#1's second GSTM1 is a "GSTM2" putative_novel_isoform.
 
@@ -369,6 +373,7 @@ $(cd "$WORK/genes" && for f in *.genes.bed.gz; do printf '  %s  %s bytes\n' "$f"
 EOF
 
 ./checkHprcGeneNames.py "$WORK/genes"
+./checkHprcKirNames.py "$WORK/genes"
 
 if [ "${PUBLISH:-1}" = 0 ]; then
   log "PUBLISH=0: built in $WORK/genes, not synced to $DEST"

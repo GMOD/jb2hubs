@@ -391,15 +391,13 @@ their version):
     (DRB1\*08:04, \*15:03) has no DRB5 model, which its \*15:03 implies.
   - The KIR locus lists every KIR gene as a candidate, since the best-aligned
     one names each copy: 4,445 models in 462 haplotypes, 265 of them the A
-    haplotype in full (2026-12-25). Checked against IPD-KIR's alleles, which it
-    does not read, by the gene whose allele shares most 31-mers with the copy:
-    4,439 agree. The other six align at 96.1 to 98.7% and look like hybrids of
-    two genes (HG03470#1, HG03540#2 and NA19468#2 KIR3DL1 and KIR3DL2; HG002#2
-    and HG03804#1 KIR2DS2 and KIR2DS3; HG04187#2 KIR2DP1 and KIR2DS2). CAT had
-    called one KIR2DS3 KIR2DL1 on 51 of 98 haplotypes and KIR2DS4 on 30, and
-    KIR3DS1 KIR3DL1. minimap2's `-G` is 10 kb there: at its default a KIR2DS5
-    took its first exon from the gene 29 kb before it, and KIR2DS3 named the
-    copy.
+    haplotype in full (2026-12-25). `checkHprcKirNames.py` holds them to
+    IPD-KIR's alleles before they are published: 4,439 agree, and the other six
+    align at 96.1 to 98.7% and look like hybrids of two genes. HG00272 has no
+    walk, so two of its names stay wrong. CAT had called one KIR2DS3 KIR2DL1 on
+    51 of 98 haplotypes and KIR2DS4 on 30, and KIR3DS1 KIR3DL1. minimap2's `-G`
+    is 10 kb there: at its default a KIR2DS5 took its first exon from the gene
+    29 kb before it, and KIR2DS3 named the copy.
 
 Checked on 2026-10-16 by mapping each GRCh38 gene to the haplotype with minimap2
 and comparing with the models: GSTM1 (HG00128#1, HG01243#1 present; HG00097#1,
