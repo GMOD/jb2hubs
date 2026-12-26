@@ -44,6 +44,18 @@ test('focus params: a bare residue reads back bare, and a new focus clears the l
   })
 })
 
+test("focus params: a partner reads back under PDBe's name for it, spaces and all", () => {
+  for (const focus of [{ partner: 'IG-heavy chain' }, { ligand: 'ZN' }]) {
+    const params = new URLSearchParams()
+    focusToParams(focus, params)
+    assert.deepEqual(
+      focusFromParams(new URLSearchParams(params.toString())),
+      focus,
+    )
+  }
+  assert.equal(focusFromParams(new URLSearchParams('partner=')), undefined)
+})
+
 test("showcaseExamples: every showcase chip is one of its species' own", () => {
   const showcase = showcaseExamples()
   assert.strictEqual(showcase.length, 8)

@@ -94,11 +94,11 @@ export function focusFromParams(
     return Number.isInteger(start) && start > 0 ? { pfam, start } : { pfam }
   }
   const partner = params.get('partner')
-  if (partner && /^[\w-]+$/.test(partner)) {
+  if (partner) {
     return { partner }
   }
   const ligand = params.get('ligand')
-  return ligand && /^\w+$/.test(ligand) ? { ligand } : undefined
+  return ligand ? { ligand } : undefined
 }
 
 export interface ProteinExample extends Example {
