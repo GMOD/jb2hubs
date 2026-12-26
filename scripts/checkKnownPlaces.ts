@@ -244,7 +244,9 @@ function askedFor(from: number, to: number) {
       }
 }
 
-// gfa-to-tabix's `deleted` and `not` rows as places on the rows surface. Its
+const SHARED_EXPECT = ['deleted', 'not', 'skipped', 'inverted', 'varied']
+
+// gfa-to-tabix's `deleted`, `not` and `skipped` rows as places on the rows surface. Its
 // `until` says what the graph's drawing waits for, not the site's rows
 export function parseShared(text: string): Place[] {
   const all = text.split('\n').filter(l => l.trim())
@@ -267,9 +269,18 @@ export function parseShared(text: string): Place[] {
       return value
     }
     const expect = cell('expect')
+    if (!SHARED_EXPECT.includes(expect)) {
+      throw new Error(
+        `the shared table expects "${expect}", a word unknown here`,
+      )
+    }
+    // a `skipped` stretch is one the haplotype has elsewhere or turned round,
+    // so like `not` it states no loss. A list's inversions and the bubbles
+    // track are not the rows'
     if (
       ['tier', 'bubbles'].includes(cell('fold')) ||
-      (expect !== 'deleted' && expect !== 'not')
+      expect === 'inverted' ||
+      expect === 'varied'
     ) {
       return []
     }
@@ -295,7 +306,7 @@ export function parseShared(text: string): Place[] {
                 exact: true,
               }
             : undefined,
-        ends: expect === 'not' ? ends : undefined,
+        ends: expect === 'deleted' ? undefined : ends,
         why: cell('what'),
         until: '',
       },
@@ -476,7 +487,7 @@ const NEAR_BP = 1_000_000
 
 // A reader that finds nothing at all in a window has not looked at the place:
 // a renamed sequence would otherwise pass every `none` row
-function read(anything: boolean) {
+function mustFind(anything: boolean) {
   if (!anything) {
     throw new Error('the file gives nothing in this window')
   }
@@ -546,7 +557,7 @@ const readRows: Reader = async (dataset, place) => {
     )
     placed = near.rows.length > 0
   }
-  read(placed)
+  mustFind(placed)
   return out
 }
 
@@ -578,7 +589,7 @@ const readTable: Reader = async (dataset, place) => {
         near = true
       },
     })
-    read(near)
+    mustFind(near)
   }
   return tableStatements(header, lines)
 }
@@ -625,7 +636,7 @@ const readEvents: Reader = async (dataset, place) => {
   const { start, end } = region(place)
   const here = (r: { start: number; end: number }) =>
     r.start < end && r.end > start
-  read(!!found?.cover.some(c => here(c) && c.haps.length > 0))
+  mustFind(!!found?.cover.some(c => here(c) && c.haps.length > 0))
   return eventStatements(found!.events.filter(here), haplotypes)
 }
 

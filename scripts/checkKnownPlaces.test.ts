@@ -259,3 +259,9 @@ test('a sequence no file has gives 2 on every surface', async () => {
     results.map(r => r.line).join('\n'),
   )
 })
+
+test('a shared skipped row reads as not, and an unknown word is an error', async () => {
+  assert.equal(await runShared('skipped', SOURCES.rows(10_000, 5000, 1)), 1)
+  assert.equal(await runShared('skipped', []), 0)
+  assert.throws(() => sharedRows(shared('deleted'), shared('moved')), /unknown/)
+})
