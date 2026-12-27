@@ -21,7 +21,7 @@ interface Loop<C extends LoopCarrier> {
 }
 
 // The loops named and the haplotypes read for each: an annotation misses
-// copies, so a gene is named by most of the haplotypes read. A loop fewer take
+// copies, so five are read, and a gene each has is named. A loop fewer take
 // has no name: RHD's on one haplotype drew the eye first
 const LOOPS = 10
 const CARRIERS = 5
