@@ -17,6 +17,12 @@ const categoryMap = new Map([
   ['regulation', 'Regulation'],
   ['singleCell', 'Single cell'],
   ['hprc', 'Human Pangenome'],
+  // UCSC's own labels, from the grp table of wuhCor1 and mm8
+  ['immu', 'Immunology'],
+  ['uniprot', 'UniProt Protein Annotations'],
+  ['phenoAllele', 'Phenotype and Allele'],
+  // the T2T primate hubs' own, which their groups.txt does not label
+  ['var', 'Variation and Repeats'],
 ])
 
 // Unknown groups pass through as-is: a hub is free to invent one.

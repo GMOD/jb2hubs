@@ -53,6 +53,14 @@ describe('getTrackModifications', () => {
     }
   })
 
+  it('keeps the tracks ENCODE 4 made of all its experiments', () => {
+    for (const id of ['wgEncodeReg4TfPeaks', 'encode4LongRnaTranscripts']) {
+      assert.equal(getTrackModifications(track(id))?.name, id, id)
+    }
+    // one of the 4,964 experiments beside the first
+    assert.equal(getTrackModifications(track('wgEncodeReg4TfChip1')), undefined)
+  })
+
   // Neighbours of the kept set that are still experiments: the exemption is a
   // literal id list rather than a `Mapability` substring, so the excludable-
   // region BEDs beside them stay dropped by the same rule (they are already

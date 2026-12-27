@@ -21,14 +21,21 @@ export function createHtmlLink(html: string, trackDbUrl: string): string {
   return `<a href="${escapeHTML(resolve(html, trackDbUrl))}">${escapeHTML(html)}</a>`
 }
 
+// A supertrack says `superTrack on`, with or without a visibility. A member may
+// name it there instead of in `parent`, as hs1's STRchive does with
+// `superTrack strVar pack`.
+const isSuperTrack = (superTrack: string) => /^on\b/.test(superTrack)
+
 /**
- * The parent's name; trackDb writes `parent name on` or `parent name off`, and
- * older hubs such as VGP's vgp577way write `subTrack` for `parent`.
+ * The parent's name; trackDb writes `parent name on` or `parent name off`,
+ * older hubs such as VGP's vgp577way write `subTrack` for `parent`, and a
+ * supertrack's member may write `superTrack name visibility`.
  */
 export function parentName(stanza: RaStanza | undefined) {
-  return (
-    (stanza?.data.parent ?? stanza?.data.subTrack ?? '').split(' ')[0] ?? ''
-  )
+  const { parent, subTrack, superTrack = 'on' } = stanza?.data ?? {}
+  const named =
+    parent ?? subTrack ?? (isSuperTrack(superTrack) ? '' : superTrack)
+  return named.split(' ')[0] ?? ''
 }
 
 /** The ancestors of a track, outermost first. */
@@ -61,15 +68,13 @@ export function inheritedSetting(
     .find(value => value !== undefined)
 }
 
-export function isMetaTrack(obj: RaStanza) {
-  const parentTrackKeys = new Set([
-    'superTrack',
-    'compositeTrack',
-    'container',
-    'view',
-  ])
-
-  return Object.keys(obj.data).some(key => parentTrackKeys.has(key))
+export function isMetaTrack({ data }: RaStanza) {
+  return (
+    'compositeTrack' in data ||
+    'container' in data ||
+    'view' in data ||
+    (data.superTrack !== undefined && isSuperTrack(data.superTrack))
+  )
 }
 
 // Chain/Net tracks are legacy UCSC chain/net tracks that we replace with
