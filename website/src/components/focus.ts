@@ -348,7 +348,7 @@ export function focusFamily(
 }
 
 // Which of a chip's presets the map can honour yet: a residue at once, a
-// family once InterPro has answered, a partner or a ligand once PDBe has.
+// domain once InterPro has answered, a partner or a ligand once PDBe has.
 export function focusFromPreset(
   preset: ExampleFocus | undefined,
   regions: ProteinRegion[] | undefined,
@@ -363,20 +363,22 @@ export function focusFromPreset(
       edit: preset.edit,
     }
   }
-  const region = preset?.pfam
-    ? (regions?.find(r => r.pfam === preset.pfam && r.start === preset.start) ??
-      regions?.find(r => r.pfam === preset.pfam))
-    : preset?.partner
-      ? partners?.find(r => r.accession === preset.partner)
-      : preset?.ligand
-        ? ligands?.find(r => r.accession === preset.ligand)
-        : undefined
+  const copies = preset?.pfam
+    ? regions?.filter(r => r.pfam === preset.pfam)
+    : preset?.interpro
+      ? regions?.filter(r => r.accession === preset.interpro)
+      : undefined
+  const region = preset?.partner
+    ? partners?.find(r => r.accession === preset.partner)
+    : preset?.ligand
+      ? ligands?.find(r => r.accession === preset.ligand)
+      : (copies?.find(r => r.start === preset?.start) ?? copies?.[0])
   return region ? { kind: 'region', region } : undefined
 }
 
 // A focus in the shape a chip or a link names one, for the url: a residue, a
-// binding partner, a ligand or a Pfam family. A region with none of those
-// names, such as a site, is not carried.
+// binding partner, a ligand, or a domain by its Pfam family, else by its
+// InterPro entry.
 export function presetOf(focus: Focus | undefined): ExampleFocus | undefined {
   if (!focus) {
     return undefined
@@ -395,5 +397,8 @@ export function presetOf(focus: Focus | undefined): ExampleFocus | undefined {
       ? { ligand: region.accession }
       : region.pfam
         ? { pfam: region.pfam, start: region.start }
-        : undefined
+        : region.accession &&
+            (region.kind === 'domain' || region.kind === 'repeat')
+          ? { interpro: region.accession, start: region.start }
+          : undefined
 }

@@ -526,6 +526,10 @@ function GeneResults({
   const familyPending =
     regionsLoading &&
     (focus?.kind === 'residue' || (focusChoice === undefined && !!preset?.pfam))
+  // a domain with no family opens the orthologs either way, so only the launch
+  // waits for it
+  const domainPending =
+    regionsLoading && focusChoice === undefined && !!preset?.interpro
   const partnerPending =
     focusChoice === undefined &&
     ((!!preset?.partner && (partnerRead.loading || listing)) ||
@@ -584,7 +588,12 @@ function GeneResults({
           void retry()
         }}
         focus={focus}
-        focusPending={partnerPending || familyPending || residueEntryPending}
+        focusPending={
+          partnerPending ||
+          familyPending ||
+          domainPending ||
+          residueEntryPending
+        }
         onFocus={setFocus}
         residueEntry={residueEntry}
         consequence={consequence}

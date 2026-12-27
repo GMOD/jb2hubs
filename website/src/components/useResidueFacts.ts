@@ -52,7 +52,8 @@ export function useResidueFacts({
     ([, ids]) => fetchOrigins(ids.split(',')),
     LIVE_QUERY,
   )
-  // a partner list read before its species would name S. aureus as HBB's own
+  // The contacts wait for the partners' species, and after a failure name only
+  // the partners that need none (residueContextClauses).
   const contactsReady = !speciesOf.length || !!origins || !!originsError
   const unnamed =
     residue !== undefined && ligands ? unnamedLigands(residue, ligands) : []
