@@ -120,6 +120,32 @@ describe('createTrackConfiguration bigMaf wiring', () => {
       { id: 'GCF_019393635.1', label: 'dunnart' },
     ])
   })
+
+  it('labels a species whose label UCSC leaves unquoted', () => {
+    const adapter = mafAdapterOf(
+      build({
+        ...mafTrackDb,
+        speciesLabels: 'rn6=rat mm10="house mouse"',
+      }),
+    )
+    assert.deepEqual(adapter?.samples, [
+      { id: 'hg38', label: 'hg38' },
+      { id: 'mm10', label: 'house mouse' },
+      { id: 'rn6', label: 'rat' },
+    ])
+  })
+
+  it('puts a labeled id the species list omits at the end', () => {
+    const adapter = mafAdapterOf(
+      build({ ...mafTrackDb, speciesLabels: 'panTro6="chimp" rn6="rat"' }),
+    )
+    assert.deepEqual(adapter?.samples, [
+      { id: 'hg38', label: 'hg38' },
+      { id: 'mm10', label: 'mm10' },
+      { id: 'rn6', label: 'rat' },
+      { id: 'panTro6', label: 'chimp' },
+    ])
+  })
 })
 
 describe('createTrackConfiguration gene heuristic', () => {

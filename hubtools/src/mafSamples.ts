@@ -39,10 +39,16 @@ export function mafSpeciesIds(data: Record<string, string | undefined>) {
     : words(data.speciesGroups).flatMap(g => words(data[`sGroup_${g}`]))
 }
 
-/** `speciesLabels` pairs, `GCA_040894355.2="Bellinger river turtle" …` */
+/**
+ * `speciesLabels` pairs, `GCA_040894355.2="Bellinger river turtle" …`. UCSC
+ * leaves the quotes off some one-word labels, as `HLtheGel1=gelada`.
+ */
 export function parseSpeciesLabels(value: string | undefined) {
   return new Map(
-    [...(value ?? '').matchAll(/(\S+?)="([^"]*)"/g)].map(m => [m[1]!, m[2]!]),
+    [...(value ?? '').matchAll(/(\S+?)=(?:"([^"]*)"|(\S+))/g)].map(m => [
+      m[1]!,
+      m[2] ?? m[3]!,
+    ]),
   )
 }
 
@@ -55,6 +61,10 @@ export function parseSpeciesLabels(value: string | undefined) {
  * UCSC omits the alignment's own reference from `speciesOrder`, but our display
  * does draw it as a row (the MAF's first `s` line resolves like any other), so
  * `referenceGenome` goes in front.
+ *
+ * A labeled id the species list omits goes at the end: cactus447way labels
+ * Ateles_geoffroyi, which its clades spell Ateles_geoffroyi_a. Under a species
+ * tree the leaves are the rows and an entry only labels its own.
  */
 export function mafSamples({
   data,
@@ -65,11 +75,11 @@ export function mafSamples({
   referenceGenome: string
   resolveSampleAssembly?: SampleAssemblyResolver
 }): MafSample[] | undefined {
-  const ids = mafSpeciesIds(data)
+  const labels = parseSpeciesLabels(data.speciesLabels)
+  const ids = [...mafSpeciesIds(data), ...labels.keys()]
   if (ids.length === 0) {
     return undefined
   }
-  const labels = parseSpeciesLabels(data.speciesLabels)
   return [...new Set([referenceGenome, ...ids])].map(id => ({
     id,
     label: labels.get(id) ?? id,

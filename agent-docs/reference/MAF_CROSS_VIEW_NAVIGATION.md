@@ -76,7 +76,11 @@ Opening a sample in a new view asks the assembly manager with `has()`, which
 does not report an unknown name to the Hubs plugin. `get()` would report it, and
 the plugin would then try to resolve the strain itself.
 
-## Species trees and chainNet nets
+## Golden-path samples, species trees and chainNet nets
+
+`ucsc2jbrowse/src/buildBigMafTrack.ts` takes its `samples` from the same
+`mafSamples` as the hubs, without a resolver, so no row there opens another
+genome.
 
 `ucsc2jbrowse/src/buildBigMafTrack.ts` derives `nhLocation` for golden-path
 alignments by having `resolveSpeciesTree.ts` list the hgdownload directory
