@@ -53,7 +53,7 @@
  * from. The gate is what keeps the cost at one small request per real
  * alignment.
  */
-import { fetchTextCached, isGone, isUnanswered } from 'hubtools'
+import { fetchTextCached, isGone } from 'hubtools'
 
 import { urlChecksEnabled } from './checkIfFileAccessible.ts'
 
@@ -98,33 +98,23 @@ function parseAutoindex(html: string) {
 // The 404-vs-transient split stays, and is now also what stops the retry: a
 // directory upstream does not publish answers the same way three times.
 //
-// Two rounds rather than the default three, because the consequences are not
-// the same size. A hub.txt that loses every attempt fails the whole config
-// build, which is why buildConfigs.ts spends the full budget on it; losing a
-// species tree costs one MafTrack its sidebar. Two rounds over both hosts is
-// four chances in two seconds, against a host this repo is deliberately gentle
-// with -- and it is three more than the single attempt that dropped the tree.
+// Two rounds rather than the default three: over both hosts that is four
+// chances in two seconds, against a host this repo is deliberately gentle with,
+// and losing them all only leaves the assembly on its last config.
 const LISTING_ATTEMPTS = 2
 
 async function listUcscDirectory(dirUrl: string) {
   try {
     return parseAutoindex(await fetchTextCached(`${dirUrl}/`, LISTING_ATTEMPTS))
   } catch (error) {
-    // Unanswered with no stored listing, the whole config keeps its last build
-    // (buildConfigs.ts) rather than publishing this track without the tree it
-    // had.
-    if (isUnanswered(error)) {
+    // Only a directory that is gone has no tree. On anything else buildConfigs.ts
+    // leaves this assembly's last config in place, rather than publish the track
+    // without the tree it had: kept when nobody answered, a failed build on a
+    // 403 or an error of our own.
+    if (!isGone(error)) {
       throw error
     }
-    if (isGone(error)) {
-      console.error(
-        `No alignment directory listing (${error.status}): ${dirUrl}`,
-      )
-    } else {
-      console.error(
-        `Could not list the alignment directory, no species tree this run: ${dirUrl} (${String(error)})`,
-      )
-    }
+    console.error(`No alignment directory listing (${error.status}): ${dirUrl}`)
     return undefined
   }
 }

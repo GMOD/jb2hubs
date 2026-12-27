@@ -169,6 +169,7 @@ describe('isUnanswered', () => {
     assert.ok(
       isUnanswered(new DOMException('The operation timed out', 'TimeoutError')),
     )
+    assert.ok(isUnanswered(new TypeError('terminated')))
     assert.ok(isUnanswered(new HttpError(503, 'https://example.org/a')))
     assert.ok(isUnanswered(new HttpError(429, 'https://example.org/a')))
   })
@@ -176,6 +177,9 @@ describe('isUnanswered', () => {
   it('is not an answer, or an error of our own', () => {
     assert.ok(!isUnanswered(new HttpError(404, 'https://example.org/a')))
     assert.ok(!isUnanswered(new HttpError(403, 'https://example.org/a')))
+    assert.ok(
+      !isUnanswered(new HttpError(403, 'https://hgdownload.soe.ucsc.edu/a')),
+    )
     assert.ok(!isUnanswered(new Error('hub.txt includes x, which 404s')))
     assert.ok(
       !isUnanswered(new TypeError('Cannot read properties of undefined')),

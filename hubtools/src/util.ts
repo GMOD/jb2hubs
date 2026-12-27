@@ -47,11 +47,17 @@ function isDefinitive(error: unknown) {
 
 // Nobody answered: the connection was refused, reset or stalled past its
 // deadline, the status means ask again, or hgdownload had stopped answering so
-// nobody was asked. It says nothing about the file.
+// nobody was asked. It says nothing about the file. `terminated` is fetch's
+// error for a connection dropped partway through the body.
+//
+// A 403 is not among them, from hgdownload either: the retry and the pacing
+// take it as an answer, so counting it here alone would let a mirror's 404 or
+// text delete the stored copy it is meant to fall back on.
 export function isUnanswered(error: unknown) {
   return error instanceof HttpError
     ? !isDefinitiveStatus(error.status)
-    : (error instanceof TypeError && error.message === 'fetch failed') ||
+    : (error instanceof TypeError &&
+        (error.message === 'fetch failed' || error.message === 'terminated')) ||
         (error instanceof DOMException && error.name === 'TimeoutError') ||
         error instanceof HgdownloadNotAnswering
 }
