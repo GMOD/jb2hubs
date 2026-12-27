@@ -89,6 +89,7 @@ export default function OrthologPreview({
                       result={r}
                       link={links.get(r.assembly.accession)}
                       refResult={refResult}
+                      drilldown={drilldown}
                     />
                   </td>
                 </tr>
