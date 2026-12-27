@@ -37,11 +37,6 @@ jobs:
       - name: Format check (oxfmt + prettier for .astro)
         run: pnpm check-format
 
-      - name: Install shfmt
-        run: |
-          curl -sSL "https://github.com/mvdan/sh/releases/download/v3.13.1/shfmt_v3.13.1_linux_amd64" -o /usr/local/bin/shfmt
-          chmod +x /usr/local/bin/shfmt
-
       - name: ShellCheck
         run: pnpm lint:sh
 
@@ -117,6 +112,7 @@ jobs:
             ./website/pangenome-config/fcgr/fcgr.test.py \
             ./website/pangenome-config/maskGapAlleles.test.sh \
             ./website/pangenome-config/mergeSnarlEvents.test.sh \
+            ./website/pangenome-config/svStates.test.sh \
             ./website/pangenome-config/upload.test.sh; do
             echo "==> $suite"
             "$suite" || status=1
