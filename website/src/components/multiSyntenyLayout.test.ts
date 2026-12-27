@@ -180,6 +180,22 @@ test('without the query gene the longest run is kept', () => {
   )
 })
 
+test('a gap runs from the furthest end so far, not from a gene nested in a long one', () => {
+  // human chr20: FLRT3 ends inside MACROD2, whose end is 220 kb short of KIF16B
+  const genes = [
+    { ...gene('ESF1', 13_714_874), end: 13_783_140 },
+    { ...gene('NDUFAF5', 13_785_069), end: 13_817_210 },
+    { ...gene('SEL1L2', 13_849_247), end: 13_995_333 },
+    { ...gene('MACROD2', 13_995_764), end: 16_049_876 },
+    { ...gene('FLRT3', 14_322_985), end: 14_337_612 },
+    { ...gene('KIF16B', 16_273_253), end: 16_573_275 },
+  ]
+  assert.deepEqual(
+    localCluster(genes, 'MACROD2').map(g => g.anchorId),
+    ['ESF1', 'NDUFAF5', 'SEL1L2', 'MACROD2', 'FLRT3', 'KIF16B'],
+  )
+})
+
 test('the reference row is marked', () => {
   const l = layoutNeighborhood(nb)
   assert.deepEqual(
