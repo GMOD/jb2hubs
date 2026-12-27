@@ -242,10 +242,12 @@ const alignedHere = ({ covered, departures }, { start, end }) => {
   const gaps = departures.filter(d => d.gap === true)
   const spans = gaps.reduce(
     (held, g) =>
-      held.flatMap(([a, b]) => [
-        [a, Math.min(b, g.refStart)],
-        [Math.max(a, g.refEnd), b],
-      ]),
+      held
+        .flatMap(([a, b]) => [
+          [a, Math.min(b, g.refStart)],
+          [Math.max(a, g.refEnd), b],
+        ])
+        .filter(([a, b]) => a < b),
     covered,
   )
   return spans.some(([a, b]) => a < b && Math.max(a, start) < Math.min(b, end))
