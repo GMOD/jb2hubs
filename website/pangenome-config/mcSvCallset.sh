@@ -4,7 +4,8 @@
 # /pangenomes matrix reads, from a Minigraph-Cactus vcfwave-normalized callset
 # (VCF, cached in CACHE). The caller sets WORK, CACHE, JOBS, FORMAT, DEST, VCF,
 # WALKS (the walk file the page reads) and EXCLUDE (a second reference's sample,
-# or empty), and defines `readme`.
+# or empty), and defines `readme`. MOVED_COPIES is the graph's list of moved
+# copies, where it has one.
 #
 # - **One allele per record** (`bcftools norm -m -any`). The release merges
 #   every allele starting at a position into one record, and the matrix's
@@ -35,6 +36,13 @@
 #   size within 5%, starting within the event's size (1 kb at least) of each
 #   other and sharing no carrier, become one, the reach the map's
 #   mergeSplitEvents uses. checkSnarlEvents.py audits every merge.
+# - **No loss or gain that a haplotype's own contigs do not bear out**, where
+#   the graph has a list of moved copies (movedCopyAlleles.sh). A haplotype on
+#   the list has near by what the graph has it skip, and is `.` in the records
+#   of the skip and of the copy, as is one whose walk passes what a record says
+#   it lost. Each allele is cut to its own change, and no record lies over a gap
+#   of the reference. Format v6 had GSTM1 lost in 390 haplotypes, and 306 lack
+#   it. checkMovedCopyAlleles.py accounts for each genotype taken away.
 # - **Structural alleles only**: a length change of 50 bp or more, or an
 #   inversion, so a window is a fraction of the release's bytes. Format v1 kept
 #   any allele whose REF or ALT reached 50 bp, and 190,441 of its 1,650,445
@@ -149,6 +157,23 @@ xargs -P "$JOBS" -n 1 bash -c 'split_chrom "$@"' _ <"$WORK/chroms.txt"
 
 sed "s#^#$PARTS/#; s#\$#.vcf.gz#" "$WORK/chroms.txt" >"$WORK/parts.txt"
 bcftools concat --naive -f "$WORK/parts.txt" -Oz -o "$WORK/out/$NAME.vcf.gz.part"
+if [ -n "${MOVED_COPIES:-}" ]; then
+  # a sequence's units are read by place, so the walk file has to be a file here
+  held="$WORK/held"
+  mkdir -p "$held"
+  mv "$WORK/out/$NAME.vcf.gz.part" "$held/merged.vcf.gz"
+  tabix -f -p vcf "$held/merged.vcf.gz"
+  curl -fsS -o "$held/list.bed.gz" "$MOVED_COPIES"
+  if [ -n "${WALKS_FILE:-}" ]; then
+    ln -sfn "$(realpath "$WALKS_FILE")" "$held/walks.gz"
+    ln -sfn "$(realpath "$WALKS_FILE").idx" "$held/walks.gz.idx"
+  else
+    curl -fsS -o "$held/walks.gz" "$WALKS"
+    curl -fsS -o "$held/walks.gz.idx" "$WALKS.idx"
+  fi
+  JOBS="$JOBS" ./movedCopyAlleles.sh "$held/merged.vcf.gz" "$held/list.bed.gz" "$held/walks.gz" "$held/held.vcf.gz" "$held/why.tsv.gz"
+  mv "$held/held.vcf.gz" "$WORK/out/$NAME.vcf.gz.part"
+fi
 mv "$WORK/out/$NAME.vcf.gz.part" "$WORK/out/$NAME.vcf.gz"
 tabix -f -p vcf "$WORK/out/$NAME.vcf.gz"
 log "$(bcftools index -n "$WORK/out/$NAME.vcf.gz") records, $(stat -c %s "$WORK/out/$NAME.vcf.gz") bytes"

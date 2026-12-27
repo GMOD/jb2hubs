@@ -1566,8 +1566,9 @@ lane either, and the page's sentence counts them.
 per record.** `website/pangenome-config/buildHprcSvCallset.sh` splits it
 (`bcftools norm -m -any`), keeps the alleles that change the length by 50 bp or
 more or that vcfwave flags as an inversion, drops CHM13, writes vcfwave's `INV`
-flag as `SVTYPE=INV`, and publishes the result beside the sidecar. The script
-changes nothing else in a record. vcfwave realigns each bubble allele to the
+flag as `SVTYPE=INV`, merges the alleles of one event, takes out what the
+haplotypes' own contigs do not bear out (below), and publishes the result beside
+the sidecar. vcfwave realigns each bubble allele to the
 reference, so a deletion spans the bases it removes and an insertion sits at one
 base. The display draws an insertion at that base, colors cells by its `svType`
 preset, and draws a variant lane of marks above the rows, with labels off
@@ -1600,6 +1601,29 @@ insertion as a block over reference the haplotype keeps. Measured on wave
 - **A window's records are 1.9 to 16 MB** (MHC class II the largest), under the
   20 MB `fetchSizeLimit`. `wave` has a CHM13 column, which sorts below the
   panel.
+
+**Format v7 of the human table is held to the list of moved copies
+(2026-12-27).** v6 had GSTM1 lost in 390 haplotypes, and 84 of them have it
+20 bp further on. `movedCopyAlleles.sh` takes such genotypes away (`.`), and
+`mcSvCallset.sh` runs it for a graph that has a list (gfa-to-tabix
+`docs/moved-copies.md`), which only human's has.
+
+- **Which record is the skip on the list goes by the bubble and the number of
+  bases.** vcfwave shifts a loss to the left as far as the sequence repeats, at
+  GSTM1 by 914 bp, so a record's place does not tell. Its ID names its bubble of
+  the graph, whose ends the walk file has. In a bubble with a skip on the list,
+  or its copy, a haplotype keeps a loss or gain only if its walk has another
+  change there, on no line, of as many bases (within 5% where alleles were
+  merged). A true change that vcfwave cut otherwise than the walk is lost with
+  it.
+- **A loss of 1 kb or more that the haplotype's contigs walk is none.** The list
+  does not name an inversion that the walk passes backwards, nor what another
+  contig of the haplotype has, nor a loss that `mergeSnarlEvents.py` joined to a
+  neighbour's. Losses under 1 kb are left as vcfwave has them.
+- **The table counts 462 haplotypes and the graph 463**, with CHM13. So GSTM1 is
+  306 here and 307 in gfa-to-tabix's `known-variants.tsv`.
+- **`checkMovedCopyAlleles.py` accounts for each genotype taken away**, with no
+  code of the filter's.
 
 **HPRC, rice and dog launches band the matrix by sample group (2026-12-21).**
 `graphVcf.rowGroups` names a column of the sample table and a hue per group; the
