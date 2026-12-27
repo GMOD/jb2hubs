@@ -236,6 +236,39 @@ export async function readLinkTable(
   return link
 }
 
+// The transcript and symbol columns of the tables UCSC names its id-named gene
+// sets in: ensemblToGeneName, sgdToName and orfToGene, then flyBase2004Xref,
+// then kgXref
+const SYMBOL_COLUMNS = [
+  ['name', 'value'],
+  ['name', 'symbol'],
+  ['kgID', 'geneSymbol'],
+] as const
+
+// The gene symbol of each transcript such a table names.
+export async function readSymbolTable(
+  colNames: string[],
+  rows: Iterable<string> | AsyncIterable<string>,
+) {
+  const columns = SYMBOL_COLUMNS.find(pair =>
+    pair.every(name => colNames.includes(name)),
+  )
+  if (!columns) {
+    throw new Error(`no symbol column among ${colNames.join(', ')}`)
+  }
+  const [idColumn, symbolColumn] = columns
+  const symbols = new Map<string, string>()
+  for await (const line of rows) {
+    const row = parseTableLine(line, colNames)
+    const id = row[idColumn]
+    const symbol = row[symbolColumn]
+    if (id && symbol) {
+      symbols.set(id, symbol)
+    }
+  }
+  return symbols
+}
+
 function gffRow(
   t: GenePred,
   source: string,
@@ -263,16 +296,19 @@ export function transcriptRows(
   {
     source,
     geneId,
+    transcriptId = t.name,
     link,
     ncbi,
   }: {
     source: string
     geneId: string
+    transcriptId?: string
     link?: { gbkey?: string; attributes: string }
     ncbi?: NcbiTranscript
   },
 ) {
-  const id = encodeGffAttribute(t.name)
+  const id = encodeGffAttribute(transcriptId)
+  const name = encodeGffAttribute(t.name)
   const cds = codingSegments(t)
   const type =
     ncbi?.type ??
@@ -281,9 +317,9 @@ export function transcriptRows(
   const attributes = [
     `ID=${id}`,
     `Parent=${encodeGffAttribute(geneId)}`,
-    `Name=${id}`,
+    `Name=${name}`,
     `gene_id=${encodeGffAttribute(t.gene)}`,
-    `transcript_id=${id}`,
+    `transcript_id=${name}`,
     link?.attributes,
     ncbi?.attributes,
   ]
@@ -303,45 +339,138 @@ export function transcriptRows(
   ]
 }
 
-interface GeneSpan {
-  gene: string
-  chrom: string
+export interface Placement {
+  name: string
   strand: string
   start: number
   end: number
+  symbol?: string
   description?: string
 }
 
-// One gene row per gene and chromosome, spanning every placement there. A gene
-// named like one of its transcripts (exoniphy names each gene after its only
-// transcript) takes a `gene:` prefix, or the transcript would be its own parent.
-// The description is NCBI's short one for the gene a transcript matched, so a
-// gene of several transcripts has a line under it as a gene of one does.
-export function geneRows(
-  spans: Iterable<GeneSpan>,
-  geneId: (gene: string) => string,
-  source: string,
-) {
-  return [...spans].map(g =>
+// The furthest apart that one gene's isoforms lie without overlapping: 197 kb
+// in hg19's Ensembl genes, 36 kb at the median of the 35 such genes there.
+const ISOFORM_GAP = 200_000
+
+// The places on one chromosome that hold a gene of this name, in order.
+// Transcripts that overlap on one strand are one place, and so are isoforms that
+// lie near each other. A transcript aligned twice is two copies however near:
+// xenoRefGene aligns each foreign mRNA wherever it fits, and one row over all of
+// a name's copies spans tens of Mb, all of which JBrowse reads to draw any
+// window inside it.
+export function geneLoci(placements: Placement[]) {
+  if (placements.length === 1) {
+    return [placements]
+  }
+  const loci: Placement[][] = []
+  for (const strand of ['+', '-']) {
+    const clusters: { end: number; placements: Placement[] }[] = []
+    for (const p of placements
+      .filter(q => q.strand === strand)
+      .toSorted((a, b) => a.start - b.start)) {
+      const cluster = clusters.at(-1)
+      if (cluster && p.start < cluster.end) {
+        cluster.placements.push(p)
+        cluster.end = Math.max(cluster.end, p.end)
+      } else {
+        clusters.push({ end: p.end, placements: [p] })
+      }
+    }
+    let locus: Placement[] = []
+    let locusEnd = -Infinity
+    let names = new Set<string>()
+    for (const { end, placements: cluster } of clusters) {
+      if (
+        cluster[0]!.start - locusEnd > ISOFORM_GAP ||
+        cluster.some(p => names.has(p.name))
+      ) {
+        locus = []
+        names = new Set()
+        loci.push(locus)
+      }
+      locusEnd = end
+      for (const p of cluster) {
+        locus.push(p)
+        names.add(p.name)
+      }
+    }
+  }
+  return loci.toSorted((a, b) => a[0]!.start - b[0]!.start)
+}
+
+// The first copy keeps the bare id, which readers of ncbiRefSeq.gff.gz take for
+// the symbol. NCBI writes later ones `X-2`, but here that is the name of another
+// gene: worms have both src and src-2.
+export function copyId(id: string, copy: number) {
+  return copy === 0 ? id : `${id}.copy${copy + 1}`
+}
+
+export interface CopyIds {
+  geneId: string
+  transcriptId: string
+}
+
+// The ids of each placement of a gene, in the order of `placements`, or
+// undefined for a gene with one locus and each transcript once.
+export function copyIds(
+  geneId: string,
+  placements: Placement[],
+  loci: Placement[][],
+): CopyIds[] | undefined {
+  const ids = new Map<Placement, CopyIds>()
+  const seen = new Map<string, number>()
+  for (const [i, locus] of loci.entries()) {
+    for (const p of locus) {
+      const copy = seen.get(p.name) ?? 0
+      seen.set(p.name, copy + 1)
+      ids.set(p, {
+        geneId: copyId(geneId, i),
+        transcriptId: copyId(p.name, copy),
+      })
+    }
+  }
+  return loci.length === 1 && seen.size === placements.length
+    ? undefined
+    : placements.map(p => ids.get(p)!)
+}
+
+// The row of one locus. The symbol is what the gene is shown and searched by;
+// its gene_id stays the source's own, so both find it. The description is NCBI's
+// short one for the gene a transcript matched, so a gene of several transcripts
+// has a line under it as a gene of one does.
+export function geneRow({
+  id,
+  gene,
+  chrom,
+  source,
+  locus,
+}: {
+  id: string
+  gene: string
+  chrom: string
+  source: string
+  locus: Placement[]
+}) {
+  const symbol = locus.find(p => p.symbol)?.symbol ?? gene
+  const description = locus.find(p => p.description)?.description
+  return [
+    chrom,
+    source,
+    'gene',
+    locus.reduce((min, p) => Math.min(min, p.start), Infinity) + 1,
+    locus.reduce((max, p) => Math.max(max, p.end), 0),
+    '.',
+    locus[0]!.strand,
+    '.',
     [
-      g.chrom,
-      source,
-      'gene',
-      g.start + 1,
-      g.end,
-      '.',
-      g.strand,
-      '.',
-      [
-        `ID=${encodeGffAttribute(geneId(g.gene))}`,
-        `Name=${encodeGffAttribute(g.gene)}`,
-        `gene_id=${encodeGffAttribute(g.gene)}`,
-        g.description ? `description=${g.description}` : '',
-      ]
-        .filter(Boolean)
-        .join(';'),
-    ].join('\t'),
-  )
+      `ID=${encodeGffAttribute(id)}`,
+      `Name=${encodeGffAttribute(symbol)}`,
+      `gene_id=${encodeGffAttribute(gene)}`,
+      description ? `description=${description}` : '',
+    ]
+      .filter(Boolean)
+      .join(';'),
+  ].join('\t')
 }
 
 // Which NCBI annotation the file's enrichment came from and how much of the
@@ -394,17 +523,21 @@ class Output {
 
 async function main(args: string[]) {
   const usage =
-    'Usage: node genePredToGff.ts <table.sql> <table.txt.gz> [--link <link.sql> <link.txt.gz>] [--ncbi-gff <genomic.gff.gz>]'
+    'Usage: node genePredToGff.ts <table.sql> <table.txt.gz> [--link <link.sql> <link.txt.gz>] [--symbols <names.sql> <names.txt.gz>] [--ncbi-gff <genomic.gff.gz>]'
   const [sqlFile, txtGzFile, ...rest] = args
   const linkAt = rest.indexOf('--link')
+  const symbolsAt = rest.indexOf('--symbols')
   const gffAt = rest.indexOf('--ncbi-gff')
   const linkSql = linkAt >= 0 ? rest[linkAt + 1] : undefined
   const linkTxt = linkAt >= 0 ? rest[linkAt + 2] : undefined
+  const symbolsSql = symbolsAt >= 0 ? rest[symbolsAt + 1] : undefined
+  const symbolsTxt = symbolsAt >= 0 ? rest[symbolsAt + 2] : undefined
   const gffFile = gffAt >= 0 ? rest[gffAt + 1] : undefined
   if (
     !sqlFile ||
     !txtGzFile ||
     (linkAt >= 0 && !linkTxt) ||
+    (symbolsAt >= 0 && !symbolsTxt) ||
     (gffAt >= 0 && !gffFile)
   ) {
     console.error(usage)
@@ -418,12 +551,24 @@ async function main(args: string[]) {
           tableRows(linkTxt),
         )
       : undefined
+  const symbols =
+    symbolsSql && symbolsTxt
+      ? await readSymbolTable(
+          getColNames(fs.readFileSync(symbolsSql, 'utf8')).colNames,
+          tableRows(symbolsTxt),
+        )
+      : undefined
   const ncbi = gffFile ? await readNcbiTranscripts(gzLines(gffFile)) : undefined
   const ncbiMatch = (t: GenePred) =>
     ncbi?.get(structureKey(t.name, t.txStart, t.txEnd, t.exons))
 
-  const names = new Set<string>()
-  const spans = new Map<string, GeneSpan>()
+  // Every placement's name is the one string here: a name cut from its table
+  // row would keep the whole row in memory
+  const names = new Map<string, string>()
+  const genes = new Map<
+    string,
+    { gene: string; chrom: string; placements: Placement[] }
+  >()
   let skipped = 0
   let total = 0
   let matched = 0
@@ -435,26 +580,28 @@ async function main(args: string[]) {
     total += 1
     const match = ncbiMatch(t)
     matched += match ? 1 : 0
-    names.add(t.name)
+    const name = names.get(t.name) ?? t.name
+    names.set(name, name)
     const key = `${t.gene}\t${t.chrom}`
-    const span = spans.get(key)
-    if (span) {
-      span.start = Math.min(span.start, t.txStart)
-      span.end = Math.max(span.end, t.txEnd)
-      span.description ??= match?.geneDescription
+    const placement = {
+      name,
+      strand: t.strand,
+      start: t.txStart,
+      end: t.txEnd,
+      symbol: symbols?.get(name),
+      description: match?.geneDescription,
+    }
+    const known = genes.get(key)
+    if (known) {
+      known.placements.push(placement)
     } else {
-      spans.set(key, {
+      genes.set(key, {
         gene: t.gene,
         chrom: t.chrom,
-        strand: t.strand,
-        start: t.txStart,
-        end: t.txEnd,
-        description: match?.geneDescription,
+        placements: [placement],
       })
     }
   }
-  const geneId = (gene: string) => (names.has(gene) ? `gene:${gene}` : gene)
-
   const out = new Output()
   await out.write('##gff-version 3')
   if (gffFile) {
@@ -466,16 +613,37 @@ async function main(args: string[]) {
       await out.write(line)
     }
   }
-  for (const line of geneRows(spans.values(), geneId, source)) {
-    await out.write(line)
+  // a gene named like one of its transcripts (exoniphy names each gene after its
+  // only transcript) would make the transcript its own parent
+  const geneId = (gene: string) => (names.has(gene) ? `gene:${gene}` : gene)
+  // The ids of the genes with copies, last placement first: the second read of
+  // the table meets the placements in the same order and takes them off the end
+  const copies = new Map<string, CopyIds[]>()
+  let named = 0
+  for (const [key, { gene, chrom, placements }] of genes) {
+    const id = geneId(gene)
+    const loci = geneLoci(placements)
+    for (const [i, locus] of loci.entries()) {
+      await out.write(
+        geneRow({ id: copyId(id, i), gene, chrom, source, locus }),
+      )
+    }
+    const ids = copyIds(id, placements, loci)
+    if (ids) {
+      copies.set(key, ids.toReversed())
+    }
+    named += placements.some(p => p.symbol) ? 1 : 0
   }
   for await (const t of genePreds(sqlFile, txtGzFile)) {
     if (!t) {
       continue
     }
+    const ids = copies.get(`${t.gene}\t${t.chrom}`)?.pop() ?? {
+      geneId: geneId(t.gene),
+    }
     for (const line of transcriptRows(t, {
       source,
-      geneId: geneId(t.gene),
+      ...ids,
       link: link?.get(t.name),
       ncbi: ncbiMatch(t),
     })) {
@@ -487,6 +655,11 @@ async function main(args: string[]) {
   if (skipped > 0) {
     console.error(
       `${txtGzFile}: skipped ${skipped} rows with inverted or out-of-range exons`,
+    )
+  }
+  if (symbols) {
+    console.error(
+      `${txtGzFile}: ${named} of ${genes.size} genes have a symbol in ${symbolsTxt}`,
     )
   }
   if (ncbi) {
