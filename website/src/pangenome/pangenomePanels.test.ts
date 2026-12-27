@@ -549,6 +549,104 @@ test("forms that differ by changes under a tenth of their largest share a row, a
   )
 })
 
+// Mouse chr2:71.50 Mb: all 18 assemblies add 13 kb, and four of them change
+// 200-350 bp beside it, under a tenth of that
+test('a change that every assembly has is named in each row, and leaves the rows as they are without it', () => {
+  const haplotypes = Array.from({ length: 18 }, (_, i) => `S${i + 10}`)
+  const beside = parseSvStateRow(
+    `chr2\t1000\t1170\ta\t1:+350,2:+200,3:+250\t112300000000000000`,
+  )
+  const rows = (...sites: string[]) =>
+    structuralPanel(
+      structuralForms(
+        [beside, ...sites.map(parseSvStateRow)],
+        haplotypes,
+        minCarriersFor(haplotypes.length),
+      ),
+    )!.rows.map(r => [r.label, r.shares, r.marks.length])
+  assert.deepEqual(rows(), [
+    ['', 14, 0],
+    ['350 bp longer', 2, 1],
+    ['200 bp longer', 1, 1],
+    ['250 bp longer', 1, 1],
+  ])
+  assert.deepEqual(rows(`chr2\t5700\t5700\tb\t1:+13000\t${'1'.repeat(18)}`), [
+    ['adds 13 kb', 14, 1],
+    ['adds 13 kb, 350 bp longer', 2, 2],
+    ['adds 13 kb, 200 bp longer', 1, 2],
+    ['adds 13 kb, 250 bp longer', 1, 2],
+  ])
+  // one that all but the last have tells rows apart by its size, as before
+  assert.deepEqual(rows(`chr2\t5700\t5700\tb\t1:+13000\t${'1'.repeat(17)}0`), [
+    ['', 1, 0],
+    ['adds 13 kb', 17, 1],
+  ])
+})
+
+// Tomato chr11:60.29 Mb, all 19 assemblies 15 kb shorter: two rows with the
+// same largest change of their own, and one with no call at a place besides
+test('beside a change that all have, a row is named as it is without it', () => {
+  const haplotypes = Array.from({ length: 6 }, (_, i) => `T${i}`)
+  const sites = [
+    `chr11\t1000\t1010\ta\t1:+660\t110000`,
+    `chr11\t3000\t3300\tb\t1:+260\t100000`,
+    `chr11\t5000\t5300\tc\t1:+190,2:+180\t110200`,
+    `chr11\t7000\t7100\td\t1:+70\t010000`,
+    `chr11\t9000\t9100\te\t1:+70\t0000.0`,
+  ]
+  const names = (...more: string[]) =>
+    structuralPanel(
+      structuralForms([...sites, ...more].map(parseSvStateRow), haplotypes, 1),
+    )!
+      .rows.map(r => r.label)
+      .toSorted()
+  assert.deepEqual(names(), [
+    '',
+    '180 bp longer',
+    '660 bp longer, 190 bp longer +1 more',
+    '660 bp longer, 260 bp longer +1 more',
+    'unknown',
+  ])
+  assert.deepEqual(names(`chr11\t20000\t35000\tz\t1:-15000\t111111`), [
+    '15 kb shorter',
+    '15 kb shorter, 180 bp longer',
+    '15 kb shorter, 660 bp longer, 190 bp longer +1 more',
+    '15 kb shorter, 660 bp longer, 260 bp longer +1 more',
+    '15 kb shorter, unknown',
+  ])
+  // one smaller than a row's own is among those counted
+  assert.deepEqual(names(`chr11\t20000\t20100\tz\t1:-60\t111111`), [
+    '180 bp longer, 60 bp shorter',
+    '60 bp shorter',
+    '60 bp shorter, unknown',
+    '660 bp longer, 190 bp longer +2 more',
+    '660 bp longer, 260 bp longer +2 more',
+  ])
+})
+
+// A change of about the size of the one all have, close by, is not taken for it
+test('a change like the one that all have, close by, is not said of who lacks it', () => {
+  const panel = structuralPanel(
+    structuralForms(
+      [
+        parseSvStateRow(`chr1\t1000\t7600\ta\t1:-6600\t111111`),
+        parseSvStateRow(`chr1\t7800\t14300\tb\t1:-6500\t000110`),
+        parseSvStateRow(`chr1\t90000\t190000\tc\t1:+99000\t000111`),
+      ],
+      ['A', 'B', 'C', 'D', 'E', 'F'],
+      1,
+    ),
+  )!
+  // F lacks the 6.5 kb, a tenth of the 99 kb, so the row says nothing of it
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.members, r.marks.map(m => m.start)]),
+    [
+      ['6.6 kb shorter', ['A', 'B', 'C'], [1000]],
+      ['99 kb longer, 6.6 kb shorter', ['D', 'E', 'F'], [1000, 90_000]],
+    ],
+  )
+})
+
 test('two inversions of different lengths in one site are two changes', () => {
   const inversion = (refEnd: number) => ({
     ...sizedChange('inversion', { site: 0, start: 100, end: 5000 }, 0),
@@ -798,7 +896,6 @@ test('walk lists alike but at two spots of one place are two rows, each saying w
     unplaced: [],
     pastEdge: [],
     rareCarriers: [],
-    nonReferenceMajority: 0,
     minCarriers: 5,
     floorBp: 50,
     written: { start: 0, end: 20_000 },

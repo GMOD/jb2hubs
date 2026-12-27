@@ -352,8 +352,17 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   within the change's own size (1 kb at least) of each other merge: CFHR has a
   +330 bp at one base on 112 haplotypes and at another 21 kb away on 2, and one
   span over both drew the first as net (1,311 such cases genome-wide). Merging
-  splits a multi-state record into one row per size, so `sites` and
-  `nonReferenceMajority` count the records.
+  splits a multi-state record into one row per size, so `sites` counts the
+  records.
+- **A change that every assembly has is in every row** (2026-12-27). A site said
+  something only where a second state reached `minCarriers`, so all 18 mouse
+  assemblies, each 6.6 kb shorter than GRCm39 at chr1:7,260,450, had no map
+  there, and in a wider window read "Same length as GRCm39 (within 50 bp)". The
+  tables hold 514 such sites in mouse, 147 in tomato and 1,325 in cattle. Such a
+  change tells no two rows apart (`changesOfAll`): the tenth that `rowKey` holds
+  a row's other changes to isn't a tenth of it, and it takes no place in a row's
+  name, so tomato's "660 bp longer, 190 bp longer +3 more" reads "15 kb shorter,
+  660 bp longer, 190 bp longer +3 more".
 - **A sidecar names an insertion, or a net change, and nothing else**
   (`changeKind`, 2026-12-11). A sidecar holds a record's REF length exactly, a
   state's size change to two figures, and each haplotype's state, not the

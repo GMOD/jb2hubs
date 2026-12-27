@@ -55,10 +55,6 @@ needs the change in both.
 - **The Method's "unknown means" leaves out two kinds**: a haplotype that covers
   the stretch twice (dog Sonar#1, chr26:25,990,000-26,040,000), and a copy the
   graph moved.
-- **On mouse's, tomato's and cattle's pages a change that every assembly has
-  says nothing.** `structuralForms` drops a site with one state, so all of them
-  read "Same length as GRCm39". It counts such sites (`nonReferenceMajority`),
-  and no page shows the count.
 - **Rows are withheld where a tenth of the haplotypes have no call at any place
   that another one changes**, and with them a change the others do have: 48 at
   chr8:6,996,787-7,015,890, 1 at chr13:83,908,353-83,913,465, 2 at

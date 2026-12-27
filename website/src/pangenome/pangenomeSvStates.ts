@@ -208,8 +208,8 @@ function stateDeltas(states: string) {
 
 export interface StructuralFormsResult {
   sites: number
-  // sites where a second state reaches minCarriers; the rest say nothing about
-  // how these haplotypes differ
+  // sites that say something: where a second state reaches minCarriers, or where
+  // most haplotypes are not in the reference's
   informative: number
   informativeSites: { start: number; end: number }[]
   // largest first, over the haplotypes with a call at some site
@@ -225,9 +225,6 @@ export interface StructuralFormsResult {
   changesRunPast?: boolean
   // haplotypes carrying a state too rare to define a row of its own
   rareCarriers: string[]
-  // sites whose commonest state is not the reference's structure: a deletion
-  // most haplotypes carry, or a site most of their paths skip
-  nonReferenceMajority: number
   // the fewest carriers a state needs to tell a form apart
   minCarriers: number
   // walks only: the reference row's haplotypes set apart, and those in no
@@ -293,11 +290,6 @@ export function structuralForms(
     kinds: ReadonlyMap<string, ChangeKind>
   }[] = []
   const carriesRare = new Set<string>()
-  // Counted over the records, so a snarl split into one row per size change
-  // still counts once per record.
-  const nonReferenceMajority = records.filter(
-    r => ranking(r.genotypes).ranked[0]![0] !== REFERENCE_STATE,
-  ).length
   for (const row of rows) {
     const { counts, ranked } = ranking(row.genotypes)
     const majorityState = ranked[0]![0]
@@ -314,10 +306,12 @@ export function structuralForms(
         carriesRare.add(haplotypes[i]!)
       }
     }
-    // Where most have no call the site says so of them, though it tells no two
-    // of them apart: "Same length" over it is not known
+    // Where most are not in the reference's state the site says so of them,
+    // though it may tell no two of them apart: "Same length" is false over a
+    // change that all have, and not known where they have no call. All 18 mouse
+    // assemblies are 6.6 kb shorter than GRCm39 at chr1:7,260,450
     if (
-      majorityState === MISSING_STATE ||
+      majorityState !== REFERENCE_STATE ||
       (ranked.length > 1 && ranked[1]![1] >= minCarriers)
     ) {
       const deltas = stateDeltas(row.states)
@@ -375,7 +369,6 @@ export function structuralForms(
     unplaced: [...unplaced],
     pastEdge: [],
     rareCarriers: haplotypes.filter(h => carriesRare.has(h)),
-    nonReferenceMajority,
     minCarriers,
   }
 }

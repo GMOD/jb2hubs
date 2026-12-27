@@ -272,36 +272,52 @@ const tokens = (
   cited = noneCited,
 ) => namedMarks(marks, cited).map(name)
 
+// The first `listed` of a form's changes, the rest counted
+const listing = (words: string[], listed: number) =>
+  words.length > listed
+    ? `${words.slice(0, listed).join(', ')} +${words.length - listed} more`
+    : words.join(', ')
+
 // The largest change, or a cited allele, for a lane's name, with ` +N more` for
 // the rest. Empty only for the reference's structure.
-export function formLabel(
+export const formLabel = (
   marks: FormMark[],
   name = plainName,
   cited = noneCited,
-) {
-  const [head, ...rest] = tokens(marks, name, cited)
-  return head === undefined
-    ? ''
-    : rest.length > 0
-      ? `${head} +${rest.length} more`
-      : head
-}
+) => listing(tokens(marks, name, cited), 1)
 
 // How a form differs from the reference: its largest changes, the rest
 // counted, since MHC class II's forms carry 38 and a list of sizes says
 // nothing.
-export function describeForm(
+export const describeForm = (
   { marks }: Pick<StructuralForm, 'marks'>,
   name = plainName,
   cited = noneCited,
+) => listing(tokens(marks, name, cited), LISTED_CHANGES) || 'ref'
+
+// A row's name and its longer one: its largest change, or its two largest, and
+// a count of the rest. A change that every form has takes no place of those,
+// so a name lists it beside them, and tells the row apart as if it weren't
+// there: "22 kb shorter, 1.1 kb longer +2 more" where all are 22 kb shorter
+function rowNames(
+  marks: FormMark[],
+  { name, cited, ofAll }: Pick<RowNaming, 'name' | 'cited' | 'ofAll'>,
 ) {
-  const all = tokens(marks, name, cited)
-  const listed = all.slice(0, LISTED_CHANGES)
-  return all.length === 0
-    ? 'ref'
-    : all.length > listed.length
-      ? `${listed.join(', ')} +${all.length - listed.length} more`
-      : listed.join(', ')
+  const named = namedMarks(marks, cited)
+  const words = named.map(name)
+  const own = named.flatMap((m, i) => (ofAll(m) ? [] : [i]))
+  const downTo = (n: number) =>
+    listing(words, Math.max(n, (own.slice(0, n).at(-1) ?? 0) + 1))
+  // both of two changes named apart, where neither is a cited allele, whose
+  // names may hold a comma: GSTM1's "skips 18.4 kb, adds 18.4 kb" is a row of
+  // its own beside "skips 18.4 kb"
+  const both = [words, own.map(i => words[i])].some(
+    w => w.length === LISTED_CHANGES && new Set(w).size === LISTED_CHANGES,
+  )
+  return {
+    label: downTo(both && !marks.some(cited) ? LISTED_CHANGES : 1),
+    structure: downTo(LISTED_CHANGES) || 'ref',
+  }
 }
 
 // A row of the page's map: the forms that differ only by changes under a tenth
@@ -524,6 +540,14 @@ function alikeKeys(forms: StructuralForm[]) {
   return keys
 }
 
+// The changes that every form has, by `changeKey`
+function changesOfAll(forms: StructuralForm[]) {
+  const [first, ...rest] = forms.map(
+    f => new Set(f.marks.filter(isChange).map(changeKey)),
+  )
+  return new Set([...(first ?? [])].filter(k => rest.every(f => f.has(k))))
+}
+
 const MAJOR_SHARE = 0.1
 
 interface RowNaming {
@@ -532,17 +556,23 @@ interface RowNaming {
   // A cited allele is one change however it is sized: GSTT1's gene adds 54 kb
   // on 190 haplotypes and 55 kb on 20.
   same: (m: FormMark) => string
+  // Whether every form has the change, which then tells no two rows apart
+  ofAll: (m: FormMark) => boolean
 }
 
-// What a form's row is told apart by: a cited allele, and each change at least
-// a tenth the size of its largest, or every change where the rows are exact.
+// What a form's row is told apart by, of what not every form has: a cited
+// allele, and each change at least a tenth the size of its largest, or every
+// change where the rows are exact. All 18 mouse assemblies add 13 kb at
+// chr2:71.50 Mb, and a tenth of that would leave no row to the 350 bp that two
+// of them add beside it.
 // Mouse Agouti's five forms are alike 15 kb shorter and differ by what they add
 // under 1 kb, and cattle KIT's eight drew seven rows named "fewer KIT
 // repeats". Walks size every change, so a row of theirs holds the haplotypes
 // with exactly its changes: GSTT1's 9 with its gene and a 2.16 kb inversion
 // are not in the row of the gene alone.
-function rowKey(f: StructuralForm, { cited, same }: RowNaming) {
-  const changes = f.marks.filter(isChange)
+function rowKey(f: StructuralForm, { cited, same, ofAll }: RowNaming) {
+  const marks = f.marks.filter(m => !ofAll(m))
+  const changes = marks.filter(isChange)
   const floor =
     MAJOR_SHARE * changes.reduce((most, m) => Math.max(most, extent(m)), 0)
   return changes.length > 0
@@ -551,7 +581,7 @@ function rowKey(f: StructuralForm, { cited, same }: RowNaming) {
         .map(same)
         .toSorted()
         .join(' ')
-    : f.marks.map(m => `${m.site}:${m.kind}`).join(' ')
+    : marks.map(m => `${m.site}:${m.kind}`).join(' ')
 }
 
 // Rows that read alike are one row: each mark at the same site and written the
@@ -600,7 +630,7 @@ function panelRows(
     minCarriers: number
   },
 ): PanelRow[] {
-  const { name, cited, same } = naming
+  const { name, cited, same, ofAll } = naming
   const groups = new Map<string, StructuralForm[]>()
   for (const f of told) {
     const key = rowKey(f, naming)
@@ -623,16 +653,7 @@ function panelRows(
             haplotype: representative(lead.members, withoutGenes),
             members: forms.flatMap(f => f.members),
             shares: forms.reduce((n, f) => n + f.members.length, 0),
-            structure: describeForm({ marks }, rowName, cited),
-            // both of two changes named apart, where neither is a cited
-            // allele, whose names may hold a comma: GSTM1's "skips 18.4 kb,
-            // adds 18.4 kb" is a row of its own beside "skips 18.4 kb"
-            label:
-              new Set(tokens(marks, rowName)).size === LISTED_CHANGES &&
-              tokens(marks, rowName).length === LISTED_CHANGES &&
-              !marks.some(cited)
-                ? describeForm({ marks }, rowName, cited)
-                : formLabel(marks, rowName, cited),
+            ...rowNames(marks, { name: rowName, cited, ofAll }),
             marks,
             titles: marks.map(m =>
               cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
@@ -977,7 +998,11 @@ export function structuralPanel(
     }),
   )
   const name = (m: FormMark) => nameChange({ alleleNames }, m)
-  const alike = alikeKeys(told)
+  const shared = changesOfAll(told)
+  const ofAll = (m: FormMark) => shared.has(changeKey(m))
+  const alike = alikeKeys(
+    told.map(f => ({ ...f, marks: f.marks.filter(m => !ofAll(m)) })),
+  )
   const cited = (m: FormMark) => alleleNames[changeKey(m)] !== undefined
   const lanes = (
     common.length <= completeSize ? common : common.slice(0, size)
@@ -1011,6 +1036,7 @@ export function structuralPanel(
             alleleNames[changeKey(m)] ??
             alike.get(changeKey(m)) ??
             changeKey(m),
+          ofAll,
         },
       })
   return rows.some(r => r.marks.length > 0 || !result.written)
