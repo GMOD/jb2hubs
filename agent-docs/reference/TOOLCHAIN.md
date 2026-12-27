@@ -113,8 +113,8 @@ A `catch` that falls back tests for the error it expects (`isGone` in
 in the pipelines and on the site alike. On 2026-10-12 catch-alls turned a stall
 into a cached 100-way fallback, a guessed `chrM` and configs without their GFF
 track. `pnpm lint` runs `scripts/checkCatchAlls.mjs`, which fails a catch that
-never binds its error outside the reviewed ones its `ALLOWED` lists. A catch
-that binds its error and still swallows every error passes it.
+never binds its error, or binds it and neither reads it nor throws, outside the
+reviewed ones its `ALLOWED` lists. A catch that only logs its error passes it.
 
 ## Embedding a JBrowse component costs a version split
 

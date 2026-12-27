@@ -35,20 +35,19 @@ function mergeFileAccessCache() {
   console.log(`Merging ${files.length} file access caches...`)
 
   for (const file of files) {
+    // one that does not read throws, as it does for the build
+    // (checkIfFileAccessible.ts): skipped, its blocked files would leave the
+    // report as if they were back
     const filePath = path.join(cacheDir, file)
-    try {
-      const cache = checked(
-        JSON.parse(fs.readFileSync(filePath, 'utf-8')),
-        isFileAccessCache,
-        filePath,
-      )
-      for (const [url, entry] of Object.entries(cache)) {
-        if (!merged[url] || entry.lastChecked > merged[url].lastChecked) {
-          merged[url] = entry
-        }
+    const cache = checked(
+      JSON.parse(fs.readFileSync(filePath, 'utf-8')),
+      isFileAccessCache,
+      filePath,
+    )
+    for (const [url, entry] of Object.entries(cache)) {
+      if (!merged[url] || entry.lastChecked > merged[url].lastChecked) {
+        merged[url] = entry
       }
-    } catch (error) {
-      console.error(`Error reading ${filePath}: ${String(error)}`)
     }
   }
 
