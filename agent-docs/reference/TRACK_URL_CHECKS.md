@@ -162,6 +162,12 @@ a url both hosts stopped answering is skipped and keeps its last verdict; a url
 last seen gone that got no answer exits 2, which leaves the canary's issue open.
 `check-pangenome-assets` (19 hgdownload urls) keeps its own pacing and no stop.
 
+The shell readers of GenArk's file list, the hub.txt listing and the chains
+touch the same mark through `note_hgdownload_refusal` (`lib/common.sh`), which
+goes by the exit status of curl, wget or rsync: a refused, dropped or stalled
+connection counts, and an HTTP status never does. `rsync_files_from_chunked` and
+the hgFixed rsync hide that status, so neither touches the mark yet.
+
 Keeping the last build was all a config got from that stop, so a converter
 change reached neither hg38, whose species-tree listings come from hgdownload,
 nor any hub-backed assembly until a run where hgdownload answered throughout.

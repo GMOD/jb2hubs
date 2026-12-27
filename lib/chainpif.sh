@@ -105,9 +105,13 @@ parse_href_listing() {
 # and a stamped directory is never listed again.
 # $1: URL to fetch  $2: grep pattern for files
 extract_file_urls() {
-  local url="$1" pattern="$2" body status
+  local url="$1" pattern="$2" body status rc=0
   body=$(mktemp) || log_error "Failed to create temporary file"
-  status=$(curl -sL --retry 3 --connect-timeout 30 --max-time 120 -o "$body" -w '%{http_code}' "$url") || status=000
+  status=$(curl -sL --retry 3 --connect-timeout 30 --max-time 120 -o "$body" -w '%{http_code}' "$url") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    note_hgdownload_refusal "$url" curl "$rc"
+    status=000
+  fi
   case "$status" in
   200) parse_href_listing "$pattern" <"$body" ;;
   404) ;;
@@ -129,11 +133,16 @@ generate_file_paths() {
   echo "$PIFS_DIR/$base.pif.gz"
 }
 
-# Downloads a file atomically if it doesn't already exist.
+# Downloads a file atomically if it doesn't already exist. While hgdownload is
+# refusing us the download fails unasked: one job holds all of an assembly's
+# chains, and unless_hgdownload_resting looks only before the job starts.
 # $1: URL  $2: output path
 download_file() {
-  local url="$1" output_path="$2"
+  local url="$1" output_path="$2" rc
   if [ ! -f "$output_path" ]; then
+    if hgdownload_resting; then
+      log_error "Not asking for $url: hgdownload refused us within the last hour"
+    fi
     log_info "Downloading $(basename "$output_path")..."
     if [ "$CHAINPIF_DOWNLOAD_DELAY" != 0 ]; then
       sleep "$CHAINPIF_DOWNLOAD_DELAY"
@@ -143,6 +152,8 @@ download_file() {
     if wget -q --timeout=60 --tries=3 -O "$output_path.tmp" "$url"; then
       mv "$output_path.tmp" "$output_path"
     else
+      rc=$?
+      note_hgdownload_refusal "$url" wget "$rc"
       rm -f "$output_path.tmp"
       log_error "Failed to download $url"
     fi

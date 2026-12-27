@@ -5,7 +5,8 @@
 # Tests for helpers in lib/common.sh: parse_flags,
 # needs_gff_fetch, needs_rebuild / save_rebuild_stamp, source_tree_hash,
 # rclone_sync_with_indexes, rclone_copy_with_indexes, assert_rclone_hasher,
-# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting and rsync_files_from_chunked.
+# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting,
+# note_hgdownload_refusal and rsync_files_from_chunked.
 # Run: ./lib/common.test.sh
 #
 
@@ -782,6 +783,28 @@ else
   fail=1
 fi
 rm -rf "$bgt"
+
+# --- note_hgdownload_refusal ---
+
+nhr=$(mktemp -d)
+marks() (
+  export HGDOWNLOAD_BACKOFF_FILE="$nhr/state/mark"
+  rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+  note_hgdownload_refusal "$@" 2>/dev/null
+  hgdownload_resting && echo marked || echo unmarked
+)
+hgd=https://hgdownload.soe.ucsc.edu/hubs/x
+for status in "curl 7" "curl 28" "curl 35" "curl 52" "curl 56" "wget 4" "wget 5" "rsync 10" "rsync 12" "rsync 30" "rsync 35"; do
+  # shellcheck disable=SC2086 # tool and status are two arguments
+  check "$status is a refusal" marked "$(marks "$hgd" $status)"
+done
+for status in "curl 0" "curl 6" "curl 18" "curl 22" "wget 8" "rsync 0" "rsync 23" "rsync 24"; do
+  # shellcheck disable=SC2086 # tool and status are two arguments
+  check "$status is not a refusal" unmarked "$(marks "$hgd" $status)"
+done
+check "an rsync url counts" marked "$(marks rsync://hgdownload.cse.ucsc.edu/hubs/ rsync 10)"
+check "another host's silence is not hgdownload's" unmarked "$(marks https://example.org/hgdownload.soe.ucsc.edu/ curl 7)"
+rm -rf "$nhr"
 
 # --- rsync_files_from_chunked ---
 

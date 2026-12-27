@@ -7,6 +7,11 @@
 #
 
 set -uo pipefail
+# Not this machine's own mark: a stubbed refusal must not stop a real run, nor a
+# real one fail this suite.
+state=$(mktemp -d)
+trap 'rm -rf "$state"' EXIT
+export HGDOWNLOAD_BACKOFF_FILE="$state/hgdownload-refused"
 source "$(cd "$(dirname "$0")" && pwd)/common.sh"
 source "$(cd "$(dirname "$0")" && pwd)/chainpif.sh"
 
@@ -74,8 +79,40 @@ check "extract_file_urls: a 503 fails rather than reading as empty" "1" \
 stub_status=000 stub_rc=7
 check "extract_file_urls: a refused connection fails too" "1" \
   "$( (extract_file_urls https://example.org/ '\.over\.chain\.gz$') >/dev/null 2>&1; echo $?)"
+
+# Only no answer at all touches the mark that stops everything else asking.
+marked() { hgdownload_resting && echo marked || echo unmarked; }
+hgd=https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver
+for case in "404 0 unmarked" "410 0 unmarked" "503 0 unmarked" "000 6 unmarked" "000 7 marked" "000 28 marked"; do
+  read -r stub_status stub_rc want <<<"$case"
+  rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+  (extract_file_urls "$hgd/" '\.over\.chain\.gz$') >/dev/null 2>&1
+  check "extract_file_urls: HTTP $stub_status, curl exit $stub_rc" "$want" "$(marked)"
+done
+rm -f "$HGDOWNLOAD_BACKOFF_FILE"
 unset -f curl
 unset stub_status stub_rc
+
+# download_file: wget's own tries come first, and a mark stops the next chain.
+wget() {
+  echo asked >>"$state/asked"
+  return "$stub_rc"
+}
+fetch() {
+  : >"$state/asked"
+  (download_file "$hgd/a.over.chain.gz" "$state/a.over.chain.gz") >/dev/null 2>&1
+  echo "$? asked $(wc -l <"$state/asked") $(marked)"
+}
+stub_rc=8
+check "download_file: an HTTP error is not a refusal" "1 asked 1 unmarked" "$(fetch)"
+stub_rc=4
+check "download_file: no answer touches the mark" "1 asked 1 marked" "$(fetch)"
+check "download_file: and the next download fails unasked" "1 asked 0 marked" "$(fetch)"
+touch "$state/a.over.chain.gz"
+check "download_file: a cached chain needs no answer" "0 asked 0 marked" "$(fetch)"
+rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+unset -f wget fetch
+unset stub_rc
 
 # generate_file_paths derives chain + pif paths from the configured dirs.
 CHAINS_DIR=/tmp/chains

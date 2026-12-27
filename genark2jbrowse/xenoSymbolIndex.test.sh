@@ -2,7 +2,8 @@
 #
 # xenoSymbolIndex.test.sh
 #
-# Tests for cut_refseq_symbols, the gene2refseq -> accession/symbol cut.
+# Tests for cut_refseq_symbols, the gene2refseq -> accession/symbol cut, and for
+# mirror_bigbeds asking hgdownload nothing while it refuses us.
 # Run: ./xenoSymbolIndex.test.sh
 #
 
@@ -40,5 +41,30 @@ check "cut_refseq_symbols keeps NM_/NR_, unversioned, once each" \
   "NM_000280	PAX6
 NM_013627	Pax6
 NR_176326	TP53" "$got"
+
+state=$(mktemp -d)
+trap 'rm -rf "$state"' EXIT
+export HGDOWNLOAD_BACKOFF_FILE="$state/hgdownload-refused"
+echo GCA/000/001/905/GCA_000001905.1/bbi/x.bb >"$state/paths"
+rsync() { echo rsync >>"$state/asked"; }
+curl() {
+  echo curl >>"$state/asked"
+  return "$stub_rc"
+}
+mirror() {
+  : >"$state/asked"
+  mirror_bigbeds "$state/paths" 2>/dev/null
+  echo "$? $(paste -sd ' ' "$state/asked")"
+}
+stub_rc=0
+check "mirror_bigbeds rsyncs when nothing marks a refusal" "0 rsync" "$(mirror)"
+touch "$HGDOWNLOAD_BACKOFF_FILE"
+check "mirror_bigbeds asks nothing within an hour of a refusal" "0 " "$(mirror)"
+touch -d '2 hours ago' "$HGDOWNLOAD_BACKOFF_FILE"
+stub_rc=7
+check "mirror_bigbeds asks one HEAD after an old refusal, and stops there" "0 curl" "$(mirror)"
+touch -d '2 hours ago' "$HGDOWNLOAD_BACKOFF_FILE"
+stub_rc=0
+check "mirror_bigbeds goes on once that HEAD is answered" "0 curl rsync" "$(mirror)"
 
 exit $fail

@@ -455,6 +455,29 @@ hgdownload_answering() {
 }
 export -f hgdownload_answering
 
+# Touches the mark when <url> is hgdownload's and the exit status of the tool
+# that asked for it says no answer came: the connection was refused, dropped or
+# stalled. Any HTTP status is an answer, so a 404, 410 or 5xx never counts, and
+# neither does a body cut short (curl 18). wget has one status for every network
+# failure, a failed DNS lookup included. Call it once a reader's own retries are
+# used up; reporting the failure stays with the caller.
+# Usage: note_hgdownload_refusal <url> <curl|wget|rsync> <exit status>
+note_hgdownload_refusal() {
+  [[ "$1" =~ ^(https?|rsync)://hgdownload[^/]*\.ucsc\.edu/ ]] || return 0
+  case "$2 $3" in
+  # connect, timeout, TLS handshake, empty reply, reset
+  "curl 7" | "curl 28" | "curl 35" | "curl 52" | "curl 56") ;;
+  # network, TLS handshake
+  "wget 4" | "wget 5") ;;
+  # socket, stream closed, timeout, connect timeout
+  "rsync 10" | "rsync 12" | "rsync 30" | "rsync 35") ;;
+  *) return 0 ;;
+  esac
+  echo "hgdownload did not answer ($2 exit $3 on $1); asking it nothing for an hour" >&2
+  mark_hgdownload_refusing
+}
+export -f note_hgdownload_refusal
+
 # Exit 24 means files vanished mid-transfer, which a live tree produces
 # routinely; every other nonzero code is a failure.
 rsync_ok() {

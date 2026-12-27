@@ -64,9 +64,15 @@ fetch_refseq_symbols() {
 }
 
 # Brings the mirror's copy of each bigBed named in $1 (paths under hubs/) up to
-# date. A failed chunk leaves the build to what the mirror already holds.
+# date. A failed chunk leaves the build to what the mirror already holds, and so
+# does a refusal by hgdownload. hgdownload_answering, not hgdownload_resting: a
+# mark older than an hour gets one HEAD before thousands of paths are asked for.
 mirror_bigbeds() {
   local failed=0
+  if ! hgdownload_answering; then
+    echo "xenoSymbolIndex: hgdownload refused us within the last hour; building from what the mirror holds" >&2
+    return 0
+  fi
   rsync_files_from_chunked "$1" "$RSYNC_HUBS" "$MIRROR/" || failed=$?
   if [ "$failed" -gt 0 ]; then
     echo "xenoSymbolIndex: $failed bigBed chunk(s) failed to rsync; building from what the mirror holds" >&2

@@ -10,6 +10,9 @@
 #
 
 set -uo pipefail
+state=$(mktemp -d)
+trap 'rm -rf "$state"' EXIT
+export HGDOWNLOAD_BACKOFF_FILE="$state/hgdownload-refused"
 source "$(cd "$(dirname "$0")" && pwd)/listUpstreamHubs.sh"
 
 fail=0
@@ -104,6 +107,29 @@ else
   got=refused
 fi
 check "a manifest cut off mid-write is refused" "refused" "$got"
+
+# A listing hgdownload does not answer touches the mark, and asks for no more
+# chunks.
+# shellcheck disable=SC2329 # called by the function under test
+rsync() {
+  echo asked >>"$state/asked"
+  return "$stub_rc"
+}
+# The script under test turned errexit on; the listing's failures are the subject.
+set +e
+mkdir "$work/three"
+touch "$work/three/a" "$work/three/b" "$work/three/c"
+for case in "10 marked" "30 marked" "23 unmarked"; do
+  read -r stub_rc want <<<"$case"
+  rm -f "$HGDOWNLOAD_BACKOFF_FILE" "$state/asked"
+  (
+    set -e
+    stat_upstream_paths "$work/three"
+  ) >/dev/null 2>&1
+  check "rsync exit $stub_rc stops the listing and leaves hgdownload $want" "1 $want" \
+    "$(wc -l <"$state/asked") $(hgdownload_resting && echo marked || echo unmarked)"
+done
+unset -f rsync
 rm -rf "$work"
 
 exit $fail

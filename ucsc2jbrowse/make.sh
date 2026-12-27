@@ -560,10 +560,18 @@ if [ "$SKIP_DOWNLOAD" = false ]; then
   else
     log "Downloading hgFixed assembly..."
     ensure_dir "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed"
-    rsync_ok --timeout=600 --max-size=2G -qaz \
+    if rsync_ok --timeout=600 --max-size=2G -qaz \
       --include=database/ --include=database/asmEquivalent.txt.gz --exclude='*' \
-      rsync://hgdownload.cse.ucsc.edu/goldenPath/hgFixed/database "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/"
-    log "Download finished successfully!"
+      rsync://hgdownload.cse.ucsc.edu/goldenPath/hgFixed/database "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/"; then
+      log "Download finished successfully!"
+    # The table names the RefSeq assembly of dbs nothing else does, and an older
+    # copy still does; with none, those dbs would lose their NCBI GFF track.
+    elif [ -s "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/database/asmEquivalent.txt.gz" ]; then
+      log "WARNING: the rsync of hgFixed failed; going on with the asmEquivalent table already on disk"
+    else
+      log "ERROR: the rsync of hgFixed failed, and there is no asmEquivalent table on disk to go on with"
+      exit 1
+    fi
   fi
 else
   log "Skipping download (--skip-download specified)"
