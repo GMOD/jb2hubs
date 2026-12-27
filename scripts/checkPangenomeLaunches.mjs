@@ -153,6 +153,17 @@ const datasets = PANGENOME_DATASETS.filter(
 if (datasets.length === 0) {
   throw new Error(`--dataset ${values.dataset} names no dataset`)
 }
+// a misspelt locus would otherwise drop out and pass on whatever is left
+const lociIds = new Set(
+  datasets.flatMap(d => [
+    ...pangenomeExamples(d).map(e => e.id),
+    ...(d === HPRC_DATASET ? ['amy1', 'amy1-multiway'] : []),
+  ]),
+)
+const unknownLoci = (wanted ?? []).filter(id => !lociIds.has(id))
+if (unknownLoci.length > 0) {
+  throw new Error(`--loci names no locus: ${unknownLoci.join(', ')}`)
+}
 const launches = []
 for (const dataset of datasets) {
   const graph = dataset.graphBrowser
@@ -1348,4 +1359,4 @@ console.log(
       ? `\nall ${checked} launches boot on ${HOST}`
       : '\nnothing to check',
 )
-process.exit(failures ? 1 : 0)
+process.exit(failures || !checked ? 1 : 0)

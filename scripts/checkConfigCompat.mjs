@@ -238,10 +238,22 @@ function urlsIn(value) {
         : []
 }
 
+async function fetchConfig(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+  if (!res.ok) {
+    throw new Error(`${url} answered HTTP ${res.status}`)
+  }
+  return res.json()
+}
+
 async function declaredContent(url, localBody) {
+  // tried twice: one bad request would stop the whole matrix
   const config = localBody
     ? JSON.parse(localBody)
-    : await fetch(url).then(res => res.json())
+    : await fetchConfig(url).catch((/** @type {unknown} */ error) => {
+        console.log(`  ${String(error)}; asking again`)
+        return fetchConfig(url)
+      })
   return {
     plugins: config.plugins ?? [],
     trackCount: config.tracks?.length ?? 0,
@@ -678,7 +690,11 @@ for (const name of configNames) {
     // -- the whole page load touched hgdownload not once -- but it is also what
     // a misconfigured predicate looks like, so print it rather than asserting
     // either way on it.
-    const suffix = ` [${r.blockedRequests} blocked]`
+    // information only: not yet known which of these a healthy host throws
+    const thrown = r.pageErrors?.length
+      ? ` (page errors: ${r.pageErrors.join('; ').replaceAll(/\s+/g, ' ')})`
+      : ''
+    const suffix = ` [${r.blockedRequests} blocked]${thrown}`
     console.log(
       `  ${hostVersion.padEnd(10)} ${problems.length > 0 ? problems.join(' | ') : 'ok'}${suffix}`,
     )

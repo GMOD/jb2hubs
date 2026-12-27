@@ -150,6 +150,17 @@ for (const entry of fs.readdirSync(builtDir, { withFileTypes: true })) {
   }
 }
 
+// A wrong or half-built dir would otherwise pass with nothing checked
+if (refs.length === 0) {
+  console.error(`no config under ${builtDir} names a sidecar`)
+  process.exit(1)
+}
+const absent = [...MUST_BE_LOCAL].filter(db => !refs.some(r => r.db === db))
+if (absent.length > 0) {
+  console.error(`no config under ${builtDir} for ${absent.join(', ')}`)
+  process.exit(1)
+}
+
 // The GenArk hubs that mirror. Only their relative refs are checked: an
 // upstream one is a fetch that has not succeeded yet, counted and not asked for.
 const hubsDir =
@@ -249,14 +260,7 @@ console.log(
 if (skipped.length > 0) {
   console.log(`skipped ${skipped.join(', ')} (not assemblies; is_assembly_db)`)
 }
-{
-  const enforced = [...MUST_BE_LOCAL].filter(db =>
-    refs.some(ref => ref.db === db),
-  )
-  console.log(
-    `outage-independence enforced on: ${enforced.join(', ') || '(none present)'}`,
-  )
-}
+console.log(`outage-independence enforced on: ${[...MUST_BE_LOCAL].join(', ')}`)
 if (remoteElsewhere.length > 0) {
   console.log(
     `note: ${remoteElsewhere.length} sidecar ref(s) on other assemblies still ` +

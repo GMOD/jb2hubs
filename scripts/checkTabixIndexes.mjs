@@ -76,6 +76,10 @@ const INDEX_SUFFIXES = ['.csi', '.tbi']
 // vacuous pass that prune_stray_configs and check-orphan-configs refuse to give.
 const MIN_FILES = 500
 
+// The same question of each tree on its own, since the UCSC one alone clears the
+// total. Low, so only an unbuilt tree misses it.
+const MIN_FILES_PER_TREE = 50
+
 // A header and a few records compress to well under this; a file past it holds
 // records whatever else is wrong with it.
 const SMALL_FILE_BYTES = 4096
@@ -156,6 +160,12 @@ if (values.dir) {
   if (fs.existsSync(GENARK_BGZ)) {
     roots.push(GENARK_BGZ)
   }
+  if (roots.length === 1) {
+    refuse(
+      `only ${roots[0]} is here. The default mode walks the UCSC built tree and ` +
+        `${GENARK_BGZ}; pass --dir to check one.`,
+    )
+  }
 }
 
 if (roots.length === 0) {
@@ -182,6 +192,12 @@ for (const dir of roots) {
     }
   })
   console.log(`${display(dir)}: ${inThisRoot} bgzipped track file(s)`)
+  if (!values.dir && inThisRoot < MIN_FILES_PER_TREE) {
+    refuse(
+      `only ${inThisRoot} bgzipped track file(s) in ${dir}, below the ` +
+        `${MIN_FILES_PER_TREE} floor for one tree. That tree was not built.`,
+    )
+  }
   total += inThisRoot
 }
 

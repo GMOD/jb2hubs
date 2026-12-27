@@ -127,8 +127,9 @@ function readJson(file) {
 // (name, url) pairs are governed by hubtools' defaultPlugins, so their
 // cardinality is ~5 no matter how many configs exist. Parsing all 50k genark
 // configs to rediscover 5 pairs would be pure waste, so: parse the UCSC surface
-// exhaustively (cheap, 476 files), sample genark, and then grep the whole genark
-// tree for any plugin url the sample did not already turn up.
+// exhaustively (cheap, 476 files) and sample genark. A plugin that only one hub
+// names would slip through the sample, so the hand-written extensions, which are
+// what can add one to a single config, are read exhaustively too.
 function collectFromDisk() {
   // Keyed `${name}\0${url}`: NUL rather than a space because the key is split
   // back apart below and a url is not guaranteed space-free. Written as the \0
@@ -164,6 +165,18 @@ function collectFromDisk() {
           add(p.name, p.url, dir)
           addRef(p, dir)
         }
+      }
+    }
+  }
+
+  for (const dir of [
+    'ucsc2jbrowse/ucscExtensions',
+    'genark2jbrowse/genArkExtensions',
+  ]) {
+    for (const f of fs.globSync('*.json', { cwd: path.join(root, dir) })) {
+      for (const p of pluginsOf(readJson(path.join(root, dir, f)))) {
+        add(p.name, p.url, `${dir}/${f}`)
+        addRef(p, `${dir}/${f}`)
       }
     }
   }
@@ -259,6 +272,14 @@ console.log(
     Math.floor(genarkCount / Number(values['genark-sample'])),
   )})`,
 )
+
+if (ucscCount === 0 || genarkCount === 0) {
+  console.error(
+    `found ${ucscCount} ucsc and ${genarkCount} genark configs under ${root}; ` +
+      `a checkout without one of them checks none of its plugins`,
+  )
+  process.exit(1)
+}
 
 const configFailures = await collectFromRemote(found)
 
