@@ -251,13 +251,15 @@ const alignedHere = ({ covered, departures }, { start, end }) => {
   return spans.some(([a, b]) => a < b && Math.max(a, start) < Math.min(b, end))
 }
 
-// Where a gap leaves a haplotype no call over the page's floor or more of a
-// window: with no row to say so, it is in none
+// Where a gap in a window leaves a haplotype no call over the page's floor or
+// more, of the reference or of its own: with no row to say so, it is in none
 const gappedHere = ({ departures }, { start, end }, floorBp) =>
   departures.some(
     d =>
       d.gap === true &&
-      Math.min(d.refEnd, end) - Math.max(d.refStart, start) >= floorBp,
+      d.refStart <= end &&
+      d.refEnd >= start &&
+      (d.refEnd - d.refStart >= floorBp || d.altLength >= floorBp),
   )
 
 // The rule a graph page meets, read off the walks alone

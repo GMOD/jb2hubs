@@ -12,7 +12,7 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
-import { alignedIn, gappedIn, walkedSpans } from './pangenomeComplex.ts'
+import { alignedIn, hasNoCall, walkedSpans } from './pangenomeComplex.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas } from './pangenomeMarks.ts'
 import { movedCopiesFile, movedCopiesReader } from './pangenomeMovedCopies.ts'
@@ -218,7 +218,8 @@ function leftOutWhy(
           )
         })
       ? { why: 'past' }
-      : holes(walkedSpans({ departures, covered }), window).some(h =>
+      : hasNoCall({ departures }, window, floorBp) ||
+          holes(walkedSpans({ departures, covered }), window).some(h =>
             walked.some(w => overlaps(h, w)),
           )
         ? { why: 'partly' }
@@ -913,7 +914,9 @@ export async function walkFileForms(
   const forms = {
     ...formed,
     aligned: alignedIn(haplotypes, window),
-    gapped: gappedIn(haplotypes, window, result.floorBp),
+    gapped: haplotypes
+      .filter(h => hasNoCall(h, window, result.floorBp))
+      .map(h => h.haplotype),
   }
   return window.start < asked.start || window.end > asked.end
     ? { ...forms, widened: window }

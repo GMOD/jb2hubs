@@ -62,23 +62,20 @@ export const alignedIn = (
     )
     .map(h => h.haplotype)
 
-// The haplotypes a gap leaves with no call over `floorBp` or more of the
-// window's reference
-export const gappedIn = (
-  haplotypes: readonly HaplotypeDepartures[],
+// Whether a haplotype has no call over `floorBp` or more in the window, of the
+// reference or of its own. It may then have a change there that nobody knows of
+export const hasNoCall = (
+  { departures }: Pick<HaplotypeDepartures, 'departures'>,
   window: Span,
   floorBp: number,
 ) =>
-  haplotypes
-    .filter(h =>
-      h.departures.some(
-        d =>
-          d.gap === true &&
-          Math.min(d.refEnd, window.end) - Math.max(d.refStart, window.start) >=
-            floorBp,
-      ),
-    )
-    .map(h => h.haplotype)
+  departures.some(
+    d =>
+      d.gap === true &&
+      d.refStart <= window.end &&
+      d.refEnd >= window.start &&
+      Math.max(d.refEnd - d.refStart, d.altLength) >= floorBp,
+  )
 
 // The haplotypes the page compares: none of the reference's or an excluded
 // sample's, as checkPangenomeGraphs reads them
@@ -110,7 +107,7 @@ export const refusedPicks = (
 // of `rows`: the rows the page shows, where no call, not read whole, set apart
 // from the reference row, a form under minCarriers and the rows past those
 // drawn all leave a haplotype out. A window with no rows
-// to show passes its forms less the haplotypes with a gap (`gappedIn`), so only
+// to show passes its forms less the haplotypes with a gap (`hasNoCall`), so only
 // no call or not read whole leaves one out: at NPHP1 the graph lacks over 60 kb
 // of 331 of the 457 haplotypes aligned, and the page can't say they are alike.
 // A window with none aligned, as where the walk file lacks the sequence, is

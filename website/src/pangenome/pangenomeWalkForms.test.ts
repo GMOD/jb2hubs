@@ -1458,25 +1458,46 @@ test('it has no call at a change another haplotype has inside the gap, or where 
 })
 
 test('it is set apart from the row with no change as one that is read in part, for no change of its own', () => {
-  for (const at of [gap(9000, 18_000, 120), gap(9000, 9000, 4000)]) {
+  for (const at of [
+    gap(9000, 18_000, 120),
+    gap(9000, 9000, 4000),
+    gap(9000, 9010),
+  ]) {
     assert.deepEqual(
       formsOfWalks([...many(20, 'REF'), ...many(1, 'GAP', [at])], WINDOW)
         .leftOut,
       [{ haplotype: 'GAP0#1', why: 'partly' }],
     )
   }
-  // where most have a gap no stretch is one most of them walk
-  assert.deepEqual(
+})
+
+// chr11:1,937,667-1,941,867: all 462 have 24 kb of their own that the list of
+// moved copies names them for. The 68 with no other change stood in the row "No
+// change of 50 bp or more"
+test('a haplotype with a gap of the floor or more is not in the row with no change where most have that gap either, and the graph still draws it', () => {
+  const read = (at: Departure) =>
     formsOfWalks(
       [
-        ...many(5, 'REF'),
-        ...many(10, 'GAP', [gap(9000, 18_000)]),
-        ...many(3, 'DEL', [change(1000, 7000, 0), gap(9000, 18_000)]),
+        ...many(40, 'REF'),
+        ...many(60, 'GAP', [at]),
+        ...many(20, 'DEL', [change(1000, 7000, 0), at]),
       ],
       WINDOW,
-    ).leftOut,
-    [],
-  )
+    )
+  const rows = (at: Departure) =>
+    structuralPanel(read(at))!.rows.map(r => [r.label, r.shares])
+  for (const at of [gap(9000, 18_000), gap(9000, 9000, 24_000)]) {
+    assert.deepEqual(rows(at), [
+      ['', 40],
+      ['6 kb deletion', 20],
+    ])
+    assert.equal(read(at).forms.flatMap(f => f.members).length, 120)
+  }
+  // one under the floor leaves no change of the floor or more unknown
+  assert.deepEqual(rows(gap(9000, 9000, 40)), [
+    ['', 100],
+    ['6 kb deletion', 20],
+  ])
 })
 
 test('changes either side of a gap stay two, and one beside it is its own size', () => {

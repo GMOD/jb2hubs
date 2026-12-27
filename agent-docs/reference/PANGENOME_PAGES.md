@@ -793,11 +793,12 @@ What its map and graph say:
     HG00128#2's 10,571 bp there match GRCh38 at all but 5 bases
   - GRCh38's gaps are 50 kb wherever nobody measured them. At chr2:97.44-97.49
     Mb 459 haplotypes read "50 kb replaced by 1 kb"
-  - Many windows over either then have too many haplotypes in no row to list
-    their changes, and say so. In a window with no row at all a haplotype with a
-    gap of the floor or more counts as in none (`gappedIn`). At NPHP1 the graph
-    lacks over 60 kb of 331 of the 457 haplotypes aligned, so the page can't
-    draw one path and say nothing
+  - A haplotype with a gap of the floor or more in the window is not in the row
+    "No change of 50 bp or more", since it may have one there, and in a window
+    with no row at all it counts as in none (`hasNoCall`). Many windows over a
+    gap then have too many haplotypes in no row to list their changes, and say
+    so. At NPHP1 the graph lacks over 60 kb of 331 of the 457 haplotypes
+    aligned, so the page can't draw one path and say nothing
   - A jump under 50 bp from where a walk stops at any of these is no call too.
     The graph may hold 1 to 4 bp between contig it left out and the next jump:
     it has 1 bp of fly's GUM_HiFi between 457 kb it lacks and 4.6 kb at
