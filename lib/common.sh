@@ -192,8 +192,10 @@ export -f _every_job_failed
 # one hub with broken chain files must not stop the other 50,700 -- but the bare
 # `parallel ... || true` this replaces hid a systematic breakage exactly as well
 # as it hid a one-off. Returns 0, so a `set -e` caller keeps going, except
-# under --refuse-if-all-fail when every job failed: the text index failed 82 of
-# 82 for five days as a warning while runs uploaded stale indexes.
+# under --refuse-if-all-fail when every one of three or more jobs failed: the
+# text index failed 82 of 82 for five days as a warning while runs uploaded
+# stale indexes. With one or two jobs, every job failing can be one hub's bad
+# input, so it only warns.
 # Everything after the label goes to parallel; PARALLEL_OPTS is added here.
 # Usage: printf '%s\n' "${items[@]}" |
 #   run_parallel_reporting [--refuse-if-all-fail] <label> [parallel args...]
@@ -212,8 +214,12 @@ run_parallel_reporting() {
   if _report_parallel_joblog "$label" "$joblog" "$status"; then
     rm -f "$joblog"
   elif [ "$refuse_if_all_fail" -eq 1 ] && _every_job_failed "$joblog"; then
-    echo "ERROR: $label: every job failed, so the tool is broken; refusing to go on" >&2
-    return 1
+    # The job log has a header line above its jobs
+    if [ "$(wc -l <"$joblog")" -gt 3 ]; then
+      echo "ERROR: $label: every job failed, so the tool is broken; refusing to go on" >&2
+      return 1
+    fi
+    echo "WARNING: $label: every job failed, but too few ran to say the tool is broken; going on" >&2
   fi
 }
 export -f run_parallel_reporting

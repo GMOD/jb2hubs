@@ -634,17 +634,26 @@ if command -v parallel >/dev/null; then
 
   printf 'a\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>/dev/null
   check "--refuse-if-all-fail lets a partial failure through" 0 "$?"
-  report=$(printf 'b\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>&1 >/dev/null)
-  check "--refuse-if-all-fail refuses when every job failed" 1 "$?"
+  report=$(printf 'b\nb\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>&1 >/dev/null)
+  check "--refuse-if-all-fail refuses when all of three jobs failed" 1 "$?"
   check "the refusal says why" \
     "ERROR: probe: every job failed, so the tool is broken; refusing to go on" \
     "$(echo "$report" | tail -1)"
   check "a refusal stops a set -e caller" "" \
     "$(
       set -e
-      printf 'b\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>/dev/null
+      printf 'b\nb\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>/dev/null
       echo survived
     )"
+  # One or two failures say as much about the input as about the tool.
+  for few in 'b\n' 'b\nb\n'; do
+    # shellcheck disable=SC2059 # the format holds the newlines
+    report=$(printf "$few" | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>&1 >/dev/null)
+    check "--refuse-if-all-fail goes on when fewer than three jobs all failed" 0 "$?"
+    check "and warns" \
+      "WARNING: probe: every job failed, but too few ran to say the tool is broken; going on" \
+      "$(echo "$report" | tail -1)"
+  done
 else
   echo "skip - run_parallel_reporting end-to-end (GNU parallel not installed)"
 fi
