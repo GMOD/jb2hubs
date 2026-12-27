@@ -7,8 +7,10 @@
 # them on this run, rsynced from hgdownload's /gbdb/ into <db>/gbdb/ under the
 # downloads directory (a top-level gbdb/ would read as an assembly to
 # list_assembly_dirs), and dumped into one
-# tabix-indexed BED with a `source` column. A family rebuilds when a source
-# file, the source list or this code changes.
+# tabix-indexed BED with a `source` column. A family drawn by its edges
+# (src/combinedEdges.ts) also gets <composite>-<type>.share.bed.gz and
+# .groups.json. A family rebuilds when a source file, the source list or this
+# code changes.
 #
 # Usage: ./createCombinedTracks.sh [--skip-download]
 
@@ -21,12 +23,12 @@ SKIP_RSYNC=false
 if [ "${1:-}" = --skip-download ]; then
   SKIP_RSYNC=true
 fi
-CODE=(createCombinedTracks.sh src/combinedTracks.ts)
+CODE=(createCombinedTracks.sh src/combinedTracks.ts src/combinedEdges.ts)
 
 combined_bed() {
   local tmp rc=0
   tmp=$(mktemp)
-  node src/combinedTracks.ts combine "$@" >"$tmp" || rc=$?
+  node src/combinedTracks.ts "$@" >"$tmp" || rc=$?
   if [ "$rc" -eq 0 ]; then
     head -n 1 "$tmp"
     tail -n +2 "$tmp" | sort -S 2G -k1,1 -k2,2n || rc=$?
@@ -35,16 +37,34 @@ combined_bed() {
   return "$rc"
 }
 
+# The caller stamps the family after all three, so a run that stops between
+# them builds them again
+write_family() {
+  local out="$1" edges="$2" base
+  shift 2
+  base="${out%.bed.gz}"
+  write_indexed_gz_from "$out" bed combined_bed combine "$@" || return 1
+  if [ -n "$edges" ]; then
+    write_indexed_gz_from "$base.share.bed.gz" bed combined_bed share "$@" || return 1
+    if ! node src/combinedTracks.ts groups "$@" >"$base.groups.json.tmp"; then
+      rm -f "$base.groups.json.tmp"
+      return 1
+    fi
+    mv "$base.groups.json.tmp" "$base.groups.json"
+  fi
+}
+
 combine_family() {
-  local db="$1" tracks_json="$2" list="$3" key="$4" gbdb_dir="$5" out members
+  local db="$1" tracks_json="$2" list="$3" key="$4" gbdb_dir="$5" out members edges
   out="$UCSC_BUILT_DIR/$db/combined/$key.bed.gz"
   members=$(mktemp)
   awk -F'\t' -v k="$key" '$1 == k' "$list" >"$members"
+  edges=$(awk -F'\t' 'NR == 1 { print $4 }' "$members")
   local sources=()
   mapfile -t sources < <(cut -f3 "$members" | sed "s#^#$gbdb_dir/#")
   mkdir -p "$(dirname "$out")"
   if needs_rebuild "$out" "$members" "$out.hash" "${CODE[@]}" "${sources[@]}"; then
-    if write_indexed_gz_from "$out" bed combined_bed "$db" "$tracks_json" "$key" "$gbdb_dir"; then
+    if write_family "$out" "$edges" "$db" "$tracks_json" "$key" "$gbdb_dir"; then
       save_rebuild_stamp "$out" "$members" "$out.hash" "${CODE[@]}" "${sources[@]}"
       log "Combined ${#sources[@]} sources into $db/combined/$key.bed.gz"
     else

@@ -8,6 +8,7 @@ import {
   categoryLabel,
   getUcscWiggleDisplay,
   isArrayOf,
+  isBoolean,
   isNumber,
   isOptional,
   isShape,
@@ -16,6 +17,19 @@ import {
 } from 'hubtools'
 
 import { checkIfFileAccessible } from './checkIfFileAccessible.ts'
+import {
+  EdgeShares,
+  edgesOf,
+  isEdgeGroups,
+  isEdgesSpec,
+  parseTable,
+  planEdges,
+  shareDisplay,
+  shareHeader,
+  tickLines,
+  ticksDisplay,
+  ticksHeader,
+} from './combinedEdges.ts'
 import { isTrackDb } from './guards.ts'
 import { withDescriptionLink } from './trackDbMetadata.ts'
 import { UCSC_ROOT, readChecked } from './util.ts'
@@ -25,6 +39,7 @@ import {
   trackDbLineage,
 } from './utils/trackDbSettings.ts'
 
+import type { EdgeGroups, EdgesSpec, Span } from './combinedEdges.ts'
 import type { TrackDbEntry, UcscTrack } from './types.ts'
 import type { FinalizeStep } from './utils/finalizeStep.ts'
 import type { Guard } from 'hubtools'
@@ -52,6 +67,9 @@ import type { Writable } from 'node:stream'
  * its data type's label, and the per-sample subtracks a track covers leave the
  * config with their containers. `height` is a `bigWig` family's display height
  * in px, for a track with many rows.
+ *
+ * `replace` takes a bigBed family's subtracks out of the config once its file
+ * is built. `edges` draws domain calls by their edges (combinedEdges.ts).
  */
 export interface CombinedFamily {
   composite: string
@@ -60,6 +78,8 @@ export interface CombinedFamily {
   combine?: 'file' | 'adapters'
   height?: number
   splitBy?: string
+  replace?: boolean
+  edges?: EdgesSpec
 }
 
 const isDisplayChoice: Guard<CombinedFamily['display']> = (
@@ -79,6 +99,8 @@ const isCombinedFamilies: Guard<CombinedFamily[]> = isArrayOf(
     combine: isOptional(isCombineChoice),
     height: isOptional(isNumber),
     splitBy: isOptional(isString),
+    replace: isOptional(isBoolean),
+    edges: isOptional(isEdgesSpec),
   }),
 )
 
@@ -103,6 +125,14 @@ export function combinedKey(family: CombinedFamily) {
 
 export function combinedFile(family: CombinedFamily) {
   return `${COMBINED_DIR}/${combinedKey(family)}.bed.gz`
+}
+
+export function shareFile(family: CombinedFamily) {
+  return `${COMBINED_DIR}/${combinedKey(family)}.share.bed.gz`
+}
+
+export function groupsFile(family: CombinedFamily) {
+  return `${COMBINED_DIR}/${combinedKey(family)}.groups.json`
 }
 
 export interface CombinedSource {
@@ -530,6 +560,7 @@ function trackOver(
         sources.map(s => s.table),
       ),
       dataTypes.size === 1 && dataType ? labels.get(dataType) : undefined,
+      family.replace,
     ),
     category: composite.grp ? [categoryLabel(composite.grp)] : [],
     assemblyNames: [assemblyName],
@@ -700,6 +731,110 @@ async function reachableSources(
   return sources.filter((_, i) => reachable[i])
 }
 
+// The composite's table of its samples, under /gbdb/ as its subtracks' files are
+function metadataTable(
+  tracksDb: Record<string, TrackDbEntry>,
+  family: CombinedFamily,
+) {
+  const { metaDataUrl, primaryKey } = parseTrackDbSettings(
+    tracksDb[family.composite]?.settings ?? '',
+  )
+  if (!metaDataUrl?.startsWith(GBDB) || !primaryKey) {
+    throw new Error(`${family.composite} names no metadata table`)
+  }
+  return { gbdbPath: metaDataUrl.slice(GBDB.length), primaryKey }
+}
+
+function csiAdapter(type: string, location: string, file: string) {
+  return {
+    type,
+    [location]: { uri: file },
+    index: { indexType: 'CSI', location: { uri: `${file}.csi` } },
+  }
+}
+
+export function edgesTracks(
+  assemblyName: string,
+  family: CombinedFamily,
+  edges: EdgesSpec,
+  tracksDb: Record<string, TrackDbEntry>,
+  sources: CombinedSource[],
+  groups: EdgeGroups,
+) {
+  const composite = tracksDb[family.composite]
+  if (!composite) {
+    return []
+  }
+  const trackId = `${assemblyName}-${combinedKey(family)}`
+  const name = `${composite.shortLabel} - ${edges.label}`
+  const about = [composite.longLabel, edges.note]
+    .filter(text => text !== undefined)
+    .join('. ')
+  const common = {
+    category: composite.grp ? [categoryLabel(composite.grp)] : [],
+    assemblyNames: [assemblyName],
+  }
+  const ucsc = withDescriptionLink(
+    {},
+    assemblyName,
+    family.composite,
+    composite.html,
+  )
+  const share: UcscTrack = {
+    type: 'MultiQuantitativeTrack',
+    trackId: `${trackId}-share`,
+    name: `${name}, % of samples`,
+    description: `Percent of samples with a boundary within about 25 kb, by ${edges.groupBy.toLowerCase()}. ${about}`,
+    ...common,
+    adapter: csiAdapter(
+      'BedGraphTabixAdapter',
+      'bedGraphGzLocation',
+      shareFile(family),
+    ),
+    metadata: { ucsc },
+    displays: [shareDisplay(`${trackId}-share`, groups, edges.shareHeight)],
+  }
+  const ticks: UcscTrack = {
+    type: 'FeatureTrack',
+    trackId,
+    name,
+    description: `A tick at each boundary in ${groups.samples} samples, one row each. ${about}`,
+    ...common,
+    adapter: csiAdapter(
+      'BedTabixAdapter',
+      'bedGzLocation',
+      combinedFile(family),
+    ),
+    metadata: { ucsc, needsJBrowse5: true },
+    displays: [ticksDisplay(trackId, groups, family.height)],
+  }
+  return [share, ticks].map(track => ({ track, sources }))
+}
+
+function builtEdgesTracks(
+  assemblyName: string,
+  tracksDb: Record<string, TrackDbEntry>,
+  family: CombinedFamily,
+  edges: EdgesSpec,
+  dir: string,
+) {
+  const files = [
+    `${combinedFile(family)}.csi`,
+    `${shareFile(family)}.csi`,
+    groupsFile(family),
+  ]
+  return files.every(file => fs.existsSync(path.join(dir, file)))
+    ? edgesTracks(
+        assemblyName,
+        family,
+        edges,
+        tracksDb,
+        combinedSources(tracksDb, family),
+        readChecked(path.join(dir, groupsFile(family)), isEdgeGroups),
+      )
+    : []
+}
+
 function withSources(track: UcscTrack | undefined, sources: CombinedSource[]) {
   return track ? [{ track, sources }] : []
 }
@@ -711,6 +846,9 @@ async function familyTracks(
   dir: string,
   uriOf: (table: string) => string | undefined,
 ) {
+  if (family.edges) {
+    return builtEdgesTracks(assemblyName, tracksDb, family, family.edges, dir)
+  }
   const sources = derivesFile(family)
     ? combinedSources(tracksDb, family)
     : await reachableSources(assemblyName, tracksDb, family, uriOf)
@@ -725,8 +863,8 @@ async function familyTracks(
       : []
 }
 
-// The subtracks a signal family's track, or a faceted composite's, stands
-// for, and the multiWig containers they sit in
+// The subtracks a signal family's track, a `replace` family's or a faceted
+// composite's stands for, and the multiWig containers they sit in
 export function replacedTrackIds(
   assemblyName: string,
   tracksDb: Record<string, TrackDbEntry>,
@@ -735,7 +873,9 @@ export function replacedTrackIds(
 ) {
   const composite = tracksDb[family.composite]
   return composite &&
-    (family.type === SIGNAL_TYPE || dataTypeLabels(composite).size > 0)
+    (family.type === SIGNAL_TYPE ||
+      family.replace === true ||
+      dataTypeLabels(composite).size > 0)
     ? sources.flatMap(s =>
         belowComposite(tracksDb, s.table, family.composite).map(
           table => `${assemblyName}-${table}`,
@@ -856,9 +996,76 @@ async function writeCombinedBed(
   }
 }
 
+const EDGES_OUTPUTS = ['combine', 'share', 'groups'] as const
+
+// `combine` writes an `edges` family's ticks, `share` its percents, and
+// `groups` what the config has to know of both
+async function writeEdges(
+  output: (typeof EDGES_OUTPUTS)[number],
+  tracksDb: Record<string, TrackDbEntry>,
+  family: CombinedFamily,
+  edges: EdgesSpec,
+  gbdbDir: string,
+  out: Writable,
+) {
+  const sources = combinedSources(tracksDb, family)
+  const { gbdbPath, primaryKey } = metadataTable(tracksDb, family)
+  const { samples, groups } = planEdges(
+    sources.map(s => ({
+      // a faceted composite's subtrack is named <composite>_<primary key>
+      id: s.table.slice(family.composite.length + 1),
+      label: s.label,
+      color: s.settings.color,
+    })),
+    parseTable(
+      fs.readFileSync(path.join(gbdbDir, gbdbPath), 'utf8'),
+      primaryKey,
+    ),
+    edges.groupBy,
+  )
+  const plan = { samples: samples.length, groups }
+  if (output === 'groups') {
+    out.write(`${JSON.stringify(plan, undefined, 2)}\n`)
+    return
+  }
+  const sizes = new Map<string, number>()
+  const sizeOf = (refName: string) => sizes.get(refName) ?? 0
+  const shares = new EdgeShares(groups)
+  out.write(output === 'combine' ? ticksHeader(primaryKey) : shareHeader(plan))
+  let total = 0
+  for (const [i, sample] of samples.entries()) {
+    const bb = new BigBed({ path: path.join(gbdbDir, sources[i]!.gbdbPath) })
+    const { refsByNumber } = await bb.getHeader()
+    const spans: Span[] = []
+    for (const { name, length } of Object.values(refsByNumber)) {
+      sizes.set(name, length)
+      for (const { start, end } of await bb.getFeatures(name, 0, length)) {
+        spans.push({ refName: name, start, end })
+      }
+    }
+    total += spans.length
+    const at = edgesOf(spans)
+    if (output === 'share') {
+      shares.add(sample.group, at)
+    } else if (!out.write(tickLines(sample, at, sizeOf))) {
+      await once(out, 'drain')
+    }
+  }
+  if (total === 0) {
+    throw new Error(`no features in any of ${sources.length} sources`)
+  }
+  if (output === 'share') {
+    out.write(shares.lines(samples.length, sizeOf))
+  }
+}
+
 // CLI, for createCombinedTracks.sh:
-//   sources <db> <tracks.json>   prints key, label and gbdb path per source
+//   sources <db> <tracks.json>   prints key, label and gbdb path per source,
+//     then `edges` for a family drawn by its edges, whose metadata table is
+//     listed too
 //   combine <db> <tracks.json> <key> <gbdbDir>   prints the unsorted BED
+//   share|groups <db> <tracks.json> <key> <gbdbDir>   prints an edges family's
+//     unsorted percents, or the groups they are of
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, db, tracksJson, key, gbdbDir] = process.argv.slice(2)
   if (!db || !tracksJson) {
@@ -877,21 +1084,39 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           `${db}: ${combinedKey(family)} has ${sources.length} sources in trackDb; not combining it`,
         )
       } else {
-        for (const s of sources) {
-          console.log(`${combinedKey(family)}\t${s.label}\t${s.gbdbPath}`)
+        const rows = sources.map(s => [s.label, s.gbdbPath])
+        const listed = family.edges
+          ? [
+              ...rows,
+              ['metadata', metadataTable(tracksDb, family).gbdbPath],
+            ].map(row => [...row, 'edges'])
+          : rows
+        for (const row of listed) {
+          console.log([combinedKey(family), ...row].join('\t'))
         }
       }
     }
   } else {
     const family = families.find(f => combinedKey(f) === key)
-    if (command !== 'combine' || !family || !gbdbDir) {
+    const output = EDGES_OUTPUTS.find(o => o === command)
+    if (family?.edges && output && gbdbDir) {
+      await writeEdges(
+        output,
+        tracksDb,
+        family,
+        family.edges,
+        gbdbDir,
+        process.stdout,
+      )
+    } else if (family && output === 'combine' && gbdbDir) {
+      await writeCombinedBed(
+        combinedSources(tracksDb, family),
+        gbdbDir,
+        process.stdout,
+      )
+    } else {
       console.error(`Unknown command or family: ${command} ${key ?? ''}`)
       process.exit(1)
     }
-    await writeCombinedBed(
-      combinedSources(tracksDb, family),
-      gbdbDir,
-      process.stdout,
-    )
   }
 }

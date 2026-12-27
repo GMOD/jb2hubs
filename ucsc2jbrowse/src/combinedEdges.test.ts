@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+
+import {
+  EdgeShares,
+  edgesOf,
+  parseTable,
+  planEdges,
+  shareHeader,
+  tickLines,
+  ticksDisplay,
+} from './combinedEdges.ts'
+
+const table = (rows: [string, string][]) =>
+  parseTable(['Id\tOrgan', ...rows.map(r => r.join('\t'))].join('\n'), 'Id')
+const many = (organ: string, n: number, from = 0) =>
+  Array.from(
+    { length: n },
+    (_, i) => [`${organ}${i + from}`, organ] as [string, string],
+  )
+const sourcesOf = (rows: [string, string][]) =>
+  rows.map(([id]) => ({ id, label: `cell ${id}`, color: '1,2,3' }))
+
+describe('planEdges', () => {
+  const rows = [...many('Skin', 5), ...many('Blood', 6), ...many('Eye', 2)]
+  const { samples, groups } = planEdges(sourcesOf(rows), table(rows), 'Organ')
+
+  it('puts the largest group first and pools the small ones', () => {
+    assert.deepEqual(
+      groups.map(g => [g.name, g.count]),
+      [
+        ['Blood', 6],
+        ['Skin', 5],
+        ['Other', 2],
+      ],
+    )
+    assert.equal(groups[0]!.color, 'rgb(1,2,3)')
+  })
+
+  it('names a pooled sample by its own organ', () => {
+    assert.deepEqual(samples.at(-1), {
+      id: 'Eye1',
+      name: 'Eye: cell Eye1',
+      group: 'Other',
+    })
+  })
+
+  it('tells samples of one name apart by their id', () => {
+    const plan = planEdges(
+      [
+        { id: 'a', label: 'K562' },
+        { id: 'b', label: 'K562' },
+      ],
+      table([
+        ['a', 'Blood'],
+        ['b', 'Blood'],
+      ]),
+      'Organ',
+    )
+    assert.deepEqual(
+      plan.samples.map(s => s.name),
+      ['Blood: K562 (a)', 'Blood: K562 (b)'],
+    )
+    // no group is large enough to stand alone, so none is drawn
+    assert.deepEqual(plan.groups, [])
+  })
+
+  it('keeps a sample the table lacks, and refuses a table with none of them', () => {
+    const plan = planEdges(
+      [...sourcesOf(rows), { id: 'new', label: 'new' }],
+      table(rows),
+      'Organ',
+    )
+    assert.equal(plan.samples.at(-1)!.name, 'Unspecified: new')
+    assert.equal(plan.groups.at(-1)!.count, 3)
+    assert.throws(
+      () => planEdges([{ id: 'x', label: 'x' }], table(rows), 'Organ'),
+      /no source has a Organ/,
+    )
+    assert.throws(() => parseTable('A\tB\n1\t2', 'Id'), /no Id column/)
+  })
+})
+
+describe('ticks', () => {
+  const edges = edgesOf([
+    { refName: 'chr1', start: 5_000, end: 100_000 },
+    { refName: 'chr1', start: 100_000, end: 995_000 },
+  ])
+
+  it('draws an edge two domains share once, inside the chromosome', () => {
+    const lines = tickLines(
+      { id: '7', name: 'Blood: K562', group: 'Blood' },
+      edges,
+      () => 1_000_000,
+    )
+    assert.equal(
+      lines,
+      [
+        'chr1\t0\t1000000\tBlood: K562\tsample\t7',
+        'chr1\t0\t15000\tBlood: K562\tedge\t7',
+        'chr1\t90000\t110000\tBlood: K562\tedge\t7',
+        'chr1\t985000\t1000000\tBlood: K562\tedge\t7',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('bands the rows by the organ their names start with', () => {
+    const display = ticksDisplay(
+      't',
+      {
+        samples: 9,
+        groups: [
+          { name: 'Nerve (tibial)', count: 7, color: 'red' },
+          { name: 'Other', count: 2, color: 'gray' },
+        ],
+      },
+      300,
+    )
+    const { groups } = display.rows as { groups: { match: string }[] }
+    const groupOf = (name: string) =>
+      groups.findIndex(g => new RegExp(g.match).test(name))
+    assert.equal(groupOf('Nerve (tibial): a'), 0)
+    assert.equal(groupOf('Eye: Nerve (tibial): a'), 1)
+    assert.equal(display.facet, 'group')
+  })
+})
+
+describe('EdgeShares', () => {
+  const groups = [
+    { name: 'Blood', count: 2, color: 'red' },
+    { name: 'Other', count: 2, color: 'gray' },
+  ]
+
+  it('gives the percent of each group with an edge in the bin or beside it', () => {
+    const shares = new EdgeShares(groups)
+    const at = (p: number) => new Map([['chr1', new Set([p])]])
+    shares.add('Blood', at(100_000))
+    shares.add('Blood', at(125_000))
+    shares.add('Other', at(100_000))
+    assert.equal(
+      shareHeader({ samples: 4, groups }).split('\t')[3],
+      'All samples (4)',
+    )
+    assert.deepEqual(
+      shares
+        .lines(4, () => 140_000)
+        .trimEnd()
+        .split('\n')
+        .map(l => l.split('\t').slice(1))
+        .toSorted((a, b) => Number(a[0]) - Number(b[0])),
+      [
+        ['62500', '87500', '50', '50', '50'],
+        ['87500', '112500', '75', '100', '50'],
+        ['112500', '137500', '75', '100', '50'],
+        ['137500', '140000', '25', '50', '0'],
+      ],
+    )
+  })
+
+  it('counts a sample once in a bin two of its edges reach', () => {
+    const shares = new EdgeShares(groups)
+    shares.add('Blood', new Map([['chr1', new Set([100_000, 110_000])]]))
+    assert.match(
+      shares.lines(4, () => 1e6),
+      /^chr1\t87500\t112500\t25\t50\t0$/m,
+    )
+  })
+})

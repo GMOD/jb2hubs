@@ -6,6 +6,7 @@ import {
   combinedLine,
   combinedSources,
   combinedTrack,
+  edgesTracks,
   replacedTrackIds,
   rowLabels,
   signalTracks,
@@ -608,6 +609,70 @@ describe('a signal set', () => {
         ['Forward', 'Reverse'],
       ],
     )
+  })
+})
+
+describe('a set of domain calls', () => {
+  const tad = (id: string, label: string) =>
+    [
+      `tads_${id}`,
+      entry(
+        `tads_${id}`,
+        'bigBed 4',
+        ['parent tads off', `bigDataUrl /gbdb/hg38/tads/${id}.bb`],
+        label,
+      ),
+    ] as const
+  const tadsDb: Record<string, TrackDbEntry> = {
+    tads: entry(
+      'tads',
+      'bigBed 4',
+      [
+        'compositeTrack faceted',
+        'metaDataUrl /gbdb/hg38/tads.tsv',
+        'primaryKey Id',
+      ],
+      '3D Genome Browser',
+    ),
+    ...Object.fromEntries([tad('1', 'K562'), tad('2', 'A549')]),
+  }
+  const edges = { groupBy: 'Organ', label: 'TAD boundaries', shareHeight: 100 }
+  const tads: CombinedFamily = {
+    composite: 'tads',
+    type: 'bigBed',
+    display: 'rows',
+    replace: true,
+    edges,
+  }
+  const sources = combinedSources(tadsDb, tads)
+
+  it('is a track of shares and, for JBrowse 5, one of ticks', () => {
+    const built = edgesTracks('hg38', tads, edges, tadsDb, sources, {
+      samples: 2,
+      groups: [],
+    })
+    assert.deepEqual(
+      built.map(({ track }) => [
+        track.trackId,
+        track.name,
+        track.metadata?.needsJBrowse5,
+      ]),
+      [
+        [
+          'hg38-tads-bigBed-share',
+          '3D Genome Browser - TAD boundaries, % of samples',
+          undefined,
+        ],
+        ['hg38-tads-bigBed', '3D Genome Browser - TAD boundaries', true],
+      ],
+    )
+  })
+
+  it('takes the place of its subtracks', () => {
+    assert.deepEqual(replacedTrackIds('hg38', tadsDb, tads, sources), [
+      'hg38-tads_1',
+      'hg38-tads_2',
+    ])
   })
 })
 

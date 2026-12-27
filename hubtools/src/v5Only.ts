@@ -16,6 +16,12 @@ export const V5_ONLY_DISPLAY_TYPES = new Set([
 
 export const V5_ONLY_ADAPTER_TYPES = new Set(['MultiPairwiseSyntenyAdapter'])
 
+// A track that says so has no plain display to open on instead: the rows of 464
+// samples would come out as 40 sections and a heap
+function needsV5(track: Track) {
+  return isRecord(track.metadata) && track.metadata.needsJBrowse5 === true
+}
+
 // Every adapter type a track names, its sub-adapters' included
 export function adapterTypes(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -55,6 +61,7 @@ export function withoutV5Only<C extends JBrowseConfig>(config: C): C {
         tracks: config.tracks
           .filter(
             t =>
+              !needsV5(t) &&
               !adapterTypes(t.adapter).some(a => V5_ONLY_ADAPTER_TYPES.has(a)),
           )
           .map(withoutV5OnlyTrackDisplays),

@@ -777,6 +777,46 @@ keeps its originals, for that reason.
   in (hg19 56 to 5, mm10 312 to 17, wuhCor1 171 to 8), no other change to any
   config.
 
+### Domain calls are drawn by their edges
+
+UCSC's TAD sets are one track per sample: 464 from the 3D Genome Browser and 117
+from ENCODE on hg38, 30 and 16 on mm10 and mm39. They took hg38 from 573 tracks
+to 1179 in the run of 2026-12-23, which is why `checkTrackGrowth.mjs` now stops
+such a run. Colin decided on 2026-12-27 to offer them only combined, with the
+originals gone (`replace: true`), and Schmitt 2016's 21 boundary tracks on hg38
+and hg19 the same way. hg38 comes out at 580 tracks.
+
+A family with `edges` (`src/combinedEdges.ts`) makes two tracks:
+
+- **`<db>-<key>-share`**: the percent of each organ's samples with a boundary in
+  a 25 kb bin or either neighbour, a row per organ. One tabix-indexed bedGraph,
+  a value column per row, so it needs no bigWig tool. Organs under 5 samples
+  share the row "Other".
+- **`<db>-<key>`**: a tick at each boundary, a row per sample, the organs told
+  apart by a color strip and their names beside the rows (Colin's idea, in place
+  of coloring the ticks). `rows.groups` reads the organ back from the row's
+  name, `Blood: K562`.
+
+- **Domains are not drawn**: 98% of the 3D Genome Browser's abut the next, so a
+  sample's row is a solid bar.
+- **Each sample has one transparent feature across every chromosome it has calls
+  on.** JBrowse draws no row for a sample with nothing drawn in view, so at
+  _SOX9_ the 87 of 93 blood samples without the boundary lost their rows, which
+  hid the difference. A `filter` on the mark drops the rows too.
+- **The ticks track is in `config-staging.json` only**
+  (`metadata.needsJBrowse5`, read by `withoutV5Only`): v4.3.0 has no row
+  display, and the plain one caps at 40 sections. v4.3.0 opens the share track
+  behind "Force load", its organs overlaid; the setting that lifts that is one
+  main calls legacy.
+- **The organs come from the composite's `metaDataUrl` table**, joined on
+  `primaryKey`, the end of the subtrack's name. `<key>.groups.json` is written
+  with the two files, so the config never names a row they lack.
+- **Sizes**: 11.3 MB and 1.5 MB for the 464 samples, 12 s each to write.
+
+UCSC's own "TAD boundary stability" (`tadsMcArthur`, 37 maps) stays: it has no
+organs, but its calls were made to be compared, which UCSC says the 3D Genome
+Browser's were not.
+
 ### A layered ENCODE track opens as rows where `ucscMixins` says so
 
 A `container multiWig` with `aggregate transparentOverlay` opens with its

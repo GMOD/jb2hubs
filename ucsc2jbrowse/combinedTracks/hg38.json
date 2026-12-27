@@ -35,5 +35,36 @@
     "composite": "recombRate2",
     "type": "bigWig",
     "display": "rows"
+  },
+  {
+    "composite": "tads3dgb",
+    "type": "bigBed",
+    "display": "rows",
+    "height": 600,
+    "replace": true,
+    "edges": {
+      "groupBy": "Organ",
+      "label": "TAD boundaries",
+      "note": "Most samples are cancers. UCSC cautions that the calls are not a consensus across samples",
+      "shareHeight": 340
+    }
+  },
+  {
+    "composite": "tadsEncode",
+    "type": "bigBed",
+    "display": "rows",
+    "height": 420,
+    "replace": true,
+    "edges": {
+      "groupBy": "Organ",
+      "label": "boundaries",
+      "shareHeight": 220
+    }
+  },
+  {
+    "composite": "tadsSchmitt",
+    "type": "bigBed",
+    "display": "rows",
+    "replace": true
   }
 ]

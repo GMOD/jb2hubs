@@ -61,6 +61,19 @@ describe('withoutV5Only', () => {
     )
   })
 
+  it('drops a track that says no older display can draw it', () => {
+    const { tracks } = withoutV5Only({
+      tracks: [
+        { trackId: 'rows', metadata: { needsJBrowse5: true } },
+        { trackId: 'share', metadata: { ucsc: {} } },
+      ],
+    })
+    assert.deepEqual(
+      tracks.map(t => t.trackId),
+      ['share'],
+    )
+  })
+
   it('leaves the config it was given alone', () => {
     const displays = [{ type: 'LinearMarkDisplay' }]
     withoutV5Only({ tracks: [{ trackId: 'alfa', displays }] })

@@ -5,5 +5,30 @@
     "display": "rows",
     "height": 300,
     "splitBy": "tissue"
+  },
+  {
+    "composite": "tads3dgb",
+    "type": "bigBed",
+    "display": "rows",
+    "height": 300,
+    "replace": true,
+    "edges": {
+      "groupBy": "Organ",
+      "label": "TAD boundaries",
+      "note": "UCSC cautions that the calls are not a consensus across samples",
+      "shareHeight": 120
+    }
+  },
+  {
+    "composite": "tadsEncode",
+    "type": "bigBed",
+    "display": "rows",
+    "height": 240,
+    "replace": true,
+    "edges": {
+      "groupBy": "Organ",
+      "label": "boundaries",
+      "shareHeight": 100
+    }
   }
 ]

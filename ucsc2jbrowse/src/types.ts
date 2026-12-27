@@ -46,6 +46,8 @@ export interface UcscTrack {
   metadata?: {
     addedByJBrowseTeam?: boolean
     multiWigContainer?: boolean
+    /** no display of v4.3.0 can draw it, so config.json leaves it out */
+    needsJBrowse5?: boolean
     kind?: string
     ucsc?: Record<string, unknown>
     annotationSource?: string
