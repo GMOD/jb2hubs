@@ -629,14 +629,15 @@ Since 2026-12-18 three gates keep them on one pipeline:
   no sidecar, a Minigraph-Cactus build, a `graphVcf` that a `build*SvCallset.sh`
   sourcing `mcSvCallset.sh` publishes, a lane track and a graph track that read
   the page's walk file, an aliased assembly for every compared haplotype the
-  lanes map, every graph file under `filePrefix` with no rGFA in the file table,
-  a tutorial, known alleles and examples. `pnpm check-pangenome-assets` holds
-  the haplotype rule exactly, against the walk header CI cannot read. Mouse,
-  cattle and tomato are on `ON_MINIGRAPH` (`pangenomePipeline.ts`) until their
-  rebuilds (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`). The list
-  only shrinks: the test names the only ids it may hold, and a listed dataset
-  that gains a `walksUrl` fails until it is removed. A walk dataset owes no
-  piece: dog's tutorial is the Dog10K SVs one.
+  lanes map, the page's list of moved copies on both of those tracks, every
+  graph file under `filePrefix` with no rGFA in the file table, a tutorial,
+  known alleles and examples. `pnpm check-pangenome-assets` holds the haplotype
+  rule exactly, against the walk header CI cannot read. Mouse, cattle and tomato
+  are on `ON_MINIGRAPH` (`pangenomePipeline.ts`) until their rebuilds
+  (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`). The list only
+  shrinks: the test names the only ids it may hold, and a listed dataset that
+  gains a `walksUrl` fails until it is removed. A walk dataset owes no piece:
+  dog's tutorial is the Dog10K SVs one.
 - **The claims gate sweeps every walk dataset.** `scripts/claimsGate.sh` refuses
   a deploy while gfa-to-tabix's `main` has no `gate-windows-<id>.jsonl` (HPRC's
   is `gate-windows.jsonl`) for a dataset whose page reads walks, since `gate.sh`
@@ -803,29 +804,30 @@ What its map and graph say:
     The graph may hold 1 to 4 bp between contig it left out and the next jump:
     it has 1 bp of fly's GUM_HiFi between 457 kb it lacks and 4.6 kb at
     chr2L:2.22 Mb that the haplotype has in those
-- **A copy the graph moved is no loss** (2026-12-25, `pangenomeMovedCopies.ts`).
-  Of two near-identical stretches side by side the graph has some haplotypes
-  skip one, and gives them it again right beside as sequence of their own. 342
-  of 462 read "4.9 kb deletion, 4.9 kb insertion" at HBG1 and HBG2, and their
-  contigs match both genes in line with GRCh38. A haplotype has no call at the
-  skip of a listed stretch and at the copy beside it, where the skip and the
-  copy are each four fifths of the stretch or more
-  - Whose copy moved is read at the stretch with its own length on either side,
-    since a window can end between the two. At chr15:75,264,811-75,337,642 16 of
-    107 haplotypes with "24 kb deletion" have the 24 kb just past the window
-  - The copy is the nearest gain of that size, or where there is none the
-    nearest pieces that make it up. Every other change nearby stays: at
-    chr19:39.9 Mb 461 of 462 haplotypes have 16 kb more 7 kb past the skip,
-    whether or not they skip the stretch
-  - The lists: 16 places on GRCh38, those of 300 with the lost sequence beside
-    the loss whose rows stated it and whose contigs, 3 to 6 a place, are in line
-    by `pangenome-config/inLineLosses.py`; and every skip in line of dog, fly
-    and Arabidopsis. Rice has no list yet
-  - The haplotypes that do lack the stretch keep their loss: 4 at HBG, and 438
-    at chr11:3.29-3.34 Mb
-  - The page's graph still draws the skip and the copy beside it
-  - A rule for every place is to replace the lists: a loss with a gain of its
-    length within a fiftieth of that from its end is one copy that moved
+- **A copy the graph moved is no loss** (`pangenomeMovedCopies.ts`). The graph
+  can have a haplotype skip a stretch of the reference that its own contig has a
+  little further on, or in the same place turned round, and give it the stretch
+  there as sequence of its own. The walks then read as a deletion and an
+  insertion. All 462 haplotypes have 22 kb of chr11:1,894,044 turned round 24 kb
+  further on, and their rows read "22 kb replaced by 1 bp, 79 bp replaced by 24
+  kb".
+  - The walks don't tell such a haplotype from one that lacks the stretch. A
+    list made from the contigs does: it names those that have it near by. It is
+    hosted beside the walk file
+    ([its format](https://github.com/GMOD/gfa-to-tabix/blob/main/docs/moved-copies.md)),
+    `pangenome-config/movedCopies/` makes it, and `@gmod/gfa-tabix` reads it
+  - A haplotype that the list names has no call where it skips the stretch and
+    where its copy stands. One that it doesn't name keeps its loss: 215 lack an
+    SVA at chr6:33,058,945 and have another of that family 1.7 kb further on
+  - Where the list can't be read, or was made for another graph, the page says
+    that the window could not be read. Without the list any loss may be false
+  - A dataset names its list as `movedCopiesUrl`, and the graph track and the
+    lanes track of its JBrowse config name the same one as `movedCopies`. Human
+    has one. Dog, fly and Arabidopsis go by the stretches built into
+    `pangenomeMovedCopies.generated.ts` until theirs is hosted, and rice by
+    none. That file and what reads it go with the last of them
+  - The page's own graph reads no list. It says that haplotypes skip a stretch,
+    and not that they lost it
 - **A deletion or an insertion has 0 bp on its other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.
