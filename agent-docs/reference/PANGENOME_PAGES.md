@@ -1568,14 +1568,13 @@ per record.** `website/pangenome-config/buildHprcSvCallset.sh` splits it
 more or that vcfwave flags as an inversion, drops CHM13, writes vcfwave's `INV`
 flag as `SVTYPE=INV`, merges the alleles of one event, takes out what the
 haplotypes' own contigs do not bear out (below), and publishes the result beside
-the sidecar. vcfwave realigns each bubble allele to the
-reference, so a deletion spans the bases it removes and an insertion sits at one
-base. The display draws an insertion at that base, colors cells by its `svType`
-preset, and draws a variant lane of marks above the rows, with labels off
-because a record's ID is its graph path. `pgbi.vcf.gz`, PanGenie's input, holds
-whole bubble alleles instead, so a 6 kb REF against a 40 kb ALT draws an
-insertion as a block over reference the haplotype keeps. Measured on wave
-(2026-10-09):
+the sidecar. vcfwave realigns each bubble allele to the reference, so a deletion
+spans the bases it removes and an insertion sits at one base. The display draws
+an insertion at that base, colors cells by its `svType` preset, and draws a
+variant lane of marks above the rows, with labels off because a record's ID is
+its graph path. `pgbi.vcf.gz`, PanGenie's input, holds whole bubble alleles
+instead, so a 6 kb REF against a 40 kb ALT draws an insertion as a block over
+reference the haplotype keeps. Measured on wave (2026-10-09):
 
 - **HP's 1.7 kb deletion is there**, in 190 haplotypes, with no top-level
   filter.
@@ -1603,8 +1602,8 @@ insertion as a block over reference the haplotype keeps. Measured on wave
   panel.
 
 **Format v7 of the human table is held to the list of moved copies
-(2026-12-27).** v6 had GSTM1 lost in 390 haplotypes, and 84 of them have it
-20 bp further on. `movedCopyAlleles.sh` takes such genotypes away (`.`), and
+(2026-12-27).** v6 had GSTM1 lost in 390 haplotypes, and 84 of them have it 20
+bp further on. `movedCopyAlleles.sh` takes such genotypes away (`.`), and
 `mcSvCallset.sh` runs it for a graph that has a list (gfa-to-tabix
 `docs/moved-copies.md`), which only human's has.
 

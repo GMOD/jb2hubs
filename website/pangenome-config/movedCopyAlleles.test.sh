@@ -29,9 +29,10 @@ long() { printf "%$1s" '' | tr ' ' "${2:-C}"; }
 
 # Three bubbles of the graph: 100 to 5,000, 6,100 to 6,200 and 7,100 to 9,900. a skips the 2 kb
 # from 1,000 to 3,000 and has them at 6,150, and lacks 600 bp from 3,500 on. b skips the 2 kb and
-# has no copy. c has 2 kb more at 6,150 and nothing less. d turns round from 7,200 to 9,200. e
+# has no copy. c has 2 kb more at 6,150 and nothing less. d turns round from 7,200 to 9,200, on
+# two contigs. e
 # skips that on one contig and walks it on another. f lacks 1,500 bp further on, and g has 98 bp
-# of its own where it turns round, and h 1,900. The bubble from 950 to 2,000 has half of a's skip
+# of its own where it turns round, and h 1,900. i walks 7,200 to 9,200 twice. The bubble from 950 to 2,000 has half of a's skip
 tabs >"$tmp/runs" <<'RUNS'
 node 1 0 100
 node 9 5000 5100
@@ -56,6 +57,10 @@ node 31 2000 2100
 0 7200 0 7200 +
 7200 9200 7200 9200 -
 9200 10000 9200 10000 +
+>d#1#l
+0 200 7000 7200 +
+200 2200 7200 9200 -
+2200 2300 9200 9300 +
 >e#1#k
 0 7200 0 7200 +
 7200 8000 9200 10000 +
@@ -72,6 +77,9 @@ node 31 2000 2100
 0 7200 0 7200 +
 7200 9200 7200 9200 -
 11100 11900 9200 10000 +
+>i#1#k
+0 9200 0 9200 +
+9200 12000 7200 10000 +
 RUNS
 gzip >"$tmp/list.gz" <<LIST
 # Stretches
@@ -127,9 +135,11 @@ check 'a loss that the walk bears out stays' \
 
 alleles() { grep -v '^#' | awk '{ print $2, length($4), length($5) }'; }
 trimmed() {
-  printf '%s\n' '#CHROM POS ID REF ALT QUAL FILTER INFO FORMAT f' "$@" | tabs |
+  printf '%s\n' "#CHROM POS ID REF ALT QUAL FILTER INFO FORMAT ${sample:-f}" "$@" | tabs |
     python3 -I "$here/movedCopyAlleles.py" "$tmp/list.gz" "$tmp/runs" 2>"$tmp/said" | alleles
 }
+check 'a gain that is the reference walked once more stays' '9201 1 2001' \
+  "$(sample=i trimmed "$(gain 9201 '>20>29' 2000) 1|0")"
 check 'an allele is cut to its change' '7103 61 1' \
   "$(trimmed "chr1 7101 >20>29 AGT$(long 60)GATTACA AGTGATTACA . . . GT 1|0")"
 check 'an inversion is left as it is' '7101 8 9' \

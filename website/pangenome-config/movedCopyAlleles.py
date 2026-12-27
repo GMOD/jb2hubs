@@ -48,6 +48,18 @@ def haplotype_of(path):
     return '#'.join(path.split('#')[:2])
 
 
+def joined(spans):
+    """Spans in order with those that touch made one, and what lies in two"""
+    whole, twice = [], []
+    for start, end in sorted(spans):
+        if whole and start <= whole[-1][1]:
+            twice.append((start, min(end, whole[-1][1])))
+            whole[-1][1] = max(whole[-1][1], end)
+        else:
+            whole.append([start, end])
+    return whole, twice
+
+
 def cut_to_change(pos, ref, alt):
     """POS, REF and ALT without what the two share, but for the base a change is anchored on. What
     they share at the end goes first, so a change in a repeat stands as far left as it can"""
@@ -63,46 +75,47 @@ def cut_to_change(pos, ref, alt):
 
 
 class Walks:
-    """What runs.cpp prints: where nodes are, and of each haplotype the reference that it walks, its
-    changes, each as the reference left out and the bases of its own, and all bases of its own, those
-    where it turns round or steps back too"""
+    """What runs.cpp prints: where nodes are, and of each haplotype the reference that it walks and
+    its changes, each as the reference left out and the bases of its own. `more` has what each of
+    its contigs has beyond the reference walked once, as (start, end, bases): its own bases, those
+    where it turns round or steps back too, and what it walks once more"""
 
     def __init__(self, lines):
         self.nodes = {}
         self.changes = collections.defaultdict(set)
-        self.own = collections.defaultdict(set)
-        runs = collections.defaultdict(list)
-        haplotype = before = None
+        self.more = collections.defaultdict(list)
+        self.walked = collections.defaultdict(list)
+        haplotype, runs = None, []
         for line in lines:
             if line.startswith('node\t'):
                 _, node, start, end = line.split('\t')
                 self.nodes[node] = int(start), int(end)
             elif line.startswith('>'):
-                haplotype, before = haplotype_of(line[1:].rstrip('\n')), None
+                self.contig(haplotype, runs)
+                haplotype, runs = haplotype_of(line[1:].rstrip('\n')), []
             else:
                 *numbers, strand = line.rstrip('\n').split('\t')
-                at, to, start, end = map(int, numbers)
-                runs[haplotype].append((start, end))
-                if before:
-                    leaves = before[2] if before[3] == '+' else before[1]
-                    rejoins = start if strand == '+' else end
-                    left, right = sorted((leaves, rejoins))
-                    change = Change(left, right, at - before[0])
-                    self.own[haplotype].add(change)
-                    if before[3] == strand and (leaves, rejoins) == ((left, right) if strand == '+' else (right, left)):
-                        self.changes[haplotype].add(change)
-                before = to, start, end, strand
+                runs.append((*map(int, numbers), strand))
+        self.contig(haplotype, runs)
         self.changes = {h: sorted(changes) for h, changes in self.changes.items()}
-        # the reference walked, and what of it is walked once more
-        self.walked, self.again = {}, {}
-        for h, spans in runs.items():
-            joined, again = self.walked[h], self.again[h] = [], []
-            for start, end in sorted(spans):
-                if joined and start <= joined[-1][1]:
-                    again.append((start, min(end, joined[-1][1])))
-                    joined[-1][1] = max(joined[-1][1], end)
-                else:
-                    joined.append([start, end])
+        self.walked = {h: joined(spans)[0] for h, spans in self.walked.items()}
+
+    def contig(self, haplotype, runs):
+        """`runs` has where each starts and ends on the contig and on the reference, and its strand"""
+        if not runs:
+            return
+        more = []
+        for (_, left, *before), (right, _, *after) in zip(runs, runs[1:]):
+            leaves = before[1] if before[2] == '+' else before[0]
+            rejoins = after[0] if after[2] == '+' else after[1]
+            change = Change(*sorted((leaves, rejoins)), right - left)
+            more.append(change)
+            if before[2] == after[2] and (leaves <= rejoins if after[2] == '+' else leaves >= rejoins):
+                self.changes[haplotype].add(change)
+        spans = [(start, end) for _, _, start, end, _ in runs]
+        more += [(start, end, None) for start, end in joined(spans)[1]]
+        self.more[haplotype].append(more)
+        self.walked[haplotype] += spans
 
     def bubbles(self, record_id):
         """The reference inside each bubble that an ID names"""
@@ -140,15 +153,16 @@ class Walks:
         return end - start - self.within(self.walked.get(haplotype, []), start, end)
 
     def of_its_own(self, haplotype, bubbles):
-        """Bases that it has in bubbles beyond the reference walked once"""
-        out = sum(
-            change.own
-            for change in self.own.get(haplotype, [])
-            if any(low <= change.start and change.end <= high for low, high in bubbles)
-        )
-        for low, high in bubbles:
-            out += sum(max(0, min(end, high) - max(start, low)) for start, end in self.again.get(haplotype, []))
-        return out
+        """Bases that one contig of it has in bubbles beyond the reference walked once"""
+
+        def bases(more, low, high):
+            for start, end, own in more:
+                if own is None:
+                    yield max(0, min(end, high) - max(start, low))
+                elif low <= start and end <= high:
+                    yield own
+
+        return max((sum(sum(bases(more, *bubble)) for bubble in bubbles) for more in self.more[haplotype]), default=0)
 
 
 def read_list(path, chrom):
