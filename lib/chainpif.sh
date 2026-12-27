@@ -221,6 +221,15 @@ pif_current() {
   [ -f "$1" ] && [ -f "$1.csi" ] && pif_stamp_current "$1.format"
 }
 
+# $1: cached PIF path  $2: its copy's path. True when the copy and its index
+# exist and the copy was made after the cached PIF. A PIF is stamped before it
+# is copied, so where a copy fails the stamp is current and the destination still
+# holds the previous PIF, which is older than the cached one. cp dates a copy
+# when it is made, so every finished copy is the newer of the two.
+pif_copied() {
+  [ -f "$2" ] && [ -f "$2.csi" ] && ! [ "$1" -nt "$2" ]
+}
+
 # Copies a PIF file and its index to a destination directory.
 # $1: source PIF path  $2: destination directory
 copy_pif_files() {
@@ -233,9 +242,10 @@ copy_pif_files() {
   mv "$dest_dir/.$name.csi.tmp" "$dest_dir/$name.csi"
 }
 
-# Runs the full pipeline for one chain file: skip if the PIF already exists in
-# the destination, otherwise download, convert, and copy it. Set REBUILD_PIFS to a
-# non-empty value to force a rebuild even when outputs already exist.
+# Runs the full pipeline for one chain file: download, convert and copy it, or
+# only copy it when the cached PIF is current and the destination lacks it, or
+# nothing when both are. Set REBUILD_PIFS to a non-empty value to force a rebuild
+# even when outputs already exist.
 # $1: file URL  $2: filename  $3: extension to strip  $4: destination directory
 process_chain_file() {
   local file_url="$1" filename="$2" ext_to_remove="$3" dest_dir="$4"
@@ -245,12 +255,15 @@ process_chain_file() {
   pif_path="${paths[1]}"
   pif_filename=$(basename "$pif_path")
 
-  if [[ -z "${REBUILD_PIFS:-}" && -f "$dest_dir/$pif_filename" && -f "$dest_dir/$pif_filename.csi" ]] && pif_current "$pif_path"; then
-    log_info "PIF file $pif_filename already exists, skipping"
-  else
+  if [ -n "${REBUILD_PIFS:-}" ] || ! pif_current "$pif_path"; then
     download_file "$file_url" "$chain_path"
     create_pif "$chain_path" "$pif_path" "$file_url"
     copy_pif_files "$pif_path" "$dest_dir"
+  elif ! pif_copied "$pif_path" "$dest_dir/$pif_filename"; then
+    log_info "Copying the cached $pif_filename to $dest_dir"
+    copy_pif_files "$pif_path" "$dest_dir"
+  else
+    log_info "PIF file $pif_filename already exists, skipping"
   fi
 }
 

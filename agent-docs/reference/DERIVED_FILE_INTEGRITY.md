@@ -258,7 +258,9 @@ chains.
   CLI bump that keeps the format rebuilds nothing. jbrowse-components ADR-235
   makes that safe: a PIF's uncompressed bytes follow its format version, pinned
   by golden files, and the header no longer names the CLI. The stamp is stored
-  only in `/mnt/sdb/cdiesh/pifs`, never beside the uploaded copy.
+  only in `/mnt/sdb/cdiesh/pifs`, never beside the uploaded copy. It is written
+  before the PIF is copied to the built tree, so a failed copy shows only in the
+  dates: `pif_copied` copies again when the cached PIF is newer than its copy.
 
 The stamp comparison is also the genark liftOver gate, which runs once per hub
 over all 52,722 hubs, so a `$(…)` in it is expensive. The CLI-version stamp this

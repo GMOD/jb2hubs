@@ -271,6 +271,48 @@ check "copy_pif_files: replaces the PIF and its index" "new newidx" \
 check "copy_pif_files: leaves no temp files" "p.pif.gz p.pif.gz.csi" \
   "$(find "$tmp/dest" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
 
+# process_chain_file: the cached PIF is stamped before it is copied, so a copy
+# that failed must be found by the copy's age, and repaired without a rebuild.
+real_create_pif=$(declare -f create_pif)
+create_pif() {
+  echo built >>"$tmp/built"
+  echo rebuilt >"$2"
+  echo rebuiltidx >"$2.csi"
+  write_pif_stamp "$2.format"
+}
+CHAINS_DIR="$tmp/chains" PIFS_DIR="$tmp/pifs"
+mkdir "$CHAINS_DIR" "$PIFS_DIR" "$tmp/live"
+echo new >"$PIFS_DIR/q.pif.gz"
+echo newidx >"$PIFS_DIR/q.pif.gz.csi"
+write_pif_stamp "$PIFS_DIR/q.pif.gz.format"
+echo old >"$tmp/live/q.pif.gz"
+echo oldidx >"$tmp/live/q.pif.gz.csi"
+touch -d '1 hour ago' "$tmp/live/q.pif.gz" "$tmp/live/q.pif.gz.csi"
+: >"$tmp/built"
+run_chain() { (process_chain_file https://x/q.chain.gz q.chain.gz .chain.gz "$tmp/live") >/dev/null 2>&1; }
+live() { echo "$(cat "$tmp/live/q.pif.gz" "$tmp/live/q.pif.gz.csi" | paste -sd ' ') builds=$(wc -l <"$tmp/built")"; }
+
+cp() { return 1; }
+run_chain
+check "process_chain_file: a failed copy fails the chain" "1 old oldidx builds=0" "$? $(live)"
+unset -f cp
+run_chain
+check "process_chain_file: and the next run copies again, without a rebuild" "0 new newidx builds=0" "$? $(live)"
+before=$(stat -c %i "$tmp/live/q.pif.gz")
+run_chain
+check "process_chain_file: a finished copy is not copied again" "$before" "$(stat -c %i "$tmp/live/q.pif.gz")"
+touch -r "$PIFS_DIR/q.pif.gz" "$tmp/live/q.pif.gz"
+run_chain
+check "process_chain_file: nor is one that kept the cached PIF's date" "$before" "$(stat -c %i "$tmp/live/q.pif.gz")"
+rm "$tmp/live/q.pif.gz.csi"
+run_chain
+check "process_chain_file: a missing index is copied without a rebuild" "new newidx builds=0" "$(live)"
+echo "pif v1" >"$PIFS_DIR/q.pif.gz.format"
+run_chain
+check "process_chain_file: another format's PIF is rebuilt and copied" "rebuilt rebuiltidx builds=1" "$(live)"
+eval "$real_create_pif"
+unset -f run_chain live
+
 # One failing chain must not stop the ones after it, and must fail the batch.
 mkdir "$tmp/batch"
 process_chain_file() {
