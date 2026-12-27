@@ -1,30 +1,29 @@
 ---
 name: catch-main-spelling-renames
 description:
-  About 16 commits in one fortnight chased config spellings JBrowse main had
-  renamed. Make check-pangenome-launches and check-config-compat's main host
-  fail when main logs that it lifted a legacy key; a WIP start sits on branch
-  main-spellings.
+  check-config-compat fails when JBrowse main logs that it dropped a setting.
+  The pangenome launch check does not yet, and one duplicate setting is left.
 metadata:
   category: ready
   area: scripts
   first_move:
-    "Rebase main-spellings and check droppedSpellings.mjs's patterns against
-    main's current warnings."
+    "Add watchDroppedSpellings to checkPangenomeLaunches.mjs's page, for --host
+    main."
   order: 1
 ---
 
-# Catch JBrowse main's renames automatically
+# Catch JBrowse main's renames in the launch check too
 
-JBrowse `main` lifts an old spelling with only a console line, so a renamed key
-ships unnoticed until someone reads the console. About 16 commits in the
-2026-11-08 review period chased renamed config spellings by hand.
+JBrowse `main` loads a config or session without a key it does not read, and
+says so in one console line. `scripts/droppedSpellings.mjs` reads those lines,
+and `check-config-compat` fails on them for `main` since 2026-12-27; hg38 and
+the GenArk hub it boots had none. It sees the tracks it opens, one of each
+shape.
 
-- **The start:** branch `main-spellings` (three WIP commits, 2026-11-08) adds
-  `scripts/droppedSpellings.mjs`, which collects `main`'s dropped-key warnings
-  in both `check-pangenome-launches` and `check-config-compat`, and accepts only
-  the `init` nesting v4.3.0 needs. Its last commit also rewrites the
-  website-refactors handoff, now deleted; drop that part.
+- **The launch check:** call `watchDroppedSpellings(page)` in
+  `checkPangenomeLaunches.mjs` where `--host` is `main`, and push each line to
+  `problems`. Branch `main-spellings` (2026-11-08) has the three lines; the rest
+  of that branch is done or superseded.
 - **The shape to keep:** `pangenomeDataset.ts` states intent, and
   `graphVcfTrack` (`pangenomeLinks.ts`) is the only writer of JBrowse spellings.
 - **A duplicate to fold in:** the bovine row settings are in both
