@@ -1371,8 +1371,8 @@ with a change the graph can place. Clicking a row relights the same drawing.
   draws: CFHR3 and CFHR1 sit under the deletion's arc, FLNA and EMD on the
   inverted stretch. Colin picked the named genes over all of them (2026-11-25).
   A gene on an insertion's loop is named from the gene files of five of the
-  haplotypes that take it (`pangenomeHaplotypeGenes.ts`, human alone), where
-  more than half of them have it, and not on a loop fewer than five take. It is
+  haplotypes that take it (`pangenomeHaplotypeGenes.ts`, human alone), where all
+  five have it, and not on a loop fewer than five take. It is
   the name alone: the page counts no haplotypes, and at C4, FCGR and GSTM1,
   where the graph takes one copy for another, it draws no graph to name.
 - **Up to four rows are lit, each as wide as its share** (`litRows`,
