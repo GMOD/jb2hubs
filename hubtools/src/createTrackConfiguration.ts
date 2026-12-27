@@ -11,6 +11,7 @@ import {
   inheritedSetting,
   parentName,
 } from './trackUtils.ts'
+import { withCorrectLabels } from './upstreamLabels.ts'
 import { resolve } from './util.ts'
 
 import type { SampleAssemblyResolver } from './mafSamples.ts'
@@ -110,14 +111,14 @@ export function createTrackConfiguration({
   assemblyName: string
   resolveSampleAssembly?: SampleAssemblyResolver
 }) {
+  const data = withCorrectLabels(track.data)
   const conf = makeTrackConfig({
-    track,
+    data,
     trackDbUrl,
     trackDb,
     assemblyName,
     resolveSampleAssembly,
   })
-  const { data } = track
   const { group, html } = data
   const parentTracks = extractParentTracks(trackName, trackDb)
   const effectiveGroup =
@@ -128,7 +129,9 @@ export function createTrackConfiguration({
         metadata: {
           ...subGroupMetadata(
             Object.fromEntries(
-              [...parentTracks, track].flatMap(p => Object.entries(p.data)),
+              [...parentTracks.map(p => p.data), data].flatMap(d =>
+                Object.entries(d),
+              ),
             ),
           ),
           ...kindMetadata(conf.type, [
@@ -160,19 +163,18 @@ export function createTrackConfiguration({
 }
 
 function makeTrackConfig({
-  track,
+  data,
   trackDbUrl,
   trackDb,
   assemblyName,
   resolveSampleAssembly,
 }: {
-  track: RaStanza
+  data: RaStanza['data']
   trackDbUrl: string
   trackDb: TrackDbFile
   assemblyName: string
   resolveSampleAssembly?: SampleAssemblyResolver
 }) {
-  const { data } = track
   const bigDataUrlPre = data.bigDataUrl ?? ''
   const bigDataIdx = data.bigDataIndex ?? ''
   if (bigDataIdx) {
