@@ -17,6 +17,9 @@
 #                           # from cached downloads, then rebuild all configs.
 #                           # Hours; a converter change alone does not need it.
 #                           # Does not re-pull NCBI GFFs unless FETCH_UPDATES=1.
+#   ACCEPT_NEW_TRACKS="hg38" ./run.sh --upload-only
+#                           # Ship a config the track-growth gate stopped, once
+#                           # its new tracks are looked at
 #   REBUILD_PIFS=1 ./run.sh # Rebuild every PIF; a PIF format bump does so unasked.
 #   ./run.sh --staging      # Build + deploy website to staging only. Skips S3
 #                           # data upload and git commit/push; staging reads the
@@ -209,9 +212,11 @@ fi
 
 # Runs one pre-upload check. Exit 2 means the check could not run (nothing to
 # check against), which blocks too but needs a different fix than a finding.
+# GATE_ACCEPT names the variable that lets this gate alone past, where it has one.
 # Usage: run_gate <what> <could-not-run hint, or ""> <failure> <cmd...>
 run_gate() {
   local what="$1" cannot_run="$2" failure="$3" rc=0
+  local accept="${GATE_ACCEPT:-SKIP_CONFIG_GATE=1}"
   shift 3
   echo "Pre-upload gate: checking $what..."
   "$@" || rc=$?
@@ -222,7 +227,7 @@ run_gate() {
     echo "Gate failed to run, so it checked nothing: $cannot_run Re-run with"
     echo "SKIP_CONFIG_GATE=1 to upload unchecked."
   else
-    echo "Gate failed: $failure Re-run with SKIP_CONFIG_GATE=1 if you accept that."
+    echo "Gate failed: $failure Re-run with $accept if you accept that."
   fi
   return 1
 }
@@ -260,6 +265,11 @@ gate_configs() {
     "checkOrphanConfigs found no genome list or no configs. Pass --list or set UCSC_BUILT_DIR." \
     "a config names a db the UCSC genome list does not have. For a configs/ file, delete it and its configs-minimal/ twin; for a \$UCSC_BUILT_DIR/<db>/ directory, delete the directory, so the next uploadAll.sh drops /ucsc/<db>/ from the bucket." \
     node scripts/checkOrphanConfigs.mjs || return 1
+  GATE_ACCEPT="ACCEPT_NEW_TRACKS as printed above" \
+    run_gate "how many tracks each config gained" \
+    "checkTrackGrowth could not read the configs or their committed versions." \
+    "a config gained more tracks than a reader should have to scroll past." \
+    node scripts/checkTrackGrowth.mjs || return 1
   run_gate "every plugin url the configs name" "" \
     "a plugin url is broken, and uploading would error-page every config that names it." \
     node scripts/checkPluginUrls.mjs || return 1
@@ -465,6 +475,7 @@ elif [ "$DRY_RUN" = false ]; then
   # Each gate a SKIP_* variable let past, so a skipped check is on record
   GATES="pangenome gate: $PANGENOME_GATE"
   [ -n "${SKIP_CONFIG_GATE:-}" ] && GATES="$GATES | config gates: SKIPPED by SKIP_CONFIG_GATE=1"
+  [ -n "${ACCEPT_NEW_TRACKS:-}" ] && GATES="$GATES | new tracks accepted for: $ACCEPT_NEW_TRACKS"
   [ -f genark2jbrowse/.bucket-listing-kept ] && GATES="$GATES | UCSC bucket listing: FAILED, GenArk built from the last one"
   log "=== RUN SUMMARY === genark data: $(describe "$GENARK_CHANGED") | ucsc data: $(describe "$UCSC_CHANGED") | website source: $(describe "$WEBSITE_CHANGED") | website deployed: $WEBSITE_DEPLOYED | staging deployed: $STAGING_DEPLOYED | $LOAD_TIMES | $GATES"
 
