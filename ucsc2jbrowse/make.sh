@@ -92,7 +92,7 @@ build_and_collect_configs() {
   node src/buildConfigs.ts "$UCSC_BUILT_DIR" "$UCSC_DOWNLOADS_DIR" >"$NEEDS_INDEX_FILE"
 
   log "Text indexing..."
-  ./textIndex.sh <"$NEEDS_INDEX_FILE"
+  ../lib/textIndex.sh 8 <"$NEEDS_INDEX_FILE"
 
   # Only names the current UCSC genome list recognizes. UCSC_BUILT_DIR is not
   # guaranteed to hold only assemblies -- configs/renames.json was a `renames`
@@ -205,13 +205,10 @@ PIPELINE_HASH=$(source_tree_hash "$SCRIPT_DIR/.." "${PIPELINE_SOURCES[@]}")
 DERIVATION_SOURCES=(
   lib/derive.sh
   ucsc2jbrowse/src/utils
-  ucsc2jbrowse/src/bedLike.ts
-  ucsc2jbrowse/src/rmskLike.ts
+  ucsc2jbrowse/src/tableToBed.ts
   ucsc2jbrowse/src/genePredToGff.ts
   hubtools/src/ncbiGffAnnotation.ts
-  ucsc2jbrowse/createBedTracksForGoldenPath.sh
-  ucsc2jbrowse/createRmskTracksForGoldenPath.sh
-  ucsc2jbrowse/createGeneTracksForGoldenPath.sh
+  ucsc2jbrowse/deriveTables.sh
 )
 DERIVATION_HASH=$(source_tree_hash "$SCRIPT_DIR/.." "${DERIVATION_SOURCES[@]}")
 DERIVATION_STAMP="$UCSC_BUILT_DIR/.derivation_hash"
@@ -657,17 +654,17 @@ if [ "${#CHANGED_DL_DIRS[@]}" -gt 0 ]; then
   ./createTracksJsonForGoldenPath.sh "${CHANGED_DL_DIRS[@]}"
 
   log "Creating BED tracks..."
-  ./createBedTracksForGoldenPath.sh "${CHANGED_DL_DIRS[@]}"
+  ./deriveTables.sh bed "${CHANGED_DL_DIRS[@]}"
 
   log "Creating RepeatMasker tracks..."
-  ./createRmskTracksForGoldenPath.sh "${CHANGED_DL_DIRS[@]}"
+  ./deriveTables.sh rmsk "${CHANGED_DL_DIRS[@]}"
 else
   log "Skipping per-assembly track derivation (no changes detected)"
 fi
 
 if [ "${#GENE_DL_DIRS[@]}" -gt 0 ]; then
   log "Creating gene tracks..."
-  ./createGeneTracksForGoldenPath.sh "${GENE_DL_DIRS[@]}"
+  ./deriveTables.sh genes "${GENE_DL_DIRS[@]}"
 fi
 settle_pending_gffs "$ASSEMBLY_FAILURES_FILE"
 

@@ -6,6 +6,7 @@ import { readNcbiGffAnnotation } from 'hubtools'
 import { encodeGffAttribute } from './utils/encodeGffAttribute.ts'
 import { getColNames } from './utils/getColNames.ts'
 import { gzLines, tableRows } from './utils/gzLines.ts'
+import { Output } from './utils/output.ts'
 import { parseTableLine } from './utils/parseTableLine.ts'
 
 import type { NcbiGffAnnotation } from 'hubtools'
@@ -496,28 +497,6 @@ async function* genePreds(sqlFile: string, txtGzFile: string) {
   const { colNames } = getColNames(fs.readFileSync(sqlFile, 'utf8'))
   for await (const line of tableRows(txtGzFile)) {
     yield parseGenePred(parseTableLine(line, colNames))
-  }
-}
-
-class Output {
-  private chunks: string[] = []
-  private size = 0
-
-  async write(line: string) {
-    this.chunks.push(line, '\n')
-    this.size += line.length + 1
-    if (this.size > 1 << 20) {
-      await this.flush()
-    }
-  }
-
-  async flush() {
-    const text = this.chunks.join('')
-    this.chunks = []
-    this.size = 0
-    if (!process.stdout.write(text)) {
-      await new Promise(resolve => process.stdout.once('drain', resolve))
-    }
   }
 }
 

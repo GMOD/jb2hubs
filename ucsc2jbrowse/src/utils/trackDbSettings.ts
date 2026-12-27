@@ -1,4 +1,4 @@
-import { splitOnFirst } from 'hubtools'
+import { parentOf, splitOnFirst } from 'hubtools'
 
 import type { TrackDbEntry } from '../types.ts'
 
@@ -19,10 +19,9 @@ export function parseTrackDbSettings(settings: string): Record<string, string> {
   )
 }
 
-/** `parent <track> [on|off]` -> `<track>`, or undefined when there is none. */
-export function parentTrackName(settings: Record<string, string>) {
-  return settings.parent ? splitOnFirst(settings.parent, ' ')[0] : undefined
-}
+/** The parent track's name, however trackDb writes it, or undefined. */
+export const parentTrackName = (settings: Record<string, string>) =>
+  parentOf(settings) || undefined
 
 /** A table's name and its parents' names, nearest first. */
 export function trackDbLineage(

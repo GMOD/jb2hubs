@@ -54,7 +54,7 @@ encodeEgaspFullGenemark, `hg16` pseudoYale and `tetNig1` hoxGenes.
 
 UCSC's data broke them in two ways, and each makes `bed2gff` fail. A failing
 derivation also loses every gene track after it in that assembly, because
-`process_assembly` in `createGeneTracksForGoldenPath.sh` runs under `set -e`.
+`process_assembly` in `deriveTables.sh` runs under `set -e`.
 
 - **Exons that run backwards.** 9 of galGal2's xenoRefGene rows have an
   `exonEnds` entry smaller than its `exonStarts` partner (`NM_017037`'s seventh
@@ -327,11 +327,11 @@ cached half answered with the wrong records until the run's invalidation.
 
 `JBROWSE_CLI` was defined in `lib/chainpif.sh`, which only the PIF path sources.
 The other six invocations called a bare `jbrowse`, which resolved to whatever a
-global install happened to be: `sort-gff` in `createGeneTracksForGoldenPath.sh`
-(×2), `downloadGencode.sh`, `downloadNcbiGff.sh` and `processGffFiles.sh`, and
-`text-index` in both `textIndex.sh`. The global was 4.2.1 while `package.json`
-named 5.0.0-beta.2, so a version no file in this repo pins wrote every GFF in
-both corpora and every trix index, and a `pnpm install` changed none of it. The
+global install happened to be: `sort-gff` in the gene track script (×2),
+`downloadGencode.sh`, `downloadNcbiGff.sh` and `processGffFiles.sh`, and
+`text-index` in `textIndex.sh`. The global was 4.2.1 while `package.json` named
+5.0.0-beta.2, so a version no file in this repo pins wrote every GFF in both
+corpora and every trix index, and a `pnpm install` changed none of it. The
 definition is now in `lib/common.sh`, which all of them source, and
 `chainpif.sh` reads it from there instead of keeping a second copy of the path.
 

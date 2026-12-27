@@ -443,13 +443,13 @@ vendored bed2gff on 2026-10-28. BED12 has no slot for exonFrames, tags or
   - Curated sets hardly move: no row of hg19 ensGene, one gene of hg38
     ncbiRefSeq (LINC02197, on a fix contig), 2% of mm9 refGene's genes.
 - **A gene set UCSC names by id takes its symbols from UCSC's own table**
-  (`symbol_table` in `createGeneTracksForGoldenPath.sh`): `ensemblToGeneName`
-  for ensGene, `kgXref` for knownGene, `flyBase2004Xref` for flyBaseGene,
-  `sgdToName` for sgdGene and yeast's ensGene, `orfToGene` for sangerGene. mm9's
-  Xkr4 read ENSMUSG00000051951 and uc007aeu.1-gene. The symbol is the gene's
-  Name; its ID and gene_id stay the source's. 104 of the 127 genomes with
-  ensGene have the table. It names every gene of mm9, hg18 and hg19, 47 to 100%
-  of the other 23 measured but hetGla1 (8%), and no gene has two symbols.
+  (`symbol_table` in `deriveTables.sh`): `ensemblToGeneName` for ensGene,
+  `kgXref` for knownGene, `flyBase2004Xref` for flyBaseGene, `sgdToName` for
+  sgdGene and yeast's ensGene, `orfToGene` for sangerGene. mm9's Xkr4 read
+  ENSMUSG00000051951 and uc007aeu.1-gene. The symbol is the gene's Name; its ID
+  and gene_id stay the source's. 104 of the 127 genomes with ensGene have the
+  table. It names every gene of mm9, hg18 and hg19, 47 to 100% of the other 23
+  measured but hetGla1 (8%), and no gene has two symbols.
 - **The NCBI GFF download runs before gene derivation.** A db whose GFF was just
   fetched re-derives its gene tracks even when its trackDb has not moved. The
   rebuild stamp hashes the table, the Link table, the symbol table and the GFF.

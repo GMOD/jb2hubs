@@ -85,7 +85,7 @@ build_configs() {
   node src/buildConfigsBatch.ts "$@" <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
 
   log "Text indexing NCBI GFF tracks..."
-  ./textIndex.sh <"$NEEDS_INDEX_FILE"
+  ../lib/textIndex.sh 16 <"$NEEDS_INDEX_FILE"
 }
 
 list_hubs() {

@@ -36,6 +36,20 @@ export const upstreamUrl = (url: string) =>
         .replaceAll('%2B', '+')
     : url
 
+// JBrowse derives these from a bare file name, so a file is no use without one
+const IMPLIED_INDEX: [ending: string, index: string][] = [
+  ['.bam', '.bai'],
+  ['.vcf.gz', '.tbi'],
+]
+
+/** A file, and the index JBrowse looks for beside it, if any. */
+export const withImpliedIndex = (file: string) => [
+  file,
+  ...IMPLIED_INDEX.filter(([ending]) => file.endsWith(ending)).map(
+    ([, index]) => file + index,
+  ),
+]
+
 type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
 async function inBucket(url: string, fetchFile: Fetch, retryDelayMs: number) {
@@ -112,7 +126,7 @@ export function moveToUcscBucket(
   return [...left]
 }
 
-/** {@link moveToUcscBucket}, asking the bucket for each file. */
+/** {@link moveToUcscBucket}, asking the bucket for each file and its index. */
 export async function readFromUcscBucket(
   config: MovableConfig,
   fetchFile: Fetch = fetch,
@@ -120,7 +134,9 @@ export async function readFromUcscBucket(
   retryDelayMs = 1000,
 ) {
   const there = new Set<string>()
-  const queue = [...new Set(configSlots(config).map(s => s.url))]
+  const queue = [
+    ...new Set(configSlots(config).flatMap(s => withImpliedIndex(s.url))),
+  ]
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
       for (let url = queue.pop(); url; url = queue.pop()) {
@@ -130,5 +146,7 @@ export async function readFromUcscBucket(
       }
     }),
   )
-  return moveToUcscBucket(config, url => there.has(url))
+  return moveToUcscBucket(config, url =>
+    withImpliedIndex(url).every(file => there.has(file)),
+  )
 }

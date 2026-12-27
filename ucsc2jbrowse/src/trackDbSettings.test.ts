@@ -31,6 +31,17 @@ describe('inheritedTrackDbSetting', () => {
     )
   })
 
+  it('reads it through `superTrack <track> <visibility>` as well', () => {
+    const superTracks = {
+      strVar: entry('strVar', 'superTrack on show\nexonNumbers off'),
+      strchive: entry('strchive', 'superTrack strVar pack'),
+    }
+    assert.equal(
+      inheritedTrackDbSetting(superTracks, 'strchive', 'exonNumbers'),
+      'off',
+    )
+  })
+
   it('is undefined when no stanza sets it', () => {
     assert.equal(
       inheritedTrackDbSetting(tracksDb, 'spMut', 'exonNumbers'),
