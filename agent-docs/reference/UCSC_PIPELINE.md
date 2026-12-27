@@ -199,6 +199,13 @@ The one-pass builder changed three behaviours on purpose:
   Xkr4 several hits, where a search with one goes straight there. xenoRefGene is
   only as good as its alignments: droSim1's eve is a few fragments of at most
   171 bp, none of them at the gene.
+- **One Ensembl track is indexed too, by its ids alone** (`indexEnsemblIds`):
+  GENCODE's comprehensive set on hg38, hg19 and mm39, else ensGene. Pasting
+  ENSG00000012048 found nothing in hg38 before (issue #70). The ids alone,
+  because GENCODE's BRCA1 beside RefSeq's would open a list where one hit goes
+  straight there. In 600 kb of hg38 around BRCA1 that adds an entry for each of
+  the 65 genes and 529 transcripts and nothing else. sacCer3 is left out, whose
+  Ensembl ids are the locus tags NCBI's annotation is found by.
 - **The NCBI GFF and GENCODE files are hard links** into the built dir, matched
   by inode, instead of `jbrowse add-track --load copy` copies remade on every
   reprocess.

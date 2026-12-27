@@ -7,6 +7,7 @@ import zlib from 'node:zlib'
 
 import {
   ensureTextSearchAdapters,
+  indexEnsemblIds,
   textIndexPlan,
 } from './ensureTextSearchAdapters.ts'
 
@@ -51,18 +52,25 @@ function writeGenes(
   )
 }
 
-function context(geneSets: string[], adapterType = 'Gff3TabixAdapter') {
+function context(
+  geneSets: string[],
+  adapterType = 'Gff3TabixAdapter',
+  assemblyName = 'db1',
+) {
   const config = {
-    assemblies: [{ name: 'db1' }],
+    assemblies: [{ name: assemblyName }],
     tracks: geneSets.map(name => ({
       type: 'FeatureTrack',
-      trackId: `db1-${name}`,
+      trackId: `${assemblyName}-${name}`,
       name,
-      adapter: { type: adapterType },
+      adapter: {
+        type: adapterType,
+        gffGzLocation: { uri: `${name}.gff.gz` },
+      },
     })),
   } as unknown as JBrowseConfig
   return {
-    assemblyName: 'db1',
+    assemblyName,
     dir,
     dbDir: dir,
     genome: undefined,
@@ -87,10 +95,8 @@ describe('textIndexPlan', () => {
 
   it('stops at the first gene set that names a whole genome', async () => {
     writeGenes('refGene', 10_000)
-    writeGenes('ensGene', 5)
-    assert.deepEqual(await indexed(['xenoRefGene', 'ensGene', 'refGene']), [
-      'db1-refGene',
-    ])
+    writeGenes('xenoRefGene', 5)
+    assert.deepEqual(await indexed(['xenoRefGene', 'refGene']), ['db1-refGene'])
   })
 
   it('goes on past a partial set, best first', async () => {
@@ -137,6 +143,66 @@ describe('textIndexPlan', () => {
     const later = new Date(Date.now() + 60_000)
     fs.utimesSync(path.join(dir, 'refGene.gff.gz'), later, later)
     assert.equal((await textIndexPlan(ctx, INDEXER)).needsIndex, true)
+  })
+})
+
+describe('indexEnsemblIds', () => {
+  const idTrack = async (...args: Parameters<typeof context>) => {
+    const ctx = context(...args)
+    await indexEnsemblIds.run(ctx)
+    return ctx.config.tracks
+      .filter(t => t.textSearching)
+      .map(t => [t.trackId, t.textSearching])
+  }
+
+  it("indexes one Ensembl track by id beside NCBI's, GENCODE where there is one", async () => {
+    writeGenes('gencodeComp', 1)
+    writeGenes('ensGene', 1)
+    const [[trackId, policy] = []] = await idTrack([
+      'ncbiRefSeq',
+      'ensGene',
+      'gencodeComp',
+    ])
+    assert.equal(trackId, 'db1-gencodeComp')
+    assert.match(JSON.stringify(policy), /"indexingAttributes":\["ID"\]/)
+    assert.deepEqual(await indexed(['ncbiRefSeq', 'ensGene', 'gencodeComp']), [
+      'db1-ncbiRefSeq',
+      'db1-gencodeComp',
+    ])
+    assert.deepEqual(await indexed(['ncbiRefSeq', 'ensGene']), [
+      'db1-ncbiRefSeq',
+      'db1-ensGene',
+    ])
+  })
+
+  it('leaves the names of an Ensembl track that genes are searched by', async () => {
+    writeGenes('refGene', 1)
+    writeGenes('ensGene', 5)
+    assert.deepEqual(await idTrack(['refGene', 'ensGene']), [])
+  })
+
+  it('adds the ids where refGene has the names', async () => {
+    writeGenes('refGene', 10_000)
+    writeGenes('ensGene', 5)
+    assert.equal((await idTrack(['refGene', 'ensGene'])).length, 1)
+    assert.deepEqual(await indexed(['refGene', 'ensGene']), [
+      'db1-refGene',
+      'db1-ensGene',
+    ])
+  })
+
+  it('leaves out yeast, whose Ensembl ids are locus tags', async () => {
+    writeGenes('ensGene', 1)
+    const tracks = ['ncbiRefSeq', 'ensGene']
+    assert.deepEqual(await idTrack(tracks, undefined, 'sacCer3'), [])
+  })
+
+  it('reindexes when the policy changes', async () => {
+    writeGenes('ensGene', 1)
+    const ctx = context(['ncbiRefSeq', 'ensGene'])
+    const before = (await textIndexPlan(ctx, INDEXER)).stamp
+    await indexEnsemblIds.run(ctx)
+    assert.notEqual((await textIndexPlan(ctx, INDEXER)).stamp, before)
   })
 })
 

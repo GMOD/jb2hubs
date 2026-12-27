@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 
 import {
+  isRecord,
   recordedTextIndexStamp,
   textIndexStamp,
   trixAdapter,
@@ -16,7 +17,7 @@ import type { FinalizeContext, FinalizeStep } from './utils/finalizeStep.ts'
 //
 // The assembly's trix text index covers its ncbiRefSeq gene track and its NCBI
 // RefSeq GFF track, whichever it has, and the gene sets of GENE_SETS where it
-// has neither. `jbrowse text-index` builds it after the config is written
+// has neither. The ids of one Ensembl track are in it beside them. `jbrowse text-index` builds it after the config is written
 // (textIndex.sh, over what `textIndexPlan` reports), because it reads the
 // indexing policy off the GFF track's textSearching slot; this step only wires
 // the adapter up.
@@ -76,30 +77,42 @@ async function namesWholeGenome(file: string, geneSet: string) {
   return false
 }
 
+// This assembly's GFF3 track of a gene set. A GenArk-backed db has bigBeds of
+// the same names, which `jbrowse text-index` does not read.
+function trackOf({ assemblyName, config }: FinalizeContext, name: string) {
+  return config.tracks.find(
+    t =>
+      t.trackId === `${assemblyName}-${name}` &&
+      t.adapter.type === 'Gff3TabixAdapter',
+  )
+}
+
+// The file a track's records are read from, at its source: the built dir's copy
+// of the NCBI GFF is a link whose mtime is the download's, but an older copy
+// made by `jbrowse add-track` carries the copy time instead.
+function sourceFile(ctx: FinalizeContext, name: string) {
+  const location = trackOf(ctx, name)?.adapter.gffGzLocation
+  return name === 'ncbiRefSeqGff' || !isRecord(location)
+    ? path.join(GFF_DIR, `${ctx.assemblyName}.gff.gz`)
+    : path.join(ctx.dir, String(location.uri))
+}
+
+// One track with no file would fail the index of its whole assembly
+function hasFile(ctx: FinalizeContext, name: string) {
+  return !!trackOf(ctx, name) && fs.existsSync(sourceFile(ctx, name))
+}
+
 // The gene sets to index, best first up to one that names a whole genome's
 // genes. Each one more than that is another hit for the same gene, and a search
 // with one hit goes straight there.
-async function fallbackGeneSets({
-  assemblyName,
-  dir,
-  config,
-}: FinalizeContext) {
-  const present = new Set(
-    config.tracks
-      .filter(t => t.adapter.type === 'Gff3TabixAdapter')
-      .map(t => t.trackId),
-  )
-  const available = GENE_SETS.filter(
-    name =>
-      present.has(`${assemblyName}-${name}`) &&
-      fs.existsSync(path.join(dir, `${name}.gff.gz`)),
-  )
+async function fallbackGeneSets(ctx: FinalizeContext) {
+  const available = GENE_SETS.filter(name => hasFile(ctx, name))
   const chosen: string[] = []
   for (const name of available) {
     chosen.push(name)
     if (
       name !== available.at(-1) &&
-      (await namesWholeGenome(path.join(dir, `${name}.gff.gz`), name))
+      (await namesWholeGenome(sourceFile(ctx, name), name))
     ) {
       break
     }
@@ -107,23 +120,75 @@ async function fallbackGeneSets({
   return chosen
 }
 
-// The adapter step and the plan ask the same of one build, and answering reads
-// a gene set through
+// The steps here and the plan ask the same of one build, and answering reads a
+// gene set through
 const chosenGeneSets = new WeakMap<FinalizeContext, Promise<string[]>>()
 
-function geneSetsOnce(ctx: FinalizeContext) {
-  const known = chosenGeneSets.get(ctx) ?? fallbackGeneSets(ctx)
-  chosenGeneSets.set(ctx, known)
-  return known
+// The tracks that genes are searched by name on
+async function symbolTracks(ctx: FinalizeContext) {
+  const ncbi = NCBI_TRACKS.filter(name => trackOf(ctx, name))
+  if (ncbi.length > 0) {
+    return ncbi
+  }
+  const chosen = chosenGeneSets.get(ctx) ?? fallbackGeneSets(ctx)
+  chosenGeneSets.set(ctx, chosen)
+  return chosen
+}
+
+// The Ensembl annotation an assembly is searched by id on, the newer first: hg19
+// has GENCODE V50 mapped to it, and Ensembl 75 as ensGene
+const ENSEMBL_TRACKS = ['gencodeComp', 'ensGene']
+
+// Ensembl's id for a yeast gene is the locus tag NCBI's annotation is found by
+const ENSEMBL_IDS_ARE_LOCUS_TAGS = new Set(['sacCer3'])
+
+// The id alone, as an Ensembl gene's symbol would be a second hit beside
+// RefSeq's. GENCODE gives an ID to every part of a transcript as well.
+const ENSEMBL_ID_SEARCH = {
+  indexingAttributes: ['ID'],
+  indexingFeatureTypesToExclude: [
+    'CDS',
+    'exon',
+    'start_codon',
+    'stop_codon',
+    'five_prime_UTR',
+    'three_prime_UTR',
+    'stop_codon_redefined_as_selenocysteine',
+  ],
+}
+
+async function ensemblIdTrack(ctx: FinalizeContext) {
+  const name = ENSEMBL_TRACKS.find(n => hasFile(ctx, n))
+  return name &&
+    !ENSEMBL_IDS_ARE_LOCUS_TAGS.has(ctx.assemblyName) &&
+    !(await symbolTracks(ctx)).includes(name)
+    ? name
+    : undefined
+}
+
+// Runs once the GENCODE tracks are in. `jbrowse text-index` reads the policy off
+// the track.
+export const indexEnsemblIds: FinalizeStep = {
+  name: 'Ensembl id search',
+  run: async ctx => {
+    const name = await ensemblIdTrack(ctx)
+    const track = name && trackOf(ctx, name)
+    const counts: Record<string, number> = {}
+    if (track) {
+      track.textSearching = ENSEMBL_ID_SEARCH
+      counts.tracks = 1
+    }
+    return counts
+  },
 }
 
 async function textIndexTarget(ctx: FinalizeContext) {
   const { assemblyName, dir, config } = ctx
   const asm = config.assemblies[0]?.name ?? assemblyName
   const ixPath = path.join(dir, 'trix', `${asm}.ix`)
-  const present = new Set(config.tracks.map(t => t.trackId))
-  const ncbi = NCBI_TRACKS.filter(t => present.has(`${assemblyName}-${t}`))
-  const names = ncbi.length > 0 ? ncbi : await geneSetsOnce(ctx)
+  const symbols = await symbolTracks(ctx)
+  const ids = symbols.length > 0 ? await ensemblIdTrack(ctx) : undefined
+  const names = ids ? [...symbols, ids] : symbols
   return {
     asm,
     ixPath,
@@ -136,22 +201,14 @@ async function textIndexTarget(ctx: FinalizeContext) {
 // The index is stale when it is missing, older than a file it covers, or
 // stamped under another policy or text-indexing-core.
 export async function textIndexPlan(ctx: FinalizeContext, indexer: string) {
-  const { assemblyName, dir, config } = ctx
   const { asm, ixPath, names, tracks, hasIndex } = await textIndexTarget(ctx)
-  // the files the index is built from, at their source: the built dir's copy
-  // of the NCBI GFF is a link whose mtime is the download's, but an older copy
-  // made by `jbrowse add-track` carries the copy time instead
   const sources = names
-    .map(name =>
-      name === 'ncbiRefSeqGff'
-        ? path.join(GFF_DIR, `${assemblyName}.gff.gz`)
-        : path.join(dir, `${name}.gff.gz`),
-    )
+    .map(name => sourceFile(ctx, name))
     .filter(f => fs.existsSync(f))
   const ixMtime = hasIndex ? fs.statSync(ixPath).mtimeMs : -1
   const stamp = textIndexStamp(
     indexer,
-    config.tracks.filter(t => tracks.includes(t.trackId)),
+    ctx.config.tracks.filter(t => tracks.includes(t.trackId)),
     UCSC_TEXT_INDEX_ATTRIBUTES,
   )
   const needsIndex =

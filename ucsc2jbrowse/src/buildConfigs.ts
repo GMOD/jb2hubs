@@ -11,6 +11,7 @@
 //
 // - addNcbiRefSeqGffTrack before ensureTextSearchAdapters, which decides
 //   whether the assembly's index covers that track and is current
+// - addGencodeTracks before indexEnsemblIds, which prefers GENCODE's track
 // - addMetadata before addOrigAssemblyToTrackName and rewriteUcscTrackNames,
 //   which read the names and metadata it sets
 // - enhance before dropGlobTracks and the finalize tail, as before
@@ -80,6 +81,7 @@ import { dropGlobTracks } from './dropGlobTracks.ts'
 import {
   UCSC_TEXT_INDEX_ATTRIBUTES,
   ensureTextSearchAdapters,
+  indexEnsemblIds,
   textIndexPlan,
 } from './ensureTextSearchAdapters.ts'
 import { ensureUcscAssemblyNames } from './ensureUcscAssemblyNames.ts'
@@ -213,6 +215,7 @@ const STEPS: FinalizeStep[] = [
   }),
   addMitochondrion,
   addGencodeTracks,
+  indexEnsemblIds,
   dropGlobTracks,
   mirrorAssemblySidecars,
   addSequenceRoles(outRoot),
