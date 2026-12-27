@@ -792,17 +792,22 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks:
   a 25 kb bin or either neighbour, a row per organ. One tabix-indexed bedGraph,
   a value column per row, so it needs no bigWig tool. Organs under 5 samples
   share the row "Other".
-- **`<db>-<key>`**: a tick at each boundary, a row per sample, the organs told
-  apart by a color strip and their names beside the rows (Colin's idea, in place
-  of coloring the ticks). `rows.groups` reads the organ back from the row's
-  name, `Blood: K562`.
+- **`<db>-<key>`**: a tick at each boundary, a row per sample, banded by organ
+  with the names beside the rows (Colin's idea). `rows.groups` reads the organ
+  back from the row's name, `Blood: K562`.
 
 - **Domains are not drawn**: 98% of the 3D Genome Browser's abut the next, so a
   sample's row is a solid bar.
-- **Each sample has one transparent feature across every chromosome it has calls
-  on.** JBrowse draws no row for a sample with nothing drawn in view, so at
-  _SOX9_ the 87 of 93 blood samples without the boundary lost their rows, which
-  hid the difference. A `filter` on the mark drops the rows too.
+- **Each sample has one feature across every chromosome it has calls on.**
+  JBrowse draws no row for a sample with nothing drawn in view, so at _SOX9_ the
+  87 of 93 blood samples without the boundary lost their rows, which hid the
+  difference. A `filter` on the mark drops the rows too.
+- **That feature is the pale band behind every second organ**, and transparent
+  on the others. Colin picked it on 2026-12-27 from four renders. A strip alone,
+  in UCSC's 16 organ colors, left the edges between organs hard to see. Ticks
+  colored by organ show the edges, but break up the stripe of a boundary most
+  samples share, which is what the track is for. The names say which organ is
+  which, so the strip and the share rows take two shades in turn.
 - **The ticks track is in `config-staging.json` only**
   (`metadata.needsJBrowse5`, read by `withoutV5Only`): v4.3.0 has no row
   display, and the plain one caps at 40 sections. v4.3.0 opens the share track

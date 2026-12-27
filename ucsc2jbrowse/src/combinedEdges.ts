@@ -27,7 +27,6 @@ export const isEdgesSpec: Guard<EdgesSpec> = isShape({
 export interface EdgeGroup {
   name: string
   count: number
-  color: string
 }
 
 /** Written beside the files it describes, so the config never disagrees with them. */
@@ -38,9 +37,7 @@ export interface EdgeGroups {
 
 export const isEdgeGroups: Guard<EdgeGroups> = isShape({
   samples: isNumber,
-  groups: isArrayOf(
-    isShape({ name: isString, count: isNumber, color: isString }),
-  ),
+  groups: isArrayOf(isShape({ name: isString, count: isNumber })),
 })
 
 export interface EdgeSample {
@@ -48,6 +45,8 @@ export interface EdgeSample {
   /** `Blood: K562`, which `rows.groups` reads the organ back from */
   name: string
   group: string
+  /** its group is one of every second, which have a tint behind their rows */
+  shaded: boolean
 }
 
 export interface Span {
@@ -59,17 +58,28 @@ export interface Span {
 // A percent of fewer samples says little, so smaller groups share one
 const MIN_GROUP = 5
 const OTHER = 'Other'
-const OTHER_COLOR = '#c4c4c4'
-const ALL_COLOR = '#333333'
 const UNSPECIFIED = 'Unspecified'
+
+// The names beside the rows say which organ is which, so color only has to show
+// where one ends: two shades take turns. UCSC's 16 organ colors hid the edges
+// and broke up the stripe of a boundary most samples share.
+const INK = '#444'
+const TINT = 'rgba(47,109,179,0.1)'
+const STRIP = ['#7fa6cf', '#c9d8e8']
+const SHARES = ['#5b8dbf', '#8fa9c4']
+
+function shadeOf(shades: string[], i: number) {
+  return shades[i % shades.length]!
+}
 
 // The callers work in 5 to 40 kb bins
 const TICK = 10_000
 const BIN = 25_000
 
-/** What a feature of the ticks file is: a sample's is there, and unseen. */
+/** What a feature of the ticks file is: an edge, or a sample's row. */
 const EDGE = 'edge'
 const SAMPLE = 'sample'
+const SHADED = 'shaded'
 
 export function parseTable(tsv: string, key: string) {
   const [header = [], ...rows] = tsv
@@ -92,7 +102,7 @@ export function parseTable(tsv: string, key: string) {
  * Names each source for its row and puts it in a group, largest group first.
  */
 export function planEdges(
-  sources: { id: string; label: string; color?: string }[],
+  sources: { id: string; label: string }[],
   table: Map<string, Map<string, string>>,
   groupBy: string,
 ): { samples: EdgeSample[]; groups: EdgeGroup[] } {
@@ -113,28 +123,25 @@ export function planEdges(
   const named = new Set(big.map(([value]) => value))
   const rest = values.filter(value => !named.has(value)).length
   const names = sources.map((s, i) => `${values[i]}: ${s.label}`)
+  const groups = [
+    ...big.map(([name, count]) => ({ name, count })),
+    ...(rest > 0 && big.length > 0 ? [{ name: OTHER, count: rest }] : []),
+  ]
   return {
     samples: sources.map((s, i) => {
       const name = names[i]!
+      const group = named.has(values[i]!) ? values[i]! : OTHER
       return {
         id: s.id,
         name:
           names.indexOf(name) === names.lastIndexOf(name)
             ? name
             : `${name} (${s.id})`,
-        group: named.has(values[i]!) ? values[i]! : OTHER,
+        group,
+        shaded: groups.findIndex(g => g.name === group) % 2 === 0,
       }
     }),
-    groups: [
-      ...big.map(([name, count]) => ({
-        name,
-        count,
-        color: `rgb(${sources[values.indexOf(name)]?.color ?? '136,136,136'})`,
-      })),
-      ...(rest > 0 && big.length > 0
-        ? [{ name: OTHER, count: rest, color: OTHER_COLOR }]
-        : []),
-    ],
+    groups,
   }
 }
 
@@ -155,11 +162,12 @@ export function ticksHeader(idColumn: string) {
 /**
  * A tick per edge, and one feature across each chromosome the sample has calls
  * on. JBrowse draws no row for a sample with nothing drawn in view, so without
- * the second, zooming in on a boundary drops the samples that lack it. A filter
- * on the mark drops them too, so it is drawn, transparent.
+ * the second, zooming in on a boundary drops the samples that lack it. It also
+ * carries the tint behind every second organ, and is transparent on the others:
+ * a filter on the mark would drop their rows.
  */
 export function tickLines(
-  { id, name }: EdgeSample,
+  { id, name, shaded }: EdgeSample,
   edges: Map<string, Set<number>>,
   sizeOf: (refName: string) => number,
 ) {
@@ -167,7 +175,7 @@ export function tickLines(
     .flatMap(([refName, at]) => {
       const size = sizeOf(refName)
       return [
-        [refName, 0, size, name, SAMPLE, id],
+        [refName, 0, size, name, shaded ? SHADED : SAMPLE, id],
         ...[...at].map(p => [
           refName,
           Math.max(0, p - TICK),
@@ -242,8 +250,11 @@ export class EdgeShares {
 /** The share file's rows, its header's value columns in order. */
 export function shareRows({ samples, groups }: EdgeGroups) {
   return [
-    { name: `All samples (${samples})`, color: ALL_COLOR },
-    ...groups.map(g => ({ name: `${g.name} (${g.count})`, color: g.color })),
+    { name: `All samples (${samples})`, color: INK },
+    ...groups.map((g, i) => ({
+      name: `${g.name} (${g.count})`,
+      color: shadeOf(SHARES, i),
+    })),
   ]
 }
 
@@ -256,8 +267,8 @@ function escapeRegExp(text: string) {
 }
 
 /**
- * The ticks' display: one ink for every tick, and beside the rows a color strip
- * and each group's name written up its rows.
+ * The ticks' display: one ink for every tick, a tint behind every second group,
+ * and beside the rows a strip and each group's name written up its rows.
  */
 export function ticksDisplay(
   trackId: string,
@@ -271,7 +282,10 @@ export function ticksDisplay(
     encoding: {
       color: {
         field: 'kind',
-        scale: { domain: [EDGE, SAMPLE], range: ['#444', 'rgba(0,0,0,0)'] },
+        scale: {
+          domain: [EDGE, SHADED, SAMPLE],
+          range: [INK, TINT, 'rgba(0,0,0,0)'],
+        },
       },
     },
     legend: { show: false },
@@ -289,7 +303,7 @@ export function ticksDisplay(
                 field: 'group',
                 scale: {
                   domain: groups.map(g => g.name),
-                  range: groups.map(g => g.color),
+                  range: groups.map((_, i) => shadeOf(STRIP, i)),
                 },
               },
             ],

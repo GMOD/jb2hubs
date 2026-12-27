@@ -19,7 +19,7 @@ const many = (organ: string, n: number, from = 0) =>
     (_, i) => [`${organ}${i + from}`, organ] as [string, string],
   )
 const sourcesOf = (rows: [string, string][]) =>
-  rows.map(([id]) => ({ id, label: `cell ${id}`, color: '1,2,3' }))
+  rows.map(([id]) => ({ id, label: `cell ${id}` }))
 
 describe('planEdges', () => {
   const rows = [...many('Skin', 5), ...many('Blood', 6), ...many('Eye', 2)]
@@ -34,7 +34,13 @@ describe('planEdges', () => {
         ['Other', 2],
       ],
     )
-    assert.equal(groups[0]!.color, 'rgb(1,2,3)')
+  })
+
+  it('shades every second group', () => {
+    assert.deepEqual(
+      groups.map(g => samples.find(s => s.group === g.name)?.shaded),
+      [true, false, true],
+    )
   })
 
   it('names a pooled sample by its own organ', () => {
@@ -42,6 +48,7 @@ describe('planEdges', () => {
       id: 'Eye1',
       name: 'Eye: cell Eye1',
       group: 'Other',
+      shaded: true,
     })
   })
 
@@ -89,14 +96,14 @@ describe('ticks', () => {
 
   it('draws an edge two domains share once, inside the chromosome', () => {
     const lines = tickLines(
-      { id: '7', name: 'Blood: K562', group: 'Blood' },
+      { id: '7', name: 'Blood: K562', group: 'Blood', shaded: true },
       edges,
       () => 1_000_000,
     )
     assert.equal(
       lines,
       [
-        'chr1\t0\t1000000\tBlood: K562\tsample\t7',
+        'chr1\t0\t1000000\tBlood: K562\tshaded\t7',
         'chr1\t0\t15000\tBlood: K562\tedge\t7',
         'chr1\t90000\t110000\tBlood: K562\tedge\t7',
         'chr1\t985000\t1000000\tBlood: K562\tedge\t7',
@@ -111,8 +118,8 @@ describe('ticks', () => {
       {
         samples: 9,
         groups: [
-          { name: 'Nerve (tibial)', count: 7, color: 'red' },
-          { name: 'Other', count: 2, color: 'gray' },
+          { name: 'Nerve (tibial)', count: 7 },
+          { name: 'Other', count: 2 },
         ],
       },
       300,
@@ -128,8 +135,8 @@ describe('ticks', () => {
 
 describe('EdgeShares', () => {
   const groups = [
-    { name: 'Blood', count: 2, color: 'red' },
-    { name: 'Other', count: 2, color: 'gray' },
+    { name: 'Blood', count: 2 },
+    { name: 'Other', count: 2 },
   ]
 
   it('gives the percent of each group with an edge in the bin or beside it', () => {

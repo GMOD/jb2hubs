@@ -1015,7 +1015,6 @@ async function writeEdges(
       // a faceted composite's subtrack is named <composite>_<primary key>
       id: s.table.slice(family.composite.length + 1),
       label: s.label,
-      color: s.settings.color,
     })),
     parseTable(
       fs.readFileSync(path.join(gbdbDir, gbdbPath), 'utf8'),
