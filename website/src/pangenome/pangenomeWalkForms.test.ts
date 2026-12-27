@@ -952,22 +952,26 @@ test('a replacement that loses as much as a deletion allele is not the allele', 
   )
 })
 
-// Two groups with a 200 bp insertion 300 bp apart, which the ruler writes as
-// one place: told apart to the bp, never dropped
-test('two places the ruler cannot tell apart are named to the bp', () => {
-  assert.deepEqual(
+// Two groups with 200 bp more 300 bp apart, which the ruler writes as one place:
+// told apart by a finer one, never dropped
+test('two places the ruler cannot tell apart are named to one figure more, and to the bp where that is too few', () => {
+  const rows = (other: number) =>
     named([
       ...many(80, 'REF'),
       ...many(40, 'A', [change(5000, 5000, 200)]),
-      ...many(40, 'B', [change(5300, 5300, 200)]),
+      ...many(40, 'B', [change(other, other, 200)]),
       ...many(1, 'S', [change(9000, 9300, 0)]),
-    ]),
-    [
-      ['', 80],
-      ['adds ~200 bp at 5,000', 40],
-      ['adds ~200 bp at 5,300', 40],
-    ],
-  )
+    ])
+  assert.deepEqual(rows(5300), [
+    ['', 80],
+    ['adds ~200 bp at 0.0050 Mb', 40],
+    ['adds ~200 bp at 0.0053 Mb', 40],
+  ])
+  assert.deepEqual(rows(5040), [
+    ['', 80],
+    ['adds ~200 bp at 5,000', 40],
+    ['adds ~200 bp at 5,040', 40],
+  ])
 })
 
 test('a row of many changes counts the rest as changes', () => {
@@ -1611,7 +1615,7 @@ test('a name lists the stretches without a call from left to right', () => {
     ]),
     [
       ['', 40],
-      ['unknown at 0.005 Mb, unknown at 0.015 Mb', 20],
+      ['unknown at 0.005 and 0.015 Mb', 20],
       ['unknown at 0.015 Mb', 10],
     ],
   )
@@ -1625,12 +1629,59 @@ test('a name says once that there is no call at a place, for two stretches there
     ['', 40],
     ['unknown at 0.009 Mb', 10],
   ])
-  // twice where that tells the row from another
+  // each where that tells the row from another
   assert.deepEqual(rows(many(5, 'ONE', two.slice(0, 1))), [
     ['', 40],
-    ['unknown at 0.009 Mb, unknown at 0.009 Mb', 10],
-    ['unknown at 0.009 Mb', 5],
+    ['unknown at 0.0090 and 0.0093 Mb', 10],
+    ['unknown at 0.0090 Mb', 5],
   ])
+})
+
+// AMY1, chr1:103,610,001-103,760,000: two rows unknown at three places each, of
+// which the ruler tells one apart by no figure. To the bp they took three lines
+test('a name says "unknown at" once for all its places, to one figure more than the ruler before it goes to the bp', () => {
+  const [first, last] = [gap(1000, 3000), gap(15_000, 18_000)]
+  assert.deepEqual(
+    named([
+      ...many(40, 'REF'),
+      ...many(10, 'LEFT', [first, gap(7100, 9000), last]),
+      ...many(8, 'RIGHT', [first, gap(7400, 9000), last]),
+      ...many(6, 'OTHER', [first, gap(5000, 6000), last]),
+    ]),
+    [
+      ['', 40],
+      ['unknown at 0.0010, 0.0071 and 0.0150 Mb', 10],
+      ['unknown at 0.0010, 0.0074 and 0.0150 Mb', 8],
+      ['unknown at 0.001, 0.005 and 0.015 Mb', 6],
+    ],
+  )
+  // after a change, whose own place takes the same figure
+  const same = change(12_000, 12_000, 500)
+  assert.deepEqual(
+    named([
+      ...many(40, 'REF'),
+      ...many(10, 'LEFT', [first, gap(7100, 9000), same]),
+      ...many(8, 'RIGHT', [first, gap(7400, 9000), same]),
+    ]),
+    [
+      ['', 40],
+      ['adds ~500 bp at 0.0120 Mb, unknown at 0.0010 and 0.0071 Mb', 10],
+      ['adds ~500 bp at 0.0120 Mb, unknown at 0.0010 and 0.0074 Mb', 8],
+    ],
+  )
+  // to the bp where that repeats too, each stretch by both its ends
+  assert.deepEqual(
+    named([
+      ...many(40, 'REF'),
+      ...many(10, 'SHORT', [first, gap(7100, 9000)]),
+      ...many(8, 'LONG', [first, gap(7100, 9300)]),
+    ]),
+    [
+      ['', 40],
+      ['unknown at 1,001–3,000 and 7,101–9,000', 10],
+      ['unknown at 1,001–3,000 and 7,101–9,300', 8],
+    ],
+  )
 })
 
 test('a gap that ends where the walk does is one stretch with what lies past it', () => {

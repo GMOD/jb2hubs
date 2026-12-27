@@ -675,17 +675,29 @@ const basePairs = (bp: number) => bp.toLocaleString('en-US')
 const firstBase = (start: number, end: number) =>
   start === end ? start : start + 1
 
-// Where a walk row's change lies, for a name that would otherwise repeat, written
-// by `at`: its haplotypes' own starts, least to most, or the start of a stretch
-// they have no call over, and to the bp its end too, since two can start alike
-function placedWords(m: FormMark, words: string, at: (bp: number) => string) {
+// Where a mark of a walk row lies, written by `at`: a change's haplotypes' own
+// starts, least to most, or the start of a stretch they have no call over, and
+// to the bp its end too, since two can start alike
+function placeOf(m: FormMark, at: (bp: number) => string) {
   const places = isChange(m)
     ? (m.owners ?? []).map(o => firstBase(o.start, o.end))
     : [firstBase(m.start, m.end), ...(at === basePairs ? [m.end] : [])]
-  const [least, most] = bounds(places.map(x => [x, x])).map(at)
-  return least === most
-    ? `${words} at ${least}`
-    : `${words} at ${least?.replace(/ Mb$/, '')}–${most}`
+  const [least = '', most = ''] = bounds(places.map(x => [x, x])).map(at)
+  return least === most ? least : `${withoutMb(least)}–${most}`
+}
+
+const withoutMb = (place: string) => place.replace(/ Mb$/, '')
+
+// Where a row's haplotypes are unknown, said once for all the places, two
+// stretches at one place as one: "unknown at 103.62, 103.68 and 103.72 Mb"
+function unknownAt(marks: FormMark[], at: (bp: number) => string) {
+  const places = [...new Set(marks.map(m => placeOf(m, at)))]
+  const others = places.slice(0, -1).map(withoutMb).join(', ')
+  return places.length > 0
+    ? [
+        `${STATE_WORDS.uncalled} at ${others && `${others} and `}${places.at(-1)}`,
+      ]
+    : []
 }
 
 interface WrittenRow {
@@ -740,9 +752,9 @@ const moreChanges = (n: number) =>
 // name read as its words, are one row, named by its changes, largest first;
 // where names of rows drawn would repeat they name every change, then where
 // each lies to the ruler's precision with any place they have no call at,
-// then to the bp, which two places never share. A row with no call and no
-// change says where, "unknown at 161.54 Mb", so it does not read as the
-// haplotypes with no call anywhere in the window
+// then to one figure more, then to the bp, which two places never share. A row
+// with no call and no change says where, "unknown at 161.54 Mb", so it does not
+// read as the haplotypes with no call anywhere in the window
 function writtenRows(
   forms: StructuralForm[],
   reference: string[],
@@ -816,27 +828,41 @@ function writtenRows(
     (r.words[r.marks.indexOf(m)] ?? '') !== writtenWordsOf(m)
   const wordOf = (r: WrittenRow) => (m: FormMark) =>
     r.words[r.marks.indexOf(m)] ?? writtenWordsOf(m)
-  const said = (r: WrittenRow) => {
-    const changes = r.marks.filter(isChange)
-    return changes.length > 0 ? changes : r.marks.slice(0, 1)
-  }
   const placed = (at: (bp: number) => string) => (r: WrittenRow) =>
-    tokens(r.marks, m => placedWords(m, wordOf(r)(m), at), cited(r))
-  const onRuler = placed(megabases(rulerDigits(window.end - window.start)))
+    tokens(
+      r.marks.filter(isChange),
+      m => `${wordOf(r)(m)} at ${placeOf(m, at)}`,
+      cited(r),
+    )
+      .concat(
+        unknownAt(
+          r.marks.filter(m => !isChange(m)),
+          at,
+        ),
+      )
+      .join(', ')
+  const digits = rulerDigits(window.end - window.start)
+  const onRuler = placed(megabases(digits))
+  const changesSaid = (r: WrittenRow) =>
+    tokens(r.marks.filter(isChange), wordOf(r), cited(r))
   const short = (r: WrittenRow) => {
-    const all = tokens(said(r), wordOf(r), cited(r))
+    const all = changesSaid(r)
     const [head, second] = all
-    return !r.marks.some(isChange)
-      ? // two stretches that lie at one place on the ruler are said once
-        [...new Set(onRuler(r))].join(', ')
+    return head === undefined
+      ? onRuler(r)
       : all.length === LISTED_CHANGES && head !== second
         ? all.join(', ')
         : all.length > 1
           ? `${head}${moreChanges(all.length - 1)}`
-          : (head ?? '')
+          : head
   }
-  const every = (r: WrittenRow) => tokens(said(r), wordOf(r), cited(r))
-  const stages = [every, onRuler, placed(basePairs)]
+  const every = (r: WrittenRow) => changesSaid(r).join(', ') || onRuler(r)
+  const stages = [
+    every,
+    onRuler,
+    placed(megabases(digits + 1)),
+    placed(basePairs),
+  ]
   const others = rows.filter(
     r => r.marks.length > 0 && r.members.length >= minCarriers,
   )
@@ -846,7 +872,7 @@ function writtenRows(
     (held, stage) =>
       held.map((name, i) => {
         const r = drawn[i]
-        return r && repeated(held)(name) ? stage(r).join(', ') : name
+        return r && repeated(held)(name) ? stage(r) : name
       }),
     drawn.map(short),
   )
