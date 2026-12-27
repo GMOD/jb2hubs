@@ -342,7 +342,7 @@ await mapWithConcurrency(names, 4, async assemblyName => {
     enhanceConfigObject(staging, { ...stagingEnhanceOptions, groupPriorities })
     write('config-staging.json', staging)
 
-    const plan = textIndexPlan(ctx, indexer)
+    const plan = await textIndexPlan(ctx, indexer)
     if (plan.needsIndex) {
       needsIndex.push(
         [
