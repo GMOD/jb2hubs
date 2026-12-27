@@ -32,7 +32,8 @@ long() { printf "%$1s" '' | tr ' ' "${2:-C}"; }
 # has no copy. c has 2 kb more at 6,150 and nothing less. d turns round from 7,200 to 9,200, on
 # two contigs. e
 # skips that on one contig and walks it on another. f lacks 1,500 bp further on, and g has 98 bp
-# of its own where it turns round, and h 1,900. i walks 7,200 to 9,200 twice. The bubble from 950 to 2,000 has half of a's skip
+# of its own where it turns round, and h 1,900. i walks 7,200 to 9,200 twice.
+# j lacks 300 bp there and has 400 of its own. The bubble from 950 to 2,000 has half of a's skip
 tabs >"$tmp/runs" <<'RUNS'
 node 1 0 100
 node 9 5000 5100
@@ -80,6 +81,10 @@ node 31 2000 2100
 >i#1#k
 0 9200 0 9200 +
 9200 12000 7200 10000 +
+>j#1#k
+0 7300 0 7300 +
+7300 8200 7600 8500 +
+8600 10100 8500 10000 +
 RUNS
 gzip >"$tmp/list.gz" <<LIST
 # Stretches
@@ -123,9 +128,13 @@ check 'nor one that ends inside the skip' '801 1|0 0|0 0|0 0|0 0|0 0|0 0|0 0|0' 
 check 'a loss of what the walk has turned round, or another contig has' \
   '7201 0|0 0|0 0|0 .|0 .|0 1|0 .|0 0|0' \
   "$(hold "$(loss 7201 '>20>29_1' 2000) 0|0 0|0 0|0 1|0 1|0 1|0 1|0 0|0")"
+inversion="$(loss 7201 '>20>29_1' 2000) 0|0 0|0 0|0 1|0 0|0 0|0 1|0 1|0"
 check 'and its gain, though the walk has a little of its own there, but not one that is its own' \
-  '7201 0|0 0|0 0|0 .|0 0|0 0|0 .|0 1|0' \
-  "$(hold "$(gain 7201 '>20>29_2' 2000) 0|0 0|0 0|0 1|0 0|0 0|0 1|0 1|0")"
+  '9201 0|0 0|0 0|0 .|0 0|0 0|0 .|0 1|0' \
+  "$(hold "$inversion" "$(gain 9201 '>20>29_2' 2000) 0|0 0|0 0|0 1|0 0|0 0|0 1|0 1|0")"
+check 'a gain with no loss beside it is left as the caller has it' \
+  '9201 0|0 0|0 0|0 1|0 0|0 0|0 0|0 0|0' \
+  "$(hold "$(gain 9201 '>20>29_2' 2000) 0|0 0|0 0|0 1|0 0|0 0|0 0|0 0|0")"
 check 'under 1 kb such a loss is left as the caller has it' \
   '7201 0|0 0|0 0|0 1|0 0|0 0|0 0|0 0|0' \
   "$(hold "$(loss 7201 '>20>29_1' 900) 0|0 0|0 0|0 1|0 0|0 0|0 0|0 0|0")"
@@ -139,7 +148,13 @@ trimmed() {
     python3 -I "$here/movedCopyAlleles.py" "$tmp/list.gz" "$tmp/runs" 2>"$tmp/said" | alleles
 }
 check 'a gain that is the reference walked once more stays' '9201 1 2001' \
-  "$(sample=i trimmed "$(gain 9201 '>20>29' 2000) 1|0")"
+  "$(sample=i trimmed "$(loss 7201 '>20>29' 2000) 1|0" "$(gain 9201 '>20>29' 2000) 1|0")"
+check 'nor does a loss stay at a place that the walk passes beside its own' '' \
+  "$(trimmed "$(loss 8901 '>20>29' 1000 NumCollapsed=2) 1|0")"
+check 'a loss with no gain beside it stays where the walk leaves out some of it' '7201 2001 1' \
+  "$(sample=j trimmed "$(loss 7201 '>20>29_1' 2000) 1|0")"
+check 'neither side of an array told as a loss and a gain at once' '' \
+  "$(sample=j trimmed "$(loss 7201 '>20>29_1' 2000) 1|0" "$(gain 9201 '>20>29_2' 2100) 1|0")"
 check 'an allele is cut to its change' '7103 61 1' \
   "$(trimmed "chr1 7101 >20>29 AGT$(long 60)GATTACA AGTGATTACA . . . GT 1|0")"
 check 'an inversion is left as it is' '7101 8 9' \

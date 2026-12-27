@@ -1618,7 +1618,16 @@ bp further on. `movedCopyAlleles.sh` takes such genotypes away (`.`), and
 - **A loss of 1 kb or more that the haplotype's contigs walk is none.** The list
   does not name an inversion that the walk passes backwards, nor what another
   contig of the haplotype has, nor a loss that `mergeSnarlEvents.py` joined to a
-  neighbour's. Losses under 1 kb are left as vcfwave has them.
+  neighbour's. Its gain goes too, as does an array that vcfwave wrote as a loss
+  and a gain at once where the walk has not half of either. Changes under 1 kb
+  are left as vcfwave has them.
+- **Of 200 random losses of 1 kb or more of v6** the assemblies bear out 180 and
+  contradict 4; 188 are left in v7, 177 of them borne out and 1 contradicted.
+  One true loss went with the list: HG02129#2 at chr12:126,298,957 lacks an
+  element of 6.1 kb and has another 13 kb further on, which the list can't tell
+  apart in 68 haplotypes.
+- **AF goes by the haplotypes with a genotype**, so it is too high where many
+  are on the list: 0.81 at GSTM1, which 306 of 462 lack.
 - **The table counts 462 haplotypes and the graph 463**, with CHM13. So GSTM1 is
   306 here and 307 in gfa-to-tabix's `known-variants.tsv`.
 - **`checkMovedCopyAlleles.py` accounts for each genotype taken away**, with no

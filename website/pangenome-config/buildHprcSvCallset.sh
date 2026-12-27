@@ -59,14 +59,16 @@ $MOVED_COPIES
 names so has no genotype in the loss, nor in the gain of its copy, nor in any
 other loss or gain of that snarl unless its walk has a change of as many bases
 there that is on no line. It has none either in a loss of 1 kb or more of which
-its contigs walk all but 50 bp, or in a gain of 1 kb or more where they have not
-half as many bases of their own in the snarl: most of those are inversions,
-written as a loss and a gain. A loss under 1 kb was not checked in this way.
-Each allele but an inversion is cut to what REF and ALT do not share, and no
-record takes out 10 N or more of GRCh38. AC, AF, AN and NS are computed after
-all this, from 231 people: CHM13, which the graph's own counts have, is left out.
-Built by jb2hubs
-website/pangenome-config/buildHprcSvCallset.sh with
+its contigs walk all but 50 bp, nor in a loss and a gain of 1 kb or more that
+one snarl has at once where its walk has not half of either: most of those are
+inversions, written as a loss and a gain. A change under 1 kb was not checked in
+this way. Each allele but an inversion is cut to what REF and ALT do not share,
+and no record takes out 10 N or more of GRCh38.
+
+AC, AF, AN and NS are computed after all this, from 231 people: CHM13, which the
+graph's own counts have, is left out. AF goes by the haplotypes with a genotype,
+so it is too high where many are on the list: at GSTM1 it is 0.81, and 306 of
+all 462 lack the gene. Built by jb2hubs website/pangenome-config/buildHprcSvCallset.sh with
 $(bcftools --version | head -1) and $(python3 --version).
 EOF
 }

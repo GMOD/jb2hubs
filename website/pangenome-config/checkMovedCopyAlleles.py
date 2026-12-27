@@ -1,12 +1,15 @@
 """Account for every difference between a callset and the same one after movedCopyAlleles.sh.
 
 It shares no code with the filter, and reads no runs: what it holds the filter to are the list, the
-skips that the list was made from (skips.cpp) and the reference's bases. Each genotype taken away has
-to be of one of these kinds, or it is left over:
+skips that the list was made from (skips.cpp), the spans of the walk file's rows and the callset
+itself. Each genotype taken away has to
+be of one of these kinds, or it is left over:
 
   1  on the list     the haplotype is on a line within a bubble's length (NEAR) of the record
-  3a walked          a loss of 1 kb or more of which skips.cpp has the haplotype skip less than half
-  3b no more of it   a gain of 1 kb or more whose words are the reference's own near by, either way
+  3a walked          a loss of 1 kb or more of which the rows of the haplotype's walks span at least
+                     half more often than they skip it
+  3b both at once    a loss or gain of 1 kb or more in a bubble where the callset gives the
+                     haplotype at least half as much of the other
 
 and each record that is gone, of one of these:
 
@@ -17,9 +20,11 @@ What is left has to be the same record, cut or not to what REF and ALT don't sha
 other genotype changed and none made. It prints also who is on the list and keeps a loss of half of
 the stretch or more there: another change of the haplotype's own, by the filter.
 
-Usage: checkMovedCopyAlleles.py BEFORE.vcf.gz AFTER.vcf.gz LIST.bed.gz REFERENCE.fa SKIPS SEQUENCE
-  REFERENCE.fa  with its .fai, its names with or without `chr`
-  SKIPS         the folder of skips.cpp's files
+Usage: checkMovedCopyAlleles.py BEFORE.vcf.gz AFTER.vcf.gz LIST.bed.gz SKIPS SPANS SEQUENCE
+  SKIPS      the folder of skips.cpp's files
+  SPANS      a folder of the same names, with start, end and path of each row of the walk file:
+             bgzip -dc GRAPH.walks.gz | awk -F'\\t' '$4 == "walk" || $4 == "abridged" {
+               sub(/.*#/, "", $1); print $2 "\\t" $3 "\\t" $5 > "SPANS/" $1 ".tsv" }'
 Exits 1 where something is left over.
 """
 
@@ -31,9 +36,8 @@ import subprocess
 import sys
 
 NEAR = 100_000
-WORD = 21
-TURN = str.maketrans('ACGTN', 'TGCAN')
-before, after, list_path, reference, skips_path, sequence = sys.argv[1:]
+BUBBLE = re.compile('[<>][0-9]+[<>][0-9]+')
+before, after, list_path, skips_path, spans_path, sequence = sys.argv[1:]
 
 
 def rows(path):
@@ -73,45 +77,33 @@ with gzip.open(list_path, 'rt') as lines:
             if chrom == sequence:
                 for h in haplotypes.split(' '):
                     on_line[h].append((int(start), int(end), *map(int, stretch.split('-'))))
-skipped = collections.defaultdict(list)
-skips_file = f'{skips_path}/{sequence}.tsv'
-if os.path.exists(skips_file):
-    with open(skips_file) as lines:
-        for line in lines:
-            start, end, path, _ = line.split('\t', 3)
-            skipped['#'.join(path.split('#')[:2])].append((int(start), int(end)))
-
-with open(reference + '.fai') as lines:
-    called = {line.split('\t')[0] for line in lines}
-name = sequence if sequence in called else sequence.removeprefix('chr')
-words_of = {}
 
 
-def near_by(start, end):
-    """The words of the reference round a place, both ways round"""
-    key = start // NEAR
-    if key not in words_of:
-        region = f'{name}:{max(1, (key - 1) * NEAR)}-{(key + 2) * NEAR}'
-        text = subprocess.run(['samtools', 'faidx', reference, region], capture_output=True, text=True, check=True).stdout
-        bases = ''.join(text.split('\n')[1:]).upper()
-        words_of.clear()
-        words_of[key] = {b[i : i + WORD] for b in (bases, bases.translate(TURN)[::-1]) for i in range(len(b) - WORD + 1)}
-    return words_of[key]
+def of_haplotypes(folder):
+    """The rows of a sequence as (start, end) of each haplotype"""
+    out = collections.defaultdict(list)
+    path = f'{folder}/{sequence}.tsv'
+    if os.path.exists(path):
+        with open(path) as lines:
+            for line in lines:
+                start, end, contig = line.rstrip('\n').split('\t', 3)[:3]
+                out['#'.join(contig.split('#')[:2])].append((int(start), int(end)))
+    return out
+
+
+skipped, spanned = of_haplotypes(skips_path), of_haplotypes(spans_path)
+
+
+def bases(start, end, spans):
+    return sum(max(0, min(end, high) - max(start, low)) for low, high in spans)
 
 
 def kind(h, start, out, put):
     end = start + len(out)
     if any(low - NEAR <= end and start <= high + NEAR for low, high, *_ in on_line[h]):
         return '1 on the list'
-    lost = len(out) - len(put)
-    if lost >= 1000:
-        gone = max((min(end, high) - max(start, low) for low, high in skipped[h]), default=0)
-        if gone < len(out) / 2:
-            return '3a walked'
-    if lost <= -1000:
-        its = [put[i : i + WORD] for i in range(len(put) - WORD + 1)]
-        if sum(word in near_by(start, end) for word in its) >= len(its) / 2:
-            return '3b no more of it'
+    if len(out) - len(put) >= 1000 and bases(start, end, spanned[h]) - bases(start, end, skipped[h]) >= len(out) / 2:
+        return '3a walked'
     return None
 
 
@@ -139,6 +131,8 @@ source = rows(before)
 if next(source)[9:] != names:
     sys.exit('the two have not the same samples')
 stays = collections.Counter()
+# taken away for no reason above, as (the bubbles named, haplotype) with the changes and their places
+at_once = collections.defaultdict(list)
 for f in source:
     count['records before'] += 1
     start, out, put = cut(f)
@@ -157,13 +151,37 @@ for f in source:
     for (h, was), is_now in zip(old, new):
         if was != is_now:
             why = kind(h, start, out, put) if (was, is_now) == ('1', '.') else None
-            count[f'genotype {was} to {is_now}: {why}'] += 1
-            if why is None:
-                wrong.append(f'{f[1]} {f[2]}: {h} goes from {was} to {is_now}, for no reason here')
+            if why:
+                count[f'genotype 1 to .: {why}'] += 1
+            else:
+                lost = len(out) - len(put) if (was, is_now) == ('1', '.') and abs(len(out) - len(put)) >= 1000 else 0
+                at_once[h].append((set(BUBBLE.findall(f[2])), lost, f'{f[1]} {f[2]}: {h} goes from {was} to {is_now}'))
         elif was == '1' and len(out) - len(put) >= 1000:
             for *_, low, high in on_line[h]:
                 if min(start + len(out), high) - max(start, low) >= (high - low) / 2:
                     stays[start, len(out), len(put), f'{low}-{high}'] += 1
+if at_once:
+    # what the callset gave those haplotypes in those bubbles, lost and gained apart
+    given = collections.defaultdict(lambda: [0, 0])
+    asked = {(bubble, h) for h, those in at_once.items() for bubbles, _, _ in those for bubble in bubbles}
+    named = {bubble for bubble, _ in asked}
+    source = rows(before)
+    next(source)
+    for f in source:
+        its = named.intersection(BUBBLE.findall(f[2]))
+        if its:
+            _, out, put = cut(f)
+            lost = len(out) - len(put)
+            for h, allele in genotypes(names, f):
+                for bubble in its if allele == '1' else ():
+                    if (bubble, h) in asked:
+                        given[bubble, h][lost < 0] += abs(lost)
+    for h, those in at_once.items():
+        for bubbles, lost, where in those:
+            if lost and any(given[bubble, h][lost > 0] >= abs(lost) / 2 for bubble in bubbles):
+                count['genotype 1 to .: 3b both at once'] += 1
+            else:
+                wrong.append(f'{where}, for no reason here')
 wrong += [f'{key[1]} {key[0]}: a record that was not there before' for key, left in now.items() if left]
 for what, n in sorted(count.items()):
     print(sequence, what, n, sep='\t')

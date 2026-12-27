@@ -12,10 +12,12 @@ haplotypes so, and 84 of them have it. Three things are done to a callset of one
      bubble of the graph, in its ID. Where the skip on the list or the copy lies in that bubble, the
      haplotype keeps a genotype only if its walk has another change there, on no line, of as many
      bases. Where in the bubble vcfwave put it says nothing, as it shifts a change along a repeat
-  2. It is LEAST bp or more, as the list's are, and the walk says otherwise: the haplotype's contigs
-     walk all of a lost stretch, but for less than a change that the callset states, or have in the
-     whole bubble of a gain not half as many bases of their own. Most of these are inversions,
-     written as a loss and a gain, and stretches that another contig of the haplotype has
+  2. It is LEAST bp or more, as the list's are, and the walk says otherwise. The haplotype's contigs
+     walk all of the lost stretch, but for less than a change that the callset states: turned round,
+     or on another contig, or beside a loss of its own that a merge joined to this one. Or the
+     callset gives it a loss and a gain at once in one bubble, each at least HALF of the other, and
+     the walk leaves out, or has of its own, not HALF as much there: an inversion, or an array
+     written anew
 
 A record that merges several alleles (NumCollapsed) takes changes within PCTSIZE of its size, as
 collapseSiteAlleles.py does. Records that nobody carries any more go. A genotype is only ever taken
@@ -35,8 +37,8 @@ import sys
 SOME = 50
 LEAST = 1000
 PCTSIZE = 0.95
-# of a gain, what the haplotype has to have. Of human's, 98% have nine tenths of it and more, 1.6%
-# under one, and 0.03% something from one to five
+# of a loss and a gain at once, what the walk has to leave out or have of its own in the bubble. Of
+# human's changes of 1 kb and more over 98% have nine tenths of it, and most others next to nothing
 HALF = 0.5
 BUBBLE = re.compile('[<>]([0-9]+)[<>]([0-9]+)')
 GAP = re.compile('[Nn]{10}')
@@ -196,6 +198,13 @@ class Held:
     def __init__(self, walks, lines):
         self.walks, self.lines = walks, lines
         self.listed = {h: {c for c in walks.changes.get(h, []) if on_a_line(c, its)} for h, its in lines.items()}
+        # what the callset gives a haplotype in a bubble in changes of LEAST or more: [lost, gained]
+        self.given = collections.defaultdict(lambda: [0, 0])
+
+    def give(self, haplotype, bubbles, lost):
+        if abs(lost) >= LEAST:
+            for bubble in bubbles:
+                self.given[haplotype, bubble][lost < 0] += abs(lost)
 
     def why_not(self, haplotype, bubbles, start, end, own, merged):
         """Why the haplotype has not the change that a record says it has, or None"""
@@ -207,8 +216,14 @@ class Held:
                 return 'on the list'
         if lost >= LEAST and self.walks.left_out(haplotype, start, end) < SOME:
             return 'walks what is lost'
-        if -lost >= LEAST and self.walks.of_its_own(haplotype, bubbles) < HALF * -lost:
-            return 'has not as much of its own'
+        if abs(lost) >= LEAST and any(self.given[haplotype, b][lost > 0] >= HALF * abs(lost) for b in bubbles):
+            its = (
+                sum(self.walks.left_out(haplotype, *bubble) for bubble in bubbles)
+                if lost > 0
+                else self.walks.of_its_own(haplotype, bubbles)
+            )
+            if its < HALF * abs(lost):
+                return 'lost and gained at once'
         return None
 
     @staticmethod
@@ -220,12 +235,21 @@ class Held:
         return False
 
 
+def carriers(names, f):
+    """The columns with a carrier, with the alleles as the even parts and their separators as the
+    odd ones, and which of the parts carry"""
+    for column, call in enumerate(f[9:], 9):
+        if '1' in call:
+            parts = re.split('([|/])', call)
+            yield column, parts, [i for i in range(0, len(parts), 2) if parts[i] == '1'], names[column - 9]
+
+
 def main():
     list_path, runs_path, *why_path = sys.argv[1:]
     why = open(why_path[0], 'w') if why_path else None
-    held = names = None
+    names = None
     count = collections.Counter()
-    records = []
+    read = []
     for line in sys.stdin:
         if line.startswith('#'):
             if line.startswith('#CHROM'):
@@ -233,49 +257,49 @@ def main():
             sys.stdout.write(line)
             continue
         f = line.rstrip('\n').split('\t')
-        if held is None:
-            with open(runs_path) as runs:
-                held = Held(Walks(runs), read_list(list_path, f[0]))
-        pos, record_id, info = int(f[1]), f[2], f[7].split(';')
+        pos, info = f[1], f[7].split(';')
         inverted = 'SVTYPE=INV' in info
         if not inverted and len(f[3]) != len(f[4]):
-            now = cut_to_change(pos, f[3], f[4])
+            now = cut_to_change(int(pos), f[3], f[4])
             count['alleles cut to their change'] += now[1:] != (f[3], f[4])
             f[1], f[3], f[4] = str(now[0]), now[1], now[2]
         if GAP.search(f[3]):
             count['records over a gap of the reference'] += 1
-            continue
+        else:
+            read.append((int(f[1]), pos, f, inverted, any(tag.startswith('NumCollapsed=') for tag in info)))
+    if not read:
+        return
+    with open(runs_path) as runs:
+        held = Held(Walks(runs), read_list(list_path, read[0][2][0]))
+    bubbles_of = {}
+    for _, _, f, inverted, _ in read:
+        bubbles_of[f[2]] = held.walks.bubbles(f[2])
+        if not inverted and abs(len(f[3]) - len(f[4])) >= LEAST:
+            for _, _, those, name in carriers(names, f):
+                for i in those:
+                    held.give(f'{name}#{i // 2 + 1}', bubbles_of[f[2]], len(f[3]) - len(f[4]))
+    # a stable sort, as a cut can move a record to the right
+    read.sort(key=lambda record: record[0])
+    for start, pos, f, inverted, merged in read:
         carried = False
-        bubbles = None
-        merged = any(tag.startswith('NumCollapsed=') for tag in info)
-        start = int(f[1])
-        for column, call in enumerate(f[9:], 9):
-            if '1' not in call:
-                continue
-            # alleles are the even parts, their separators the odd ones
-            parts = re.split('([|/])', call)
-            for i in range(0, len(parts), 2):
-                if parts[i] != '1':
-                    continue
-                haplotype = f'{names[column - 9]}#{i // 2 + 1}'
-                bubbles = held.walks.bubbles(record_id) if bubbles is None else bubbles
+        for column, parts, those, name in carriers(names, f):
+            for i in those:
+                haplotype = f'{name}#{i // 2 + 1}'
                 reason = None
                 if not inverted:
-                    reason = held.why_not(haplotype, bubbles, start, start + len(f[3]) - 1, len(f[4]) - 1, merged)
+                    end = start + len(f[3]) - 1
+                    reason = held.why_not(haplotype, bubbles_of[f[2]], start, end, len(f[4]) - 1, merged)
                 if reason:
                     parts[i] = '.'
                     count[f'genotypes: {reason}'] += 1
                     if why:
-                        print(f[0], pos, record_id, haplotype, reason, sep='\t', file=why)
-                else:
-                    carried = True
+                        print(f[0], pos, f[2], haplotype, reason, sep='\t', file=why)
+                carried = carried or not reason
             f[column] = ''.join(parts)
         if carried:
-            records.append((start, '\t'.join(f)))
+            print(*f, sep='\t')
         else:
             count['records that nobody carries'] += 1
-    records.sort(key=lambda record: record[0])
-    sys.stdout.writelines(f'{record}\n' for _, record in records)
     for what, n in sorted(count.items()):
         print(what, n, sep='\t', file=sys.stderr)
 
