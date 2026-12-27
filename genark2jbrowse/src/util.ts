@@ -75,7 +75,11 @@ const isRenames = isOptional(
   isArrayOf(isShape({ from: isString, to: isString })),
 )
 
-const isWikipediaResponse: Guard<{ query?: WikipediaQuery }> = isShape({
+const isWikipediaResponse: Guard<{
+  error?: { code: string; info?: string }
+  query?: WikipediaQuery
+}> = isShape({
+  error: isOptional(isShape({ code: isString, info: optString })),
   query: isOptional(
     isShape({
       normalized: isRenames,
@@ -136,8 +140,20 @@ async function fetchWikipediaBatch(titles: string[]) {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     if (response.ok) {
-      const data = checked(await response.json(), isWikipediaResponse, url)
-      return wikipediaImagesByTitle(data.query, titles)
+      const { error, query } = checked(
+        await response.json(),
+        isWikipediaResponse,
+        url,
+      )
+      // MediaWiki reports a failure as a 200 with an `error`. Read as an answer,
+      // it says none of the titles has an image, which getTaxonImages.ts would
+      // record for months.
+      if (error || !query) {
+        throw new Error(
+          `Wikipedia answered ${error ? `${error.code}: ${error.info ?? ''}` : 'without a query'} for ${url}`,
+        )
+      }
+      return wikipediaImagesByTitle(query, titles)
     }
     if (response.status !== 429 || attempt === WIKIPEDIA_ATTEMPTS) {
       throw new HttpError(response.status, url)
