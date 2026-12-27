@@ -134,6 +134,14 @@ sync_with_origin() {
     echo "Error: this checkout does not rebase onto origin/main; resolve it by hand."
     return 1
   fi
+  # git exits 0 when the pull lands but the autostash does not reapply, and
+  # leaves conflict markers in files this run would build from and commit.
+  if [ -n "$(git ls-files -u)" ]; then
+    echo "Error: this checkout's uncommitted changes conflict with what was pulled, in:"
+    git diff --name-only --diff-filter=U | sed 's/^/  /'
+    echo "They are kept in 'git stash list'. Resolve these files by hand, then run this again."
+    return 1
+  fi
 }
 head_before=$(git rev-parse HEAD)
 sync_with_origin || exit 1
@@ -287,6 +295,22 @@ staging_config_present() {
   fi
 }
 
+# Touched the moment data is uploaded to S3 and removed only by a successful
+# website deploy, so a run that uploads and then dies leaves the next one a
+# deploy to do instead of "nothing changed" and a site stale relative to S3.
+DEPLOY_STAMP=".deploy-pending"
+
+# Runs one pipeline's uploadAll.sh. A failed one may have uploaded part of its
+# data, so it leaves the deploy pending too.
+upload_data() {
+  local rc=0
+  "./$1/uploadAll.sh" || rc=$?
+  if [ "$rc" -ne 0 ] || [ "$(cat "$1/.upload-changed" 2>/dev/null || echo 1)" = 1 ]; then
+    touch "$DEPLOY_STAMP"
+  fi
+  return "$rc"
+}
+
 if [ "$DRY_RUN" = false ] && [ "$STAGING" = true ]; then
   # Staging deploys only the website. Data is shared with production (the site
   # references jbrowse.org S3 via absolute URLs), so there is no S3 upload, and
@@ -303,10 +327,10 @@ elif [ "$DRY_RUN" = false ]; then
   gate_configs
 
   log "Uploading genark data..."
-  ./genark2jbrowse/uploadAll.sh
+  upload_data genark2jbrowse
 
   log "Uploading ucsc data..."
-  ./ucsc2jbrowse/uploadAll.sh
+  upload_data ucsc2jbrowse
 
   publish_pangenome_configs
 
@@ -364,15 +388,10 @@ elif [ "$DRY_RUN" = false ]; then
   WEBSITE_CHANGED=0
   [ "$WEBSITE_TREE" != "$(cat "$WEBSITE_STAMP" 2>/dev/null)" ] && WEBSITE_CHANGED=1
 
-  # Persist a "deploy pending" marker the moment data is uploaded to S3, and
-  # only clear it after a successful website deploy. This guarantees that if a
-  # run uploads to S3 but then crashes before/during the deploy, the next run
-  # still deploys (instead of seeing "nothing changed" and leaving the site
-  # permanently stale relative to S3).
-  DEPLOY_STAMP=".deploy-pending"
   # What the pangenome browser gate did this run, for the summary and commit
   PANGENOME_GATE="inputs already checked"
-  if [ "$GENARK_CHANGED" = 1 ] || [ "$UCSC_CHANGED" = 1 ] || [ "$WEBSITE_CHANGED" = 1 ]; then
+  # upload_data has touched it for data
+  if [ "$WEBSITE_CHANGED" = 1 ]; then
     touch "$DEPLOY_STAMP"
   fi
 

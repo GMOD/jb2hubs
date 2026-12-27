@@ -17,6 +17,10 @@ source "$SCRIPT_DIR/common.sh"
 echo "=== Syncing JBrowse data to S3 ==="
 echo ""
 
+# Beside this script rather than in UCSC_BUILT_DIR, which is what gets synced.
+UPLOAD_MARKER="$SCRIPT_DIR/.upload-incomplete"
+unfinished=$(begin_upload "$UPLOAD_MARKER")
+
 # Sync data + tabix/CSI indexes (see rclone_sync_with_indexes for the
 # cache-control rationale). The ucsc-results-hashed remote caches MD5 hashes to
 # avoid slow re-hashing.
@@ -84,7 +88,7 @@ total_changed=$((total_changed + descriptions_changed))
 
 echo ""
 
-if [ "$total_changed" -gt 0 ]; then
+if [ $((total_changed + unfinished)) -gt 0 ]; then
   echo "Changes detected ($total_changed objects); invalidating CloudFront cache..."
   cloudfront_invalidate "/ucsc/*"
   echo "1" >"$SCRIPT_DIR/.upload-changed"
@@ -92,6 +96,7 @@ else
   echo "Nothing changed on S3; skipping CloudFront invalidation."
   echo "0" >"$SCRIPT_DIR/.upload-changed"
 fi
+rm -f "$UPLOAD_MARKER"
 
 echo ""
 echo "Upload complete!"

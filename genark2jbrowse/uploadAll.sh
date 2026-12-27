@@ -16,6 +16,9 @@ cd "$SCRIPT_DIR"
 echo "=== Syncing GenArk JBrowse data to S3 ==="
 echo ""
 
+UPLOAD_MARKER="$SCRIPT_DIR/.upload-incomplete"
+unfinished=$(begin_upload "$UPLOAD_MARKER")
+
 # Category index (drives the category picker in JBrowse Desktop's "available
 # genomes" dialog), regenerated from hubCategories every run by make.sh so it
 # can't drift out of sync with the real category list. The stamp file is
@@ -66,10 +69,11 @@ echo ""
 # prefixes, so invalidate only the prefix(es) that actually changed
 # (invalidating /hubs/* would not cover a processedHubJson-only change, and
 # vice versa; categories.json is one specific object, not a whole prefix).
+# After an upload that did not finish, what it changed is unknown, so all three.
 invalidate_paths=()
-[ "$hub_changed" -gt 0 ] && invalidate_paths+=("/hubs/genark/*")
-[ "$s3_changed" -gt 0 ] && invalidate_paths+=("/processedHubJson/*")
-[ "$categories_changed" -gt 0 ] && invalidate_paths+=("/hubs/categories.json")
+[ $((hub_changed + unfinished)) -gt 0 ] && invalidate_paths+=("/hubs/genark/*")
+[ $((s3_changed + unfinished)) -gt 0 ] && invalidate_paths+=("/processedHubJson/*")
+[ $((categories_changed + unfinished)) -gt 0 ] && invalidate_paths+=("/hubs/categories.json")
 
 if [ "${#invalidate_paths[@]}" -gt 0 ]; then
   echo "[4/4] Changes detected ($hub_changed hub objects, $s3_changed processedHubJson objects, categories index changed: $categories_changed); invalidating CloudFront cache for ${invalidate_paths[*]}..."
@@ -79,6 +83,7 @@ else
   echo "[4/4] Nothing changed on S3; skipping CloudFront invalidation."
   echo "0" >"$SCRIPT_DIR/.upload-changed"
 fi
+rm -f "$UPLOAD_MARKER"
 
 echo ""
 echo "Upload complete!"

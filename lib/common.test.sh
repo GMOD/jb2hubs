@@ -5,7 +5,7 @@
 # Tests for helpers in lib/common.sh: parse_flags,
 # needs_gff_fetch, needs_rebuild / save_rebuild_stamp, source_tree_hash,
 # rclone_sync_with_indexes, rclone_copy_with_indexes, assert_rclone_hasher,
-# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting,
+# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting, begin_upload,
 # note_hgdownload_refusal and rsync_files_from_chunked.
 # Run: ./lib/common.test.sh
 #
@@ -792,6 +792,20 @@ else
   fail=1
 fi
 rm -rf "$bgt"
+
+# --- begin_upload ---
+
+bu=$(mktemp -d)
+check "begin_upload: a first upload is not a resumed one" "0" "$(begin_upload "$bu/marker" 2>/dev/null)"
+check "begin_upload leaves its marker" "yes" "$([ -e "$bu/marker" ] && echo yes || echo no)"
+check "begin_upload: a marker left behind means the last one did not finish" "1" \
+  "$(begin_upload "$bu/marker" 2>/dev/null)"
+check "begin_upload fails where it cannot leave a marker" "1:" \
+  "$(
+    out=$(begin_upload "$bu/none/marker" 2>/dev/null)
+    echo "$?:$out"
+  )"
+rm -rf "$bu"
 
 # --- note_hgdownload_refusal ---
 

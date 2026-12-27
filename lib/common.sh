@@ -283,6 +283,23 @@ upload_if_changed() {
 }
 export -f upload_if_changed
 
+# Marks an upload as begun, and prints 1 if an earlier one never finished, else
+# 0. A sync or an upload_if_changed stamp counts as done the moment its objects
+# land, so when a run dies before its invalidation the next one finds nothing
+# changed and leaves the old copies cached. An uploadAll.sh calls this before its
+# first upload, takes 1 to mean that everything changed, and removes the marker
+# as its last step.
+# Usage: unfinished=$(begin_upload <marker-file>)
+begin_upload() {
+  if [ -e "$1" ]; then
+    echo "The last upload did not finish ($1); treating everything as changed." >&2
+    echo 1
+  else
+    touch "$1" && echo 0
+  fi
+}
+export -f begin_upload
+
 # Both uploadAll.sh scripts sync through hasher remotes, which rclone gained in
 # 1.57. ada's /usr/bin/rclone is 1.53 and the newer one is in ~/.local/bin, which
 # a non-login `ssh ada bash -s` leaves off PATH: twice (2026-11-05, 2026-12-11)
