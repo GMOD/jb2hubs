@@ -548,7 +548,8 @@ const readRows: Reader = async (dataset, place) => {
       )
       placed ||= rows.length > 0
     } else {
-      forms = await readWalkForms(dataset.walksUrl, window)
+      const { walksUrl, movedCopiesUrl } = dataset
+      forms = await readWalkForms({ walksUrl, movedCopiesUrl, region: window })
       placed ||= !!forms.aligned?.length
     }
     if (!onWrongCopy(dataset, window)) {

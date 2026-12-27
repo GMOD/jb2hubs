@@ -131,7 +131,9 @@ const { pangenomeExamples, unlistedExamples } = await site(
 )
 const { referenceRowLabel } = await site('pangenomeProse.ts')
 const { referenceGapsIn } = await site('pangenomeReferenceGaps.ts')
-const { movedCopiesReader } = await site('pangenomeMovedCopies.ts')
+const { movedCopiesFile, movedCopiesReader } = await site(
+  'pangenomeMovedCopies.ts',
+)
 const { abridgedWalks, cutWalks, readWindow, walkFile } = await site(
   'pangenomeWalkCut.ts',
 )
@@ -167,7 +169,12 @@ async function comparedForms(region) {
   const { chrom, start, end } = region
   const opts = { referenceGaps: await referenceGapsIn(walks, chrom) }
   const forms = await walks.getFormsForRange(chrom, start, end, opts)
-  const withoutMovedCopies = await movedCopiesReader(walks, chrom, opts)
+  const withoutMovedCopies = await movedCopiesReader(
+    walks,
+    movedCopiesFile(DATASET),
+    chrom,
+    opts,
+  )
   return (await withoutMovedCopies(forms, { start, end })).filter(h => {
     const name = haplotypeOf(h.haplotype)
     return !notCompared.has(name.split('#')[0]) && !misread.has(name)

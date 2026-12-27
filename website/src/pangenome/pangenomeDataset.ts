@@ -165,9 +165,17 @@ export function publishedFiles(
 // `svStatesCalls`: each assembly mapped back with `minigraph --call`, or
 // `vg deconstruct` over a graph whose paths were published.
 type FormsSource =
-  | { walksUrl: string; svStatesUrl?: undefined; svStatesCalls?: undefined }
+  | {
+      walksUrl: string
+      // The graph's hosted list of moved copies (pangenomeMovedCopies.ts). A
+      // dataset without one goes by the list built into the site
+      movedCopiesUrl?: string
+      svStatesUrl?: undefined
+      svStatesCalls?: undefined
+    }
   | {
       walksUrl?: undefined
+      movedCopiesUrl?: undefined
       svStatesUrl: string
       svStatesCalls: 'minigraph --call' | 'vg deconstruct'
     }
@@ -338,6 +346,8 @@ export const HPRC_DATASET: PangenomeDataset = {
   graphBrowser: HPRC_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz',
+  movedCopiesUrl:
+    'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.moved-copies.v1.bed.gz',
   loci: PANGENOME_LOCI,
   knownAlleles: HUMAN_KNOWN_ALLELES,
   catalogs: [GWAS_CATALOG],

@@ -202,13 +202,18 @@ test('a failed worker rejects what it owed and the next request starts another',
 })
 
 const forms = (haplotype: string) => structuralForms([], [haplotype], 1)
+const walksAt = (region: typeof lpa) => ({
+  walksUrl: 'w',
+  movedCopiesUrl: undefined,
+  region,
+})
 
 test('one worker answers question after question', async () => {
   const { workers, ask } = walkFormsOf()
-  const a = ask({ walksUrl: 'w', region: lpa })
+  const a = ask(walksAt(lpa))
   workers[0]!.reply({ id: workers[0]!.requests[0]!.id, result: forms('A#1') })
   assert.deepEqual(await a, forms('A#1'))
-  const b = ask({ walksUrl: 'w', region: amy1 })
+  const b = ask(walksAt(amy1))
   workers[0]!.reply({ id: workers[0]!.requests[1]!.id, result: forms('B#1') })
   assert.deepEqual(await b, forms('B#1'))
   assert.equal(workers.length, 1)
@@ -217,7 +222,7 @@ test('one worker answers question after question', async () => {
 
 test('a failed read rejects its question and keeps the worker', async () => {
   const { workers, ask } = walkFormsOf()
-  const a = ask({ walksUrl: 'w', region: lpa })
+  const a = ask(walksAt(lpa))
   workers[0]!.reply({
     id: workers[0]!.requests[0]!.id,
     error: { name: 'WalkFormsTooLarge', message: 'big', regionTooLarge: false },
@@ -229,8 +234,8 @@ test('a failed read rejects its question and keeps the worker', async () => {
 test('an abort terminates the worker and reposts the rest to a fresh one', async () => {
   const { workers, ask } = walkFormsOf()
   const abort = new AbortController()
-  const a = ask({ walksUrl: 'w', region: lpa }, abort.signal)
-  const b = ask({ walksUrl: 'w', region: amy1 })
+  const a = ask(walksAt(lpa), abort.signal)
+  const b = ask(walksAt(amy1))
   abort.abort(new DOMException('dropped', 'AbortError'))
   await assert.rejects(a, { name: 'AbortError' })
   assert.equal(workers[0]!.terminated, true)
@@ -244,11 +249,11 @@ test('an abort terminates the worker and reposts the rest to a fresh one', async
 
 test('a question past its deadline is too slow, and the worker is replaced', async () => {
   const { workers, ask } = walkFormsOf(5)
-  await assert.rejects(ask({ walksUrl: 'w', region: lpa }), {
+  await assert.rejects(ask(walksAt(lpa)), {
     name: 'WalkFormsTooSlow',
   })
   assert.equal(workers[0]!.terminated, true)
-  const b = ask({ walksUrl: 'w', region: amy1 })
+  const b = ask(walksAt(amy1))
   workers[1]!.reply({ id: workers[1]!.requests[0]!.id, result: forms('B#1') })
   assert.deepEqual(await b, forms('B#1'))
 })
@@ -256,10 +261,10 @@ test('a question past its deadline is too slow, and the worker is replaced', asy
 test("a worker's progress reaches the request it belongs to, and not another", async () => {
   const { workers, ask } = walkFormsOf()
   const heard: string[] = []
-  const a = ask({ walksUrl: 'w', region: lpa }, undefined, {
+  const a = ask(walksAt(lpa), undefined, {
     onProgress: p => heard.push(`a ${p.stage}`),
   })
-  const b = ask({ walksUrl: 'w', region: lpa }, undefined, {
+  const b = ask(walksAt(lpa), undefined, {
     onProgress: p => heard.push(`b ${p.stage}`),
   })
   const [first, second] = workers[0]!.requests.map(r => r.id)
@@ -273,7 +278,7 @@ test("a worker's progress reaches the request it belongs to, and not another", a
 
 test('a request that asks to wait longer gets its own deadline', async () => {
   const { workers, ask } = walkFormsOf(5)
-  const patient = ask({ walksUrl: 'w', region: lpa }, undefined, {
+  const patient = ask(walksAt(lpa), undefined, {
     deadlineMs: 60,
   })
   await new Promise(resolve => setTimeout(resolve, 20))
@@ -304,10 +309,9 @@ test('how far a too-large window must narrow survives the trip back', () => {
 
 test('an aborted signal asks nothing', async () => {
   const { workers, ask } = walkFormsOf()
-  await assert.rejects(
-    ask({ walksUrl: 'w', region: lpa }, AbortSignal.abort()),
-    { name: 'AbortError' },
-  )
+  await assert.rejects(ask(walksAt(lpa), AbortSignal.abort()), {
+    name: 'AbortError',
+  })
   assert.equal(workers.length, 0)
 })
 
@@ -339,7 +343,7 @@ test('any other error comes back without regionTooLarge', () => {
 
 test('an answer in time clears its deadline', async () => {
   const { workers, ask } = walkFormsOf(5)
-  const a = ask({ walksUrl: 'w', region: lpa })
+  const a = ask(walksAt(lpa))
   workers[0]!.reply({ id: workers[0]!.requests[0]!.id, result: forms('A#1') })
   assert.deepEqual(await a, forms('A#1'))
   await new Promise(resolve => setTimeout(resolve, 20))

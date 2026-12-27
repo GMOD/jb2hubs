@@ -107,6 +107,7 @@ test("a read reports its window's phases, widened where it reads past the window
   const heard: WalkFormsProgress[] = []
   await walkFileForms(
     walks,
+    undefined,
     { chrom: 'c', start: 3000, end: 4000 },
     undefined,
     progress => {
@@ -149,7 +150,7 @@ test("a window inside a change reads on to the change's far ends, and its rows s
       new URL('fixtures/reach.R.walks.gz', import.meta.url),
     ),
   })
-  const result = await walkFileForms(walks, {
+  const result = await walkFileForms(walks, undefined, {
     chrom: 'c',
     start: 3000,
     end: 4000,
@@ -1511,6 +1512,7 @@ const readUnknown = (start: number, end: number) =>
         new URL('fixtures/unknown.GRCh38.walks.gz', import.meta.url),
       ),
     }),
+    undefined,
     { chrom: 'chr2', start, end },
   )
 

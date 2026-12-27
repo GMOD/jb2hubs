@@ -171,7 +171,7 @@ test('a row lights its own haplotypes on each route they take, and no others', (
 test('the graph cuts the walk of a haplotype no row of the map holds', async () => {
   const copies = walkFileOf('copies.R.walks.gz')()
   const region = { chrom: 'c', start: 195_000, end: 215_000 }
-  const forms = await walkFileForms(copies, region)
+  const forms = await walkFileForms(copies, undefined, region)
   const order = forms.forms.flatMap(f => f.members)
   assert.deepEqual(order, ['DEL#1', 'DEL#2', 'REF#1', 'REF#2'])
   assert.deepEqual(forms.unplaced, ['COPY#1'])

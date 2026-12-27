@@ -13,6 +13,8 @@ import type { Hooks, PangenomeWorker } from './pangenomeWorkerClient.ts'
 
 export interface WalkFormsRequest {
   walksUrl: string
+  // the dataset's, undefined where it has none
+  movedCopiesUrl: string | undefined
   region: ParsedRegion
 }
 
@@ -51,7 +53,7 @@ async function readInPlace(
   onProgress?: (progress: WalkFormsProgress) => void,
 ) {
   const { readWalkForms } = await import('./pangenomeWalkForms.ts')
-  return readWalkForms(request.walksUrl, request.region, signal, onProgress)
+  return readWalkForms(request, signal, onProgress)
 }
 
 export async function walkForms(

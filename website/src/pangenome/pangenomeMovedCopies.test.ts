@@ -1,13 +1,41 @@
 import assert from 'node:assert'
+import { existsSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { gunzipSync, gzipSync } from 'node:zlib'
 
+import { WalkFile } from '@gmod/gfa-tabix'
+import { figureSvg } from '@jbrowse/bandage-core/figure'
+
+import { regionAnswer } from './pangenomeAnswer.ts'
+import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
 import {
   movedCopiesOf,
   movedCopiesReader,
   movedPieces,
 } from './pangenomeMovedCopies.ts'
+import { formsErrorNote } from './pangenomeProse.ts'
+import { walkFileForms } from './pangenomeWalkForms.ts'
 
-import type { Departure, WalkFile } from '@gmod/gfa-tabix'
+import type { Departure } from '@gmod/gfa-tabix'
+
+const fixture = (name: string) =>
+  fileURLToPath(new URL(`fixtures/${name}`, import.meta.url))
+
+// A graph of 12 kb. GONE lacks 2,000-5,000. FAR skips it and has it at 10,000,
+// and TURN has it in its own place, turned round. The list names FAR and TURN
+const WALKS = 'moved.R.walks.gz'
+const LIST = 'moved.R.moved-copies.v1.bed.gz'
+const list = readFileSync(fixture(LIST))
+// its lines on a sequence that the walk file lacks, zipped as bgzip does, with an
+// empty block at the end
+const onOther = gunzipSync(list).toString().replace('\nc\t', '\nchr\t')
+const made: Record<string, Buffer> = {
+  'other-name.bed.gz': Buffer.concat([gzipSync(onOther), gzipSync('')]),
+  'cut.bed.gz': list.subarray(0, 100),
+  'broken.bed.gz': Buffer.from('<html>Not found</html>'),
+}
 
 const change = (
   refStart: number,
@@ -20,6 +48,174 @@ const change = (
   invertedBp: 0,
   repeatedBp: 0,
 })
+
+// Serves the fixtures and `made` by range, as the bucket does its files
+const server = createServer((req, res) => {
+  const name = req.url!.slice(1)
+  const file = fixture(name)
+  const bytes =
+    made[name] ?? (existsSync(file) ? readFileSync(file) : undefined)
+  const [, from, to] = /bytes=(\d+)-(\d+)/.exec(req.headers.range ?? '') ?? []
+  if (!bytes) {
+    res.writeHead(404).end()
+  } else if (from) {
+    res.writeHead(206).end(bytes.subarray(Number(from), Number(to) + 1))
+  } else {
+    res.end(bytes)
+  }
+})
+await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+server.unref()
+const address = server.address()
+const base = `http://127.0.0.1:${typeof address === 'object' ? address?.port : ''}`
+
+// What the page answers over a window of `walks`, with the list `listed`
+const answerOf = (window: string, listed: string | undefined, walks = WALKS) =>
+  regionAnswer(
+    {
+      ...HPRC_DATASET,
+      walksUrl: `${base}/${walks}`,
+      movedCopiesUrl: listed && `${base}/${listed}`,
+      svStatesUrl: undefined,
+      svStatesCalls: undefined,
+      loci: [],
+      knownAlleles: [],
+      reference: { ...HPRC_DATASET.reference, geneGffUrl: `${base}/no.gff.gz` },
+      graphBrowser: {
+        ...HPRC_GRAPH_BROWSER,
+        chromosomes: [
+          { name: 'c', length: 12_000 },
+          { name: 'd', length: 12_000 },
+        ],
+      },
+    },
+    [],
+    window,
+  )
+
+// The changes its rows state, each with its haplotypes
+async function changesOf(window: string, listed?: string) {
+  const { reading, formsError } = await answerOf(window, listed)
+  assert.equal(formsError, undefined)
+  const rows = reading?.panel?.rows ?? []
+  return rows.flatMap(r =>
+    r.label ? [`${r.members.join(' ')}: ${r.label}`] : [],
+  )
+}
+
+test('a haplotype that the list names has no call at the skip and at the copy, and one that it does not name keeps its loss', async () => {
+  const gone = ['GONE#1: 3 kb deletion']
+  assert.deepEqual(await changesOf('c:1,001-11,500', LIST), gone)
+  // a window with the skip or the copy alone
+  assert.deepEqual(await changesOf('c:3,001-4,000', LIST), gone)
+  assert.deepEqual(await changesOf('c:9,501-10,500', LIST), [])
+  assert.deepEqual(await changesOf('c:1,001-11,500'), [
+    'FAR#1: 3 kb deletion, 3 kb insertion',
+    ...gone,
+    'TURN#1: 3 kb replaced by 2.9 kb',
+  ])
+})
+
+test('where the list is not there, is broken or is of another graph, the page says that it could not read the window and states no loss', async () => {
+  for (const [listed, walks] of [
+    ['no-list.bed.gz'],
+    ['cut.bed.gz'],
+    ['broken.bed.gz'],
+    ['other-name.bed.gz'],
+    [LIST, 'reach.R.walks.gz'],
+  ] as const) {
+    const answer = await answerOf('c:1,001-11,500', listed, walks)
+    assert.equal(answer.formsError?.name, 'MovedCopiesUnread', listed)
+    assert.equal(
+      formsErrorNote(answer.formsError!),
+      'This window could not be read here. Open it in JBrowse.',
+    )
+    assert.equal(answer.reading, undefined)
+    assert.ok(answer.launches.length > 0)
+  }
+})
+
+// The worker draws the graph without the list
+test('the graph says that haplotypes skip a stretch, and not that they lost or gained it', async () => {
+  Object.assign(globalThis, {
+    self: { addEventListener: () => {}, postMessage: () => {} },
+  })
+  const { painted } = await import('./pangenomeGraphLayout.worker.ts')
+  const reference = { haplotype: 'REF#1', members: ['REF#1'], inverted: false }
+  const gone = { haplotype: 'GONE#1', members: ['GONE#1'], inverted: false }
+  const haplotypes = ['REF#1', 'GONE#1', 'FAR#1', 'TURN#1']
+  const { graph, placed, figure } = await painted(
+    {
+      walksUrl: `${base}/${WALKS}`,
+      region: { chrom: 'c', start: 1000, end: 11_500 },
+      layout: 'stress',
+      genes: [],
+      haplotypes,
+      placed: haplotypes,
+      lit: [reference, gone],
+      expand: [],
+    },
+    haplotypes,
+  )
+  const svg = figureSvg(graph, placed, figure)
+  const words = [...svg.matchAll(/<text[^>]*>([^<]*)/g)].map(m => m[1])
+  assert.ok(words.includes('skips part of R c'), words.join(', '))
+  assert.doesNotMatch(words.join(', '), /delet|insert|in place of|lost|gain/i)
+})
+
+test("a read given up during the list's read stays given up", async () => {
+  const gaveUp = new DOMException('gave up', 'AbortError')
+  const read = await movedCopiesReader(
+    new WalkFile({ walksPath: fixture(WALKS) }),
+    { getMovedCopies: () => Promise.reject(gaveUp) },
+    'c',
+    { signal: AbortSignal.abort(gaveUp) },
+  )
+  const h = { haplotype: 'A#1', covered: [], departures: [change(1, 2, 0)] }
+  await assert.rejects(read([h], { start: 0, end: 9 }), { name: 'AbortError' })
+})
+
+test('a sequence that the walk file lacks has no list, and its window is read as empty', async () => {
+  const { reading, formsError } = await answerOf('d:1,001-2,000', LIST)
+  assert.equal(formsError, undefined)
+  assert.deepEqual(reading?.aligned, [])
+})
+
+test('what is read again past an edge goes by the list too', async () => {
+  // A lacks 3,900-4,500, and 20 bp on it skips 2 kb that the list names it for.
+  // The window stops at 4,000, so A's loss is read again
+  const loss = change(3900, 4500, 0)
+  const named = {
+    start: 4500,
+    end: 6540,
+    copies: [{ start: 9000, end: 9000 }],
+    haplotypes: ['A#1'],
+  }
+  const read = (start: number, end: number, ...departures: Departure[]) =>
+    [departures, []].map((own, i) => ({
+      haplotype: `${'AB'[i]}#1`,
+      covered: [[start, end]],
+      departures: own,
+    }))
+  const walks = {
+    getHeader: () => Promise.resolve({ references: ['R'] }),
+    getWholeFormsForRange: (_: string, start: number, end: number) =>
+      Promise.resolve({ start, end, haplotypes: read(start, end, loss) }),
+    getFormsForRange: (_: string, start: number, end: number) =>
+      Promise.resolve(read(start, end, loss, change(4520, 6520, 0))),
+  } as unknown as WalkFile
+  const { forms } = await walkFileForms(
+    walks,
+    { getMovedCopies: () => Promise.resolve([named]) },
+    { chrom: 'c', start: 2000, end: 4000 },
+  )
+  assert.deepEqual(
+    forms.flatMap(f => f.marks.map(m => [f.members, 'state' in m && m.state])),
+    [[['A#1'], '~600 bp deletion, ending after this window']],
+  )
+})
+
+// The tests of the list built into the site, which go with it
 
 // HBG1 and HBG2: 4,920 bp skipped at chr11:5,249,062, and 4,933 of its own 27 bp
 // past them
@@ -88,7 +284,7 @@ const unknownIn = async (
   haplotype: string,
   ...departures: Departure[]
 ) => {
-  const read = await movedCopiesReader(walks, 'chr11')
+  const read = await movedCopiesReader(walks, undefined, 'chr11')
   const [h] = await read([{ haplotype, covered: [], departures }], window)
   return h!.departures.map(d => d.gap ?? false)
 }
@@ -106,7 +302,7 @@ test('a window that ends between the skip and the copy has no call at either', a
 
 test('a stretch is read once, with its length on either side, and only where a window is near it', async () => {
   reads.length = 0
-  const read = await movedCopiesReader(walks, 'chr11')
+  const read = await movedCopiesReader(walks, undefined, 'chr11')
   const haplotypes = [{ haplotype: 'A#1', covered: [], departures: moved }]
   await read(haplotypes, { start: 5_240_000, end: 5_260_000 })
   await read(haplotypes, { start: 5_250_000, end: 5_251_000 })

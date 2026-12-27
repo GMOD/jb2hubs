@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the walk-file fixtures from their GFAs with gfa-to-tabix 5.0, in
-# walk format 8. Usage: fixtures/build.sh <gfa-to-tabix binary>
+# walk format 8, and the list of moved copies beside one, which needs bgzip.
+# Usage: fixtures/build.sh <gfa-to-tabix binary>
 set -euo pipefail
 cd "$(dirname "$0")"
 B=${1:?the gfa-to-tabix binary}
@@ -20,3 +21,10 @@ build ecoli_pggb_abridged ecoli_pggb.K12.gfa --refs K12 --tile 65536 --abridge-s
 build reach reach.R.gfa --refs R --tile 1000
 build copies copies.R.gfa --refs R --tile 1000
 build unknown unknown.GRCh38.gfa --refs GRCh38 --tile 65536
+build moved moved.R.gfa --refs R --tile 1000
+# FAR has 2000-5000 at 10000, and TURN has it in its own place, turned round
+{
+  echo "# graph:Z:$(grep -o 'graph:Z:[0-9a-f]*' moved.R.walks.gz.idx | cut -d: -f3) reference:Z:R"
+  printf '#chrom\tstart\tend\tstretch\tcopies\thaplotypes\n'
+  printf 'c\t2000\t10000\t2000-5000\t10000-10000 2000-5000\tFAR#1 TURN#1\n'
+} | bgzip > moved.R.moved-copies.v1.bed.gz

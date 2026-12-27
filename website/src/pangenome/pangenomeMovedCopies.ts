@@ -1,14 +1,22 @@
-// Copies the graph moved. Of two near-identical stretches side by side it has
-// some haplotypes skip one and gives them it again right beside, as sequence of
-// their own: 342 of 462 read "4.9 kb deletion, 4.9 kb insertion" at HBG1 and
-// HBG2. Read in one go, each contig matches the stretch in line with the
-// reference, so it lacks nothing. A stretch with another copy of its kind near
-// by, as a transposon has, is not in line, and stays a loss and a gain.
+// Copies the graph moved. It can have a haplotype skip a stretch of the
+// reference that its own contig has near by, turned round or a little further
+// on, and give it the stretch there as sequence of its own. The haplotype lost
+// nothing: at HBG1 and HBG2 342 of 462 read "4.9 kb deletion, 4.9 kb insertion",
+// and their contigs have both genes. The graph alone doesn't tell them from
+// those that do lack the stretch, so a list made from the contigs names them. It
+// is hosted beside the walk file, at the dataset's `movedCopiesUrl`.
 
-import { panSNContig } from '@gmod/gfa-tabix'
+import {
+  MovedCopiesFile,
+  panSNContig,
+  withoutMovedCopies,
+} from '@gmod/gfa-tabix'
 
+import { walkReference } from './pangenomeBucket.ts'
 import { MOVED_COPIES } from './pangenomeMovedCopies.generated.ts'
 import { spansOf } from './pangenomeReferenceGaps.ts'
+import { PageFile } from './pangenomeTabix.ts'
+import { walkFile } from './pangenomeWalkCut.ts'
 
 import type { Departure, HaplotypeDepartures, WalkFile } from '@gmod/gfa-tabix'
 
@@ -16,6 +24,79 @@ interface Span {
   start: number
   end: number
 }
+
+export type MovedCopies = Pick<MovedCopiesFile, 'getMovedCopies'>
+
+const files = new Map<string, MovedCopiesFile>()
+
+// A dataset's hosted list, which is read whole, once for the life of the page
+export function movedCopiesFile({
+  walksUrl,
+  movedCopiesUrl,
+}: {
+  walksUrl: string
+  movedCopiesUrl?: string
+}) {
+  if (movedCopiesUrl === undefined) {
+    return undefined
+  }
+  const key = `${movedCopiesUrl} ${walksUrl}`
+  const file =
+    files.get(key) ??
+    new MovedCopiesFile({
+      file: new PageFile(movedCopiesUrl),
+      walks: walkFile(walksUrl),
+    })
+  files.set(key, file)
+  return file
+}
+
+// The list is not there, is broken or is of another graph. Any loss may then be
+// false, so the reading fails
+class MovedCopiesUnread extends Error {
+  constructor(cause: unknown) {
+    super(`the list of moved copies could not be read: ${String(cause)}`, {
+      cause,
+    })
+    this.name = 'MovedCopiesUnread'
+  }
+}
+
+interface ReadOptions {
+  signal?: AbortSignal
+  referenceGaps?: readonly (readonly [number, number])[]
+}
+
+// Gives the haplotypes read over a window no call, as at a gap, where the graph
+// moved a copy of theirs: where they skip the stretch, and where they have it
+export async function movedCopiesReader(
+  walks: Pick<WalkFile, 'getHeader' | 'getFormsForRange'>,
+  movedCopies: MovedCopies | undefined,
+  chrom: string,
+  opts: ReadOptions = {},
+) {
+  if (movedCopies === undefined) {
+    return builtInReader(walks, chrom, opts)
+  }
+  return async (haplotypes: HaplotypeDepartures[]) => {
+    // Nobody leaves the reference, as on a sequence that the walk file lacks,
+    // which the list is not to be asked about
+    if (haplotypes.every(h => h.departures.length === 0)) {
+      return haplotypes
+    }
+    const listed = await movedCopies
+      .getMovedCopies(chrom, { signal: opts.signal })
+      .catch((e: unknown) => {
+        throw opts.signal?.aborted ? e : new MovedCopiesUnread(e)
+      })
+    return withoutMovedCopies(haplotypes, listed)
+  }
+}
+
+// The rest goes, with pangenomeMovedCopies.generated.ts, once every dataset with
+// walks has a `movedCopiesUrl`. Until then a graph with no hosted list goes by
+// the stretches built in here, and by the lengths of the skip and of what stands
+// beside it.
 
 // The size of a change the reader writes, which a copy's own pieces are over
 const PIECE_BP = 50
@@ -25,6 +106,15 @@ const COPY_SHARE = 0.8
 
 const isListed = (name: string): name is keyof typeof MOVED_COPIES =>
   Object.hasOwn(MOVED_COPIES, name)
+
+// Whether a dataset has a list, hosted or built in
+export const listsMovedCopies = ({
+  walksUrl = '',
+  movedCopiesUrl,
+}: {
+  walksUrl?: string
+  movedCopiesUrl?: string
+}) => movedCopiesUrl !== undefined || isListed(walkReference(walksUrl))
 
 export function movedCopiesOf(reference: string, chrom: string): Span[] {
   const copies: Readonly<Record<string, string>> = isListed(reference)
@@ -82,16 +172,12 @@ const isSame = (a: Departure, b: Departure) =>
   a.refStart <= b.refEnd + PIECE_BP &&
   b.refStart <= a.refEnd + PIECE_BP
 
-// Reads of a walk file's sequence with no call where the graph moved a copy of a
-// haplotype, as at a gap. Whose it moved is read at the stretch, since a window
-// can end between the skip and the copy
-export async function movedCopiesReader(
+// Whose copy moved is read at the stretch, since a window can end between the
+// skip and the copy
+async function builtInReader(
   walks: Pick<WalkFile, 'getHeader' | 'getFormsForRange'>,
   chrom: string,
-  opts: {
-    signal?: AbortSignal
-    referenceGaps?: readonly (readonly [number, number])[]
-  } = {},
+  opts: ReadOptions,
 ) {
   const { references } = await walks.getHeader({ signal: opts.signal })
   const copies = movedCopiesOf(references[0] ?? '', chrom)

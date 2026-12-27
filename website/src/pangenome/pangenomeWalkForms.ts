@@ -15,7 +15,7 @@ import {
 import { alignedIn, gappedIn, walkedSpans } from './pangenomeComplex.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas } from './pangenomeMarks.ts'
-import { movedCopiesReader } from './pangenomeMovedCopies.ts'
+import { movedCopiesFile, movedCopiesReader } from './pangenomeMovedCopies.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { referenceGapsIn } from './pangenomeReferenceGaps.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
@@ -23,12 +23,14 @@ import { CONTEXT_BP, walkFile } from './pangenomeWalkCut.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
 
 import type { FormMark } from './pangenomeMarks.ts'
+import type { MovedCopies } from './pangenomeMovedCopies.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
   LeftOut,
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
+import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
 import type {
   Departure,
   FormsProgress,
@@ -822,8 +824,10 @@ const readingProgress = (
     ? { stage: 'reading', phase, widenedBp: end - start }
     : { stage: 'reading', phase }
 
+// `movedCopies` is undefined for a dataset with no hosted list
 export async function walkFileForms(
   walks: WalkFile,
+  movedCopies: MovedCopies | undefined,
   region: ParsedRegion,
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
@@ -831,10 +835,12 @@ export async function walkFileForms(
   const asked = { start: region.start, end: region.end }
   onProgress?.({ stage: 'reading' })
   const referenceGaps = await referenceGapsIn(walks, region.chrom, signal)
-  const withoutMovedCopies = await movedCopiesReader(walks, region.chrom, {
-    signal,
-    referenceGaps,
-  })
+  const withoutMovedCopies = await movedCopiesReader(
+    walks,
+    movedCopies,
+    region.chrom,
+    { signal, referenceGaps },
+  )
   const read = await walks
     .getWholeFormsForRange(region.chrom, region.start, region.end, {
       signal,
@@ -915,8 +921,14 @@ export async function walkFileForms(
 }
 
 export const readWalkForms = (
-  walksUrl: string,
-  region: ParsedRegion,
+  request: WalkFormsRequest,
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
-) => walkFileForms(walkFile(walksUrl), region, signal, onProgress)
+) =>
+  walkFileForms(
+    walkFile(request.walksUrl),
+    movedCopiesFile(request),
+    request.region,
+    signal,
+    onProgress,
+  )

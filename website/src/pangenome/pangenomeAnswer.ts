@@ -99,13 +99,13 @@ export interface RegionAnswer {
 }
 
 async function readWalks(
-  walksUrl: string,
+  { walksUrl, movedCopiesUrl }: { walksUrl: string; movedCopiesUrl?: string },
   region: ParsedRegion,
   signal?: AbortSignal,
   { onProgress, patient }: ReadHooks = {},
 ) {
   const { walkForms } = await import('./pangenomeWalkFormsClient.ts')
-  const forms = await walkForms({ walksUrl, region }, signal, {
+  const forms = await walkForms({ walksUrl, movedCopiesUrl, region }, signal, {
     onProgress,
     deadlineMs: patient ? PATIENT_WALK_FORMS_DEADLINE_MS : undefined,
   })
@@ -127,6 +127,7 @@ const WALKS_UNREAD = new Set([
   'HttpError',
   'FileUnreachable',
   'NotInFile',
+  'MovedCopiesUnread',
 ])
 
 async function readCallset(
@@ -159,7 +160,7 @@ const readStructuralForms = (
 ) =>
   dataset.walksUrl === undefined
     ? readCallset(dataset.svStatesUrl, region, signal)
-    : readWalks(dataset.walksUrl, region, signal, hooks)
+    : readWalks(dataset, region, signal, hooks)
 
 const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
   isWide(region)
