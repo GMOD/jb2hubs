@@ -2,6 +2,7 @@
 // each derived from the dataset, saying only what the rest of the page does
 // not.
 
+import { listsMovedCopies } from './pangenomeMovedCopies.ts'
 import { minCarriersFor } from './pangenomeSvStates.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -37,15 +38,14 @@ const formsSaid = ({ svStatesCalls }: PangenomeDataset) =>
       ? "The graph records no paths, so each assembly was mapped back onto it with minigraph --call, and each call was checked against the assembly's own sequence"
       : "Read from vg deconstruct's calls of each assembly's path through the graph"
 
-const noCallSaid = ({
-  svStatesCalls,
-  reference: { label },
-}: PangenomeDataset) =>
-  svStatesCalls === undefined
-    ? `its walk does not cover that stretch of ${label}, or crosses a gap in the assembly, a gap in ${label} or a part of the assembly that the graph left out`
-    : svStatesCalls === 'minigraph --call'
+function noCallSaid(dataset: PangenomeDataset) {
+  const { label } = dataset.reference
+  return dataset.svStatesCalls === undefined
+    ? `its walk does not cover that stretch of ${label}, or crosses a gap in the assembly, a gap in ${label} or a part of the assembly that the graph left out${listsMovedCopies(dataset) ? ', or skips a stretch that the assembly has near by' : ''}`
+    : dataset.svStatesCalls === 'minigraph --call'
       ? `it does not align well across that site, there is a gap in the assembly or in ${label} there, or another change lies too close to tell the two apart`
       : 'it does not align across that site'
+}
 
 const termsSaid = (dataset: PangenomeDataset) =>
   `A haplotype is one ${dataset.walksUrl === undefined ? 'assembly' : 'assembled copy of a genome'}; no call means ${noCallSaid(dataset)}`

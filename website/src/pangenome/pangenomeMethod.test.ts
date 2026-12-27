@@ -6,6 +6,7 @@ import {
   DOG_DATASET,
   HPRC_DATASET,
   PANGENOME_DATASETS,
+  RICE_DATASET,
   TOMATO_DATASET,
 } from './pangenomeDataset.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
@@ -63,8 +64,14 @@ test('HPRC states its haplotypes, CHM13 and the row rule', () => {
       'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
     Rows: 'A form fewer than 5 haplotypes share has no row of its own',
     Terms:
-      'A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of GRCh38, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out',
+      'A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of GRCh38, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out, or skips a stretch that the assembly has near by',
   })
+})
+
+test('no call is a stretch that the assembly has near by where the graph has a list of those, hosted or built in', () => {
+  const near = / left out, or skips a stretch that the assembly has near by$/
+  assert.match(said(methodLines(DOG_DATASET)).Terms!, near)
+  assert.match(said(methodLines(RICE_DATASET)).Terms!, / left out$/)
 })
 
 test('a mixed panel counts its samples by haplotypes, and a small one has no row rule', () => {
