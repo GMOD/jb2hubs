@@ -31,12 +31,18 @@ const isSuperTrack = (superTrack: string) => /^on\b/.test(superTrack)
  * older hubs such as VGP's vgp577way write `subTrack` for `parent`, and a
  * supertrack's member may write `superTrack name visibility`.
  */
-export function parentName(stanza: RaStanza | undefined) {
-  const { parent, subTrack, superTrack = 'on' } = stanza?.data ?? {}
+export function parentOf({
+  parent,
+  subTrack,
+  superTrack = 'on',
+}: Record<string, string | undefined>) {
   const named =
     parent ?? subTrack ?? (isSuperTrack(superTrack) ? '' : superTrack)
   return named.split(' ')[0] ?? ''
 }
+
+export const parentName = (stanza: RaStanza | undefined) =>
+  parentOf(stanza?.data ?? {})
 
 /** The ancestors of a track, outermost first. */
 export function extractParentTracks(
