@@ -11,7 +11,6 @@ to run things.
   every workspace (`website`, `ucsc2jbrowse`, `genark2jbrowse`, `hubtools`,
   `aws/*`)
 - `npm install -g @jbrowse/cli`
-- hck
 - fdfind aka fd
 - rclone
 - ncbi `datasets` cli

@@ -3,7 +3,7 @@
 // colored blocks. Covers both pipelines, which store the class differently:
 //
 // - **UCSC golden path** (`<db>-rmsk`, BedTabixAdapter): a real `repClass`
-//   column. `ucsc2jbrowse/src/rmskLike.ts` writes the header
+//   column. `ucsc2jbrowse/src/tableToBed.ts` writes the header
 //   `#genoName genoStart genoEnd name strand repFamily repClass ...` and the
 //   adapter picks the names up off it, so `rows.field` is `repClass`.
 // - **GenArk** (`<acc>-repeatMasker`, BigBedAdapter): a `bigRmskBed`, whose

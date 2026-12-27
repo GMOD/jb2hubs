@@ -15,7 +15,7 @@
 # with no seqid rewriting. Per-contig genetic codes are handled separately by
 # addMitochondrion.ts in the post-processing phase.
 #
-# createGeneTracksForGoldenPath.sh also reads it, to give the UCSC ncbiRefSeq
+# deriveTables.sh also reads it, to give the UCSC ncbiRefSeq
 # tracks NCBI's tags and transl_except, so it runs before gene derivation and
 # appends each db it fetches to $NCBI_GFF_PENDING (common.sh).
 #

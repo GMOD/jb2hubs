@@ -1,8 +1,8 @@
 // One pass per hub: gathers the inputs, builds the whole config in memory, and
 // writes config.json once, only when its formatted text differs from what is on
-// disk. Reads meta.json paths on stdin. Prints to stdout, as `<hub dir>\t<text
-// index stamp>`, the hubs whose NCBI GFF still needs a text index
-// (textIndex.sh consumes that list); everything else goes to stderr.
+// disk. Reads meta.json paths on stdin. Prints to stdout a line for
+// lib/textIndex.sh for each hub whose NCBI GFF still needs a text index;
+// everything else goes to stderr.
 //
 //   --out-root <dir>   write each config under <dir>/<hub path> instead of in
 //                      place, and touch nothing else; for comparing a build
@@ -282,7 +282,9 @@ async function processOne(metaPath: string) {
       (config.tracks ?? []).filter(t => t.trackId === `${accession}-ncbiGff`),
     )
     if (!trixIsCurrent(hubDir, accession, gffPath, stamp)) {
-      console.log(`${hubDir}\t${stamp}`)
+      console.log(
+        [hubDir, `${accession}-ncbiGff`, '-', accession, stamp].join('\t'),
+      )
     }
   }
   return changed
