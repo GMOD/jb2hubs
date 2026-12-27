@@ -42,6 +42,10 @@ Resources:
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref CacheBucket
+        # It calls itself to rebuild a month-old answer. By name, as a !Ref to
+        # the function in its own policy is a cycle.
+        - LambdaInvokePolicy:
+            FunctionName: jbrowse-ortholog-assembler
       Events:
         OrthologSet:
           Type: Api
