@@ -123,6 +123,11 @@ interface GeneHit {
 
 const TRANSCRIPT = /^[NX][MR]_/
 
+// An Ensembl or RefSeq id with its version, which most lists of ids leave out
+const VERSIONED = /^((?:ENS[A-Z]*[GT]|[NX][MR]_)\d+)\.\d+$/i
+
+const unversioned = (name: string) => name.replace(VERSIONED, '$1')
+
 // An alternate haplotype or unplaced scaffold, by UCSC's name or NCBI's
 const ASIDE = /_(alt|fix|random|hap\d+)$|^chrUn_|^N[TW]_/
 
@@ -133,7 +138,8 @@ function around(chrom: string, start: number, end: number) {
 }
 
 // The gene the word names: by its symbol as typed, then in any case (fly has
-// both dpp and DppIII, whose synonym is DPP), then by a synonym. Of several
+// both dpp and DppIII, whose synonym is DPP), then as an id of any version, then
+// by a synonym. Of several
 // records, one the genome's own gene track draws, on a main sequence.
 export async function findGene(
   search: Search,
@@ -151,6 +157,7 @@ export async function findGene(
   const levels = [
     records.filter(r => r.name === symbol),
     records.filter(r => r.name.toLowerCase() === wanted),
+    records.filter(r => unversioned(r.name).toLowerCase() === wanted),
     records.filter(r => !TRANSCRIPT.test(r.name) && r.names.includes(wanted)),
   ]
   const [best] = (levels.find(level => level.length > 0) ?? []).toSorted(
@@ -160,7 +167,8 @@ export async function findGene(
   )
   return best
     ? {
-        name: best.name,
+        // or an id found without its version would read as a synonym of itself
+        name: VERSIONED.test(symbol) ? best.name : unversioned(best.name),
         loc: around(best.chrom, best.start, best.end),
         trackId: best.trackId,
       }
