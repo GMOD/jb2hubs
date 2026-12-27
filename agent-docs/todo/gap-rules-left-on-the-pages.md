@@ -65,3 +65,8 @@ needs the change in both.
 - **While the page reads, it says "Decoding the haplotypes' walks over the 10 kb
   their changes span"** (`readingPhase` in `pangenomeProse.ts`), which goes by
   the skips before the list of moved copies is applied. It stands for a moment.
+- **On mouse's, tomato's and cattle's pages a row can give a haplotype a second
+  change that it lacks**, where the row's first form has two alike close by:
+  `panelRows` keeps a mark where every form has one like it, not as many. In
+  windows of 100 kb, 16 of mouse's 159,016 rows and 6 of tomato's 61,327, as at
+  tomato chr2:63,997,310 (2026-12-27).
