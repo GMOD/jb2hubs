@@ -23,9 +23,9 @@ export const SYNTENY_LINK = 'Multiway synteny'
 export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
 export const NOT_DRAWN = 'The graph is not drawn here.'
-// In place of the JBrowse button where a window has no launch: over a
+// In place of the JBrowse button where a window has no launch, over a
 // `graphCollapsed` locus of a dataset whose callset takes the bubbles launch's
-// place (regionLaunches)
+// place (regionLaunches), and no rows
 export const NOTHING_DRAWS = 'Nothing draws legibly at this window.'
 // In the same place over a `wrongCopy` locus
 export const WRONG_COPY =
@@ -106,12 +106,11 @@ export const refusedPicks = (
 // Whether a tenth or more of the haplotypes aligned in the window are in none
 // of `rows`: the rows the page shows, where no call, not read whole, set apart
 // from the reference row, a form under minCarriers and the rows past those
-// drawn all leave a haplotype out. A window with no rows
-// to show passes its forms less the haplotypes with a gap (`hasNoCall`), so only
-// no call or not read whole leaves one out: at NPHP1 the graph lacks over 60 kb
-// of 331 of the 457 haplotypes aligned, and the page can't say they are alike.
-// A window with none aligned, as where the walk file lacks the sequence, is
-// not judged
+// drawn all leave a haplotype out. A window with no rows to show passes its forms
+// less the haplotypes with a gap (`hasNoCall`): each lacks a call over a stretch
+// of its own, which too few share for a row, and the page can't say they are
+// alike. A window with none aligned, as where the walk file lacks the sequence,
+// is not judged
 export function tooManyUnplaced(
   aligned: readonly string[] | undefined,
   rows: readonly { members: readonly string[] }[],
@@ -176,6 +175,7 @@ export const graphLeavesOutMany = (
 // waits for the drawing to settle
 export function answerParts({
   unplaced,
+  asked = true,
   nodes,
   branches,
   leavesOutMany = false,
@@ -183,6 +183,8 @@ export function answerParts({
   pending,
 }: {
   unplaced: boolean
+  // false where a window with rows has no launch, and so no graph
+  asked?: boolean
   nodes?: number
   branches?: boolean
   leavesOutMany?: boolean
@@ -190,6 +192,7 @@ export function answerParts({
   pending: boolean
 }) {
   const graph =
+    asked &&
     !graphRefused(error) &&
     !(
       unplaced &&

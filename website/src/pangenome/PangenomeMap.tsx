@@ -269,6 +269,10 @@ export default function PangenomeMap({
   const shade = genes.filter(g => namedSet.has(g.symbol))
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
   const { rows } = panel
+  // a row with no call at any place it is told apart at is not to be clicked
+  const pickable = rows.some(
+    r => r.haplotype && focusable(r) && !notAligned(r.marks),
+  )
   return (
     <>
       <div
@@ -317,7 +321,7 @@ export default function PangenomeMap({
             ),
           )
         }
-        hint={hint}
+        hint={pickable ? hint : undefined}
       />
     </>
   )

@@ -108,7 +108,9 @@ test('a haplotype that the list names has no call at the skip and at the copy, a
   assert.deepEqual(await changesOf('c:1,001-11,500', LIST), gone)
   // a window with the skip or the copy alone
   assert.deepEqual(await changesOf('c:3,001-4,000', LIST), gone)
-  assert.deepEqual(await changesOf('c:9,501-10,500', LIST), [])
+  assert.deepEqual(await changesOf('c:9,501-10,500', LIST), [
+    'FAR#1: no call at 0.010 Mb',
+  ])
   assert.deepEqual(await changesOf('c:1,001-11,500'), [
     'FAR#1: skips 3 kb, adds 3 kb',
     ...gone,

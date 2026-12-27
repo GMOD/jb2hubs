@@ -229,6 +229,7 @@ function Answer({
   const drawing = useGraphDrawing(graphed)
   const shows = answerParts({
     unplaced,
+    asked: open !== undefined || !panel,
     nodes: drawing.data?.nodes,
     branches: drawing.data?.branches,
     leavesOutMany:
@@ -320,9 +321,11 @@ function Answer({
             )}
           </p>
         ) : (
-          <p className="ui-hint">
-            {answer.wrongCopy ? WRONG_COPY : NOTHING_DRAWS}
-          </p>
+          !panel && (
+            <p className="ui-hint">
+              {answer.wrongCopy ? WRONG_COPY : NOTHING_DRAWS}
+            </p>
+          )
         )}
       </div>
       {!shows.rows ? (

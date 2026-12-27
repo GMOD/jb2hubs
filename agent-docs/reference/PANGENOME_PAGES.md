@@ -176,19 +176,21 @@ window in the /protein-browser's shape:
   (since jb2hubs e4b0b7d4; they count toward the row test,
   `pangenomeComplex.ts`): those gfa-tabix puts in the reference's form with a
   change of the floor or more it states nothing of, inside the window or running
-  past its edge, or with no call at part of it. Until then a row named and
-  counted them (`leftOutRowName`). At chr7:73,076,774-73,126,774 read over 50 kb
-  they are 414 of 450, which the row "with a change past this window" counted as
-  414 with a change past the window where 37 carry a 28 kb insertion wholly
-  inside it, and the reference row as 98%. Its first name, "not compared here",
-  read at 92% as if the page could say nothing of the window. `pnpm sync` runs
-  gfa-to-tabix's claims gate on the page first (`scripts/claimsGate.sh`).
-- **"No call at part of this window" is judged against the placed haplotypes'
-  walks**, read whole or not, and against the rows' own members
-  (`referenceLeftOut`): a haplotype is set apart where its walk leaves out a
-  stretch that most of either walk. Judged against the rows' members alone, a
-  window where nearly every haplotype has a change past its edge read wrongly:
-  at chr5:46,411,820-46,511,820, 449 of 459 are not read whole and the other 10
+  past its edge, or with no call at a part of it under the floor. Until then a
+  row named and counted them (`leftOutRowName`). At chr7:73,076,774-73,126,774
+  read over 50 kb they are 414 of 450, which the row "with a change past this
+  window" counted as 414 with a change past the window where 37 carry a 28 kb
+  insertion wholly inside it, and the reference row as 98%. Its first name, "not
+  compared here", read at 92% as if the page could say nothing of the window.
+  `pnpm sync` runs gfa-to-tabix's claims gate on the page first
+  (`scripts/claimsGate.sh`).
+- **A part under the floor is judged against the placed haplotypes' walks**,
+  read whole or not, and against the rows' own members (`referenceLeftOut`): a
+  haplotype is set apart where its walk leaves out a stretch that most of either
+  walk. One of the floor or more is in the haplotype's own list, "A row states
+  no count or share" below. Judged against the rows' members alone, a window
+  where nearly every haplotype has a change past its edge read wrongly: at
+  chr5:46,411,820-46,511,820, 449 of 459 are not read whole and the other 10
   walk only its first 24 kb, so those 10 were their own majority and the page
   read "10 of the 459 haplotypes the graph calls here have no change of 1 kb or
   more" of haplotypes with no call over three quarters of the window.
@@ -740,10 +742,11 @@ note, and draws its graph of the haplotypes read whole there at any node count,
 with no row lit, opening on the first by name; where nothing differs by 1 kb or
 more that is one line, and it may show a rare change no row holds. Until
 2026-12-19 it showed only its heading, as did a window with rows of which none
-lit a change. A window with no launch, which says "Nothing draws legibly at this
-window." in its place (`graphCollapsed`: SRGAP2, DEFB, and a window over SMN
-that is not its example), draws no graph, and one with no compared haplotype
-aligned has none to open on.
+lit a change. A window with no launch (`graphCollapsed`: SRGAP2, DEFB, and a
+window over SMN that is not its example) draws no graph. It says "Nothing draws
+legibly at this window." in the button's place, or, where it has rows, "The
+graph is not drawn here." under them. One with no compared haplotype aligned has
+none to open on.
 
 What its map and graph say:
 
@@ -761,20 +764,33 @@ What its map and graph say:
   two overlapping tandem copies; every row is drawn where there are at most
   `COMPLETE_PANEL_SIZE` (10) besides the reference's; one past an edge of the
   window adds ", starting before this window" or ", ending after this window";
-  "no call" is a place the haplotype has no call over by gfa-tabix 14's
-  `calledOver`: no covered span holds it whole, where its walk does not reach or
-  two of its paths do, or it walks the reference there twice in one path, as in
-  a tandem copy (`passedTwice`), unless the place holds the whole copy clear of
-  the window's edges. Read with 14 (2026-12-11), the HPRC examples and
-  chr9:43.38 Mb, chr7:73.08 Mb and chr22:20.33 Mb print the same rows as with
-  13.4.2: their copies lie at a window edge, or at a place 13.4.2 already left
-  uncalled. The row's name is that list, a cited allele named where each
-  member's own change is the allele at its own place and size. Where two drawn
-  rows would share a name, they name every change, then each change's place
-  ("adds 82 kb at 161.61 Mb"), to the bp where that still repeats. A mark's
-  hover gives its members' own sizes to three figures, one where all agree, else
-  least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and
-  no row counts them. A sidecar reading keeps the older merging (`panelRows`).
+  "no call" is a stretch the haplotype has none over. The row's name is that
+  list, a cited allele named where each member's own change is the allele at its
+  own place and size. Where two drawn rows would share a name, they name every
+  change, then where each change and each stretch without a call lies ("adds 82
+  kb at 161.61 Mb"), to the bp where that still repeats. A mark's hover gives
+  its members' own sizes to three figures, one where all agree, else least to
+  most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and no row
+  counts them. A sidecar reading keeps the older merging (`panelRows`).
+- **A row is dashed over every stretch its haplotypes have no call over**
+  (`noCallsIn`, 2026-12-27), whether or not another haplotype has a change
+  there.
+  - Such a stretch has a side at the floor, and lies across a gap (below) or
+    where the walk doesn't cover the reference: no path of the haplotype reaches
+    it, or two do. Two haplotypes' stretches are alike where they start and end
+    within the floor of each other, and the dashes run over all of both
+  - A place that another haplotype changes is one too, whatever its size, where
+    gfa-tabix's `calledOver` says that this one has no call over it: its walk
+    doesn't hold the place whole, or passes it twice, as in a tandem copy,
+    unless the place holds the whole copy clear of the window's edges
+  - A row with changes is named by them, and its dashes say the rest. Haplotypes
+    with no change have a row named by where they have no call. At NPHP1 the
+    graph lacks over 60 kb of 331 of the 457 haplotypes aligned, and they read
+    "no call at 110.10 Mb"
+  - Until then the page made its places from changes alone. At
+    chrX:52,115,748-52,121,771 the row of 122 haplotypes was plain over 8 kb
+    that the list of moved copies names all of them for, as if they had it in
+    place
 - **A haplotype has no call where what it has is not known** (2026-12-25). A row
   says that reference is skipped, shorter or replaced only where one unbroken
   stretch of the haplotype's own assembly, with no gap in it, shows it. Three
@@ -794,10 +810,7 @@ What its map and graph say:
     Mb 459 haplotypes read "50 kb replaced by 1 kb"
   - A haplotype with a gap of the floor or more in the window is not in the row
     "No change of 50 bp or more", since it may have one there, and in a window
-    with no row at all it counts as in none (`hasNoCall`). Many windows over a
-    gap then have too many haplotypes in no row to list their changes, and say
-    so. At NPHP1 the graph lacks over 60 kb of 331 of the 457 haplotypes
-    aligned, so the page can't draw one path and say nothing
+    with no row at all it counts as in none (`hasNoCall`)
   - A jump under 50 bp from where a walk stops at any of these is no call too.
     The graph may hold 1 to 4 bp between contig it left out and the next jump:
     it has 1 bp of fly's GUM_HiFi between 457 kb it lacks and 4.6 kb at

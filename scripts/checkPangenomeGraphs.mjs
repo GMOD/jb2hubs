@@ -902,8 +902,9 @@ async function expectedCase(example) {
         : undefined) ?? refusedPicks(reading, REFERENCE)[0])
     : undefined
   const asksTooFew = !rows && graphLeavesOutMany(aligned, requested.haplotypes)
+  // a window with no launch draws no graph
   const graph =
-    opening === undefined || asksTooFew
+    opening === undefined || asksTooFew || answer.launches.length === 0
       ? undefined
       : await pageFold(region, requested, opening)
   const shown =

@@ -23,10 +23,10 @@ two need the change in both.
 
 - **A change read whole goes with the "no call" beside it.** Changes that touch
   are one place, and a gap that touches the place takes all of it. At dog
-  chr12:58,040,058-58,060,057 Wolf_GW#1 has a 10.2 kb insertion next to a gap,
-  others have a 210 bp deletion over both, and its row reads "~200 bp insertion"
-  with no call there. Sampled at gaps: 8 of 1,000 dog windows, 8 of fly's 631, 1
-  of rice's 200, none of Arabidopsis's 244.
+  chr12:58,040,058-58,060,057 Wolf_GW#1 adds 10.2 kb next to a gap, others skip
+  210 bp over both, and its row reads "adds ~200 bp" with no call there. Sampled
+  at gaps: 8 of 1,000 dog windows, 8 of fly's 631, 1 of rice's 200, none of
+  Arabidopsis's 244.
 - **A gap that ends where others have an insertion is no "no call".**
   gfa-tabix's `calledOver` says no call at such a point (`gaps`), but
   `writtenForms` does not pass it `gaps` and asks about 1 bp and not a point.
@@ -52,11 +52,6 @@ two need the change in both.
   of 92 such losses have the lost sequence elsewhere within 200 kb on the same
   contig, and 14 of 135 with no gap near. gfa-tabix asks for 50 bp, and mouse's
   and tomato's tables for 2 kb.
-- **Where most haplotypes have a gap, the row with no change holds them.** A
-  stretch that under half of them walk sets none apart from it
-  (`referenceLeftOut`), so "No change of 1 kb or more" can include a haplotype
-  whose sequence there isn't known. chr2:97,380,000-97,500,000 says it of 262
-  haplotypes over GRCh38's own 50,000 N.
 - **The mouse and tomato builds don't test whether a contig is laid on another
   copy of a repeat.** That was done once, by hand (`mouseContradictedLosses.tsv`
   and `tomatoContradictedLosses.tsv`): 202 of mouse's 1,681 doubtful losses and
@@ -70,7 +65,16 @@ two need the change in both.
   says nothing.** `structuralForms` drops a site with one state, so all of them
   read "Same length as GRCm39". It counts such sites (`nonReferenceMajority`),
   and no page shows the count.
-- **Rows are withheld where a tenth of the haplotypes have no call**, and with
-  them a change the others do have: 48 at chr8:6,996,787-7,015,890, 1 at
-  chr13:83,908,353-83,913,465, 2 at chrX:55,079,940-55,093,873, and 2 in fly at
-  chr2R:3,239,922-3,242,599.
+- **Rows are withheld where a tenth of the haplotypes have no call at any place
+  that another one changes**, and with them a change the others do have: 48 at
+  chr8:6,996,787-7,015,890, 1 at chr13:83,908,353-83,913,465, 2 at
+  chrX:55,079,940-55,093,873, and 2 in fly at chr2R:3,239,922-3,242,599.
+  gfa-tabix doesn't place such a haplotype, so it gets no row for its stretches
+  without a call. With every haplotype that the window holds placed (`placedBy`
+  in `pangenomeWalkForms.ts`), 10 more of 222 known windows list their rows, the
+  first three here among them, and none loses its own. But it gives three of
+  fly's examples a row named by three to five places without a call
+  (2026-12-27).
+- **While the page reads, it says "Decoding the haplotypes' walks over the 10 kb
+  their changes span"** (`readingPhase` in `pangenomeProse.ts`), which goes by
+  the skips before the list of moved copies is applied. It stands for a moment.

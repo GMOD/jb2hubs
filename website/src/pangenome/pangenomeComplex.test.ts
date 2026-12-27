@@ -210,6 +210,14 @@ test('rows sound and graph refused: rows, no graph, a note in its place', () => 
   assert.strictEqual(NOT_DRAWN, 'The graph is not drawn here.')
 })
 
+// DEFB, which opens as nothing in JBrowse
+test('rows sound and no graph asked for: rows, no graph, a note in its place', () => {
+  assert.deepStrictEqual(
+    answerParts({ unplaced: false, asked: false, pending: false }),
+    { rows: true, graph: false, note: NOT_DRAWN },
+  )
+})
+
 test('rows refused and graph over 25 nodes: neither, and changes not listed', () => {
   assert.deepStrictEqual(
     answerParts({ unplaced: true, nodes: 26, branches: true, pending: false }),

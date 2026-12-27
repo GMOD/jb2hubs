@@ -218,8 +218,7 @@ function leftOutWhy(
           )
         })
       ? { why: 'past' }
-      : hasNoCall({ departures }, window, floorBp) ||
-          holes(walkedSpans({ departures, covered }), window).some(h =>
+      : holes(walkedSpans({ departures, covered }), window).some(h =>
             walked.some(w => overlaps(h, w)),
           )
         ? { why: 'partly' }
@@ -466,12 +465,16 @@ function wholeElsewhere(
   return found ?? { run, whole: false }
 }
 
+// Something of a haplotype's list: a change, or where none is given a stretch it
+// has no call over
 interface Item {
   site: number
   words: string
   spot: Span
   change?: OwnChange
 }
+
+const NO_CALL = 'no call'
 
 const edgeWords = (c: OwnChange) =>
   c.before && c.after
@@ -514,53 +517,43 @@ const pointed = (c: { refStart: number; refEnd: number }, window: Span) => {
 // calls whose starts and ends lie within its default refdist, 500 bp
 const SAME_CHANGE_BP = 500
 
-// Changes at one place written alike lie at one spot, the first one's
-// stretch, where every two of them start and end within SAME_CHANGE_BP
-function spotsOf(changes: OwnChange[], placeOf: (c: OwnChange) => number) {
-  const alike = new Map<string, OwnChange[]>()
-  for (const c of changes) {
-    const key = `${placeOf(c)}:${writtenWords(c)}`
-    const held = alike.get(key)
+// Stretches alike by `key` lie at one spot, from the first's start to the last
+// end, where every two of them start and end within `slack` of each other
+function spotsOf<T>(
+  stretches: { of: T; span: Span; key: string }[],
+  slack: number,
+) {
+  const spots = new Map<T, Span>()
+  const byKey = new Map<string, { spot: Span; leastEnd: number }[]>()
+  for (const { of, span, key } of stretches.toSorted(
+    (a, b) => a.span.start - b.span.start || a.span.end - b.span.end,
+  )) {
+    const alike = byKey.get(key) ?? []
+    const held = alike.find(
+      a =>
+        span.start - a.spot.start <= slack &&
+        span.end - a.leastEnd <= slack &&
+        a.spot.end - span.end <= slack,
+    )
     if (held) {
-      held.push(c)
+      held.leastEnd = Math.min(held.leastEnd, span.end)
+      held.spot.end = Math.max(held.spot.end, span.end)
+      spots.set(of, held.spot)
     } else {
-      alike.set(key, [c])
-    }
-  }
-  const spots = new Map<OwnChange, Span>()
-  for (const group of alike.values()) {
-    const held: { spot: Span; ends: Span }[] = []
-    for (const c of group.toSorted(
-      (a, b) => a.refStart - b.refStart || a.refEnd - b.refEnd,
-    )) {
-      const near = held.find(
-        h =>
-          c.refStart - h.spot.start <= SAME_CHANGE_BP &&
-          c.refEnd - h.ends.start <= SAME_CHANGE_BP &&
-          h.ends.end - c.refEnd <= SAME_CHANGE_BP,
-      )
-      if (near) {
-        near.ends = {
-          start: Math.min(near.ends.start, c.refEnd),
-          end: Math.max(near.ends.end, c.refEnd),
-        }
-        spots.set(c, near.spot)
-      } else {
-        const spot = { start: c.refStart, end: c.refEnd }
-        held.push({ spot, ends: { start: c.refEnd, end: c.refEnd } })
-        spots.set(c, spot)
-      }
+      const spot = { ...span }
+      byKey.set(key, [...alike, { spot, leastEnd: span.end }])
+      spots.set(of, spot)
     }
   }
   return spots
 }
 
-// Overlapping changes of any placed haplotypes, merged, are one place
-function placesOf(spans: Span[]) {
+// Stretches that overlap, or lie under `apart` bp from each other, are one
+function placesOf(spans: Span[], apart = 0) {
   const places: Span[] = []
   for (const c of spans.toSorted((a, b) => a.start - b.start)) {
     const last = places.at(-1)
-    if (last && c.start < last.end) {
+    if (last && c.start < last.end + apart) {
       last.end = Math.max(last.end, c.end)
     } else {
       places.push({ ...c })
@@ -568,6 +561,23 @@ function placesOf(spans: Span[]) {
   }
   return places
 }
+
+// The stretches of the window, each with a side at the floor, that a haplotype
+// has no call over: across a gap, or where its walk doesn't cover the reference
+const noCallsIn = (
+  { covered, departures }: Pick<HaplotypeDepartures, 'covered' | 'departures'>,
+  floorBp: number,
+  window: Span,
+) =>
+  departures
+    .filter(
+      d =>
+        d.gap &&
+        touches(d, window) &&
+        Math.max(d.refEnd - d.refStart, d.altLength) >= floorBp,
+    )
+    .map(d => pointed(d, window))
+    .concat(holes(covered, window).filter(h => h.end - h.start >= floorBp))
 
 const placeKey = (c: OwnChange) => `${c.refStart}-${c.refEnd}`
 
@@ -610,15 +620,18 @@ const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
 }
 
 // Each placed haplotype's list: its own changes, each written as the page
-// writes one, at the place it lies in, and "no call" at each place it has no
-// call over (gfa-tabix's `calledOver`: no covered span holds the place, a
-// departure with `gap` touches it, or it walks reference there twice, as in a
-// tandem copy, unless the place holds the whole copy clear of the window's
-// edges); a form is the haplotypes whose lists are identical. A
-// haplotype with a change running past the window that is not read whole, or
-// one over contig the read did not load, is in no form: it is not read whole
-// here. A mark is drawn where most of its haplotypes make it, its spread is
-// the least and most of their own sides, and `owners` each one's own change
+// writes one, at the place it lies in, and "no call" over each stretch it has
+// none for. Such a stretch has a side at the floor (`noCallsIn`), or is a place
+// that others change and it has no call over (gfa-tabix's `calledOver`: no
+// covered span holds the place, a departure with `gap` touches it, or it walks
+// reference there twice, as in a tandem copy, unless the place holds the whole
+// copy clear of the window's edges), and those that touch are one. A form is the
+// haplotypes whose lists are identical, where two stretches without a call are
+// alike that start and end within the floor of each other. A haplotype with a
+// change running past the window that is not read whole, or one over contig the
+// read did not load, is in no form: it is not read whole here. A change is drawn
+// where most of its haplotypes make it, its spread is the least and most of
+// their own sides, and `owners` each one's own change
 export function writtenForms(
   haplotypes: HaplotypeDepartures[],
   placed: ReadonlySet<string>,
@@ -651,29 +664,53 @@ export function writtenForms(
   )
   const placeOf = (c: OwnChange) =>
     places.findIndex(p => overlaps(p, pointed(c, window)))
-  const spots = spotsOf(
-    read.flatMap(h => h.changes),
-    placeOf,
+  const changeSpots = spotsOf(
+    read.flatMap(h =>
+      h.changes.map(c => ({
+        of: c,
+        span: { start: c.refStart, end: c.refEnd },
+        key: `${placeOf(c)}:${writtenWords(c)}`,
+      })),
+    ),
+    SAME_CHANGE_BP,
   )
-  const lists = read.map(h => {
-    const items = places.flatMap((p, site): Item[] => {
-      return calledOver(h, p.start, p.end, window)
-        ? h.changes
-            .filter(c => placeOf(c) === site)
-            .map(c => ({
-              site,
-              words: writtenWords(c),
-              spot: spots.get(c) ?? { start: c.refStart, end: c.refEnd },
-              change: c,
-            }))
-            .toSorted(
-              (a, b) =>
-                a.words.localeCompare(b.words) ||
-                a.spot.start - b.spot.start ||
-                a.spot.end - b.spot.end,
-            )
-        : [{ site, words: 'no call', spot: p }]
-    })
+  const uncalled = read.map(h =>
+    placesOf(
+      noCallsIn(h, floorBp, window).concat(
+        places.filter(p => !calledOver(h, p.start, p.end, window)),
+      ),
+      1,
+    ),
+  )
+  const noCallSpots = spotsOf(
+    uncalled.flat().map(u => ({ of: u, span: u, key: NO_CALL })),
+    floorBp,
+  )
+  const sites = places.concat([...new Set(noCallSpots.values())])
+  const lists = read.map((h, j) => {
+    const noCalls = uncalled[j]!
+    const items = h.changes
+      .filter(c => !noCalls.some(u => overlaps(u, pointed(c, window))))
+      .map((c): Item => ({
+        site: placeOf(c),
+        words: writtenWords(c),
+        spot: changeSpots.get(c)!,
+        change: c,
+      }))
+      .concat(
+        [...new Set(noCalls.map(u => noCallSpots.get(u)!))].map(spot => ({
+          site: sites.indexOf(spot),
+          words: NO_CALL,
+          spot,
+        })),
+      )
+      .toSorted(
+        (a, b) =>
+          a.site - b.site ||
+          a.words.localeCompare(b.words) ||
+          a.spot.start - b.spot.start ||
+          a.spot.end - b.spot.end,
+      )
     return {
       haplotype: h.haplotype,
       items,
@@ -689,7 +726,6 @@ export function writtenForms(
   const forms = [...byKey].map(([key, members]): StructuralForm => {
     const [first] = members
     const marks = (first?.items ?? []).map((item, k): FormMark => {
-      const place = places[item.site] ?? { start: 0, end: 0 }
       const owned = members.flatMap(m => {
         const c = m.items[k]?.change
         return c ? [{ haplotype: m.haplotype, c }] : []
@@ -734,12 +770,7 @@ export function writtenForms(
               altLength: spanOfAll(owned.map(o => o.c.altLength)),
             },
           }
-        : {
-            kind: 'uncalled',
-            site: item.site,
-            start: place.start,
-            end: place.end,
-          }
+        : { kind: 'uncalled', site: item.site, ...item.spot }
     })
     return {
       members: members.map(m => m.haplotype),
@@ -753,12 +784,9 @@ export function writtenForms(
   const changed = lists.filter(l => l.key !== '')
   return {
     window,
-    places: places.length,
-    informativeSites: places.map((p, site) => ({
-      ...p,
-      aligned: lists.filter(
-        l => !l.items.some(i => i.site === site && i.change === undefined),
-      ).length,
+    informativeSites: sites.map(s => ({
+      ...s,
+      aligned: uncalled.filter(u => !u.some(o => overlaps(o, s))).length,
     })),
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
     notWhole: own.filter(h => !h.whole).map(h => h.haplotype),
@@ -795,8 +823,8 @@ export function formsOfWalks(
     edgeReads,
   )
   return {
-    sites: written.places,
-    informative: written.places,
+    sites: written.informativeSites.length,
+    informative: written.informativeSites.length,
     informativeSites: written.informativeSites,
     forms: written.forms,
     unplaced: result.unplaced.concat(written.notWhole),
