@@ -123,9 +123,9 @@ describe('isDroppedBeforeProbe', () => {
   }
 
   it('drops FANTOM5 and ENCODE experiments without asking for their files', () => {
-    assert.equal(isDroppedBeforeProbe('hg38', fantomSample), true)
+    assert.equal(isDroppedBeforeProbe(fantomSample), true)
     assert.equal(
-      isDroppedBeforeProbe('hg38', {
+      isDroppedBeforeProbe({
         track: 'wgEncodeReg4TfChipENCFF000AAA',
         type: 'bigWig',
       }),
@@ -135,12 +135,8 @@ describe('isDroppedBeforeProbe', () => {
 
   it('probes a track the rules keep', () => {
     assert.equal(
-      isDroppedBeforeProbe('hg38', { track: 'phyloP100way', type: 'bigWig' }),
+      isDroppedBeforeProbe({ track: 'phyloP100way', type: 'bigWig' }),
       false,
     )
-  })
-
-  it('leaves hs1 to its own name rules', () => {
-    assert.equal(isDroppedBeforeProbe('hs1', fantomSample), false)
   })
 })

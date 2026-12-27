@@ -124,9 +124,9 @@ builds chrom.sizes from `chromInfo.txt.gz` and copies cytoBand straight from
 `database/`, so only chromAlias is fetched. It sweeps every assembly on every
 build, because a regenerated config comes back naming upstream urls. It leaves a
 sidecar it can't fetch pointing upstream and retries it on the next run. The
-sweep is one of the steps in `src/buildConfigs.ts` (above), and must run
-**after** `ensureAssemblyAliasesAndCytobands`, which adds the `refNameAliases`
-and `cytobands` urls it mirrors.
+sweep is one of the steps in `src/buildConfigs.ts` (above). The `refNameAliases`
+and `cytobands` urls it mirrors are on the assembly from the start:
+`createAssembly.ts` takes both from the `database/` tables on every build.
 
 **A GenArk hub is mirrored only if its `hub.txt` lists a liftOver chain to a
 UCSC database**, 288 of them on 2026-12-21. Those are the genomes hg38, mm39 and

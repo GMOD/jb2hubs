@@ -24,9 +24,8 @@ import type { FinalizeStep } from './utils/finalizeStep.ts'
 // fetched. Hub assemblies (hs1, GenArk-backed aliases) have no database/ dir
 // and fetch all three.
 //
-// Runs over every assembly every build, like ensureAssemblyAliasesAndCytobands:
-// config.json is regenerated with upstream urls whenever an assembly changes,
-// so the rewrite has to be reapplied, and an assembly whose fetch failed last
+// Runs over every assembly every build: config.json is regenerated with
+// upstream urls each time, so the rewrite has to be reapplied, and an assembly whose fetch failed last
 // time gets another chance. Already-mirrored files are reused, so a steady-state
 // run does no network I/O at all.
 //

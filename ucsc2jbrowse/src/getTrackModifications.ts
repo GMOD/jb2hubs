@@ -202,11 +202,8 @@ function trackDbDropReason(ucsc: Record<string, unknown>) {
 
 // ENCODE's and FANTOM5's per-experiment files were 43k of the 51k urls the
 // caches held, each re-probed against hgdownload for a track dropped anyway.
-export function isDroppedBeforeProbe(
-  assembly: string,
-  settings: Record<string, unknown>,
-) {
-  return assembly !== 'hs1' && trackDbDropReason(settings) !== null
+export function isDroppedBeforeProbe(settings: Record<string, unknown>) {
+  return trackDbDropReason(settings) !== null
 }
 
 export function getTrackModifications<
@@ -233,30 +230,7 @@ export function getTrackModifications<
     return track
   }
 
-  if (assembly === 'hs1') {
-    let reason: string | null = null
-    if (
-      name.startsWith('Primate Chain/Net') ||
-      name.startsWith('Human liftOver')
-    ) {
-      reason = 'Primate Chain/Net or Human liftOver track'
-    } else if (
-      name.startsWith('CHM13') ||
-      name.startsWith('SGDP') ||
-      name.startsWith('T2T Encode')
-    ) {
-      reason = 'CHM13, SGDP, or T2T Encode track'
-    }
-    if (reason) {
-      logRemovedTrack(
-        assembly,
-        ucsc ? setting(ucsc, 'track') : name,
-        name,
-        reason,
-      )
-      return undefined
-    }
-  } else if (ucsc) {
+  if (ucsc) {
     const reason = trackDbDropReason(ucsc)
     if (reason) {
       logRemovedTrack(assembly, setting(ucsc, 'track'), name, reason)

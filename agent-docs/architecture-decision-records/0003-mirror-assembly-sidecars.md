@@ -108,8 +108,8 @@ would load as a valid assembly with missing contigs, which is worse than a
 failed load.
 
 A regenerated `config.json` comes back naming upstream URLs, so both mirroring
-passes run over **every** assembly on every build, like
-`ensureAssemblyAliasesAndCytobands`, rather than only over changed ones.
+passes run over **every** assembly on every build, rather than only over changed
+ones.
 
 ## Consequences
 

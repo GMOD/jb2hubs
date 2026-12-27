@@ -178,7 +178,7 @@ export async function addBigDataTracks({
       // and prefixing it inside the check is how the mangled url above stayed
       // invisible.
       const fileMissing =
-        !isDroppedBeforeProbe(assemblyName, settings) &&
+        !isDroppedBeforeProbe(settings) &&
         !(await checkIfFileAccessible({
           url: uri,
           assembly: assemblyName,

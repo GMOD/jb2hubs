@@ -46,12 +46,11 @@ description:
 ## Traps
 
 - **hs1 is hub-backed** (`nibPath hub:/gbdb/hs1/hubs`), so it has no
-  `tracks.json` and `addMetadata` applies no drop rule to it. The hs1 branch in
-  `getTrackModifications` (SGDP, T2T Encode, CHM13) is dead for that reason.
-  Retire the per-sample tracks with `DELETE` entries in `ucscRenames/hs1.json`,
-  which `rewriteUcscTrackNames` applies to hub assemblies too. A track retired
-  that way never reaches `removedTracks/`, so the unavailable-tracks page does
-  not list it.
+  `tracks.json` and `addMetadata` applies no drop rule to it. Retire the
+  per-sample tracks with `DELETE` entries in `ucscRenames/hs1.json`, which
+  `rewriteUcscTrackNames` applies to hub assemblies too. A track retired that
+  way never reaches `removedTracks/`, so the unavailable-tracks page does not
+  list it.
 - **`plugins[].url` can kill a whole session**
   (`agent-docs/reference/CONFIG_COMPAT_AND_SIDECARS.md`). Run
   `pnpm check-config-compat --plugin Zarr=<path>` before naming the plugin in a
