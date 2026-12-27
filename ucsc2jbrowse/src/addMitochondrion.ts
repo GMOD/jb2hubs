@@ -1,9 +1,17 @@
 import fs from 'fs'
 
-import { FETCH_TIMEOUT_MS, fetchTextCached, isGone } from 'hubtools'
+import {
+  FETCH_TIMEOUT_MS,
+  HttpError,
+  fetchTextCached,
+  isGone,
+  isUnanswered,
+} from 'hubtools'
 
 import {
   localChromSizesPath,
+  mitoCacheExpired,
+  mitoCodesFromXml,
   readMitoCache,
   writeMitoCache,
 } from './mitoCodes.ts'
@@ -20,83 +28,99 @@ import type { FinalizeStep } from './utils/finalizeStep.ts'
 // canonical UCSC mito refName (chrM).
 const STANDARD_CODE = 1
 
-// Fetches each taxon's mitochondrial genetic code from NCBI taxonomy. The
-// efetch XML embeds every taxon's full lineage, whose nested <Taxon> nodes
-// carry their own <TaxId> but never an <MGCId>. Each top-level record lists its
-// own <TaxId> before its single <MGCId>, with lineage TaxIds appearing only
-// afterward, so the taxon owning an <MGCId> is the last <TaxId> seen before it.
-//
-// `answered` is the taxIds covered by a chunk NCBI actually served, which is
-// what separates "this taxon has no MGCId" from "that request failed". Only the
-// first may be cached as a negative; caching a failed request as an answer
-// would suppress the genetic code for that assembly until the TTL expired.
-async function fetchMitoCodes(taxIds: number[]) {
-  const codes = new Map<number, number>()
-  const answered = new Set<number>()
-  const chunkSize = 200
-  for (let i = 0; i < taxIds.length; i += chunkSize) {
-    const chunk = taxIds.slice(i, i + chunkSize)
-    const res = await fetch(
-      'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi',
-      {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          db: 'taxonomy',
-          retmode: 'xml',
-          id: chunk.join(','),
-        }),
-      },
-    )
-    if (res.ok) {
-      const xml = await res.text()
-      let lastTaxId: number | undefined
-      for (const m of xml.matchAll(
-        /<TaxId>(\d+)<\/TaxId>|<MGCId>(\d+)<\/MGCId>/g,
-      )) {
-        if (m[1] !== undefined) {
-          lastTaxId = Number(m[1])
-        } else if (m[2] !== undefined && lastTaxId !== undefined) {
-          codes.set(lastTaxId, Number(m[2]))
-        }
+const EFETCH = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi'
+const EFETCH_CHUNK = 200
+const EFETCH_ATTEMPTS = 3
+const EFETCH_RETRY_DELAY_MS = 2000
+
+async function efetchTaxa(taxIds: number[]) {
+  const res = await fetch(EFETCH, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      db: 'taxonomy',
+      retmode: 'xml',
+      id: taxIds.join(','),
+    }),
+  })
+  if (!res.ok) {
+    await res.body?.cancel()
+    throw new HttpError(res.status, EFETCH)
+  }
+  return mitoCodesFromXml(await res.text())
+}
+
+// Empty when NCBI would not answer: the caller has older answers to stand in,
+// and one refusal should not stop a build of 238 assemblies.
+async function efetchTaxaWithRetry(taxIds: number[], retryDelayMs: number) {
+  let failure: unknown = 'the reply holds no taxon'
+  for (let i = 0; i < EFETCH_ATTEMPTS; i++) {
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs * i))
+    try {
+      const codes = await efetchTaxa(taxIds)
+      if (codes.size > 0) {
+        return codes
       }
-      for (const taxId of chunk) {
-        answered.add(taxId)
+      break
+    } catch (error) {
+      if (!(error instanceof HttpError) && !isUnanswered(error)) {
+        throw error
       }
-    } else {
-      console.warn(
-        `efetch failed for taxa chunk starting at index ${i}: ${res.status}`,
-      )
+      failure = error
+      if (!isUnanswered(error)) {
+        break
+      }
     }
   }
-  return { codes, answered }
+  console.warn(
+    `efetch failed for ${taxIds.length} taxa, keeping what is stored for them: ${String(failure)}`,
+  )
+  return new Map<number, number | null>()
 }
 
 /**
  * The taxId -> mitochondrial code cache, with every taxon in `taxIds` the cache
- * does not yet answer for fetched from NCBI in one round. The cache's shape,
- * TTL and reason for existing are in mitoCodes.ts.
+ * does not yet answer for fetched from NCBI, or all of them once it has expired.
+ * An expired cache is renewed only when NCBI answers every request; until then
+ * its answers stand and each run asks again. The cache's shape, TTL and reason
+ * for existing are in mitoCodes.ts.
  */
 export async function prefetchMitoCodes(
   cachePath: string,
   taxIds: number[],
-  { readOnly = false } = {},
+  // Only the tests pass retryDelayMs, to spend their failures in no time.
+  { readOnly = false, retryDelayMs = EFETCH_RETRY_DELAY_MS } = {},
 ): Promise<MitoCache> {
   const cache = readMitoCache(cachePath)
   const wanted = [...new Set(taxIds)]
-  const uncached = wanted.filter(taxId => !(String(taxId) in cache.codes))
-  if (uncached.length > 0) {
-    const { codes, answered } = await fetchMitoCodes(uncached)
-    for (const taxId of answered) {
-      cache.codes[String(taxId)] = codes.get(taxId) ?? null
-    }
-    if (!readOnly) {
-      writeMitoCache(cachePath, cache)
+  // a scratch build answers from what is stored, whatever its age
+  const expired = !readOnly && mitoCacheExpired(cache)
+  const asked = wanted.filter(
+    taxId => expired || !(String(taxId) in cache.codes),
+  )
+  let answered = 0
+  let allServed = true
+  for (let i = 0; i < asked.length; i += EFETCH_CHUNK) {
+    const chunk = asked.slice(i, i + EFETCH_CHUNK)
+    const codes = await efetchTaxaWithRetry(chunk, retryDelayMs)
+    allServed &&= codes.size > 0
+    for (const taxId of chunk) {
+      const code = codes.get(taxId)
+      if (code !== undefined) {
+        cache.codes[String(taxId)] = code
+        answered++
+      }
     }
   }
+  if (expired && allServed) {
+    cache.fetchedAt = Date.now()
+  }
+  if (answered > 0 && !readOnly) {
+    writeMitoCache(cachePath, cache)
+  }
   console.warn(
-    `genetic codes: ${uncached.length} of ${wanted.length} taxa queried from NCBI`,
+    `genetic codes: ${asked.length} of ${wanted.length} taxa queried from NCBI, ${answered} answered`,
   )
   return cache
 }

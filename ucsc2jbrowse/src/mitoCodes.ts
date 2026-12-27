@@ -27,6 +27,12 @@ export interface MitoCache {
 // be wrong about in the safe direction.
 export const CACHE_TTL_MS = 180 * 24 * 60 * 60 * 1000
 
+export function mitoCacheExpired(cache: MitoCache, now = Date.now()) {
+  return now - cache.fetchedAt >= CACHE_TTL_MS
+}
+
+// Whatever its age: expired answers stand in until NCBI gives new ones.
+// Dropping them left one 429 to strip geneticCodes from every published config.
 export function readMitoCache(cachePath: string, now = Date.now()): MitoCache {
   const empty: MitoCache = { fetchedAt: now, codes: {} }
   if (!fs.existsSync(cachePath)) {
@@ -46,8 +52,7 @@ export function readMitoCache(cachePath: string, now = Date.now()): MitoCache {
     'fetchedAt' in parsed &&
     'codes' in parsed &&
     typeof parsed.fetchedAt === 'number' &&
-    isRecord(parsed.codes) &&
-    now - parsed.fetchedAt < CACHE_TTL_MS
+    isRecord(parsed.codes)
   ) {
     const codes: Record<string, number | null> = {}
     for (const [taxId, code] of Object.entries(parsed.codes)) {
@@ -58,6 +63,45 @@ export function readMitoCache(cachePath: string, now = Date.now()): MitoCache {
     return { fetchedAt: parsed.fetchedAt, codes }
   }
   return empty
+}
+
+/**
+ * The mitochondrial code of each taxon an efetch taxonomy reply holds a record
+ * for, null where the record has none. A taxon with no record is absent, so a
+ * reply cut short, or an error sent with a 200, answers for nothing.
+ *
+ * A record nests a <Taxon> per ancestor in its lineage, with a <TaxId> but no
+ * <MGCId>, so only what sits at the record's own level is read. Its AkaTaxIds
+ * are there too: NCBI answers for a merged taxon with the one it became.
+ */
+export function mitoCodesFromXml(xml: string) {
+  const codes = new Map<number, number | null>()
+  let depth = 0
+  let taxIds: number[] = []
+  let code: number | null = null
+  for (const [tag, taxId, mgcId] of xml.matchAll(
+    /<Taxon>|<\/Taxon>|<TaxId>(\d+)<\/TaxId>|<MGCId>(\d+)<\/MGCId>/g,
+  )) {
+    if (tag === '<Taxon>') {
+      depth++
+      if (depth === 1) {
+        taxIds = []
+        code = null
+      }
+    } else if (tag === '</Taxon>') {
+      depth--
+      if (depth === 0) {
+        for (const id of taxIds) {
+          codes.set(id, code)
+        }
+      }
+    } else if (depth === 1 && taxId !== undefined) {
+      taxIds.push(Number(taxId))
+    } else if (depth === 1 && mgcId !== undefined) {
+      code = Number(mgcId)
+    }
+  }
+  return codes
 }
 
 export function writeMitoCache(cachePath: string, cache: MitoCache) {

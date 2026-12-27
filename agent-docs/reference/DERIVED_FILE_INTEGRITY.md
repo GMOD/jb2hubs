@@ -101,9 +101,11 @@ requests a day on.
 - **It caches the taxId → mito code answers** (`ucsc2jbrowse/.mitoCodes.json`,
   gitignored, 180-day TTL). It caches negatives too: `null` means "NCBI answered
   and this taxon has no MGCId", and without it every such taxon would be
-  re-queried on every run. Only taxa in a chunk NCBI served may be cached as
-  negative, because caching a failed request as an answer would suppress the
-  genetic code until the TTL expired.
+  re-queried on every run. Only a taxon whose record is in the reply may be
+  cached as negative, because caching a failed request as an answer would
+  suppress the genetic code until the TTL expired, and NCBI sends some errors
+  with a 200. Past the TTL the old answers stand until NCBI answers every
+  request: dropping them let one 429 strip `geneticCodes` from every config.
 - **It reads `chrom.sizes` from the mirrored sidecar on disk.** This step runs
   before `mirrorAssemblySidecars` in `buildConfigs.ts`, and the builder rebuilds
   `config.json` from scratch on every run, so at that point the config names the

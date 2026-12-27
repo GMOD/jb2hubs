@@ -7,6 +7,8 @@ import { describe, it } from 'node:test'
 import {
   CACHE_TTL_MS,
   localChromSizesPath,
+  mitoCacheExpired,
+  mitoCodesFromXml,
   readMitoCache,
   writeMitoCache,
 } from './mitoCodes.ts'
@@ -49,19 +51,15 @@ describe('readMitoCache', () => {
     })
   })
 
-  it('discards an expired cache', () => {
+  it('keeps the answers of an expired cache, and says it expired', () => {
     const dir = workdir()
     const file = path.join(dir, 'cache.json')
     const written = 1_000_000_000_000
     writeMitoCache(file, { fetchedAt: written, codes: { 9606: 2 } })
-    assert.deepEqual(
-      readMitoCache(file, written + CACHE_TTL_MS + 1).codes,
-      {},
-      'past the TTL',
-    )
-    assert.deepEqual(readMitoCache(file, written + CACHE_TTL_MS - 1).codes, {
-      9606: 2,
-    })
+    const cache = readMitoCache(file, written + CACHE_TTL_MS + 1)
+    assert.deepEqual(cache.codes, { 9606: 2 })
+    assert.equal(mitoCacheExpired(cache, written + CACHE_TTL_MS + 1), true)
+    assert.equal(mitoCacheExpired(cache, written + CACHE_TTL_MS - 1), false)
   })
 
   it('drops entries that are neither a number nor null', () => {
@@ -85,6 +83,41 @@ describe('readMitoCache', () => {
     const file = path.join(dir, 'cache.json')
     fs.writeFileSync(file, JSON.stringify({ codes: { 9606: 2 } })) // no fetchedAt
     assert.deepEqual(readMitoCache(file).codes, {})
+  })
+})
+
+describe('mitoCodesFromXml', () => {
+  const lineage =
+    '<LineageEx><Taxon><TaxId>131567</TaxId></Taxon><Taxon><TaxId>9605</TaxId></Taxon></LineageEx>'
+
+  it('reads a code, a record with none, and no ancestor', () => {
+    const codes = mitoCodesFromXml(`<TaxaSet>
+      <Taxon><TaxId>9606</TaxId><ParentTaxId>9605</ParentTaxId>
+        <MitoGeneticCode><MGCId>2</MGCId></MitoGeneticCode>${lineage}</Taxon>
+      <Taxon><TaxId>4932</TaxId>${lineage}</Taxon>
+    </TaxaSet>`)
+    assert.deepEqual(
+      [...codes],
+      [
+        [9606, 2],
+        [4932, null],
+      ],
+    )
+  })
+
+  it('answers for the taxon a record was merged from', () => {
+    const codes = mitoCodesFromXml(
+      `<Taxon><TaxId>9606</TaxId><MGCId>2</MGCId>${lineage}<AkaTaxIds><TaxId>63221</TaxId></AkaTaxIds></Taxon>`,
+    )
+    assert.equal(codes.get(63221), 2)
+  })
+
+  it('answers for nothing in an error or a record cut short', () => {
+    assert.equal(mitoCodesFromXml('<ERROR>API rate limit</ERROR>').size, 0)
+    assert.equal(
+      mitoCodesFromXml('<TaxaSet><Taxon><TaxId>9606</TaxId>').size,
+      0,
+    )
   })
 })
 
