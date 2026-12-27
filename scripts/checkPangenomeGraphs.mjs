@@ -585,7 +585,11 @@ const readMap = page =>
       rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(b => {
         const square = b.querySelector('.ui-swatch')
         return {
-          name: b.querySelector('.ui-lane-name')?.textContent ?? '',
+          // drawn with a no-break space before each unit (unitsTied)
+          name: (b.querySelector('.ui-lane-name')?.textContent ?? '').replace(
+            /\s/g,
+            ' ',
+          ),
           about: b.getAttribute('aria-label') ?? '',
           button: b.matches('button'),
           disabled: b.getAttribute('aria-disabled') === 'true',
@@ -1188,8 +1192,8 @@ async function checkGraph(page, example, opened, facts) {
   const count = (await page.$$('.ui-lanes .ui-lane-btn')).length
   for (let i = 0; i < count; i++) {
     const button = (await page.$$('.ui-lanes .ui-lane-btn'))[i]
-    const name = await button.evaluate(
-      b => b.querySelector('.ui-lane-name')?.textContent ?? '',
+    const name = await button.evaluate(b =>
+      (b.querySelector('.ui-lane-name')?.textContent ?? '').replace(/\s/g, ' '),
     )
     const before = await graphState(page)
     await button.click()

@@ -15,7 +15,7 @@ import {
 } from './pangenomeMapLayout.ts'
 import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
-import { referenceRowLabel } from './pangenomeProse.ts'
+import { referenceRowLabel, unitsTied } from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -166,7 +166,7 @@ function FormRow({
             data-haplotypes={swatch.haplotypes.join(' ')}
           />
         )}
-        {label}
+        {unitsTied(label)}
       </span>
       <span className="ui-track">
         {shade.map(g => (

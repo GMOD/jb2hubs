@@ -52,9 +52,6 @@ needs the change in both.
   92 of tomato's 1,239 were contradicted. The test belongs in the build, for
   each loss of 1 kb or more whose two 20 kb flanks match 1.5 points or more
   apart, or one under 95%.
-- **The Method's "unknown means" leaves out two kinds**: a haplotype that covers
-  the stretch twice (dog Sonar#1, chr26:25,990,000-26,040,000), and a copy the
-  graph moved.
 - **Rows are withheld where a tenth of the haplotypes have no call at any place
   that another one changes**, and with them a change the others do have: 48 at
   chr8:6,996,787-7,015,890, 1 at chr13:83,908,353-83,913,465, 2 at
