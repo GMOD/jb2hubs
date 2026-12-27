@@ -25,9 +25,9 @@ import type { FinalizeStep } from './utils/finalizeStep.ts'
 // and fetch all three.
 //
 // Runs over every assembly every build: config.json is regenerated with
-// upstream urls each time, so the rewrite has to be reapplied, and an assembly whose fetch failed last
-// time gets another chance. Already-mirrored files are reused, so a steady-state
-// run does no network I/O at all.
+// upstream urls each time, so the rewrite has to be reapplied, and an assembly
+// whose fetch failed last time gets another chance. Already-mirrored files are
+// reused, so a steady-state run does no network I/O at all.
 //
 
 // REPROCESS re-derives outputs from cached downloads; FETCH_UPDATES re-pulls
