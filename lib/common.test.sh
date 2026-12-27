@@ -423,29 +423,28 @@ check "the data copy is scoped to the glob" 1 "$(grep -c -- "+ v2.\*" "$rc/calls
 
 rm -rf "$rc"
 
-# --- write_indexed_gz ---
+# --- write_indexed_gz_from ---
 wg=$(mktemp -d)
-printf 'chr1\t1\t5\ta\nchr1\t10\t20\tb\n' | write_indexed_gz "$wg/t.bed.gz" bed
-check "write_indexed_gz writes the data and its index" "2 yes" \
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\ta\nchr1\t10\t20\tb\n'
+check "write_indexed_gz_from writes the data and its index" "2 yes" \
   "$(bgzip -dc "$wg/t.bed.gz" | wc -l | tr -d ' ') $([ -s "$wg/t.bed.gz.csi" ] && echo yes)"
 ln "$wg/t.bed.gz" "$wg/link.bed.gz"
 before=$(md5sum <"$wg/t.bed.gz")
 # Unsorted input: tabix refuses, and the previous pair must survive intact.
-printf 'chr1\t10\t20\tb\nchr1\t1\t5\ta\n' | write_indexed_gz "$wg/t.bed.gz" bed 2>/dev/null
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t10\t20\tb\nchr1\t1\t5\ta\n' 2>/dev/null
 check "a tabix refusal fails the call" 1 "$?"
 check "a tabix refusal keeps the previous data" "$before" "$(md5sum <"$wg/t.bed.gz")"
 check "a tabix refusal leaves no temp files" "link.bed.gz t.bed.gz t.bed.gz.csi" \
   "$(find "$wg" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
-printf 'chr1\t1\t5\tc\n' | write_indexed_gz "$wg/t.bed.gz" bed
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\tc\n'
 check "a rewrite does not write through a hard link" "$before" "$(md5sum <"$wg/link.bed.gz")"
 touch -d '2001-01-01' "$wg/t.bed.gz"
-printf 'chr1\t1\t5\tc\n' | write_indexed_gz "$wg/t.bed.gz" bed
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\tc\n'
 check "an identical rewrite keeps the installed file's mtime" "2001-01-01" \
   "$(date -r "$wg/t.bed.gz" +%F)"
 check "an identical rewrite leaves no temp files" "link.bed.gz t.bed.gz t.bed.gz.csi" \
   "$(find "$wg" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
 
-# --- write_indexed_gz_from ---
 write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\tnew\n'
 check "write_indexed_gz_from installs a successful producer's output" "new" \
   "$(bgzip -dc "$wg/t.bed.gz" | cut -f4)"
@@ -458,6 +457,10 @@ check "a failing producer leaves no temp files" "link.bed.gz t.bed.gz t.bed.gz.c
   "$(find "$wg" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
 write_indexed_gz_from "$wg/fresh.bed.gz" bed "${partial_producer[@]}"
 check "a failing producer installs nothing new" "no" "$([ -e "$wg/fresh.bed.gz" ] && echo yes || echo no)"
+# Every caller runs under errexit, which this suite does not
+bash -c 'set -euo pipefail; write_indexed_gz_from "$1" bed false' _ "$wg/fresh.bed.gz"
+check "a failing producer fails a caller under errexit" 1 "$?"
+check "and leaves no temp file there" "" "$(find "$wg" -name '.tmp.*')"
 rm -rf "$wg"
 
 # --- source_tree_hash ---

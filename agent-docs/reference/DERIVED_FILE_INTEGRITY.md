@@ -39,10 +39,9 @@ index too. Three mechanisms prevent the stale pair instead:
 - `assert_bgzip_toolchain` stops a backend change, the cause.
 - `rclone_sync_with_indexes` orders the upload, which limits how long the bucket
   serves a mismatched pair.
-- `install_indexed_gz` (`lib/derive.sh`), behind `write_indexed_gz` and
-  `write_indexed_gz_from`, bgzips and indexes under a temp name and moves the
-  pair in only when tabix accepts it, so a refusal leaves the old `.gz` and its
-  index together.
+- `write_indexed_gz_from` (`lib/derive.sh`) bgzips and indexes under a temp name
+  and moves the pair in only when tabix accepts it, so a refusal leaves the old
+  `.gz` and its index together.
 
 ## A `.gz` with an index and no records
 
