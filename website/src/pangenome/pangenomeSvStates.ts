@@ -219,10 +219,10 @@ export interface StructuralFormsResult {
   unplaced: string[]
   // those of `unplaced` with a change running past the window's edge
   pastEdge: string[]
-  // the window read, where changes ran past the asked one's edges
+  // the window read, where it is wider than the asked one
   widened?: { start: number; end: number }
-  // only stretches with no call run past those edges, and no change does
-  widenedByNoCall?: boolean
+  // whether a change runs past an edge of the asked one
+  changesRunPast?: boolean
   // haplotypes carrying a state too rare to define a row of its own
   rareCarriers: string[]
   // sites whose commonest state is not the reference's structure: a deletion

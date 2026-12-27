@@ -907,19 +907,21 @@ export async function walkFileForms(
       .filter(h => hasNoCall(h, window, result.floorBp))
       .map(h => h.haplotype),
   }
-  const runPast = haplotypes.flatMap(h =>
-    h.departures.filter(
-      d =>
-        d.refEnd >= asked.start &&
-        d.refStart <= asked.end &&
-        (d.refStart < asked.start || d.refEnd > asked.end),
-    ),
-  )
+  // gfa-tabix also reads on where a stretch without a call runs past the asked
+  // window, or where a change ends at its edge
+  const crossesEdge = (start: number, end: number) =>
+    [asked.start, asked.end].some(edge => start < edge && end > edge)
+  // a tandem copy is a point, and the stretch it walks again is `copied`
+  const runsPast = (run: Run) =>
+    crossesEdge(run.refStart, run.refEnd) ||
+    run.parts.some(d => d.copied && crossesEdge(d.copied[0], d.copied[1]))
   return window.start < asked.start || window.end > asked.end
     ? {
         ...forms,
         widened: window,
-        widenedByNoCall: runPast.length > 0 && runPast.every(d => d.gap),
+        changesRunPast: haplotypes.some(h =>
+          joinedRuns(h.departures).some(runsPast),
+        ),
       }
     : forms
 }
