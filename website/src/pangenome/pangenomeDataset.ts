@@ -309,7 +309,7 @@ export const HPRC_DATASET: PangenomeDataset = {
     // insertion as a block, and merged records color as "Other / mixed".
     url: bucketUrl(
       HPRC_GRAPH_BROWSER,
-      'sv-callset/hprc-v2.1-mc-grch38.sv.v6.vcf.gz',
+      'sv-callset/hprc-v2.1-mc-grch38.sv.v7.vcf.gz',
     ),
     phased: true,
     // 1000 Genomes' code for each sample's population, blank for the four whose
