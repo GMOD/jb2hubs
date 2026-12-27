@@ -78,9 +78,9 @@ export interface FormsError {
 
 export interface RegionAnswer {
   region: ParsedRegion
-  // The window asked, where the walks' changes ran past it and the answer is
-  // of `region`, the window that holds them whole. Not where only stretches with
-  // no call did: the page would say that a change runs past it.
+  // The window asked, where a change runs past it and the answer is of `region`,
+  // the window that holds the changes whole. The page says so in words, so it is
+  // unset where only a stretch with no call runs past.
   widenedFrom?: ParsedRegion
   // The example's name or the gene's symbol; a bare region has none.
   title?: string
@@ -213,8 +213,7 @@ async function readForms(
       misread: [...misread],
     },
   }
-  const widenedFrom =
-    read.forms.widened && !read.forms.widenedByNoCall ? asked : undefined
+  const widenedFrom = read.forms.changesRunPast ? asked : undefined
   return { reading, region, alleles, widenedFrom }
 }
 

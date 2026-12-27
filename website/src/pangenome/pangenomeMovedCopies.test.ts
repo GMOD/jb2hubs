@@ -218,7 +218,7 @@ test('what is read again past an edge goes by the list too', async () => {
 })
 
 test('a window that only no calls run past is read on, and is not said to have changes that do', async () => {
-  // both skip 2,000-5,000, and the list names A for it
+  // A and B skip 2,000-5,000, and the list names A for it
   const skipped = change(2000, 5000, 0)
   const named = {
     start: 2000,
@@ -226,7 +226,10 @@ test('a window that only no calls run past is read on, and is not said to have c
     copies: [{ start: 9000, end: 9000 }],
     haplotypes: ['A#1'],
   }
-  const readWith = (...haplotypes: string[]) =>
+  const readWith = (
+    haplotypes: string[],
+    ofC: ReturnType<typeof change>[] = [],
+  ) =>
     walkFileForms(
       {
         getHeader: () => Promise.resolve({ references: ['R'] }),
@@ -237,7 +240,11 @@ test('a window that only no calls run past is read on, and is not said to have c
             haplotypes: ['A#1', 'B#1', 'C#1'].map(haplotype => ({
               haplotype,
               covered: [[2000, 5000]],
-              departures: haplotypes.includes(haplotype) ? [skipped] : [],
+              departures: haplotypes.includes(haplotype)
+                ? [skipped]
+                : haplotype === 'C#1'
+                  ? ofC
+                  : [],
             })),
           }),
         getFormsForRange: () => Promise.resolve([]),
@@ -245,11 +252,42 @@ test('a window that only no calls run past is read on, and is not said to have c
       { getMovedCopies: () => Promise.resolve([named]) },
       { chrom: 'c', start: 3000, end: 4000 },
     )
-  const byNoCall = await readWith('A#1')
+  const byNoCall = await readWith(['A#1'])
   assert.deepEqual(byNoCall.widened, { start: 2000, end: 5000 })
-  assert.equal(byNoCall.widenedByNoCall, true)
-  // B's skip is a loss, whatever A's is
-  assert.equal((await readWith('A#1', 'B#1')).widenedByNoCall, false)
+  assert.equal(byNoCall.changesRunPast, false)
+  // B's skip is a change, whatever A's is
+  assert.equal((await readWith(['A#1', 'B#1'])).changesRunPast, true)
+  // C lacks the last base before the window, or the first in it
+  assert.equal(
+    (await readWith(['A#1'], [change(2999, 3000, 0)])).changesRunPast,
+    false,
+  )
+  assert.equal(
+    (await readWith(['A#1'], [change(2999, 3001, 0)])).changesRunPast,
+    true,
+  )
+  // small changes under 50 bp apart are one, which crosses its edge
+  assert.equal(
+    (await readWith([], [change(2980, 2990, 0), change(3010, 3020, 0)]))
+      .changesRunPast,
+    true,
+  )
+  // a tandem copy in the window of a stretch that crosses its edge
+  assert.equal(
+    (
+      await readWith(
+        [],
+        [
+          {
+            ...change(3500, 3500, 1000),
+            repeatedBp: 1000,
+            copied: [2500, 3500],
+          },
+        ],
+      )
+    ).changesRunPast,
+    true,
+  )
 })
 
 test('the page says that changes run past a window only where one does', async () => {
