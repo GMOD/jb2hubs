@@ -134,7 +134,7 @@ export const MOUSE_KNOWN_ALLELES: KnownAllele[] = [
     start: 97_253_669,
     end: 97_253_670,
     about:
-      "Most classical inbred strains lost Mx1's exons 9 to 11, and with them the Mx protein that protects against influenza. C57BL/6J is one of them: the insertion here sits in the gap of its Mx1 where those exons would be. CBA/J keeps the exons, but a stop codon in them leaves it as susceptible.",
+      "Most classical inbred strains lost Mx1's exons 9 to 11, and with them the Mx protein that protects against influenza. C57BL/6J is one of them: the sequence added here sits in the gap of its Mx1 where those exons would be. CBA/J keeps the exons, but a stop codon in them leaves it as susceptible.",
     inPanel:
       'Wild-derived CAST/EiJ, WSB/EiJ, PWK/PhJ and JF1/MsJ keep the exons, and so do NZO/HlLtJ and CBA/J',
     drawn: [{ gain: true, bp: 3400, label: 'Mx1 exons 9–11' }],

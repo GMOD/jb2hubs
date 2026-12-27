@@ -105,7 +105,7 @@ test("a cut given haplotypes holds their walks and the reference's, and no other
   ])
 })
 
-// AMY1's "94.2 kb deletion" row, 52 haplotypes, lit a thread of 364, most of
+// AMY1's "skips 94 kb" row, 52 haplotypes, lit a thread of 364, most of
 // whom carry their own copy past the skip; HBA's deletion row of 30 takes two
 // routes, 29 on one and 1 on another
 test('a row lights its own haplotypes on each route they take, and no others', () => {

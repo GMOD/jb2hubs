@@ -32,8 +32,8 @@ export function markLook(m: FormMark, tick = false) {
 }
 
 const LEGEND = [
-  { look: 'deletion', says: 'deletion' },
-  { look: 'insertion', says: 'insertion' },
+  { look: 'deletion', says: 'skips' },
+  { look: 'insertion', says: 'adds' },
   { look: 'duplication', says: 'duplicated stretch' },
   { look: 'inversion', says: 'inversion' },
   { look: 'replacement loss', says: 'shorter sequence here' },

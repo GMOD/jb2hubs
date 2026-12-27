@@ -146,9 +146,9 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr6',
     start: 31_980_000,
     end: 32_050_000,
-    // "33 kb insertion, 33 kb deletion", 95 haplotypes: HG00235#2, NA20799#1
-    // and HG04187#2 run along GRCh38 for 150 kb with both genes. "33 kb
-    // deletion, 6.3 kb replaced by 33 kb", 13: HG03050#2 and HG03471#2 lack
+    // "adds 33 kb, skips 33 kb", 95 haplotypes: HG00235#2, NA20799#1 and
+    // HG04187#2 run along GRCh38 for 150 kb with both genes. "skips 33 kb,
+    // 6.3 kb replaced by 33 kb", 13: HG03050#2 and HG03471#2 lack
     // the 6.4 kb of C4B's long form and nothing else.
     wrongCopy: true,
     // Read from each assembly's own sequence, not from the walks
@@ -284,7 +284,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr1',
     start: 161_495_000,
     end: 161_640_000,
-    // "81 kb deletion and 2 more changes", 36 haplotypes, drawn over FCGR2A and
+    // "skips 81 kb, and 2 more changes", 36 haplotypes, drawn over FCGR2A and
     // FCGR3A: HG03050#2, HG03471#2, HG04187#2 and NA20503#1 have both and lack
     // the copy that holds FCGR3B.
     wrongCopy: true,
@@ -411,8 +411,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     fullName: 'Glutathione S-transferase theta 1',
     // GRCh38 carries GSTT1 only on chr22_KI270879v1_alt, so on chr22 the gene
     // is a side branch beside GSTT4, walked by about half the haplotypes. The
-    // window holds the whole 37.2 kb deletion from 23.93 Mb in 150 kb, the
-    // widest the page maps.
+    // window holds all of the 37.2 kb that haplotypes skip from 23.93 Mb in
+    // 150 kb, the widest the page maps.
     chrom: 'chr22',
     start: 23_900_000,
     end: 24_050_000,
@@ -427,8 +427,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     end: 61_258_000,
     // They lack PGA5, and are drawn without PGA4.
     misread: ['NA18508#1', 'NA19443#2', 'NA19909#2', 'NA20282#1', 'NA21309#1'],
-    // Its walks leave nine rows of "19 kb insertion", "11 bp replaced by 19 kb"
-    // and the like, which do not say that each 19 kb is one gene
+    // Its walks leave nine rows of "adds 19 kb", "11 bp replaced by 19 kb" and
+    // the like, which do not say that each 19 kb is one gene
     lanes: {
       trackId: 'hprc_pga_copies_NA19043',
       rows: PGA_ROWS,
@@ -703,7 +703,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     start: 72_057_479,
     end: 72_059_195,
     about:
-      "Haptoglobin's Hp2 allele carries an intragenic duplication that a crossover between two Hp1 genes made. GRCh38 is Hp2, so a haplotype drawn with a 1.7 kb deletion here is Hp1.",
+      "Haptoglobin's Hp2 allele carries an intragenic duplication that a crossover between two Hp1 genes made. GRCh38 is Hp2, so a haplotype that skips 1.7 kb here is Hp1.",
     inPanel: '189 of the 462 haplotypes are Hp1',
     drawn: [{ gain: false, bp: 1700, label: 'Hp1' }],
     citations: [
@@ -737,7 +737,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     start: 24_000_854,
     end: 24_001_588,
     about:
-      "A 54 kb deletion of GSTT1, made by recombination between the near-identical stretches that flank it. People with two copies have no glutathione transferase theta activity. GRCh38's chromosome 22 is the deleted allele and holds GSTT1 only on an alternate contig, so the gene is drawn here as an insertion, in the rows named GSTT1 gene.",
+      "A 54 kb deletion of GSTT1, made by recombination between the near-identical stretches that flank it. People with two copies have no glutathione transferase theta activity. GRCh38's chromosome 22 is the deleted allele and holds GSTT1 only on an alternate contig, so a haplotype that has the gene adds it here, in the rows named GSTT1 gene.",
     inPanel: '214 of the 462 haplotypes have the gene',
     drawn: [{ gain: true, bp: 54_000, label: 'GSTT1 gene' }],
     citations: [

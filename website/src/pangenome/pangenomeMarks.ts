@@ -1,6 +1,6 @@
 // What a structural form carries at one informative site, in gfa-tabix's
-// vocabulary whether the walks or a callset's sidecar read it, so changeName
-// names a change from either without a conversion between them.
+// vocabulary whether the walks or a callset's sidecar read it. The page's own
+// words for each kind are pangenomePanels.ts's.
 
 import type { Mark } from '@gmod/gfa-tabix'
 
@@ -78,8 +78,8 @@ export const sizedChange = (
   kind,
   refStart: start,
   refEnd: end,
-  // graph-walks 9 tags a change by both sides unless one is 0, so an
-  // insertion leaves out none of the reference and a deletion keeps none
+  // a change is named by both sides unless one is 0 bp, so an insertion leaves
+  // out none of the reference and a deletion keeps none
   refLength:
     kind === 'insertion' ? 0 : kind === 'deletion' ? -delta : end - start,
   altLength:

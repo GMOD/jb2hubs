@@ -35,7 +35,7 @@ const query = {
   trackId: 'hprc_v2_1_walk_lanes',
   loc: 'chr1:196740001-196850000',
   lanes: [
-    { haplotype: 'HG00126#2', label: '6.4 kb deletion · HG00126#2 · 1 of 217' },
+    { haplotype: 'HG00126#2', label: 'skips 6.4 kb · HG00126#2 · 1 of 217' },
     { haplotype: 'HG002#1', label: 'GRCh38 · HG002#1' },
   ],
   first: 'HG002#1',
@@ -72,7 +72,7 @@ test('the lane track opens only its lanes display, set to the lanes, labels and 
   assert.deepEqual(display && 'rows' in display ? display.rows : undefined, {
     kept: ['HG00126#2', 'HG002#1'],
     labels: {
-      'HG00126#2': '6.4 kb deletion · HG00126#2 · 1 of 217',
+      'HG00126#2': 'skips 6.4 kb · HG00126#2 · 1 of 217',
       'HG002#1': 'GRCh38 · HG002#1',
     },
     sort: ['HG002#1'],

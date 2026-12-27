@@ -8,7 +8,7 @@ const region = { chrom: 'chr6', start: 70_050_000, end: 70_200_000 }
 const net = (start: number, end: number, delta: number) =>
   sizedChange('net', { site: 0, start, end }, delta)
 
-test('a mark is drawn over its site, a deletion its own length, an insertion at a point', () => {
+test('a mark is drawn over its site, a skip its own length, added sequence at a point', () => {
   assert.deepEqual(drawnSpan(net(100, 20_722, 17_000)), [100, 20_722])
   assert.deepEqual(
     drawnSpan(sizedChange('deletion', { site: 0, start: 0, end: 1000 }, -400)),
@@ -46,6 +46,35 @@ test('a band under 4 px draws as a tick in its own colour, whichever way it goes
   )
 })
 
+test('the key says what a path does, skips or adds, and never deletion or insertion', () => {
+  assert.deepEqual(
+    legendItems(
+      new Set([
+        'deletion',
+        'insertion',
+        'duplication',
+        'inversion',
+        'replacement loss',
+        'replacement loss point',
+        'replacement gain',
+        'replacement gain point',
+        'replacement even',
+        'uncalled',
+      ]),
+    ).map(l => l.says),
+    [
+      'skips',
+      'adds',
+      'duplicated stretch',
+      'inversion',
+      'shorter sequence here',
+      'longer sequence here',
+      'about the same length here, sequence not compared',
+      'no call',
+    ],
+  )
+})
+
 test('the key gives each meaning once, with a swatch for each way it is drawn', () => {
   assert.deepEqual(
     legendItems(
@@ -57,7 +86,7 @@ test('the key gives each meaning once, with a swatch for each way it is drawn', 
       ]),
     ),
     [
-      { says: 'insertion', looks: ['insertion'] },
+      { says: 'adds', looks: ['insertion'] },
       { says: 'shorter sequence here', looks: ['replacement loss point'] },
       {
         says: 'longer sequence here',

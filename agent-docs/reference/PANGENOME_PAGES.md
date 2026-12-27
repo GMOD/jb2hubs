@@ -315,20 +315,19 @@ either. The other graphs have no walk file and keep the sidecar.
 - **A sidecar mark's change is its state at its site.** A form's `~` is a change
   too rare to stand alone that agrees with no common state, and reads "another
   change". Walk rows have neither: each change is the haplotype's own.
-- **gfa-tabix's `markTag` names every change in JBrowse**, from either source:
-  "del 18.4kb", "ins 22kb", "repl 32.7kb->58.7kb", "net +78kb", "dup 94.1kb",
-  "inv 37.6kb" (`changeName`). A replacement whose smaller side is under 5% of
-  its larger stays a replacement and reads "del 6.46kb->94bp" (Colin,
-  2026-10-21). A sidecar mark is converted to a gfa-tabix Mark first, and a
-  diffuse one reads as net.
-- **The page names the same changes in words** (`plainName`): "18.4 kb
-  deletion", "12 kb → 2.01 kb", "240 kb shorter", "not aligned", "another
-  route". A row is its largest change plus "+N more" for the other changes drawn
-  in it. A cited allele names its lane ahead of any larger change (2026-11-15):
-  rice qSW5's 950 bp allele sat in a lane named "370 bp insertion +2 more", so
-  the map named two of the story's three alleles. Colin found the tags cryptic
-  on the page (2026-11-11); the JBrowse forms track keeps them, and
-  `changeName`, `formLabel` and `describeForm` still default to them.
+- **The page says what a haplotype's path does, and never "deletion" or
+  "insertion"** (Colin, 2026-12-27): "skips 18.4 kb", "adds 22 kb", "12 kb
+  replaced by 2.01 kb", "240 kb shorter", "37.6 kb inversion", "no call"
+  (`plainName`, `sidedName`), and its key says "skips" and "adds". The graph
+  doesn't show whether what a path skips is gone from the genome. The rule holds
+  for every dataset, with a list of moved copies or without. "Deletion" and
+  "insertion" are left to an outside source: they stand in the names of alleles
+  that a cited paper describes, and could stand on a call from an outside
+  caller's VCF.
+- **A row is its largest change plus a count of the others.** A cited allele
+  names its lane ahead of any larger change (2026-11-15): rice qSW5's 950 bp
+  allele sat in a lane named by a change of 370 bp, so the map named two of the
+  story's three alleles.
 - **The headline's share is a sentence**, not "GRCh38's structure: 53%.",
   because under a known allele's card it stands alone (2026-11-12). Until
   2026-12-11 it also counted forms whose only change was a "realigned" stretch
@@ -351,26 +350,26 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **A sidecar names an insertion, or a net change, and nothing else**
   (`changeKind`, 2026-12-11). A sidecar holds a record's REF length exactly, a
   state's size change to two figures, and each haplotype's state, not the
-  sequence. A deletion has 0 bp of the haplotype's own and an insertion 0 bp of
-  the reference, and anything else is "A replaced by B"; the sidecar knows
-  neither what a loss keeps nor B. So a gain at a REF of 0 bp is an insertion,
-  "3.4 kb insertion", and every other state is net: "15 kb shorter" where the
-  map named mouse nonagouti's site a "15 kb deletion", and "17 kb longer" where
-  it named cattle KIT's repeats "20.6 kb replaced by 37.6 kb". A merged row is
-  an insertion only where every record under it is. The map draws a net change
-  as a pale band over its site, keyed "shorter sequence here" or "longer
-  sequence here". A band that would draw under 4 px wide, at the track's
-  measured width, is a solid tick instead (`drawsAsTick`), `#a860a8` longer and
-  `#c86464` shorter, both 3:1 or more against the track and the gene shade and
-  lighter than insertion's `#800080` and deletion's `#e41a1c`; the key shows its
-  tick beside the band under the same words. As a band, a gain at a 1 bp site
-  was 3 px at 30% opacity, too faint to see. Until then a state was an insertion
-  at a REF under 50 bp, a deletion where it left under 50 bp, and otherwise a
-  replacement, and a deletion and an insertion of one size nearby were a
-  "realigned" shift (`pairShifts`): names the sidecar cannot back.
+  sequence. "Skips" has 0 bp of the haplotype's own and "adds" 0 bp of the
+  reference, and anything else is "A replaced by B"; the sidecar knows neither
+  what a loss keeps nor B. So a gain at a REF of 0 bp is an insertion, "adds 3.4
+  kb", and every other state is net: "15 kb shorter" at mouse nonagouti's site,
+  and "17 kb longer" where the map named cattle KIT's repeats "20.6 kb replaced
+  by 37.6 kb". A merged row is an insertion only where every record under it is.
+  The map draws a net change as a pale band over its site, keyed "shorter
+  sequence here" or "longer sequence here". A band that would draw under 4 px
+  wide, at the track's measured width, is a solid tick instead (`drawsAsTick`),
+  `#a860a8` longer and `#c86464` shorter, both 3:1 or more against the track and
+  the gene shade and lighter than insertion's `#800080` and deletion's
+  `#e41a1c`; the key shows its tick beside the band under the same words. As a
+  band, a gain at a 1 bp site was 3 px at 30% opacity, too faint to see. Until
+  then a state was an insertion at a REF under 50 bp, a deletion where it left
+  under 50 bp, and otherwise a replacement, and a deletion and an insertion of
+  one size nearby were a "realigned" shift (`pairShifts`): names the sidecar
+  cannot back.
 - **Net changes placed and sized alike share a row as replacements did**: one
   direction, each side within a tenth or 50 bp. Rice PSTOL1's gains of 66–73 kb
-  are one row, "66–73 kb longer", as they were one "66–73 kb insertion".
+  are one row, "66–73 kb longer".
 - **The callset headline counts states within 50 bp of the reference's length**:
   "33% of haplotypes here are the same length as GRCm39 (within 50 bp)", and the
   reference row reads "Same length as GRCm39 (within 50 bp)". State 0 is a size
@@ -751,34 +750,33 @@ What its map and graph say:
 - **A row states no count or share.** Read off walks, a row is exactly the
   placed haplotypes whose own changes in the window read alike (`writtenForms`,
   `writtenRows`): each joined run with a side at the floor is one change written
-  from its summed sides, sizes to two figures ("54 kb insertion", "2.6 kb
-  replaced by 2.6 kb"), at its place (overlapping changes of any haplotype
-  merged), and changes written alike at one place are one only where their
-  starts and their ends lie within 500 bp (`SAME_CHANGE_BP`, truvari bench's
-  default refdist), so breakpoint jitter between assemblies makes no new row
-  (chr7:73.05 Mb's 28 kb deletion, whose start moves by up to 190 bp in a
-  segmental duplication, is one row of 213), while CYP2D6's 14 kb insertion 8.1
-  kb right of the common one, at one place through a deletion spanning both, is
-  another, as are deletions of two overlapping tandem copies; every row is drawn
-  where there are at most `COMPLETE_PANEL_SIZE` (10) besides the reference's; a
-  run with a side at the floor past an edge of the window is "change running
-  past this window"; "no call" is a place the haplotype has no call over by
-  gfa-tabix 14's `calledOver`: no covered span holds it whole, where its walk
-  does not reach or two of its paths do, or it walks the reference there twice
-  in one path, as in a tandem copy (`passedTwice`), unless the place holds the
-  whole copy clear of the window's edges. Read with 14 (2026-12-11), the HPRC
-  examples and chr9:43.38 Mb, chr7:73.08 Mb and chr22:20.33 Mb print the same
-  rows as with 13.4.2: their copies lie at a window edge, or at a place 13.4.2
-  already left uncalled. The row's name is that list, a cited allele named where
-  each member's own change is the allele at its own place and size. Where two
-  drawn rows would share a name, they name every change, then each change's
-  place ("82 kb insertion at 161.61 Mb", "change running past the window's
-  start"); a row whose name would still repeat is drawn in no row. A mark's
+  from its summed sides, sizes to two figures ("adds 54 kb", "2.6 kb replaced by
+  2.6 kb"), at its place (overlapping changes of any haplotype merged), and
+  changes written alike at one place are one only where their starts and their
+  ends lie within 500 bp (`SAME_CHANGE_BP`, truvari bench's default refdist), so
+  breakpoint jitter between assemblies makes no new row (chr7:73.05 Mb's 28 kb
+  deletion, whose start moves by up to 190 bp in a segmental duplication, is one
+  row of 213), while CYP2D6's 14 kb insertion 8.1 kb right of the common one, at
+  one place through a deletion spanning both, is another, as are deletions of
+  two overlapping tandem copies; every row is drawn where there are at most
+  `COMPLETE_PANEL_SIZE` (10) besides the reference's; one past an edge of the
+  window adds ", starting before this window" or ", ending after this window";
+  "no call" is a place the haplotype has no call over by gfa-tabix 14's
+  `calledOver`: no covered span holds it whole, where its walk does not reach or
+  two of its paths do, or it walks the reference there twice in one path, as in
+  a tandem copy (`passedTwice`), unless the place holds the whole copy clear of
+  the window's edges. Read with 14 (2026-12-11), the HPRC examples and
+  chr9:43.38 Mb, chr7:73.08 Mb and chr22:20.33 Mb print the same rows as with
+  13.4.2: their copies lie at a window edge, or at a place 13.4.2 already left
+  uncalled. The row's name is that list, a cited allele named where each
+  member's own change is the allele at its own place and size. Where two drawn
+  rows would share a name, they name every change, then each change's place
+  ("adds 82 kb at 161.61 Mb"), to the bp where that still repeats. A mark's
   hover gives its members' own sizes to three figures, one where all agree, else
   least to most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and
   no row counts them. A sidecar reading keeps the older merging (`panelRows`).
 - **A haplotype has no call where what it has is not known** (2026-12-25). A row
-  says that reference is deleted, shorter or replaced only where one unbroken
+  says that reference is skipped, shorter or replaced only where one unbroken
   stretch of the haplotype's own assembly, with no gap in it, shows it. Three
   things leave it unknown, and gfa-tabix marks a departure over any of them
   `gap: true` (its `docs/structural-forms.md`): a run of N in the assembly,
@@ -807,10 +805,9 @@ What its map and graph say:
 - **A copy the graph moved is no loss** (`pangenomeMovedCopies.ts`). The graph
   can have a haplotype skip a stretch of the reference that its own contig has a
   little further on, or in the same place turned round, and give it the stretch
-  there as sequence of its own. The walks then read as a deletion and an
-  insertion. All 462 haplotypes have 22 kb of chr11:1,894,044 turned round 24 kb
-  further on, and their rows read "22 kb replaced by 1 bp, 79 bp replaced by 24
-  kb".
+  there as sequence of its own. The walks then read as a loss and a gain. All
+  462 haplotypes have 22 kb of chr11:1,894,044 turned round 24 kb further on,
+  and their rows read "22 kb replaced by 1 bp, 79 bp replaced by 24 kb".
   - The walks don't tell such a haplotype from one that lacks the stretch. A
     list made from the contigs does: it names those that have it near by. It is
     hosted beside the walk file
@@ -832,7 +829,7 @@ What its map and graph say:
     none. That file and what reads it go with the last of them
   - The page's own graph reads no list. It says that haplotypes skip a stretch,
     and not that they lost it
-- **A deletion or an insertion has 0 bp on its other side**; anything else is "A
+- **"Skips" and "adds" have 0 bp on the other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.
 - **The cited-allele box counts the rows' members** whose row carries the
@@ -862,12 +859,12 @@ and HPRC's VCF, made from it, agrees with it, so the claims gate, the change
 gate and the graph check all passed. Aligning HPRC release 2 assemblies to
 GRCh38 showed it (2026-12-22):
 
-- **C4:** all three aligned of the 95 in "33 kb insertion, 33 kb deletion" run
-  along GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2). Both aligned of the
-  13 in "33 kb deletion, 6.3 kb replaced by 33 kb" lack only 6.4 kb (HG03050#2,
+- **C4:** all three aligned of the 95 in "adds 33 kb, skips 33 kb" run along
+  GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2). Both aligned of the 13 in
+  "skips 33 kb, 6.3 kb replaced by 33 kb" lack only 6.4 kb (HG03050#2,
   HG03471#2).
-- **FCGR:** all four aligned of the 36 in "81 kb deletion" keep FCGR2A and
-  FCGR3A, which the graph skips, and lack the copy with FCGR3B.
+- **FCGR:** all four aligned of the 36 in "skips 81 kb" keep FCGR2A and FCGR3A,
+  which the graph skips, and lack the copy with FCGR3B.
 - **GSTM1:** all three aligned of the 82 in "18 kb replaced by 18 kb" have the
   gene.
 
@@ -889,7 +886,7 @@ assemblies to the reference (2026-12-22), not a sample of them:
   121.9 kb deletion takes CFHR1 and CFHR4.
 - **HP:** the 8 of "16 kb replaced by 64 kb" lose nothing and have four copies
   of HPR.
-- **PGA:** 5 of the 111 of "19 kb deletion" lack PGA5, not PGA4.
+- **PGA:** 5 of the 111 of "skips 19 kb" lack PGA5, not PGA4.
 - **Fly Cyp28d1 and Cyp6g1, rice GL7, dog AMY2B:** a tandem copy written as a
   replacement, so a gene the strain has is drawn lost. Great Dane's row at AMY2B
   was 19 kb of assembly gap, and it left the list on 2026-12-25, when the walk
@@ -955,10 +952,10 @@ Decided 2026-12-11, reversing the 2026-11-28 note that no page draws walk rows
 or opens the walk lanes. Under the graph, a fold titled "One haplotype of each
 row, aligned to GRCh38" draws the lanes JBrowse's `MultiWaySyntenyDisplay` draws
 over `hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
-`MAX_LANES` (10), each labelled in the page's words ("6.4 kb deletion ·
-HG00126#2 · 1 of 217"). The frame opens in the page's row order at the moment
-the fold is opened; the header's "Multiway synteny ↗" opens the same lanes in
-jbrowse-web, with the gene and annotation rows, and puts the picked row first.
+`MAX_LANES` (10), each labelled in the page's words ("skips 6.4 kb · HG00126#2 ·
+1 of 217"). The frame opens in the page's row order at the moment the fold is
+opened; the header's "Multiway synteny ↗" opens the same lanes in jbrowse-web,
+with the gene and annotation rows, and puts the picked row first.
 
 - **The lanes are a page of their own, framed.** `website/pangenome-lanes/` is a
   separate Vite build of `@jbrowse/react-linear-genome-view2`,
@@ -1440,22 +1437,12 @@ with a change the graph can place. Clicking a row relights the same drawing.
 - **The page kept readings graph-walks 9 gave up** (9.2.0 since 2026-11-25, for
   its `placeholderLimit`), in `pangenomeWalkForms.ts` and `pangenomePanels.ts`:
   - A walk shift (`pairWalkShifts`), the map's "realigned" rows, went in
-    bf9b9968: a row reads as the deletions and insertions its walks make.
-  - Until 2026-11-28 a lopsided replacement was an insertion or a deletion
-    (`pageKind`); "A graph page" above has the rule now.
+    bf9b9968: a row reads as what its walks skip and add.
   - **Sidecar changes placed and sized alike share a row** (`alikeKeys`): one
     kind, sizes within 10%, no further apart than 10% of their size, each
     joining the commonest and never another joiner. PGA's 18.7 kb insertion sits
     at two points a few hundred bp apart before PGA5 and drew three rows of one
     name; merged it is 37% and "other forms" falls from 5% to 2%.
-  - A sidecar's insertion leaves out none of the reference and its deletion
-    keeps none (`sizedChange`), since graph-walks 9's `markTag` prints both
-    sides otherwise: "ins 1bp->301bp".
-  - Swept over the 18 examples against main: 7 unchanged, no two rows of one
-    name, and the same 10 rows refuse a graph, of 80 where there were 85. The
-    rest are renames to the sharper sizes ("164 bp → 2.29 kb" is "2.13 kb
-    insertion", C4's "6.46 kb → 94 bp" is "6.37 kb deletion") and regrouped rows
-    at HLA, LPA, KIR and AMY1.
 - **`PLACEHOLDER_LIMIT` (500,000) bounds what `nodeLimit` does not count.**
   HLA's per-row cuts draw with 363,766 placeholders, which the fold merges; its
   whole 90 kb window holds 1,189,936.
@@ -1657,12 +1644,9 @@ matrix, and KIR draws an almost empty matrix.
   haplotypes are not aligned at any of them and have no lane").
   `structuralForms` returns them as `unplaced`. On chrX they are the 116 male
   haplotypes without one; at defb they are 390 and at nphp1 5.
-- **A lane is labelled with its form.** `describeForm` (`pangenomePanels.ts`)
-  reads the form's key against each site's size changes in the sidecar: "as the
-  reference", "85 kb deletion", "inversion". The label lists up to two size
-  changes and counts the rest with the largest named ("39 size changes, largest
-  a 19 kb deletion" at MHC class II), because a list of sizes is unreadable.
-  "Not aligned at N sites" marks a `.` in a form with calls elsewhere.
+- **A lane is labelled with its form** (`describeForm`): its two largest changes
+  and a count of the rest, "skips 85 kb, adds 300 bp +3 more", because a list of
+  sizes is unreadable.
 - **No launch excuses an empty lane**: `check-pangenome-launches` fails a lane
   that draws nothing. SMN, whose 190 to 250 kb deletions span its 60 kb window,
   is `unlisted` and gets no launch.
@@ -1780,7 +1764,7 @@ three places:
   what the reference carries, its carriers counted live from the forms, and its
   papers.
 - **The map** calls a change by the allele's drawn name ("Celtic polled" for
-  "ins 209bp", "Hp1" for HP's 1.7 kb deletion). `drawnChangeOf` matches a mark
+  "adds 209 bp", "Hp1" for "skips 1.7 kb" at HP). `drawnChangeOf` matches a mark
   in the same direction, within 10% of the size, and placed at the allele: a
   walk mark within 1 kb of it, a sidecar mark inside its span, since a sidecar
   mark is a record and one outside the span is another. At qSW5 a +240 bp

@@ -104,13 +104,13 @@ async function changesOf(window: string, listed?: string) {
 }
 
 test('a haplotype that the list names has no call at the skip and at the copy, and one that it does not name keeps its loss', async () => {
-  const gone = ['GONE#1: 3 kb deletion']
+  const gone = ['GONE#1: skips 3 kb']
   assert.deepEqual(await changesOf('c:1,001-11,500', LIST), gone)
   // a window with the skip or the copy alone
   assert.deepEqual(await changesOf('c:3,001-4,000', LIST), gone)
   assert.deepEqual(await changesOf('c:9,501-10,500', LIST), [])
   assert.deepEqual(await changesOf('c:1,001-11,500'), [
-    'FAR#1: 3 kb deletion, 3 kb insertion',
+    'FAR#1: skips 3 kb, adds 3 kb',
     ...gone,
     'TURN#1: 3 kb replaced by 2.9 kb',
   ])
@@ -211,7 +211,7 @@ test('what is read again past an edge goes by the list too', async () => {
   )
   assert.deepEqual(
     forms.flatMap(f => f.marks.map(m => [f.members, 'state' in m && m.state])),
-    [[['A#1'], '~600 bp deletion, ending after this window']],
+    [[['A#1'], 'skips ~600 bp, ending after this window']],
   )
 })
 

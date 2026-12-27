@@ -205,8 +205,8 @@ test('the same words at two places are two rows, and their names say where', () 
     ]),
     [
       ['', 100],
-      ['~600 bp deletion at 0.001 Mb', 6],
-      ['~600 bp deletion at 0.009 Mb', 5],
+      ['skips ~600 bp at 0.001 Mb', 6],
+      ['skips ~600 bp at 0.009 Mb', 5],
     ],
   )
 })
@@ -228,9 +228,9 @@ test('a change running past the window and read whole is written as what it is, 
     ]),
     [
       ['', 100],
-      ['~600 bp deletion', 10],
-      ['1.8 kb insertion', 6],
-      ['1.8 kb insertion, ~500 bp deletion, starting before this window', 5],
+      ['skips ~600 bp', 10],
+      ['adds 1.8 kb', 6],
+      ['adds 1.8 kb, skips ~500 bp, starting before this window', 5],
       ['no call at 0.005 Mb', 5],
     ],
   )
@@ -255,8 +255,8 @@ test('a place a walk passes twice, as in a tandem copy, is no call unless the pl
     ]),
     [
       ['', 100],
-      ['1.8 kb insertion', 10],
-      ['~600 bp deletion', 10],
+      ['adds 1.8 kb', 10],
+      ['skips ~600 bp', 10],
       ['no call at 0.005 Mb', 6],
     ],
   )
@@ -272,8 +272,8 @@ test('changes running past either edge of the window say which', () => {
     panel.rows.map(r => [r.label, r.shares, r.marks.map(m => m.kind)]),
     [
       ['', 100, []],
-      ['5 kb deletion, starting before this window', 6, ['deletion']],
-      ['5 kb deletion, ending after this window', 5, ['deletion']],
+      ['skips 5 kb, starting before this window', 6, ['deletion']],
+      ['skips 5 kb, ending after this window', 5, ['deletion']],
     ],
   )
 })
@@ -312,7 +312,7 @@ test('a run over contig the read did not load is no row name, and puts its haplo
   ]
   assert.deepEqual(named(haplotypes), [
     ['', 100],
-    ['~600 bp deletion', 10],
+    ['skips ~600 bp', 10],
   ])
   assert.deepEqual(
     formsOfWalks(haplotypes, WINDOW).pastEdge.toSorted(),
@@ -342,7 +342,7 @@ test('those not read whole stay among the haplotypes shares are of', () => {
       380,
       [
         ['', 26],
-        ['28 kb insertion', 35],
+        ['adds 28 kb', 35],
       ],
     ],
   )
@@ -399,8 +399,8 @@ test('a change past the edge not read whole is read again over its extent, and w
       0,
       [
         ['', 100],
-        ['28 kb deletion, starting before this window', 30],
-        ['29 kb deletion, starting before this window', 5],
+        ['skips 28 kb, starting before this window', 30],
+        ['skips 29 kb, starting before this window', 5],
       ],
     ],
   )
@@ -496,7 +496,7 @@ test("a run past the edge is the second read's run holding its own departures, n
     ),
     [
       ['', 100],
-      ['2 kb deletion', 30],
+      ['skips 2 kb', 30],
     ],
   )
   const replacing = change(9990, 10_005, 5000)
@@ -551,7 +551,7 @@ test('a run past the edge is held to the floor as its second read joins it', () 
     ),
     [
       ['', 100],
-      ['1.5 kb deletion, starting before this window', 30],
+      ['skips 1.5 kb, starting before this window', 30],
     ],
   )
 })
@@ -576,8 +576,8 @@ test("a change at the window's end is in its list, and one ending where the wind
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 150],
-      ['5 kb insertion', 30],
-      ['5 kb deletion', 10],
+      ['adds 5 kb', 30],
+      ['skips 5 kb', 10],
     ],
   )
   assert.deepEqual(
@@ -595,7 +595,7 @@ test('changes split into small pieces add up', () => {
     ]),
     [
       ['', 140],
-      ['60 bp insertion', 60],
+      ['adds 60 bp', 60],
     ],
   )
   const pieces = Array.from({ length: 30 }, (_, i) =>
@@ -612,7 +612,7 @@ test('changes split into small pieces add up', () => {
     ]),
     [
       [140, []],
-      [60, ['1.2 kb insertion']],
+      [60, ['adds 1.2 kb']],
     ],
   )
 })
@@ -635,7 +635,7 @@ test('the first row is the haplotypes with no change of the floor or more', () =
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 83],
-      ['2 kb deletion', 11],
+      ['skips 2 kb', 11],
       ['40 kb replaced by 40 kb', 6],
     ],
   )
@@ -778,9 +778,9 @@ test('changes alike at one place more than 500 bp apart are two lists, every own
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 100],
-      ['14 kb insertion at 0.005 Mb', 20],
-      ['14 kb insertion at 0.013 Mb', 15],
-      ['10 kb deletion', 10],
+      ['adds 14 kb at 0.005 Mb', 20],
+      ['adds 14 kb at 0.013 Mb', 15],
+      ['skips 10 kb', 10],
     ],
   )
   assert.ok(
@@ -820,8 +820,8 @@ test("rows that read alike once a cited allele is named are one row, named by it
     ),
     [
       ['', 100, []],
-      ['the gene', 11, ['the gene (54.2–55.3 kb insertion)']],
-      ['40 kb insertion', 4, ['40 kb insertion']],
+      ['the gene', 11, ['the gene (adds 54.2–55.3 kb)']],
+      ['adds 40 kb', 4, ['adds 40 kb']],
     ],
   )
 })
@@ -842,7 +842,7 @@ test('a change keeps its size words where one of its haplotypes makes it unlike 
     ),
     [
       ['', 100],
-      ['54 kb insertion', 7],
+      ['adds 54 kb', 7],
     ],
   )
 })
@@ -855,7 +855,7 @@ const LOSS: KnownAllele = {
 }
 
 // 30 haplotypes delete 5,552 bp, the allele within a tenth, and 20 delete
-// 5,560 bp, not: both read "5.6 kb deletion"
+// 5,560 bp, not: both read "skips 5.6 kb"
 test("a row is named for a cited allele only where each member's change is it", () => {
   const haplotypes = [
     ...many(150, 'REF', [], LONG),
@@ -868,7 +868,7 @@ test("a row is named for a cited allele only where each member's change is it", 
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 150],
-      ['5.6 kb deletion', 50],
+      ['skips 5.6 kb', 50],
     ],
   )
 })
@@ -905,9 +905,9 @@ test("a haplotype making an allele's changes as one run has its own row", () => 
     panel?.rows.map(r => [r.label, r.shares]),
     [
       ['', 150],
-      ['18 kb deletion', 30],
+      ['skips 18 kb', 30],
       ['18 kb replaced by 18 kb', 20],
-      ['18 kb insertion', 6],
+      ['adds 18 kb', 6],
     ],
   )
 })
@@ -931,7 +931,7 @@ test('a run past the edge netting under the floor reads as its parts, as inside 
     ]),
     [
       ['', 150],
-      ['18 kb deletion, starting before this window', 30],
+      ['skips 18 kb, starting before this window', 30],
       ['18 kb replaced by 18 kb, starting before this window', 20],
     ],
   )
@@ -964,8 +964,8 @@ test('two places the ruler cannot tell apart are named to the bp', () => {
     ]),
     [
       ['', 80],
-      ['~200 bp insertion at 5,000', 40],
-      ['~200 bp insertion at 5,300', 40],
+      ['adds ~200 bp at 5,000', 40],
+      ['adds ~200 bp at 5,300', 40],
     ],
   )
 })
@@ -976,7 +976,12 @@ test('a row of many changes counts the rest as changes', () => {
   )
   assert.deepEqual(named([...many(100, 'REF'), ...many(10, 'MANY', four)]), [
     ['', 100],
-    ['~600 bp insertion and 3 more changes', 10],
+    ['adds ~600 bp, and 3 more changes', 10],
+  ])
+  const alike = [change(5000, 5000, 1800), change(9000, 9000, 1800)]
+  assert.deepEqual(named([...many(100, 'REF'), ...many(10, 'TWO', alike)]), [
+    ['', 100],
+    ['adds 1.8 kb, and 1 more change', 10],
   ])
 })
 
@@ -1068,7 +1073,7 @@ test('a change in the stretch the graph draws past the window keeps its haplotyp
     structuralPanel(result)!.rows.map(r => [r.label, r.shares]),
     [
       ['', 449],
-      ['5 kb deletion', 10],
+      ['skips 5 kb', 10],
     ],
   )
 })
@@ -1094,7 +1099,7 @@ test('a change the graph folds away in the stretch it draws past the window leav
     structuralPanel(result)!.rows.map(r => [r.label, r.shares]),
     [
       ['', 114],
-      ['5 kb deletion', 10],
+      ['skips 5 kb', 10],
     ],
   )
 })
@@ -1191,8 +1196,8 @@ test('alike changes at one place whose starts and ends lie more than 500 bp apar
     ]),
     [
       ['', 100, []],
-      ['19 kb deletion at 0.00 Mb', 40, [[1000, 20_000]]],
-      ['19 kb deletion at 0.02 Mb', 20, [[18_000, 37_000]]],
+      ['skips 19 kb at 0.00 Mb', 40, [[1000, 20_000]]],
+      ['skips 19 kb at 0.02 Mb', 20, [[18_000, 37_000]]],
     ],
   )
 })
@@ -1213,7 +1218,7 @@ test('alike changes whose starts and ends lie within 500 bp are one item', () =>
     ),
     [
       ['', 100],
-      ['19 kb deletion', 50],
+      ['skips 19 kb', 50],
     ],
   )
 })
@@ -1245,7 +1250,7 @@ test('a deletion and an insertion under 50 bp apart are one change, its hover th
     ),
     [
       ['', 150, [], []],
-      ['18 kb deletion', 30, ['deletion'], ['18.4 kb deletion']],
+      ['skips 18 kb', 30, ['deletion'], ['skips 18.4 kb']],
       [
         '18 kb replaced by 18 kb',
         20,
@@ -1273,7 +1278,7 @@ test('a deletion and an insertion written alike 50 bp or more apart stay two cha
     ).map(([label, shares, kinds]) => [label, shares, kinds]),
     [
       ['', 150, []],
-      ['33 kb insertion, 33 kb deletion', 30, ['insertion', 'deletion']],
+      ['adds 33 kb, skips 33 kb', 30, ['insertion', 'deletion']],
       ['33 kb replaced by 33 kb', 20, ['replacement alike']],
     ],
   )
@@ -1288,7 +1293,7 @@ test('a deletion and an insertion not written alike stay two changes', () => {
     ]).map(([label, shares, kinds]) => [label, shares, kinds]),
     [
       ['', 100, []],
-      ['1.6 kb insertion, 1.5 kb deletion', 30, ['deletion', 'insertion']],
+      ['adds 1.6 kb, skips 1.5 kb', 30, ['deletion', 'insertion']],
     ],
   )
 })
@@ -1438,7 +1443,7 @@ test('a gap in an assembly is no change of its haplotype, which keeps its row wi
   ])
   assert.deepEqual(said, [
     [many(20, 'REF').map(h => h.haplotype), []],
-    [['DEL0#1', 'DEL1#1', 'GAP0#1'], ['6 kb deletion at 1000']],
+    [['DEL0#1', 'DEL1#1', 'GAP0#1'], ['skips 6 kb at 1000']],
   ])
 })
 
@@ -1489,14 +1494,14 @@ test('a haplotype with a gap of the floor or more is not in the row with no chan
   for (const at of [gap(9000, 18_000), gap(9000, 9000, 24_000)]) {
     assert.deepEqual(rows(at), [
       ['', 40],
-      ['6 kb deletion', 20],
+      ['skips 6 kb', 20],
     ])
     assert.equal(read(at).forms.flatMap(f => f.members).length, 120)
   }
   // one under the floor leaves no change of the floor or more unknown
   assert.deepEqual(rows(gap(9000, 9000, 40)), [
     ['', 100],
-    ['6 kb deletion', 20],
+    ['skips 6 kb', 20],
   ])
 })
 
@@ -1511,7 +1516,7 @@ test('changes either side of a gap stay two, and one beside it is its own size',
   ])
   assert.deepEqual(row, [
     ['GAP0#1'],
-    ['2 kb deletion at 1000', '3 kb deletion at 3030'],
+    ['skips 2 kb at 1000', 'skips 3 kb at 3030'],
   ])
 })
 
@@ -1554,7 +1559,7 @@ const saidIn = async (start: number, end: number) => {
 
 test('contig the graph left out is no call, where the row said the reference there is replaced', async () => {
   assert.deepEqual(await saidIn(88_800_000, 88_830_000), {
-    said: { 'HG00126#1': [], 'HG00133#1': ['11 kb deletion'] },
+    said: { 'HG00126#1': [], 'HG00133#1': ['skips 11 kb'] },
     unplaced: ['HG00128#2'],
     widened: undefined,
   })

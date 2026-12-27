@@ -762,16 +762,16 @@ test("a lane leads with its row's name, then its haplotype and how many share th
     [first]: laneLabel({
       haplotype: first,
       alike: 217,
-      name: '6.4 kb deletion',
+      name: 'skips 6.4 kb',
     }),
     [second]: laneLabel({
       haplotype: second,
       alike: 1,
-      name: '33 kb insertion',
+      name: 'adds 33 kb',
     }),
   }
-  assert.equal(labels[first], `6.4 kb deletion · ${first} · 1 of 217`)
-  assert.equal(labels[second], `33 kb insertion · ${second}`)
+  assert.equal(labels[first], `skips 6.4 kb · ${first} · 1 of 217`)
+  assert.equal(labels[second], `adds 33 kb · ${second}`)
   const { lanes } = lanesOf(
     haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES, second, labels),
   )
@@ -804,7 +804,7 @@ test('the lanes launch is undefined without the lane track or haplotypes', () =>
 test('the lanes page url carries the config, the window and each lane with its label, in order', () => {
   const lanes = HAPLOTYPES.map((haplotype, i) => ({
     haplotype,
-    label: `${i + 1} kb deletion · ${haplotype} · 1 of ${i + 2}`,
+    label: `skips ${i + 1} kb · ${haplotype} · 1 of ${i + 2}`,
   }))
   const url = lanesPageUrl(HPRC_DATASET, cfhr, lanes, HAPLOTYPES[2])
   assert.ok(url?.startsWith(`${LANES_PAGE_PATH}index.html?`))

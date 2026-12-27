@@ -1,8 +1,8 @@
 // Copies the graph moved. It can have a haplotype skip a stretch of the
 // reference that its own contig has near by, turned round or a little further
 // on, and give it the stretch there as sequence of its own. The haplotype lost
-// nothing: at HBG1 and HBG2 342 of 462 read "4.9 kb deletion, 4.9 kb insertion",
-// and their contigs have both genes. The graph alone doesn't tell them from
+// nothing: at HBG1 and HBG2 342 of 462 read "skips 4.9 kb, adds 4.9 kb", and
+// their contigs have both genes. The graph alone doesn't tell them from
 // those that do lack the stretch, so a list made from the contigs names them. It
 // is hosted beside the walk file, at the dataset's `movedCopiesUrl`.
 

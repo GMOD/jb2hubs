@@ -16,10 +16,10 @@
 //   one off the reference's route
 // - holds in each row the haplotypes whose own departures in the walk file
 //   make exactly the row's changes, at the sizes its name states to two
-//   figures where it states them all, and no others; and calls a change a
-//   deletion or an insertion only where its other side is 0 bp. The claims
-//   sweep in gfa-to-tabix holds each row's members exactly; this is the
-//   browser's looser look
+//   figures where it states them all, and no others; and says "skips" or
+//   "adds" of a change only where its other side is 0 bp. The claims sweep in
+//   gfa-to-tabix holds each row's members exactly; this is the browser's
+//   looser look
 // - counts no haplotypes anywhere: no count or share beside a row, no count
 //   row, none in a row's hover, none in the graph's key, no lane count, depth
 //   or links, and writes no length on the graph, which only the rows give
@@ -392,8 +392,8 @@ const fits = (cs, marks, tokens) =>
     )
   })
 
-// Each row's changes against the walk file read raw: a deletion has 0 bp of
-// the haplotype's own, an insertion 0 bp of the reference's, and a row holds every
+// Each row's changes against the walk file read raw: one that skips has 0 bp of
+// the haplotype's own, one that adds 0 bp of the reference's, and a row holds every
 // haplotype spanning the window whose own departures with a side at the
 // panel's floor (`floorBp`, which the reference row's name states), joined
 // as gfa-tabix joins them (the page's one reading), pair one to one with its changes, same
@@ -412,7 +412,7 @@ function rowTruths({ rows, departures, region, panel }) {
       (m.kind === 'deletion' && m.altLength !== 0) ||
       (m.kind === 'insertion' && refBp(m) !== 0)
         ? [
-            `row "${r.name}" calls a change a ${m.kind} that has ${m.kind === 'deletion' ? `${m.altLength} bp of its own` : `${refBp(m)} bp of ${REFERENCE}'s`}`,
+            `row "${r.name}" tells one side alone of a change that has ${m.kind === 'deletion' ? `${m.altLength} bp of its own` : `${refBp(m)} bp of ${REFERENCE}'s`} on the other`,
           ]
         : [],
     ),
@@ -497,21 +497,21 @@ function range(side) {
         : undefined
 }
 
-// A change's sizes as a row names it, "3.81–4.27 kb insertion", "950 bp–1.2
-// kb deletion" or "1–11 bp replaced by 18.7 kb", each side [least, most] in
-// bp; undefined for a name with no sizes, a cited allele's or "+2 more"
+// A change's sizes as a row names it, "adds 3.81–4.27 kb", "skips 950 bp–1.2
+// kb" or "1–11 bp replaced by 18.7 kb", each side [least, most] in bp;
+// undefined for a name with no sizes, a cited allele's or "+2 more"
+const NAMES = [
+  { kind: 'replacement', words: /^(.+) replaced by (.+)$/ },
+  { kind: 'deletion', words: /^skips (.+)$/ },
+  { kind: 'insertion', words: /^adds (.+)$/ },
+  { kind: 'inversion', words: /^(.+) inversion$/ },
+]
 function sizesOfName(said) {
   const text = said.replace(/ at [\d.–]+ Mb$/, '')
-  const replaced = /^(.+) replaced by (.+)$/.exec(text)
-  const named = /^(.+) (deletion|insertion|inversion|duplication)$/.exec(text)
-  const sides = replaced
-    ? [range(replaced[1]), range(replaced[2])]
-    : named
-      ? [range(named[1])]
-      : []
-  return sides.length > 0 && sides.every(Boolean)
-    ? { kind: replaced ? 'replacement' : named[2], sides }
-    : undefined
+  return NAMES.flatMap(({ kind, words }) => {
+    const sides = words.exec(text)?.slice(1).map(range)
+    return sides?.every(Boolean) ? [{ kind, sides }] : []
+  })[0]
 }
 
 // A size within a named range, as a row writes it to two figures

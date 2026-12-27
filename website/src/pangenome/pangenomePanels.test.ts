@@ -10,7 +10,6 @@ import {
   allotLanes,
   annotatedHaplotypes,
   changeKey,
-  changeName,
   changeWindow,
   describeForm,
   formLabel,
@@ -236,7 +235,7 @@ test('a form is described by its largest changes against the reference', () => {
         mark('uncalled'),
       ],
     }),
-    'del 85kb, ins 300bp +3',
+    'skips 85 kb, adds 300 bp +3 more',
   )
   assert.equal(
     describeForm({
@@ -246,34 +245,26 @@ test('a form is described by its largest changes against the reference', () => {
         mark('deletion', 2700),
       ],
     }),
-    'del 6.1kb, ins 5kb +1',
+    'skips 6.1 kb, adds 5 kb +1 more',
   )
   assert.equal(
     describeForm({ marks: [mark('inversion'), mark('uncalled')] }),
-    'inv 1bp, no call',
+    '1 bp inversion, no call',
   )
 })
 
-test('a size change across a much wider site says it is net, not where', () => {
+test('a size change across a much wider site has no place of its own', () => {
   // SMN's restored 1.6 Mb parent: routes 240 kb shorter, somewhere in it
-  const parent = shorter(240_000, 69_713_780, 71_281_479)
-  assert.ok(diffuse(parent))
-  assert.equal(changeName(parent), 'net -240kb')
+  assert.ok(diffuse(shorter(240_000, 69_713_780, 71_281_479)))
   // RHD's site is 97 kb, and its forms keep 27 kb of it
-  const rhd = shorter(70_000, 0, 97_000)
-  assert.ok(!diffuse(rhd))
-  assert.equal(changeName(rhd), 'repl 97kb->27kb')
-  assert.equal(
-    changeName(mark('replacement', 78_000, 0, 30_736)),
-    'repl 30.7kb->109kb',
-  )
+  assert.ok(!diffuse(shorter(70_000, 0, 97_000)))
   assert.ok(!diffuse(mark('insertion', 26_000, 100, 101)))
   assert.ok(!diffuse(mark('deletion', 18_000)))
 })
 
-test("the page names a change in words where changeName's tags read as code", () => {
-  assert.equal(plainName(mark('deletion', 18_400)), '18.4 kb deletion')
-  assert.equal(plainName(mark('insertion', 300, 100, 101)), '300 bp insertion')
+test('a change is named by what the path does', () => {
+  assert.equal(plainName(mark('deletion', 18_400)), 'skips 18.4 kb')
+  assert.equal(plainName(mark('insertion', 300, 100, 101)), 'adds 300 bp')
   assert.equal(
     plainName(shorter(240_000, 69_713_780, 71_281_479)),
     '240 kb shorter',
@@ -321,23 +312,15 @@ test("the page names a change in words where changeName's tags read as code", ()
     '20 kb shorter',
   )
   assert.equal(plainName(mark('uncalled')), 'no call')
-  assert.equal(
-    formLabel(
-      [mark('insertion', 300, 100, 101), mark('deletion', 18_000)],
-      plainName,
-      ' more',
-    ),
-    '18 kb deletion +1 more',
-  )
 })
 
 test("a lane's name is its largest change, and a count of the rest", () => {
   assert.equal(formLabel([]), '')
   assert.equal(
     formLabel([mark('insertion', 300, 100, 101), mark('deletion', 18_000)]),
-    'del 18kb +1',
+    'skips 18 kb +1 more',
   )
-  assert.equal(formLabel([mark('net', -18_000, 100, 18_100)]), 'net -18kb')
+  assert.equal(formLabel([mark('net', -18_000, 100, 18_100)]), '18 kb shorter')
   assert.equal(formLabel([mark('uncalled')]), 'no call')
 })
 
@@ -685,8 +668,8 @@ test('a panel of 11 haplotypes draws a form one of them carries', () => {
     panel.lanes.map(l => [l.haplotype, l.shares, l.label]),
     [
       ['ANG', 8, ''],
-      ['BIS', 2, '3 kb insertion'],
-      ['YAK', 1, '3 kb insertion +1 more'],
+      ['BIS', 2, 'adds 3 kb'],
+      ['YAK', 1, 'adds 3 kb +1 more'],
     ],
   )
   assert.equal(
@@ -713,7 +696,7 @@ const insertedAt = (spot: number, haplotypes: string[]): StructuralForm => {
   }
   return {
     ...walkForm(haplotypes),
-    key: `0:14 kb insertion@${spot}`,
+    key: `0:adds 14 kb@${spot}`,
     deltas: [14_000],
     marks: [
       {
@@ -726,7 +709,7 @@ const insertedAt = (spot: number, haplotypes: string[]): StructuralForm => {
         site: 0,
         start: spot,
         end: spot,
-        state: '14 kb insertion',
+        state: 'adds 14 kb',
         spot: { start: spot, end: spot },
         owners: haplotypes.map(haplotype => ({
           ...insertion,
@@ -765,8 +748,8 @@ test('walk lists alike but at two spots of one place are two rows, each saying w
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 100],
-      ['14 kb insertion at 0.005 Mb', 20],
-      ['14 kb insertion at 0.013 Mb', 13],
+      ['adds 14 kb at 0.005 Mb', 20],
+      ['adds 14 kb at 0.013 Mb', 13],
     ],
   )
 })

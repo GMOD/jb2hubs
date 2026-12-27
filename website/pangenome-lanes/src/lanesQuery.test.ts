@@ -14,7 +14,7 @@ const query = {
   trackId: 'hprc_v2_1_walk_lanes',
   loc: 'chr1:196740001-196850000',
   lanes: [
-    { haplotype: 'HG00126#2', label: '6.4 kb deletion · HG00126#2 · 1 of 217' },
+    { haplotype: 'HG00126#2', label: 'skips 6.4 kb · HG00126#2 · 1 of 217' },
     { haplotype: 'HG00097#1', label: 'GRCh38 · HG00097#1' },
   ],
 }

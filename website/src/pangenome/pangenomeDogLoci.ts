@@ -296,7 +296,7 @@ export const DOG_KNOWN_ALLELES: KnownAllele[] = [
     start: 23_891_464,
     end: 23_891_911,
     about:
-      "ASIP sets where a dog's coat is yellow and where it is black. Dogs with a black saddle lack the first exon the gene uses during hair growth, and so does canFam4, a German Shepherd, so a haplotype with the exon is drawn as an insertion. Yellow dogs and white Arctic wolves share a form with the exon that probably came from an extinct canid.",
+      "ASIP sets where a dog's coat is yellow and where it is black. Dogs with a black saddle lack the first exon the gene uses during hair growth, and so does canFam4, a German Shepherd, so a haplotype that has the exon adds it here. Yellow dogs and white Arctic wolves share a form with the exon that probably came from an extinct canid.",
     inPanel:
       'Beagle_D2023-6-2 lacks the exon, as canFam4 does; Cairn_CA611, Dingo_Cooinda, Dingo_Sandy, GreatDane_Zoey, Melody, Whippet_Lino and Wolf_GW carry the form yellow dogs and Arctic wolves share',
     drawn: [{ gain: true, bp: 1534, label: 'hair cycle exon' }],

@@ -2,7 +2,7 @@
 // out of the forms `pangenomeSvStates.ts` groups them into. The page's
 // examples, a typed region and `check-pangenome-launches` all go through here.
 
-import { markTag, sizeTag } from '@gmod/gfa-tabix'
+import { sizeTag } from '@gmod/gfa-tabix'
 
 import { drawnChangeOf, ownAlleleOf } from './pangenomeKnownAlleles.ts'
 import { rulerDigits } from './pangenomeMapLayout.ts'
@@ -48,32 +48,11 @@ const SIZED_KINDS = new Set([
 const written = (m: FormMark) => Number(sizeOf(m).toPrecision(3))
 
 // Largest first, and of sizes written alike the first on the reference:
-// GSTM1's 18,445 bp deletion before the 18,447 bp insertion 20 bp past it
+// GSTM1's 18,445 bp skipped before the 18,447 bp added 20 bp past them
 const sizedMarks = (marks: FormMark[]) =>
   marks
     .filter(m => SIZED_KINDS.has(m.kind))
     .toSorted((a, b) => written(b) - written(a) || a.start - b.start)
-
-const STATE_TAGS: Record<StateMark['kind'], string> = {
-  uncalled: 'no call',
-}
-
-const signedSize = (n: number) => `${n < 0 ? '-' : '+'}${sizeTag(Math.abs(n))}`
-
-const tag = (m: ChangeMark) =>
-  m.kind === 'net'
-    ? `net ${signedSize(m.delta)}`
-    : markTag({ ...m, kind: m.kind })
-
-// "del 18kb", "repl 32.7kb->58.7kb", "net +78kb": gfa-tabix's markTag, as
-// the JBrowse forms track names a change; the page says it in words with
-// plainName. A sidecar's mark, which has no state, knows its size change and
-// not its route, so a diffuse replacement off one is named net, "net +78kb":
-// the bases either side of it say less than its size change.
-export const changeName = (m: FormMark) =>
-  isChange(m)
-    ? tag(m.state === undefined && diffuse(m) ? { ...m, kind: 'net' } : m)
-    : STATE_TAGS[m.kind]
 
 const STATE_WORDS: Record<StateMark['kind'], string> = {
   uncalled: 'no call',
@@ -100,18 +79,23 @@ export const twoFigures = (n: number) => {
 export const inversionName = (bp: number, size = spaced) =>
   `${size(bp)} inversion`
 
-// A change by its two sides: a deletion or insertion only where the other
-// side is 0 bp, else one replaced by the other
+// A change by its two sides, as what the haplotype's path through the graph
+// does: it skips some of the reference, adds sequence of its own, or both. The
+// graph doesn't show whether skipped sequence is gone from the genome, so
+// "deletion" and "insertion" stand only in names of alleles that a paper
+// describes
+const sidesSaid = (ref: string, alt: string) =>
+  ref === '0 bp'
+    ? `adds ${alt}`
+    : alt === '0 bp'
+      ? `skips ${ref}`
+      : `${ref} replaced by ${alt}`
+
 export const sidedName = (
   refLength: number,
   altLength: number,
   size = spaced,
-) =>
-  refLength === 0
-    ? `${size(altLength)} insertion`
-    : altLength === 0
-      ? `${size(refLength)} deletion`
-      : `${size(refLength)} replaced by ${size(altLength)}`
+) => sidesSaid(size(refLength), size(altLength))
 
 // A replacement whose two sides the page writes alike, a walk's to two figures
 // and a sidecar's to three: chr1:146.95 Mb's 2,605 bp replaced by 2,611 reads
@@ -124,8 +108,8 @@ export const asMuchReplaced = (m: FormMark) =>
     : twoFigures(m.refLength) === twoFigures(m.altLength))
 
 const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
-  deletion: m => `${spaced(-m.delta)} deletion`,
-  insertion: m => `${spaced(m.delta)} insertion`,
+  deletion: m => sidedName(-m.delta, 0),
+  insertion: m => sidedName(0, m.delta),
   duplication: m =>
     m.refLength > 0
       ? `${spaced(m.refLength)} replaced by ${spaced(m.altLength)}`
@@ -135,13 +119,13 @@ const CHANGE_WORDS: Record<ChangeMark['kind'], (m: ChangeMark) => string> = {
   replacement: m => sidedName(m.refEnd - m.refStart, m.altLength),
 }
 
+// A sidecar's mark, which has no state, knows its size change and not its route,
+// so a diffuse replacement off one is told by its size change alone
 const wordKind = (m: ChangeMark) =>
   m.state === undefined && diffuse(m) ? 'net' : m.kind
 
-// A change in words for the page, where changeName's tags read as code: "18.4
-// kb deletion", "12 kb replaced by 2.01 kb", "240 kb shorter". A deletion or
-// insertion is one whose other side is 0 bp; GSTT1's 37,159 bp that leave 6 bp
-// read "37.2 kb replaced by 6 bp". The JBrowse forms track keeps changeName's.
+// A change in words: "skips 18.4 kb", "12 kb replaced by 2.01 kb", "240 kb
+// shorter". GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6 bp"
 export const plainName = (m: FormMark) =>
   isChange(m) ? CHANGE_WORDS[wordKind(m)](m) : STATE_WORDS[m.kind]
 
@@ -157,35 +141,28 @@ const spacedRange = (least: number, most: number) => {
       : `${low}–${high}`
 }
 
-const RANGED_SIDES: Partial<
-  Record<ChangeMark['kind'], (m: ChangeMark) => (readonly [number, number])[]>
-> = {
-  deletion: m => [m.spread?.refLength ?? [-m.delta, -m.delta]],
-  insertion: m => [m.spread?.altLength ?? [m.delta, m.delta]],
-  duplication: m =>
-    m.refLength > 0
-      ? [
-          m.spread?.refLength ?? [m.refLength, m.refLength],
-          m.spread?.altLength ?? [m.altLength, m.altLength],
-        ]
-      : [[m.delta, m.delta]],
+type Ranges = (readonly [number, number])[]
+
+const bothSides = ({ spread, refLength, altLength }: ChangeMark): Ranges => [
+  spread?.refLength ?? [refLength, refLength],
+  spread?.altLength ?? [altLength, altLength],
+]
+
+const RANGED_SIDES: Record<ChangeMark['kind'], (m: ChangeMark) => Ranges> = {
+  deletion: bothSides,
+  insertion: bothSides,
+  replacement: bothSides,
+  duplication: m => (m.refLength > 0 ? bothSides(m) : [[m.delta, m.delta]]),
   inversion: m => [
     m.spread?.refLength ?? [m.refEnd - m.refStart, m.refEnd - m.refStart],
   ],
   net: m => [[Math.abs(m.delta), Math.abs(m.delta)]],
-  replacement: m =>
-    m.spread
-      ? [m.spread.refLength, m.spread.altLength]
-      : [
-          [m.refEnd - m.refStart, m.refEnd - m.refStart],
-          [m.altLength, m.altLength],
-        ],
 }
 
 // A change named by every size the changes `alike` give it, and the sizes its
 // carriers' own walks give it where they are read, where they differ once
-// written: HBA's 3.81 kb insertion holds one haplotype whose insertion is
-// 4.27 kb and reads "3.81–4.27 kb insertion"
+// written: at HBA one haplotype of those that add 3.81 kb adds 4.27 kb, and the
+// change reads "adds 3.81–4.27 kb"
 export function rangedName(m: FormMark, alike: FormMark[]) {
   const sidesOf = isChange(m) ? RANGED_SIDES[wordKind(m)] : undefined
   const sizes = alike
@@ -195,19 +172,14 @@ export function rangedName(m: FormMark, alike: FormMark[]) {
     sizes.reduce((least, o) => Math.min(least, o[i]![0]), Infinity),
     sizes.reduce((most, o) => Math.max(most, o[i]![1]), 0),
   ])
-  const sides = ranges.map(([least, most]) => spacedRange(least, most))
-  const [refSide, altSide] = ranges
-  return sides.length === 0
+  const [size, altSize] = ranges.map(r => spacedRange(...r))
+  return size === undefined
     ? plainName(m)
-    : sides.length === 2
-      ? refSide?.[1] === 0
-        ? `${sides[1]} insertion`
-        : altSide?.[1] === 0
-          ? `${sides[0]} deletion`
-          : sides.join(' replaced by ')
+    : altSize !== undefined
+      ? sidesSaid(size, altSize)
       : isChange(m) && wordKind(m) === 'net'
-        ? `${sides[0]} ${m.delta < 0 ? 'shorter' : 'longer'}`
-        : `${sides[0]} ${m.kind}`
+        ? `${size} ${m.delta < 0 ? 'shorter' : 'longer'}`
+        : `${size} ${m.kind}`
 }
 
 const GRAPH_FLANK_BP = 2000
@@ -247,7 +219,7 @@ export const leadHaplotype = (
 
 // The row lit in the graph before any is clicked: the commonest that carries a
 // cited allele, else the commonest with a change the graph can place. CFH /
-// CFHR opened on a change 1% carry under a card about a deletion 30% carry.
+// CFHR opened on a change 1% make under a card about an allele 30% carry.
 export function graphRow(
   panel: Pick<StructuralPanel, 'rows' | 'alleleNames'>,
   chrom: string,
@@ -288,20 +260,18 @@ const tokens = (
   cited = noneCited,
 ) => namedMarks(marks, cited).map(name)
 
-// The largest change, or a cited allele, for a lane's name, with ` +N` for the
-// rest, as the JBrowse forms track names it. Empty only for the reference's
-// structure.
+// The largest change, or a cited allele, for a lane's name, with ` +N more` for
+// the rest. Empty only for the reference's structure.
 export function formLabel(
   marks: FormMark[],
-  name = changeName,
-  more = '',
+  name = plainName,
   cited = noneCited,
 ) {
   const [head, ...rest] = tokens(marks, name, cited)
   return head === undefined
     ? ''
     : rest.length > 0
-      ? `${head} +${rest.length}${more}`
+      ? `${head} +${rest.length} more`
       : head
 }
 
@@ -310,8 +280,7 @@ export function formLabel(
 // nothing.
 export function describeForm(
   { marks }: Pick<StructuralForm, 'marks'>,
-  name = changeName,
-  more = '',
+  name = plainName,
   cited = noneCited,
 ) {
   const all = tokens(marks, name, cited)
@@ -319,7 +288,7 @@ export function describeForm(
   return all.length === 0
     ? 'ref'
     : all.length > listed.length
-      ? `${listed.join(', ')} +${all.length - listed.length}${more}`
+      ? `${listed.join(', ')} +${all.length - listed.length} more`
       : listed.join(', ')
 }
 
@@ -489,9 +458,9 @@ function representative(members: string[], withoutGenes: ReadonlySet<string>) {
 }
 
 // How far apart two changes of one kind and size may be placed and still be
-// one change to a row, as a share of their size. PGA's 18.7 kb insertion sits
-// at two points a few hundred bp apart before PGA5, a tandem copy's alignment
-// placing it either way, and drew three rows of one name.
+// one change to a row, as a share of their size. The 18.7 kb that haplotypes add
+// at PGA sit at two points a few hundred bp apart before PGA5, a tandem copy's
+// alignment placing them either way, and drew three rows of one name.
 const PLACED_SLACK = 0.1
 const SIDE_SLACK_BP = 50
 
@@ -563,14 +532,14 @@ const MAJOR_SHARE = 0.1
 interface RowNaming {
   name: (m: FormMark) => string
   cited: (m: FormMark) => boolean
-  // A cited allele is one change however it is sized: GSTT1's gene is a 54 kb
-  // insertion on 190 haplotypes and 55 kb on 20.
+  // A cited allele is one change however it is sized: GSTT1's gene adds 54 kb
+  // on 190 haplotypes and 55 kb on 20.
   same: (m: FormMark) => string
 }
 
 // What a form's row is told apart by: a cited allele, and each change at least
 // a tenth the size of its largest, or every change where the rows are exact.
-// Mouse Agouti's five forms carry one 15 kb deletion and differ by insertions
+// Mouse Agouti's five forms are alike 15 kb shorter and differ by what they add
 // under 1 kb, and cattle KIT's eight drew seven rows named "fewer KIT
 // repeats". Walks size every change, so a row of theirs holds the haplotypes
 // with exactly its changes: GSTT1's 9 with its gene and a 2.16 kb inversion
@@ -658,17 +627,16 @@ function panelRows(
             haplotype: representative(lead.members, withoutGenes),
             members: forms.flatMap(f => f.members),
             shares: forms.reduce((n, f) => n + f.members.length, 0),
-            structure: describeForm({ marks }, rowName, ' more', cited),
+            structure: describeForm({ marks }, rowName, cited),
             // both of two changes named apart, where neither is a cited
-            // allele, whose names may hold a comma: GSTM1's "18.4 kb
-            // deletion, 18.4 kb insertion" is a row of its own beside "18.4
-            // kb deletion"
+            // allele, whose names may hold a comma: GSTM1's "skips 18.4 kb,
+            // adds 18.4 kb" is a row of its own beside "skips 18.4 kb"
             label:
               new Set(tokens(marks, rowName)).size === LISTED_CHANGES &&
               tokens(marks, rowName).length === LISTED_CHANGES &&
               !marks.some(cited)
-                ? describeForm({ marks }, rowName, ' more', cited)
-                : formLabel(marks, rowName, ' more', cited),
+                ? describeForm({ marks }, rowName, cited)
+                : formLabel(marks, rowName, cited),
             marks,
             titles: marks.map(m =>
               cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
@@ -726,8 +694,8 @@ const basePairs = (bp: number) => bp.toLocaleString('en-US')
 // Where a walk row's change lies, for a name that would otherwise repeat: its
 // haplotypes' own starts, least to most, or the start of the place a row has
 // no call at, written by `at`
-// A place as the page writes regions, 1-based: a stretch by its first base, an
-// insertion by the base it follows
+// A place as the page writes regions, 1-based: a stretch by its first base, a
+// point by the base it follows
 const firstBase = (start: number, end: number) =>
   start === end ? start : start + 1
 
@@ -785,8 +753,9 @@ const spotOf = (m: FormMark) =>
 const repeated = (names: string[]) => (name: string) =>
   names.filter(n => n === name).length > 1
 
+// The comma keeps "adds 19 kb, and 3 more changes" from adding the changes
 const moreChanges = (n: number) =>
-  n === 1 ? ' and 1 more change' : ` and ${n} more changes`
+  n === 1 ? ', and 1 more change' : `, and ${n} more changes`
 
 // Walk rows: the haplotypes whose own changes read alike, a cited allele's
 // name read as its words, are one row, named by its changes, largest first;
@@ -1005,8 +974,8 @@ export function structuralPanel(
   ).map(f => ({
     haplotype: representative(f.members, withoutGenes),
     shares: f.members.length,
-    structure: describeForm(f, name, ' more', cited),
-    label: formLabel(f.marks, name, ' more', cited),
+    structure: describeForm(f, name, cited),
+    label: formLabel(f.marks, name, cited),
     marks: f.marks,
   }))
   const laneHaplotypes = allotLanes(common, LANE_COUNT, withoutGenes)
