@@ -918,8 +918,20 @@ export async function walkFileForms(
       .filter(h => hasNoCall(h, window, result.floorBp))
       .map(h => h.haplotype),
   }
+  const runPast = haplotypes.flatMap(h =>
+    h.departures.filter(
+      d =>
+        d.refEnd >= asked.start &&
+        d.refStart <= asked.end &&
+        (d.refStart < asked.start || d.refEnd > asked.end),
+    ),
+  )
   return window.start < asked.start || window.end > asked.end
-    ? { ...forms, widened: window }
+    ? {
+        ...forms,
+        widened: window,
+        widenedByNoCall: runPast.length > 0 && runPast.every(d => d.gap),
+      }
     : forms
 }
 

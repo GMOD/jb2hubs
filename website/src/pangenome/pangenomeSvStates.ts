@@ -222,6 +222,8 @@ export interface StructuralFormsResult {
   pastEdge: string[]
   // the window read, where changes ran past the asked one's edges
   widened?: { start: number; end: number }
+  // only stretches with no call run past those edges, and no change does
+  widenedByNoCall?: boolean
   // haplotypes carrying a state too rare to define a row of its own
   rareCarriers: string[]
   // sites whose commonest state is not the reference's structure: a deletion

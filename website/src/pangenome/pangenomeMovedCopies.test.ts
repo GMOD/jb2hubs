@@ -215,6 +215,50 @@ test('what is read again past an edge goes by the list too', async () => {
   )
 })
 
+test('a window that only no calls run past is read on, and is not said to have changes that do', async () => {
+  // both skip 2,000-5,000, and the list names A for it
+  const skipped = change(2000, 5000, 0)
+  const named = {
+    start: 2000,
+    end: 5000,
+    copies: [{ start: 9000, end: 9000 }],
+    haplotypes: ['A#1'],
+  }
+  const readWith = (...haplotypes: string[]) =>
+    walkFileForms(
+      {
+        getHeader: () => Promise.resolve({ references: ['R'] }),
+        getWholeFormsForRange: () =>
+          Promise.resolve({
+            start: 2000,
+            end: 5000,
+            haplotypes: ['A#1', 'B#1', 'C#1'].map(haplotype => ({
+              haplotype,
+              covered: [[2000, 5000]],
+              departures: haplotypes.includes(haplotype) ? [skipped] : [],
+            })),
+          }),
+        getFormsForRange: () => Promise.resolve([]),
+      } as unknown as WalkFile,
+      { getMovedCopies: () => Promise.resolve([named]) },
+      { chrom: 'c', start: 3000, end: 4000 },
+    )
+  const byNoCall = await readWith('A#1')
+  assert.deepEqual(byNoCall.widened, { start: 2000, end: 5000 })
+  assert.equal(byNoCall.widenedByNoCall, true)
+  // B's skip is a loss, whatever A's is
+  assert.equal((await readWith('A#1', 'B#1')).widenedByNoCall, false)
+})
+
+test('the page says that changes run past a window only where one does', async () => {
+  // GONE's loss runs past it with the list and without
+  assert.deepEqual((await answerOf('c:3,001-4,000', LIST)).widenedFrom, {
+    chrom: 'c',
+    start: 3000,
+    end: 4000,
+  })
+})
+
 // The tests of the list built into the site, which go with it
 
 // HBG1 and HBG2: 4,920 bp skipped at chr11:5,249,062, and 4,933 of its own 27 bp

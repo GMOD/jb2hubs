@@ -79,7 +79,8 @@ export interface FormsError {
 export interface RegionAnswer {
   region: ParsedRegion
   // The window asked, where the walks' changes ran past it and the answer is
-  // of `region`, the window that holds them whole.
+  // of `region`, the window that holds them whole. Not where only stretches with
+  // no call did: the page would say that a change runs past it.
   widenedFrom?: ParsedRegion
   // The example's name or the gene's symbol; a bare region has none.
   title?: string
@@ -212,7 +213,9 @@ async function readForms(
       misread: [...misread],
     },
   }
-  return { reading, region, alleles }
+  const widenedFrom =
+    read.forms.widened && !read.forms.widenedByNoCall ? asked : undefined
+  return { reading, region, alleles, widenedFrom }
 }
 
 // The box gave up, or the next question dropped this one.
@@ -351,6 +354,7 @@ export async function regionAnswer(
     reading: undefined,
     region: placedRegion,
     alleles: allelesIn(dataset, placedRegion),
+    widenedFrom: undefined,
   }
   // A locus with lanes of its own shows them and no rows or graph of its
   // walks, so the page does not read them: AMY1's read took seconds only to
@@ -377,11 +381,13 @@ export async function regionAnswer(
   // A window beside the locus whose changes run into it reads on over it
   const wrongCopy =
     askedWrong || (!alone && onWrongCopy(dataset, answered.region))
-  const { reading, region, alleles, formsError } = wrongCopy
+  const { reading, region, alleles, widenedFrom, formsError } = wrongCopy
     ? { ...unread, alleles: [], formsError: undefined }
     : answered
-  const widened = region !== placedRegion
-  const listed = widened ? await readGenes(dataset, region, signal) : askedGenes
+  const listed =
+    region === placedRegion
+      ? askedGenes
+      : await readGenes(dataset, region, signal)
   const genes =
     symbol && gene && !listed.some(g => g.symbol === symbol)
       ? [...listed, { symbol, ...gene }]
@@ -405,7 +411,7 @@ export async function regionAnswer(
     .map(g => g.symbol)
   return {
     region,
-    ...(widened ? { widenedFrom: placedRegion } : {}),
+    ...(widenedFrom ? { widenedFrom } : {}),
     title,
     genes,
     named: namedGenes,
