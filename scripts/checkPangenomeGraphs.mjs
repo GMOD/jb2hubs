@@ -271,14 +271,15 @@ function graphRule({ rows, graph, departures, region }) {
   const other = aligned.filter(h => !inRows.has(h.haplotype)).length
   const { reference, of } = routes(graph)
   const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
-  const referenceRow = rows[0]
+  // the row with no change, which a window where every haplotype has one lacks
+  const referenceRow = rows.find(r => r.marks.length === 0)
   const referenceTakes = taken(referenceRow?.members ?? [])
   const offRoute = (referenceRow?.members ?? []).filter(h =>
     [...(of.get(h) ?? [])].some(m => !reference.has(m)),
   )
-  const beyond = rows
-    .slice(1)
-    .filter(r => [...taken(r.members)].some(m => !referenceTakes.has(m)))
+  const beyond = rows.filter(r =>
+    [...taken(r.members)].some(m => !referenceTakes.has(m)),
+  )
   return [
     ...(other >= UNPLACED_SHARE * aligned.length
       ? [

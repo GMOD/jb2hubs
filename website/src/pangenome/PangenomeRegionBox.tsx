@@ -40,7 +40,7 @@ import {
   readWhole,
 } from './pangenomeGraphLayout.ts'
 import { referenceStretch } from './pangenomeLocusLanes.ts'
-import { graphRow } from './pangenomePanels.ts'
+import { graphRow, litRows } from './pangenomePanels.ts'
 import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { WIDE_WINDOW_NOTE, isWide } from './pangenomeWindow.ts'
@@ -50,7 +50,6 @@ import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { PangenomeExample } from './pangenomeExamples.ts'
 import type { GraphRequest } from './pangenomeGraphLayout.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
-import type { PanelRow, StructuralPanel } from './pangenomePanels.ts'
 import type { GraphSequence } from './pangenomeRegion.ts'
 import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { CSSProperties } from 'react'
@@ -103,35 +102,6 @@ const SPOKEN_ONLY: CSSProperties = {
   clipPath: 'inset(50%)',
   whiteSpace: 'nowrap',
 }
-
-// How many rows the graph lights before a click: the reference's and three
-// more, one per colour bandage-core has.
-const LIT_ROWS = 4
-
-// The rows lit in the graph, the reference row's first: with it, the picked
-// row alone after a click, and before one the row a visit opens on and the
-// commonest others. With two lit, a rare branch was a faint grey line.
-const litRows = (
-  { rows }: Pick<StructuralPanel, 'rows'>,
-  picked: PanelRow,
-  focused: boolean,
-) =>
-  [rows[0], picked, ...(focused ? [] : rows.slice(1))]
-    .flatMap(r =>
-      r?.haplotype
-        ? [
-            {
-              haplotype: r.haplotype,
-              members: r.members,
-              inverted: r.marks.some(m => m.kind === 'inversion'),
-            },
-          ]
-        : [],
-    )
-    .filter(
-      (r, i, all) => all.findIndex(o => o.haplotype === r.haplotype) === i,
-    )
-    .slice(0, LIT_ROWS)
 
 // The genes the graph names: those the question names, as the map draws them
 // dark, else every gene of a window that names none. Naming them all put

@@ -206,10 +206,7 @@ const citesAllele = (
 export const leadHaplotype = (
   panel: Pick<StructuralPanel, 'rows' | 'alleleNames'> | undefined,
   picked?: string,
-) =>
-  picked ??
-  panel?.rows.find(r => r.haplotype !== undefined && citesAllele(panel, r))
-    ?.haplotype
+) => picked ?? panel?.rows.find(r => citesAllele(panel, r))?.haplotype
 
 // The row lit in the graph before any is clicked: the commonest that carries a
 // cited allele, else the commonest with a change the graph can place. CFH /
@@ -218,11 +215,32 @@ export function graphRow(
   panel: Pick<StructuralPanel, 'rows' | 'alleleNames'>,
   chrom: string,
 ) {
-  const drawable = panel.rows.filter(
-    r => r.haplotype !== undefined && changeWindow(r.marks, chrom),
-  )
+  const drawable = panel.rows.filter(r => changeWindow(r.marks, chrom))
   return drawable.find(r => citesAllele(panel, r)) ?? drawable[0]
 }
+
+const unchanged = (r: Pick<PanelRow, 'marks'>) => r.marks.length === 0
+
+// How many rows the graph lights before a click, one per colour bandage-core
+// has
+const LIT_ROWS = 4
+
+// The rows lit in the graph, the one with no change first where there is one:
+// with it, the picked row alone after a click, and before one the row a visit
+// opens on and the commonest others. With two lit, a rare branch was a faint
+// grey line.
+export const litRows = (
+  { rows }: Pick<StructuralPanel, 'rows'>,
+  picked: PanelRow,
+  focused: boolean,
+) =>
+  [...new Set([...rows.filter(unchanged), picked, ...(focused ? [] : rows)])]
+    .slice(0, LIT_ROWS)
+    .map(({ haplotype, members, marks }) => ({
+      haplotype,
+      members,
+      inverted: marks.some(m => m.kind === 'inversion'),
+    }))
 
 const changesIn = (marks: FormMark[]) =>
   marks.filter(m => m.kind !== 'uncalled')
@@ -289,9 +307,8 @@ export function describeForm(
 // A row of the page's map: the forms that differ only by changes under a tenth
 // of their largest, drawn as what they all carry.
 export interface PanelRow {
-  // The haplotype that stands for the row. A reference row no common form has
-  // stands for none.
-  haplotype?: string
+  // The haplotype that stands for the row
+  haplotype: string
   members: string[]
   shares: number
   structure: string
@@ -305,7 +322,8 @@ export interface StructuralPanel {
   // panel
   forms: number
   lanes: PanelLane[]
-  // the reference's structure first, then the commonest
+  // the haplotypes with no change first, where there are any, then the
+  // commonest
   rows: PanelRow[]
   // LANE_COUNT haplotypes shared out over the forms by how many carry each,
   // every form getting one
@@ -568,7 +586,6 @@ function mergeWritten(rows: PanelRow[]) {
 // were in forms of 5, 5, 4 and 1 counted in no row.
 function panelRows(
   told: StructuralForm[],
-  reference: string[],
   {
     size,
     completeSize,
@@ -625,19 +642,15 @@ function panelRows(
       : []
   })
   const rows = mergeWritten(grouped)
-  const others = rows.filter(r => r.marks.length > 0 && r.shares >= minCarriers)
+  const reference = rows.filter(unchanged)
+  const others = rows.filter(r => !unchanged(r) && r.shares >= minCarriers)
   const shown =
-    others.length < completeSize ? others : others.slice(0, size - 1)
+    others.length > completeSize - reference.length
+      ? others.slice(0, size - reference.length)
+      : others
   const named = (label: string) => shown.filter(r => r.label === label).length
   return [
-    rows.find(r => r.marks.length === 0) ?? {
-      members: reference,
-      shares: reference.length,
-      structure: 'ref',
-      label: '',
-      marks: [],
-      titles: [],
-    },
+    ...reference,
     // two rows of one name are told apart by their second change
     ...shown.map(r => (named(r.label) > 1 ? { ...r, label: r.structure } : r)),
   ]
@@ -757,7 +770,6 @@ const moreChanges = (n: number) =>
 // read as the haplotypes with no call anywhere in the window
 function writtenRows(
   forms: StructuralForm[],
-  reference: string[],
   {
     size,
     completeSize,
@@ -899,17 +911,16 @@ function writtenRows(
       }),
     }
   })
-  const referenceRow = rows.find(r => r.marks.length === 0)
   return [
-    {
-      ...(referenceRow ? { haplotype: referenceRow.haplotype } : {}),
-      members: referenceRow?.members ?? reference,
-      shares: (referenceRow?.members ?? reference).length,
+    ...rows.filter(unchanged).map(({ haplotype, members }) => ({
+      haplotype,
+      members,
+      shares: members.length,
       structure: 'ref',
       label: '',
       marks: [],
       titles: [],
-    },
+    })),
     ...shown,
   ]
 }
@@ -979,11 +990,8 @@ export function structuralPanel(
   }))
   const laneHaplotypes = allotLanes(common, LANE_COUNT, withoutGenes)
   const seated = new Set(laneHaplotypes)
-  const reference = forms
-    .filter(f => !f.other && f.marks.length === 0)
-    .flatMap(f => f.members)
   const rows = result.written
-    ? writtenRows(told, reference, {
+    ? writtenRows(told, {
         size,
         completeSize,
         withoutGenes,
@@ -991,7 +999,7 @@ export function structuralPanel(
         alleles,
         window: result.written,
       })
-    : panelRows(told, reference, {
+    : panelRows(told, {
         size,
         completeSize,
         withoutGenes,
@@ -1005,7 +1013,7 @@ export function structuralPanel(
             changeKey(m),
         },
       })
-  return rows.length > 1 || !result.written
+  return rows.some(r => r.marks.length > 0 || !result.written)
     ? {
         forms: common.length,
         lanes,
