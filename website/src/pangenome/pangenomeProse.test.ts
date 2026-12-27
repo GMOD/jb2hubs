@@ -120,7 +120,7 @@ test('the threads caption says what a thread is', () => {
 test("a graph of the rows' haplotypes alone says how many it draws of all", () => {
   assert.equal(
     rowsOnlyCaption({ drawn: 119, others: 343 }),
-    'Drawn from the 119 haplotypes with a call here; with all 462 the graph is too large to draw.',
+    'Drawn from the 119 haplotypes read here; with all 462 the graph is too large to draw.',
   )
 })
 
@@ -138,6 +138,6 @@ test("the abridged walks are said to be drawn in part by length, the map's group
   )
   assert.equal(
     readGroupsText({ called: 17, notReadWhole: 0, noCall: 91 }),
-    '17 with a call here, 0 not read whole here and 91 with no call here',
+    '17 read here, 0 not read whole here and 91 unknown here',
   )
 })

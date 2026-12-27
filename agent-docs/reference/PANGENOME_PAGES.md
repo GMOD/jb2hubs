@@ -319,13 +319,14 @@ either. The other graphs have no walk file and keep the sidecar.
   change". Walk rows have neither: each change is the haplotype's own.
 - **The page says what a haplotype's path does, and never "deletion" or
   "insertion"** (Colin, 2026-12-27): "skips 18.4 kb", "adds 22 kb", "12 kb
-  replaced by 2.01 kb", "240 kb shorter", "37.6 kb inversion", "no call"
-  (`plainName`, `sidedName`), and its key says "skips" and "adds". The graph
-  doesn't show whether what a path skips is gone from the genome. The rule holds
-  for every dataset, with a list of moved copies or without. "Deletion" and
-  "insertion" are left to an outside source: they stand in the names of alleles
-  that a cited paper describes, and could stand on a call from an outside
-  caller's VCF.
+  replaced by 2.01 kb", "240 kb shorter", "37.6 kb inversion" (`plainName`,
+  `sidedName`), and its key says "skips" and "adds". Nor does it say "no call",
+  which is variant calling's word: what a haplotype has where it has none is
+  "unknown". The graph doesn't show whether what a path skips is gone from the
+  genome. The rule holds for every dataset, with a list of moved copies or
+  without. "Deletion" and "insertion" are left to an outside source: they stand
+  in the names of alleles that a cited paper describes, and could stand on a
+  call from an outside caller's VCF.
 - **A row is its largest change plus a count of the others.** A cited allele
   names its lane ahead of any larger change (2026-11-15): rice qSW5's 950 bp
   allele sat in a lane named by a change of 370 bp, so the map named two of the
@@ -391,8 +392,9 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **The map draws a net change over its whole site, then clamps it**, since the
   sidecar records how much a form loses or gains but not which bases. The map
   puts an edge bar on a mark that runs past the window.
-- **A site a form has no call at is a dashed gap** in the bar over that site
-  alone, keyed "no call".
+- **A site a form has no call at is grey** over that site alone, keyed "unknown"
+  (Colin, 2026-12-27, in place of a dashed line). Grey reads neither as the
+  reference nor as missing, as an empty gap would.
 - **A form told apart only by changes under 1% has no lane**
   (`structuralPanel`), so the map and the launches agree; its haplotypes are in
   the "other forms" row. At SMN that is the commonest form, 97 of 366.
@@ -759,7 +761,7 @@ What its map and graph say:
   two overlapping tandem copies; every row is drawn where there are at most
   `COMPLETE_PANEL_SIZE` (10) besides the reference's; one past an edge of the
   window adds ", starting before this window" or ", ending after this window";
-  "no call" is a stretch the haplotype has none over. The row's name is that
+  "unknown" is a stretch the haplotype has no call over. The row's name is that
   list, a cited allele named where each member's own change is the allele at its
   own place and size. Where two drawn rows would share a name, they name every
   change, then where each change and each stretch without a call lies ("adds 82
@@ -767,21 +769,30 @@ What its map and graph say:
   its members' own sizes to three figures, one where all agree, else least to
   most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and no row
   counts them. A sidecar reading keeps the older merging (`panelRows`).
-- **A row is dashed over every stretch its haplotypes have no call over**
-  (`noCallsIn`, 2026-12-27), whether or not another haplotype has a change
-  there.
+- **A row is grey over every stretch its haplotypes have no call over, and over
+  nothing else** (`noCallsIn`, `noCallsAt`, 2026-12-27), whether or not another
+  haplotype has a change there.
   - Such a stretch has a side at the floor, and lies across a gap (below) or
     where the walk doesn't cover the reference: no path of the haplotype reaches
     it, or two do. Two haplotypes' stretches are alike where they start and end
-    within the floor of each other, and the dashes run over all of both
-  - A place that another haplotype changes is one too, whatever its size, where
-    gfa-tabix's `calledOver` says that this one has no call over it: its walk
-    doesn't hold the place whole, or passes it twice, as in a tandem copy,
-    unless the place holds the whole copy clear of the window's edges
-  - A row with changes is named by them, and its dashes say the rest. Haplotypes
+    within the floor of each other, and the grey runs over all of both
+  - At a place that others change and gfa-tabix's `calledOver` gives this
+    haplotype no call over, what keeps it from one is grey whatever its size
+    (`noCallsAt`): a gap that touches the place, a stretch of it that the walk
+    doesn't cover, the point where two of its contigs meet, and all of the place
+    that it walks twice. A place is all that the changes overlapping there span.
+    At KIR that is 112 kb, and 37 haplotypes have no call over 15 kb of it and
+    are read over the other 98
+  - A piece that only the list of moved copies takes for no change counts from
+    the floor on, as a change does. The list takes in each base that differs
+    inside its stretch: at chr19:39.89 Mb 126 of 309 haplotypes alike have one
+    more of them
+  - No row lists a change that such a stretch overlaps, so the grey takes in all
+    of it (`uncalledOver`)
+  - A row with changes is named by them, and its grey says the rest. Haplotypes
     with no change have a row named by where they have no call. At NPHP1 the
     graph lacks over 60 kb of 331 of the 457 haplotypes aligned, and they read
-    "no call at 110.10 Mb"
+    "unknown at 110.10 Mb"
   - Until then the page made its places from changes alone. At
     chrX:52,115,748-52,121,771 the row of 122 haplotypes was plain over 8 kb
     that the list of moved copies names all of them for, as if they had it in

@@ -231,7 +231,7 @@ test('a change running past the window and read whole is written as what it is, 
       ['skips ~600 bp', 10],
       ['adds 1.8 kb', 6],
       ['adds 1.8 kb, skips ~500 bp, starting before this window', 5],
-      ['no call at 0.004 Mb', 5],
+      ['unknown at 0.004 Mb', 5],
     ],
   )
 })
@@ -257,7 +257,7 @@ test('a place a walk passes twice, as in a tandem copy, is no call unless the pl
       ['', 100],
       ['adds 1.8 kb', 10],
       ['skips ~600 bp', 10],
-      ['no call at 0.005 Mb', 6],
+      ['unknown at 0.005 Mb', 6],
     ],
   )
 })
@@ -1051,7 +1051,7 @@ test('a change the graph folds away in the stretch it draws past the window leav
   )
 })
 
-// covered but for 40 bp, which is under the floor of 50 and so has no dashes
+// covered but for 40 bp, which is under the floor of 50 and so is not drawn
 const HOLE: [number, number][] = [
   [WINDOW.start, 9000],
   [9040, WINDOW.end],
@@ -1410,7 +1410,7 @@ test('it has no call over the gap, whether or not another haplotype has a change
   assert.deepEqual(rowOf(gap(8000, 9000)), ['no call 8000-9000'])
 })
 
-test('one under the floor has no dashes, and sets its haplotype apart from the row with no change', () => {
+test('one under the floor is not drawn, and sets its haplotype apart from the row with no change', () => {
   assert.deepEqual(
     formsOfWalks(
       [...many(20, 'REF'), ...many(1, 'GAP', [gap(9000, 9010)])],
@@ -1423,7 +1423,7 @@ test('one under the floor has no dashes, and sets its haplotype apart from the r
 // chrX:52,115,748-52,121,771: 122 haplotypes skip 8 kb that the list of moved
 // copies names them for, and nobody has a change there. Their row, "skips ~180
 // bp", was plain over the 8 kb, as if they had it in place
-test('a stretch without a call is dashed in the row of those with other changes, and makes a row of those with none', () => {
+test('a stretch without a call stands in the row of those with other changes, and makes a row of those with none', () => {
   const rows = (at: Departure) =>
     panelOf([
       ...many(40, 'REF'),
@@ -1436,13 +1436,13 @@ test('a stretch without a call is dashed in the row of those with other changes,
     ])
   assert.deepEqual(rows(gap(9000, 18_000)), [
     ['', 40, []],
-    ['no call at 0.009 Mb', 60, [[9000, 18_000]]],
+    ['unknown at 0.009 Mb', 60, [[9000, 18_000]]],
     ['skips 6 kb', 20, [[9000, 18_000]]],
   ])
   // what is not known lies between two bases, and takes one
   assert.deepEqual(rows(gap(9000, 9000, 24_000)), [
     ['', 40, []],
-    ['no call at 0.009 Mb', 60, [[9000, 9001]]],
+    ['unknown at 0.009 Mb', 60, [[9000, 9001]]],
     ['skips 6 kb', 20, [[9000, 9001]]],
   ])
   // one under the floor leaves no change of the floor or more unknown
@@ -1452,7 +1452,132 @@ test('a stretch without a call is dashed in the row of those with other changes,
   ])
 })
 
-test('stretches without a call are one where they start and end within the floor of each other, dashed over all of them, and two rows of them never share a name', () => {
+// KIR, chr19:54,750,001-54,840,000: others' changes there overlap into one place
+// of 112 kb. 37 haplotypes have no call over 15 kb of it, are read over the other
+// 98 and skip 15 kb of them, and their row said none of that: no call at all
+test('a stretch without a call stands by itself inside a place that others change, and a change beside it stays in the row', () => {
+  const others = [
+    ...many(20, 'REF'),
+    ...many(2, 'WIDE', [change(2000, 14_000, 0)]),
+    ...many(2, 'SITE', [change(16_000, 17_000, 0)]),
+  ]
+  const own = [change(4000, 7000, 0), gap(7015, 10_000)]
+  assert.deepEqual(saidOf([...others, ...many(3, 'KIR', own)])[1], [
+    ['KIR0#1', 'KIR1#1', 'KIR2#1'],
+    ['skips 3 kb at 4000', 'no call 7015-10000'],
+  ])
+})
+
+test('what keeps a haplotype from a call over a place that others change is without a call under the floor too, and no more than that', () => {
+  const others = [
+    ...many(20, 'REF', [], WIDE),
+    ...many(2, 'DEL', [change(8000, 9000, 0)], WIDE),
+    ...many(2, 'SITE', [change(16_000, 17_000, 0)], WIDE),
+    ...many(2, 'FIRST', [change(WINDOW.start, 1000, 0)], WIDE),
+  ]
+  const uncalledOf = (h: Partial<HaplotypeDepartures>) =>
+    formsOfWalks(
+      [...others, ...many(3, 'OWN', [], WIDE).map(o => ({ ...o, ...h }))],
+      WINDOW,
+    )
+      .forms.find(f => f.members.includes('OWN0#1'))!
+      .marks.map(m => [m.kind, m.start, m.end])
+  const [[from, to]] = WIDE as [[number, number]]
+  // a gap that reaches past the place, whole
+  assert.deepEqual(
+    uncalledOf({ departures: [gap(8980, 9010)], gaps: [8980, 9010] }),
+    [['uncalled', 8980, 9010]],
+  )
+  // but no piece that the list of moved copies takes for no change, as where one
+  // base differs inside its stretch: it counts from the floor on
+  assert.deepEqual(uncalledOf({ departures: [gap(8980, 9010)] }), [])
+  assert.deepEqual(uncalledOf({ departures: [gap(8950, 9010)] }), [
+    ['uncalled', 8950, 9010],
+  ])
+  // what its walks leave out
+  assert.deepEqual(
+    uncalledOf({
+      covered: [
+        [from, 8100],
+        [8130, to],
+      ],
+    }),
+    [['uncalled', 8100, 8130]],
+  )
+  // the point where one contig ends and the next starts, which no call crosses
+  const meeting = (at: number) =>
+    uncalledOf({
+      covered: [
+        [from, at],
+        [at, to],
+      ],
+    })
+  assert.deepEqual(meeting(8500), [['uncalled', 8500, 8501]])
+  // of a tandem copy the part that lies in the place
+  assert.deepEqual(uncalledOf({ passedTwice: [[3000, 8400]] }), [
+    ['uncalled', 8000, 8400],
+  ])
+  // and nothing at a place that holds the whole copy, unless this lies at the
+  // window's edge, where the rest of it may be, or the place has no call besides
+  const held: [number, number][] = [[8200, 8400]]
+  assert.deepEqual(uncalledOf({ passedTwice: held }), [])
+  assert.deepEqual(uncalledOf({ passedTwice: [[WINDOW.start, 400]] }), [
+    ['uncalled', WINDOW.start, 400],
+  ])
+  assert.deepEqual(
+    uncalledOf({
+      passedTwice: held,
+      covered: [
+        [from, 8600],
+        [8700, to],
+      ],
+    }),
+    [
+      ['uncalled', 8200, 8400],
+      ['uncalled', 8600, 8700],
+    ],
+  )
+  // nor anything under the floor beside a place that has none
+  assert.deepEqual(
+    uncalledOf({
+      departures: [gap(3000, 3030)],
+      gaps: [3000, 3030],
+      covered: [
+        [from, 8000],
+        [8000, 8600],
+        [8700, 9000],
+        [9000, 12_000],
+        [12_030, to],
+      ],
+    }),
+    [['uncalled', 8600, 8700]],
+  )
+  // nor beside a place, where nobody changes
+  assert.deepEqual(uncalledOf({ passedTwice: [[3000, 7000]] }), [])
+  assert.deepEqual([3000, 8000, 9000].map(meeting), [[], [], []])
+})
+
+test('a stretch without a call takes in each change of the haplotype that it overlaps, which no row lists', () => {
+  // a second contig starts inside what the first skips
+  const second: [number, number][] = [
+    [WINDOW.start, 5000],
+    [9000, WINDOW.end],
+  ]
+  const rowOf = (...departures: Departure[]) =>
+    saidOf([
+      ...many(20, 'REF'),
+      ...many(2, 'SITE', [change(16_000, 17_000, 0)]),
+      ...many(3, 'BOTH', departures, second),
+    ])[1]![1]
+  assert.deepEqual(rowOf(change(3000, 6000, 0)), ['no call 3000-9000'])
+  // one that only touches it stays in the row
+  assert.deepEqual(rowOf(change(3000, 5000, 0)), [
+    'skips 2 kb at 3000',
+    'no call 5000-9000',
+  ])
+})
+
+test('stretches without a call are one where they start and end within the floor of each other, drawn over all of them, and two rows of them never share a name', () => {
   assert.deepEqual(
     panelOf([
       ...many(40, 'REF'),
@@ -1462,8 +1587,8 @@ test('stretches without a call are one where they start and end within the floor
     ])!.rows.map(r => [r.label, r.shares]),
     [
       ['', 40],
-      ['no call at 9,001–18,040', 40],
-      ['no call at 9,001–18,300', 10],
+      ['unknown at 9,001–18,040', 40],
+      ['unknown at 9,001–18,300', 10],
     ],
   )
   // two of one haplotype as well
@@ -1486,8 +1611,8 @@ test('a name lists the stretches without a call from left to right', () => {
     ]),
     [
       ['', 40],
-      ['no call at 0.005 Mb, no call at 0.015 Mb', 20],
-      ['no call at 0.015 Mb', 10],
+      ['unknown at 0.005 Mb, unknown at 0.015 Mb', 20],
+      ['unknown at 0.015 Mb', 10],
     ],
   )
 })
@@ -1498,13 +1623,13 @@ test('a name says once that there is no call at a place, for two stretches there
     named([...many(40, 'REF'), ...many(10, 'TWO', two), ...others.flat()])
   assert.deepEqual(rows(), [
     ['', 40],
-    ['no call at 0.009 Mb', 10],
+    ['unknown at 0.009 Mb', 10],
   ])
   // twice where that tells the row from another
   assert.deepEqual(rows(many(5, 'ONE', two.slice(0, 1))), [
     ['', 40],
-    ['no call at 0.009 Mb, no call at 0.009 Mb', 10],
-    ['no call at 0.009 Mb', 5],
+    ['unknown at 0.009 Mb, unknown at 0.009 Mb', 10],
+    ['unknown at 0.009 Mb', 5],
   ])
 })
 

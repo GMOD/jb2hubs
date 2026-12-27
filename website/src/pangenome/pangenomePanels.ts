@@ -49,7 +49,7 @@ const sizedMarks = (marks: FormMark[]) =>
     .toSorted((a, b) => written(b) - written(a) || a.start - b.start)
 
 const STATE_WORDS: Record<StateMark['kind'], string> = {
-  uncalled: 'no call',
+  uncalled: 'unknown',
 }
 
 const spaced = (n: number) => sizeTag(n).replace(/(bp|kb|Mb)$/, ' $1')
@@ -741,7 +741,7 @@ const moreChanges = (n: number) =>
 // where names of rows drawn would repeat they name every change, then where
 // each lies to the ruler's precision with any place they have no call at,
 // then to the bp, which two places never share. A row with no call and no
-// change says where, "no call at 161.54 Mb", so it does not read as the
+// change says where, "unknown at 161.54 Mb", so it does not read as the
 // haplotypes with no call anywhere in the window
 function writtenRows(
   forms: StructuralForm[],

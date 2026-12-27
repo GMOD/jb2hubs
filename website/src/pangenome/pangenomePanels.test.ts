@@ -249,7 +249,7 @@ test('a form is described by its largest changes against the reference', () => {
   )
   assert.equal(
     describeForm({ marks: [mark('inversion'), mark('uncalled')] }),
-    '1 bp inversion, no call',
+    '1 bp inversion, unknown',
   )
 })
 
@@ -311,7 +311,7 @@ test('a change is named by what the path does', () => {
     }),
     '20 kb shorter',
   )
-  assert.equal(plainName(mark('uncalled')), 'no call')
+  assert.equal(plainName(mark('uncalled')), 'unknown')
 })
 
 test("a lane's name is its largest change, and a count of the rest", () => {
@@ -321,7 +321,7 @@ test("a lane's name is its largest change, and a count of the rest", () => {
     'skips 18 kb +1 more',
   )
   assert.equal(formLabel([mark('net', -18_000, 100, 18_100)]), '18 kb shorter')
-  assert.equal(formLabel([mark('uncalled')]), 'no call')
+  assert.equal(formLabel([mark('uncalled')]), 'unknown')
 })
 
 // An inversion's form is a row like any other, named by the stretch it turns

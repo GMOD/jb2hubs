@@ -119,7 +119,7 @@ function Legend({
 }
 
 const markTitle = (m: FormMark, title: string | undefined) =>
-  m.kind === 'uncalled' ? 'No call here' : title
+  m.kind === 'uncalled' ? 'Unknown here' : title
 
 function FormRow({
   row,

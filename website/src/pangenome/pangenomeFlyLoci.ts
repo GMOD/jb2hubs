@@ -209,7 +209,7 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     end: 17_278_205,
     about:
       'The forked (f¹) bristle allele was tied to a gypsy retrotransposon in an intron of forked. Of three stocks with forked bristles, two carry it; the third, BDSC_1570, lacks it and has a 2.7 kb tandem duplication of a whole exon instead.',
-    inPanel: 'BDSC_5295 and BDSC_6027; BDSC_1570 has no call here',
+    inPanel: 'BDSC_5295 and BDSC_6027; BDSC_1570 is unknown here',
     drawn: [{ gain: true, bp: 7500, label: 'gypsy (f¹)' }],
     citations: [SAMANO_2026],
   },
@@ -221,7 +221,7 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     end: 10_740_145,
     about:
       'The ras² allele of the eye color gene raspberry is linked to a 5 kb blastopia retrotransposon. Two stocks recorded with different ras alleles both carry it at the same site.',
-    inPanel: 'BDSC_6027; BDSC_1570, which also carries it, has no call here',
+    inPanel: 'BDSC_6027; BDSC_1570, which also carries it, is unknown here',
     drawn: [{ gain: true, bp: 5400, label: 'blastopia (ras²)' }],
     citations: [SAMANO_2026],
   },
@@ -234,7 +234,7 @@ export const FLY_KNOWN_ALLELES: KnownAllele[] = [
     about:
       "The w¹ allele of white was tied to a transposon near the gene's transcription start, a 4.7 kb Doc element. BDSC_5295, recorded as w¹¹¹⁸, lacks that allele's deletion and instead carries the Doc with a 3.5 kb copia nested inside it.",
     inPanel:
-      'BDSC_5295, with the nested copia. BDSC_6027 has no call here, and the graph draws nothing longer here for BDSC_1570, which Samano et al. found carries the Doc',
+      'BDSC_5295, with the nested copia. BDSC_6027 is unknown here, and the graph draws nothing longer here for BDSC_1570, which Samano et al. found carries the Doc',
     drawn: [{ gain: true, bp: 8800, label: 'Doc and copia' }],
     citations: [SAMANO_2026],
   },

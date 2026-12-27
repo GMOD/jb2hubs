@@ -470,7 +470,7 @@ interface Item {
   change?: OwnChange
 }
 
-const NO_CALL = 'no call'
+const NO_CALL = 'unknown'
 
 const edgeWords = (c: OwnChange) =>
   c.before && c.after
@@ -575,6 +575,63 @@ const noCallsIn = (
     .map(d => pointed(d, window))
     .concat(holes(covered, window).filter(h => h.end - h.start >= floorBp))
 
+// What keeps a haplotype from a call over a place where gfa-tabix's `calledOver`
+// gives it none: a gap that touches the place (`gaps` lists where its walks stop
+// at one) and a stretch there that its walk doesn't cover, each whole; the point
+// where one of its contigs ends and the next starts; and all that it walks twice
+// inside the place, since nothing says which pass to compare. A piece that the
+// list of moved copies names it for counts from the floor on (`noCallsIn`), as a
+// change does: the list also takes in single bases that differ
+const noCallsAt = (
+  {
+    covered,
+    departures,
+    passedTwice = [],
+    gaps = [],
+  }: Pick<
+    HaplotypeDepartures,
+    'covered' | 'departures' | 'passedTwice' | 'gaps'
+  >,
+  place: Span,
+  window: Span,
+) =>
+  departures
+    .filter(
+      d =>
+        d.loaded === false &&
+        touches(d, place) &&
+        gaps.some(at => at >= d.refStart && at <= d.refEnd),
+    )
+    .map(d => pointed(d, window))
+    .concat(
+      holes(covered, window).filter(h => overlaps(h, place)),
+      covered
+        .filter(
+          ([at]) =>
+            at > place.start &&
+            at < place.end &&
+            covered.some(([, end]) => end === at),
+        )
+        .map(([at]) => ({ start: at, end: at + 1 })),
+      passedTwice
+        .filter(([start, end]) => overlaps({ start, end }, place))
+        .map(([start, end]) => ({
+          start: Math.max(start, place.start),
+          end: Math.min(end, place.end),
+        })),
+    )
+
+// The stretches without a call as they are drawn: those that touch are one, and
+// each takes in the haplotype's own changes that it overlaps. None of these is
+// listed, so what was left bare of one would look as in the reference
+function uncalledOver(stretches: Span[], changes: Span[]): Span[] {
+  const drawn = placesOf(stretches, 1)
+  const bare = changes.filter(c =>
+    drawn.some(d => overlaps(d, c) && (c.start < d.start || c.end > d.end)),
+  )
+  return bare.length > 0 ? uncalledOver(drawn.concat(bare), changes) : drawn
+}
+
 const placeKey = (c: OwnChange) => `${c.refStart}-${c.refEnd}`
 
 const commonest = (keys: string[]) => {
@@ -591,12 +648,9 @@ const spanOfAll = (values: number[]): readonly [number, number] => [
 ]
 
 // Each placed haplotype's list: its own changes, each written as the page
-// writes one, at the place it lies in, and "no call" over each stretch it has
-// none for. Such a stretch has a side at the floor (`noCallsIn`), or is a place
-// that others change and it has no call over (gfa-tabix's `calledOver`: no
-// covered span holds the place, a departure with `gap` touches it, or it walks
-// reference there twice, as in a tandem copy, unless the place holds the whole
-// copy clear of the window's edges), and those that touch are one. A form is the
+// writes one, at the place it lies in, and "unknown" over each stretch it has no
+// call over. Such a stretch has a side at the floor (`noCallsIn`), or keeps it
+// from a call over a place that others change (`noCallsAt`). A form is the
 // haplotypes whose lists are identical, where two stretches without a call are
 // alike that start and end within the floor of each other. A haplotype with a
 // change running past the window that is not read whole, or one over contig the
@@ -626,6 +680,7 @@ export function writtenForms(
         covered: h.covered,
         departures: h.departures,
         passedTwice: h.passedTwice,
+        gaps: h.gaps,
         whole,
       }
     })
@@ -646,11 +701,13 @@ export function writtenForms(
     SAME_CHANGE_BP,
   )
   const uncalled = read.map(h =>
-    placesOf(
+    uncalledOver(
       noCallsIn(h, floorBp, window).concat(
-        places.filter(p => !calledOver(h, p.start, p.end, window)),
+        places
+          .filter(p => !calledOver(h, p.start, p.end, window))
+          .flatMap(p => noCallsAt(h, p, window)),
       ),
-      1,
+      h.changes.map(c => pointed(c, window)),
     ),
   )
   const noCallSpots = spotsOf(

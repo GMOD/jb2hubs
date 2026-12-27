@@ -1,8 +1,8 @@
 ---
 name: gap-rules-left-on-the-pages
 description:
-  Where a gap in an assembly touches a place other haplotypes change, the
-  pangenome pages can hide a change read whole or say there is none, the variant
+  Where a gap in an assembly ends at a point that other haplotypes insert at,
+  the pangenome pages don't say that what it has there is unknown, the variant
   tables drop a few real genotypes, and the page's graph still joins a thread
   across contig the graph left out or N in the reference. Found in review on
   2026-12-25; no listed example is affected.
@@ -19,15 +19,9 @@ metadata:
 
 The pages give a haplotype no call at a gap in its assembly. The claims gate in
 gfa-to-tabix (`hubsTruth.mjs`) holds the same rule in its own code, so the first
-two need the change in both.
+needs the change in both.
 
-- **A change read whole goes with the "no call" beside it.** Changes that touch
-  are one place, and a gap that touches the place takes all of it. At dog
-  chr12:58,040,058-58,060,057 Wolf_GW#1 adds 10.2 kb next to a gap, others skip
-  210 bp over both, and its row reads "adds ~200 bp" with no call there. Sampled
-  at gaps: 8 of 1,000 dog windows, 8 of fly's 631, 1 of rice's 200, none of
-  Arabidopsis's 244.
-- **A gap that ends where others have an insertion is no "no call".**
+- **A gap that ends where others have an insertion is not "unknown".**
   gfa-tabix's `calledOver` says no call at such a point (`gaps`), but
   `writtenForms` does not pass it `gaps` and asks about 1 bp and not a point.
   With a gap at 2,000-5,000 and others' insertion at 5,000, the haplotype is
@@ -58,7 +52,7 @@ two need the change in both.
   92 of tomato's 1,239 were contradicted. The test belongs in the build, for
   each loss of 1 kb or more whose two 20 kb flanks match 1.5 points or more
   apart, or one under 95%.
-- **The Method's "no call means" leaves out two kinds**: a haplotype that covers
+- **The Method's "unknown means" leaves out two kinds**: a haplotype that covers
   the stretch twice (dog Sonar#1, chr26:25,990,000-26,040,000), and a copy the
   graph moved.
 - **On mouse's, tomato's and cattle's pages a change that every assembly has
