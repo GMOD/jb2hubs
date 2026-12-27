@@ -10,6 +10,7 @@ import {
   walkShapeProblems,
 } from './pangenomePipeline.ts'
 
+import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { GraphConfig } from './pangenomePipeline.ts'
 
 // The only datasets ever let off the walk shape. It never grows: a new
@@ -190,6 +191,34 @@ test('the shape refuses a callset with its gaps from another walk file', () => {
     ['callset'],
   )
   assert.match(problems[0]!.problem, /rice-agis1-mc\.Nipponbare\.walks\.gz/)
+})
+
+test("the shape refuses a list of moved copies that is another walk file's, or that a JBrowse track does not share with the page", () => {
+  const human = onWalks.find(d => d.id === 'hprc')!
+  const config = configOf(human.graphBrowser.bucketDir)
+  const rulesOf = (movedCopiesUrl: string | undefined, shown = config) =>
+    walkShapeProblems(
+      { ...human, movedCopiesUrl } as PangenomeDataset,
+      shown,
+      callsetScripts,
+    ).map(p => p.rule)
+  const list = human.movedCopiesUrl!
+  assert.deepEqual(rulesOf(list), [])
+  assert.deepEqual(rulesOf(undefined), ['lanes', 'lanes'])
+  assert.deepEqual(rulesOf(list.replace('.gapmarks.', '.')), [
+    'walks',
+    'lanes',
+    'lanes',
+  ])
+  const lanesWithout: GraphConfig = {
+    ...config,
+    tracks: config.tracks.map(t =>
+      t.trackId === human.graphBrowser.haplotypeLanesTrackId
+        ? { ...t, adapter: { ...t.adapter, movedCopies: undefined } }
+        : t,
+    ),
+  }
+  assert.deepEqual(rulesOf(list, lanesWithout), ['lanes'])
 })
 
 test('the reference file list names walk datasets and files they read', () => {

@@ -16,7 +16,7 @@ import path from 'node:path'
 
 export const SITE = 'https://jbrowse.org/'
 
-// The output of gfa-to-tabix that a file is, by its name
+// What a graph file is, by its name: an output of gfa-to-tabix, or a list made for one
 const KINDS = [
   [/\.walks\.gz$/, 'walks'],
   [/\.fold\d+\.graph\.bed\.gz$/, 'tier'],
@@ -24,6 +24,7 @@ const KINDS = [
   [/\.bubbles\.bed\.gz$/, 'bubbles'],
   [/\.events\.gz$/, 'events'],
   [/\.paths\.bed\.gz$/, 'paths'],
+  [/\.moved-copies\.v\d+\.bed\.gz$/, 'moved copies'],
 ]
 export const kindOf = url => KINDS.find(([name]) => name.test(url))?.[1]
 
@@ -115,11 +116,15 @@ export const filesOffered = text =>
 // The kinds a file is held to, each with the gfa-to-tabix release that made it. A walk
 // file made from a GFA of from-gaf's is held to that too, by the release its source
 // names, or its builder where its command ran both. gfatools writes some bubble files,
-// and no release of gfa-to-tabix changes those
+// and a list of moved copies is made by this repository's own scripts: no release of
+// gfa-to-tabix changes those
 function madeBy(url, { source, builder, command }) {
   const kind = kindOf(url)
   const version = /gfa-to-tabix (\d+\.\d+\.\d+)/.exec(builder)?.[1]
-  if (kind === 'bubbles' && /^gfatools \d/.test(builder)) {
+  if (
+    kind === 'moved copies' ||
+    (kind === 'bubbles' && /^gfatools \d/.test(builder))
+  ) {
     return []
   }
   if (kind !== 'walks' || !`${source} ${command}`.includes('from-gaf')) {

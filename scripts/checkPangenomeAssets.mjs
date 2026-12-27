@@ -157,6 +157,7 @@ function urlsForAdapter(adapter) {
     ...(typeof coarse?.uri === 'string'
       ? gfaTabixUrls({ csi: adapter.csi, format: adapter.format, ...coarse })
       : []),
+    ...(typeof adapter.movedCopies === 'string' ? [adapter.movedCopies] : []),
   ]
 }
 
@@ -490,6 +491,20 @@ for (const dataset of PANGENOME_DATASETS) {
   }
 }
 
+// Each dataset's list of moved copies, read as the page reads it, which refuses
+// one of another graph: without it the page states nothing of a window
+const { movedCopiesFile } =
+  await import('../website/src/pangenome/pangenomeMovedCopies.ts')
+const listProblems = []
+for (const dataset of PANGENOME_DATASETS.filter(d => d.movedCopiesUrl)) {
+  const [{ name }] = dataset.graphBrowser.chromosomes
+  try {
+    await movedCopiesFile(dataset).getMovedCopies(name)
+  } catch (e) {
+    listProblems.push(`${dataset.id}: ${String(e)}`)
+  }
+}
+
 console.log(
   `${refs.length} url(s) across ${configs.length} pangenome config(s)`,
 )
@@ -537,6 +552,9 @@ for (const c of inconsistent) {
 for (const problem of methodProblems) {
   console.log(`  METHOD ${problem}`)
 }
+for (const problem of listProblems) {
+  console.log(`  LIST  ${problem}`)
+}
 for (const s of stale) {
   console.log(
     `  STALE ${s.file.padEnd(26)} pins ${s.pinned}, but ${s.version} is published`,
@@ -559,6 +577,7 @@ if (values.json) {
         primaryOnly,
         transient,
         methodProblems,
+        listProblems,
       },
       null,
       2,
@@ -572,12 +591,14 @@ if (
   broken.length > 0 ||
   inconsistent.length > 0 ||
   fatalUnpublished.length > 0 ||
-  methodProblems.length > 0
+  methodProblems.length > 0 ||
+  listProblems.length > 0
 ) {
   console.error(
     `\n${broken.length} url(s) gone, ${inconsistent.length} config(s) ` +
       `mixing versions, ${fatalUnpublished.length} file(s) not published as ` +
-      `committed, ${methodProblems.length} Method fold problem(s).`,
+      `committed, ${methodProblems.length} Method fold problem(s), ` +
+      `${listProblems.length} list(s) of moved copies not read.`,
   )
   process.exit(1)
 }

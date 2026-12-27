@@ -84,12 +84,17 @@ const good = () => ({
       graphTrack(`${mouse}.mm39`, 'mouse.fold10000'),
       bubbleTrack('mouse.bubbles.bed.gz'),
     ),
-    place(page, 'the site', `walksUrl: '${fly}.dm6.walks.gz'`),
+    place(
+      page,
+      'the site',
+      `walksUrl: '${fly}.dm6.walks.gz', movedCopiesUrl: '${fly}.dm6.moved-copies.v1.bed.gz'`,
+    ),
   ],
   rows: [
     row(`${fly}.dm6.walks.gz`, 'gfa-to-tabix 6.8.0', '--walks --gaps gaps.bed'),
     row(`${fly}.fold10000.graph.bed.gz`, 'gfa-to-tabix 6.8.0', 'fold'),
     row(`${fly}.bubbles.bed.gz`, 'gfa-to-tabix 6.8.2 (release)', 'bubbles'),
+    row(`${fly}.dm6.moved-copies.v1.bed.gz`, 'movedCopies.py', 'list'),
     row(
       `${mouse}.mm39.walks.gz`,
       'gfa-to-tabix 6.8.1',
@@ -117,9 +122,14 @@ const good = () => ({
     'graph-plugin': '14.5.2',
   },
   readmes: Object.fromEntries([
-    ...['dm6.walks.gz', 'fold10000.graph.bed.gz', 'bubbles.bed.gz'].map(end => [
+    ...[
+      'dm6.walks.gz',
+      'fold10000.graph.bed.gz',
+      'bubbles.bed.gz',
+      'dm6.moved-copies.v1.bed.gz',
+    ].map(end => [
       `${fly}.${end}`,
-      '  fly.dm6.walks.gz (+ .idx)  the walks\n  fly.fold10000.graph.bed.gz\n  fly.bubbles.bed.gz.',
+      '  fly.dm6.walks.gz (+ .idx)  the walks\n  fly.fold10000.graph.bed.gz\n  fly.bubbles.bed.gz.\n  fly.dm6.moved-copies.v1.bed.gz',
     ]),
     ...['mm39.walks.gz', 'fold10000.graph.bed.gz', 'bubbles.bed.gz'].map(
       end => [
@@ -213,6 +223,13 @@ const plants = [
     'a file with no row',
     k => k.rows.splice(1, 1),
     `${fly}.fold10000.graph.bed.gz`,
+    'recorded',
+    /no row in hosted-files\.tsv says how it was built/,
+  ],
+  [
+    'a list of moved copies with no row',
+    k => k.rows.splice(k.rows.indexOf(rowOf(k, 'moved-copies.v1.bed.gz')), 1),
+    `${fly}.dm6.moved-copies.v1.bed.gz`,
     'recorded',
     /no row in hosted-files\.tsv says how it was built/,
   ],
