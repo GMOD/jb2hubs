@@ -16,7 +16,6 @@ import {
   isNumber,
   isShape,
   isString,
-  isStringArray,
 } from 'hubtools/guards'
 import { fetchAlphaFoldModels, searchUniProtEntries } from 'p2s_mapper'
 
@@ -29,10 +28,12 @@ import {
   isGone,
   withDeadline,
 } from '../lib/fetchJson.ts'
+import { placements, taxonIdOf } from './genePlacements.ts'
 import { NotHosted, resolveGenomeTarget } from './genomeTarget.ts'
 import { DATASETS, EUTILS, ncbiJson, ncbiText } from './ncbiFetch.ts'
-import { pickBySymbol } from './orthologSet.ts'
+import { resolveGeneReport } from './orthologSet.ts'
 
+import type { Placement } from './genePlacements.ts'
 import type { GenomeTarget } from './genomeTarget.ts'
 import type { Guard } from 'hubtools/guards'
 import type { AlphaFoldModel } from 'p2s_mapper'
@@ -122,146 +123,41 @@ async function fetchUniProtSequence(accession: string, signal?: AbortSignal) {
 
 // --- gene resolution ---------------------------------------------------------
 
-interface DatasetsGeneReport {
-  reports?:
-    | {
-        gene?: {
-          gene_id?: string | null
-          symbol?: string | null
-          synonyms?: string[] | null
-          type?: string | null
-          taxname?: string | null
-          common_name?: string | null
-          swiss_prot_accessions?: string[] | null
-          annotations?:
-            | {
-                assembly_accession?: string | null
-                genomic_locations?:
-                  | {
-                      genomic_accession_version?: string | null
-                      genomic_range?: {
-                        begin?: string | null
-                        orientation?: string | null
-                      } | null
-                    }[]
-                  | null
-              }[]
-            | null
-        } | null
-      }[]
-    | null
-}
-
-const isDatasetsGeneReport: Guard<DatasetsGeneReport> = isShape({
-  reports: isAbsentOr(
-    isArrayOf(
-      isShape({
-        gene: isAbsentOr(
-          isShape({
-            gene_id: isAbsentOr(isString),
-            symbol: isAbsentOr(isString),
-            synonyms: isAbsentOr(isStringArray),
-            type: isAbsentOr(isString),
-            taxname: isAbsentOr(isString),
-            common_name: isAbsentOr(isString),
-            swiss_prot_accessions: isAbsentOr(isStringArray),
-            annotations: isAbsentOr(
-              isArrayOf(
-                isShape({
-                  assembly_accession: isAbsentOr(isString),
-                  genomic_locations: isAbsentOr(
-                    isArrayOf(
-                      isShape({
-                        genomic_accession_version: isAbsentOr(isString),
-                        genomic_range: isAbsentOr(
-                          isShape({
-                            begin: isAbsentOr(isString),
-                            orientation: isAbsentOr(isString),
-                          }),
-                        ),
-                      }),
-                    ),
-                  ),
-                }),
-              ),
-            ),
-          }),
-        ),
-      }),
-    ),
-  ),
-})
-
-interface PlacedAnnotation {
-  assemblyAccession: string
-  refName: string
-  strand: 1 | -1
-}
-
-// Every assembly NCBI places the gene on, not just the first: the exon table
-// covers one that need not lead (zebrafish tp53 is on GRCz12ab and GRCz12tu,
-// 386 kb apart). The caller keeps the table's placement.
-function placedAnnotations(
-  gene: NonNullable<DatasetsGeneReport['reports']>[number]['gene'],
-): PlacedAnnotation[] {
-  return (gene?.annotations ?? []).flatMap(a => {
-    const loc = a.genomic_locations?.find(l => l.genomic_range?.begin)
-    return a.assembly_accession && loc?.genomic_accession_version
-      ? [
-          {
-            assemblyAccession: a.assembly_accession,
-            refName: loc.genomic_accession_version,
-            strand:
-              loc.genomic_range?.orientation === 'minus'
-                ? (-1 as const)
-                : (1 as const),
-          },
-        ]
-      : []
-  })
-}
-
 interface ResolvedGene {
   symbol: string
   geneId: string
+  // the gene's own taxon: a GeneID names a gene of one species whatever the
+  // species asked for
+  taxId: number
   organism?: string
-  placements: PlacedAnnotation[]
+  // Every location NCBI places the gene at, not just the first: the exon table
+  // covers one that need not lead (zebrafish tp53 is on GRCz12ab and GRCz12tu,
+  // 386 kb apart). placedTranscripts keeps the table's.
+  placements: Placement[]
   // Every Swiss-Prot entry NCBI lists, in accession order, which ranks nothing
   swissProt: string[]
 }
 
-// The symbol endpoint returns near matches, not exact-first, so the gene is
-// picked by the rule /gene uses (pickBySymbol), and the two pages open the same
-// gene for one symbol.
-function pickReport(json: DatasetsGeneReport, symbol: string) {
-  const genes = (json.reports ?? []).flatMap(r => (r.gene ? [r.gene] : []))
-  const id = pickBySymbol(symbol, genes)
-  return genes.find(g => g.gene_id === id)
-}
-
-// Gene symbol + taxon -> GeneID, placements and Swiss-Prot. Coordinates are in
-// the reported annotation's space, which the matching assembly's 2bit uses.
+// Gene symbol or GeneID -> the gene, its placements and Swiss-Prot, by the
+// lookup /gene uses (resolveGeneReport), so the two pages open the same gene.
+// Coordinates are in the reported annotation's space, which the matching
+// assembly's 2bit uses.
 async function resolveGene(
-  symbol: string,
+  query: string,
   taxId: number,
   signal?: AbortSignal,
 ): Promise<ResolvedGene> {
-  const url = `${DATASETS}/gene/symbol/${encodeURIComponent(symbol)}/taxon/${taxId}`
-  const json = checked(
-    await ncbiJson(url, { signal }),
-    isDatasetsGeneReport,
-    url,
-  )
-  const gene = pickReport(json, symbol)
-  const placements = placedAnnotations(gene)
-  if (!gene?.gene_id || placements.length === 0) {
-    throw new Error(`No placed locus for "${symbol}" in taxon ${taxId}`)
+  const { gene } = await resolveGeneReport(query, taxId, signal)
+  const placed = placements(gene)
+  if (!gene?.gene_id || placed.length === 0) {
+    throw new Error(`No placed locus for "${query}" in taxon ${taxId}`)
   }
   return {
-    symbol: gene.symbol ?? symbol,
+    symbol: gene.symbol ?? query,
     geneId: gene.gene_id,
+    taxId: taxonIdOf(gene) || taxId,
     organism: gene.common_name ?? gene.taxname ?? undefined,
-    placements,
+    placements: placed,
     swissProt: gene.swiss_prot_accessions ?? [],
   }
 }
@@ -501,14 +397,14 @@ export function geneTableReference(text: string) {
 // coordinates differ and would light the wrong codons without failing.
 export function tablePlacement(
   symbol: string,
-  placements: PlacedAnnotation[],
+  placed: Placement[],
   reference: string | undefined,
 ) {
-  const placement = placements.find(p => p.refName === reference)
+  const placement = placed.find(p => p.refName === reference)
   if (!placement) {
     throw new Error(
       reference
-        ? `NCBI's exon table for "${symbol}" is on ${reference}, which none of its placements (${placements.map(p => p.refName).join(', ')}) name`
+        ? `NCBI's exon table for "${symbol}" is on ${reference}, which none of its placements (${placed.map(p => p.refName).join(', ')}) name`
         : `NCBI has no exon table for "${symbol}", and its product report gives no coding blocks that spell the protein, so there are no exons to place`,
     )
   }
@@ -822,18 +718,16 @@ async function fetchProteinSequence(accession: string, signal?: AbortSignal) {
 // --- assembling a GeneStructure ----------------------------------------------
 
 // The genome the exon table's assembly opens on, or why there is none.
-async function hostedTarget(symbol: string, placement: PlacedAnnotation) {
-  return resolveGenomeTarget(placement.assemblyAccession).catch(
-    (e: unknown) => {
-      if (!(e instanceof NotHosted)) {
-        throw e
-      }
-      throw new Error(
-        `No hosted genome for "${symbol}": NCBI's exon table is on ${placement.assemblyAccession}, which this site does not serve`,
-        { cause: e },
-      )
-    },
-  )
+async function hostedTarget(symbol: string, placement: Placement) {
+  return resolveGenomeTarget(placement.assembly).catch((e: unknown) => {
+    if (!(e instanceof NotHosted)) {
+      throw e
+    }
+    throw new Error(
+      `No hosted genome for "${symbol}": NCBI's exon table is on ${placement.assembly}, which this site does not serve`,
+      { cause: e },
+    )
+  })
 }
 
 // The transcripts of the exon table, or of the product report where the gene
@@ -882,10 +776,9 @@ async function structureOf(
 // for NCBI to list them.
 async function candidatesAndOnlyEntry(
   gene: ResolvedGene,
-  taxId: number,
   signal?: AbortSignal,
 ) {
-  const candidates = await fetchUniProtCandidates(gene, taxId, signal)
+  const candidates = await fetchUniProtCandidates(gene, gene.taxId, signal)
   const [first, ...others] = candidates.filter(c => c.reviewed)
   return {
     candidates,
@@ -910,15 +803,16 @@ export function fetchGeneStructure(
 
 async function assembleStructure(
   symbol: string,
-  taxId: number,
+  refTaxId: number,
   signal?: AbortSignal,
 ): Promise<GeneStructure> {
-  const gene = await resolveGene(symbol, taxId, signal)
+  const gene = await resolveGene(symbol, refTaxId, signal)
+  const { taxId } = gene
   // UniProt and AlphaFold sit outside NCBI's throttle, so they run beside it.
   const [{ placement, tags, transcripts, target }, { candidates, only }] =
     await Promise.all([
       placedTranscripts(gene, signal),
-      candidatesAndOnlyEntry(gene, taxId, signal),
+      candidatesAndOnlyEntry(gene, signal),
     ])
   const ordered = orderIsoforms(transcripts, tags, {
     refName: placement.refName,

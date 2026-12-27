@@ -356,6 +356,28 @@ test('resolveGeneReport answers with the picked candidate itself', async () => {
   }
 })
 
+test('resolveGeneReport hands its signal to every request', async () => {
+  const signals: (AbortSignal | null | undefined)[] = []
+  const controller = new AbortController()
+  const original = globalThis.fetch
+  mock.method(globalThis, 'fetch', (url: string, init?: RequestInit) => {
+    signals.push(init?.signal)
+    return url.includes('esearch')
+      ? json({ esearchresult: { idlist: ['12345'] } })
+      : json(url.includes('/gene/id/') ? { reports: [{ gene: {} }] } : {})
+  })
+  try {
+    await resolveGeneReport('OLDNAME', 9606, controller.signal)
+    controller.abort()
+    assert.deepEqual(
+      signals.map(s => s?.aborted),
+      [true, true, true],
+    )
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
 // What NCBI's taxonomy search answered on 2026-09-24, in its order.
 const PLATYPUS = [
   { uid: '122836', scientificname: 'Platypus', rank: 'genus' },
