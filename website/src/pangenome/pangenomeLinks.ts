@@ -467,6 +467,19 @@ export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
     ),
   )
 
+// Whether lanes read off the walks would pair the wrong copies in a window
+export const walkLanesWrongIn = (
+  dataset: PangenomeDataset,
+  region: GraphRegion,
+) =>
+  dataset.loci.some(
+    l =>
+      l.walkLanesWrong &&
+      l.chrom === region.chrom &&
+      l.start < region.end &&
+      region.start < l.end,
+  )
+
 // The dataset with no locus or haplotype withheld, for the checks that hold the reader and
 // the drawing to the walk file, which these windows still test. A locus whose lanes
 // stand for it loses them too, since the page reads no walks there (dog AMY2B)

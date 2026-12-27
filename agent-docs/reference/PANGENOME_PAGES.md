@@ -819,6 +819,10 @@ What its map and graph say:
   - A haplotype that the list names has no call where it skips the stretch and
     where its copy stands. One that it doesn't name keeps its loss: 215 lack an
     SVA at chr6:33,058,945 and have another of that family 1.7 kb further on
+  - In a window typed over AMY1 56 haplotypes keep the loss of the 94 kb with
+    AMY1A and AMY1B: all 52 that have one AMY1 copy by blastn of their
+    assemblies (`pangenome-config/amy1/snapshot.tsv`), and 4 of the 20 that have
+    two
   - Where the list can't be read, or was made for another graph, the page says
     that the window could not be read. Without the list any loss may be false
   - A dataset names its list as `movedCopiesUrl`, and the graph track and the
@@ -907,14 +911,15 @@ that joins strains drops a change they do not share to the base (`panelRows`).
 ### Off the example list
 
 AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule
-(AMY1 and LPA put a quarter or more in no row, HLA, KIR and GYPA / GYPB were cut
-too large to fold whole until they folded from runs on 2026-12-06, and FLNA's
-inversion lights no node the reference row does not), so they are `unlisted` for
-now. A walk-rows page of a fixed panel was built for them on 2026-11-28 and
-dropped the same day; since 2026-12-11 every window with a map opens its walk
-lanes in a fold of their own (see "The haplotype lanes fold" below), and a row
-click still only lights the graph. A typed window over one of these loci still
-gets a map and, where it folds, a graph.
+(LPA puts a quarter or more in no row, AMY1's graph folds to more nodes than the
+page draws, HLA, KIR and GYPA / GYPB were cut too large to fold whole until they
+folded from runs on 2026-12-06, and FLNA's inversion lights no node the
+reference row does not), so they are `unlisted` for now. A walk-rows page of a
+fixed panel was built for them on 2026-11-28 and dropped the same day; since
+2026-12-11 every window with a map opens its walk lanes in a fold of their own
+(see "The haplotype lanes fold" below), and a row click still only lights the
+graph. A typed window over one of these loci still gets a map and, where it
+folds, a graph.
 
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
@@ -1004,11 +1009,11 @@ refused graph; the lanes page keeps every rows setting the page sends
 (`lanesConfig.ts`), and refuses a span naming neither a lane nor the reference.
 "AMY1" typed opens the example before the gene lookup (`featuredExample`), since
 NCBI files it as a synonym of AMY1A; AMY1A, or any other window typed over AMY1,
-still gets the walk-lanes rules. It sets `rowHeight` to 50 rather than the
-display's 34 (`lanePitch`), so a reader can follow a band between rows: the
-lanes page reads it from its query's `rowheight`, the launch from the locus. The
-display shares the height as (H − 17)/(rows − ½), so the rows sit about 50.6 px
-apart, not exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the
+gets its rows and no lanes (`walkLanesWrong`). It sets `rowHeight` to 50 rather
+than the display's 34 (`lanePitch`), so a reader can follow a band between rows:
+the lanes page reads it from its query's `rowheight`, the launch from the locus.
+The display shares the height as (H − 17)/(rows − ½), so the rows sit about 50.6
+px apart, not exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the
 lanes page to the committed data (`pangenomeAmy1Expected.ts`): the rows in
 rows.tsv's order, every span, each row's genes, the ribbons on each adjacent
 pair, no notice, and the served BEDs (rebuilt and compared byte for byte) and

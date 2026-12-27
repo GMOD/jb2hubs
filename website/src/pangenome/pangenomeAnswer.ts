@@ -20,6 +20,7 @@ import {
   misreadIn,
   onWrongCopy,
   regionLaunches,
+  walkLanesWrongIn,
 } from './pangenomeLinks.ts'
 import { lanesAlone } from './pangenomeLocusLanes.ts'
 import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
@@ -484,6 +485,9 @@ export function lanesLaunch(
   if (own) {
     return locusLanesUrl(dataset, own)
   }
+  if (walkLanesWrongIn(dataset, answer.region)) {
+    return undefined
+  }
   const lanes = labelledLanes(dataset, answer, picked)
   return haplotypeLanesForRegion(
     dataset,
@@ -529,8 +533,8 @@ export function syntenyLinkTitle(
 // The lanes fold under an answer, and its header link. A locus with lanes of
 // its own shows them even where its rows are withheld (`withoutRows`); any
 // other window shows the walk lanes beside its rows, and where its changes
-// are not listed links to none, since their ribbons join haplotypes by graph
-// node, which pairs AMY1's gene copies wrongly.
+// are not listed links to none. Their ribbons join haplotypes by graph node,
+// which pairs AMY1's gene copies wrongly, so a window over AMY1 shows none.
 export function lanesFold(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
@@ -555,9 +559,10 @@ export function lanesFold(
       startsOpen: true,
     }
   }
-  const src = dataset.walksUrl
-    ? lanesFrameUrl(dataset, answer, picked)
-    : undefined
+  const src =
+    dataset.walksUrl && !walkLanesWrongIn(dataset, answer.region)
+      ? lanesFrameUrl(dataset, answer, picked)
+      : undefined
   return src
     ? {
         title: 'One haplotype of each row',

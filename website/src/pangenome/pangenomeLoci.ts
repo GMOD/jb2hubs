@@ -48,6 +48,10 @@ export interface PangenomeLocus {
   // lost. The rest of the panel is drawn right. Every row's members were
   // aligned to the reference (2026-12-22, PANGENOME_PAGES.md).
   misread?: string[]
+  // The walks pair near-identical copies wrongly here, so lanes read off them
+  // would join one gene to another, and no window over the locus opens any. A row
+  // compares a haplotype with the reference alone, so the rows stay.
+  walkLanesWrong?: boolean
   // Not offered as an example, since no launch shows enough. The locus stays
   // for its flags, which a typed window over it still needs.
   unlisted?: boolean
@@ -118,6 +122,7 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // graph node, wrongly, so the page opens the ribbon build's rows instead
     // (generatePangenomeAmy1Ribbons.ts, generatePangenomeAmy1Page.ts).
     unlisted: true,
+    walkLanesWrong: true,
     lanes: {
       trackId: 'hprc_amy1_ribbons',
       rows: AMY1_ROWS,

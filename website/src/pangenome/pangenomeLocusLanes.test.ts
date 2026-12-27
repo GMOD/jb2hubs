@@ -274,7 +274,7 @@ test('the synteny link says "The same rows in JBrowse" and the fold starts open 
   }
   assert.ok(owned >= 1 && rows >= 1, `${owned} own, ${rows} with rows`)
   const typed = withOneRow({
-    ...answerFor(HPRC_DATASET, 'amy1'),
+    ...answerFor(HPRC_DATASET, 'pga'),
     example: undefined,
   })
   assert.equal(syntenyLinkTitle(HPRC_DATASET, typed), ROWS_SYNTENY_TITLE)
@@ -285,14 +285,24 @@ test('the synteny link says "The same rows in JBrowse" and the fold starts open 
   )
 })
 
-test('a window typed over AMY1 that is not its example gets the walk lanes, as before', () => {
-  const answer = {
+test('a window typed over AMY1 opens no lanes, since its walks pair the wrong copies, and one beside it opens the walk lanes', () => {
+  const over = withOneRow({
     ...answerFor(HPRC_DATASET, 'amy1'),
     example: undefined,
+  })
+  assert.equal(formatRegion(over.region), formatRegion(amy1))
+  const { chrom, end } = over.region
+  const inside = { ...over, region: { chrom, start: end - 1, end: end + 9000 } }
+  for (const answer of [over, inside]) {
+    assert.equal(
+      lanesFold(HPRC_DATASET, answer, { unplaced: false }),
+      undefined,
+    )
+    assert.equal(lanesLaunch(HPRC_DATASET, answer), undefined)
   }
-  assert.ok(!lanesFold(HPRC_DATASET, answer, { unplaced: true })?.withoutRows)
-  assert.equal(formatRegion(answer.region), formatRegion(amy1))
-  assert.ok(!lanesLaunch(HPRC_DATASET, answer)?.includes('hprc_amy1_ribbons'))
+  const beside = { ...over, region: { chrom, start: end, end: end + 9000 } }
+  assert.ok(lanesFold(HPRC_DATASET, beside, { unplaced: false })?.launchUrl)
+  assert.ok(lanesLaunch(HPRC_DATASET, beside))
 })
 
 test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locus without its own lanes sets a row height', () => {
