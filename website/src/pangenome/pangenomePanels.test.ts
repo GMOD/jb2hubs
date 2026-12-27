@@ -730,7 +730,7 @@ test('walk lists alike but at two spots of one place are two rows, each saying w
   const panel = structuralPanel({
     sites: 1,
     informative: 1,
-    informativeSites: [{ start: 4000, end: 14_000, aligned: 133 }],
+    informativeSites: [{ start: 4000, end: 14_000 }],
     forms: [
       walkForm(members(100, 'REF')),
       insertedAt(5000, members(20, 'LEFT')),

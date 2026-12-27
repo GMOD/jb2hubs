@@ -144,10 +144,6 @@ test('a form marks each site where it is not the reference, in order', () => {
       ],
     ],
   )
-  assert.deepEqual(
-    result.informativeSites.map(s => s.aligned),
-    [4, 4, 2],
-  )
 })
 
 // C4: vcfwave anchors the extra 26 kb module at a dozen bases of one snarl.

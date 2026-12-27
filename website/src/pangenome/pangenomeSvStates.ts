@@ -211,8 +211,7 @@ export interface StructuralFormsResult {
   // sites where a second state reaches minCarriers; the rest say nothing about
   // how these haplotypes differ
   informative: number
-  // their spans, and how many haplotypes the graph calls at each
-  informativeSites: { start: number; end: number; aligned: number }[]
+  informativeSites: { start: number; end: number }[]
   // largest first, over the haplotypes with a call at some site
   forms: StructuralForm[]
   // haplotypes with no call at any site: the graph does not carry them through
@@ -235,7 +234,6 @@ export interface StructuralFormsResult {
   // row, each with its reason
   floorBp?: number
   leftOut?: LeftOut[]
-  otherLeftOut?: LeftOut[]
   // walks only: the window whose haplotypes' own changes, read alike, make
   // each form (pangenomeWalkForms.ts)
   written?: { start: number; end: number }
@@ -248,9 +246,6 @@ export interface StructuralFormsResult {
 export interface LeftOut {
   haplotype: string
   why: 'inside' | 'past' | 'partly'
-  // where one change inside the window sets it apart and turns nothing, that
-  // change's two sides
-  change?: { refLength: number; altLength: number }
 }
 
 // The forms as if some haplotypes were not in the read, and no form of theirs
@@ -259,8 +254,6 @@ export function withoutHaplotypes(
   gone: ReadonlySet<string>,
 ): StructuralFormsResult {
   const kept = (haplotypes: string[]) => haplotypes.filter(h => !gone.has(h))
-  const keptWhy = (leftOut?: LeftOut[]) =>
-    leftOut?.filter(l => !gone.has(l.haplotype))
   return gone.size === 0
     ? forms
     : {
@@ -271,8 +264,7 @@ export function withoutHaplotypes(
         unplaced: kept(forms.unplaced),
         pastEdge: kept(forms.pastEdge),
         rareCarriers: kept(forms.rareCarriers),
-        leftOut: keptWhy(forms.leftOut),
-        otherLeftOut: keptWhy(forms.otherLeftOut),
+        leftOut: forms.leftOut?.filter(l => !gone.has(l.haplotype)),
         aligned: forms.aligned && kept(forms.aligned),
         gapped: forms.gapped && kept(forms.gapped),
       }
@@ -357,22 +349,10 @@ export function structuralForms(
     const key = informative.map(site => site.genotypes[i]!).join('')
     byKey.set(key, [...(byKey.get(key) ?? []), haplotype])
   })
-  const aligned = informative.map(() => 0)
-  for (const [key, members] of byKey) {
-    for (let i = 0; i < key.length; i++) {
-      if (key[i] !== MISSING_STATE) {
-        aligned[i]! += members.length
-      }
-    }
-  }
   return {
     sites: records.length,
     informative: informative.length,
-    informativeSites: informative.map(({ start, end }, i) => ({
-      start,
-      end,
-      aligned: aligned[i]!,
-    })),
+    informativeSites: informative.map(({ start, end }) => ({ start, end })),
     forms: [...byKey]
       .map(([key, members]) => {
         const states = [...informative.keys()].map(i => key.charAt(i))

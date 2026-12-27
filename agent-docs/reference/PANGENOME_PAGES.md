@@ -396,12 +396,7 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **A form told apart only by changes under 1% has no lane**
   (`structuralPanel`), so the map and the launches agree; its haplotypes are in
   the "other forms" row. At SMN that is the commonest form, 97 of 366.
-- **Shares are of the placed haplotypes.** Hovering a change shows its carriers
-  over every form, as a share of the haplotypes aligned at its site. `aligned`
-  is counted over the folded forms, since a rare no call folded into a sized
-  majority is a carrier too: counted from the raw row, chr3:90,699,772 read
-  101%. HPRC is a panel chosen for diversity, so the page never calls a share a
-  population frequency.
+- **No share is a population frequency**: HPRC is a panel chosen for diversity.
 - **Colours are the matrix's `svType` preset**: deletion `#e41a1c`, insertion
   `#800080`, inversion `#ff7f00`. A replacement or net change is the pale red or
   purple of its direction.
@@ -845,15 +840,6 @@ What its map and graph say:
 - **"Skips" and "adds" have 0 bp on the other side**; anything else is "A
   replaced by B" (GSTT1's 37,159 bp that leave 6 bp read "37.2 kb replaced by 6
   bp"), and no row merges across that line.
-- **The cited-allele box counts the rows' members** whose row carries the
-  allele's change (`countedChanges`, a `told` change for one the map does not
-  rename, as at GSTM1), of the same placed haplotypes as the shares. A walk
-  reading counts each placed haplotype by the departures of its own changes
-  (`ownParts`), so GSTM1's 82 whose one change is the deletion and a copy 20 bp
-  past it count under both, and an allele's `without` words name a set short of
-  its other changes where "alone" would say more than the walks do: GSTM1's "the
-  deletion without a copy beside it", 2 of whose 307 join the deletion to
-  another departure. A walk reading with no such row states no count.
 - **A row is a button only where its haplotypes are in the drawing** (the
   worker's `held`).
 - **The reference row lights nothing off GRCh38's route.** HP's reference row
@@ -1774,8 +1760,7 @@ lists its named alleles beside its loci (`HUMAN_KNOWN_ALLELES`,
 three places:
 
 - **The page** names each allele in a window under 150 kb, with what it does,
-  what the reference carries, its carriers counted live from the forms, and its
-  papers.
+  what the reference carries, and its papers.
 - **The map** calls a change by the allele's drawn name ("Celtic polled" for
   "adds 209 bp", "Hp1" for "skips 1.7 kb" at HP). `drawnChangeOf` matches a mark
   in the same direction, within 10% of the size, and placed at the allele: a

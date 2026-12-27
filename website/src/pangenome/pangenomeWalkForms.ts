@@ -184,7 +184,7 @@ function leftOutWhy(
   floorBp: number,
   window: Span,
   walked: Span[],
-): Omit<LeftOut, 'haplotype'> | undefined {
+): LeftOut['why'] | undefined {
   // the graph is cut and drawn CONTEXT_BP past each edge, so a change there
   // that the fold keeps, of FOLD_BELOW_BP or more, draws as one on its
   // thread: such a haplotype is in no row of the window, since the row with
@@ -200,16 +200,12 @@ function leftOutWhy(
   const touching = joinedRuns(departures).filter(run => touches(run, drawn))
   const within = (run: Run) =>
     run.refStart >= window.start && run.refEnd <= window.end
-  const inside = touching.filter(
+  return touching.some(
     run =>
       within(run) &&
       (Math.abs(run.delta) >= floorBp || run.invertedBp >= floorBp),
   )
-  const [only] = inside
-  return only
-    ? inside.length === 1 && only.invertedBp === 0
-      ? { why: 'inside', change: sidesOf(only.parts) }
-      : { why: 'inside' }
+    ? 'inside'
     : touching.some(run => {
           const sides = sidesOf(run.parts)
           return (
@@ -217,11 +213,11 @@ function leftOutWhy(
             (sides.refLength >= pastBp(run) || sides.altLength >= pastBp(run))
           )
         })
-      ? { why: 'past' }
+      ? 'past'
       : holes(walkedSpans({ departures, covered }), window).some(h =>
             walked.some(w => overlaps(h, w)),
           )
-        ? { why: 'partly' }
+        ? 'partly'
         : undefined
 }
 
@@ -246,7 +242,7 @@ export function referenceLeftOut(
     const why = reference.has(h.haplotype)
       ? leftOutWhy(h, floorBp, window, walked)
       : undefined
-    return why ? [{ haplotype: h.haplotype, ...why }] : []
+    return why ? [{ haplotype: h.haplotype, why }] : []
   })
 }
 
@@ -594,31 +590,6 @@ const spanOfAll = (values: number[]): readonly [number, number] => [
   values.reduce((a, b) => Math.max(a, b), -Infinity),
 ]
 
-// Why a haplotype in no row is set apart, where the reading sentence says so:
-// a change inside the window, each of the floor or more as the first row
-// counts them, else one running past it, else a place it has no call at;
-// one with none of these has a structure here too few share
-const apartWhy = (items: Item[]): Omit<LeftOut, 'haplotype'> | undefined => {
-  const inside = items.flatMap(i =>
-    i.change && !i.change.before && !i.change.after ? [i.change] : [],
-  )
-  const [only] = inside
-  return only
-    ? items.length === 1 && !only.inverted
-      ? {
-          why: 'inside',
-          change: { refLength: only.refLength, altLength: only.altLength },
-        }
-      : { why: 'inside' }
-    : items.some(
-          i => i.change !== undefined && (i.change.before || i.change.after),
-        )
-      ? { why: 'past' }
-      : items.some(i => !i.change)
-        ? { why: 'partly' }
-        : undefined
-}
-
 // Each placed haplotype's list: its own changes, each written as the page
 // writes one, at the place it lies in, and "no call" over each stretch it has
 // none for. Such a stretch has a side at the floor (`noCallsIn`), or is a place
@@ -781,20 +752,11 @@ export function writtenForms(
       marks,
     }
   })
-  const changed = lists.filter(l => l.key !== '')
   return {
     window,
-    informativeSites: sites.map(s => ({
-      ...s,
-      aligned: uncalled.filter(u => !u.some(o => overlaps(o, s))).length,
-    })),
+    sites,
     forms: forms.toSorted((a, b) => b.members.length - a.members.length),
     notWhole: own.filter(h => !h.whole).map(h => h.haplotype),
-    otherLeftOut: changed.flatMap(l => {
-      const why = apartWhy(l.items)
-      return why ? [{ haplotype: l.haplotype, ...why }] : []
-    }),
-    rare: changed.flatMap(l => (apartWhy(l.items) ? [] : [l.haplotype])),
   }
 }
 
@@ -823,13 +785,13 @@ export function formsOfWalks(
     edgeReads,
   )
   return {
-    sites: written.informativeSites.length,
-    informative: written.informativeSites.length,
-    informativeSites: written.informativeSites,
+    sites: written.sites.length,
+    informative: written.sites.length,
+    informativeSites: written.sites,
     forms: written.forms,
     unplaced: result.unplaced.concat(written.notWhole),
     pastEdge: result.pastEdge.concat(written.notWhole),
-    rareCarriers: written.rare,
+    rareCarriers: [],
     nonReferenceMajority: 0,
     minCarriers: result.minCarriers,
     floorBp: result.floorBp,
@@ -840,7 +802,6 @@ export function formsOfWalks(
       window,
       placed,
     ),
-    otherLeftOut: written.otherLeftOut,
     written: written.window,
   }
 }

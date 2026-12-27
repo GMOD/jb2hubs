@@ -9,15 +9,9 @@ import { rulerDigits } from './pangenomeMapLayout.ts'
 import { diffuse, gains, isChange, sizeOf } from './pangenomeMarks.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
-import type {
-  ChangeMark,
-  FormMark,
-  Owner,
-  StateMark,
-} from './pangenomeMarks.ts'
+import type { ChangeMark, FormMark, StateMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type {
-  LeftOut,
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
@@ -322,16 +316,10 @@ export interface StructuralPanel {
   unplaced: number
   // those of them with a change running past the window
   pastEdge: number
-  // whom the shares are of: those placed, and those not read whole here,
-  // whose change at an edge sets them apart; then those with GRCh38's
-  // structure
+  // those placed, and those not read whole here, whose change at an edge sets
+  // them apart
   placed: number
-  reference: number
-  // placed, in no row: StructuralFormsResult's leftOut, by why
-  leftOut: number
-  leftOutWhy: Record<LeftOut['why'], number>
   floorBp?: number
-  siteSpans: StructuralFormsResult['informativeSites']
   // every change a form carries, with the haplotypes that carry it over all
   // forms, commonest first
   changes: {
@@ -341,11 +329,6 @@ export interface StructuralPanel {
   }[]
   // A known allele's name for each change that is one, by `changeKey`.
   alleleNames: Record<string, string>
-  // each row holds exactly its changes, told apart from another's by no
-  // smaller change (structuralPanel's `exact`)
-  exact: boolean
-  // walk pages: every placed haplotype's own changes, in a row or not
-  owned?: Owner[]
 }
 
 // What the page calls a change: a known allele's name where it is one.
@@ -368,10 +351,6 @@ export const changeKey = (m: FormMark) =>
   ].join(':')
 
 export const placedKey = (m: FormMark) => `${changeKey(m)}@${m.start}-${m.end}`
-
-// The haplotypes aligned at a change's site, whom its carriers are a share of
-export const alignedAt = (panel: StructuralPanel, m: FormMark) =>
-  (panel.siteSpans[m.site]?.aligned ?? 0) || panel.placed
 
 const COUNTED_KINDS = new Set([
   'deletion',
@@ -909,12 +888,6 @@ function writtenRows(
   ]
 }
 
-export const leftOutCounts = (leftOut: readonly LeftOut[]) => ({
-  inside: leftOut.filter(l => l.why === 'inside').length,
-  past: leftOut.filter(l => l.why === 'past').length,
-  partly: leftOut.filter(l => l.why === 'partly').length,
-})
-
 // One lane per form a meaningful share of haplotypes carry, largest first: all
 // of them where a window has few, else the largest `size`. Undefined where
 // nothing in the window tells the haplotypes apart, which is what a locus with
@@ -1024,21 +997,9 @@ export function structuralPanel(
         placed:
           result.forms.reduce((n, f) => n + f.members.length, 0) +
           result.pastEdge.length,
-        reference: reference.length,
-        leftOut: leftOut.size,
-        leftOutWhy: leftOutCounts(result.leftOut ?? []),
         floorBp: result.floorBp,
-        siteSpans: result.informativeSites,
         changes: changesByCarriers(result.forms),
         alleleNames,
-        exact: result.written !== undefined,
-        ...(result.written
-          ? {
-              owned: result.forms.flatMap(f =>
-                f.marks.flatMap(m => (isChange(m) ? (m.owners ?? []) : [])),
-              ),
-            }
-          : {}),
       }
     : undefined
 }

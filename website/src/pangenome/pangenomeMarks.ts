@@ -46,16 +46,6 @@ interface OwnPart {
   altLength: number
 }
 
-// An owner's departures, each as its own change
-export const ownParts = (o: Owner) =>
-  o.parts.map(p => ({
-    ...p,
-    haplotype: o.haplotype,
-    delta: p.altLength - p.refLength,
-    past: o.past,
-    parts: [p],
-  }))
-
 // A site where the form says nothing about structure: no call.
 export interface StateMark {
   kind: 'uncalled'

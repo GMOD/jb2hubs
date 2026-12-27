@@ -994,64 +994,11 @@ test('a walk reading never says the haplotypes it compares share a structure tha
 })
 
 // chr5:117.45 Mb: HG04115#2 alone deletes 2,877 bp
-test('a window whose rows draw no change is no map, and the one set apart is named with its change', () => {
-  const result = formsOfWalks(
-    [...many(461, 'REF'), ...many(1, 'ODD', [change(5000, 7877, 0)])],
-    WINDOW,
+test('a window whose rows draw no change is no map', () => {
+  assert.equal(
+    panelOf([...many(461, 'REF'), ...many(1, 'ODD', [change(5000, 7877, 0)])]),
+    undefined,
   )
-  assert.equal(structuralPanel(result), undefined)
-  assert.deepEqual(result.otherLeftOut, [
-    {
-      haplotype: 'ODD0#1',
-      why: 'inside',
-      change: { refLength: 2877, altLength: 0 },
-    },
-  ])
-  assert.equal(result.nonReferenceMajority, 0)
-})
-
-// The review's case: the sentence once said 1 had a change of 1 kb or more
-// and 1 "a structure here that fewer than 1% share", of 1.5 kb replaced by 1.4 kb
-test('one in no row with a change of the floor or more inside the window is set apart for it, whatever it nets', () => {
-  const around: [number, number][] = [[0, 200_000]]
-  const result = formsOfWalks(
-    [
-      ...many(458, 'REF', [], around),
-      ...many(1, 'DEL', [change(20_000, 22_880, 0)], around),
-      ...many(1, 'REPL', [change(30_000, 31_500, 1400)], around),
-      ...many(
-        1,
-        'PIECES',
-        [change(40_000, 40_600, 30), change(40_620, 41_028, 28)],
-        around,
-      ),
-      ...many(1, 'SWAP', [change(50_000, 51_200, 1200)], around),
-    ],
-    { start: 10_000, end: 110_000 },
-  )
-  assert.deepEqual(result.otherLeftOut, [
-    {
-      haplotype: 'DEL0#1',
-      why: 'inside',
-      change: { refLength: 2880, altLength: 0 },
-    },
-    {
-      haplotype: 'REPL0#1',
-      why: 'inside',
-      change: { refLength: 1500, altLength: 1400 },
-    },
-    {
-      haplotype: 'PIECES0#1',
-      why: 'inside',
-      change: { refLength: 1008, altLength: 58 },
-    },
-    {
-      haplotype: 'SWAP0#1',
-      why: 'inside',
-      change: { refLength: 1200, altLength: 1200 },
-    },
-  ])
-  assert.deepEqual(result.rareCarriers, [])
 })
 
 // chr10:46.80 Mb: 29 haplotypes leave GRCh38 800 bp past the window's end,

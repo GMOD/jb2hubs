@@ -116,7 +116,7 @@ const rowsOf = (forms: StructuralForm[]) =>
   structuralPanel({
     sites: 1,
     informative: 1,
-    informativeSites: [{ start: 0, end: 100_000, aligned: 100 }],
+    informativeSites: [{ start: 0, end: 100_000 }],
     forms,
     unplaced: [],
     pastEdge: [],
