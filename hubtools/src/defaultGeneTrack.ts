@@ -11,6 +11,7 @@ const GENE_TRACKS = [
   'ncbiRefSeq',
   'ncbiRefSeqCurated',
   'ncbiGene',
+  'ncbiRefSeqGff',
   'refGene',
   'ensGene',
   'VEuPathDBGeneModels',

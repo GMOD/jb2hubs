@@ -2,6 +2,7 @@ import fs from 'fs'
 
 import { defaultGeneTrackId } from 'hubtools'
 
+import { refGeneIsPartial } from './ensureTextSearchAdapters.ts'
 import { localChromSizesPath } from './mitoCodes.ts'
 
 import type { DefaultSession, JBrowseConfig, UcscGenome } from './types.ts'
@@ -30,10 +31,15 @@ function generateDefaultSession(
   genome: UcscGenome,
   config: JBrowseConfig,
   loc: string,
+  leaveOutRefGene: boolean,
 ): DefaultSession {
   const assemblyId = genome.id
   const assemblyName = config.assemblies[0]?.name ?? assemblyId
-  const trackId = defaultGeneTrackId(config, assemblyName)
+  const refGene = `${assemblyName}-refGene`
+  const tracks = leaveOutRefGene
+    ? config.tracks.filter(t => t.trackId !== refGene)
+    : config.tracks
+  const trackId = defaultGeneTrackId({ tracks }, assemblyName)
 
   return {
     name: `${assemblyId} ${genome.description}`,
@@ -65,7 +71,8 @@ function generateDefaultSession(
 
 export const generateDefaultSessions: FinalizeStep = {
   name: 'default sessions',
-  run: ({ genome, config, dir }) => {
+  run: async ctx => {
+    const { genome, config, dir } = ctx
     const counts: Record<string, number> = {}
 
     // the session's name, location and description all come from list.json, so
@@ -83,6 +90,8 @@ export const generateDefaultSessions: FinalizeStep = {
         file
           ? spelledAsIn(genome.defaultPos, fs.readFileSync(file, 'utf8'))
           : genome.defaultPos,
+        // 17 genomes opened on a refGene with nothing in the window (2026-12-27)
+        await refGeneIsPartial(ctx),
       )
       counts.generated = 1
     }

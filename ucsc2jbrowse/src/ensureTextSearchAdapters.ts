@@ -135,6 +135,16 @@ async function symbolTracks(ctx: FinalizeContext) {
   return chosen
 }
 
+/**
+ * Whether refGene is a few curated genes beside a gene set that has the
+ * genome's: 1 gene in bisBis1, and 43 of the 68 genomes without NCBI's
+ * annotation that have a refGene.
+ */
+export async function refGeneIsPartial(ctx: FinalizeContext) {
+  const [first, ...others] = await symbolTracks(ctx)
+  return first === 'refGene' && others.length > 0
+}
+
 // The Ensembl annotation an assembly is searched by id on, the newer first: hg19
 // has GENCODE V50 mapped to it, and Ensembl 75 as ensGene
 const ENSEMBL_TRACKS = ['gencodeComp', 'ensGene']

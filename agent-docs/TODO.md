@@ -17,14 +17,13 @@ Commitment, not size, separates an item here from a proposal in
 
 ## Ready to take
 
-| Item                                                                                               | Area         | First move                                                                                                                     |
-| -------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| [Walks and genes for every pangenome](todo/walks-and-genes-for-every-pangenome.md)                 | pangenomes   | Fly's build finished on 2026-11-22: set the clipped-fraction ceiling from its stats, then check fly's gates.                   |
-| [Catch JBrowse main's renames in the launch check](todo/catch-main-spelling-renames.md)            | scripts      | Add watchDroppedSpellings to checkPangenomeLaunches.mjs's page, for --host main.                                               |
-| [RefSeq GFF for 27 older UCSC assemblies](todo/ucsc-ncbi-gff-from-sequence-aliases.md)             | ucsc2jbrowse | Check that `datasets summary` lists an annotation for each of the 27 GCFs before writing the source.                           |
-| [Leftovers of the /pangenomes trim](todo/pangenome-page-trim-leftovers.md)                         | pangenomes   | Reshoot genomes_hprc_loci and hprc_gstt1_lanes in jbrowse-components and reread the HPRC tutorials against the live page.      |
-| [The lanes fold's failure lines and the claims sweep](todo/lanes-failure-lines-in-claims-sweep.md) | website      | Check whether the claims sweep in gfa-to-tabix can reach a failed lanes fold before adding its lines to templates.tsv.         |
-| [What is left of the gap rules](todo/gap-rules-left-on-the-pages.md)                               | pangenomes   | Give pangenomeWalkForms.ts and gfa-to-tabix hubsTruth.mjs one rule for a place a gap only touches, then rerun the claims gate. |
+| Item                                                                                               | Area       | First move                                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [Walks and genes for every pangenome](todo/walks-and-genes-for-every-pangenome.md)                 | pangenomes | Fly's build finished on 2026-11-22: set the clipped-fraction ceiling from its stats, then check fly's gates.                   |
+| [Catch JBrowse main's renames in the launch check](todo/catch-main-spelling-renames.md)            | scripts    | Add watchDroppedSpellings to checkPangenomeLaunches.mjs's page, for --host main.                                               |
+| [Leftovers of the /pangenomes trim](todo/pangenome-page-trim-leftovers.md)                         | pangenomes | Reshoot genomes_hprc_loci and hprc_gstt1_lanes in jbrowse-components and reread the HPRC tutorials against the live page.      |
+| [The lanes fold's failure lines and the claims sweep](todo/lanes-failure-lines-in-claims-sweep.md) | website    | Check whether the claims sweep in gfa-to-tabix can reach a failed lanes fold before adding its lines to templates.tsv.         |
+| [What is left of the gap rules](todo/gap-rules-left-on-the-pages.md)                               | pangenomes | Give pangenomeWalkForms.ts and gfa-to-tabix hubsTruth.mjs one rule for a place a gap only touches, then rerun the claims gate. |
 
 ## Measure first
 
