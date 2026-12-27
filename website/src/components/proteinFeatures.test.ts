@@ -1,6 +1,7 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
+import { focusFromParams, focusToParams } from './geneExamples.ts'
 import {
   type PartnerOrigin,
   clauseLine,
@@ -8,6 +9,7 @@ import {
   domainHeadline,
   entryShowing,
   focusFamily,
+  focusFromPreset,
   focusRanges,
   isInterProPage,
   kinaseLandmarks,
@@ -23,6 +25,7 @@ import {
   parseResidue,
   parseResidueVariants,
   partnerAccessions,
+  presetOf,
   regionContaining,
   residueContextClauses,
   residueFlag,
@@ -1102,6 +1105,30 @@ test('residueContextText: off every interface of its own species, touched by a p
   )
 })
 
+// Without species every partner read as HBB's own, IsdH among them
+test('residueContextText: with no species, only the partners that need none', () => {
+  const partners = [
+    region('interface', 'itself (homo-oligomer)', 'P68871', [35]),
+    region('interface', 'Hemoglobin subunit alpha', 'P69905', [35]),
+    region('interface', 'DNA', 'DNA', [35]),
+    region(
+      'interface',
+      'Iron-regulated surface determinant protein H',
+      'Q2FXJ2',
+      [7],
+    ),
+    region('interface', '175 heavy chain', 'IG-heavy chain', [7]),
+  ]
+  assert.strictEqual(
+    residueContextText(7, 'P68871', [], { partners }),
+    "Residue 7 is outside the protein's interfaces with DNA and itself (homo-oligomer); is in an antibody epitope.",
+  )
+  assert.strictEqual(
+    residueContextText(35, 'P68871', [], { partners }),
+    'Residue 35 contacts DNA and itself (homo-oligomer).',
+  )
+})
+
 test('residueContextText: before PDBe answers only the domain, and nothing off any region', () => {
   const domains = [
     { ...region('domain', 'Globin', 'IPR000971'), start: 1, end: 147 },
@@ -1372,7 +1399,13 @@ test('residueContextText: antibodies are an epitope, not partners, and never sen
     'P62993',
   ])
   assert.strictEqual(
-    residueContextText(858, 'P00533', [], { partners }),
+    residueContextText(858, 'P00533', [], {
+      partners,
+      origins: new Map([
+        ['P00533', human('EGFR')],
+        ['P62993', human('GRB2')],
+      ]),
+    }),
     "Residue 858 is outside the protein's interfaces with itself (homo-oligomer) and Growth factor receptor-bound protein 2; is in an antibody epitope.",
   )
 })
@@ -1640,6 +1673,21 @@ test('ligandName: abbreviations keep their capitals, names do not', () => {
   )
 })
 
+test('parseResidueVariants: the wild type is one residue, deletion listed first or not', () => {
+  // EGFR (P00533) at 747, as the Proteins API answered 2026-12-27, pared down
+  const deletion = {
+    begin: '747',
+    end: '749',
+    wildType: 'LRE',
+    consequenceType: 'inframe deletion',
+  }
+  const missense = variant('747', 'S', 'missense', [], { wildType: 'L' })
+  const at = (features: object[]) =>
+    residueVariantLines(parseResidueVariants({ features }, 747)).at
+  assert.strictEqual(at([deletion, missense]), 'residue 747 (L)')
+  assert.strictEqual(at([deletion]), 'residue 747 (L)')
+})
+
 test('parseResidueVariants: an in-frame deletion counts where it starts', () => {
   // dog MC1R (O77616) at 306, as the Proteins API answered 2026-10-11
   const json = {
@@ -1776,5 +1824,36 @@ test('residueHeadline: an experiment the label does not name, as residue and eff
       label: 'GTPase-activating glutamate E255',
     }),
     'E255A — Poisonous alpha-tubulins that cause lethality',
+  )
+})
+
+test('presetOf: a domain with no Pfam family round-trips by its InterPro entry and start', () => {
+  const domain = (accession: string, start: number, pfam?: string) => ({
+    kind: 'domain' as const,
+    name: accession,
+    start,
+    end: start + 100,
+    accession,
+    pfam,
+  })
+  const regions = [
+    domain('IPR003961', 10, 'PF00041'),
+    domain('IPR003961', 200),
+    domain('IPR003961', 400),
+  ]
+  for (const r of regions) {
+    const params = new URLSearchParams()
+    focusToParams(presetOf({ kind: 'region', region: r }), params)
+    assert.deepStrictEqual(
+      focusFromPreset(focusFromParams(params), regions, undefined),
+      { kind: 'region', region: r },
+    )
+  }
+  assert.strictEqual(
+    presetOf({
+      kind: 'region',
+      region: { kind: 'interface', name: 'a chain', start: 1, end: 9 },
+    }),
+    undefined,
   )
 })

@@ -144,6 +144,15 @@ export default function Autocomplete({
     <div className="ui-combobox">
       <div
         className={`autocomplete-input-wrapper${disabled ? ' disabled' : ''}`}
+        // An option's mousedown prevents default below, so picking one never
+        // blurs the box; anything else that takes focus closes the list and
+        // drops the typed text, except Clear, which is part of the box.
+        onBlur={e => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            setOpen(false)
+            close()
+          }
+        }}
       >
         <input
           ref={inputRef}
@@ -157,12 +166,6 @@ export default function Autocomplete({
           }}
           onFocus={() => {
             setOpen(true)
-          }}
-          // An option's mousedown prevents default below, so picking one never
-          // blurs the box; anything else that takes focus closes the list.
-          onBlur={() => {
-            setOpen(false)
-            close()
           }}
           onKeyDown={e => {
             combobox.onKeyDown(e)
@@ -191,7 +194,6 @@ export default function Autocomplete({
               close()
               inputRef.current?.focus()
             }}
-            tabIndex={-1}
             aria-label="Clear"
           >
             <ClearIcon />

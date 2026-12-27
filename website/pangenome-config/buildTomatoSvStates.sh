@@ -70,7 +70,10 @@ mkdir -p "$WORK/calls" "$WORK/own" "$WORK/out" "$ALIGNMENTS"
 exec > >(tee -a "$WORK/build.log") 2>&1
 log "Building $NAME in $WORK from $GFA, ${#SAMPLES[@]} assemblies"
 
+# xargs runs these in a bash of their own, which has none of this script's
+# options: without them a killed minigraph's partial output is moved into place.
 call_one() {
+  set -euo pipefail
   local sample="$1" out="$WORK/calls/$1.call.bed"
   [ -s "$out" ] && return 0
   minigraph -cxasm --call -t"${MINIGRAPH_THREADS:-8}" "$GFA" \
@@ -91,6 +94,7 @@ lines=$(call_file_bubbles "${calls[@]}")
 log "${#SAMPLES[@]} call files of $lines bubbles each"
 
 align_one() {
+  set -euo pipefail
   local sample="$1" out="$ALIGNMENTS/$1.gaf"
   [ -s "$out" ] && return 0
   minigraph -cxasm --vc -t"${MINIGRAPH_THREADS:-8}" "$GFA" \
@@ -98,6 +102,7 @@ align_one() {
   mv "$out.part" "$out"
 }
 own_one() {
+  set -euo pipefail
   own_lengths "$WORK/calls/$1.call.bed" "$WORK/segments.tsv" "$WORK/gaps.bed" "$WORK/gaps.bed" \
     "$GRAPH_DIR/$1.pansn.fa" "$GRAPH_DIR/$REFERENCE.pansn.fa" "$WORK/own/$1.txt" "$ALIGNMENTS/$1.gaf"
 }

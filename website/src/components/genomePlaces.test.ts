@@ -56,6 +56,26 @@ test('a record that only starts with the word is not the gene', async () => {
   assert.equal(await findGene(search, 'BRCA1', []), undefined)
 })
 
+test('an id is found with its version or without', async () => {
+  const search = searchOf(
+    record(
+      'chr17:43044292..43170245',
+      'hg38-gencodeComp',
+      'ENSG00000012048.28',
+    ),
+    record('chr17:43044295..43125364', 'hg38-ncbiRefSeq', 'NM_007294.4'),
+    record('chr1:1..9', 'hg38-ncbiRefSeq', 'NM_0072941.1'),
+  )
+  for (const [id, name] of [
+    ['ensg00000012048', 'ENSG00000012048'],
+    ['ENSG00000012048.28', 'ENSG00000012048.28'],
+    ['NM_007294', 'NM_007294'],
+  ] as const) {
+    assert.equal((await findGene(search, id, []))?.name, name)
+  }
+  assert.equal(await findGene(search, 'ENSG00000012048.27', []), undefined)
+})
+
 test('a gene at the start of its sequence opens from base 1', async () => {
   const hit = await findGene(
     searchOf(record('chrM:100..400', 'x', 'ND1')),

@@ -36,7 +36,10 @@ case "$1 $2" in
   cd "$BUCKET" && find pangenome -type f | while read -r f; do printf '%s\t"%s"\n' "$f" "$(md5sum <"$f" | cut -d' ' -f1)"; done
   ;;
 "s3 cp") mkdir -p "$(dirname "$BUCKET/${4#s3://jbrowse.org/}")" && cp "$3" "$BUCKET/${4#s3://jbrowse.org/}" ;;
-"cloudfront create-invalidation") echo x >>"$BUCKET/invalidations" ;;
+"cloudfront create-invalidation")
+  [ -z "${INVALIDATION_FAILS:-}" ] || exit 255
+  echo x >>"$BUCKET/invalidations"
+  ;;
 *) exit 9 ;;
 esac
 STUB
@@ -61,6 +64,12 @@ check "new files upload" "0 one sizes 1" "$(run) $(cat "$livecfg") $(cat "$BUCKE
 check "an unchanged run uploads nothing" "0 1" "$(run) $(invalidations)"
 echo two >dog.json
 check "a changed config uploads" "0 two 2" "$(run) $(cat "$livecfg") $(invalidations)"
+echo "two again" >dog.json
+check "a failed invalidation fails the run" "255 two again 2" "$(INVALIDATION_FAILS=1 run) $(cat "$livecfg") $(invalidations)"
+check "the next run invalidates for it, with nothing to upload" "0 3" "$(run) $(invalidations)"
+check "and the run after that does not" "0 3" "$(run) $(invalidations)"
+echo two >dog.json
+check "back to the config the cases below start from" "0 two" "$(run) $(cat "$livecfg")"
 
 echo theirs >"$livecfg"
 echo three >dog.json

@@ -30,10 +30,13 @@ export function OrthologLinks({
   result: r,
   link,
   refResult,
+  drilldown,
 }: {
   result: OrthologResult
   link: SyntenyLink | undefined
   refResult: OrthologResult | undefined
+  // undefined until the catalog of alignments has loaded
+  drilldown: DrilldownData | undefined
 }) {
   const isRef = r.assembly.accession === refResult?.assembly.accession
   return (
@@ -51,12 +54,16 @@ export function OrthologLinks({
         >
           Synteny
         </LaunchLink>
-      ) : isRef ? (
+      ) : isRef || !drilldown ? (
         <span />
       ) : (
         <span
           className="orthologs-no-link"
-          title="We host no whole-genome alignment between this assembly and the reference"
+          title={
+            drilldown.unavailable
+              ? 'The list of whole-genome alignments did not load'
+              : 'We host no whole-genome alignment between this assembly and the reference'
+          }
         >
           –
         </span>
@@ -90,6 +97,7 @@ interface ResultRowProps {
   isRef: boolean
   link: SyntenyLink | undefined
   refResult: OrthologResult | undefined
+  drilldown: DrilldownData | undefined
   ticked: boolean
   tickable: boolean
   onTick: () => void
@@ -104,6 +112,7 @@ function ResultRow({
   isRef,
   link,
   refResult,
+  drilldown,
   ticked,
   tickable,
   onTick,
@@ -171,6 +180,7 @@ function ResultRow({
           result={r}
           link={link}
           refResult={refResult}
+          drilldown={drilldown}
         />
       </td>
     </tr>
@@ -311,7 +321,8 @@ export default function OrthologResultsTable({
               setSyntenyOnly(e.target.checked)
             }}
           />
-          With synteny ({syntenyCount})
+          With synteny
+          {drilldown && !drilldown.unavailable ? ` (${syntenyCount})` : ''}
         </label>
         <span className="orthologs-count">
           {filtered.length === results.length
@@ -390,6 +401,7 @@ export default function OrthologResultsTable({
                           isRef={r.assembly.accession === refAccession}
                           link={links.get(r.assembly.accession)}
                           refResult={refResult}
+                          drilldown={drilldown}
                           ticked={ticked.has(r.assembly.accession)}
                           tickable={tickable}
                           onTick={() => {

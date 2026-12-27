@@ -1,6 +1,6 @@
 import '../styles/proteinBrowser.css'
 
-import { useState } from 'react'
+import { useRef } from 'react'
 
 import {
   type Focus,
@@ -151,8 +151,9 @@ const LIGANDS: ContactKind = {
 
 // The rows a request lane loads, or the lane asking for them. Its name goes
 // away with the rows, which would drop keyboard focus on the page, so the
-// first row that appears after a click takes it; rows that arrive for a
-// chip's or a link's preset move nothing.
+// first row that appears after a click takes it, once, where nothing else has
+// it by then: rows also appear when Advanced is ticked again. Rows that arrive
+// for a chip's or a link's preset move nothing.
 function ContactLanes({
   kind,
   state,
@@ -174,7 +175,7 @@ function ContactLanes({
   pct: (residue: number) => string
   width: (start: number, end: number) => string
 }) {
-  const [asked, setAsked] = useState(false)
+  const asked = useRef(false)
   if (state.status === 'idle' && !offer) {
     return null
   }
@@ -197,7 +198,7 @@ function ContactLanes({
         }
         onClick={() => {
           if (state.status !== 'loading') {
-            setAsked(true)
+            asked.current = true
             onRequest()
           }
         }}
@@ -230,7 +231,20 @@ function ContactLanes({
         <div className="pm-track">
           <button
             type="button"
-            autoFocus={i === 0 && asked}
+            ref={
+              i === 0
+                ? el => {
+                    if (
+                      el &&
+                      asked.current &&
+                      document.activeElement === document.body
+                    ) {
+                      asked.current = false
+                      el.focus()
+                    }
+                  }
+                : undefined
+            }
             className={isFocused(r) ? 'pm-interface selected' : 'pm-interface'}
             title={kind.blockTitle(r)}
             aria-label={kind.blockTitle(r)}

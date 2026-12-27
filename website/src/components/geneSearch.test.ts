@@ -4,6 +4,7 @@ import { mock, test } from 'node:test'
 import {
   dedupeHits,
   encodeGeneRef,
+  geneBySymbol,
   geneWindow,
   pairGenes,
   parseGeneRef,
@@ -36,6 +37,15 @@ test('rankSymbols: with no exact match, shortest first', () => {
 // typing lowercase still means the gene.
 test('rankSymbols: the exact match is case-insensitive', () => {
   assert.equal(rankSymbols(['shhb', 'shha'], 'SHHA')[0], 'shha')
+})
+
+test('rankSymbols: symbols that differ by case alone lead in the typed case', () => {
+  assert.deepEqual(rankSymbols(['dl', 'Dlc90F', 'Dl'], 'Dl'), [
+    'Dl',
+    'dl',
+    'Dlc90F',
+  ])
+  assert.equal(rankSymbols(['Dl', 'dl'], 'dl')[0], 'dl')
 })
 
 test('rankSymbols: equal-length siblings keep a stable alphabetical order', () => {
@@ -121,6 +131,71 @@ test('queryGenes rejects on a failed request; searchGenes swallows it', async ()
   } finally {
     failing.mock.restore()
   }
+})
+
+// The queries sent, for an answer of `symbols`
+async function asked(run: () => Promise<unknown>, symbols: string[] = []) {
+  const queries: (string | null)[] = []
+  const answering = mock.method(globalThis, 'fetch', (url: string) => {
+    queries.push(new URL(url).searchParams.get('q'))
+    return Promise.resolve(
+      Response.json({
+        hits: symbols.map((symbol, i) => ({ symbol, entrezgene: i + 1 })),
+      }),
+    )
+  })
+  try {
+    return { answer: await run(), queries }
+  } finally {
+    answering.mock.restore()
+  }
+}
+
+// The first 20 human genes of `symbol:AR*` do not hold AR (2026-12-27), so
+// Enter picked ARGFX.
+test('queryGenes asks for the whole symbol beside the prefix', async () => {
+  const { answer, queries } = await asked(
+    () => queryGenes(' AR ', 9606, 2),
+    ['AR', 'ARPP21-AS1', 'ARMC3'],
+  )
+  assert.deepEqual(queries, ['symbol:"AR" OR symbol:AR*'])
+  assert.deepEqual(answer, [
+    { symbol: 'AR', geneId: '1' },
+    { symbol: 'ARMC3', geneId: '3' },
+  ])
+})
+
+test('queryGenes: an empty box asks for any gene', async () => {
+  const { queries } = await asked(() => queryGenes('', 9606))
+  assert.deepEqual(queries, ['symbol:*'])
+})
+
+// Unescaped, mygene answers 400 for a space, an open bracket or a bare AND
+test('queryGenes: what Lucene reads as syntax is sent as text', async () => {
+  for (const [typed, sent] of [
+    ['a b', String.raw`symbol:"a b" OR symbol:a\ b*`],
+    ['E(spl', String.raw`symbol:"E(spl" OR symbol:E\(spl*`],
+    ['HLA-A', String.raw`symbol:"HLA-A" OR symbol:HLA\-A*`],
+    ['AND', 'symbol:"AND" OR symbol:AND*'],
+    ['a"b', String.raw`symbol:"a\"b" OR symbol:a\"b*`],
+  ] as const) {
+    const { queries } = await asked(() => queryGenes(typed, 9606))
+    assert.deepEqual(queries, [sent])
+  }
+})
+
+test('geneBySymbol asks for the whole symbol alone', async () => {
+  const { answer, queries } = await asked(
+    () => geneBySymbol('E(spl)m2-BFM', 7227),
+    ['E(spl)m2-BFM'],
+  )
+  assert.deepEqual(queries, ['symbol:"E(spl)m2-BFM"'])
+  assert.deepEqual(answer, { geneId: '1', symbol: 'E(spl)m2-BFM' })
+})
+
+test('geneBySymbol: the typed case goes before another', async () => {
+  const { answer } = await asked(() => geneBySymbol('T', 10090), ['t', 'T'])
+  assert.deepEqual(answer, { geneId: '2', symbol: 'T' })
 })
 
 test('searchGenes rethrows an error that is not a network failure', async () => {

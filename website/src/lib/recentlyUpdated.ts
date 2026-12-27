@@ -1,9 +1,11 @@
-import { genarkConfigPath, jbrowseUrl } from '../config/jbrowse.ts'
+import { genomeConfigPath, jbrowseUrl } from '../config/jbrowse.ts'
 import { ncbiGenomeUrl, ucscGenArkUrl } from './externalLinks.ts'
 import { utcDate } from './utcDate.ts'
 
-// What the recently-updated table renders. The three outbound links are all
-// derivable from the accession, so no row carries a URL.
+import type { HostedGenomeRef } from '../config/jbrowse.ts'
+
+// What the recently-updated table renders. The three outbound links follow from
+// the accession and the UCSC db recentFor adds, so no row carries a URL.
 export interface HubEntry {
   accession: string
   createdDate: string
@@ -32,9 +34,9 @@ export function formatDate(isoString: string): string {
 }
 
 // Ordered [href, label] pairs for the links cell.
-export function linkEntries(hub: HubEntry): [string, string][] {
+export function linkEntries(hub: HostedGenomeRef): [string, string][] {
   return [
-    [jbrowseUrl(genarkConfigPath(hub.accession)), 'JBrowse'],
+    [jbrowseUrl(genomeConfigPath(hub)), 'JBrowse'],
     [ucscGenArkUrl(hub.accession), 'UCSC'],
     [ncbiGenomeUrl(hub.accession), 'NCBI'],
   ]

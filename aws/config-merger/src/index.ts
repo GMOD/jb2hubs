@@ -22,6 +22,35 @@ function addRelativeUris(config: unknown, baseUri: string) {
   }
 }
 
+// A UCSC db (hg38) or a GenArk accession (GCF_000298275.1). The id goes into a
+// url, so anything else could name another file on jbrowse.org.
+const HUB_ID = /^[A-Za-z0-9_-]+(\.\d+)?$/
+
+// The site's largest launch is 12 genomes (MAX_PICKED_GENOMES in
+// multiSyntenyPicker.ts); each one costs a config fetch and megabytes of merge
+const MAX_HUBS = 30
+
+class RequestError extends Error {
+  readonly statusCode: number
+
+  constructor(statusCode: number, message: string) {
+    super(message)
+    this.statusCode = statusCode
+  }
+}
+
+function parseHubIds(param: string) {
+  const ids = [...new Set(param.split(',').map(id => id.trim()))]
+  const bad = ids.find(id => !HUB_ID.test(id))
+  if (bad !== undefined) {
+    throw new RequestError(400, `invalid hub id "${bad}"`)
+  }
+  if (ids.length > MAX_HUBS) {
+    throw new RequestError(400, `at most ${MAX_HUBS} hubIds, got ${ids.length}`)
+  }
+  return ids
+}
+
 function idToConfigUrl(id: string) {
   if (id.startsWith('GCA') || id.startsWith('GCF')) {
     // e.g. GCF_000298275.1 -> GCF/000/298/275/GCF_000298275.1
@@ -106,8 +135,7 @@ export const handler = async (
       }
     }
 
-    const hubIds = params.hubIds.split(',').map(id => id.trim())
-    const configUrls = hubIds.map(idToConfigUrl)
+    const configUrls = parseHubIds(params.hubIds).map(idToConfigUrl)
 
     const options: MergeOptions = {
       includeSyntenyTracks: params.includeSyntenyTracks === 'true',
@@ -127,7 +155,7 @@ export const handler = async (
     console.error('Error merging configs:', error)
 
     return {
-      statusCode: 500,
+      statusCode: error instanceof RequestError ? error.statusCode : 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         error: 'Failed to merge configs',
@@ -151,6 +179,9 @@ async function fetchConfig(url: string): Promise<JBrowseConfig> {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
+  if (response.status === 404 || response.status === 410) {
+    throw new RequestError(404, `no config at ${url}`)
+  }
   if (!response.ok) {
     throw new Error(
       `Failed to fetch config from ${url}: ${response.statusText}`,
@@ -173,6 +204,12 @@ function cachedConfig(url: string, now = Date.now()) {
     configCache.delete(url)
     throw e
   })
+  // a warm instance otherwise holds every config it has ever merged
+  for (const [key, entry] of configCache) {
+    if (entry.expires <= now) {
+      configCache.delete(key)
+    }
+  }
   configCache.set(url, { config, expires: now + CONFIG_TTL_MS })
   return config
 }
@@ -182,5 +219,5 @@ async function fetchConfigs(urls: string[]): Promise<JBrowseConfig[]> {
 }
 
 export { mergeConfigs } from './merger.ts'
-export { addRelativeUris, cachedConfig, idToConfigUrl }
+export { addRelativeUris, cachedConfig, configCache, idToConfigUrl }
 export type * from './types.ts'

@@ -179,15 +179,18 @@ export function localCluster(genes: PlacedGene[], queryAnchorId: string) {
   const gaps = sorted.slice(1).map((g, i) => g.start - sorted[i]!.end)
   const limit = Math.min(FAR_BP, Math.max(NEAR_BP, 10 * median(gaps)))
   const runs: PlacedGene[][] = []
-  sorted.forEach((g, i) => {
-    const gap = gaps[i - 1]
+  // From the furthest end so far, not the last gene's: FLRT3 lies inside
+  // MACROD2, and from its end KIF16B read as 1.9 Mb away instead of 220 kb.
+  let reached = -Infinity
+  for (const g of sorted) {
     const run = runs.at(-1)
-    if (run && gap !== undefined && gap <= limit) {
+    if (run && g.start - reached <= limit) {
       run.push(g)
     } else {
       runs.push([g])
     }
-  })
+    reached = Math.max(reached, g.end)
+  }
   return (
     runs.find(run => run.some(g => g.anchorId === queryAnchorId)) ??
     runs.reduce<PlacedGene[]>((a, b) => (b.length > a.length ? b : a), [])

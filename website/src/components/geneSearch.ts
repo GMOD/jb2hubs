@@ -75,12 +75,16 @@ export const isMyGeneQuery: Guard<MyGeneQuery> = isShape({
 
 // mygene's prefix search does not rank the obvious answer first: `symbol:TP5*`
 // in human returns TP53TG3C, TP53TG1, TP53RK… and buries TP53. So rank here —
-// an exact hit, then shortest (the base symbol, before any suffix), then
-// alphabetically to keep the order stable between identical-length siblings.
+// an exact hit, in the typed case first (fly Dl is Delta, dl is dorsal), then
+// shortest (the base symbol, before any suffix), then alphabetically to keep the
+// order stable between identical-length siblings.
 export function rankSymbols(symbols: string[], query: string): string[] {
-  const q = query.trim().toLowerCase()
+  const typed = query.trim()
+  const lower = typed.toLowerCase()
+  const exactness = (s: string) =>
+    Number(s === typed) + Number(s.toLowerCase() === lower)
   return [...new Set(symbols)].toSorted((a, b) => {
-    const exact = Number(b.toLowerCase() === q) - Number(a.toLowerCase() === q)
+    const exact = exactness(b) - exactness(a)
     return exact || a.length - b.length || a.localeCompare(b)
   })
 }
@@ -113,7 +117,20 @@ export function dedupeHits(hits: MyGeneHit[]): GeneHit[] {
   return [...bySymbol.values()]
 }
 
-// Symbols starting with the typed prefix, in the species. Rejects when mygene
+// mygene parses the query as Lucene, so what a symbol may hold (E(spl), HLA-A)
+// is escaped, and a whole symbol is quoted, since AND, OR and NOT are operators
+// bare. A typed * or ? stays the wildcard it is.
+function wholeSymbol(symbol: string) {
+  return `symbol:"${symbol.replaceAll(/["\\]/g, String.raw`\$&`)}"`
+}
+
+function symbolPrefix(prefix: string) {
+  return `symbol:${prefix.replaceAll(/[\s+\-=&|<>!(){}[\]^"~:\\/]/g, String.raw`\$&`)}*`
+}
+
+// Symbols starting with the typed prefix, in the species. The whole symbol is
+// asked for too: a prefix scores every gene alike, and human AR and MET are not
+// among the first 20 of theirs. Rejects when mygene
 // cannot be reached or answers with an error, so a caller can tell an outage
 // from "no gene starts with that" — the two read identically as an empty list.
 export async function queryGenes(
@@ -121,21 +138,27 @@ export async function queryGenes(
   taxId: number,
   limit = 10,
 ): Promise<GeneHit[]> {
-  const hits = await symbolHits(`${query}*`, taxId, limit * 2)
+  const typed = query.trim()
+  const hits = await symbolHits(
+    typed
+      ? `${wholeSymbol(typed)} OR ${symbolPrefix(typed)}`
+      : symbolPrefix(typed),
+    taxId,
+    limit * 2,
+  )
   const bySymbol = new Map(hits.map(h => [h.symbol, h]))
   return rankSymbols([...bySymbol.keys()], query)
     .map(s => bySymbol.get(s)!)
     .slice(0, limit)
 }
 
-// The records whose symbol matches `pattern`, a whole symbol or a prefix and *
-async function symbolHits(pattern: string, taxId: number, size: number) {
-  const q = encodeURIComponent(`symbol:${pattern}`)
-  const url = `${MYGENE}/query?q=${q}&species=${taxId}&fields=symbol,entrezgene&size=${size}`
+// The records matching a Lucene query on the symbol
+async function symbolHits(q: string, taxId: number, size: number) {
+  const url = `${MYGENE}/query?q=${encodeURIComponent(q)}&species=${taxId}&fields=symbol,entrezgene&size=${size}`
   const res = await fetch(url, { signal: withDeadline() })
   if (!res.ok) {
     throw new HttpError(
-      `mygene.info answered ${res.status} for ${pattern}`,
+      `mygene.info answered ${res.status} for ${q}`,
       res.status,
     )
   }
@@ -243,9 +266,10 @@ export async function resolveGenesIn(geneId: string, taxa: number[]) {
 // agent can write without NCBI's id. Asked for whole: a prefix search holds too
 // many genes to reach AR or T.
 export async function geneBySymbol(symbol: string, taxonId: number) {
-  const hit = (await symbolHits(symbol, taxonId, 10)).find(
-    h => h.symbol.toLowerCase() === symbol.toLowerCase(),
-  )
+  const hits = await symbolHits(wholeSymbol(symbol), taxonId, 10)
+  const hit =
+    hits.find(h => h.symbol === symbol) ??
+    hits.find(h => h.symbol.toLowerCase() === symbol.toLowerCase())
   return hit?.geneId ? { geneId: hit.geneId, symbol: hit.symbol } : undefined
 }
 

@@ -555,9 +555,10 @@ A preset resolves once the map has what it names: a residue at once, a family
 when InterPro answers, a partner or a ligand when PDBe does. A reader who clears
 a preset does not get it back (`focusChoice === null`). The page url holds the
 focus too (`residue=248`, `pfam=PF00008&at=1000`, `partner=P69905`, `ligand=ZN`,
-written on every change), so a focused page is a link. A residue keeps its label
-as `label=`, since a chip's label is the only place some numberings appear
-(HBB's `Sickle variant E6V (residue 7)`, rpoB's
+and `interpro=IPR006212&at=228` for a domain with no Pfam family, written on
+every change), so a focused page is a link. A residue keeps its label as
+`label=`, since a chip's label is the only place some numberings appear (HBB's
+`Sickle variant E6V (residue 7)`, rpoB's
 `Rifampicin-resistance variant S450L (residue 456)`). The page drops a linked
 residue past the protein's end instead of launching it.
 
@@ -617,8 +618,9 @@ names the residue on the ruler. We read every focused chip back on 2026-10-11.
     (`fetchOrigins`). Without the split, HBB's residue 7 listed S. aureus IsdH
     and IsdB as its contacts. With it, `residueContextText` writes that the
     residue is outside the interfaces with itself and the α chain, which is the
-    chip's story. PDBe-KB has 350 entries of the β–β and α–β interfaces, and
-    residue 7 is in neither.
+    chip's story. If the call fails, only partners that need no lookup are
+    named: the protein itself, DNA, RNA and antibodies. PDBe-KB has 350 entries
+    of the β–β and α–β interfaces, and residue 7 is in neither.
   - A virus's or pathogen's partner is still named, after the protein's own:
     TP53 R248 "also touches Simian virus 40 Large T antigen".
   - `residueContextText` reports an antibody contact as an epitope and leaves

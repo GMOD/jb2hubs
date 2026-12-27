@@ -10,8 +10,10 @@ import {
   DEFAULT_FLANK_BP,
   DEFAULT_MAX_ANCHORS,
   FLANK_CHOICES_BP,
+  GeneNotFoundError,
   assembleNeighborhood,
 } from '../../../website/src/components/neighborhood.ts'
+import { within } from '../../../website/src/lib/delay.ts'
 
 import type { APIGatewayProxyResultV2 } from 'aws-lambda'
 
@@ -49,6 +51,14 @@ const PREFIX = 'neighborhood/v7'
 // rebuilt once it is a month old: TP53's differed from live NCBI in 12 of about
 // 666 species after 37 days, 6 of them on superseded assemblies.
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+
+// A rebuild normally takes 10-20 s and API Gateway gives up at 29 s, so past
+// this an old answer in hand is served rather than lost to a 504.
+const STALE_REBUILD_MS = 25_000
+
+// Far past any gene symbol or locus tag, and keeps the cache key under S3's
+// 1024 bytes however it encodes.
+const MAX_GENE_LENGTH = 100
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -89,17 +99,22 @@ export function parseParams(
   const maxAnchors = chosen(q.maxAnchors, ANCHOR_CHOICES, DEFAULT_MAX_ANCHORS)
   return !gene
     ? { error: 'gene query parameter is required' }
-    : ref === undefined
-      ? { error: 'ref must be a positive integer NCBI taxon id' }
-      : flankBp === undefined
-        ? { error: `flank must be one of ${FLANK_CHOICES_BP.join(', ')}` }
-        : maxAnchors === undefined
-          ? { error: `maxAnchors must be one of ${ANCHOR_CHOICES.join(', ')}` }
-          : { params: { gene, ref, flankBp, maxAnchors } }
+    : gene.length > MAX_GENE_LENGTH
+      ? { error: `gene must be at most ${MAX_GENE_LENGTH} characters` }
+      : ref === undefined
+        ? { error: 'ref must be a positive integer NCBI taxon id' }
+        : flankBp === undefined
+          ? { error: `flank must be one of ${FLANK_CHOICES_BP.join(', ')}` }
+          : maxAnchors === undefined
+            ? {
+                error: `maxAnchors must be one of ${ANCHOR_CHOICES.join(', ')}`,
+              }
+            : { params: { gene, ref, flankBp, maxAnchors } }
 }
 
 function cacheKey({ gene, ref, flankBp, maxAnchors }: Params) {
-  const slug = gene.replace(/[^A-Za-z0-9]+/g, '_')
+  // injective, so `HLA-A`, `HLA_A` and `HLA A` cannot answer for each other
+  const slug = encodeURIComponent(gene)
   return `${PREFIX}/${ref}/${slug}.f${flankBp}.a${maxAnchors}.json`
 }
 
@@ -156,6 +171,24 @@ async function rebuild(params: Params, key: string, stale: string | undefined) {
   }
 }
 
+// The rebuild is not cancelled, but Lambda freezes it once the answer is sent,
+// so its cache write may wait for a later request or never happen.
+async function rebuildInTime(params: Params, key: string, stale: string) {
+  try {
+    return await within(
+      rebuild(params, key, stale),
+      STALE_REBUILD_MS,
+      'rebuild',
+    )
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'TimeoutError')) {
+      throw error
+    }
+    console.error('ortholog-assembler:', error.message)
+    return { body: stale, hit: true }
+  }
+}
+
 function ok(body: string, hit: boolean) {
   return {
     statusCode: 200,
@@ -201,14 +234,16 @@ export const handler = async (
 
   try {
     const cached = await readCache(key)
-    const answer = cached?.fresh
-      ? { body: cached.body, hit: true }
-      : await rebuild(params, key, cached?.body)
+    const answer = !cached
+      ? await rebuild(params, key, undefined)
+      : cached.fresh
+        ? { body: cached.body, hit: true }
+        : await rebuildInTime(params, key, cached.body)
     return ok(answer.body, answer.hit)
   } catch (error) {
     console.error('ortholog-assembler error:', error)
     return {
-      statusCode: 502,
+      statusCode: error instanceof GeneNotFoundError ? 404 : 502,
       headers: json,
       body: JSON.stringify({
         error: 'Failed to assemble ortholog neighborhood',

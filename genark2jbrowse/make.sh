@@ -124,14 +124,20 @@ fi
 # the listing below can read an older copy, the chain probe only today's.
 GENARK_FILE_LIST="$SCRIPT_DIR/.genArkFileList.txt.gz"
 FRESH_FILE_LIST=false
-if [ "$UPSTREAM" = true ] &&
-  curl -fsS --connect-timeout 30 --max-time 300 -o "$GENARK_FILE_LIST.tmp" \
-    https://hgdownload.soe.ucsc.edu/hubs/genArkFileList.txt.gz &&
-  gzip -t "$GENARK_FILE_LIST.tmp"; then
-  mv "$GENARK_FILE_LIST.tmp" "$GENARK_FILE_LIST"
-  FRESH_FILE_LIST=true
-else
+GENARK_FILE_LIST_URL=https://hgdownload.soe.ucsc.edu/hubs/genArkFileList.txt.gz
+if [ "$UPSTREAM" = true ]; then
+  manifest_rc=0
+  curl -fsS --connect-timeout 30 --max-time 300 -o "$GENARK_FILE_LIST.tmp" "$GENARK_FILE_LIST_URL" || manifest_rc=$?
+  note_hgdownload_refusal "$GENARK_FILE_LIST_URL" curl "$manifest_rc"
+  if [ "$manifest_rc" -eq 0 ] && gzip -t "$GENARK_FILE_LIST.tmp"; then
+    mv "$GENARK_FILE_LIST.tmp" "$GENARK_FILE_LIST"
+    FRESH_FILE_LIST=true
+  fi
   rm -f "$GENARK_FILE_LIST.tmp"
+  if hgdownload_resting; then
+    log "hgdownload is refusing us; building from the hubs on disk"
+    UPSTREAM=false
+  fi
 fi
 
 log "Downloading list of hubs..."
@@ -292,6 +298,12 @@ age_days=0 # set by stamp_age_days below
 if [ -z "${REPROCESS:-}" ] && stamp_age_days age_days "$MOUSE_STRAIN_STAMP" &&
   [ "$age_days" -lt "$MOUSE_STRAIN_MAX_AGE_DAYS" ]; then
   log "Skipping mouse strain processing (last run ${age_days} day(s) ago, threshold: ${MOUSE_STRAIN_MAX_AGE_DAYS} days)"
+  run_mouse_strains=false
+elif ! hgdownload_answering; then
+  # The strains' hub.txt is read from hgdownload, and a read it refuses would end
+  # the run with every config already built. The stamp stays old, so the next run
+  # takes the phase up.
+  log "Skipping mouse strain processing: hgdownload refused us within the last hour ($HGDOWNLOAD_BACKOFF_FILE)"
   run_mouse_strains=false
 fi
 

@@ -86,9 +86,34 @@ describe('buildBigMafTrack', () => {
       uri: `${baseUrl}/goldenPath/hg38/multiz470way/multiz470way.bigMaf`,
     })
     assert.deepEqual(track.adapter.samples, [
+      { id: 'hg38', label: 'hg38' },
       { id: 'HLnomLeu4', label: 'northern white-cheeked gibbon' },
       { id: 'HLmacFas6', label: 'crab-eating macaque' },
     ])
+  })
+
+  // hg38's 70 one-word labels in multiz470way carry no quotes, and its 80 ids
+  // that are UCSC dbs have no label at all.
+  it('lists the reference, unquoted labels and unlabeled clade members', async () => {
+    const { adapter } = await build({
+      speciesGroups: 'Primates Carnivore',
+      sGroup_Primates: 'panTro6 HLtheGel1 HLmacFas6',
+      sGroup_Carnivore: 'HLpumCon1',
+      speciesLabels:
+        'HLtheGel1=gelada HLmacFas6="crab-eating macaque" HLpumCon1=puma',
+    })
+    assert.deepEqual(adapter.samples, [
+      { id: 'hg38', label: 'hg38' },
+      { id: 'panTro6', label: 'panTro6' },
+      { id: 'HLtheGel1', label: 'gelada' },
+      { id: 'HLmacFas6', label: 'crab-eating macaque' },
+      { id: 'HLpumCon1', label: 'puma' },
+    ])
+  })
+
+  it('leaves samples off when the stanza names no species', async () => {
+    const { adapter } = await build({ longLabel: 'no species' })
+    assert.equal('samples' in adapter, false)
   })
 
   it('leaves nhLocation off without CHECK_404, where the lookup cannot run', async () => {

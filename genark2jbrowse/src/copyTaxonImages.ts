@@ -1,6 +1,8 @@
 import * as fs from 'fs'
 import * as path from 'path'
 
+import { isErrnoCode } from 'hubtools'
+
 import { getHubBasePath, readProcessedHubList } from './util.ts'
 
 // Copies taxon-level images from `taxon_images/{taxonId}.json` into each
@@ -16,7 +18,7 @@ function main() {
   let copied = 0
   let alreadyHad = 0
   let noTaxonImage = 0
-  let errors = 0
+  let noHubDir = 0
 
   for (const entry of allData) {
     const { accession, taxonId } = entry ?? {}
@@ -42,7 +44,11 @@ function main() {
       fs.copyFileSync(taxonImageFile, destPath)
       copied++
     } catch (e) {
-      errors++
+      // a listed hub this checkout has not downloaded
+      if (!isErrnoCode(e, 'ENOENT')) {
+        throw e
+      }
+      noHubDir++
     }
   }
 
@@ -50,8 +56,8 @@ function main() {
   console.log(`  Already had image:  ${alreadyHad}`)
   console.log(`  Copied:             ${copied}`)
   console.log(`  No taxon image:     ${noTaxonImage}`)
-  if (errors > 0) {
-    console.log(`  Errors:             ${errors}`)
+  if (noHubDir > 0) {
+    console.log(`  No hub directory:   ${noHubDir}`)
   }
 }
 

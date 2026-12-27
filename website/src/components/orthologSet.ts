@@ -255,9 +255,14 @@ export function pickBySymbol(query: string, candidates: SymbolCandidate[]) {
 // Reading a 5xx as "no candidates" sent the query on to esearch's single best
 // guess, which is exactly the TTN→TTR answer pickBySymbol exists to prevent,
 // and the assembler Lambda then cached that wrong gene under the right name.
-async function symbolCandidates(symbol: string, refTaxonId: number) {
+async function symbolCandidates(
+  symbol: string,
+  refTaxonId: number,
+  signal?: AbortSignal,
+) {
   const res = await ncbiFetch(
     `${DATASETS}/gene/symbol/${encodeURIComponent(symbol)}/taxon/${refTaxonId}`,
+    { signal },
   )
   if (res.status === 400 || res.status === 404) {
     return []
@@ -273,19 +278,23 @@ async function symbolCandidates(symbol: string, refTaxonId: number) {
 
 // Datasets knows symbols and aliases; esearch also reaches descriptions, so it
 // stays as the wider net for a query Datasets has no candidate for.
-async function searchGeneId(query: string, refTaxonId: number) {
+async function searchGeneId(
+  query: string,
+  refTaxonId: number,
+  signal?: AbortSignal,
+) {
   const term = `${encodeURIComponent(query)}[Gene+Name]+AND+${refTaxonId}[taxid]`
   const url = `${EUTILS}/esearch.fcgi?db=gene&term=${term}&retmode=json&retmax=1`
-  const json = checked(await ncbiJson(url), isEsearch, url)
+  const json = checked(await ncbiJson(url, { signal }), isEsearch, url)
   return json.esearchresult?.idlist?.[0]
 }
 
 // One GeneID's report. Datasets follows a replaced record to its replacement
 // (102724788 answers as 5625, PRODH), and answers an id it does not know with
 // `{}`, which is undefined here.
-async function geneReport(geneId: string) {
+async function geneReport(geneId: string, signal?: AbortSignal) {
   const url = `${DATASETS}/gene/id/${geneId}`
-  const json = checked(await ncbiJson(url), isGeneReports, url)
+  const json = checked(await ncbiJson(url, { signal }), isGeneReports, url)
   return json.reports?.[0]?.gene ?? undefined
 }
 
@@ -323,12 +332,16 @@ export function genesSharingAlias(
 
 // The gene resolveGeneId settles on, as its whole report: the picked symbol
 // candidate needs no further request, and a GeneID or an esearch hit needs one.
-export async function resolveGeneReport(query: string, refTaxonId: number) {
+export async function resolveGeneReport(
+  query: string,
+  refTaxonId: number,
+  signal?: AbortSignal,
+) {
   const trimmed = query.trim()
   if (/^\d+$/.test(trimmed)) {
-    return { gene: await geneReport(trimmed), sharingAlias: [] }
+    return { gene: await geneReport(trimmed, signal), sharingAlias: [] }
   }
-  const candidates = await symbolCandidates(trimmed, refTaxonId)
+  const candidates = await symbolCandidates(trimmed, refTaxonId, signal)
   if (candidates.length > 0) {
     const id = pickBySymbol(trimmed, candidates)
     const gene = candidates.find(c => c.gene_id === id)
@@ -337,8 +350,11 @@ export async function resolveGeneReport(query: string, refTaxonId: number) {
       sharingAlias: gene ? genesSharingAlias(trimmed, gene, candidates) : [],
     }
   }
-  const id = await searchGeneId(trimmed, refTaxonId)
-  return { gene: id ? await geneReport(id) : undefined, sharingAlias: [] }
+  const id = await searchGeneId(trimmed, refTaxonId, signal)
+  return {
+    gene: id ? await geneReport(id, signal) : undefined,
+    sharingAlias: [],
+  }
 }
 
 interface TaxonCandidate {

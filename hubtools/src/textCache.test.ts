@@ -189,6 +189,25 @@ describe('fetchTextCached', () => {
     assert.deepEqual(storedFiles(), [])
   })
 
+  it('serves the stale copy when the connection drops mid-body', async () => {
+    await seed(url, 'hub old', daysAgo(11))
+    // what undici raises for a socket closed before the body ends
+    stubFetch(() =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('hub n'))
+              controller.error(new TypeError('terminated'))
+            },
+          }),
+        ),
+      ),
+    )
+    assert.equal(await fetchTextCached(url, 1), 'hub old')
+    assert.equal(storedFiles().length, 1)
+  })
+
   it('throws a 403 rather than serve the stale copy', async () => {
     await seed(url, 'hub old', daysAgo(11))
     stubFetch(status(403))

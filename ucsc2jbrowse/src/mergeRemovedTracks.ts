@@ -36,15 +36,12 @@ function mergeRemovedTracks() {
   const allTracks: RemovedTrack[] = []
 
   for (const file of files) {
+    // the build just wrote it, so one that does not read is a broken run, not
+    // an assembly with no removed tracks
     const filePath = path.join(removedTracksDir, file)
-    try {
-      const data = fs.readFileSync(filePath, 'utf-8')
-      const tracks = checked(JSON.parse(data), isRemovedTracks, filePath)
-      for (const t of tracks) {
-        allTracks.push(t)
-      }
-    } catch (error) {
-      console.error(`Error reading ${filePath}: ${String(error)}`)
+    const data: unknown = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
+    for (const t of checked(data, isRemovedTracks, filePath)) {
+      allTracks.push(t)
     }
   }
 

@@ -189,6 +189,23 @@ The one-pass builder changed three behaviours on purpose:
   before enhance had added the policy. The index is named after the config's
   assembly, which for a GenArk-backed alias is the accession; a check for
   `trix/<db>.ix` instead re-indexed rn8 on every run.
+- **An assembly without NCBI's annotation is indexed by the gene sets it has**
+  (`GENE_SETS` in `ensureTextSearchAdapters.ts`): refGene, ensGene, ncbiGene,
+  flyBaseGene, xenoRefGene, added in that order until one names 10,000 genes.
+  137 of the 239 had no gene search before this (2026-12-27), mm9 and hg18 among
+  them, and 133 of those have such a set. refGene alone would not do: it is
+  curated RefSeq, with 26,183 genes in mm9 and one in bisBis1, and 43 of the 68
+  genomes that have it are under 10,000. Indexing every set would give mm9's
+  Xkr4 several hits, where a search with one goes straight there. xenoRefGene is
+  only as good as its alignments: droSim1's eve is a few fragments of at most
+  171 bp, none of them at the gene.
+- **One Ensembl track is indexed too, by its ids alone** (`indexEnsemblIds`):
+  GENCODE's comprehensive set on hg38, hg19 and mm39, else ensGene. Pasting
+  ENSG00000012048 found nothing in hg38 before (issue #70). The ids alone,
+  because GENCODE's BRCA1 beside RefSeq's would open a list where one hit goes
+  straight there. In 600 kb of hg38 around BRCA1 that adds an entry for each of
+  the 65 genes and 529 transcripts and nothing else. sacCer3 is left out, whose
+  Ensembl ids are the locus tags NCBI's annotation is found by.
 - **The NCBI GFF and GENCODE files are hard links** into the built dir, matched
   by inode, instead of `jbrowse add-track --load copy` copies remade on every
   reprocess.
@@ -404,12 +421,33 @@ vendored bed2gff on 2026-10-28. BED12 has no slot for exonFrames, tags or
   slippage site, has phase 2, not 0.
 - **The CDS runs to cdsEnd**, stop codon included, as in NCBI's GFF3. The writer
   emits no start_codon or stop_codon rows.
-- **One gene row per gene and chromosome.** bed2gff skipped a transcript name it
-  had already seen, so 7,207 of hg38's 197,654 transcripts named a Parent with
-  no gene row on their chromosome.
+- **One gene row per locus** (`geneLoci`). Before 2026-12-27 a gene had one row
+  per chromosome, over every place its name has there. xenoRefGene aligns each
+  foreign mRNA wherever it fits, so 23% of droSim1's rows ran over 1 Mb, and
+  JBrowse widens a read to every gene touching the window: to draw 50 kb it read
+  a median of 19.5 Mb of droSim1, 15.1 of cb3 and 9.5 of petMar3, now 1.6, 1.1
+  and 0.05 (300 windows on each one's six longest sequences). 68,123 of
+  droSim1's rows also lay under a gene on the other strand, and 129,637 repeated
+  an ID.
+  - Overlapping transcripts on one strand are one locus. So are ones up to 200
+    kb apart, unless a transcript is in both: isoforms of one gene lie up to 197
+    kb apart in hg19's Ensembl genes, and there no transcript is placed twice.
+  - A later copy's ID ends `.copy2`, for the gene and for a transcript already
+    on that chromosome. Name, gene_id and transcript_id stay as they were. The
+    first copy keeps the bare ID, which `/pangenomes` takes for the symbol.
+  - Curated sets hardly move: no row of hg19 ensGene, one gene of hg38
+    ncbiRefSeq (LINC02197, on a fix contig), 2% of mm9 refGene's genes.
+- **A gene set UCSC names by id takes its symbols from UCSC's own table**
+  (`symbol_table` in `createGeneTracksForGoldenPath.sh`): `ensemblToGeneName`
+  for ensGene, `kgXref` for knownGene, `flyBase2004Xref` for flyBaseGene,
+  `sgdToName` for sgdGene and yeast's ensGene, `orfToGene` for sangerGene. mm9's
+  Xkr4 read ENSMUSG00000051951 and uc007aeu.1-gene. The symbol is the gene's
+  Name; its ID and gene_id stay the source's. 104 of the 127 genomes with
+  ensGene have the table. It names every gene of mm9, hg18 and hg19, 47 to 100%
+  of the other 23 measured but hetGla1 (8%), and no gene has two symbols.
 - **The NCBI GFF download runs before gene derivation.** A db whose GFF was just
   fetched re-derives its gene tracks even when its trackDb has not moved. The
-  rebuild stamp hashes the table, the Link table and the GFF.
+  rebuild stamp hashes the table, the Link table, the symbol table and the GFF.
 - **An enriched track says so.** The writer records the NCBI annotation and the
   match count as `#!ncbi-*` header lines, and `src/ncbiEnrichmentNote.ts` turns
   them into a "differs from UCSC" description suffix and

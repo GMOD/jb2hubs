@@ -192,8 +192,10 @@ export -f _every_job_failed
 # one hub with broken chain files must not stop the other 50,700 -- but the bare
 # `parallel ... || true` this replaces hid a systematic breakage exactly as well
 # as it hid a one-off. Returns 0, so a `set -e` caller keeps going, except
-# under --refuse-if-all-fail when every job failed: the text index failed 82 of
-# 82 for five days as a warning while runs uploaded stale indexes.
+# under --refuse-if-all-fail when every one of three or more jobs failed: the
+# text index failed 82 of 82 for five days as a warning while runs uploaded
+# stale indexes. With one or two jobs, every job failing can be one hub's bad
+# input, so it only warns.
 # Everything after the label goes to parallel; PARALLEL_OPTS is added here.
 # Usage: printf '%s\n' "${items[@]}" |
 #   run_parallel_reporting [--refuse-if-all-fail] <label> [parallel args...]
@@ -212,8 +214,12 @@ run_parallel_reporting() {
   if _report_parallel_joblog "$label" "$joblog" "$status"; then
     rm -f "$joblog"
   elif [ "$refuse_if_all_fail" -eq 1 ] && _every_job_failed "$joblog"; then
-    echo "ERROR: $label: every job failed, so the tool is broken; refusing to go on" >&2
-    return 1
+    # The job log has a header line above its jobs
+    if [ "$(wc -l <"$joblog")" -gt 3 ]; then
+      echo "ERROR: $label: every job failed, so the tool is broken; refusing to go on" >&2
+      return 1
+    fi
+    echo "WARNING: $label: every job failed, but too few ran to say the tool is broken; going on" >&2
   fi
 }
 export -f run_parallel_reporting
@@ -276,6 +282,23 @@ upload_if_changed() {
   echo 1
 }
 export -f upload_if_changed
+
+# Marks an upload as begun, and prints 1 if an earlier one never finished, else
+# 0. A sync or an upload_if_changed stamp counts as done the moment its objects
+# land, so when a run dies before its invalidation the next one finds nothing
+# changed and leaves the old copies cached. An uploadAll.sh calls this before its
+# first upload, takes 1 to mean that everything changed, and removes the marker
+# as its last step.
+# Usage: unfinished=$(begin_upload <marker-file>)
+begin_upload() {
+  if [ -e "$1" ]; then
+    echo "The last upload did not finish ($1); treating everything as changed." >&2
+    echo 1
+  else
+    touch "$1" && echo 0
+  fi
+}
+export -f begin_upload
 
 # Both uploadAll.sh scripts sync through hasher remotes, which rclone gained in
 # 1.57. ada's /usr/bin/rclone is 1.53 and the newer one is in ~/.local/bin, which
@@ -454,6 +477,29 @@ hgdownload_answering() {
   fi
 }
 export -f hgdownload_answering
+
+# Touches the mark when <url> is hgdownload's and the exit status of the tool
+# that asked for it says no answer came: the connection was refused, dropped or
+# stalled. Any HTTP status is an answer, so a 404, 410 or 5xx never counts, and
+# neither does a body cut short (curl 18). wget has one status for every network
+# failure, a failed DNS lookup included. Call it once a reader's own retries are
+# used up; reporting the failure stays with the caller.
+# Usage: note_hgdownload_refusal <url> <curl|wget|rsync> <exit status>
+note_hgdownload_refusal() {
+  [[ "$1" =~ ^(https?|rsync)://hgdownload[^/]*\.ucsc\.edu/ ]] || return 0
+  case "$2 $3" in
+  # connect, timeout, TLS handshake, empty reply, reset
+  "curl 7" | "curl 28" | "curl 35" | "curl 52" | "curl 56") ;;
+  # network, TLS handshake
+  "wget 4" | "wget 5") ;;
+  # socket, stream closed, timeout, connect timeout
+  "rsync 10" | "rsync 12" | "rsync 30" | "rsync 35") ;;
+  *) return 0 ;;
+  esac
+  echo "hgdownload did not answer ($2 exit $3 on $1); asking it nothing for an hour" >&2
+  mark_hgdownload_refusing
+}
+export -f note_hgdownload_refusal
 
 # Exit 24 means files vanished mid-transfer, which a live tree produces
 # routinely; every other nonzero code is a failure.

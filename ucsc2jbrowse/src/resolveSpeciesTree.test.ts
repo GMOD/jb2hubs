@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 
-import { resetHgdownloadAnswers } from 'hubtools'
+import { HttpError, resetHgdownloadAnswers } from 'hubtools'
 
 import {
   pickSpeciesTreeFile,
@@ -235,18 +235,26 @@ describe('resolveSpeciesTreeUri', () => {
     ])
   })
 
-  it('emits nothing, and remembers nothing, when both hosts are down', async () => {
-    // Nothing is cached either way, so a stall costs one build's tree and the
-    // next build asks again -- which is the whole reason this needs no
-    // 404-vs-transient bookkeeping of its own. It must return rather than
-    // throw: one unreachable directory listing may not fail a 238-assembly
-    // config build.
-    stubFetch(throws('ETIMEDOUT'))
-    assert.equal(
-      await resolveSpeciesTreeUri({
+  it('rethrows a 403, which does not say the tree is gone', async () => {
+    stubFetch(responds(403))
+    await assert.rejects(
+      resolveSpeciesTreeUri({
         alignmentUri: `${base}/hg38/multiz470way/multiz470way.bigMaf`,
       }),
-      undefined,
+      (error: unknown) => error instanceof HttpError && error.status === 403,
+    )
+  })
+
+  it('rethrows an error it does not know, after asking both hosts twice', async () => {
+    // Returning nothing here published the track without the tree it had.
+    // buildConfigs.ts catches per assembly, so this one keeps its last config
+    // and the others still build.
+    stubFetch(throws('some new failure'))
+    await assert.rejects(
+      resolveSpeciesTreeUri({
+        alignmentUri: `${base}/hg38/multiz470way/multiz470way.bigMaf`,
+      }),
+      /some new failure/,
     )
     // Both hosts, both rounds: nothing was treated as a definitive answer.
     assert.equal(calls.length, 4)

@@ -7,6 +7,11 @@
 #
 
 set -uo pipefail
+# Not this machine's own mark: a stubbed refusal must not stop a real run, nor a
+# real one fail this suite.
+state=$(mktemp -d)
+trap 'rm -rf "$state"' EXIT
+export HGDOWNLOAD_BACKOFF_FILE="$state/hgdownload-refused"
 source "$(cd "$(dirname "$0")" && pwd)/common.sh"
 source "$(cd "$(dirname "$0")" && pwd)/chainpif.sh"
 
@@ -74,8 +79,40 @@ check "extract_file_urls: a 503 fails rather than reading as empty" "1" \
 stub_status=000 stub_rc=7
 check "extract_file_urls: a refused connection fails too" "1" \
   "$( (extract_file_urls https://example.org/ '\.over\.chain\.gz$') >/dev/null 2>&1; echo $?)"
+
+# Only no answer at all touches the mark that stops everything else asking.
+marked() { hgdownload_resting && echo marked || echo unmarked; }
+hgd=https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver
+for case in "404 0 unmarked" "410 0 unmarked" "503 0 unmarked" "000 6 unmarked" "000 7 marked" "000 28 marked"; do
+  read -r stub_status stub_rc want <<<"$case"
+  rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+  (extract_file_urls "$hgd/" '\.over\.chain\.gz$') >/dev/null 2>&1
+  check "extract_file_urls: HTTP $stub_status, curl exit $stub_rc" "$want" "$(marked)"
+done
+rm -f "$HGDOWNLOAD_BACKOFF_FILE"
 unset -f curl
 unset stub_status stub_rc
+
+# download_file: wget's own tries come first, and a mark stops the next chain.
+wget() {
+  echo asked >>"$state/asked"
+  return "$stub_rc"
+}
+fetch() {
+  : >"$state/asked"
+  (download_file "$hgd/a.over.chain.gz" "$state/a.over.chain.gz") >/dev/null 2>&1
+  echo "$? asked $(wc -l <"$state/asked") $(marked)"
+}
+stub_rc=8
+check "download_file: an HTTP error is not a refusal" "1 asked 1 unmarked" "$(fetch)"
+stub_rc=4
+check "download_file: no answer touches the mark" "1 asked 1 marked" "$(fetch)"
+check "download_file: and the next download fails unasked" "1 asked 0 marked" "$(fetch)"
+touch "$state/a.over.chain.gz"
+check "download_file: a cached chain needs no answer" "0 asked 0 marked" "$(fetch)"
+rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+unset -f wget fetch
+unset stub_rc
 
 # generate_file_paths derives chain + pif paths from the configured dirs.
 CHAINS_DIR=/tmp/chains
@@ -233,6 +270,48 @@ check "copy_pif_files: replaces the PIF and its index" "new newidx" \
   "$(cat "$tmp/dest/p.pif.gz" "$tmp/dest/p.pif.gz.csi" | tr '\n' ' ' | sed 's/ $//')"
 check "copy_pif_files: leaves no temp files" "p.pif.gz p.pif.gz.csi" \
   "$(find "$tmp/dest" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
+
+# process_chain_file: the cached PIF is stamped before it is copied, so a copy
+# that failed must be found by the copy's age, and repaired without a rebuild.
+real_create_pif=$(declare -f create_pif)
+create_pif() {
+  echo built >>"$tmp/built"
+  echo rebuilt >"$2"
+  echo rebuiltidx >"$2.csi"
+  write_pif_stamp "$2.format"
+}
+CHAINS_DIR="$tmp/chains" PIFS_DIR="$tmp/pifs"
+mkdir "$CHAINS_DIR" "$PIFS_DIR" "$tmp/live"
+echo new >"$PIFS_DIR/q.pif.gz"
+echo newidx >"$PIFS_DIR/q.pif.gz.csi"
+write_pif_stamp "$PIFS_DIR/q.pif.gz.format"
+echo old >"$tmp/live/q.pif.gz"
+echo oldidx >"$tmp/live/q.pif.gz.csi"
+touch -d '1 hour ago' "$tmp/live/q.pif.gz" "$tmp/live/q.pif.gz.csi"
+: >"$tmp/built"
+run_chain() { (process_chain_file https://x/q.chain.gz q.chain.gz .chain.gz "$tmp/live") >/dev/null 2>&1; }
+live() { echo "$(cat "$tmp/live/q.pif.gz" "$tmp/live/q.pif.gz.csi" | paste -sd ' ') builds=$(wc -l <"$tmp/built")"; }
+
+cp() { return 1; }
+run_chain
+check "process_chain_file: a failed copy fails the chain" "1 old oldidx builds=0" "$? $(live)"
+unset -f cp
+run_chain
+check "process_chain_file: and the next run copies again, without a rebuild" "0 new newidx builds=0" "$? $(live)"
+before=$(stat -c %i "$tmp/live/q.pif.gz")
+run_chain
+check "process_chain_file: a finished copy is not copied again" "$before" "$(stat -c %i "$tmp/live/q.pif.gz")"
+touch -r "$PIFS_DIR/q.pif.gz" "$tmp/live/q.pif.gz"
+run_chain
+check "process_chain_file: nor is one that kept the cached PIF's date" "$before" "$(stat -c %i "$tmp/live/q.pif.gz")"
+rm "$tmp/live/q.pif.gz.csi"
+run_chain
+check "process_chain_file: a missing index is copied without a rebuild" "new newidx builds=0" "$(live)"
+echo "pif v1" >"$PIFS_DIR/q.pif.gz.format"
+run_chain
+check "process_chain_file: another format's PIF is rebuilt and copied" "rebuilt rebuiltidx builds=1" "$(live)"
+eval "$real_create_pif"
+unset -f run_chain live
 
 # One failing chain must not stop the ones after it, and must fail the batch.
 mkdir "$tmp/batch"

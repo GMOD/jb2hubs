@@ -119,33 +119,22 @@ install_indexed_gz() {
   mv "$tmp.csi" "$out.csi"
 }
 
-# Bgzips stdin into <out.gz> and indexes it, under a temp name. A pipe into this
-# cannot see its producer die: bgzip reads a clean EOF and the partial file
-# installs. Use write_indexed_gz_from when a producer feeds it.
-# Usage: ... | write_indexed_gz <out.gz> <tabix preset: bed|gff>
-write_indexed_gz() {
-  local out="$1" preset="$2" tmp
-  tmp="$(dirname "$out")/.tmp.$(basename "$out")"
-  rm -f "$tmp" "$tmp.csi"
-  if ! bgzip -@4 >"$tmp"; then
-    rm -f "$tmp" "$tmp.csi"
-    return 1
-  fi
-  install_indexed_gz "$tmp" "$out" "$preset"
-}
-export -f install_indexed_gz write_indexed_gz
+export -f install_indexed_gz
 
 # Runs the producer command, bgzips its stdout and installs the pair only when
-# the producer and bgzip both succeed; a failure leaves the previous output.
+# the producer and bgzip both succeed; a failure leaves the previous output. A
+# producer piped into bgzip could die unseen, and its partial file install.
 # Usage: write_indexed_gz_from <out.gz> <tabix preset: bed|gff> <cmd> [args...]
 write_indexed_gz_from() {
-  local out="$1" preset="$2" tmp pipe_rc
+  local out="$1" preset="$2" tmp
   shift 2
   tmp="$(dirname "$out")/.tmp.$(basename "$out")"
   rm -f "$tmp" "$tmp.csi"
-  "$@" | bgzip -@4 >"$tmp"
-  pipe_rc=("${PIPESTATUS[@]}")
-  if [ "${pipe_rc[0]}" -ne 0 ] || [ "${pipe_rc[1]}" -ne 0 ]; then
+  # in an if, or a caller's errexit leaves before the temp file is removed
+  if ! (
+    set -o pipefail
+    "$@" | bgzip -@4 >"$tmp"
+  ); then
     rm -f "$tmp" "$tmp.csi"
     return 1
   fi

@@ -11,11 +11,10 @@
 //
 // - addNcbiRefSeqGffTrack before ensureTextSearchAdapters, which decides
 //   whether the assembly's index covers that track and is current
+// - addGencodeTracks before indexEnsemblIds, which prefers GENCODE's track
 // - addMetadata before addOrigAssemblyToTrackName and rewriteUcscTrackNames,
 //   which read the names and metadata it sets
 // - enhance before dropGlobTracks and the finalize tail, as before
-// - ensureAssemblyAliasesAndCytobands MUST precede mirrorAssemblySidecars,
-//   which mirrors the refNameAliases and cytobands urls the first one adds
 // - addSequenceRoles MUST follow mirrorAssemblySidecars: it reads the mirrored
 //   chromAlias and chrom.sizes
 // - generateDefaultSessions MUST precede minimalConfig: the minimal config
@@ -79,10 +78,10 @@ import {
 } from './createChainTracks.ts'
 import { minimalConfig } from './createMinimalConfig.ts'
 import { dropGlobTracks } from './dropGlobTracks.ts'
-import { ensureAssemblyAliasesAndCytobands } from './ensureAssemblyAliasesAndCytobands.ts'
 import {
   UCSC_TEXT_INDEX_ATTRIBUTES,
   ensureTextSearchAdapters,
+  indexEnsemblIds,
   textIndexPlan,
 } from './ensureTextSearchAdapters.ts'
 import { ensureUcscAssemblyNames } from './ensureUcscAssemblyNames.ts'
@@ -216,8 +215,8 @@ const STEPS: FinalizeStep[] = [
   }),
   addMitochondrion,
   addGencodeTracks,
+  indexEnsemblIds,
   dropGlobTracks,
-  ensureAssemblyAliasesAndCytobands,
   mirrorAssemblySidecars,
   addSequenceRoles(outRoot),
   ensureUcscAssemblyNames,
@@ -346,7 +345,7 @@ await mapWithConcurrency(names, 4, async assemblyName => {
     enhanceConfigObject(staging, { ...stagingEnhanceOptions, groupPriorities })
     write('config-staging.json', staging)
 
-    const plan = textIndexPlan(ctx, indexer)
+    const plan = await textIndexPlan(ctx, indexer)
     if (plan.needsIndex) {
       needsIndex.push(
         [

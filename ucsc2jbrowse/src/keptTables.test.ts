@@ -42,13 +42,6 @@ const hg19: Record<string, TrackDbEntry> = {
   lincRNAsTranscripts: entry('lincRNAsTranscripts', 'lincRNA Transcripts'),
 }
 
-// hs1's rules match the composed `<parent shortLabel> - <shortLabel>` name.
-const hs1: Record<string, TrackDbEntry> = {
-  sgdpComposite: entry('sgdpComposite', 'SGDP'),
-  sgdpVariants: entry('sgdpVariants', 'Variants', 'sgdpComposite'),
-  hgnc: entry('hgnc', 'HGNC'),
-}
-
 function addMetadataKeeps(db: string, tracksDb: Record<string, TrackDbEntry>) {
   const ctx = {
     assemblyName: db,
@@ -70,30 +63,7 @@ describe('keptTables', () => {
     assert.deepEqual(keptTables('hg19', hg19), ['knownGene'])
   })
 
-  it('drops an hs1 track by the name addMetadata composes', () => {
-    assert.deepEqual(keptTables('hs1', hs1), ['hgnc'])
-  })
-
-  it('keeps an extension name over the composed one', () => {
-    const extension = {
-      tracks: [
-        {
-          trackId: 'hs1-hgnc',
-          name: 'CHM13 genes',
-          assemblyNames: ['hs1'],
-          adapter: {},
-        },
-      ],
-    }
-    assert.deepEqual(keptTables('hs1', hs1, extension), [])
-  })
-
   it('keeps what addMetadata keeps', () => {
-    for (const [db, tracksDb] of [
-      ['hg19', hg19],
-      ['hs1', hs1],
-    ] as const) {
-      assert.deepEqual(keptTables(db, tracksDb), addMetadataKeeps(db, tracksDb))
-    }
+    assert.deepEqual(keptTables('hg19', hg19), addMetadataKeeps('hg19', hg19))
   })
 })

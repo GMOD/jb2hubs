@@ -69,6 +69,13 @@ describe('makeTableFileResolver', () => {
     assert.equal(resolve('noPath'), undefined)
   })
 
+  it('throws on a table that does not unzip', () => {
+    const dbDir = tableDir({})
+    fs.writeFileSync(path.join(dbDir, 'cut.txt.gz'), 'not gzip')
+    const resolve = makeTableFileResolver({ dbDir, baseUrl })
+    assert.throws(() => resolve('cut'), { code: 'Z_DATA_ERROR' })
+  })
+
   it('reads each table once', () => {
     const dbDir = tableDir({ t: '/gbdb/hg19/bbi/t.bigWig\n' })
     const resolve = makeTableFileResolver({ dbDir, baseUrl })

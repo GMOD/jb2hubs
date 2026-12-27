@@ -117,7 +117,10 @@ if [ "$check_only" = 1 ]; then
   exit 0
 fi
 
-changed=0
+# Each stamp is written as its file lands, so a run that dies before the
+# invalidation below leaves this marker to say one is owed.
+UPLOAD_MARKER=.upload-incomplete
+changed=$(begin_upload "$UPLOAD_MARKER")
 failed=0
 while IFS=$'\t' read -r f key stamp; do
   n=$(upload_if_changed "$f" "s3://jbrowse.org/pangenome/$key" "$stamp" </dev/null) || {
@@ -151,4 +154,5 @@ if [ "$changed" = 1 ]; then
 else
   echo "pangenome configs unchanged"
 fi
+rm -f "$UPLOAD_MARKER"
 exit "$failed"

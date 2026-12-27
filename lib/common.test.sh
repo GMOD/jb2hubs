@@ -5,7 +5,8 @@
 # Tests for helpers in lib/common.sh: parse_flags,
 # needs_gff_fetch, needs_rebuild / save_rebuild_stamp, source_tree_hash,
 # rclone_sync_with_indexes, rclone_copy_with_indexes, assert_rclone_hasher,
-# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting and rsync_files_from_chunked.
+# ensure_dir, assert_bgzip_toolchain, run_parallel_reporting, begin_upload,
+# note_hgdownload_refusal and rsync_files_from_chunked.
 # Run: ./lib/common.test.sh
 #
 
@@ -422,29 +423,28 @@ check "the data copy is scoped to the glob" 1 "$(grep -c -- "+ v2.\*" "$rc/calls
 
 rm -rf "$rc"
 
-# --- write_indexed_gz ---
+# --- write_indexed_gz_from ---
 wg=$(mktemp -d)
-printf 'chr1\t1\t5\ta\nchr1\t10\t20\tb\n' | write_indexed_gz "$wg/t.bed.gz" bed
-check "write_indexed_gz writes the data and its index" "2 yes" \
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\ta\nchr1\t10\t20\tb\n'
+check "write_indexed_gz_from writes the data and its index" "2 yes" \
   "$(bgzip -dc "$wg/t.bed.gz" | wc -l | tr -d ' ') $([ -s "$wg/t.bed.gz.csi" ] && echo yes)"
 ln "$wg/t.bed.gz" "$wg/link.bed.gz"
 before=$(md5sum <"$wg/t.bed.gz")
 # Unsorted input: tabix refuses, and the previous pair must survive intact.
-printf 'chr1\t10\t20\tb\nchr1\t1\t5\ta\n' | write_indexed_gz "$wg/t.bed.gz" bed 2>/dev/null
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t10\t20\tb\nchr1\t1\t5\ta\n' 2>/dev/null
 check "a tabix refusal fails the call" 1 "$?"
 check "a tabix refusal keeps the previous data" "$before" "$(md5sum <"$wg/t.bed.gz")"
 check "a tabix refusal leaves no temp files" "link.bed.gz t.bed.gz t.bed.gz.csi" \
   "$(find "$wg" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
-printf 'chr1\t1\t5\tc\n' | write_indexed_gz "$wg/t.bed.gz" bed
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\tc\n'
 check "a rewrite does not write through a hard link" "$before" "$(md5sum <"$wg/link.bed.gz")"
 touch -d '2001-01-01' "$wg/t.bed.gz"
-printf 'chr1\t1\t5\tc\n' | write_indexed_gz "$wg/t.bed.gz" bed
+write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\tc\n'
 check "an identical rewrite keeps the installed file's mtime" "2001-01-01" \
   "$(date -r "$wg/t.bed.gz" +%F)"
 check "an identical rewrite leaves no temp files" "link.bed.gz t.bed.gz t.bed.gz.csi" \
   "$(find "$wg" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
 
-# --- write_indexed_gz_from ---
 write_indexed_gz_from "$wg/t.bed.gz" bed printf 'chr1\t1\t5\tnew\n'
 check "write_indexed_gz_from installs a successful producer's output" "new" \
   "$(bgzip -dc "$wg/t.bed.gz" | cut -f4)"
@@ -457,6 +457,10 @@ check "a failing producer leaves no temp files" "link.bed.gz t.bed.gz t.bed.gz.c
   "$(find "$wg" -mindepth 1 -printf "%f\n" | sort | paste -sd " ")"
 write_indexed_gz_from "$wg/fresh.bed.gz" bed "${partial_producer[@]}"
 check "a failing producer installs nothing new" "no" "$([ -e "$wg/fresh.bed.gz" ] && echo yes || echo no)"
+# Every caller runs under errexit, which this suite does not
+bash -c 'set -euo pipefail; write_indexed_gz_from "$1" bed false' _ "$wg/fresh.bed.gz"
+check "a failing producer fails a caller under errexit" 1 "$?"
+check "and leaves no temp file there" "" "$(find "$wg" -name '.tmp.*')"
 rm -rf "$wg"
 
 # --- source_tree_hash ---
@@ -633,17 +637,26 @@ if command -v parallel >/dev/null; then
 
   printf 'a\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>/dev/null
   check "--refuse-if-all-fail lets a partial failure through" 0 "$?"
-  report=$(printf 'b\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>&1 >/dev/null)
-  check "--refuse-if-all-fail refuses when every job failed" 1 "$?"
+  report=$(printf 'b\nb\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>&1 >/dev/null)
+  check "--refuse-if-all-fail refuses when all of three jobs failed" 1 "$?"
   check "the refusal says why" \
     "ERROR: probe: every job failed, so the tool is broken; refusing to go on" \
     "$(echo "$report" | tail -1)"
   check "a refusal stops a set -e caller" "" \
     "$(
       set -e
-      printf 'b\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>/dev/null
+      printf 'b\nb\nb\n' | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>/dev/null
       echo survived
     )"
+  # One or two failures say as much about the input as about the tool.
+  for few in 'b\n' 'b\nb\n'; do
+    # shellcheck disable=SC2059 # the format holds the newlines
+    report=$(printf "$few" | run_parallel_reporting --refuse-if-all-fail 'probe' '[ {} != b ]' 2>&1 >/dev/null)
+    check "--refuse-if-all-fail goes on when fewer than three jobs all failed" 0 "$?"
+    check "and warns" \
+      "WARNING: probe: every job failed, but too few ran to say the tool is broken; going on" \
+      "$(echo "$report" | tail -1)"
+  done
 else
   echo "skip - run_parallel_reporting end-to-end (GNU parallel not installed)"
 fi
@@ -782,6 +795,42 @@ else
   fail=1
 fi
 rm -rf "$bgt"
+
+# --- begin_upload ---
+
+bu=$(mktemp -d)
+check "begin_upload: a first upload is not a resumed one" "0" "$(begin_upload "$bu/marker" 2>/dev/null)"
+check "begin_upload leaves its marker" "yes" "$([ -e "$bu/marker" ] && echo yes || echo no)"
+check "begin_upload: a marker left behind means the last one did not finish" "1" \
+  "$(begin_upload "$bu/marker" 2>/dev/null)"
+check "begin_upload fails where it cannot leave a marker" "1:" \
+  "$(
+    out=$(begin_upload "$bu/none/marker" 2>/dev/null)
+    echo "$?:$out"
+  )"
+rm -rf "$bu"
+
+# --- note_hgdownload_refusal ---
+
+nhr=$(mktemp -d)
+marks() (
+  export HGDOWNLOAD_BACKOFF_FILE="$nhr/state/mark"
+  rm -f "$HGDOWNLOAD_BACKOFF_FILE"
+  note_hgdownload_refusal "$@" 2>/dev/null
+  hgdownload_resting && echo marked || echo unmarked
+)
+hgd=https://hgdownload.soe.ucsc.edu/hubs/x
+for status in "curl 7" "curl 28" "curl 35" "curl 52" "curl 56" "wget 4" "wget 5" "rsync 10" "rsync 12" "rsync 30" "rsync 35"; do
+  # shellcheck disable=SC2086 # tool and status are two arguments
+  check "$status is a refusal" marked "$(marks "$hgd" $status)"
+done
+for status in "curl 0" "curl 6" "curl 18" "curl 22" "wget 8" "rsync 0" "rsync 23" "rsync 24"; do
+  # shellcheck disable=SC2086 # tool and status are two arguments
+  check "$status is not a refusal" unmarked "$(marks "$hgd" $status)"
+done
+check "an rsync url counts" marked "$(marks rsync://hgdownload.cse.ucsc.edu/hubs/ rsync 10)"
+check "another host's silence is not hgdownload's" unmarked "$(marks https://example.org/hgdownload.soe.ucsc.edu/ curl 7)"
+rm -rf "$nhr"
 
 # --- rsync_files_from_chunked ---
 

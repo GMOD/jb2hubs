@@ -37,6 +37,8 @@
 
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
 RSYNC_HUBS=rsync://hgdownload.soe.ucsc.edu/hubs/
 
 # rsync's --files-from handling is quadratic in the length of the list: the
@@ -66,13 +68,23 @@ check_listing_count() {
   echo "listUpstreamHubs: $count hub.txt files upstream" >&2
 }
 
+# rsync --list-only with the given arguments, touching hgdownload's mark when it
+# does not answer. The listing stops at the first failure, so nothing after the
+# refusal is asked.
+list_hgdownload() {
+  local rc=0
+  rsync --timeout=600 --list-only "$@" || rc=$?
+  note_hgdownload_refusal "$RSYNC_HUBS" rsync "$rc"
+  return "$rc"
+}
+
 # The original traversal, one connection per accession prefix. Superseded by
 # stat_upstream_paths but kept working: if UCSC stops regenerating
 # genArkFileList.txt.gz, or moves it, this is what still answers.
 walk_upstream_hubs() {
   local prefix
   for prefix in GCA GCF; do
-    rsync --timeout=600 --list-only -r \
+    list_hgdownload -r \
       --include='/*/' --include='/*/*/' --include='/*/*/*/' --include='/*/*/*/*/' \
       --include='/*/*/*/*/hub.txt' --include='/*/*/*/*/*.2bit' \
       --include='/*/*/*/*/*.chrom.sizes.txt' --exclude='*' \
@@ -87,7 +99,7 @@ walk_upstream_hubs() {
 stat_upstream_paths() {
   local chunk
   for chunk in "$1"/*; do
-    rsync --timeout=600 --list-only -t --ignore-missing-args --files-from="$chunk" \
+    list_hgdownload -t --ignore-missing-args --files-from="$chunk" \
       "$RSYNC_HUBS" . | parse_rsync_listing
   done
 }
@@ -123,10 +135,6 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-
-  # lib/common.sh exports this for every node call in the pipeline, but this
-  # script is deliberately sourceable on its own, so it sets its own.
-  export NODE_OPTIONS="--experimental-strip-types --no-warnings=ExperimentalWarning"
 
   list_upstream_hubs "$work" "$manifest" | sort >"$work/tsv"
   check_listing_count "$work/tsv"

@@ -1,3 +1,5 @@
+import { mafSamples } from 'hubtools'
+
 import { checkIfFileAccessible } from './checkIfFileAccessible.ts'
 import { resolveBigDataUri } from './resolveBigDataUri.ts'
 import { resolveSpeciesTreeUri } from './resolveSpeciesTree.ts'
@@ -32,21 +34,6 @@ async function resolveSidecar({
   return (await checkIfFileAccessible({ url, assembly, trackName }))
     ? url
     : undefined
-}
-
-function parseSpeciesString(str: string) {
-  const regex = /(\w+)="([^"]+)"/g
-  const result = []
-  let match
-
-  while ((match = regex.exec(str)) !== null) {
-    result.push({
-      id: match[1],
-      label: match[2] ?? match[1],
-    })
-  }
-
-  return result
 }
 
 /**
@@ -95,12 +82,7 @@ export async function buildBigMafTrack({
   assemblyName: string
   uri: string
   baseUrl: string
-  settings: {
-    longLabel?: string
-    speciesLabels?: string
-    summary?: string
-    frames?: string
-  }
+  settings: Record<string, string | undefined>
 }) {
   const trackName = settings.longLabel ?? tableName
   const [[summaryUri, framesUri], nhUri] = await Promise.all([
@@ -111,6 +93,8 @@ export async function buildBigMafTrack({
     ),
     resolveSpeciesTreeUri({ alignmentUri: uri }),
   ])
+  // UCSC names a golden-path alignment's reference by its db, as this config does
+  const samples = mafSamples({ data: settings, referenceGenome: assemblyName })
   return {
     trackId,
     name: tableName,
@@ -118,9 +102,7 @@ export async function buildBigMafTrack({
     assemblyNames: [assemblyName],
     adapter: {
       type: 'BigMafAdapter',
-      samples: settings.speciesLabels
-        ? parseSpeciesString(settings.speciesLabels)
-        : [],
+      ...(samples ? { samples } : {}),
       bigBedLocation: { uri },
       ...(nhUri ? { nhLocation: { uri: nhUri } } : {}),
       ...(summaryUri

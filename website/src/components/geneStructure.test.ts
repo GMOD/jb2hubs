@@ -107,13 +107,17 @@ const zebrafishTable = [
 ].join('\n')
 const zebrafishPlacements = [
   {
-    assemblyAccession: 'GCF_049306965.2',
+    assembly: 'GCF_049306965.2',
     refName: 'NC_133180.1',
+    start: 24742747,
+    end: 24754325,
     strand: 1 as const,
   },
   {
-    assemblyAccession: 'GCF_052040795.1',
+    assembly: 'GCF_052040795.1',
     refName: 'NC_141025.1',
+    start: 25128576,
+    end: 25140154,
     strand: 1 as const,
   },
 ]
@@ -156,7 +160,7 @@ test('tablePlacement: the placement the exon table is on, wherever it comes in t
     zebrafishPlacements,
     geneTableReference(zebrafishTable),
   )
-  assert.equal(placement.assemblyAccession, 'GCF_052040795.1')
+  assert.equal(placement.assembly, 'GCF_052040795.1')
 })
 
 test('tablePlacement: refuses a table on a sequence no placement names', () => {
@@ -719,7 +723,7 @@ function answersFor(proteins: Record<string, string>) {
         }),
     ],
     [
-      /gene\/symbol/,
+      /gene\/(symbol|id\/1$)/,
       () =>
         Response.json({
           reports: [
@@ -727,13 +731,18 @@ function answersFor(proteins: Record<string, string>) {
               gene: {
                 gene_id: '1',
                 symbol: 'TOY',
+                tax_id: '9606',
                 annotations: [
                   {
                     assembly_accession: 'GCF_1.1',
                     genomic_locations: [
                       {
                         genomic_accession_version: 'NC_000001.1',
-                        genomic_range: { begin: '101', orientation: 'plus' },
+                        genomic_range: {
+                          begin: '101',
+                          end: '118',
+                          orientation: 'plus',
+                        },
                       },
                     ],
                   },
@@ -825,6 +834,42 @@ test('fetchGeneStructure: only the launched protein has to be read', async () =>
 
     fetching.mock.mockImplementation(answersFor({ 'NP_2.1': 'MEEPQ' }))
     await assert.rejects(fetchGeneStructure('TOY', 9606), /NP_1\.1/)
+  } finally {
+    fetching.mock.restore()
+  }
+})
+
+// A GeneID names one gene of one species, whatever species the box holds
+test('fetchGeneStructure: a GeneID opens its gene, in the taxon of the report', async () => {
+  const fetching = mock.method(
+    globalThis,
+    'fetch',
+    answersFor({ 'NP_1.1': 'MEEP' }),
+  )
+  try {
+    const { symbol, geneId, taxId } = await fetchGeneStructure('1', 10090)
+    assert.deepEqual(
+      { symbol, geneId, taxId },
+      {
+        symbol: 'TOY',
+        geneId: '1',
+        taxId: 9606,
+      },
+    )
+  } finally {
+    fetching.mock.restore()
+  }
+})
+
+test('fetchGeneStructure: a gene NCBI does not have is an error naming it', async () => {
+  const fetching = mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(Response.json({})),
+  )
+  try {
+    await assert.rejects(
+      fetchGeneStructure('NOTAGENE', 9606),
+      /No placed locus for "NOTAGENE" in taxon 9606/,
+    )
   } finally {
     fetching.mock.restore()
   }

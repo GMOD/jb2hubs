@@ -26,7 +26,9 @@ export interface ExampleFocus {
   // removes, or the residues skipping its exon deletes
   edit?: Edit
   pfam?: string
-  // first residue of the repeat meant, where the family occurs more than once
+  // InterPro accession of a domain with no Pfam family under it
+  interpro?: string
+  // first residue of the copy meant, where the domain occurs more than once
   start?: number
   // UniProt accession of the partner, as PDBe names it
   partner?: string
@@ -39,13 +41,14 @@ const FOCUS_PARAMS = [
   'label',
   'edit',
   'pfam',
+  'interpro',
   'at',
   'partner',
   'ligand',
 ]
 
 // The focus as search params, so a focused page is a link: `residue=7&label=E6V
-// (Glu7)`, `pfam=PF00008&at=1000`, `partner=Q13233`.
+// (Glu7)`, `pfam=PF00008&at=1000`, `interpro=IPR020635&at=712`, `partner=Q13233`.
 export function focusToParams(
   focus: ExampleFocus | undefined,
   params: URLSearchParams,
@@ -61,8 +64,12 @@ export function focusToParams(
     if (focus.edit) {
       params.set('edit', focus.edit)
     }
-  } else if (focus?.pfam) {
-    params.set('pfam', focus.pfam)
+  } else if (focus?.pfam ?? focus?.interpro) {
+    if (focus.pfam) {
+      params.set('pfam', focus.pfam)
+    } else if (focus.interpro) {
+      params.set('interpro', focus.interpro)
+    }
     if (focus.start) {
       params.set('at', String(focus.start))
     }
@@ -88,10 +95,15 @@ export function focusFromParams(
       ...(edit ? { edit } : {}),
     }
   }
+  const at = Number(params.get('at'))
+  const start = Number.isInteger(at) && at > 0 ? { start: at } : {}
   const pfam = params.get('pfam')
   if (pfam && /^PF\d{5}$/.test(pfam)) {
-    const start = Number(params.get('at'))
-    return Number.isInteger(start) && start > 0 ? { pfam, start } : { pfam }
+    return { pfam, ...start }
+  }
+  const interpro = params.get('interpro')
+  if (interpro && /^IPR\d{6}$/.test(interpro)) {
+    return { interpro, ...start }
   }
   const partner = params.get('partner')
   if (partner) {

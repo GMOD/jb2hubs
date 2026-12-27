@@ -68,7 +68,10 @@ for c in "${CHROMS[@]}"; do mkdir -p "$WORK/calls/$c" "$WORK/own/$c"; done
 exec > >(tee -a "$WORK/build.log") 2>&1
 log "Building $NAME in $WORK from $PANGENOME/graph"
 
+# xargs runs these in a bash of their own, which has none of this script's
+# options: without them a killed minigraph's partial output is moved into place.
 call_one() {
+  set -euo pipefail
   local c="$1" sample="$2" out="$WORK/calls/$1/$2.call.bed"
   [ -s "$out" ] && return 0
   minigraph -cxasm --call -t"${MINIGRAPH_THREADS:-2}" "$PANGENOME/graph/$c.gfa" \
@@ -111,6 +114,7 @@ lines=$(call_file_bubbles "${calls[@]}")
 log "${#SAMPLES[@]} call files of $lines bubbles each"
 
 align_one() {
+  set -euo pipefail
   local c="$1" sample="$2" out="$ALIGNMENTS/$1.$2.gaf"
   [ -s "$out" ] && return 0
   minigraph -cxasm --vc -t"${MINIGRAPH_THREADS:-2}" "$PANGENOME/graph/$c.gfa" \
@@ -118,6 +122,7 @@ align_one() {
   mv "$out.part" "$out"
 }
 own_one() {
+  set -euo pipefail
   local c="$1" sample="$2"
   own_lengths "$WORK/calls/$c/$sample.call.bed" "$WORK/segments/$c.tsv" "$WORK/gaps.bed" \
     "$WORK/mm39.gaps.bed" "$PANGENOME/chrom/$c/$sample.$c.fa" "$PANGENOME/chrom/$c/mm39.$c.fa" \

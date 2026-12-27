@@ -468,10 +468,16 @@ for (const dataset of PANGENOME_DATASETS) {
   const readme = await head(dataset.build.readmeUrl)
   const served =
     readme.status === 200 ? readme : await head(dataset.build.readmeUrl)
-  if (served.status !== 200) {
+  if (GONE.has(served.status)) {
     methodProblems.push(
       `${dataset.id}: README ${dataset.build.readmeUrl} answered ${served.why}`,
     )
+  } else if (served.status !== 200) {
+    transient.push({
+      file: `${dataset.id} README`,
+      url: dataset.build.readmeUrl,
+      problem: served.why,
+    })
   }
   const names = await readHaplotypeNames(dataset)
   const counts = JSON.stringify(haplotypeCounts(names))
@@ -617,16 +623,17 @@ if (primaryOnly.length > 0 || transient.length > 0) {
       `file server.`,
   )
 }
+const resolved = transient.length > 0 ? 'No url is gone' : 'Every url resolves'
 if (stale.length > 0) {
   console.log(
-    `\nEvery url resolves, but ${stale.length} newer dataset version(s) are ` +
+    `\n${resolved}, but ${stale.length} newer dataset version(s) are ` +
       `published. Bumping one means the config and the download tables ` +
       `together -- see ` +
       `agent-docs/reference/PANGENOME_PORTAL.md.`,
   )
 } else {
   console.log(
-    '\nEvery pangenome config is published as committed, every url resolves, ' +
+    `\nEvery pangenome config is published as committed. ${resolved}, ` +
       'and none is superseded.',
   )
 }

@@ -12,9 +12,10 @@ import {
 } from 'hubtools/guards'
 
 import recentlyUpdated from '../recentlyUpdated.json'
+import { withUcscDbs } from '../utils/accessionData.ts'
 import { PER_CATEGORY } from './recentlyUpdated.ts'
 
-import type { HubEntry, HubRecord } from './recentlyUpdated.ts'
+import type { HubRecord } from './recentlyUpdated.ts'
 import type { Guard } from 'hubtools/guards'
 
 // The pseudo-category for "everything, newest first".
@@ -41,8 +42,8 @@ const sorted = checked(
 
 export const categories = [...new Set(sorted.map(h => h.source))].toSorted()
 
-export function recentFor(category: string): HubEntry[] {
+export function recentFor(category: string) {
   const rows =
     category === ALL ? sorted : sorted.filter(h => h.source === category)
-  return rows.slice(0, PER_CATEGORY)
+  return withUcscDbs(rows.slice(0, PER_CATEGORY))
 }

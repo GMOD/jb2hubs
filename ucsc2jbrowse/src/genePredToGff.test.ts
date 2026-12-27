@@ -3,15 +3,18 @@ import { describe, it } from 'node:test'
 
 import {
   codingSegments,
-  geneRows,
+  copyIds,
+  geneLoci,
+  geneRow,
   parseGenePred,
   readLinkTable,
   readNcbiTranscripts,
+  readSymbolTable,
   structureKey,
   transcriptRows,
 } from './genePredToGff.ts'
 
-import type { GenePred } from './genePredToGff.ts'
+import type { GenePred, Placement } from './genePredToGff.ts'
 
 function genePred(fields: Partial<Record<string, string>>) {
   return parseGenePred({
@@ -133,6 +136,19 @@ describe('transcriptRows', () => {
     )
   })
 
+  it('gives a second copy ids of its own and the same name', () => {
+    const [transcript, exon] = transcriptRows(genePred({}), {
+      source: 's',
+      geneId: 'GENEA.copy2',
+      transcriptId: 'NM_1.1.copy2',
+    })
+    assert.equal(
+      columns(transcript!).attrs,
+      'ID=NM_1.1.copy2;Parent=GENEA.copy2;Name=NM_1.1;gene_id=GENEA;transcript_id=NM_1.1',
+    )
+    assert.equal(columns(exon!).attrs, 'Parent=NM_1.1.copy2')
+  })
+
   it('takes the type from the Link gbkey', () => {
     const [first] = transcriptRows(
       genePred({ cdsStart: '400', cdsEnd: '400' }),
@@ -177,33 +193,108 @@ describe('transcriptRows', () => {
   })
 })
 
-describe('geneRows', () => {
-  it('namespaces a gene named like a transcript', () => {
-    const [row] = geneRows(
-      [{ gene: 'X', chrom: 'chr1', strand: '+', start: 0, end: 10 }],
-      g => `gene:${g}`,
-      's',
+const placement = (
+  name: string,
+  start: number,
+  end: number,
+  strand = '+',
+): Placement => ({ name, start, end, strand })
+
+const spans = (placements: Placement[]) =>
+  geneLoci(placements).map(locus => locus.map(p => p.name).join())
+
+describe('geneLoci', () => {
+  it('splits a transcript aligned twice, however near the copies are', () => {
+    assert.deepEqual(
+      spans([
+        placement('NM_1', 20_000_000, 20_001_000),
+        placement('NM_1', 0, 9),
+      ]),
+      ['NM_1', 'NM_1'],
     )
-    assert.equal(columns(row!).attrs, 'ID=gene:X;Name=X;gene_id=X')
+    assert.deepEqual(
+      spans([placement('NM_1', 0, 9), placement('NM_1', 20, 30)]),
+      ['NM_1', 'NM_1'],
+    )
+  })
+
+  it('keeps isoforms that do not overlap in one gene while they are near', () => {
+    // BAZ2B in hg38: 77 kb between the two
+    const near = [placement('NM_1', 0, 1000), placement('NR_2', 77_000, 90_000)]
+    assert.deepEqual(spans(near), ['NM_1,NR_2'])
+    const far = [
+      placement('NM_1', 0, 1000),
+      placement('NR_2', 5_000_000, 5e6 + 9),
+    ]
+    assert.deepEqual(spans(far), ['NM_1', 'NR_2'])
+  })
+
+  it('takes the other strand for another copy', () => {
+    assert.deepEqual(
+      spans([placement('NM_1', 0, 100), placement('NM_2', 50, 150, '-')]),
+      ['NM_1', 'NM_2'],
+    )
+  })
+
+  it('keeps overlapping transcripts together past a nested one', () => {
+    assert.deepEqual(
+      spans([
+        placement('NM_1', 0, 1000),
+        placement('NM_2', 10, 20),
+        placement('NM_1', 900, 1100),
+      ]),
+      ['NM_1,NM_2,NM_1'],
+    )
+  })
+})
+
+describe('copyIds', () => {
+  it('gives no ids where nothing is there twice', () => {
+    const placements = [placement('NM_1', 0, 9), placement('NM_2', 5, 20)]
+    assert.equal(copyIds('X', placements, geneLoci(placements)), undefined)
+  })
+
+  it('numbers copies by position and answers in the order asked', () => {
+    const placements = [
+      placement('NM_1', 5_000_000, 5_000_100),
+      placement('NM_1', 0, 100),
+      placement('NM_2', 50, 150),
+    ]
+    assert.deepEqual(copyIds('X', placements, geneLoci(placements)), [
+      { geneId: 'X.copy2', transcriptId: 'NM_1.copy2' },
+      { geneId: 'X', transcriptId: 'NM_1' },
+      { geneId: 'X', transcriptId: 'NM_2' },
+    ])
+  })
+})
+
+describe('geneRow', () => {
+  const row = (locus: Placement[], id = 'X', gene = 'X') =>
+    columns(geneRow({ id, gene, chrom: 'chr1', source: 's', locus }))
+
+  it('spans every transcript of the locus, in GFF3 coordinates', () => {
+    const { start, end, attrs } = row([
+      placement('NM_1', 10, 500),
+      placement('NM_2', 20, 90),
+    ])
+    assert.deepEqual([start, end], ['11', '500'])
+    assert.equal(attrs, 'ID=X;Name=X;gene_id=X')
+  })
+
+  it('names a gene by its symbol and keeps the id it came with', () => {
+    const id = 'ENSMUSG00000051951'
+    assert.equal(
+      row([{ ...placement('T', 0, 9), symbol: 'Xkr4' }], id, id).attrs,
+      `ID=${id};Name=Xkr4;gene_id=${id}`,
+    )
   })
 
   it('writes the description its transcripts matched, still encoded', () => {
-    const [row] = geneRows(
-      [
-        {
-          gene: 'X',
-          chrom: 'chr1',
-          strand: '+',
-          start: 0,
-          end: 10,
-          description: 'gene X%2C long form',
-        },
-      ],
-      g => g,
-      's',
-    )
     assert.equal(
-      columns(row!).attrs,
+      row([
+        placement('NM_1', 0, 9),
+        { ...placement('NM_2', 0, 9), description: 'gene X%2C long form' },
+      ]).attrs,
       'ID=X;Name=X;gene_id=X;description=gene X%2C long form',
     )
   })
@@ -220,6 +311,33 @@ describe('readLinkTable', () => {
       attributes:
         'gene_name=GENEA;product=variant 1%2C long;gene_synonym=A1,A2;gbkey=mRNA',
     })
+  })
+})
+
+describe('readSymbolTable', () => {
+  it('reads the symbol column of each table UCSC names genes in', async () => {
+    const ensembl = await readSymbolTable(
+      ['name', 'value'],
+      ['ENSMUST00000162897\tXkr4', 'ENSMUST00000000001\t'],
+    )
+    assert.deepEqual([...ensembl], [['ENSMUST00000162897', 'Xkr4']])
+    const flyBase = await readSymbolTable(
+      ['name', 'symbol', 'synonyms'],
+      ['CG11023-RA\tCG11023\tfoo'],
+    )
+    assert.equal(flyBase.get('CG11023-RA'), 'CG11023')
+    const knownGene = await readSymbolTable(
+      ['kgID', 'mRNA', 'geneSymbol'],
+      ['uc007aeu.1\tAK139026\tXkr4'],
+    )
+    assert.equal(knownGene.get('uc007aeu.1'), 'Xkr4')
+  })
+
+  it('refuses a table with no symbol column', async () => {
+    await assert.rejects(
+      readSymbolTable(['id', 'text'], []),
+      /no symbol column/,
+    )
   })
 })
 

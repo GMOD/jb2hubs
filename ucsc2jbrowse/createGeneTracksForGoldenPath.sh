@@ -27,6 +27,27 @@ link_table() {
 }
 export -f link_table
 
+# The table holding the symbols of a gene set UCSC names by id: without it an
+# Ensembl gene reads ENSMUSG00000051951 and a UCSC one uc007aeu.1-gene.
+symbol_table() {
+  local db_dir="$1" key="$2" table
+  case "$key" in
+    ensGene) set -- ensemblToGeneName sgdToName ;;
+    knownGene) set -- kgXref ;;
+    flyBaseGene) set -- flyBase2004Xref ;;
+    sgdGene) set -- sgdToName ;;
+    sangerGene) set -- orfToGene ;;
+    *) set -- ;;
+  esac
+  for table in "$@"; do
+    if [ -f "$db_dir/$table.sql" ] && [ -f "$db_dir/$table.txt.gz" ]; then
+      echo "$db_dir/$table"
+      return
+    fi
+  done
+}
+export -f symbol_table
+
 process_assembly() {
   # shellcheck disable=SC2034 # assembly_paths sets all three; declaring them
   # keeps the ones this script does not read from leaking out as globals
@@ -48,11 +69,16 @@ process_assembly() {
     if [ -f "${infile}.sql" ]; then
       mkdir -p "$(dirname "$outfile")"
 
-      local link args=() sources=()
+      local link symbols args=() sources=()
       link=$(link_table "$db_dir" "$key")
       if [ -n "$link" ]; then
         args+=(--link "${link}.sql" "${link}.txt.gz")
         sources+=("${link}.txt.gz")
+      fi
+      symbols=$(symbol_table "$db_dir" "$key")
+      if [ -n "$symbols" ]; then
+        args+=(--symbols "${symbols}.sql" "${symbols}.txt.gz")
+        sources+=("${symbols}.txt.gz")
       fi
       if [[ "$key" == ncbiRefSeq* ]] && [ "$key" != ncbiRefSeqHistorical ] && [ -f "$ncbi_gff.csi" ]; then
         args+=(--ncbi-gff "$ncbi_gff")

@@ -39,10 +39,9 @@ index too. Three mechanisms prevent the stale pair instead:
 - `assert_bgzip_toolchain` stops a backend change, the cause.
 - `rclone_sync_with_indexes` orders the upload, which limits how long the bucket
   serves a mismatched pair.
-- `install_indexed_gz` (`lib/derive.sh`), behind `write_indexed_gz` and
-  `write_indexed_gz_from`, bgzips and indexes under a temp name and moves the
-  pair in only when tabix accepts it, so a refusal leaves the old `.gz` and its
-  index together.
+- `write_indexed_gz_from` (`lib/derive.sh`) bgzips and indexes under a temp name
+  and moves the pair in only when tabix accepts it, so a refusal leaves the old
+  `.gz` and its index together.
 
 ## A `.gz` with an index and no records
 
@@ -101,9 +100,11 @@ requests a day on.
 - **It caches the taxId → mito code answers** (`ucsc2jbrowse/.mitoCodes.json`,
   gitignored, 180-day TTL). It caches negatives too: `null` means "NCBI answered
   and this taxon has no MGCId", and without it every such taxon would be
-  re-queried on every run. Only taxa in a chunk NCBI served may be cached as
-  negative, because caching a failed request as an answer would suppress the
-  genetic code until the TTL expired.
+  re-queried on every run. Only a taxon whose record is in the reply may be
+  cached as negative, because caching a failed request as an answer would
+  suppress the genetic code until the TTL expired, and NCBI sends some errors
+  with a 200. Past the TTL the old answers stand until NCBI answers every
+  request: dropping them let one 429 strip `geneticCodes` from every config.
 - **It reads `chrom.sizes` from the mirrored sidecar on disk.** This step runs
   before `mirrorAssemblySidecars` in `buildConfigs.ts`, and the builder rebuilds
   `config.json` from scratch on every run, so at that point the config names the
@@ -258,7 +259,9 @@ chains.
   CLI bump that keeps the format rebuilds nothing. jbrowse-components ADR-235
   makes that safe: a PIF's uncompressed bytes follow its format version, pinned
   by golden files, and the header no longer names the CLI. The stamp is stored
-  only in `/mnt/sdb/cdiesh/pifs`, never beside the uploaded copy.
+  only in `/mnt/sdb/cdiesh/pifs`, never beside the uploaded copy. It is written
+  before the PIF is copied to the built tree, so a failed copy shows only in the
+  dates: `pif_copied` copies again when the cached PIF is newer than its copy.
 
 The stamp comparison is also the genark liftOver gate, which runs once per hub
 over all 52,722 hubs, so a `$(…)` in it is expensive. The CLI-version stamp this

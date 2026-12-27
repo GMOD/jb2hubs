@@ -20,6 +20,10 @@ export function generateHubTracks({
   assemblyName: string
   resolveSampleAssembly?: SampleAssemblyResolver
 }) {
+  // ucsc-hub leaves out a track UCSC could not show, without throwing
+  for (const { message } of trackDb.errors) {
+    console.warn(`${assemblyName}: left out a track. ${message}`)
+  }
   return Object.entries(trackDb.data)
     .map(([trackName, track]) => {
       if (isMetaTrack(track) || isChainNetTrack(track)) {

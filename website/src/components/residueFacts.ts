@@ -69,6 +69,17 @@ export function entryShowing(
     .find(Boolean)
 }
 
+// Whether only UniProt can say which species a partner is from. The protein
+// itself, DNA, RNA and an antibody are placed without asking.
+function needsOrigin(uniprotId: string, r: ProteinRegion) {
+  const accession = r.accession ?? ''
+  return (
+    !isAntibody(r) &&
+    accession !== uniprotId &&
+    UNIPROT_ACCESSION.test(accession)
+  )
+}
+
 // The accessions whose species the sentence needs, or none when every partner
 // is the protein itself or a nucleic acid.
 export function partnerAccessions(
@@ -76,9 +87,8 @@ export function partnerAccessions(
   partners: ProteinRegion[],
 ) {
   const others = partners
-    .filter(r => !isAntibody(r))
+    .filter(r => needsOrigin(uniprotId, r))
     .map(r => r.accession ?? '')
-    .filter(a => a !== uniprotId && UNIPROT_ACCESSION.test(a))
   return others.length ? [uniprotId, ...new Set(others)] : []
 }
 
@@ -355,7 +365,8 @@ function listed(names: string[], shown: number) {
 // has seen it touch (or none), what other species' proteins touch it, and which
 // ligands it binds. DNA and RNA lead, then the protein itself, as the contacts
 // a reader can place. Sites with no readable ligand name are counted. Without
-// `origins` every partner counts as the protein's own.
+// `origins`, which UniProt can fail to give, a partner whose species is unknown
+// is left out: HBB's residue 7 would name S. aureus's IsdH as HBB's own.
 type ContextClause = {
   kind:
     | 'domain'
@@ -403,8 +414,10 @@ export function residueContextClauses(
     curated?: CuratedSpan[]
   } = {},
 ): ContextClause[] {
-  const { partners, ligands, origins, ligandSynonyms, sequence, curated } =
-    known
+  const { ligands, origins, ligandSynonyms, sequence, curated } = known
+  const partners = known.partners?.filter(
+    r => origins !== undefined || !needsOrigin(uniprotId, r),
+  )
   const touches = (r: ProteinRegion) => !!r.residues?.includes(position)
   const ownSpecies = origins?.get(uniprotId)?.species
   const foreignSpecies = (r: ProteinRegion) => {

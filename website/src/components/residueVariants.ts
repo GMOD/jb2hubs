@@ -239,9 +239,12 @@ export function parseResidueVariants(
     group.evidence += evidence
     notes.set(note, group)
   }
+  // a deletion's wild type is every residue it removes: EGFR 747's first record
+  // is LRE deleted
+  const spelled = records.find(f => f.end === f.begin && f.wildType)
   return {
     position,
-    wildType: records[0]?.wildType ?? undefined,
+    wildType: (spelled ?? records[0])?.wildType?.[0],
     substitutions,
     notes: [...notes]
       .toSorted(([, a], [, b]) => a.worst - b.worst || b.evidence - a.evidence)

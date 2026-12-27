@@ -31,7 +31,6 @@ interface BigDataTrack {
     table?: string
     type?: string
     longLabel?: string
-    speciesLabels?: string
     labelFields?: string
     defaultLabelFields?: string
     // bigMaf only: the zoom-reduced summary (bigMafSummary.bb) and the
@@ -39,6 +38,9 @@ interface BigDataTrack {
     // alignment. Either may be an hgdownload path rather than a full url.
     summary?: string
     frames?: string
+    // the rest of the stanza, which names a bigMaf's species in `speciesOrder`
+    // or one `sGroup_<clade>` per clade (hubtools' mafSamples)
+    [setting: string]: string | undefined
   }
 }
 
@@ -176,7 +178,7 @@ export async function addBigDataTracks({
       // and prefixing it inside the check is how the mangled url above stayed
       // invisible.
       const fileMissing =
-        !isDroppedBeforeProbe(assemblyName, settings) &&
+        !isDroppedBeforeProbe(settings) &&
         !(await checkIfFileAccessible({
           url: uri,
           assembly: assemblyName,

@@ -560,10 +560,18 @@ if [ "$SKIP_DOWNLOAD" = false ]; then
   else
     log "Downloading hgFixed assembly..."
     ensure_dir "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed"
-    rsync_ok --timeout=600 --max-size=2G -qaz \
+    if rsync_ok --timeout=600 --max-size=2G -qaz \
       --include=database/ --include=database/asmEquivalent.txt.gz --exclude='*' \
-      rsync://hgdownload.cse.ucsc.edu/goldenPath/hgFixed/database "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/"
-    log "Download finished successfully!"
+      rsync://hgdownload.cse.ucsc.edu/goldenPath/hgFixed/database "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/"; then
+      log "Download finished successfully!"
+    # The table names the RefSeq assembly of dbs nothing else does, and an older
+    # copy still does; with none, those dbs would lose their NCBI GFF track.
+    elif [ -s "$UCSC_DOWNLOADS_DIR/hgFixed/hgFixed/database/asmEquivalent.txt.gz" ]; then
+      log "WARNING: the rsync of hgFixed failed; going on with the asmEquivalent table already on disk"
+    else
+      log "ERROR: the rsync of hgFixed failed, and there is no asmEquivalent table on disk to go on with"
+      exit 1
+    fi
   fi
 else
   log "Skipping download (--skip-download specified)"
@@ -629,12 +637,11 @@ ASSEMBLY_FAILURES_FILE=$(mktemp)
 export ASSEMBLY_FAILURES_FILE
 NEEDS_INDEX_FILE=''
 wanted_names=''
-NCBI_GFF_FETCHED=$(mktemp)
-export NCBI_GFF_FETCHED
-trap 'rm -f "$ASSEMBLY_FAILURES_FILE" "$NEEDS_INDEX_FILE" "$wanted_names" "$NCBI_GFF_FETCHED"' EXIT
+trap 'rm -f "$ASSEMBLY_FAILURES_FILE" "$NEEDS_INDEX_FILE" "$wanted_names"' EXIT
 
-# Before gene derivation, which reads each GFF. A db whose GFF was just fetched
-# re-derives its gene tracks even when its trackDb has not moved.
+# Before gene derivation, which reads each GFF. A db whose GFF was fetched by
+# this run, or by one that never derived from it, re-derives its gene tracks even
+# when its trackDb has not moved.
 log "Downloading NCBI RefSeq GFFs..."
 ./downloadNcbiGff.sh
 
@@ -643,7 +650,7 @@ while read -r db; do
   if [ -d "$UCSC_DOWNLOADS_DIR/$db" ] && [[ " ${GENE_DL_DIRS[*]} " != *" $UCSC_DOWNLOADS_DIR/$db "* ]]; then
     GENE_DL_DIRS+=("$UCSC_DOWNLOADS_DIR/$db")
   fi
-done <"$NCBI_GFF_FETCHED"
+done < <(list_pending_gffs)
 
 if [ "${#CHANGED_DL_DIRS[@]}" -gt 0 ]; then
   log "Extracting track definitions from trackDb..."
@@ -662,6 +669,7 @@ if [ "${#GENE_DL_DIRS[@]}" -gt 0 ]; then
   log "Creating gene tracks..."
   ./createGeneTracksForGoldenPath.sh "${GENE_DL_DIRS[@]}"
 fi
+settle_pending_gffs "$ASSEMBLY_FAILURES_FILE"
 
 # --- Phase 3: Data every assembly may need (always runs; nothing here
 # touches a config) ---

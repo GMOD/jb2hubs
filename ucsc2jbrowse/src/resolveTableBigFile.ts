@@ -2,6 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 
+import { isErrnoCode } from 'hubtools'
+
 /**
  * Some UCSC big* tracks name no `bigDataUrl` in trackDb. Their file lives in a
  * one-column golden-path table instead: `<table>.txt.gz` holds a single
@@ -55,7 +57,11 @@ export function makeTableFileResolver({
         const gbdbPath = singleGbdbPath(text)
         resolved = gbdbPath ? `${baseUrl}${gbdbPath}` : undefined
       } catch (e) {
-        resolved = undefined
+        // no such table. One that does not read or unzip is a broken download,
+        // which must not quietly drop its track.
+        if (!isErrnoCode(e, 'ENOENT')) {
+          throw e
+        }
       }
       cache.set(table, resolved)
     }
