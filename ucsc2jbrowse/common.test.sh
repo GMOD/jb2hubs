@@ -143,12 +143,39 @@ export -f fails_on_hg38
 run_for_assemblies_lenient fails_on_hg38 "testing" \
   "$UCSC_DOWNLOADS_DIR/hg38" "$UCSC_DOWNLOADS_DIR/mm39" >/dev/null 2>&1
 check "the runner records only the failed assembly" "hg38" "$(cat "$ASSEMBLY_FAILURES_FILE")"
+# A job parallel never started has no row in its log, which is not a success.
+: >"$ASSEMBLY_FAILURES_FILE"
+# shellcheck disable=SC2329 # called by the function under test
+parallel() { return 255; }
+run_for_assemblies_lenient touched "testing" \
+  "$UCSC_DOWNLOADS_DIR/hg38" "$UCSC_DOWNLOADS_DIR/mm39" >/dev/null 2>&1
+check "the runner records an assembly whose job never ran" "hg38 mm39" "$(paste -sd ' ' "$ASSEMBLY_FAILURES_FILE")"
+unset -f parallel
 rm -f "$ASSEMBLY_FAILURES_FILE"
 unset ASSEMBLY_FAILURES_FILE
 
 # No arguments is a usage error, not a silent no-op over everything.
 (run_for_assemblies touched) >/dev/null 2>&1
 check "run_for_assemblies rejects an empty assembly list" "1" "$?"
+
+# --- list_pending_gffs / settle_pending_gffs ---
+
+NCBI_GFF_PENDING="$work/pending"
+printf 'mm39\n' >"$work/failures"
+check "list_pending_gffs is empty with no file" "0:" "$(
+  out=$(list_pending_gffs)
+  echo "$?:$out"
+)"
+settle_pending_gffs "$work/failures"
+check "settle_pending_gffs is a no-op with no file" "0 no" "$? $([ -e "$NCBI_GFF_PENDING" ] && echo yes || echo no)"
+printf 'mm39\nhg38\nmm39\ndm6\n' >"$NCBI_GFF_PENDING"
+check "list_pending_gffs names each db once" "dm6 hg38 mm39" "$(list_pending_gffs | paste -sd ' ')"
+settle_pending_gffs "$work/failures" >/dev/null
+check "settle_pending_gffs keeps only the db whose derivation failed" "mm39" "$(cat "$NCBI_GFF_PENDING")"
+: >"$work/failures"
+settle_pending_gffs "$work/failures"
+check "settle_pending_gffs removes the file once nothing is owed" "no" \
+  "$([ -e "$NCBI_GFF_PENDING" ] && echo yes || echo no)"
 
 # --- prune_stray_configs ---
 

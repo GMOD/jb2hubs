@@ -637,12 +637,11 @@ ASSEMBLY_FAILURES_FILE=$(mktemp)
 export ASSEMBLY_FAILURES_FILE
 NEEDS_INDEX_FILE=''
 wanted_names=''
-NCBI_GFF_FETCHED=$(mktemp)
-export NCBI_GFF_FETCHED
-trap 'rm -f "$ASSEMBLY_FAILURES_FILE" "$NEEDS_INDEX_FILE" "$wanted_names" "$NCBI_GFF_FETCHED"' EXIT
+trap 'rm -f "$ASSEMBLY_FAILURES_FILE" "$NEEDS_INDEX_FILE" "$wanted_names"' EXIT
 
-# Before gene derivation, which reads each GFF. A db whose GFF was just fetched
-# re-derives its gene tracks even when its trackDb has not moved.
+# Before gene derivation, which reads each GFF. A db whose GFF was fetched by
+# this run, or by one that never derived from it, re-derives its gene tracks even
+# when its trackDb has not moved.
 log "Downloading NCBI RefSeq GFFs..."
 ./downloadNcbiGff.sh
 
@@ -651,7 +650,7 @@ while read -r db; do
   if [ -d "$UCSC_DOWNLOADS_DIR/$db" ] && [[ " ${GENE_DL_DIRS[*]} " != *" $UCSC_DOWNLOADS_DIR/$db "* ]]; then
     GENE_DL_DIRS+=("$UCSC_DOWNLOADS_DIR/$db")
   fi
-done <"$NCBI_GFF_FETCHED"
+done < <(list_pending_gffs)
 
 if [ "${#CHANGED_DL_DIRS[@]}" -gt 0 ]; then
   log "Extracting track definitions from trackDb..."
@@ -670,6 +669,7 @@ if [ "${#GENE_DL_DIRS[@]}" -gt 0 ]; then
   log "Creating gene tracks..."
   ./createGeneTracksForGoldenPath.sh "${GENE_DL_DIRS[@]}"
 fi
+settle_pending_gffs "$ASSEMBLY_FAILURES_FILE"
 
 # --- Phase 3: Data every assembly may need (always runs; nothing here
 # touches a config) ---

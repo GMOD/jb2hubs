@@ -17,7 +17,7 @@
 #
 # createGeneTracksForGoldenPath.sh also reads it, to give the UCSC ncbiRefSeq
 # tracks NCBI's tags and transl_except, so it runs before gene derivation and
-# appends each db it fetches to $NCBI_GFF_FETCHED when that is set.
+# appends each db it fetches to $NCBI_GFF_PENDING (common.sh).
 #
 # Which assemblies get one is derived, not listed: src/deriveNcbiAccessions.ts
 # reads the live genome list plus hgFixed's asmEquivalent table and answers it
@@ -110,11 +110,11 @@ process_db() {
     datasets download genome accession "$acc" --include gff3 --no-progressbar --filename "$zip"
     rm -rf "$extract"
     unzip -o "$zip" -d "$extract" >/dev/null
+    # Before the install: once the new GFF is in place no later run fetches it,
+    # so a run dying between the two would leave the db's gene tracks stale.
+    echo "$db" >>"$NCBI_GFF_PENDING"
     write_indexed_gz_from "$gff" gff "$JBROWSE_CLI" sort-gff "$extract/ncbi_dataset/data/$acc/genomic.gff"
     rm -rf "$zip" "$extract"
-    if [ -n "${NCBI_GFF_FETCHED:-}" ]; then
-      echo "$db" >>"$NCBI_GFF_FETCHED"
-    fi
   fi
 
   # Each sequence's NCBI role and molecule type, which src/sequenceRoles.ts

@@ -90,7 +90,6 @@ assembly_paths() {
 }
 export -f assembly_paths
 
-
 # GNU parallel runs exported functions in a fresh bash that does NOT inherit the
 # parent's `set -euo pipefail`. Every per-assembly job is wrapped in this so a
 # failing derivation step (genePredToGff, bgzip, tabix, ...) aborts the job
@@ -102,6 +101,37 @@ _assembly_job() {
   "$@"
 }
 export -f _assembly_job
+
+# The dbs whose NCBI GFF was fetched and whose gene tracks have not been derived
+# from it yet, one per line, repeats allowed. A file that outlives the run, since
+# a GFF is fetched once: a run that dies before deriving, or a failed gene job,
+# would otherwise leave those tracks on the old GFF for good. Beside gff/, which
+# is as local to this checkout, and outside UCSC_BUILT_DIR, which is uploaded.
+: "${NCBI_GFF_PENDING:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.ncbi-gff-pending}"
+export NCBI_GFF_PENDING
+
+list_pending_gffs() {
+  if [ -f "$NCBI_GFF_PENDING" ]; then
+    sort -u "$NCBI_GFF_PENDING"
+  fi
+}
+
+# Drops from the pending file every db not named in <failures-file>. Run it after
+# gene derivation has visited every pending db that has a download directory; one
+# without has no gene tables to derive. A db another step failed on stays too,
+# which costs it one more look at up-to-date gene tracks.
+# Usage: settle_pending_gffs <failures-file>
+settle_pending_gffs() {
+  local kept
+  kept=$(list_pending_gffs | comm -12 - <(sort -u "$1"))
+  if [ -n "$kept" ]; then
+    printf '%s\n' "$kept" >"$NCBI_GFF_PENDING.tmp"
+    mv "$NCBI_GFF_PENDING.tmp" "$NCBI_GFF_PENDING"
+    log "Gene tracks still owed a derivation from a new NCBI GFF, retried next run: $(paste -sd ' ' "$NCBI_GFF_PENDING")"
+  else
+    rm -f "$NCBI_GFF_PENDING"
+  fi
+}
 
 # Usage guard shared by the per-assembly scripts, all of which take a list of
 # assembly directories as their arguments.
@@ -142,9 +172,11 @@ _report_assembly_timing() {
 # caller's `set -e` must see the failure, so the status is returned. A non-empty
 # one means lenient, and is what the failure report is titled with.
 #
-# When ASSEMBLY_FAILURES_FILE is set, the name of every assembly whose job failed
-# is appended to it. make.sh reads it to leave those assemblies unstamped, since
-# a failed job also skipped every table after the one that failed.
+# When ASSEMBLY_FAILURES_FILE is set, the name of every assembly whose job is not
+# on record as succeeding is appended to it, which covers a job that failed and
+# one parallel never started. make.sh reads it to leave those assemblies
+# unstamped, since a failed job also skipped every table after the one that
+# failed.
 _run_assembly_jobs() {
   local fn="$1" label="$2"
   shift 2
@@ -155,8 +187,9 @@ _run_assembly_jobs() {
     _assembly_job "$fn" ::: "$@" || status=$?
   _report_assembly_timing "${label:-$fn}" "$joblog"
   if [ -n "${ASSEMBLY_FAILURES_FILE:-}" ]; then
-    awk -F'\t' 'NR > 1 && ($7 != 0 || $8 != 0) { name = $NF; sub(/.*\//, "", name); print name }' \
-      "$joblog" >>"$ASSEMBLY_FAILURES_FILE"
+    comm -23 <(printf '%s\n' "${@##*/}" | sort -u) \
+      <(awk -F'\t' 'NR > 1 && $7 == 0 && $8 == 0 { name = $NF; sub(/.*\//, "", name); print name }' \
+        "$joblog" | sort -u) >>"$ASSEMBLY_FAILURES_FILE"
   fi
   # Keeps the joblog only when it named failures, so the "full job log" the
   # report points at still exists -- same contract as run_parallel_reporting.
