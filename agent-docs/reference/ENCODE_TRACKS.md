@@ -55,6 +55,16 @@ stays, so saved sessions keep working.
 (1,046), with one subtrack per ENCODE file accession. The `encode`/`wgEncode`
 trackId prefix rule in `getTrackModifications.ts` drops them.
 
+**Two single tracks made of all the experiments** are exempt from that rule
+since 2026-12-27, as they add one track each: `wgEncodeReg4TfPeaks` (which
+factors bind at a place, hg38, labelled once zoomed to about 1 kb) and
+`encode4LongRnaTranscripts` (hg38 and mm10, which UCSC shows by default).
+`encodeCcreCombined` stays out, as `cCREregistry` is its ENCODE 4 version. Still
+missing, because they are golden-path tables the pipeline derives nothing from:
+"DNase Clusters" (`wgEncodeRegDnaseClustered`) and "TF Clusters"
+(`encRegTfbsClustered`, type `factorSource`). hg19 has no other summary of where
+factors bind.
+
 ## Why the individual experiments stay out
 
 We prototyped them as lazily loaded `JB2TrackHubConnection`s, one per root

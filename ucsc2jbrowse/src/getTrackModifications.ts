@@ -44,6 +44,11 @@ const specializedTypes = new Set(['pgSnp'])
 //
 // Eight tracks on one assembly (hg19 removedTracks holds 12,711 entries in
 // total), so this does not move what the rule is for.
+//
+// Nor are the last two experiments. Each is one track that ENCODE 4 made of all
+// of them: which factors bind at a place, over its ChIP-seq (hg38), and the
+// transcripts its long reads found (hg38, mm10), which UCSC shows by default.
+// encodeCcreCombined stays out, as cCREregistry is ENCODE 4's version of it.
 const keptDespiteEncodePrefix = new Set([
   'wgEncodeCrgMapabilityAlign24mer',
   'wgEncodeCrgMapabilityAlign36mer',
@@ -53,6 +58,8 @@ const keptDespiteEncodePrefix = new Set([
   'wgEncodeCrgMapabilityAlign100mer',
   'wgEncodeDukeMapabilityUniqueness20bp',
   'wgEncodeDukeMapabilityUniqueness35bp',
+  'wgEncodeReg4TfPeaks',
+  'encode4LongRnaTranscripts',
 ])
 
 const specializedTrackIds = new Set([
