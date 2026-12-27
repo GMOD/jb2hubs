@@ -765,10 +765,12 @@ What its map and graph say:
   list, a cited allele named where each member's own change is the allele at its
   own place and size. Where two drawn rows would share a name, they name every
   change, then where each change and each stretch without a call lies ("adds 82
-  kb at 161.61 Mb"), to the bp where that still repeats. A mark's hover gives
-  its members' own sizes to three figures, one where all agree, else least to
-  most ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and no row
-  counts them. A sidecar reading keeps the older merging (`panelRows`).
+  kb at 161.61 Mb"), to one figure more than the ruler's where that still
+  repeats, and else to the bp. "Unknown at" stands once for all of a row's
+  places ("unknown at 103.62, 103.68 and 103.72 Mb"). A mark's hover gives its
+  members' own sizes to three figures, one where all agree, else least to most
+  ("2.6–2.61 kb replaced by 2.61 kb"). The rest are in no row, and no row counts
+  them. A sidecar reading keeps the older merging (`panelRows`).
 - **A row is grey over every stretch its haplotypes have no call over, and over
   nothing else** (`noCallsIn`, `noCallsAt`, 2026-12-27), whether or not another
   haplotype has a change there.
