@@ -204,9 +204,9 @@ const citesAllele = (
 // The lane a lanes launch opens on: the picked one, else the first row's that
 // carries a cited allele, so the allele the page's card tells of is on top
 export const leadHaplotype = (
-  panel: Pick<StructuralPanel, 'rows' | 'alleleNames'> | undefined,
+  panel: Pick<StructuralPanel, 'rows' | 'alleleNames'>,
   picked?: string,
-) => picked ?? panel?.rows.find(r => citesAllele(panel, r))?.haplotype
+) => picked ?? panel.rows.find(r => citesAllele(panel, r))?.haplotype
 
 // The row lit in the graph before any is clicked: the commonest that carries a
 // cited allele, else the commonest with a change the graph can place. CFH /

@@ -981,6 +981,13 @@ over `hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
 opened; the header's "Multiway synteny ↗" opens the same lanes in jbrowse-web,
 with the gene and annotation rows, and puts the picked row first.
 
+- **A row that is unknown up to the window's first or last base has no lane**
+  (`lanedRows`, 2026-12-27), in the fold or in JBrowse. At NPHP1 the lane of
+  HG00097#1 ended after 15 of 130 kb, and at DEFB that of HG00097#2 was its
+  other copy, 4 Mb away, with SPAG11B and DEFB103B under hg38's SPAG11A and
+  DEFB103A. Where no row is left there is no fold and no link, and picking such
+  a row leaves the lanes as they are. A row unknown only inside the window keeps
+  its lane: its walk has both edges.
 - **The lanes are a page of their own, framed.** `website/pangenome-lanes/` is a
   separate Vite build of `@jbrowse/react-linear-genome-view2`,
   `@jbrowse/display-ui`'s `TrackStack`,

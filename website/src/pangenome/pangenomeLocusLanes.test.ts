@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { KEY_ROW } from 'hubtools/lanePitch'
+import { KEY_ROW, lanePitch } from 'hubtools/lanePitch'
 
 import { parseLanesQuery } from '../../pangenome-lanes/src/lanesQuery.ts'
 import { parseRowsTsv, rowsModule } from './build/pangenomeAmy1Page.ts'
@@ -30,6 +30,7 @@ import {
   referenceStretch,
   rowSpan,
 } from './pangenomeLocusLanes.ts'
+import { changeKey } from './pangenomePanels.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 
 import type { RegionAnswer } from './pangenomeAnswer.ts'
@@ -303,6 +304,84 @@ test('a window typed over AMY1 opens no lanes, since its walks pair the wrong co
   const beside = { ...over, region: { chrom, start: end, end: end + 9000 } }
   assert.ok(lanesFold(HPRC_DATASET, beside, { unplaced: false })?.launchUrl)
   assert.ok(lanesLaunch(HPRC_DATASET, beside))
+})
+
+// NPHP1's lane of HG00097#1 ended after 15 of 130 kb, and at DEFB the lane of
+// HG00097#2 was its other copy, 4 Mb away
+test('a row that is unknown up to an edge of the window has no lane, in the fold or in JBrowse', () => {
+  const region = { chrom: 'chr2', start: 1000, end: 9000 }
+  const row = (haplotype: string, ...unknown: [number, number][]) => ({
+    haplotype,
+    members: [haplotype],
+    label: unknown.length > 0 ? 'unknown' : '',
+    marks: unknown.map(([start, end], site) => ({
+      kind: 'uncalled' as const,
+      site,
+      start,
+      end,
+    })),
+  })
+  const within = row('WITHIN#1', [1001, 8999])
+  const middle = row('MIDDLE#1', [2000, 3000], [4000, 5000])
+  const toStart = row('START#1', [1000, 1200])
+  const toEnd = row('END#1', [3000, 4000], [8000, 9000])
+  const shown = (
+    rows: ReturnType<typeof row>[],
+    picked?: string,
+    alleleNames: Record<string, string> = {},
+  ) => {
+    const answer = {
+      region,
+      genes: [],
+      named: [],
+      alleles: [],
+      launches: [],
+      reading: { panel: { rows, alleleNames, floorBp: 1000 } },
+    } as unknown as RegionAnswer
+    const fold = lanesFold(HPRC_DATASET, answer, { unplaced: false, picked })
+    const launch = lanesLaunch(HPRC_DATASET, answer, picked)
+    const frame = fold && parseLanesQuery(fold.src.slice(fold.src.indexOf('?')))
+    const track = parseLaunch(
+      launch ?? 'https://x/?session=spec-{"views":[]}',
+    ).views[0]?.tracks.at(-1)
+    assert.equal(fold?.launchUrl, launch)
+    assert.equal(
+      fold?.expectedHeight,
+      frame && lanePitch(true) * (frame.lanes.length + 1),
+    )
+    return {
+      fold: frame?.lanes.map(l => l.haplotype),
+      foldTop: frame?.first,
+      jbrowse: typeof track === 'object' ? track.rows?.kept : undefined,
+      jbrowseTop: typeof track === 'object' ? track.rows?.sort : undefined,
+    }
+  }
+  const both = (lanes: string[], top?: string) => ({
+    fold: lanes,
+    foldTop: top,
+    jbrowse: lanes,
+    jbrowseTop: top && [top],
+  })
+  const rows = [row('REF#1'), toEnd, middle, toStart, within]
+  const lanes = ['REF#1', 'MIDDLE#1', 'WITHIN#1']
+  assert.deepEqual(shown(rows), both(lanes))
+  assert.deepEqual(
+    shown(rows, 'MIDDLE#1'),
+    both(['MIDDLE#1', 'REF#1', 'WITHIN#1'], 'MIDDLE#1'),
+  )
+  // a pick of a row without a lane leaves the others as they are
+  assert.deepEqual(shown(rows, 'START#1'), both(lanes))
+  const cited = Object.fromEntries(
+    within.marks.map(m => [changeKey(m), 'an allele']),
+  )
+  assert.deepEqual(shown(rows, 'START#1', cited), shown(rows, undefined, cited))
+  // where no row is left there is no fold and no link
+  assert.deepEqual(shown([toEnd, toStart]), {
+    fold: undefined,
+    foldTop: undefined,
+    jbrowse: undefined,
+    jbrowseTop: undefined,
+  })
 })
 
 test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locus without its own lanes sets a row height', () => {
