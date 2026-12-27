@@ -213,6 +213,10 @@ export function longOutliers(rows: OrthologRow[]) {
   return rows.filter(r => r.end - r.start > 2 * median)
 }
 
+// NCBI knows no gene by that name, as against NCBI failing: the assembler
+// Lambda answers the first with a 404
+export class GeneNotFoundError extends Error {}
+
 export async function assembleNeighborhood(
   query: string,
   refTaxonId: number,
@@ -223,7 +227,7 @@ export async function assembleNeighborhood(
 ): Promise<Neighborhood> {
   const queryGeneId = await resolveGeneId(query, refTaxonId)
   if (!queryGeneId) {
-    throw new Error(`no gene found for "${query}"`)
+    throw new GeneNotFoundError(`no gene found for "${query}"`)
   }
   const queryRows = await fetchOrthologRows(queryGeneId)
   const queryRef = queryRows.find(r => r.taxonId === refTaxonId)

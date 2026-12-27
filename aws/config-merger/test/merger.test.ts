@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   addRelativeUris,
   cachedConfig,
+  configCache,
+  handler,
   idToConfigUrl,
   mergedResponse,
 } from '../src/index.ts'
@@ -621,5 +623,64 @@ describe('mergedResponse', () => {
     const res = mergedResponse(body, 'gzip')
     expect(res.headers['Cache-Control']).toBe('public, max-age=3600')
     expect(res.headers.Vary).toBe('Accept-Encoding')
+  })
+})
+
+describe('handler hubIds', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    configCache.clear()
+  })
+
+  async function get(hubIds: string, status = 200) {
+    const fetched: string[] = []
+    vi.stubGlobal('fetch', (url: string) => {
+      fetched.push(url)
+      return Promise.resolve(new Response('{"assemblies":[]}', { status }))
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const response = await handler({
+      requestContext: { http: { method: 'GET' } },
+      queryStringParameters: { hubIds, createDefaultSession: 'false' },
+      headers: {},
+    } as unknown as Parameters<typeof handler>[0])
+    return { response, fetched }
+  }
+
+  it('refuses an id that would name another path, fetching nothing', async () => {
+    for (const hubIds of ['../x?y=', 'hg38,a/b', 'hg38,', 'GCF_1.x']) {
+      const { response, fetched } = await get(hubIds)
+      expect(response).toMatchObject({
+        statusCode: 400,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      })
+      expect(fetched).toEqual([])
+    }
+  })
+
+  it('refuses more genomes than the cap, counting each once', async () => {
+    const ids = Array.from({ length: 31 }, (_, i) => `db${i}`)
+    expect((await get(ids.join(','))).response).toMatchObject({
+      statusCode: 400,
+    })
+    const repeated = await get(Array<string>(40).fill('hg38').join(','))
+    expect(repeated.response).toMatchObject({ statusCode: 200 })
+    expect(repeated.fetched).toHaveLength(1)
+  })
+
+  it('answers 404 for a hub with no config', async () => {
+    expect((await get('nosuchdb', 404)).response).toMatchObject({
+      statusCode: 404,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  })
+
+  it('drops expired configs when it stores one', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}')))
+    await cachedConfig('https://jbrowse.org/ucsc/a/config.json', 0)
+    await cachedConfig('https://jbrowse.org/ucsc/b/config.json', 2 * 3600_000)
+    expect([...configCache.keys()]).toEqual([
+      'https://jbrowse.org/ucsc/b/config.json',
+    ])
   })
 })

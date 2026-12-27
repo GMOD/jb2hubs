@@ -1,7 +1,12 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { nearestNeighbours, searchPlace } from './neighborhood.ts'
+import {
+  GeneNotFoundError,
+  assembleNeighborhood,
+  nearestNeighbours,
+  searchPlace,
+} from './neighborhood.ts'
 
 function report(
   geneId: string,
@@ -64,4 +69,10 @@ test('an unplaced scaffold is searched by accession alone', () => {
     searchPlace('17', 'NC_000017.11'),
     '(17[chromosome]+OR+NC_000017.11[All+Fields])',
   )
+})
+
+// the assembler Lambda answers this one with a 404 and any other failure a 502
+test('a name NCBI knows no gene by throws GeneNotFoundError', async t => {
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(new Response('{}')))
+  await assert.rejects(assembleNeighborhood('NOSUCH', 9606), GeneNotFoundError)
 })

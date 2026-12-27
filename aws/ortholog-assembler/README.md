@@ -25,8 +25,9 @@ Responses carry `X-Assembler-Cache: HIT|MISS` (not `X-Cache`, which API
 Gateway's edge overwrites with its own) and
 `Cache-Control: public, max-age=86400`. A request outside the form's vocabulary
 — `ref` not a positive integer, `flank` or `maxAnchors` not one of the offered
-values — is a 400 with a `message`, and so is a gene NCBI does not know (502).
-The client shows that message verbatim.
+values, or a `gene` over 100 characters — is a 400 with a `message`. A gene NCBI
+does not know is a 404 and any other failure a 502, each with a `message` the
+client shows verbatim.
 
 ## Known risk: the 29 s integration limit
 
@@ -34,9 +35,12 @@ A REST API Gateway integration times out at **29 s**, and the function's own
 timeout is 120 s. A cold miss is ~15 serialized NCBI calls at 350 ms minimum
 (110 ms with a key), so it normally finishes in 10–20 s, but a slow NCBI puts a
 miss past 29 s: the caller gets a 504 while the Lambda keeps assembling and
-writes the cache. The client retries once after 5 s for exactly that case.
-Measure how often it happens in CloudWatch (function duration against the 29 s
-line) before changing either timeout.
+writes the cache. The client retries once after 5 s for exactly that case. With
+a month-old answer in hand the Lambda waits 25 s for the rebuild and then serves
+the old one. Lambda freezes the unfinished rebuild once it has answered, so a
+gene that always takes longer than that may keep its old answer until the bucket
+expires it. Measure how often it happens in CloudWatch (function duration
+against the 29 s line) before changing either timeout.
 
 ## Deploy
 
