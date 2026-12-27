@@ -75,7 +75,8 @@ async function carrierGenes(
       lines.push(line)
     },
   })
-  return parseBedGenes(lines)
+  // the page names coding genes alone, on the reference too
+  return parseBedGenes(lines).filter(gene => gene.coding.length > 0)
 }
 
 // A loop is left unnamed where its files cannot be read, and is drawn still
