@@ -1,3 +1,4 @@
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda'
 import {
   GetObjectCommand,
   NoSuchKey,
@@ -13,7 +14,6 @@ import {
   GeneNotFoundError,
   assembleNeighborhood,
 } from '../../../website/src/components/neighborhood.ts'
-import { within } from '../../../website/src/lib/delay.ts'
 
 import type { APIGatewayProxyResultV2 } from 'aws-lambda'
 
@@ -24,6 +24,9 @@ interface ApiEvent {
   httpMethod?: string
   requestContext?: { http?: { method?: string } }
   queryStringParameters?: Record<string, string | undefined> | null
+  // This function's own call to itself, which API Gateway cannot send: a
+  // request's query and body arrive inside the fields above
+  rebuild?: Params
 }
 
 // The assembler logic is imported verbatim from the website package (esbuild
@@ -32,6 +35,7 @@ interface ApiEvent {
 // the durable S3 cache around it.
 
 const s3 = new S3Client({})
+const lambda = new LambdaClient({})
 const BUCKET = process.env.CACHE_BUCKET
 // Bump when the assembler's output or its gene resolution changes, or a cached
 // answer from the old code is served as a HIT forever. v3: resolveGeneId stopped
@@ -47,14 +51,15 @@ const BUCKET = process.env.CACHE_BUCKET
 // goes last.
 const PREFIX = 'neighborhood/v7'
 
-// NCBI moves species to new assemblies and adds ortholog calls, so an answer is
-// rebuilt once it is a month old: TP53's differed from live NCBI in 12 of about
+// NCBI moves species to new assemblies and adds ortholog calls, so the first
+// request for a month-old answer gets it as it is and has it rebuilt: TP53's differed from live NCBI in 12 of about
 // 666 species after 37 days, 6 of them on superseded assemblies.
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
-// A rebuild normally takes 10-20 s and API Gateway gives up at 29 s, so past
-// this an old answer in hand is served rather than lost to a 504.
-const STALE_REBUILD_MS = 25_000
+// How long a browser keeps an answer. An old one is asked for again soon, when
+// its rebuild, normally 10-20 s, is there.
+const KEEP_S = 86_400
+const KEEP_OLD_S = 60
 
 // Far past any gene symbol or locus tag, and keeps the cache key under S3's
 // 1024 bytes however it encodes.
@@ -148,63 +153,69 @@ async function writeCache(key: string, body: string) {
   }
 }
 
-// A month-old answer is rebuilt, and served as it stands when the rebuild
-// fails: NCBI being down is no reason to lose a figure that drew yesterday.
-async function rebuild(params: Params, key: string, stale: string | undefined) {
-  try {
-    const neighborhood = await assembleNeighborhood(params.gene, params.ref, {
-      flankBp: params.flankBp,
-      maxAnchors: params.maxAnchors,
-    })
-    const body = JSON.stringify(neighborhood)
-    await writeCache(key, body)
-    return { body, hit: false }
-  } catch (error) {
-    if (stale === undefined) {
-      throw error
-    }
-    console.error(
-      'ortholog-assembler rebuild failed, serving the old answer:',
-      error,
-    )
-    return { body: stale, hit: true }
-  }
+async function assemble({ gene, ref, flankBp, maxAnchors }: Params) {
+  return JSON.stringify(
+    await assembleNeighborhood(gene, ref, { flankBp, maxAnchors }),
+  )
 }
 
-// The rebuild is not cancelled, but Lambda freezes it once the answer is sent,
-// so its cache write may wait for a later request or never happen.
-async function rebuildInTime(params: Params, key: string, stale: string) {
-  try {
-    return await within(
-      rebuild(params, key, stale),
-      STALE_REBUILD_MS,
-      'rebuild',
-    )
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'TimeoutError')) {
-      throw error
-    }
-    console.error('ortholog-assembler:', error.message)
-    return { body: stale, hit: true }
-  }
+// A call of its own, since Lambda freezes whatever is unfinished once a request
+// is answered
+async function rebuildLater(params: Params) {
+  await lambda.send(
+    new InvokeCommand({
+      FunctionName: process.env.AWS_LAMBDA_FUNCTION_NAME,
+      InvocationType: 'Event',
+      Payload: JSON.stringify({ rebuild: params } satisfies ApiEvent),
+    }),
+  )
 }
 
-function ok(body: string, hit: boolean) {
+const live = { readCache, writeCache, assemble, rebuildLater }
+
+function ok(body: string, cache: 'HIT' | 'MISS' | 'STALE') {
   return {
     statusCode: 200,
     headers: {
       ...json,
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': `public, max-age=${cache === 'STALE' ? KEEP_OLD_S : KEEP_S}`,
       // Not `X-Cache`: API Gateway's edge overwrites that one with its own.
-      'X-Assembler-Cache': hit ? 'HIT' : 'MISS',
+      'X-Assembler-Cache': cache,
     },
     body,
   }
 }
 
-export const handler = async (
+async function answer(params: Params, io: typeof live) {
+  const key = cacheKey(params)
+  const cached = await io.readCache(key)
+  if (!cached) {
+    const body = await io.assemble(params)
+    await io.writeCache(key, body)
+    return ok(body, 'MISS')
+  }
+  if (!cached.fresh) {
+    // the old answer is still one where its rebuild cannot start
+    await io.rebuildLater(params).catch((error: unknown) => {
+      console.error('ortholog-assembler: no rebuild started:', error)
+    })
+  }
+  return ok(cached.body, cached.fresh ? 'HIT' : 'STALE')
+}
+
+export async function respond(
   event: ApiEvent,
-): Promise<APIGatewayProxyResultV2> => {
+  io = live,
+): Promise<APIGatewayProxyResultV2 | undefined> {
+  if (event.rebuild) {
+    // A failure is thrown for Lambda to try again, twice, and leaves the old
+    // answer in the cache
+    await io.writeCache(
+      cacheKey(event.rebuild),
+      await io.assemble(event.rebuild),
+    )
+    return undefined
+  }
   const method = event.requestContext?.http?.method ?? event.httpMethod ?? 'GET'
   if (method === 'OPTIONS') {
     return { statusCode: 200, headers: cors, body: '' }
@@ -229,17 +240,9 @@ export const handler = async (
       }),
     }
   }
-  const { params } = parsed
-  const key = cacheKey(params)
 
   try {
-    const cached = await readCache(key)
-    const answer = !cached
-      ? await rebuild(params, key, undefined)
-      : cached.fresh
-        ? { body: cached.body, hit: true }
-        : await rebuildInTime(params, key, cached.body)
-    return ok(answer.body, answer.hit)
+    return await answer(parsed.params, io)
   } catch (error) {
     console.error('ortholog-assembler error:', error)
     return {
@@ -252,3 +255,5 @@ export const handler = async (
     }
   }
 }
+
+export const handler = (event: ApiEvent) => respond(event)

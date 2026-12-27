@@ -21,7 +21,7 @@ GET /ortholog-set?gene=672&ref=9606[&flank=150000&maxAnchors=11]    (a GeneID, o
 -> { query, anchors[], species[]  (tree-ordered, coords+strand), tree }
 ```
 
-Responses carry `X-Assembler-Cache: HIT|MISS` (not `X-Cache`, which API
+Responses carry `X-Assembler-Cache: HIT|MISS|STALE` (not `X-Cache`, which API
 Gateway's edge overwrites with its own) and
 `Cache-Control: public, max-age=86400`. A request outside the form's vocabulary
 — `ref` not a positive integer, `flank` or `maxAnchors` not one of the offered
@@ -29,18 +29,22 @@ values, or a `gene` over 100 characters — is a 400 with a `message`. A gene NC
 does not know is a 404 and any other failure a 502, each with a `message` the
 client shows verbatim.
 
+An answer over 30 days old is served at once as `X-Assembler-Cache: STALE`, for
+a browser to keep 60 s, and the Lambda calls itself to rebuild it
+(`InvocationType: Event`, with `{ rebuild: params }`). It is a call of its own
+because Lambda freezes whatever is unfinished once a request is answered: until
+2026-12-27 the visitor waited up to 25 s for the rebuild, and one that took
+longer was lost.
+
 ## Known risk: the 29 s integration limit
 
 A REST API Gateway integration times out at **29 s**, and the function's own
 timeout is 120 s. A cold miss is ~15 serialized NCBI calls at 350 ms minimum
 (110 ms with a key), so it normally finishes in 10–20 s, but a slow NCBI puts a
 miss past 29 s: the caller gets a 504 while the Lambda keeps assembling and
-writes the cache. The client retries once after 5 s for exactly that case. With
-a month-old answer in hand the Lambda waits 25 s for the rebuild and then serves
-the old one. Lambda freezes the unfinished rebuild once it has answered, so a
-gene that always takes longer than that may keep its old answer until the bucket
-expires it. Measure how often it happens in CloudWatch (function duration
-against the 29 s line) before changing either timeout.
+writes the cache. The client retries once after 5 s for exactly that case.
+Measure how often it happens in CloudWatch (function duration against the 29 s
+line) before changing either timeout.
 
 ## Deploy
 

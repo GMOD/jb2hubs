@@ -66,7 +66,9 @@ for spec in combinedTracks/*.json; do
   node src/combinedTracks.ts sources "$db" "$tracks_json" >"$list"
   if [ "$SKIP_RSYNC" = false ] && [ -s "$list" ]; then
     cut -f3 "$list" | sort -u >"$list.files"
-    if ! rsync_ok --timeout=600 -a --files-from="$list.files" \
+    if hgdownload_resting; then
+      log "hgdownload is refusing us; combining $db's copies on disk"
+    elif ! rsync_ok --timeout=600 -a --files-from="$list.files" \
       rsync://hgdownload.cse.ucsc.edu/gbdb/ "$gbdb_dir/"; then
       log "rsync of $db's combined sources failed; combining the copies on disk"
     fi
