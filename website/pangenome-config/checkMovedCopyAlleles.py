@@ -2,8 +2,7 @@
 
 It shares no code with the filter, and reads no runs: what it holds the filter to are the list, the
 skips that the list was made from (skips.cpp), the spans of the walk file's rows and the callset
-itself. Each genotype taken away has to
-be of one of these kinds, or it is left over:
+itself. Each genotype taken away has to be of one of these kinds, or it is left over:
 
   1  on the list     the haplotype is on a line within a bubble's length (NEAR) of the record
   3a walked          a loss of 1 kb or more of which the rows of the haplotype's walks span at least
@@ -102,8 +101,11 @@ def kind(h, start, out, put):
     end = start + len(out)
     if any(low - NEAR <= end and start <= high + NEAR for low, high, *_ in on_line[h]):
         return '1 on the list'
-    if len(out) - len(put) >= 1000 and bases(start, end, spanned[h]) - bases(start, end, skipped[h]) >= len(out) / 2:
-        return '3a walked'
+    if len(out) - len(put) >= 1000:
+        # a row spans a skip inside it. One from row to row is spanned by none
+        inside = [skip for skip in skipped[h] if any(low <= skip[0] and skip[1] <= high for low, high in spanned[h])]
+        if bases(start, end, spanned[h]) - bases(start, end, inside) >= len(out) / 2:
+            return '3a walked'
     return None
 
 
@@ -141,7 +143,8 @@ for f in source:
     if kept:
         new = [allele for _, allele in genotypes(names, kept.pop(0))]
         count['alleles cut'] += len(f[3]) - 1 != len(out)
-    elif re.search('N{10}', out):
+    # a gap that starts at POS has no base before it
+    elif re.search('N{10}', f[3].upper()[0] + out if f[3][0] in 'Nn' else out):
         count['record gone: 3c gap'] += 1
         count['  genotypes in them'] += sum(a == '1' for _, a in old)
         continue
