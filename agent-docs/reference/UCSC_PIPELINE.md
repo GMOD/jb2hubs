@@ -206,6 +206,11 @@ The one-pass builder changed three behaviours on purpose:
   straight there. In 600 kb of hg38 around BRCA1 that adds an entry for each of
   the 65 genes and 529 transcripts and nothing else. sacCer3 is left out, whose
   Ensembl ids are the locus tags NCBI's annotation is found by.
+- **A genome does not open on a partial refGene** (`refGeneIsPartial`, the same
+  test). 17 genomes opened with nothing on their gene track, as refGene has one
+  gene of bisBis1's and few of gorGor4's (2026-12-27). NCBI's GFF goes before
+  refGene and the predictions where there is no ncbiRefSeq: wuhCor1 opened
+  AUGUSTUS.
 - **The NCBI GFF and GENCODE files are hard links** into the built dir, matched
   by inode, instead of `jbrowse add-track --load copy` copies remade on every
   reprocess.

@@ -22,6 +22,14 @@ describe('defaultGeneTrackId', () => {
     )
   })
 
+  it("opens a UCSC db's NCBI annotation before predictions, as wuhCor1's", () => {
+    const names = ['augustusGene', 'refGene', 'ncbiRefSeqGff'] as const
+    assert.equal(
+      defaultGeneTrackId({ tracks: tracks(...names) }, 'a'),
+      'a-ncbiRefSeqGff',
+    )
+  })
+
   it('knows both spellings of AUGUSTUS', () => {
     for (const name of ['augustus', 'augustusGene']) {
       assert.equal(

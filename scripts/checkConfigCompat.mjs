@@ -22,6 +22,7 @@
 //   - a track, display or adapter type is one no loaded plugin registers
 //   - opening a track of some shape (track, display and adapter types) throws or brings
 //     up the error page
+//   - main logs that it dropped a setting (droppedSpellings.mjs)
 //   - (--offline-ucsc only) the assembly never loaded, so the session's view
 //     has no displayedRegions
 //
@@ -54,6 +55,7 @@ import { parseArgs } from 'node:util'
 import { launch } from 'puppeteer-core'
 
 import { resolveBuiltDir } from './builtDir.mjs'
+import { watchDroppedSpellings } from './droppedSpellings.mjs'
 import { findChrome } from './findChrome.mjs'
 
 // The hosts the shipped configs target: the latest v5 tag, replaced with each
@@ -383,6 +385,9 @@ function unopenedTracks(expected) {
 async function probe(browser, hostVersion, configUrl, declared, localBody) {
   const page = await browser.newPage()
   const errors = []
+  // the configs write main's spellings, so only main is held to them
+  const dropped =
+    hostVersion === 'main' ? watchDroppedSpellings(page) : new Set()
   page.on('pageerror', e => {
     errors.push(String(e).slice(0, 200))
   })
@@ -592,6 +597,7 @@ async function probe(browser, hostVersion, configUrl, declared, localBody) {
     result.threw = String(e).slice(0, 200)
   }
   result.pageErrors = [...new Set(errors)].slice(0, 4)
+  result.droppedSpellings = [...dropped]
   result.blockedRequests = blockedRequests
   await page.close()
   return result
@@ -675,6 +681,7 @@ for (const name of configNames) {
       r.unopenedSessionTracks?.length > 0 &&
         `its session did not open ${r.unopenedSessionTracks.join(', ')}`,
       ...(r.openFailures ?? []).map(f => `cannot open ${f}`),
+      ...r.droppedSpellings.map(s => `main dropped a setting: ${s}`),
       r.readableTracks !== undefined &&
         r.readableTracks < declared.trackCount &&
         `only ${r.readableTracks}/${declared.trackCount} tracks readable`,
