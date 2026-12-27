@@ -237,23 +237,42 @@ test('a window with nothing informative is one form', () => {
     },
   ])
   assert.deepEqual(result.unplaced, [])
-  assert.equal(result.nonReferenceMajority, 0)
 })
 
-// Haplotypes that all carry a deletion the reference lacks agree with each
-// other, not with the reference, and the result has to say which.
-test('a site the haplotypes share against the reference is counted', () => {
+// All 18 mouse assemblies are 6.6 kb shorter than GRCm39 at chr1:7,260,450,
+// and the row that held them read "Same length as GRCm39 (within 50 bp)"
+test('a change that every haplotype has is in each form', () => {
   const haplotypes = ['A#1', 'A#2', 'B#1', 'B#2']
-  const row = (genotypes: string) =>
-    parseSvStateRow(`chr1\t100\t200\tid\t1:-1700\t${genotypes}`)
-  const result = structuralForms(
-    [row('1111'), row('....'), row('0000')],
-    haplotypes,
-    3,
-  )
-  // the site nobody has a call at, which says so
-  assert.equal(result.informative, 1)
-  assert.equal(result.nonReferenceMajority, 2)
+  const read = (minCarriers: number, ...genotypes: string[]) =>
+    structuralForms(
+      genotypes.map((g, i) =>
+        parseSvStateRow(`chr1\t${i}000\t${i}900\tid${i}\t1:-${i + 1}00\t${g}`),
+      ),
+      haplotypes,
+      minCarriers,
+    )
+  const forms = (...genotypes: string[]) =>
+    read(1, ...genotypes).forms.map(f => [f.key, f.members.length, f.deltas])
+  assert.deepEqual(forms('1111'), [['1', 4, [-100]]])
+  assert.deepEqual(forms('1111', '0110'), [
+    ['10', 2, [-100]],
+    ['11', 2, [-200, -100]],
+  ])
+  assert.deepEqual(forms('vvvv'), [['v', 4, []]])
+  // where all but one have it that one is as the reference, or has no call
+  assert.deepEqual(forms('1110'), [
+    ['1', 3, [-100]],
+    ['0', 1, []],
+  ])
+  assert.deepEqual(forms('111.', '0000'), [
+    ['1', 3, [-100]],
+    ['.', 1, []],
+  ])
+  // too few for a form of their own make the site say nothing only where most
+  // are as the reference
+  assert.equal(read(3, '1110').informative, 1)
+  assert.equal(read(3, '1000').informative, 0)
+  assert.equal(read(3, '0000').informative, 0)
 })
 
 test('a state too few share for a row is a form of its own, its carriers counted rare', () => {

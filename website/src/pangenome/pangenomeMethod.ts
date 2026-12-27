@@ -41,7 +41,7 @@ const formsSaid = ({ svStatesCalls }: PangenomeDataset) =>
 function noCallSaid(dataset: PangenomeDataset) {
   const { label } = dataset.reference
   return dataset.svStatesCalls === undefined
-    ? `its walk does not cover that stretch of ${label}, or crosses a gap in the assembly, a gap in ${label} or a part of the assembly that the graph left out${listsMovedCopies(dataset) ? ', or skips a stretch that the assembly has near by' : ''}`
+    ? `its walk covers that stretch of ${label} twice or not at all, or crosses a gap in the assembly, a gap in ${label} or a part of the assembly that the graph left out${listsMovedCopies(dataset) ? ', or skips a stretch that the assembly has near by' : ''}`
     : dataset.svStatesCalls === 'minigraph --call'
       ? `it does not align well across that site, there is a gap in the assembly or in ${label} there, or another change lies too close to tell the two apart`
       : 'it does not align across that site'

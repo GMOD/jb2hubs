@@ -271,14 +271,15 @@ function graphRule({ rows, graph, departures, region }) {
   const other = aligned.filter(h => !inRows.has(h.haplotype)).length
   const { reference, of } = routes(graph)
   const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
-  const referenceRow = rows[0]
+  // the row with no change, which a window where every haplotype has one lacks
+  const referenceRow = rows.find(r => r.marks.length === 0)
   const referenceTakes = taken(referenceRow?.members ?? [])
   const offRoute = (referenceRow?.members ?? []).filter(h =>
     [...(of.get(h) ?? [])].some(m => !reference.has(m)),
   )
-  const beyond = rows
-    .slice(1)
-    .filter(r => [...taken(r.members)].some(m => !referenceTakes.has(m)))
+  const beyond = rows.filter(r =>
+    [...taken(r.members)].some(m => !referenceTakes.has(m)),
+  )
   return [
     ...(other >= UNPLACED_SHARE * aligned.length
       ? [
@@ -584,7 +585,11 @@ const readMap = page =>
       rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(b => {
         const square = b.querySelector('.ui-swatch')
         return {
-          name: b.querySelector('.ui-lane-name')?.textContent ?? '',
+          // drawn with a no-break space before each unit (unitsTied)
+          name: (b.querySelector('.ui-lane-name')?.textContent ?? '').replace(
+            /\s/g,
+            ' ',
+          ),
           about: b.getAttribute('aria-label') ?? '',
           button: b.matches('button'),
           disabled: b.getAttribute('aria-disabled') === 'true',
@@ -1187,8 +1192,8 @@ async function checkGraph(page, example, opened, facts) {
   const count = (await page.$$('.ui-lanes .ui-lane-btn')).length
   for (let i = 0; i < count; i++) {
     const button = (await page.$$('.ui-lanes .ui-lane-btn'))[i]
-    const name = await button.evaluate(
-      b => b.querySelector('.ui-lane-name')?.textContent ?? '',
+    const name = await button.evaluate(b =>
+      (b.querySelector('.ui-lane-name')?.textContent ?? '').replace(/\s/g, ' '),
     )
     const before = await graphState(page)
     await button.click()

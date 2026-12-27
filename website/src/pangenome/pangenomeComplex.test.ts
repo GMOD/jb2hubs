@@ -121,7 +121,6 @@ const rowsOf = (forms: StructuralForm[]) =>
     unplaced: [],
     pastEdge: [],
     rareCarriers: [],
-    nonReferenceMajority: 0,
     minCarriers: 5,
     floorBp: 50,
     written: { start: 0, end: 100_000 },

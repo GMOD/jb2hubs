@@ -441,27 +441,44 @@ export async function regionAnswer(
 export const rowsFocusable = (dataset: PangenomeDataset) =>
   Boolean(dataset.walksUrl)
 
+// The page's rows that have a lane. One whose haplotypes are unknown up to an
+// edge of the window has none: a lane of theirs ends short of it, or lies on
+// another copy, as HG00097#2's at 12.02 Mb drew SPAG11B and DEFB103B under
+// hg38's SPAG11A and DEFB103A
+const lanedRows = ({ region, reading }: RegionAnswer) =>
+  (reading?.panel?.rows ?? []).filter(
+    r =>
+      !r.marks.some(
+        m =>
+          m.kind === 'uncalled' &&
+          (m.start <= region.start || m.end >= region.end),
+      ),
+  )
+
+// The lane put on top: the picked row's, where it has one
+function topLane(answer: RegionAnswer, picked?: string) {
+  const rows = lanedRows(answer)
+  return leadHaplotype(
+    { rows, alleleNames: answer.reading?.panel?.alleleNames ?? {} },
+    rows.find(r => r.haplotype === picked)?.haplotype,
+  )
+}
+
 export function syntenyLanes(
-  { reading }: RegionAnswer,
+  answer: RegionAnswer,
   referenceLabel: string,
   picked?: string,
 ) {
-  const panel = reading?.panel
-  const lead = leadHaplotype(panel, picked)
-  const forms = (panel?.rows ?? []).flatMap(r =>
-    r.haplotype && panel
-      ? [
-          {
-            haplotype: r.haplotype,
-            alike: r.members.length,
-            name: r.label || referenceRowLabel(panel, referenceLabel),
-          },
-        ]
-      : [],
-  )
+  const { floorBp } = answer.reading?.panel ?? {}
+  const top = topLane(answer, picked)
+  const lanes = lanedRows(answer).map(r => ({
+    haplotype: r.haplotype,
+    alike: r.members.length,
+    name: r.label || referenceRowLabel({ floorBp }, referenceLabel),
+  }))
   return [
-    ...forms.filter(f => f.haplotype === lead),
-    ...forms.filter(f => f.haplotype !== lead),
+    ...lanes.filter(l => l.haplotype === top),
+    ...lanes.filter(l => l.haplotype !== top),
   ].slice(0, MAX_LANES)
 }
 
@@ -501,7 +518,7 @@ export function lanesLaunch(
       label: answer.title ?? formatRegion(answer.region),
     },
     lanes.map(l => l.haplotype),
-    leadHaplotype(answer.reading?.panel, picked),
+    topLane(answer, picked),
     Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
   )
 }
@@ -518,7 +535,7 @@ export function lanesFrameUrl(
         dataset,
         answer.region,
         labelledLanes(dataset, answer, picked),
-        leadHaplotype(answer.reading?.panel, picked),
+        topLane(answer, picked),
       )
 }
 

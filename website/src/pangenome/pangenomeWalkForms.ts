@@ -849,7 +849,6 @@ export function formsOfWalks(
     unplaced: result.unplaced.concat(written.notWhole),
     pastEdge: result.pastEdge.concat(written.notWhole),
     rareCarriers: [],
-    nonReferenceMajority: 0,
     minCarriers: result.minCarriers,
     floorBp: result.floorBp,
     leftOut: referenceLeftOut(

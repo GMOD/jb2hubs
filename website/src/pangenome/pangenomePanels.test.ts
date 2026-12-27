@@ -15,6 +15,7 @@ import {
   formLabel,
   graphRow,
   leadHaplotype,
+  litRows,
   plainName,
   structuralPanel,
 } from './pangenomePanels.ts'
@@ -31,12 +32,16 @@ import type { LaneConfig } from './pangenomePanels.ts'
 import type { StructuralForm } from './pangenomeSvStates.ts'
 import type { Departure } from '@gmod/gfa-tabix'
 
-// n haplotypes, one form each, over enough sites to tell them apart
-function forms(n: number, share = 5) {
-  const haplotypes = Array.from({ length: n * share }, (_, i) => `HG${i}#1`)
+// n forms of `share` haplotypes, each with a change of its own, and
+// `unchanged` haplotypes with none
+function forms(n: number, share = 5, unchanged = 0) {
+  const haplotypes = Array.from(
+    { length: n * share + unchanged },
+    (_, i) => `HG${i}#1`,
+  )
   const sites = Array.from({ length: n }, (_, site) =>
     parseSvStateRow(
-      `chr1\t100\t200\tsite${site}\t1:-1700\t${haplotypes
+      `chr1\t${10_000 * site}\t${10_000 * site + 1700}\tsite${site}\t1:-1700\t${haplotypes
         .map((_haplotype, i) => (Math.floor(i / share) === site ? '1' : '0'))
         .join('')}`,
     ),
@@ -53,6 +58,15 @@ test('a window with few forms draws every one, a busier one the largest', () => 
     structuralPanel(forms(COMPLETE_PANEL_SIZE + 1))!.lanes.length,
     PANEL_SIZE,
   )
+})
+
+test('a map draws up to ten rows, the one with no change among them, and of more the eight largest', () => {
+  const drawn = (n: number, unchanged: number) =>
+    structuralPanel(forms(n, 5, unchanged))!.rows.length
+  assert.equal(drawn(COMPLETE_PANEL_SIZE, 0), COMPLETE_PANEL_SIZE)
+  assert.equal(drawn(COMPLETE_PANEL_SIZE - 1, 1), COMPLETE_PANEL_SIZE)
+  assert.equal(drawn(COMPLETE_PANEL_SIZE + 1, 0), PANEL_SIZE)
+  assert.equal(drawn(COMPLETE_PANEL_SIZE, 1), PANEL_SIZE)
 })
 
 test('a lane says how many haplotypes it stands for, largest first', () => {
@@ -457,18 +471,34 @@ test('a form fewer than minCarriers share has no lane', () => {
     panel.lanes.map(l => l.label),
     ['4 kb shorter'],
   )
-  assert.deepEqual(panel.rows[0], {
-    members: [],
-    shares: 0,
-    structure: 'ref',
-    label: '',
-    marks: [],
-    titles: [],
-  })
   assert.deepEqual(
-    panel.rows.slice(1).map(r => r.label),
+    panel.rows.map(r => r.label),
     ['4 kb shorter'],
   )
+})
+
+// Mouse's Nlrp1, where no assembly has GRCm39's length, drew "Same length as
+// GRCm39 (within 50 bp)" over its rows
+test('the row with no change is drawn only where a haplotype is in it', () => {
+  const rows = (genotypes: string) =>
+    structuralPanel(
+      structuralForms(
+        [parseSvStateRow(`chr1\t100\t1800\tid\t1:-1700,2:-900\t${genotypes}`)],
+        ['A#1', 'A#2', 'B#1', 'B#2'],
+        1,
+      ),
+    )?.rows.map(r => [r.label, r.haplotype, r.shares])
+  assert.deepEqual(rows('1112'), [
+    ['1.7 kb shorter', 'A#1', 3],
+    ['900 bp shorter', 'B#2', 1],
+  ])
+  assert.deepEqual(rows('1102'), [
+    ['', 'B#1', 1],
+    ['1.7 kb shorter', 'A#1', 2],
+    ['900 bp shorter', 'B#2', 1],
+  ])
+  // where nobody has a call there is no row, and no map
+  assert.equal(rows('....'), undefined)
 })
 
 test("forms that differ by changes under a tenth of their largest share a row, after the reference's", () => {
@@ -519,6 +549,104 @@ test("forms that differ by changes under a tenth of their largest share a row, a
   )
 })
 
+// Mouse chr2:71.50 Mb: all 18 assemblies add 13 kb, and four of them change
+// 200-350 bp beside it, under a tenth of that
+test('a change that every assembly has is named in each row, and leaves the rows as they are without it', () => {
+  const haplotypes = Array.from({ length: 18 }, (_, i) => `S${i + 10}`)
+  const beside = parseSvStateRow(
+    `chr2\t1000\t1170\ta\t1:+350,2:+200,3:+250\t112300000000000000`,
+  )
+  const rows = (...sites: string[]) =>
+    structuralPanel(
+      structuralForms(
+        [beside, ...sites.map(parseSvStateRow)],
+        haplotypes,
+        minCarriersFor(haplotypes.length),
+      ),
+    )!.rows.map(r => [r.label, r.shares, r.marks.length])
+  assert.deepEqual(rows(), [
+    ['', 14, 0],
+    ['350 bp longer', 2, 1],
+    ['200 bp longer', 1, 1],
+    ['250 bp longer', 1, 1],
+  ])
+  assert.deepEqual(rows(`chr2\t5700\t5700\tb\t1:+13000\t${'1'.repeat(18)}`), [
+    ['adds 13 kb', 14, 1],
+    ['adds 13 kb, 350 bp longer', 2, 2],
+    ['adds 13 kb, 200 bp longer', 1, 2],
+    ['adds 13 kb, 250 bp longer', 1, 2],
+  ])
+  // one that all but the last have tells rows apart by its size, as before
+  assert.deepEqual(rows(`chr2\t5700\t5700\tb\t1:+13000\t${'1'.repeat(17)}0`), [
+    ['', 1, 0],
+    ['adds 13 kb', 17, 1],
+  ])
+})
+
+// Tomato chr11:60.29 Mb, all 19 assemblies 15 kb shorter: two rows with the
+// same largest change of their own, and one with no call at a place besides
+test('beside a change that all have, a row is named as it is without it', () => {
+  const haplotypes = Array.from({ length: 6 }, (_, i) => `T${i}`)
+  const sites = [
+    `chr11\t1000\t1010\ta\t1:+660\t110000`,
+    `chr11\t3000\t3300\tb\t1:+260\t100000`,
+    `chr11\t5000\t5300\tc\t1:+190,2:+180\t110200`,
+    `chr11\t7000\t7100\td\t1:+70\t010000`,
+    `chr11\t9000\t9100\te\t1:+70\t0000.0`,
+  ]
+  const names = (...more: string[]) =>
+    structuralPanel(
+      structuralForms([...sites, ...more].map(parseSvStateRow), haplotypes, 1),
+    )!
+      .rows.map(r => r.label)
+      .toSorted()
+  assert.deepEqual(names(), [
+    '',
+    '180 bp longer',
+    '660 bp longer, 190 bp longer +1 more',
+    '660 bp longer, 260 bp longer +1 more',
+    'unknown',
+  ])
+  assert.deepEqual(names(`chr11\t20000\t35000\tz\t1:-15000\t111111`), [
+    '15 kb shorter',
+    '15 kb shorter, 180 bp longer',
+    '15 kb shorter, 660 bp longer, 190 bp longer +1 more',
+    '15 kb shorter, 660 bp longer, 260 bp longer +1 more',
+    '15 kb shorter, unknown',
+  ])
+  // one smaller than a row's own is among those counted
+  assert.deepEqual(names(`chr11\t20000\t20100\tz\t1:-60\t111111`), [
+    '180 bp longer, 60 bp shorter',
+    '60 bp shorter',
+    '60 bp shorter, unknown',
+    '660 bp longer, 190 bp longer +2 more',
+    '660 bp longer, 260 bp longer +2 more',
+  ])
+})
+
+// A change of about the size of the one all have, close by, is not taken for it
+test('a change like the one that all have, close by, is not said of who lacks it', () => {
+  const panel = structuralPanel(
+    structuralForms(
+      [
+        parseSvStateRow(`chr1\t1000\t7600\ta\t1:-6600\t111111`),
+        parseSvStateRow(`chr1\t7800\t14300\tb\t1:-6500\t000110`),
+        parseSvStateRow(`chr1\t90000\t190000\tc\t1:+99000\t000111`),
+      ],
+      ['A', 'B', 'C', 'D', 'E', 'F'],
+      1,
+    ),
+  )!
+  // F lacks the 6.5 kb, a tenth of the 99 kb, so the row says nothing of it
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.members, r.marks.map(m => m.start)]),
+    [
+      ['6.6 kb shorter', ['A', 'B', 'C'], [1000]],
+      ['99 kb longer, 6.6 kb shorter', ['D', 'E', 'F'], [1000, 90_000]],
+    ],
+  )
+})
+
 test('two inversions of different lengths in one site are two changes', () => {
   const inversion = (refEnd: number) => ({
     ...sizedChange('inversion', { site: 0, start: 100, end: 5000 }, 0),
@@ -554,9 +682,9 @@ test("a form's graph is cut around its largest placed change", () => {
 })
 
 test('the row lit before a click carries a cited allele, else is the commonest with a change', () => {
-  const row = (haplotype: string | undefined, marks: FormMark[]) => ({
+  const row = (haplotype: string, marks: FormMark[]) => ({
     haplotype,
-    members: haplotype ? [haplotype] : [],
+    members: [haplotype],
     shares: 1,
     structure: '',
     label: '',
@@ -566,7 +694,6 @@ test('the row lit before a click carries a cited allele, else is the commonest w
   const cited = mark('deletion', 6400)
   const rows = [
     row('REF#1', []),
-    row(undefined, [mark('deletion', 900)]),
     row('A#1', [mark('deletion', 85_000)]),
     row('B#1', [cited]),
   ]
@@ -577,8 +704,38 @@ test('the row lit before a click carries a cited allele, else is the commonest w
     'B#1',
   )
   assert.equal(
-    graphRow({ rows: rows.slice(0, 2), alleleNames: {} }, 'chr1'),
+    graphRow({ rows: rows.slice(0, 1), alleleNames: {} }, 'chr1'),
     undefined,
+  )
+})
+
+test('the graph lights the row with no change where there is one, and no other in its place', () => {
+  const row = (haplotype: string, marks: FormMark[]) => ({
+    haplotype,
+    members: [haplotype],
+    shares: 1,
+    structure: '',
+    label: '',
+    marks,
+    titles: [],
+  })
+  const changed = [
+    row('A#1', [mark('deletion', 85_000)]),
+    row('B#1', [mark('inversion', 0, 100, 9000)]),
+    row('C#1', [mark('insertion', 2100)]),
+    row('D#1', [mark('deletion', 6400)]),
+  ]
+  const [, picked] = changed
+  const rows = [row('REF#1', []), ...changed]
+  const lit = (of: typeof rows, focused: boolean) =>
+    litRows({ rows: of }, picked!, focused).map(r => r.haplotype)
+  assert.deepEqual(lit(rows, true), ['REF#1', 'B#1'])
+  assert.deepEqual(lit(rows, false), ['REF#1', 'B#1', 'A#1', 'C#1'])
+  assert.deepEqual(lit(changed, true), ['B#1'])
+  assert.deepEqual(lit(changed, false), ['B#1', 'A#1', 'C#1', 'D#1'])
+  assert.deepEqual(
+    litRows({ rows }, picked!, true).map(r => r.inverted),
+    [false, true],
   )
 })
 
@@ -739,7 +896,6 @@ test('walk lists alike but at two spots of one place are two rows, each saying w
     unplaced: [],
     pastEdge: [],
     rareCarriers: [],
-    nonReferenceMajority: 0,
     minCarriers: 5,
     floorBp: 50,
     written: { start: 0, end: 20_000 },
@@ -754,17 +910,40 @@ test('walk lists alike but at two spots of one place are two rows, each saying w
   )
 })
 
+const walked = (n: number, prefix: string, departures: Departure[]) =>
+  Array.from({ length: n }, (_, i) => ({
+    haplotype: `${prefix}${i}#1`,
+    covered: [[0, 100_000]] as [number, number][],
+    departures,
+  }))
+
+test('a window of walks draws the row with no change only where a haplotype is in it, and no map where no other row is', () => {
+  const skips = {
+    refStart: 30_000,
+    refEnd: 48_000,
+    altLength: 0,
+    invertedBp: 0,
+    repeatedBp: 0,
+  }
+  const rows = (unchanged: number, skipping: number) =>
+    structuralPanel(
+      formsOfWalks(
+        [...walked(unchanged, 'REF', []), ...walked(skipping, 'SKIP', [skips])],
+        { start: 0, end: 100_000 },
+      ),
+    )?.rows.map(r => [r.label, r.haplotype, r.shares])
+  assert.deepEqual(rows(150, 20), [
+    ['', 'REF0#1', 150],
+    ['skips 18 kb', 'SKIP0#1', 20],
+  ])
+  assert.deepEqual(rows(0, 20), [['skips 18 kb', 'SKIP0#1', 20]])
+  assert.equal(rows(150, 0), undefined)
+})
+
 // GSTM1: the hover of 82 haplotypes' 18 kb replaced by 18 kb ended ": a
 // deletion at 109,683,913–109,702,357, an insertion at 109,702,377", which
 // read as two changes where the row draws one
 test("an outline's hover states its sides to the bp and nothing of the departures under it", () => {
-  const covered: [number, number][] = [[0, 100_000]]
-  const many = (n: number, prefix: string, departures: Departure[]) =>
-    Array.from({ length: n }, (_, i) => ({
-      haplotype: `${prefix}${i}#1`,
-      covered,
-      departures,
-    }))
   const departure = (refStart: number, refEnd: number, altLength: number) => ({
     refStart,
     refEnd,
@@ -775,8 +954,8 @@ test("an outline's hover states its sides to the bp and nothing of the departure
   const panel = structuralPanel(
     formsOfWalks(
       [
-        ...many(150, 'REF', []),
-        ...many(20, 'COPY', [
+        ...walked(150, 'REF', []),
+        ...walked(20, 'COPY', [
           departure(30_000, 48_445, 0),
           departure(48_465, 48_465, 18_447),
         ]),

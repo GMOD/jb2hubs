@@ -989,14 +989,6 @@ test('a row of many changes counts the rest as changes', () => {
   ])
 })
 
-test('a walk reading never says the haplotypes it compares share a structure that differs from GRCh38', () => {
-  const result = formsOfWalks(
-    [...many(10, 'REF'), ...many(150, 'DEL', [change(1000, 1600, 0)])],
-    WINDOW,
-  )
-  assert.equal(result.nonReferenceMajority, 0)
-})
-
 // chr5:117.45 Mb: HG04115#2 alone deletes 2,877 bp
 test('a window whose rows draw no change is no map', () => {
   assert.equal(

@@ -1095,9 +1095,9 @@ export async function pageDrawing(dataset, examples, text) {
     ? graphHaplotypes(reading.matrixRows)
     : readWhole(reading.matrixRows, reading.notReadWhole)
   const opening = panel ? graphRow(panel, region.chrom) : undefined
-  const reference = panel?.rows[0]
+  const reference = panel?.rows.find(r => r.marks.length === 0)
   const row =
-    opening && reference?.haplotype && panel.floorBp !== undefined
+    opening && reference && panel.floorBp !== undefined
       ? {
           label: referenceRowLabel(panel, dataset.reference.label),
           members: reference.members,

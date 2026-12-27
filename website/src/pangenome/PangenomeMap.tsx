@@ -15,7 +15,7 @@ import {
 } from './pangenomeMapLayout.ts'
 import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
-import { referenceRowLabel } from './pangenomeProse.ts'
+import { referenceRowLabel, unitsTied } from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -151,7 +151,7 @@ function FormRow({
     !row.label || label === row.structure
       ? label
       : `${label}: ${row.structure}`,
-    ...(row.haplotype ? [`${row.haplotype} among them`] : []),
+    `${row.haplotype} among them`,
   ].join(', ')
   const body = (
     <>
@@ -166,7 +166,7 @@ function FormRow({
             data-haplotypes={swatch.haplotypes.join(' ')}
           />
         )}
-        {label}
+        {unitsTied(label)}
       </span>
       <span className="ui-track">
         {shade.map(g => (
@@ -270,9 +270,7 @@ export default function PangenomeMap({
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))
   const { rows } = panel
   // a row with no call at any place it is told apart at is not to be clicked
-  const pickable = rows.some(
-    r => r.haplotype && focusable(r) && !notAligned(r.marks),
-  )
+  const pickable = rows.some(r => focusable(r) && !notAligned(r.marks))
   return (
     <>
       <div
@@ -291,7 +289,7 @@ export default function PangenomeMap({
           const { haplotype } = row
           return (
             <FormRow
-              key={haplotype ?? ''}
+              key={haplotype}
               row={row}
               label={row.label || referenceRowLabel(panel, referenceLabel)}
               region={region}
@@ -300,10 +298,10 @@ export default function PangenomeMap({
               carried={carried}
               lit={lit}
               swatch={swatches.find(s => s.haplotype === haplotype)}
-              focused={haplotype !== undefined && focus === haplotype}
+              focused={focus === haplotype}
               onHover={setLit}
               onFocus={
-                onFocus && haplotype && focusable(row)
+                onFocus && focusable(row)
                   ? () => {
                       onFocus(focus === haplotype ? undefined : haplotype)
                     }

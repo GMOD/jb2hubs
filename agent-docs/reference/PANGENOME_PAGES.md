@@ -151,10 +151,14 @@ window in the /protein-browser's shape:
   - **No graph caption.** The drawing's own legend names the highlighted
     haplotype and what thickness means; the caption's words are the alt text.
   - **Coordinates in the subtitle only where the box does not show them.**
-- **The reference's row is first, always** (`panelRows`), empty at 0% where no
-  haplotype has it. Sorted by share it was first in 33 of 57 example maps, lower
-  in 16 and absent from 8, where only the headline said so. The gene page leads
-  with its reference row the same way.
+- **The row with no change is first, and drawn only where a haplotype is in it**
+  (2026-12-27): "No change of 1 kb or more" and "Same length as GRCm39 (within
+  50 bp)" stood at the top of every map, with nobody in it at 10 of 121 human
+  windows, and at mouse's Nlrp1, Nnt and Ly49 and cattle's KIT, BoLA class I and
+  BoLA-DQ. While rows had shares it said 0%; without them it read as if some had
+  the reference's length. Nothing takes its place. Sorted by share it was first
+  in 33 of 57 example maps, lower in 16. The gene page leads with its reference
+  row the same way.
 - **Forms that differ only by changes under a tenth of their largest share a
   row** (`rowKey`, `MAJOR_SHARE`), drawn as the marks all of them carry. Cattle
   KIT drew eight rows, seven named "fewer KIT repeats", and mouse Agouti five
@@ -348,8 +352,17 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   within the change's own size (1 kb at least) of each other merge: CFHR has a
   +330 bp at one base on 112 haplotypes and at another 21 kb away on 2, and one
   span over both drew the first as net (1,311 such cases genome-wide). Merging
-  splits a multi-state record into one row per size, so `sites` and
-  `nonReferenceMajority` count the records.
+  splits a multi-state record into one row per size, so `sites` counts the
+  records.
+- **A change that every assembly has is in every row** (2026-12-27). A site said
+  something only where a second state reached `minCarriers`, so all 18 mouse
+  assemblies, each 6.6 kb shorter than GRCm39 at chr1:7,260,450, had no map
+  there, and in a wider window read "Same length as GRCm39 (within 50 bp)". The
+  tables hold 514 such sites in mouse, 147 in tomato and 1,325 in cattle. Such a
+  change tells no two rows apart (`changesOfAll`): the tenth that `rowKey` holds
+  a row's other changes to isn't a tenth of it, and it takes no place in a row's
+  name, so tomato's "660 bp longer, 190 bp longer +3 more" reads "15 kb shorter,
+  660 bp longer, 190 bp longer +3 more".
 - **A sidecar names an insertion, or a net change, and nothing else**
   (`changeKind`, 2026-12-11). A sidecar holds a record's REF length exactly, a
   state's size change to two figures, and each haplotype's state, not the
@@ -607,14 +620,13 @@ compares the 222 samples both sets hold (measured 2026-10-21):
 CYP2D6 and HBA, the allele's card or the first lane names the allele above at
 the share above, from walk forms. The live region says the reference's share and
 the share the rows leave out; the page shows neither since 2026-11-21, when the
-reference's row took its place at the top of every map. A window no haplotype
-keeps the reference's structure in draws that row empty, at 0%. Until 2026-12-07
-the live region also named the largest common change with a share counted over
-every haplotype whose sides came within 50 bp of it, and said "5 bp replaced by
-87 bp, in 100%" at chr8:40,885,235 where 45 of 462 carry it; it names no change
-until a count matches the rows'. On the sidecar, HBA drew no lane for −α3.7 (17
-forms of 50–580 bp insertions took the panel) and AMY1 read "GRCh38's structure:
-none"; walk forms gave HBA its four forms and AMY1 its 42% at GRCh38's length.
+reference's row took its place at the top of every map. Until 2026-12-07 the
+live region also named the largest common change with a share counted over every
+haplotype whose sides came within 50 bp of it, and said "5 bp replaced by 87 bp,
+in 100%" at chr8:40,885,235 where 45 of 462 carry it; it names no change until a
+count matches the rows'. On the sidecar, HBA drew no lane for −α3.7 (17 forms of
+50–580 bp insertions took the panel) and AMY1 read "GRCh38's structure: none";
+walk forms gave HBA its four forms and AMY1 its 42% at GRCh38's length.
 
 ## One pipeline, held before it ships
 
@@ -969,6 +981,13 @@ over `hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
 opened; the header's "Multiway synteny ↗" opens the same lanes in jbrowse-web,
 with the gene and annotation rows, and puts the picked row first.
 
+- **A row that is unknown up to the window's first or last base has no lane**
+  (`lanedRows`, 2026-12-27), in the fold or in JBrowse. At NPHP1 the lane of
+  HG00097#1 ended after 15 of 130 kb, and at DEFB that of HG00097#2 was its
+  other copy, 4 Mb away, with SPAG11B and DEFB103B under hg38's SPAG11A and
+  DEFB103A. Where no row is left there is no fold and no link, and picking such
+  a row leaves the lanes as they are. A row unknown only inside the window keeps
+  its lane: its walk has both edges.
 - **The lanes are a page of their own, framed.** `website/pangenome-lanes/` is a
   separate Vite build of `@jbrowse/react-linear-genome-view2`,
   `@jbrowse/display-ui`'s `TrackStack`,
