@@ -81,6 +81,7 @@ import { gunzipSync } from 'node:zlib'
 
 import { launch } from 'puppeteer-core'
 
+import { watchDroppedSpellings } from './droppedSpellings.mjs'
 import { findChrome } from './findChrome.mjs'
 
 const { values } = parseArgs({
@@ -1166,6 +1167,8 @@ for (const {
   const page = await browser.newPage()
   const problems = []
   const notes = []
+  const dropped =
+    values.host === 'main' ? watchDroppedSpellings(page) : new Set()
   try {
     if (localConfigs.size > 0) {
       await serveLocalConfigs(page)
@@ -1310,6 +1313,7 @@ for (const {
   } catch (e) {
     problems.push(String(e).split('\n')[0])
   }
+  problems.push(...[...dropped].map(s => `main dropped a setting: ${s}`))
   await page.close()
 
   if (problems.length) {
