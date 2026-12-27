@@ -181,7 +181,9 @@ async function namesOnLoops(
     genes.map(({ symbol }) => ({ name: symbol })),
   )
   return new Map(
-    [...held].map(([id, on]) => [id, on.filter(gene => !gene.partial)] as const),
+    [...held].map(
+      ([id, on]) => [id, on.filter(gene => !gene.partial)] as const,
+    ),
   )
 }
 
