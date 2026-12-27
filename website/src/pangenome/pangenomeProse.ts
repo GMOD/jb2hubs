@@ -46,8 +46,8 @@ export const foldCaption = (belowBp: number, rowsFloorBp?: number) =>
 export const THREADS_CAPTION =
   'Each thread is one route through the graph and the haplotypes that take it.'
 
-// The haplotypes of the read as the map counts them: those with a call here,
-// in a row or in none, those not read whole and those with no call
+// The haplotypes of the read as the map counts them: those read here, with a
+// call, in a row or in none, those not read whole and those with no call
 export interface ReadGroups {
   called: number
   notReadWhole: number
@@ -55,7 +55,7 @@ export interface ReadGroups {
 }
 
 export const readGroupsText = ({ called, notReadWhole, noCall }: ReadGroups) =>
-  `${called.toLocaleString('en-US')} with a call here, ${notReadWhole.toLocaleString('en-US')} not read whole here and ${noCall.toLocaleString('en-US')} with no call here`
+  `${called.toLocaleString('en-US')} read here, ${notReadWhole.toLocaleString('en-US')} not read whole here and ${noCall.toLocaleString('en-US')} unknown here`
 
 export const rowsOnlyCaption = ({
   drawn,
@@ -64,7 +64,7 @@ export const rowsOnlyCaption = ({
   drawn: number
   others: number
 }) =>
-  `Drawn from the ${count(drawn, 'haplotype')} with a call here; with all ${(drawn + others).toLocaleString('en-US')} the graph is too large to draw.`
+  `Drawn from the ${count(drawn, 'haplotype')} read here; with all ${(drawn + others).toLocaleString('en-US')} the graph is too large to draw.`
 
 export const abridgedSummary = (n: number) =>
   `${count(n, 'haplotype')} ${n === 1 ? 'is' : 'are'} drawn in part by length alone`

@@ -44,7 +44,7 @@ const LEGEND = [
     look: 'replacement even',
     says: 'about the same length here, sequence not compared',
   },
-  { look: 'uncalled', says: 'no call' },
+  { look: 'uncalled', says: 'unknown' },
 ]
 
 // One entry per meaning, with a swatch for each look of it drawn

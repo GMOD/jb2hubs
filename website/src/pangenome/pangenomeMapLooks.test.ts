@@ -70,7 +70,7 @@ test('the key says what a path does, skips or adds, and never deletion or insert
       'shorter sequence here',
       'longer sequence here',
       'about the same length here, sequence not compared',
-      'no call',
+      'unknown',
     ],
   )
 })

@@ -64,11 +64,11 @@ test('HPRC states its haplotypes, CHM13 and the row rule', () => {
       'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
     Rows: 'A form fewer than 5 haplotypes share has no row of its own',
     Terms:
-      'A haplotype is one assembled copy of a genome; no call means its walk does not cover that stretch of GRCh38, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out, or skips a stretch that the assembly has near by',
+      'A haplotype is one assembled copy of a genome; unknown means its walk does not cover that stretch of GRCh38, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out, or skips a stretch that the assembly has near by',
   })
 })
 
-test('no call is a stretch that the assembly has near by where the graph has a list of those, hosted or built in', () => {
+test('unknown is a stretch that the assembly has near by where the graph has a list of those, hosted or built in', () => {
   const near = / left out, or skips a stretch that the assembly has near by$/
   assert.match(said(methodLines(DOG_DATASET)).Terms!, near)
   assert.match(said(methodLines(RICE_DATASET)).Terms!, / left out$/)
@@ -88,14 +88,14 @@ test('a sidecar says which caller read its assemblies, and whether each call was
   assert.match(tomato.Forms!, /minigraph --call, .*own sequence$/)
   assert.equal(
     tomato.Terms,
-    'A haplotype is one assembly; no call means it does not align well across that site, there is a gap in the assembly or in Micro-Tom there, or another change lies too close to tell the two apart',
+    'A haplotype is one assembly; unknown means it does not align well across that site, there is a gap in the assembly or in Micro-Tom there, or another change lies too close to tell the two apart',
   )
   const cattle = said(methodLines(BOVINE_DATASET))
   assert.match(cattle.Forms!, /vg deconstruct/)
   assert.doesNotMatch(cattle.Forms!, /own sequence/)
   assert.equal(
     cattle.Terms,
-    'A haplotype is one assembly; no call means it does not align across that site',
+    'A haplotype is one assembly; unknown means it does not align across that site',
   )
 })
 

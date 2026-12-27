@@ -48,7 +48,7 @@ function noCallSaid(dataset: PangenomeDataset) {
 }
 
 const termsSaid = (dataset: PangenomeDataset) =>
-  `A haplotype is one ${dataset.walksUrl === undefined ? 'assembly' : 'assembled copy of a genome'}; no call means ${noCallSaid(dataset)}`
+  `A haplotype is one ${dataset.walksUrl === undefined ? 'assembly' : 'assembled copy of a genome'}; unknown means ${noCallSaid(dataset)}`
 
 const leftOutSaid = ({ build, haplotypeCounts, loci }: PangenomeDataset) => {
   const misread = loci.filter(l => l.misread && !l.unlisted)

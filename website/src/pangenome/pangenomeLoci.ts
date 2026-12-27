@@ -756,7 +756,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     about:
       'FLNA and EMD lie between two 11.3 kb inverted repeats, and recombination inside the repeats inverts the stretch between them, often enough that both orientations are common: a third of women carry one of each. A haplotype drawn inverted here carries the orientation GRCh38 lacks.',
     inPanel:
-      '190 of the 462 haplotypes are inverted relative to GRCh38, 156 are not and 116 have no call',
+      '190 of the 462 haplotypes are inverted relative to GRCh38, 156 are not and 116 are unknown',
     drawn: [],
     citations: [
       {

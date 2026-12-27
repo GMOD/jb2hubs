@@ -1152,7 +1152,7 @@ async function checkCase(page, want) {
       ? ['rows refused but its graph lights rows']
       : []),
     ...(!want.rows &&
-    /\d[\d,]*\s+(haplotypes?|with a call|not read whole|with no call)\b/i.test(
+    /\d[\d,]*\s+(haplotypes?|read here|not read whole|unknown here)\b/i.test(
       seen.text,
     )
       ? ['rows refused but its answer counts haplotypes']
