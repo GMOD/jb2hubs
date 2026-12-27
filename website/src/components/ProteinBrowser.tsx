@@ -179,6 +179,9 @@ export default function ProteinBrowser() {
     LIVE_QUERY,
   )
 
+  // A GeneID is one species' gene, whatever species a link pairs it with
+  const taxId = data && /^\d+$/.test(query.gene) ? data.taxId : query.ref
+
   // Submits a query. The same query again is a no-op for SWR — an equal key is
   // not a refetch — so a failed one is re-run explicitly.
   const run = (rawQuery: string, ref: number, chip?: ProteinExample) => {
@@ -207,7 +210,7 @@ export default function ProteinBrowser() {
       const typed = advanced ? typedSpecies : undefined
       species.resolve(
         typed ?? '',
-        typed === undefined ? query.ref : knownTaxon(typed),
+        typed === undefined ? taxId : knownTaxon(typed),
         ref => {
           run(symbol, ref)
         },
@@ -215,7 +218,6 @@ export default function ProteinBrowser() {
     }
   }
 
-  const taxId = query.ref
   // The showcase across species, then the rest of the species on screen's own
   // chips. Advanced is settings and changes neither.
   const showcase = showcaseExamples()
@@ -364,7 +366,7 @@ export default function ProteinBrowser() {
         <GeneResults
           key={`${query.gene}:${query.ref}:${submission}`}
           structure={data}
-          taxId={query.ref}
+          taxId={taxId}
           advanced={advanced}
           preset={opens.focus}
           structurePick={opens.structure}
