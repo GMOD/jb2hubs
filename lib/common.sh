@@ -502,10 +502,14 @@ note_hgdownload_refusal() {
 export -f note_hgdownload_refusal
 
 # Exit 24 means files vanished mid-transfer, which a live tree produces
-# routinely; every other nonzero code is a failure.
+# routinely; every other nonzero code is a failure. One that says hgdownload did
+# not answer touches the mark.
 rsync_ok() {
-  local rc=0
+  local rc=0 arg
   rsync "$@" || rc=$?
+  for arg in "$@"; do
+    note_hgdownload_refusal "$arg" rsync "$rc"
+  done
   [ "$rc" -eq 0 ] || [ "$rc" -eq 24 ]
 }
 export -f rsync_ok
@@ -513,7 +517,7 @@ export -f rsync_ok
 # Copies the paths listed in <list> from <src> to <dest> in chunks of 4,000,
 # because rsync's --files-from is quadratic in list length
 # (listUpstreamHubs.sh). A path gone upstream is skipped. Returns the number of
-# chunks that failed.
+# chunks that failed, which includes those left once hgdownload stops answering.
 # Usage: rsync_files_from_chunked <list> <src> <dest> || failed=$?
 rsync_files_from_chunked() {
   local list="$1" src="$2" dest="$3" work chunk failed=0
@@ -521,7 +525,8 @@ rsync_files_from_chunked() {
   work=$(mktemp -d)
   split -l 4000 "$list" "$work/c"
   for chunk in "$work"/c*; do
-    if ! rsync_ok --timeout=600 -t --ignore-missing-args --files-from="$chunk" "$src" "$dest"; then
+    if [[ "$src" == rsync://hgdownload* ]] && hgdownload_resting ||
+      ! rsync_ok --timeout=600 -t --ignore-missing-args --files-from="$chunk" "$src" "$dest"; then
       failed=$((failed + 1))
     fi
   done

@@ -814,6 +814,7 @@ rm -rf "$bu"
 
 nhr=$(mktemp -d)
 marks() (
+  # shellcheck disable=SC2030,SC2031 # so does each of these
   export HGDOWNLOAD_BACKOFF_FILE="$nhr/state/mark"
   rm -f "$HGDOWNLOAD_BACKOFF_FILE"
   note_hgdownload_refusal "$@" 2>/dev/null
@@ -853,6 +854,28 @@ check "rsync_files_from_chunked counts failed chunks, not exit 24" "1" "$failed"
 : >"$rfc/empty"
 rsync_files_from_chunked "$rfc/empty" src/ dest/
 check "rsync_files_from_chunked runs nothing for an empty list" "0 3" "$? $(wc -l <"$rfc/calls")"
+# hgdownload stops answering at the second chunk: the third is not asked for
+: >"$rfc/calls"
+# shellcheck disable=SC2030,SC2031 # each case has a mark of its own
+refused=$(
+  export HGDOWNLOAD_BACKOFF_FILE="$rfc/state/mark"
+  rsync() {
+    echo x >>"$rfc/calls"
+    if [ "$(wc -l <"$rfc/calls")" -eq 2 ]; then return 30; fi
+  }
+  failed=0
+  rsync_files_from_chunked "$rfc/list" rsync://hgdownload.soe.ucsc.edu/hubs/ dest/ 2>/dev/null || failed=$?
+  echo "$(wc -l <"$rfc/calls") $failed $(hgdownload_resting && echo marked)"
+)
+check "a refusal leaves the mark and the rest unasked" "2 2 marked" "$refused"
+# shellcheck disable=SC2030,SC2031
+elsewhere=$(
+  export HGDOWNLOAD_BACKOFF_FILE="$rfc/state/other"
+  rsync() { return 30; }
+  rsync_ok -a rsync://example.org/x dest/
+  hgdownload_resting && echo marked || echo unmarked
+)
+check "another server's refusal leaves no mark" "unmarked" "$elsewhere"
 unset -f rsync
 rm -rf "$rfc"
 

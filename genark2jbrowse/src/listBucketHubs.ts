@@ -17,6 +17,7 @@ import {
   UCSC_BUCKET,
   mapWithConcurrency,
   upstreamPath,
+  withImpliedIndex,
   writeAtomic,
 } from 'hubtools'
 
@@ -120,24 +121,13 @@ function readList(listPath: string) {
   )
 }
 
-// JBrowse derives these from a bare file name, so a file is no use without one
-const IMPLIED_INDEX: [string, string][] = [
-  ['.bam', '.bai'],
-  ['.vcf.gz', '.tbi'],
-]
-
 /** Whether the bucket has an hgdownload url's file, by the list on disk. */
 export function bucketHubLookup(listPath: string) {
   const files = readList(listPath)
-  return (url: string) => {
-    const file = upstreamPath(url).replace(/^hubs\//, '')
-    return (
-      files.has(file) &&
-      IMPLIED_INDEX.every(
-        ([ending, index]) => !file.endsWith(ending) || files.has(file + index),
-      )
+  return (url: string) =>
+    withImpliedIndex(upstreamPath(url).replace(/^hubs\//, '')).every(file =>
+      files.has(file),
     )
-  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

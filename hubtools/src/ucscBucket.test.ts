@@ -46,6 +46,24 @@ test('moves the files the bucket has and leaves the rest', async () => {
   assert.equal(track!.metadata.page, `${up}/gbdb/x/a+1.bw`)
 })
 
+test('a file stays where it is while the bucket lacks its index', async () => {
+  const c = {
+    tracks: ['a.bam', 'b.bam'].map(name => ({
+      adapter: { type: 'BamAdapter', uri: `${up}/gbdb/x/${name}` },
+    })),
+  }
+  const missing = await readFromUcscBucket(c, url =>
+    Promise.resolve(
+      new Response(null, { status: url.endsWith('b.bam.bai') ? 404 : 200 }),
+    ),
+  )
+  assert.deepEqual(missing, [`${up}/gbdb/x/b.bam`])
+  assert.deepEqual(
+    c.tracks.map(t => t.adapter.uri),
+    [`${bucket}/gbdb/x/a.bam`, `${up}/gbdb/x/b.bam`],
+  )
+})
+
 test('a bucket that does not answer fails the build rather than moving it back', async () => {
   const c = config()
   await assert.rejects(
