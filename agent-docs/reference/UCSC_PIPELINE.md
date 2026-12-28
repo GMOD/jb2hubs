@@ -799,21 +799,32 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   Browser's 464 have any on chrY, and ENCODE lacks some samples on 23 of 24
   chromosomes. An organ with fewer than 5 there, and not most of its samples,
   gets a blank.
-- **An organ's bar is orange where the summary names it**, in JBrowse 5. A
-  bedGraph cannot mark one value, so the percent is written again in a column
-  `Blood (25) differs`, which the mark display draws over the row and the plain
-  display hides. Only a family with a summary has them: the 3D Genome Browser's
-  10 trachea samples are one study's, and would be orange at 492 boundaries.
+- **A row's bar has the summary's color where the summary names it**, in
+  JBrowse 5. A bedGraph cannot mark one value, so the percent is written again
+  in a column `Blood (25) differs`, which the mark display draws over the row
+  and the plain display hides. Only a family with a summary has them: the 3D
+  Genome Browser's 10 trachea samples are one study's, and would be orange at
+  492 boundaries. Every other bar is the summary's pale: Colin asked what the
+  purple of blood's T/NK and B cell rows meant, and it meant only that they were
+  subgroups.
+- **Orange is an organ against all other samples, teal T/NK cells against B
+  cells**, in both tracks and with the same words in both keys. One orange for
+  the two needed a key that said "differs", which Colin found vague, or two
+  orange lines, which he found odd. No one sentence is true of both: at 361 of
+  the 550 boundaries where T/NK and B cells are 60 points apart, T/NK cells are
+  within 60 of all other samples. Text a reader sees says tissue, since blood is
+  no organ; `Organ` is the name of UCSC's column.
 - **`<db>-<key>`**: a tick at each boundary, a row per sample, banded by organ
   with the names beside the rows (Colin's idea). `rows.groups` reads the organ
   back from the row's name, `Blood: K562`.
 - **`<db>-<key>-summary`**, where the spec has `summary`
   (`src/sharedBoundaries.ts`): a bar per boundary, dark where 80% or more of the
   samples have it, orange and labelled "more in blood" or "less in blood" where
-  one organ is 60 points or more from the rest. hg38's ENCODE set has 1,826
-  dark, 1,117 orange and 9,032 pale, in 118 KB. Colin chose on 2026-12-28 to
-  have it beside the percents by organ, not in their place: the counts and the
-  reading of them are both wanted.
+  one organ is 60 points or more from the rest, and teal where only its
+  subgroups are that far apart. hg38's ENCODE set has 1,826 dark, 575 orange,
+  542 teal and 9,032 pale, in 118 KB. Colin chose on 2026-12-28 to have it
+  beside the percents by organ, not in their place: the counts and the reading
+  of them are both wanted.
 - **`<db>-<key>-domains`**, where the spec has `domains`
   (`src/sharedDomains.ts`): an arc over each domain that at least `minPercent`
   of the samples with calls on the chromosome share, and at least 2. Calls with
@@ -824,7 +835,7 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   a rainbow on 2026-12-28 over three blues, three hues, and the percent as the
   arc's height, and the steps over a smooth one.
 - **`subgroups` split an organ's row**: ENCODE's blood has a row for its 11 T
-  and NK samples and one for its 9 B samples, orange where the two are 60 points
+  and NK samples and one for its 9 B samples, teal where the two are 60 points
   apart. That is 550 boundaries, about 27 with the labels shuffled, and 542 of
   them showed nothing before, since blood's row is between the two. At _IKZF1_
   all 11 T and NK samples have a boundary that no B sample has. The T and NK
@@ -897,7 +908,8 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   in UCSC's 16 organ colors, left the edges between organs hard to see. Ticks
   colored by organ show the edges, but break up the stripe of a boundary most
   samples share, which is what the track is for. The names say which organ is
-  which, so the strip and the share rows take two shades in turn.
+  which, so the strip takes two shades in turn, as do the rows of the plain
+  display of percents, which touch.
 - **The ticks and arcs tracks are in `config-staging.json` only**
   (`metadata.needsJBrowse5`, read by `withoutV5Only`): v4.3.0 has no row
   display, and the plain one caps at 40 sections. v4.3.0 opens the share track

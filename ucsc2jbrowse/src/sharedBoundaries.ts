@@ -37,10 +37,26 @@ const MIN_REST = 20
 export const MIN_GROUP = 5
 export const OTHER = 'Other'
 
-export const STANDS_OUT = '#d2691e'
+// The summary and the percents open together, so a color means one thing in
+// both, and has the same words in both keys. A key's line of more than about 35
+// characters wraps, and the percents' key then covers their first row. Text a
+// reader sees says tissue: UCSC's column is Organ, and blood is in it.
+export const PALE = '#b9c6d3'
+export const ORGAN_DIFFERS = {
+  value: '#d2691e',
+  name: `Tissue vs all others: ${ORGAN_POINTS}+ points`,
+}
+
+export function subgroupsApart(subgroups: Subgroup[]) {
+  return {
+    value: '#2a8c82',
+    name: `${subgroups.map(g => g.name).join(' vs ')}: ${ORGAN_POINTS}+ points`,
+  }
+}
 
 const MOST = 'most'
 const DIFFERS = 'differs'
+const SUBGROUPS = 'subgroups'
 const SOME = 'some'
 
 function median(values: number[]) {
@@ -288,11 +304,13 @@ export class SharedBoundaries {
                     : []),
                 ].join('. '),
                 rounded(percent),
-                differs || within
+                differs
                   ? DIFFERS
-                  : percent >= MOST_PERCENT
-                    ? MOST
-                    : SOME,
+                  : within
+                    ? SUBGROUPS
+                    : percent >= MOST_PERCENT
+                      ? MOST
+                      : SOME,
                 // the organ alone left open which way it differs
                 differs
                   ? `${differs.points > 0 ? 'more' : 'less'} in ${differs.name.toLowerCase()}`
@@ -308,13 +326,25 @@ export class SharedBoundaries {
   }
 }
 
-export const SUMMARY_HEADER = `#${['chrom', 'chromStart', 'chromEnd', 'name', 'percent', 'kind', 'organ'].join('\t')}\n`
+export const SUMMARY_HEADER = `#${['chrom', 'chromStart', 'chromEnd', 'name', 'percent', 'kind', 'difference'].join('\t')}\n`
 
 export function summaryDisplay(
   trackId: string,
   height: number,
   { subgroups = [] }: EdgeGroups,
 ) {
+  const kinds = [
+    {
+      kind: MOST,
+      value: '#1d4f86',
+      name: `In ${MOST_PERCENT}% or more of samples`,
+    },
+    { kind: DIFFERS, ...ORGAN_DIFFERS },
+    ...(subgroups.length > 0
+      ? [{ kind: SUBGROUPS, ...subgroupsApart(subgroups) }]
+      : []),
+    { kind: SOME, value: PALE, name: 'In some samples' },
+  ]
   return {
     type: 'LinearMarkDisplay',
     displayId: `${trackId}-LinearMarkDisplay`,
@@ -336,15 +366,9 @@ export function summaryDisplay(
             field: 'kind',
             scale: {
               type: 'ordinal',
-              domain: [MOST, DIFFERS, SOME],
-              range: ['#1d4f86', STANDS_OUT, '#b9c6d3'],
-              names: [
-                `In ${MOST_PERCENT}% or more of samples`,
-                subgroups.length > 0
-                  ? 'Differs by organ or cell type'
-                  : 'Differs by organ',
-                'In some samples',
-              ],
+              domain: kinds.map(k => k.kind),
+              range: kinds.map(k => k.value),
+              names: kinds.map(k => k.name),
             },
             legend: { title: 'Boundary' },
           },
@@ -352,7 +376,11 @@ export function summaryDisplay(
       },
       {
         mark: 'text',
-        encoding: { y: 'percent', text: 'organ', color: { value: '#a04a0c' } },
+        encoding: {
+          y: 'percent',
+          text: 'difference',
+          color: { value: '#444' },
+        },
       },
     ],
   }

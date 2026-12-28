@@ -5,6 +5,7 @@ import {
   SharedBoundaries,
   mergeEdges,
   namedOrgans,
+  summaryDisplay,
 } from './sharedBoundaries.ts'
 
 const at = (...positions: number[]) => new Map([['chr1', new Set(positions)]])
@@ -153,9 +154,19 @@ describe('subgroups that differ', () => {
     assert.deepEqual(summary(shared)[0]?.slice(3), [
       '8 of 40 samples. T cells: 8 of 8. B cells: 0 of 8',
       '20',
-      'differs',
+      'subgroups',
       'more in T cells',
     ])
+  })
+
+  it('have a color and a line of the key that no organ has', () => {
+    const { scale } = summaryDisplay('t', 100, plan).marks[0]!.encoding
+      .color as {
+      scale: { domain: string[]; range: string[]; names: string[] }
+    }
+    assert.deepEqual(scale.domain, ['most', 'differs', 'subgroups', 'some'])
+    assert.equal(new Set(scale.range).size, 4)
+    assert.equal(scale.names[2], 'T cells vs B cells: 60+ points')
   })
 
   it('have both percents again in columns of their own', () => {

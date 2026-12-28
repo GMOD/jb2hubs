@@ -794,9 +794,9 @@ export function edgesTracks(
     .join('. ')
   const marked = markedGroups(compared, namedOrgans(compared, edges.summary))
   const subgroups = compared.subgroups?.map(g => g.name).join(' and ')
-  const orange =
+  const colors =
     marked.length > 0
-      ? ` In JBrowse 5 a bar is orange where that ${edges.groupBy.toLowerCase()} is at least ${ORGAN_POINTS} points from the other samples${subgroups ? `, or ${subgroups} are that far apart` : ''}.`
+      ? ` In JBrowse 5 a bar is orange where that tissue is at least ${ORGAN_POINTS} points from the other samples${subgroups ? `, and teal where ${subgroups} are that far apart` : ''}.`
       : ''
   const shallow = all.samples - compared.samples
   const leftOut =
@@ -817,7 +817,7 @@ export function edgesTracks(
     type: 'MultiQuantitativeTrack',
     trackId: `${trackId}-share`,
     name: `${name}, % of samples`,
-    description: `Percent of samples with each boundary, by ${edges.groupBy.toLowerCase()}, of those with calls on the chromosome. Edges within about 25 kb are one boundary.${orange}${leftOut} ${about}`,
+    description: `Percent of samples with each boundary, by tissue, of those with calls on the chromosome. Edges within about 25 kb are one boundary.${colors}${leftOut} ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedGraphTabixAdapter',
@@ -852,7 +852,7 @@ export function edgesTracks(
           type: 'FeatureTrack',
           trackId: `${trackId}-summary`,
           name: `${composite.shortLabel} - ${edges.summary.label}`,
-          description: `A bar per boundary, as high as the percent of samples with it: dark blue in ${MOST_PERCENT}% or more, and orange where one ${edges.groupBy.toLowerCase()}, named above the bar, is at least ${ORGAN_POINTS} points from the other samples${subgroups ? `, or ${subgroups} are that far apart` : ''}.${leftOut} ${about}`,
+          description: `A bar per boundary, as high as the percent of samples with it: dark blue in ${MOST_PERCENT}% or more, orange where one tissue is at least ${ORGAN_POINTS} points from the other samples${subgroups ? `, and teal where ${subgroups} are that far apart` : ''}. The one that differs is named above the bar.${leftOut} ${about}`,
           ...common,
           adapter: csiAdapter(
             'BedTabixAdapter',

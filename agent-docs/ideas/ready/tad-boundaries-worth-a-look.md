@@ -8,10 +8,10 @@ description:
 
 # A short list of the TAD boundaries that differ by organ
 
-hg38's ENCODE summary track paints 1,117 boundaries orange, "more in heart" or
-"more in B cells" (`ucsc2jbrowse/src/sharedBoundaries.ts`). Nothing says where
-they are. Of the first 552, by organ alone, 368 were within 25 kb of a coding
-gene, so a gene can name them.
+hg38's ENCODE summary track paints 575 boundaries orange and 542 teal, "more in
+heart" or "more in B cells" (`ucsc2jbrowse/src/sharedBoundaries.ts`). Nothing
+says where they are. Of the first 552, by organ alone, 368 were within 25 kb of
+a coding gene, so a gene can name them.
 
 ## What to build
 
@@ -54,7 +54,7 @@ within 25 kb of a coding gene:
   own calls have the boundary; _EYA4_ ("less in blood"), where GM12878 is one of
   the 3 blood samples with it; and _LGI1_ ("more in colon"), with no colon map.
 - **To rank them again**: the rows of `tadsEncode-bigBed.summary.bed.gz` whose
-  `kind` is `differs`; `name` holds the counts.
+  `kind` is `differs` or `subgroups`; `name` holds the counts.
 - **The nearest gene is a label, not a cause.** Check each on the Hi-C map
   before it goes on the list: about 20 of the organ ones and 27 of the cell type
   ones would turn up by chance, and colon and lung, with 7 and 8 samples, are

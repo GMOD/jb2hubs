@@ -2,10 +2,12 @@ import { isArrayOf, isNumber, isOptional, isShape, isString } from 'hubtools'
 
 import {
   MIN_GROUP,
+  ORGAN_DIFFERS,
   OTHER,
-  STANDS_OUT,
+  PALE,
   isSummarySpec,
   percentRows,
+  subgroupsApart,
 } from './sharedBoundaries.ts'
 import { isDomainsSpec } from './sharedDomains.ts'
 
@@ -146,7 +148,6 @@ const INK = '#444'
 const TINT = 'rgba(47,109,179,0.1)'
 const STRIP = ['#7fa6cf', '#c9d8e8']
 const SHARES = ['#5b8dbf', '#8fa9c4']
-const SUBGROUP_SHARE = '#b08bc0'
 
 function shadeOf(shades: string[], i: number) {
   return shades[i % shades.length]!
@@ -364,17 +365,8 @@ export function tickLines(
 /** The rows of the percents, the share file's first value columns in order. */
 export function shareRows(plan: EdgeGroups) {
   return [
-    { name: `All samples (${plan.samples})`, color: INK },
-    ...percentRows(plan).map(g => ({
-      name: rowName(g),
-      color:
-        'of' in g
-          ? SUBGROUP_SHARE
-          : shadeOf(
-              SHARES,
-              plan.groups.findIndex(({ name }) => name === g.name),
-            ),
-    })),
+    `All samples (${plan.samples})`,
+    ...percentRows(plan).map(g => rowName(g)),
   ]
 }
 
@@ -391,7 +383,7 @@ function differsColumns(marked: EdgeGroup[]) {
 }
 
 export function shareHeader(groups: EdgeGroups, marked: EdgeGroup[]) {
-  return `#${['chrom', 'start', 'end', ...shareRows(groups).map(r => r.name), ...differsColumns(marked)].join('\t')}\n`
+  return `#${['chrom', 'start', 'end', ...shareRows(groups), ...differsColumns(marked)].join('\t')}\n`
 }
 
 function escapeRegExp(text: string) {
@@ -449,11 +441,27 @@ export function ticksDisplay(
   }
 }
 
+/** Paints a row's bar again, in a color with a line in the key, where it differs. */
+function differingBars(which: string, color: { value: string; name: string }) {
+  return {
+    mark: 'bar',
+    transform: [
+      {
+        type: 'filter',
+        expr: `jexl:feature.source!=feature.row && ${which}`,
+      },
+    ],
+    encoding: { y: 'score', color },
+  }
+}
+
 /**
  * The percents' display, and before it, where some groups are `marked`, one that
- * paints a group's bar orange where it differs from the rest. That one
- * needs JBrowse 5, so config.json leaves it out. The plain one has a color per
- * row and none per bar, so it hides those columns.
+ * colors a group's bar where it differs, an organ from all other samples and a
+ * subgroup from the other. It leaves every other bar pale, since a color per row
+ * was read as having a meaning. It needs JBrowse 5, so config.json leaves it
+ * out. The plain one has a color per row and none per bar, so it hides those
+ * columns, and its rows touch, so two shades take turns.
  */
 export function shareDisplays(
   trackId: string,
@@ -462,32 +470,33 @@ export function shareDisplays(
   height: number,
 ) {
   const rows = shareRows(groups)
-  const encoding = { y: { scale: { domainMin: 0, domainMax: 100 } } }
-  // Room over a full bar, or two rows at 100% read as one tall one. The axis is
-  // off since it would then say 115, once a row
-  const spaced = {
-    y: { scale: { domainMin: 0, domainMax: 115 }, axis: { show: false } },
-  }
-  const arrangement = {
-    sort: rows.map(r => r.name),
-    colors: Object.fromEntries(rows.map(r => [r.name, r.color])),
-  }
   const plain = {
     type: 'LinearWiggleDisplay',
     displayId: `${trackId}-LinearWiggleDisplay`,
     height,
-    encoding,
-    rows: { field: 'source', ...arrangement },
+    encoding: { y: { scale: { domainMin: 0, domainMax: 100 } } },
+    rows: {
+      field: 'source',
+      sort: rows,
+      colors: Object.fromEntries(
+        rows.map((row, i) => [row, i === 0 ? INK : shadeOf(SHARES, i - 1)]),
+      ),
+    },
   }
   if (marked.length === 0) {
     return [plain]
   }
+  const { subgroups = [] } = groups
   return [
     {
       type: 'LinearMarkDisplay',
       displayId: `${trackId}-LinearMarkDisplay`,
       height,
-      encoding: spaced,
+      // Room over a full bar, or two rows at 100% read as one tall one. The axis
+      // is off since it would then say 115, once a row
+      encoding: {
+        y: { scale: { domainMin: 0, domainMax: 115 }, axis: { show: false } },
+      },
       transform: [
         {
           type: 'formula',
@@ -495,19 +504,23 @@ export function shareDisplays(
           as: 'row',
         },
       ],
-      rows: { field: 'row', ...arrangement, axis: { grid: true } },
+      rows: {
+        field: 'row',
+        sort: rows,
+        colors: Object.fromEntries(rows.map(row => [row, PALE])),
+        axis: { grid: true },
+      },
       marks: [
         { mark: 'bar', encoding: { y: 'score' } },
-        {
-          mark: 'bar',
-          transform: [
-            {
-              type: 'filter',
-              expr: `jexl:feature.source!=feature.row`,
-            },
-          ],
-          encoding: { y: 'score', color: { value: STANDS_OUT } },
-        },
+        differingBars(`!includes(feature.row,': ')`, ORGAN_DIFFERS),
+        ...(subgroups.length > 0
+          ? [
+              differingBars(
+                `includes(feature.row,': ')`,
+                subgroupsApart(subgroups),
+              ),
+            ]
+          : []),
       ],
     },
     { ...plain, rows: { ...plain.rows, hidden: differsColumns(marked) } },

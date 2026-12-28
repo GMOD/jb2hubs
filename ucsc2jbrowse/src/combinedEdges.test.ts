@@ -271,13 +271,34 @@ describe('the percents', () => {
     const [marks, plain] = shareDisplays('t', plan, [blood], 100)
     assert.equal(marks!.type, 'LinearMarkDisplay')
     assert.deepEqual(marks!.rows.sort, rows)
-    const { axis, ...arrangement } = marks!.rows as { axis?: object }
-    assert.deepEqual(axis, { grid: true })
-    assert.deepEqual(plain!.rows, {
-      ...arrangement,
-      field: 'source',
-      hidden: ['Blood (10) differs'],
-    })
+    assert.deepEqual(plain!.rows.sort, rows)
+    assert.deepEqual((plain!.rows as { hidden?: string[] }).hidden, [
+      'Blood (10) differs',
+    ])
+  })
+
+  it('have one color for every row, so that only a difference stands out', () => {
+    const [display] = shareDisplays('t', plan, [blood], 100)
+    assert.equal(new Set(Object.values(display!.rows.colors)).size, 1)
+  })
+
+  it('have a key that says what an organ and a subgroup are compared with', () => {
+    const subgroups = [
+      { name: 'T cells', of: 'Blood', count: 4 },
+      { name: 'B cells', of: 'Blood', count: 4 },
+    ]
+    const [display] = shareDisplays('t', { ...plan, subgroups }, [blood], 100)
+    const { marks } = display as {
+      marks: { encoding: { color?: { name: string } } }[]
+    }
+    assert.deepEqual(
+      marks.map(m => m.encoding.color?.name),
+      [
+        undefined,
+        'Tissue vs all others: 60+ points',
+        'T cells vs B cells: 60+ points',
+      ],
+    )
   })
 
   it('have the plain display alone where no organ is named', () => {
