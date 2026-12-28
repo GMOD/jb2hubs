@@ -3,7 +3,7 @@ title: TAD and Hi-C tracks for hg38, and how to read them
 date: '2026-12-28'
 description: >-
   hg38 now has three ENCODE Hi-C contact maps and a summary of the domains
-  called in 117 samples, with the boundaries that differ by organ or blood cell
+  called in 117 samples, with the boundaries that differ by tissue or blood cell
   type labelled. This tutorial reads them at MEIS1 and IKZF1.
 image: /blog-img/2026-12-28-tad-tracks/ikzf1-samples.png
 ---
@@ -24,19 +24,20 @@ find the two places for any point, follow the diagonals up from it to the top
 edge. A domain is a red triangle hanging from that edge, and a boundary is the
 pale notch between two triangles.
 
-![Hi-C maps of B cells and heart around MEIS1 on hg38, under the boundary summary](/blog-img/2026-12-28-tad-tracks/meis1-maps.webp)
+![Hi-C map of heart around MEIS1 on hg38, under the boundary summary](/blog-img/2026-12-28-tad-tracks/meis1-heart.webp)
 
-[Open this view](https://jbrowse.org/code/jb2/main/#config=https%3A%2F%2Fjbrowse.org%2Fucsc%2Fhg38%2Fconfig-staging.json&assembly=hg38&loc=chr2%3A65%2C500%2C000-67%2C800%2C000&tracks=hg38-ncbiRefSeqSelect,hg38-tadsEncode-bigBed-summary,hg38-encodeHic-GM12878,hg38-encodeHic-heartLV)
+[Open this view](https://jbrowse.org/code/jb2/main/#config=https%3A%2F%2Fjbrowse.org%2Fucsc%2Fhg38%2Fconfig-staging.json&assembly=hg38&loc=chr2%3A65%2C900%2C000-67%2C100%2C000&tracks=hg38-ncbiRefSeqSelect,hg38-tadsEncode-bigBed-summary,hg38-encodeHic-heartLV)
 
-In heart, _MEIS1_ is in a small triangle with a pale notch on each side. In B
-cells the red runs across both places without a break.
+In heart, _MEIS1_ is in a small triangle with a pale notch on each side.
 
-The **boundary summary** above the maps has a bar for each boundary, as high as
+The **boundary summary** above the map has a bar for each boundary, as high as
 the percent of samples with the boundary:
 
 - **Dark blue**: at least 80% of samples have it.
-- **Orange**: one organ or blood cell type differs from the others by at least
-  60 percentage points, and the label names it.
+- **Orange**: one tissue's percent is at least 60 points above or below that of
+  all other samples together. The label names the tissue.
+- **Teal**: T/NK cells and B cells, two groups of blood samples, are at least 60
+  points apart. The label names the higher one.
 - **Pale**: some samples have it, with no such difference.
 
 The two _MEIS1_ boundaries are labelled "less in blood". Hover the first one to
@@ -45,20 +46,25 @@ see the counts: 2 of 25 blood samples have it, against 59 of the 68 others.
 ## Compare T cells and B cells
 
 Blood is the largest group, so **boundaries, % of samples** also has a row for
-its T and NK cells and a row for its B cells. A bar in a row is orange where
-that row is the one that differs.
+its T and NK cells and a row for its B cells. The colors are those of the
+summary: orange in the row of a tissue that differs from all other samples, and
+teal in the T/NK and B cell rows where those two differ. Every other bar is
+pale.
 
-![Hi-C maps of B cells and T cells around IKZF1 on hg38, with the percent of each organ's samples that have each boundary](/blog-img/2026-12-28-tad-tracks/ikzf1-maps.webp)
+![The boundary summary around IKZF1 on hg38, above the percent of each tissue's samples that have each boundary](/blog-img/2026-12-28-tad-tracks/ikzf1-percents.png)
 
-[Open this view](https://jbrowse.org/code/jb2/main/#config=https%3A%2F%2Fjbrowse.org%2Fucsc%2Fhg38%2Fconfig-staging.json&assembly=hg38&loc=chr7%3A49%2C900%2C000-50%2C800%2C000&tracks=hg38-ncbiRefSeqSelect,hg38-tadsEncode-bigBed-summary,hg38-encodeHic-GM12878,hg38-encodeHic-CD8T,hg38-tadsEncode-bigBed-share)
+[Open this view](https://jbrowse.org/code/jb2/main/#config=https%3A%2F%2Fjbrowse.org%2Fucsc%2Fhg38%2Fconfig-staging.json&assembly=hg38&loc=chr7%3A49%2C900%2C000-50%2C800%2C000&tracks=hg38-ncbiRefSeqSelect,hg38-tadsEncode-bigBed-summary,hg38-tadsEncode-bigBed-share)
 
 _IKZF1_ encodes Ikaros, a transcription factor that lymphocytes need to develop.
 At the start of the gene, all 11 T and NK samples have a boundary and none of
-the 9 B samples do. In the T cell map, most of the gene is in a dark triangle
-that the B cell map lacks.
+the 9 B samples do.
 
 The boundaries on either side, near 50.2 and 50.4 Mb, are labelled "more in
 blood", and the T and B rows are both high there.
+
+To compare the contacts themselves, turn on the B cell and T cell contact maps.
+In the T cell map, most of _IKZF1_ is in a dark triangle that the B cell map
+lacks.
 
 ## See every sample
 
