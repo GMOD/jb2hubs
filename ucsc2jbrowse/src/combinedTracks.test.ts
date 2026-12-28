@@ -16,7 +16,7 @@ import {
 } from './combinedTracks.ts'
 
 import type { CombinedFamily } from './combinedTracks.ts'
-import type { TrackDbEntry } from './types.ts'
+import type { TrackDbEntry, UcscTrack } from './types.ts'
 
 function entry(
   tableName: string,
@@ -665,6 +665,32 @@ describe('a set of domain calls', () => {
         ],
         ['hg38-tads-bigBed', '3D Genome Browser - TAD boundaries', true],
       ],
+    )
+  })
+
+  it('adds arcs, for JBrowse 5, where the spec has domains to share', () => {
+    const built = edgesTracks(
+      'hg38',
+      tads,
+      { ...edges, domains: { label: 'shared domains', height: 170 } },
+      tadsDb,
+      sources,
+      { samples: 2, groups: [] },
+    )
+    assert.deepEqual(
+      built.map(({ track }) => track.trackId),
+      [
+        'hg38-tads-bigBed-share',
+        'hg38-tads-bigBed-domains',
+        'hg38-tads-bigBed',
+      ],
+    )
+    const [, { track }] = built as [unknown, { track: UcscTrack }]
+    assert.equal(track.name, '3D Genome Browser - shared domains')
+    assert.equal(track.metadata?.needsJBrowse5, true)
+    assert.match(
+      JSON.stringify(track.adapter),
+      /tads-bigBed\.domains\.bed\.gz"/,
     )
   })
 

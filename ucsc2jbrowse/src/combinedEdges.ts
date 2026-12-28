@@ -1,5 +1,8 @@
 import { isArrayOf, isNumber, isOptional, isShape, isString } from 'hubtools'
 
+import { isDomainsSpec } from './sharedDomains.ts'
+
+import type { DomainsSpec } from './sharedDomains.ts'
 import type { Guard } from 'hubtools'
 
 /**
@@ -15,6 +18,8 @@ export interface EdgesSpec {
   /** what a reader has to know before comparing samples */
   note?: string
   shareHeight: number
+  /** where domains leave gaps and nest, a third track, of arcs */
+  domains?: DomainsSpec
 }
 
 export const isEdgesSpec: Guard<EdgesSpec> = isShape({
@@ -22,6 +27,7 @@ export const isEdgesSpec: Guard<EdgesSpec> = isShape({
   label: isString,
   note: isOptional(isString),
   shareHeight: isNumber,
+  domains: isOptional(isDomainsSpec),
 })
 
 export interface EdgeGroup {

@@ -1,0 +1,170 @@
+import { isNumber, isShape, isString } from 'hubtools'
+
+import type { Span } from './combinedEdges.ts'
+import type { Guard } from 'hubtools'
+
+/**
+ * An arc track over the domains several samples share, for a set whose domains
+ * leave gaps and nest. A tick per edge cannot say there which start goes with
+ * which end; where domains tile the chromosome, each is the space between two
+ * ticks and arcs add nothing.
+ */
+export interface DomainsSpec {
+  label: string
+  height: number
+}
+
+export const isDomainsSpec: Guard<DomainsSpec> = isShape({
+  label: isString,
+  height: isNumber,
+})
+
+interface Call {
+  sample: string
+  group: string
+  start: number
+  end: number
+}
+
+// Two calls with both ends this close are one domain, called by two samples
+const BIN = 25_000
+// Calls one sample makes alone outnumber the shared ones, and hide them
+const MIN_PERCENT = 5
+const MIN_SAMPLES = 2
+
+const LIGHT = '#c3d4e6'
+const DARK = '#1d4f86'
+// Few domains are in more samples than this
+const DARK_PERCENT = 60
+
+function median(values: number[]) {
+  return values.toSorted((a, b) => a - b)[values.length >> 1]!
+}
+
+function samplesOf(calls: Call[]) {
+  return new Map(calls.map(c => [c.sample, c.group]))
+}
+
+/** `Blood 9, Heart 3`, most samples first. */
+function groupCounts(samples: Map<string, string>) {
+  const counts = new Map<string, number>()
+  for (const group of samples.values()) {
+    counts.set(group, (counts.get(group) ?? 0) + 1)
+  }
+  return [...counts]
+    .toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([group, n]) => `${group} ${n}`)
+    .join(', ')
+}
+
+/**
+ * The calls of one chromosome as domains: the pair of bins most samples call
+ * takes the calls a bin away at either end, then the next pair left does.
+ */
+export function mergeCalls(calls: Call[]) {
+  const cells = new Map<string, { a: number; b: number; calls: Call[] }>()
+  for (const call of calls) {
+    const a = Math.round(call.start / BIN)
+    const b = Math.round(call.end / BIN)
+    const cell = cells.get(`${a},${b}`) ?? { a, b, calls: [] }
+    cells.set(`${a},${b}`, cell)
+    cell.calls.push(call)
+  }
+  const size = new Map(
+    [...cells].map(([key, cell]) => [key, samplesOf(cell.calls).size]),
+  )
+  const order = [...cells].toSorted(
+    ([k1, c1], [k2, c2]) =>
+      size.get(k2)! - size.get(k1)! || c1.a - c2.a || c1.b - c2.b,
+  )
+  return order.flatMap(([key, { a, b }]) => {
+    if (!cells.has(key)) {
+      return []
+    }
+    const near = [-1, 0, 1].flatMap(da =>
+      [-1, 0, 1].flatMap(db => {
+        const at = `${a + da},${b + db}`
+        const found = cells.get(at)?.calls ?? []
+        cells.delete(at)
+        return found
+      }),
+    )
+    return [
+      {
+        start: median(near.map(c => c.start)),
+        end: median(near.map(c => c.end)),
+        samples: samplesOf(near),
+      },
+    ]
+  })
+}
+
+/** Gathers each sample's calls, and writes the domains enough samples share. */
+export class SharedDomains {
+  private calls = new Map<string, Call[]>()
+
+  add(sample: string, group: string, spans: Span[]) {
+    for (const { refName, start, end } of spans) {
+      const calls = this.calls.get(refName) ?? []
+      this.calls.set(refName, calls)
+      calls.push({ sample, group, start, end })
+    }
+  }
+
+  /** A percent is of the samples with calls on that chromosome. */
+  lines() {
+    return [...this.calls]
+      .flatMap(([refName, calls]) => {
+        const called = samplesOf(calls).size
+        return mergeCalls(calls).flatMap(({ start, end, samples }) => {
+          const n = samples.size
+          const percent = (100 * n) / called
+          return n >= MIN_SAMPLES && percent >= MIN_PERCENT
+            ? [
+                [
+                  refName,
+                  start,
+                  end,
+                  `${n} of ${called} samples`,
+                  Math.round(percent * 10) / 10,
+                  groupCounts(samples),
+                ].join('\t'),
+              ]
+            : []
+        })
+      })
+      .map(line => `${line}\n`)
+      .join('')
+  }
+}
+
+export function domainsHeader(groupBy: string) {
+  return `#${['chrom', 'chromStart', 'chromEnd', 'name', 'percent', groupBy.toLowerCase()].join('\t')}\n`
+}
+
+/** The link keeps its default shape: v5.0.0-beta.22 refuses `nested`. */
+export function domainsDisplay(trackId: string, height: number) {
+  return {
+    type: 'LinearMarkDisplay',
+    displayId: `${trackId}-LinearMarkDisplay`,
+    height,
+    marks: [
+      {
+        mark: 'link',
+        encoding: {
+          color: {
+            field: 'percent',
+            scale: {
+              type: 'linear',
+              domainMin: 0,
+              domainMax: DARK_PERCENT,
+              range: [LIGHT, DARK],
+            },
+            legend: { title: '% of samples' },
+          },
+          strokeWidth: 1.5,
+        },
+      },
+    ],
+  }
+}

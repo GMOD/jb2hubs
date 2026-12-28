@@ -786,7 +786,7 @@ such a run. Colin decided on 2026-12-27 to offer them only combined, with the
 originals gone (`replace: true`), and Schmitt 2016's 21 boundary tracks on hg38
 and hg19 the same way. hg38 comes out at 580 tracks.
 
-A family with `edges` (`src/combinedEdges.ts`) makes two tracks:
+A family with `edges` (`src/combinedEdges.ts`) makes two tracks, or three:
 
 - **`<db>-<key>-share`**: the percent of each organ's samples with a boundary in
   a 25 kb bin or either neighbour, a row per organ. One tabix-indexed bedGraph,
@@ -798,9 +798,23 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks:
 - **`<db>-<key>`**: a tick at each boundary, a row per sample, banded by organ
   with the names beside the rows (Colin's idea). `rows.groups` reads the organ
   back from the row's name, `Blood: K562`.
+- **`<db>-<key>-domains`**, where the spec has `domains`
+  (`src/sharedDomains.ts`): an arc over each domain that at least 5% of the
+  samples with calls on the chromosome share, and at least 2, darker where more
+  do. Calls with both ends within a 25 kb bin of the commonest pair are one
+  domain. hg38's 117 ENCODE samples come to 16,254 arcs in 274 KB.
 
-- **Domains are not drawn**: 98% of the 3D Genome Browser's abut the next, so a
-  sample's row is a solid bar.
+- **Only ENCODE has the arcs, since only its domains leave gaps and nest.** On
+  hg38's chr1, 99.7% of the 3D Genome Browser's domains touch the next and none
+  overlap, so each is the space between two ticks. Of ENCODE's, 71% have a gap
+  after them and 26% lie inside another, so its ticks do not say which start
+  goes with which end. mm10 and mm39 are the same.
+- **An arc here is not a loop**, whose two ends touch: a domain is a stretch in
+  contact mostly with itself. The track's description says so.
+- **The arcs keep the link mark's default shape.** `interpolate: 'nested'` never
+  crosses two arcs, but v5.0.0-beta.22 refuses the track over it.
+- **A sample's domains are not drawn as bars**: the 3D Genome Browser's abut, so
+  its row would be a solid one.
 - **Each sample has one feature across every chromosome it has calls on.**
   JBrowse draws no row for a sample with nothing drawn in view, so at _SOX9_ the
   87 of 93 blood samples without the boundary lost their rows, which hid the
@@ -811,7 +825,7 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks:
   colored by organ show the edges, but break up the stripe of a boundary most
   samples share, which is what the track is for. The names say which organ is
   which, so the strip and the share rows take two shades in turn.
-- **The ticks track is in `config-staging.json` only**
+- **The ticks and arcs tracks are in `config-staging.json` only**
   (`metadata.needsJBrowse5`, read by `withoutV5Only`): v4.3.0 has no row
   display, and the plain one caps at 40 sections. v4.3.0 opens the share track
   behind "Force load", its organs overlaid; the setting that lifts that is one
