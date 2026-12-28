@@ -125,9 +125,8 @@ export class SharedDomains {
                   refName,
                   start,
                   end,
-                  `${n} of ${called} samples`,
+                  `${n} of ${called} samples: ${groupCounts(samples)}`,
                   Math.round(percent * 10) / 10,
-                  groupCounts(samples),
                 ].join('\t'),
               ]
             : []
@@ -138,9 +137,7 @@ export class SharedDomains {
   }
 }
 
-export function domainsHeader(groupBy: string) {
-  return `#${['chrom', 'chromStart', 'chromEnd', 'name', 'percent', groupBy.toLowerCase()].join('\t')}\n`
-}
+export const DOMAINS_HEADER = `#${['chrom', 'chromStart', 'chromEnd', 'name', 'percent'].join('\t')}\n`
 
 /** The link keeps its default shape: v5.0.0-beta.22 refuses `nested`. */
 export function domainsDisplay(trackId: string, height: number) {
@@ -148,6 +145,8 @@ export function domainsDisplay(trackId: string, height: number) {
     type: 'LinearMarkDisplay',
     displayId: `${trackId}-LinearMarkDisplay`,
     height,
+    // without it, hovering an arc says no more than its span and percent
+    tooltip: 'name',
     marks: [
       {
         mark: 'link',

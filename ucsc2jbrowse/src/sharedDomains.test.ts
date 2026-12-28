@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { SharedDomains, domainsHeader, mergeCalls } from './sharedDomains.ts'
+import { SharedDomains, mergeCalls } from './sharedDomains.ts'
 
 const call = (sample: string, start: number, end: number) => ({
   sample,
@@ -77,19 +77,8 @@ describe('SharedDomains', () => {
     domains.add('d', 'Skin', spans([5_000_000, 6_000_000]))
     domains.add('e', 'Skin', [{ refName: 'chr2', start: 0, end: 500_000 }])
     assert.deepEqual(rows(domains), [
-      [
-        'chr1',
-        '1000000',
-        '2000000',
-        '3 of 4 samples',
-        '75',
-        'Blood 2, Heart 1',
-      ],
+      ['chr1', '1000000', '2000000', '3 of 4 samples: Blood 2, Heart 1', '75'],
     ])
-    assert.equal(
-      domainsHeader('Organ'),
-      '#chrom\tchromStart\tchromEnd\tname\tpercent\torgan\n',
-    )
   })
 
   it('leaves out a domain under 5% of the samples share', () => {

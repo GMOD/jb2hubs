@@ -802,7 +802,7 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, or three:
   (`src/sharedDomains.ts`): an arc over each domain that at least 5% of the
   samples with calls on the chromosome share, and at least 2, darker where more
   do. Calls with both ends within a 25 kb bin of the commonest pair are one
-  domain. hg38's 117 ENCODE samples come to 16,254 arcs in 274 KB.
+  domain. hg38's 117 ENCODE samples come to 16,254 arcs in 291 KB.
 
 - **Only ENCODE has the arcs, since only its domains leave gaps and nest.** On
   hg38's chr1, 99.7% of the 3D Genome Browser's domains touch the next and none

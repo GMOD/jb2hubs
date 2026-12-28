@@ -32,9 +32,9 @@ import {
 } from './combinedEdges.ts'
 import { isTrackDb } from './guards.ts'
 import {
+  DOMAINS_HEADER,
   SharedDomains,
   domainsDisplay,
-  domainsHeader,
 } from './sharedDomains.ts'
 import { withDescriptionLink } from './trackDbMetadata.ts'
 import { UCSC_ROOT, readChecked } from './util.ts'
@@ -1065,7 +1065,7 @@ async function writeEdges(
     {
       combine: ticksHeader(primaryKey),
       share: shareHeader(plan),
-      domains: domainsHeader(edges.groupBy),
+      domains: DOMAINS_HEADER,
     }[output],
   )
   let total = 0
