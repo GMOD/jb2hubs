@@ -61,11 +61,15 @@
       "type": "GraphTrack",
       "trackId": "mouse_minigraph_segments",
       "name": "Mouse strain pangenome, read from the walk file",
-      "description": "Zoomed out past 1,000 bp per pixel, this draws a coarser graph. It adds 5 large inversions that haplotypes here carry and the graph itself has no direct link for, each confirmed by a source outside the graph.",
+      "description": "Zoomed out past 1,000 bp per pixel, up to a whole chromosome, this draws each haplotype's path without its small changes. The key says how small. A drawing with no haplotype threads, such as a tube map, uses a coarser graph there. That one adds 5 large inversions that haplotypes here carry and the graph itself has no direct link for, each confirmed by a source outside the graph.",
       "assemblyNames": ["mm39"],
       "adapter": {
         "type": "GfaTabixAdapter",
         "walksUri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.parted.mm39",
+        "eventsLocation": {
+          "uri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.parted.mm39.walks.gz.paths.events.gz",
+          "locationType": "UriLocation"
+        },
         "coarse": {
           "uri": "https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.joined.fold10000",
           "format": 2,

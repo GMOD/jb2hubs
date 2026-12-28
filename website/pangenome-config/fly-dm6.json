@@ -496,11 +496,15 @@
       "type": "GraphTrack",
       "trackId": "fly_minigraph_segments",
       "name": "Drosophila melanogaster pangenome graph, read from the haplotype walk file",
-      "description": "Zoomed out past 1,000 bp per pixel, this draws a coarser graph. It adds 2 large inversions, In(2L)t and In(3R)Payne, that haplotypes here carry and the graph itself has no direct link for, each confirmed by a source outside the graph.",
+      "description": "Zoomed out past 1,000 bp per pixel, up to a whole chromosome, this draws each haplotype's path without its small changes. The key says how small. A drawing with no haplotype threads, such as a tube map, uses a coarser graph there. That one adds 2 large inversions, In(2L)t and In(3R)Payne, that haplotypes here carry and the graph itself has no direct link for, each confirmed by a source outside the graph.",
       "assemblyNames": ["dm6"],
       "adapter": {
         "type": "GfaTabixAdapter",
         "walksUri": "https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6",
+        "eventsLocation": {
+          "uri": "https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6.walks.gz.confirmed.paths.events.gz",
+          "locationType": "UriLocation"
+        },
         "coarse": {
           "uri": "https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.fold10000",
           "format": 2,
@@ -615,6 +619,10 @@
       "adapter": {
         "type": "GfaWalksSyntenyAdapter",
         "walksUri": "https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6",
+        "eventsLocation": {
+          "uri": "https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6.walks.gz.confirmed.paths.events.gz",
+          "locationType": "UriLocation"
+        },
         "assemblyNames": ["dm6"],
         "assemblyNameToPanSN": {
           "dm6": "dm6#0",
