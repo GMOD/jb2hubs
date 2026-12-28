@@ -58,8 +58,37 @@
     "edges": {
       "groupBy": "Organ",
       "label": "boundaries",
-      "shareHeight": 220,
+      "note": "About 3 in 10 samples have domains on a 10 kb grid, and few small ones; ENCODE's table does not say which",
+      "shareHeight": 280,
       "minCalls": 3000,
+      "leaveOut": {
+        "column": "Calls",
+        "value": "Lifted from hg19",
+        "note": "whose calls were lifted from hg19"
+      },
+      "subgroups": [
+        {
+          "of": "Blood",
+          "name": "T/NK cells",
+          "column": "_Biosample",
+          "match": "T cell|T-helper|^Natural killer"
+        },
+        {
+          "of": "Blood",
+          "name": "B cells",
+          "column": "_Biosample",
+          "match": "^(Activated )?B cell$|^GM\\d+$|^OCI-LY7$|^Ramos$"
+        }
+      ],
+      "rowOrder": {
+        "column": "Biosample_type",
+        "values": [
+          "Tissue",
+          "Primary cell",
+          "In vitro differentiated",
+          "Cell line"
+        ]
+      },
       "summary": { "label": "boundary summary", "height": 130 },
       "domains": { "label": "shared domains", "height": 170, "minPercent": 20 }
     }

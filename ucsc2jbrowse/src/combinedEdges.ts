@@ -5,12 +5,28 @@ import {
   OTHER,
   STANDS_OUT,
   isSummarySpec,
+  percentRows,
 } from './sharedBoundaries.ts'
 import { isDomainsSpec } from './sharedDomains.ts'
 
 import type { SummarySpec } from './sharedBoundaries.ts'
 import type { DomainsSpec } from './sharedDomains.ts'
 import type { Guard } from 'hubtools'
+
+/** Some of a group's samples: those with a value of `column` that `match` finds. */
+export interface SubgroupSpec {
+  of: string
+  name: string
+  column: string
+  match: string
+}
+
+const isSubgroupSpec: Guard<SubgroupSpec> = isShape({
+  of: isString,
+  name: isString,
+  column: isString,
+  match: isString,
+})
 
 /**
  * How a family whose sources are domain calls (TADs) is drawn. Domains abut, so
@@ -32,6 +48,17 @@ export interface EdgesSpec {
    * They keep their rows of ticks.
    */
   minCalls?: number
+  /**
+   * Samples with this value of a column count in none of them either. Of
+   * ENCODE's calls on hg38, 5 are lifted from hg19, and those with 3,000 domains
+   * have a fifth of the boundaries most other samples do. `note` says it to a
+   * reader, after "those".
+   */
+  leaveOut?: { column: string; value: string; note: string }
+  /** a row of percents each, under their group's */
+  subgroups?: SubgroupSpec[]
+  /** within a group, and after its subgroups, rows go by this column, then by name */
+  rowOrder?: { column: string; values: string[] }
   /** a track of one bar per boundary (sharedBoundaries.ts) */
   summary?: SummarySpec
   /** where domains leave gaps and nest, a third track, of arcs */
@@ -44,6 +71,13 @@ export const isEdgesSpec: Guard<EdgesSpec> = isShape({
   note: isOptional(isString),
   shareHeight: isNumber,
   minCalls: isOptional(isNumber),
+  leaveOut: isOptional(
+    isShape({ column: isString, value: isString, note: isString }),
+  ),
+  subgroups: isOptional(isArrayOf(isSubgroupSpec)),
+  rowOrder: isOptional(
+    isShape({ column: isString, values: isArrayOf(isString) }),
+  ),
   summary: isOptional(isSummarySpec),
   domains: isOptional(isDomainsSpec),
 })
@@ -53,34 +87,44 @@ export interface EdgeGroup {
   count: number
 }
 
+export interface Subgroup extends EdgeGroup {
+  of: string
+}
+
 export interface EdgeGroups {
   samples: number
   groups: EdgeGroup[]
+  subgroups?: Subgroup[]
 }
 
 /** Written beside the files it describes, so the config never disagrees with them. */
 export interface EdgePlan {
-  /** the rows of ticks */
-  all: EdgeGroups
-  /** the samples the other tracks count, `minCalls` applied */
+  /** the rows of ticks, and their names in order where the spec has one */
+  all: EdgeGroups & { rows?: string[] }
+  /** the samples the other tracks count, `minCalls` and `leaveOut` applied */
   compared: EdgeGroups
 }
 
-const isEdgeGroups: Guard<EdgeGroups> = isShape({
+const groupsShape = {
   samples: isNumber,
   groups: isArrayOf(isShape({ name: isString, count: isNumber })),
-})
+  subgroups: isOptional(
+    isArrayOf(isShape({ name: isString, count: isNumber, of: isString })),
+  ),
+}
 
 export const isEdgePlan: Guard<EdgePlan> = isShape({
-  all: isEdgeGroups,
-  compared: isEdgeGroups,
+  all: isShape({ ...groupsShape, rows: isOptional(isArrayOf(isString)) }),
+  compared: isShape(groupsShape),
 })
 
 export interface EdgeSample {
   id: string
   /** `Blood: K562`, which `rows.groups` reads the organ back from */
   name: string
+  /** its organ, `OTHER`, or `FEW_CALLS` where the other tracks leave it out */
   group: string
+  subgroup?: string
   /** its group is one of every second, which have a tint behind their rows */
   shaded: boolean
 }
@@ -92,6 +136,8 @@ export interface Span {
 }
 
 const UNSPECIFIED = 'Unspecified'
+// Among the other rows, a blank for want of data reads as a boundary not there
+export const FEW_CALLS = 'Few calls'
 
 // The names beside the rows say which organ is which, so color only has to show
 // where one ends: two shades take turns. UCSC's 16 organ colors hid the edges
@@ -100,6 +146,7 @@ const INK = '#444'
 const TINT = 'rgba(47,109,179,0.1)'
 const STRIP = ['#7fa6cf', '#c9d8e8']
 const SHARES = ['#5b8dbf', '#8fa9c4']
+const SUBGROUP_SHARE = '#b08bc0'
 
 function shadeOf(shades: string[], i: number) {
   return shades[i % shades.length]!
@@ -132,49 +179,141 @@ export function parseTable(tsv: string, key: string) {
 
 /**
  * Names each source for its row and puts it in a group, largest group first.
+ * `calls` is how many domains a source has, for `minCalls`.
  */
 export function planEdges(
-  sources: { id: string; label: string }[],
+  sources: { id: string; label: string; calls: number }[],
   table: Map<string, Map<string, string>>,
-  groupBy: string,
-): { samples: EdgeSample[]; groups: EdgeGroup[] } {
+  { groupBy, minCalls = 0, leaveOut, subgroups = [], rowOrder }: PlanSpec,
+): { samples: EdgeSample[]; plan: EdgePlan } {
   if (!sources.some(s => table.get(s.id)?.get(groupBy))) {
     throw new Error(`no source has a ${groupBy} in the metadata table`)
   }
-  const values = sources.map(s => {
-    const value = table.get(s.id)?.get(groupBy)
-    return value === undefined || value === '' ? UNSPECIFIED : value
+  const cell = (id: string, column: string) => table.get(id)?.get(column) ?? ''
+  const rows = sources.map(s => {
+    const organ = cell(s.id, groupBy) || UNSPECIFIED
+    return {
+      ...s,
+      organ,
+      counted:
+        s.calls >= minCalls &&
+        !(leaveOut && cell(s.id, leaveOut.column) === leaveOut.value),
+      subgroup: subgroups.find(
+        g =>
+          g.of === organ && new RegExp(g.match, 'u').test(cell(s.id, g.column)),
+      )?.name,
+    }
   })
+  const counted = rows.filter(r => r.counted)
   const counts = new Map<string, number>()
-  for (const value of values) {
-    counts.set(value, (counts.get(value) ?? 0) + 1)
+  for (const { organ } of counted) {
+    counts.set(organ, (counts.get(organ) ?? 0) + 1)
   }
   const big = [...counts]
-    .filter(([value, n]) => n >= MIN_GROUP && value !== UNSPECIFIED)
+    .filter(([organ, n]) => n >= MIN_GROUP && organ !== UNSPECIFIED)
     .toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  const named = new Set(big.map(([value]) => value))
-  const rest = values.filter(value => !named.has(value)).length
-  const names = sources.map((s, i) => `${values[i]}: ${s.label}`)
+  const named = new Set(big.map(([organ]) => organ))
+  const rest = counted.filter(r => !named.has(r.organ)).length
   const groups = [
     ...big.map(([name, count]) => ({ name, count })),
     ...(rest > 0 && big.length > 0 ? [{ name: OTHER, count: rest }] : []),
   ]
-  return {
-    samples: sources.map((s, i) => {
-      const name = names[i]!
-      const group = named.has(values[i]!) ? values[i]! : OTHER
-      return {
-        id: s.id,
-        name:
-          names.indexOf(name) === names.lastIndexOf(name)
-            ? name
-            : `${name} (${s.id})`,
-        group,
-        shaded: groups.findIndex(g => g.name === group) % 2 === 0,
-      }
-    }),
-    groups,
+  const few = rows.length - counted.length
+  const bands = [
+    ...groups,
+    ...(few > 0 && big.length > 0 ? [{ name: FEW_CALLS, count: few }] : []),
+  ]
+  const names = rows.map(r =>
+    r.counted
+      ? `${r.organ}: ${r.label}`
+      : `${FEW_CALLS}: ${r.label} (${r.organ})`,
+  )
+  const samples = rows.map((r, i) => {
+    const name = names[i]!
+    const group = !r.counted ? FEW_CALLS : named.has(r.organ) ? r.organ : OTHER
+    return {
+      id: r.id,
+      name:
+        names.indexOf(name) === names.lastIndexOf(name)
+          ? name
+          : `${name} (${r.id})`,
+      group,
+      ...(r.counted && r.subgroup !== undefined
+        ? { subgroup: r.subgroup }
+        : {}),
+      shaded: bands.findIndex(g => g.name === group) % 2 === 0,
+    }
+  })
+  for (const { name } of subgroups) {
+    if (!samples.some(s => s.subgroup === name)) {
+      throw new Error(`no counted sample is in the subgroup ${name}`)
+    }
   }
+  return {
+    samples,
+    plan: {
+      all: {
+        samples: samples.length,
+        groups: bands,
+        ...(rowOrder
+          ? {
+              rows: orderRows(samples, bands, subgroups, s =>
+                rowOrder.values.indexOf(cell(s.id, rowOrder.column)),
+              ),
+            }
+          : {}),
+      },
+      compared: {
+        samples: counted.length,
+        groups,
+        ...(subgroups.length > 0
+          ? {
+              subgroups: subgroups.map(({ name, of }) => ({
+                name,
+                of,
+                count: samples.filter(s => s.subgroup === name).length,
+              })),
+            }
+          : {}),
+      },
+    },
+  }
+}
+
+type PlanSpec = Pick<
+  EdgesSpec,
+  'groupBy' | 'minCalls' | 'leaveOut' | 'subgroups' | 'rowOrder'
+>
+
+function orLast(i: number) {
+  return i === -1 ? Number.MAX_SAFE_INTEGER : i
+}
+
+/**
+ * The rows' names, by group, subgroup, `rankOf` and name. Clustering them on
+ * their boundaries was tried on 2026-12-28 and dropped: in each organ it put the
+ * samples called on a 10 kb grid on one side and those on a 5 kb grid on the
+ * other, a setting ENCODE's table does not give.
+ */
+function orderRows(
+  samples: EdgeSample[],
+  bands: EdgeGroup[],
+  subgroups: SubgroupSpec[],
+  rankOf: (sample: EdgeSample) => number,
+) {
+  const keys = (s: EdgeSample) => [
+    bands.findIndex(g => g.name === s.group),
+    orLast(subgroups.findIndex(g => g.name === s.subgroup)),
+    orLast(rankOf(s)),
+  ]
+  return samples
+    .map(s => ({ name: s.name, key: keys(s) }))
+    .toSorted(
+      (a, b) =>
+        a.key.map((k, i) => k - b.key[i]!).find(d => d !== 0) ??
+        a.name.localeCompare(b.name),
+    )
+    .map(s => s.name)
 }
 
 /** A sample's edges, once each: two domains that abut share one. */
@@ -223,26 +362,36 @@ export function tickLines(
 }
 
 /** The rows of the percents, the share file's first value columns in order. */
-export function shareRows({ samples, groups }: EdgeGroups) {
+export function shareRows(plan: EdgeGroups) {
   return [
-    { name: `All samples (${samples})`, color: INK },
-    ...groups.map((g, i) => ({
-      name: `${g.name} (${g.count})`,
-      color: shadeOf(SHARES, i),
+    { name: `All samples (${plan.samples})`, color: INK },
+    ...percentRows(plan).map(g => ({
+      name: rowName(g),
+      color:
+        'of' in g
+          ? SUBGROUP_SHARE
+          : shadeOf(
+              SHARES,
+              plan.groups.findIndex(({ name }) => name === g.name),
+            ),
     })),
   ]
 }
 
-// Ends the name of a column that has a row's percent again where the organ
+function rowName(g: EdgeGroup | Subgroup) {
+  return `${'of' in g ? `${g.of}: ` : ''}${g.name} (${g.count})`
+}
+
+// Ends the name of a column that has a row's percent again where the group
 // differs from the rest, since a bedGraph has no other way to mark one value
 const DIFFERS = ' differs'
 
-function differsColumns(organs: EdgeGroup[]) {
-  return organs.map(g => `${g.name} (${g.count})${DIFFERS}`)
+function differsColumns(marked: EdgeGroup[]) {
+  return marked.map(g => `${rowName(g)}${DIFFERS}`)
 }
 
-export function shareHeader(groups: EdgeGroups, organs: EdgeGroup[]) {
-  return `#${['chrom', 'start', 'end', ...shareRows(groups).map(r => r.name), ...differsColumns(organs)].join('\t')}\n`
+export function shareHeader(groups: EdgeGroups, marked: EdgeGroup[]) {
+  return `#${['chrom', 'start', 'end', ...shareRows(groups).map(r => r.name), ...differsColumns(marked)].join('\t')}\n`
 }
 
 function escapeRegExp(text: string) {
@@ -255,7 +404,7 @@ function escapeRegExp(text: string) {
  */
 export function ticksDisplay(
   trackId: string,
-  { groups }: EdgeGroups,
+  { groups, rows }: EdgePlan['all'],
   height: number | undefined,
 ) {
   return {
@@ -275,10 +424,14 @@ export function ticksDisplay(
     ...(groups.length > 0 ? { facet: 'group' } : {}),
     rows: {
       field: 'name',
+      ...(rows ? { sort: rows } : {}),
       ...(groups.length > 0
         ? {
             groups: groups.map(({ name }) => ({
-              match: name === OTHER ? '.' : `^${escapeRegExp(name)}: `,
+              match:
+                name === OTHER
+                  ? `^(?!${FEW_CALLS}: )`
+                  : `^${escapeRegExp(name)}: `,
               group: name,
             })),
             annotations: [
@@ -297,15 +450,15 @@ export function ticksDisplay(
 }
 
 /**
- * The percents' display, and before it, where some of `organs` are named, one
- * that paints an organ's bar orange where it differs from the rest. That one
+ * The percents' display, and before it, where some groups are `marked`, one that
+ * paints a group's bar orange where it differs from the rest. That one
  * needs JBrowse 5, so config.json leaves it out. The plain one has a color per
  * row and none per bar, so it hides those columns.
  */
 export function shareDisplays(
   trackId: string,
   groups: EdgeGroups,
-  organs: EdgeGroup[],
+  marked: EdgeGroup[],
   height: number,
 ) {
   const rows = shareRows(groups)
@@ -321,7 +474,7 @@ export function shareDisplays(
     encoding,
     rows: { field: 'source', ...arrangement },
   }
-  if (organs.length === 0) {
+  if (marked.length === 0) {
     return [plain]
   }
   return [
@@ -352,6 +505,6 @@ export function shareDisplays(
         },
       ],
     },
-    { ...plain, rows: { ...plain.rows, hidden: differsColumns(organs) } },
+    { ...plain, rows: { ...plain.rows, hidden: differsColumns(marked) } },
   ]
 }

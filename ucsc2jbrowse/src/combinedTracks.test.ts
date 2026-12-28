@@ -731,7 +731,7 @@ describe('a set of domain calls', () => {
     ).map(({ track }) => track)
     assert.match(
       share?.description ?? '',
-      /1 samples with fewer than 3000 domains are left out/,
+      /1 samples are left out, .*: those with fewer than 3000 domains\./,
     )
     assert.match(JSON.stringify(share?.displays), /All samples \(1\)/)
     assert.match(ticks?.description ?? '', /in 2 samples, one row each/)

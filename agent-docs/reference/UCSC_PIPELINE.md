@@ -810,20 +810,40 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
 - **`<db>-<key>-summary`**, where the spec has `summary`
   (`src/sharedBoundaries.ts`): a bar per boundary, dark where 80% or more of the
   samples have it, orange and labelled "more in blood" or "less in blood" where
-  one organ is 60 points or more from the rest. hg38's ENCODE set has 1,642
-  dark, 552 orange and 9,510 pale, in 109 KB. Colin chose on 2026-12-28 to have
-  it beside the percents by organ, not in their place: the counts and the
+  one organ is 60 points or more from the rest. hg38's ENCODE set has 1,826
+  dark, 1,117 orange and 9,032 pale, in 118 KB. Colin chose on 2026-12-28 to
+  have it beside the percents by organ, not in their place: the counts and the
   reading of them are both wanted.
 - **`<db>-<key>-domains`**, where the spec has `domains`
   (`src/sharedDomains.ts`): an arc over each domain that at least `minPercent`
   of the samples with calls on the chromosome share, and at least 2. Calls with
   both ends within a 25 kb bin of the commonest pair are one domain. hg38's
-  ENCODE set comes to 6,820 arcs in 122 KB, at 20%.
+  ENCODE set comes to 7,121 arcs in 128 KB, at 20%.
 - **An arc's color is one of five rainbow steps**, blue under 30% to red at 60%
   or more. Colin could hardly see the shades of the one-blue ramp it had, chose
   a rainbow on 2026-12-28 over three blues, three hues, and the percent as the
   arc's height, and the steps over a smooth one.
-
+- **`subgroups` split an organ's row**: ENCODE's blood has a row for its 11 T
+  and NK samples and one for its 9 B samples, orange where the two are 60 points
+  apart. That is 550 boundaries, about 27 with the labels shuffled, and 542 of
+  them showed nothing before, since blood's row is between the two. At _IKZF1_
+  all 11 T and NK samples have a boundary that no B sample has. The T and NK
+  samples are from about five donors. Lung and colon hold too few samples to
+  split, and "Other" has at most 4 of any one organ.
+- **`leaveOut` drops the calls lifted from hg19**, 5 on hg38. They have a fifth
+  of the boundaries that 90% of the others do, and three passed `minCalls`.
+- **The samples no track counts have a band of their own**, "Few calls", at the
+  bottom of the ticks. Among the others, their blanks read as boundaries they
+  lack.
+- **`rowOrder` sorts the ticks' rows, and nothing clusters them.** Colin asked
+  for clustering on 2026-12-28. Samples do group by organ: with assay, depth and
+  grid held, the nearest is of the same organ 81% of the time, 34% by chance.
+  But clustering inside each organ put the samples whose domains sit on a 10 kb
+  grid on one side and those on a 5 kb grid on the other, in heart, lung, colon
+  and blood vessel, and that is a setting of the caller which ENCODE's table
+  does not give. About 3 in 10 counted samples are on the 10 kb one, by their
+  coordinates. Clustering that ignores organs breaks them into 33 pieces or
+  more.
 - **`minCalls` keeps ENCODE's shallow samples out of every count.** Its 117 hg38
   samples have 4 to 10,276 domains each, by how deeply each was sequenced. Of
   the boundaries that 90% of the 53 deepest have, samples with under 3,000 have
@@ -831,11 +851,13 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   read as 46% and brain as 52%. The 21 under 3,000 keep their rows of ticks,
   which are the only copy the site has of their calls. File sizes say the 3D
   Genome Browser's and the mouse samples are even, within about twofold.
-- **The organs differ for real, in few places.** With the organs shuffled among
-  samples of like depth, about 20 of the 552 orange boundaries would turn up. Of
-  heart's 277 gains, 237 stand against tissue samples of the same assay alone.
-  Blood gains one at _CXCR4_ and lacks two at _MEIS1_. An organ needs 7 samples
-  to be named: blood vessel, with 5, had 246, and 64 when shuffled.
+- **The organs differ for real, in few places.** Measured on the 96 samples
+  counted before `leaveOut`, when 552 boundaries were orange for an organ and
+  not 575: with the organs shuffled among samples of like depth, about 20 would
+  turn up. Of heart's 277 gains, 237 stand against tissue samples of the same
+  assay alone. Blood gains one at _CXCR4_ and lacks two at _MEIS1_. An organ
+  needs 7 samples to be named: blood vessel, with 5, had 246, and 64 when
+  shuffled.
 - **20% loses the 1.9 Mb _SOX9_ domain**, which 8% of ENCODE's samples have. Its
   caller finds small domains, 190 kb at the median. Mouse, with 16 samples,
   stays at 5%.

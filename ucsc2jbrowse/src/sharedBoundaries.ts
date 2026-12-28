@@ -1,6 +1,6 @@
 import { isNumber, isShape, isString } from 'hubtools'
 
-import type { EdgeGroup, EdgeGroups } from './combinedEdges.ts'
+import type { EdgeGroup, EdgeGroups, Subgroup } from './combinedEdges.ts'
 import type { Guard } from 'hubtools'
 
 /**
@@ -40,7 +40,7 @@ export const OTHER = 'Other'
 export const STANDS_OUT = '#d2691e'
 
 const MOST = 'most'
-const ORGAN = 'organ'
+const DIFFERS = 'differs'
 const SOME = 'some'
 
 function median(values: number[]) {
@@ -126,11 +126,24 @@ function cell(count: Count, size: number) {
   return saysEnough(count.called, size) ? rounded(percentOf(count)) : ''
 }
 
+/** The groups with a row of percents, a group's subgroups after it. */
+export function percentRows({ groups, subgroups = [] }: EdgeGroups) {
+  return groups.flatMap((g): (EdgeGroup | Subgroup)[] => [
+    g,
+    ...subgroups.filter(({ of }) => of === g.name),
+  ])
+}
+
+/** The groups with a second column of percents, for where they differ. */
+export function markedGroups(plan: EdgeGroups, organs: EdgeGroup[]) {
+  return [...organs, ...(plan.subgroups ?? [])]
+}
+
 /** Gathers each sample's edges, and writes the boundaries they make. */
 export class SharedBoundaries {
   private edges = new Map<string, Map<string, Set<number>>>()
 
-  private groupOf = new Map<string, string>()
+  private groupsOf = new Map<string, string[]>()
 
   private plan: EdgeGroups
 
@@ -141,8 +154,9 @@ export class SharedBoundaries {
     this.organs = organs
   }
 
-  add(sample: string, group: string, edges: Map<string, Set<number>>) {
-    this.groupOf.set(sample, group)
+  /** `groups` are the sample's group and, where it has one, its subgroup. */
+  add(sample: string, groups: string[], edges: Map<string, Set<number>>) {
+    this.groupsOf.set(sample, groups)
     for (const [refName, at] of edges) {
       const called = this.edges.get(refName) ?? new Map<string, Set<number>>()
       this.edges.set(refName, called.set(sample, at))
@@ -152,8 +166,9 @@ export class SharedBoundaries {
   private countByGroup(samples: Iterable<string>) {
     const counts = new Map<string, number>()
     for (const sample of samples) {
-      const group = this.groupOf.get(sample)!
-      counts.set(group, (counts.get(group) ?? 0) + 1)
+      for (const group of this.groupsOf.get(sample)!) {
+        counts.set(group, (counts.get(group) ?? 0) + 1)
+      }
     }
     return counts
   }
@@ -164,8 +179,8 @@ export class SharedBoundaries {
       return mergeEdges(edges).map(({ at, samples }) => {
         const by = this.countByGroup(samples)
         const all: Count = { n: samples.size, called: edges.size }
-        const organs = new Map(
-          this.plan.groups.map(({ name }): [string, Count] => [
+        const counts = new Map(
+          percentRows(this.plan).map(({ name }): [string, Count] => [
             name,
             { n: by.get(name) ?? 0, called: calledBy.get(name) ?? 0 },
           ]),
@@ -177,18 +192,19 @@ export class SharedBoundaries {
             Math.min(sizeOf(refName), at + HALF_BAR),
           ],
           all,
-          organs,
-          differs: this.standsOut(all, organs),
+          counts,
+          differs: this.standsOut(all, counts),
+          within: this.subgroupsDiffer(counts),
         }
       })
     })
   }
 
   /** The organ furthest from the other samples, where one is far enough. */
-  private standsOut(all: Count, organs: Map<string, Count>) {
+  private standsOut(all: Count, counts: Map<string, Count>) {
     return this.organs
       .flatMap(({ name }) => {
-        const own = organs.get(name)!
+        const own = counts.get(name)!
         const rest = { n: all.n - own.n, called: all.called - own.called }
         const points = percentOf(own) - percentOf(rest)
         return own.called >= MIN_ORGAN &&
@@ -201,21 +217,46 @@ export class SharedBoundaries {
   }
 
   /**
+   * The two subgroups of an organ furthest apart, the higher first, where they
+   * are far enough. Each organ's row is between them, so it cannot show this.
+   */
+  private subgroupsDiffer(counts: Map<string, Count>) {
+    const { subgroups = [] } = this.plan
+    return [...new Set(subgroups.map(g => g.of))].flatMap(of => {
+      const ranked = subgroups
+        .filter(g => g.of === of)
+        .map(({ name }) => ({ name, count: counts.get(name)! }))
+        .filter(({ count }) => count.called >= MIN_ORGAN)
+        .toSorted((a, b) => percentOf(b.count) - percentOf(a.count))
+      const [high, low] = [ranked[0], ranked.at(-1)]
+      return high &&
+        low &&
+        percentOf(high.count) - percentOf(low.count) >= ORGAN_POINTS
+        ? [{ high, low }]
+        : []
+    })[0]
+  }
+
+  /**
    * The percent of each group's samples with each boundary, and again in a
-   * column of its own for an organ that differs. A percent is of the samples
+   * column of its own for an organ or subgroup that differs. A percent is of the samples
    * with calls on that chromosome: 193 of the 3D Genome Browser's 464 have none
    * on chrY.
    */
   shareLines(sizeOf: (refName: string) => number) {
-    const { samples, groups } = this.plan
+    const rows = percentRows(this.plan)
+    const marked = markedGroups(this.plan, this.organs)
     return this.boundaries(sizeOf)
-      .map(({ span, all, organs, differs }) => {
+      .map(({ span, all, counts, differs, within }) => {
+        const names = [differs?.name, within?.high.name, within?.low.name]
         return [
           ...span,
-          cell(all, samples),
-          ...groups.map(g => cell(organs.get(g.name)!, g.count)),
-          ...this.organs.map(g =>
-            g.name === differs?.name ? rounded(percentOf(differs.own)) : '',
+          cell(all, this.plan.samples),
+          ...rows.map(g => cell(counts.get(g.name)!, g.count)),
+          ...marked.map(g =>
+            names.includes(g.name)
+              ? rounded(percentOf(counts.get(g.name)!))
+              : '',
           ),
         ].join('\t')
       })
@@ -225,10 +266,9 @@ export class SharedBoundaries {
 
   summaryLines(sizeOf: (refName: string) => number) {
     return this.boundaries(sizeOf)
-      .flatMap(({ span, all, differs }) => {
+      .flatMap(({ span, all, differs, within }) => {
         const percent = percentOf(all)
-        const organ = differs?.name.toLowerCase()
-        return differs || percent >= MIN_PERCENT
+        return differs || within || percent >= MIN_PERCENT
           ? [
               [
                 ...span,
@@ -240,13 +280,25 @@ export class SharedBoundaries {
                         `Other samples: ${differs.rest.n} of ${differs.rest.called}`,
                       ]
                     : []),
+                  ...(within
+                    ? [within.high, within.low].map(
+                        ({ name, count }) =>
+                          `${name}: ${count.n} of ${count.called}`,
+                      )
+                    : []),
                 ].join('. '),
                 rounded(percent),
-                differs ? ORGAN : percent >= MOST_PERCENT ? MOST : SOME,
+                differs || within
+                  ? DIFFERS
+                  : percent >= MOST_PERCENT
+                    ? MOST
+                    : SOME,
                 // the organ alone left open which way it differs
                 differs
-                  ? `${differs.points > 0 ? 'more' : 'less'} in ${organ}`
-                  : '',
+                  ? `${differs.points > 0 ? 'more' : 'less'} in ${differs.name.toLowerCase()}`
+                  : within
+                    ? `more in ${within.high.name}`
+                    : '',
               ].join('\t'),
             ]
           : []
@@ -258,7 +310,11 @@ export class SharedBoundaries {
 
 export const SUMMARY_HEADER = `#${['chrom', 'chromStart', 'chromEnd', 'name', 'percent', 'kind', 'organ'].join('\t')}\n`
 
-export function summaryDisplay(trackId: string, height: number) {
+export function summaryDisplay(
+  trackId: string,
+  height: number,
+  { subgroups = [] }: EdgeGroups,
+) {
   return {
     type: 'LinearMarkDisplay',
     displayId: `${trackId}-LinearMarkDisplay`,
@@ -280,11 +336,13 @@ export function summaryDisplay(trackId: string, height: number) {
             field: 'kind',
             scale: {
               type: 'ordinal',
-              domain: [MOST, ORGAN, SOME],
+              domain: [MOST, DIFFERS, SOME],
               range: ['#1d4f86', STANDS_OUT, '#b9c6d3'],
               names: [
                 `In ${MOST_PERCENT}% or more of samples`,
-                'Differs by organ',
+                subgroups.length > 0
+                  ? 'Differs by organ or cell type'
+                  : 'Differs by organ',
                 'In some samples',
               ],
             },

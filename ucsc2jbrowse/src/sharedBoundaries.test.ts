@@ -32,7 +32,7 @@ function family(edgesOf: (organ: string, i: number) => number[]) {
     for (let i = 0; i < count; i++) {
       // an edge of its own, so that every sample has calls on the chromosome
       const own = 50_000_000 + g * 5_000_000 + i * 100_000
-      shared.add(`${name}${i}`, name, at(own, ...edgesOf(name, i)))
+      shared.add(`${name}${i}`, [name], at(own, ...edgesOf(name, i)))
     }
   }
   return shared
@@ -105,12 +105,12 @@ describe('the summary', () => {
       [
         [
           '10 of 30 samples. Heart: 10 of 10. Other samples: 0 of 20',
-          'organ',
+          'differs',
           'more in heart',
         ],
         [
           '20 of 30 samples. Heart: 0 of 10. Other samples: 20 of 20',
-          'organ',
+          'differs',
           'less in heart',
         ],
       ],
@@ -122,6 +122,54 @@ describe('the summary', () => {
       summary(family(organ => (organ === 'Eye' ? [1_000_000] : []))),
       [],
     )
+  })
+})
+
+describe('subgroups that differ', () => {
+  // 8 T cells with a boundary at 1 Mb, 8 B cells without, and 24 others
+  const plan = {
+    samples: 40,
+    groups: [
+      { name: 'Blood', count: 16 },
+      { name: 'Other', count: 24 },
+    ],
+    subgroups: [
+      { name: 'T cells', of: 'Blood', count: 8 },
+      { name: 'B cells', of: 'Blood', count: 8 },
+    ],
+  }
+  const shared = new SharedBoundaries(
+    plan,
+    namedOrgans(plan, { label: 'summary', height: 100 }),
+  )
+  for (let i = 0; i < 40; i++) {
+    const own = 50_000_000 + i * 100_000
+    const groups =
+      i < 8 ? ['Blood', 'T cells'] : i < 16 ? ['Blood', 'B cells'] : ['Other']
+    shared.add(String(i), groups, at(own, ...(i < 8 ? [1_000_000] : [])))
+  }
+
+  it('are named in the summary, though their organ does not', () => {
+    assert.deepEqual(summary(shared)[0]?.slice(3), [
+      '8 of 40 samples. T cells: 8 of 8. B cells: 0 of 8',
+      '20',
+      'differs',
+      'more in T cells',
+    ])
+  })
+
+  it('have both percents again in columns of their own', () => {
+    // all, Blood, T, B, Other, then Blood, T and B where they differ
+    assert.deepEqual(shares(shared)[0]?.slice(3), [
+      '20',
+      '50',
+      '100',
+      '0',
+      '0',
+      '',
+      '100',
+      '0',
+    ])
   })
 })
 
@@ -153,7 +201,7 @@ describe('the percents by organ', () => {
     }
     const shared = new SharedBoundaries(plan, namedOrgans(plan, undefined))
     const add = (organ: string, i: number, p: number) => {
-      shared.add(`${organ}${i}`, organ, new Map([['chrY', new Set([p])]]))
+      shared.add(`${organ}${i}`, [organ], new Map([['chrY', new Set([p])]]))
     }
     for (let i = 0; i < 6; i++) {
       add('Prostate', i, i < 3 ? 100_000 : 900_000)

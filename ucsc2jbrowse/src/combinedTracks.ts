@@ -18,6 +18,7 @@ import {
 
 import { checkIfFileAccessible } from './checkIfFileAccessible.ts'
 import {
+  FEW_CALLS,
   edgesOf,
   isEdgePlan,
   isEdgesSpec,
@@ -35,6 +36,7 @@ import {
   ORGAN_POINTS,
   SUMMARY_HEADER,
   SharedBoundaries,
+  markedGroups,
   namedOrgans,
   summaryDisplay,
 } from './sharedBoundaries.ts'
@@ -790,15 +792,16 @@ export function edgesTracks(
   const about = [composite.longLabel, edges.note]
     .filter(text => text !== undefined)
     .join('. ')
-  const organs = namedOrgans(compared, edges.summary)
+  const marked = markedGroups(compared, namedOrgans(compared, edges.summary))
+  const subgroups = compared.subgroups?.map(g => g.name).join(' and ')
   const orange =
-    organs.length > 0
-      ? ` In JBrowse 5 a bar is orange where that ${edges.groupBy.toLowerCase()} is at least ${ORGAN_POINTS} points from the other samples.`
+    marked.length > 0
+      ? ` In JBrowse 5 a bar is orange where that ${edges.groupBy.toLowerCase()} is at least ${ORGAN_POINTS} points from the other samples${subgroups ? `, or ${subgroups} are that far apart` : ''}.`
       : ''
   const shallow = all.samples - compared.samples
   const leftOut =
     shallow > 0
-      ? ` ${shallow} samples with fewer than ${edges.minCalls} domains are left out, since they lack boundaries for want of data.`
+      ? ` ${shallow} samples are left out, since they lack boundaries for want of data: those with fewer than ${edges.minCalls} domains${edges.leaveOut ? ` and those ${edges.leaveOut.note}` : ''}.`
       : ''
   const common = {
     category: composite.grp ? [categoryLabel(composite.grp)] : [],
@@ -825,7 +828,7 @@ export function edgesTracks(
     displays: shareDisplays(
       `${trackId}-share`,
       compared,
-      organs,
+      marked,
       edges.shareHeight,
     ),
   }
@@ -833,7 +836,7 @@ export function edgesTracks(
     type: 'FeatureTrack',
     trackId,
     name,
-    description: `A tick at each boundary in ${all.samples} samples, one row each. ${about}`,
+    description: `A tick at each boundary in ${all.samples} samples, one row each.${shallow > 0 ? ` The ${shallow} under "${FEW_CALLS}" have too few to compare, so a gap there is not a missing boundary.` : ''} ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedTabixAdapter',
@@ -849,7 +852,7 @@ export function edgesTracks(
           type: 'FeatureTrack',
           trackId: `${trackId}-summary`,
           name: `${composite.shortLabel} - ${edges.summary.label}`,
-          description: `A bar per boundary, as high as the percent of samples with it: dark blue in ${MOST_PERCENT}% or more, and orange where one ${edges.groupBy.toLowerCase()}, named above the bar, is at least ${ORGAN_POINTS} points from the other samples.${leftOut} ${about}`,
+          description: `A bar per boundary, as high as the percent of samples with it: dark blue in ${MOST_PERCENT}% or more, and orange where one ${edges.groupBy.toLowerCase()}, named above the bar, is at least ${ORGAN_POINTS} points from the other samples${subgroups ? `, or ${subgroups} are that far apart` : ''}.${leftOut} ${about}`,
           ...common,
           adapter: csiAdapter(
             'BedTabixAdapter',
@@ -858,7 +861,11 @@ export function edgesTracks(
           ),
           metadata: { ucsc, needsJBrowse5: true },
           displays: [
-            summaryDisplay(`${trackId}-summary`, edges.summary.height),
+            summaryDisplay(
+              `${trackId}-summary`,
+              edges.summary.height,
+              compared,
+            ),
           ],
         },
       ]
@@ -1127,42 +1134,38 @@ async function writeEdges(
     // a faceted composite's subtrack is named <composite>_<primary key>
     id: s.table.slice(family.composite.length + 1),
     label: s.label,
-    spans: perSource[i]!,
+    calls: perSource[i]!.length,
   }))
-  const all = planEdges(named, table, edges.groupBy)
+  const { samples, plan } = planEdges(named, table, edges)
   if (output === 'combine') {
     out.write(ticksHeader(primaryKey))
-    for (const [i, sample] of all.samples.entries()) {
+    for (const [i, sample] of samples.entries()) {
       if (!out.write(tickLines(sample, edgesOf(perSource[i]!), sizeOf))) {
         await once(out, 'drain')
       }
     }
     return
   }
-  const { minCalls = 0 } = edges
-  const deep = named.filter(s => s.spans.length >= minCalls)
-  const { samples, groups } = planEdges(deep, table, edges.groupBy)
-  const compared = { samples: samples.length, groups }
-  const calls = samples.map(({ id, group }, i) => ({
-    id,
-    group,
-    spans: deep[i]!.spans,
-  }))
+  const { compared } = plan
+  const calls = samples
+    .map((sample, i) => ({ ...sample, spans: perSource[i]! }))
+    .filter(s => s.group !== FEW_CALLS)
   if (output === 'groups') {
-    const plan: EdgePlan = {
-      all: { samples: all.samples.length, groups: all.groups },
-      compared,
-    }
     out.write(`${JSON.stringify(plan, undefined, 2)}\n`)
   } else if (output === 'share' || output === 'summary') {
     const organs = namedOrgans(compared, edges.summary)
     const shared = new SharedBoundaries(compared, organs)
-    for (const { id, group, spans } of calls) {
-      shared.add(id, group, edgesOf(spans))
+    for (const { id, group, subgroup, spans } of calls) {
+      shared.add(
+        id,
+        subgroup === undefined ? [group] : [group, subgroup],
+        edgesOf(spans),
+      )
     }
     out.write(
       output === 'share'
-        ? shareHeader(compared, organs) + shared.shareLines(sizeOf)
+        ? shareHeader(compared, markedGroups(compared, organs)) +
+            shared.shareLines(sizeOf)
         : SUMMARY_HEADER + shared.summaryLines(sizeOf),
     )
   } else if (edges.domains) {
