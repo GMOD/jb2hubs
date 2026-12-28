@@ -853,6 +853,11 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   the triangles. By the samples' own calls, GM12878 and heart show the named
   difference at 313 of 552 boundaries, so no description says that the maps show
   it everywhere: at _PLEK_ and _EYA4_ they do not.
+- **No track of the difference between two of the maps' boundary strength.** One
+  was tried, scored in 5 kb bins from the contacts inside and across each place.
+  On chr3 and chr11 it colored 14 of the 62 boundaries that differ between T and
+  B cells the right way, and 373 of the 714 that ENCODE called in both samples.
+  The percent rows already show the difference, from 93 samples.
 - **A row of percents has room over a full bar**, or two rows at 100% read as
   one tall one. Its axis is off, since it would say 115 in every row.
 - **`minCalls` keeps ENCODE's shallow samples out of every count.** Its 117 hg38

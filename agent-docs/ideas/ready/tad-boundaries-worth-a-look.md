@@ -3,7 +3,7 @@ name: tad-boundaries-worth-a-look
 description:
   ENCODE's TADs have 1,117 boundaries that differ by organ or blood cell type,
   and a reader meets one only by scrolling onto it; list the 20 clearest by
-  gene, each opening a view with the summary, the percents, CTCF and a Hi-C map.
+  gene, each opening a view with the summary, the percents and CTCF.
 ---
 
 # A short list of the TAD boundaries that differ by organ
@@ -18,8 +18,8 @@ gene, so a gene can name them.
 - **About 20 links**, picked by hand from the ranking below, each a gene, a line
   of what differs, and a launch. A list of all of them would be a dump.
 - **One view for all of them**: genes, `hg38-tadsEncode-bigBed-summary`,
-  `hg38-tadsEncode-bigBed-share`, `hg38-wgEncodeReg4MarkCtcf`, and two of the
-  maps `hg38-encodeHic-GM12878`, `-CD8T` and `-heartLV`. The summary is in
+  `hg38-tadsEncode-bigBed-share` and `hg38-wgEncodeReg4MarkCtcf`. Leave the Hi-C
+  maps out: Colin found two of them together overwhelming. The summary is in
   `config-staging.json` only, so launch that (`ucscV5ConfigPath`).
 - **A blog post, `2026-12-28-tad-tracks.md`, already has two such views and
   names six more genes.** The list is for a reader who does not find the post.
