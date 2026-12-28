@@ -2,8 +2,8 @@
 name: hic-contact-maps-for-the-tads
 description:
   hg38 has ten TAD tracks and no Hi-C map; add two of ENCODE's, blood and heart,
-  whose triangles show the boundaries the summary calls "more in blood" and
-  "less in blood". Tried once in JBrowse, 4 s and 3.5 MB each.
+  whose triangles show some of the boundaries the summary paints orange. Both
+  draw in main and v4.3.0, at about 3.5 MB each for 4 Mb.
 ---
 
 # Two Hi-C contact maps under hg38's TAD tracks
@@ -35,8 +35,15 @@ chr2:65,500,000-69,500,000:
   answers ranges, and allows any origin.
 - **_MEIS1_**: heart has a triangle edge at both boundaries the summary calls
   "less in blood", and blood runs on through them.
-- **_PLEK_**, 68.36 Mb: blood has a split at the boundary called "more in
-  blood", and heart has one triangle there.
+- **_PLEK_**, 68.36 Mb, is no example, though it looks like one at 4 Mb. The
+  calls from this same heart map have a domain that starts there, and close up
+  the map has a faint one.
+- **v4.3.0 draws both**, in about 8 s for the 4 Mb, blood much paler than heart.
+  Whole chr2 took 18 s in `main` and 32 s in v4.3.0, with software rendering and
+  three browsers at once.
+- **The two maps show the named difference at 313 of the 552 boundaries** that
+  were orange for an organ, by their own calls. The description must not say
+  that they show it everywhere.
 
 ## What to do
 
@@ -45,6 +52,10 @@ chr2:65,500,000-69,500,000:
 - Show Colin a render first. Settle the height, and pin
   `encoding.color.scale.domainMax` on both or neither: unset, each map scales to
   its own counts, so the two reds do not compare.
-- Check that v4.3.0 opens them (`pnpm check-config-compat --local`); only `main`
-  was tried. Time a whole chromosome too, since only 4 Mb was.
-- Check what `scripts/checkTrackUrls.mjs` does with an `encode-public` url.
+- Run `pnpm check-config-compat --local` once they are in the config.
+- `scripts/checkTrackUrls.mjs` needs nothing: it asks for an `encode-public` url
+  as for any other, and the bucket answers 404 for a missing file.
+- UCSC's own four maps
+  ([skipped by the converter](hic-and-vcf-tracks-are-skipped.md)) do not take
+  the place of these: neither of their cells, H1 and HFFc6, is among the samples
+  counted.
