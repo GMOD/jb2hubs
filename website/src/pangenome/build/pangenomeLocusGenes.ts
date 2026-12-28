@@ -64,14 +64,15 @@ export const GENE_LOCI: GeneLocus[] = [
   {
     // A chromosome can have two or more CYP2D6 side by side before CYP2D7, and
     // CAT gives 215 of the 509 no model. Every copy is aligned here, since
-    // pangenomeGeneNames.ts tells a hybrid by the gene that aligns best
+    // pangenomeGeneNames.ts tells a hybrid by the gene that aligns best. A
+    // published file has a hybrid as CYP2D6/CYP2D7
     id: 'cyp2d6',
     window: { refName: 'chr22', start: 42_120_000, end: 42_150_000 },
     genes: {
       CYP2D6: ['ENST00000645361.2'],
       CYP2D7: ['ENST00000433992.2'],
     },
-    replaces: /^CYP2D[67]$/,
+    replaces: /^CYP2D[67]\b/,
   },
   {
     // Further copies of HPR beside HP

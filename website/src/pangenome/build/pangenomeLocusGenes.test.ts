@@ -263,3 +263,14 @@ test('a coding gene on the other strand does not keep a locus from adding a copy
     ['TNXB', 'C4B'],
   )
 })
+
+test('a hybrid that a published file names for both genes is replaced, not added again', () => {
+  const merged = mergeLocusModels(
+    [coding('CYP2D6/CYP2D7', 1000, 5000), coding('CYP2D8P', 6000, 9000)],
+    [{ ...coding('CYP2D7', 1000, 5000), locus: 'cyp2d6' }],
+  )
+  assert.deepEqual(
+    merged.map(t => t.name),
+    ['CYP2D8P', 'CYP2D7'],
+  )
+})
