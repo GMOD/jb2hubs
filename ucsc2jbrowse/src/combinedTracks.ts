@@ -784,7 +784,7 @@ export function edgesTracks(
     type: 'MultiQuantitativeTrack',
     trackId: `${trackId}-share`,
     name: `${name}, % of samples`,
-    description: `Percent of samples with a boundary within about 25 kb, by ${edges.groupBy.toLowerCase()}. ${about}`,
+    description: `Percent of samples with a boundary within about 25 kb, by ${edges.groupBy.toLowerCase()}, of those with calls on the chromosome. ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedGraphTabixAdapter',

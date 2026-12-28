@@ -191,11 +191,25 @@ export function tickLines(
 }
 
 /**
+ * Whether a group has the calls on a chromosome for a percent of them: on chrY
+ * one breast sample of 27 does, and every boundary of its would read as 100%.
+ * JBrowse draws nothing for the blank written instead.
+ */
+function saysEnough(called: number, size: number) {
+  return called >= MIN_GROUP || called * 2 > size
+}
+
+/**
  * Counts, per bin and group, the samples with an edge in the bin or either
- * neighbour: two callers' bins put one boundary up to a bin apart.
+ * neighbour: two callers' bins put one boundary up to a bin apart. A percent is
+ * of the samples with calls on that chromosome, since 193 of the 3D Genome
+ * Browser's 464 have none on chrY.
  */
 export class EdgeShares {
   private counts = new Map<string, Map<number, number[]>>()
+
+  /** per chromosome, the samples with calls on it: all, then by group */
+  private called = new Map<string, number[]>()
 
   private groups: EdgeGroup[]
 
@@ -206,6 +220,9 @@ export class EdgeShares {
   add(group: string, edges: Map<string, Set<number>>) {
     const column = this.groups.findIndex(g => g.name === group)
     for (const [refName, at] of edges) {
+      const called = this.called.get(refName) ?? this.zeros()
+      this.called.set(refName, called)
+      this.count(called, column)
       const bins = new Set(
         [...at].flatMap(p => {
           const bin = Math.round(p / BIN)
@@ -215,33 +232,42 @@ export class EdgeShares {
       const byBin = this.counts.get(refName) ?? new Map<number, number[]>()
       this.counts.set(refName, byBin)
       for (const bin of bins) {
-        const row =
-          byBin.get(bin) ??
-          Array.from({ length: this.groups.length + 1 }, () => 0)
-        row[0]!++
-        if (column !== -1) {
-          row[column + 1]!++
-        }
+        const row = byBin.get(bin) ?? this.zeros()
+        this.count(row, column)
         byBin.set(bin, row)
       }
     }
   }
 
+  private zeros() {
+    return Array.from({ length: this.groups.length + 1 }, () => 0)
+  }
+
+  private count(row: number[], column: number) {
+    row[0]!++
+    if (column !== -1) {
+      row[column + 1]!++
+    }
+  }
+
   lines(samples: number, sizeOf: (refName: string) => number) {
-    const totals = [samples, ...this.groups.map(g => g.count)]
+    const sizes = [samples, ...this.groups.map(g => g.count)]
     return [...this.counts]
-      .flatMap(([refName, byBin]) =>
-        [...byBin].flatMap(([bin, row]) => {
+      .flatMap(([refName, byBin]) => {
+        const called = this.called.get(refName)!
+        return [...byBin].flatMap(([bin, row]) => {
           const start = Math.max(0, bin * BIN - BIN / 2)
           const end = Math.min(sizeOf(refName), bin * BIN + BIN / 2)
           const percents = row.map((n, i) =>
-            String(Math.round((1000 * n) / totals[i]!) / 10),
+            saysEnough(called[i]!, sizes[i]!)
+              ? String(Math.round((1000 * n) / called[i]!) / 10)
+              : '',
           )
           return start < end
             ? [[refName, start, end, ...percents].join('\t')]
             : []
-        }),
-      )
+        })
+      })
       .map(line => `${line}\n`)
       .join('')
   }

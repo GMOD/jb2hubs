@@ -791,7 +791,10 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks:
 - **`<db>-<key>-share`**: the percent of each organ's samples with a boundary in
   a 25 kb bin or either neighbour, a row per organ. One tabix-indexed bedGraph,
   a value column per row, so it needs no bigWig tool. Organs under 5 samples
-  share the row "Other".
+  share the row "Other". The percent is of the samples with calls on that
+  chromosome: 271 of the 3D Genome Browser's 464 have any on chrY, and ENCODE
+  lacks some samples on 23 of 24 chromosomes. An organ with fewer than 5 there,
+  and not most of its samples, gets a blank.
 - **`<db>-<key>`**: a tick at each boundary, a row per sample, banded by organ
   with the names beside the rows (Colin's idea). `rows.groups` reads the organ
   back from the row's name, `Blood: K562`.

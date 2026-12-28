@@ -145,6 +145,8 @@ describe('EdgeShares', () => {
     shares.add('Blood', at(100_000))
     shares.add('Blood', at(125_000))
     shares.add('Other', at(100_000))
+    // past the chromosome's end below, so it counts as called and draws no bin
+    shares.add('Other', at(900_000))
     assert.equal(
       shareHeader({ samples: 4, groups }).split('\t')[3],
       'All samples (4)',
@@ -168,9 +170,33 @@ describe('EdgeShares', () => {
   it('counts a sample once in a bin two of its edges reach', () => {
     const shares = new EdgeShares(groups)
     shares.add('Blood', new Map([['chr1', new Set([100_000, 110_000])]]))
+    shares.add('Blood', new Map([['chr1', new Set([900_000])]]))
     assert.match(
-      shares.lines(4, () => 1e6),
-      /^chr1\t87500\t112500\t25\t50\t0$/m,
+      shares.lines(3, () => 1e6),
+      /^chr1\t87500\t112500\t50\t50\t$/m,
+    )
+  })
+
+  it('takes the percent of the samples with calls on the chromosome', () => {
+    const shares = new EdgeShares([
+      { name: 'Prostate', count: 10 },
+      { name: 'Breast', count: 27 },
+      { name: 'Skin', count: 5 },
+    ])
+    const at = (refName: string, p: number) =>
+      new Map([[refName, new Set([p])]])
+    for (let i = 0; i < 6; i++) {
+      shares.add('Prostate', at('chrY', i < 3 ? 100_000 : 900_000))
+    }
+    shares.add('Breast', at('chrY', 100_000))
+    for (let i = 0; i < 4; i++) {
+      shares.add('Skin', at('chrY', i < 1 ? 100_000 : 900_000))
+    }
+    // Prostate is 3 of the 6 called, not of 10; Breast's one of 27 says
+    // nothing; Skin has under five called, but most of its samples
+    assert.match(
+      shares.lines(42, () => 1e6),
+      /^chrY\t87500\t112500\t45.5\t50\t\t25$/m,
     )
   })
 })
