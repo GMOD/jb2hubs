@@ -431,8 +431,8 @@ exon. The gene is added where all of these hold:
 4. Its coding bases differ from GRCh38's transcript of the gene less than from
    any other transcript of GRCh38.genes.bed.gz, pseudogenes included, and less
    than from any other place on GRCh38's chromosomes ($GRCH38_URL).
-   A gene that is as near to another is left out, also where the other is a
-   readthrough of the two genes there.
+   A gene that is as near to another is left out, even where the two share those
+   bases of GRCh38, as a gene and its readthrough do.
 5. HPRC's second annotation of the same assembly, made with Liftoff, has a coding
    gene of that name on that strand over at least half of those coding bases, and
    no other gene over any of them, except as in test 2. Its files are listed in
@@ -449,7 +449,10 @@ HG002 gets no gene here, because its one annotation is Liftoff's.
 
 What these miss, because CAT does:
 
-- A gene that fails one of the five tests above.
+- A gene that fails one of the five tests above, as MUC19 does on 400 haplotypes.
+  FGFR1 fails test 3 on 214 haplotypes, though 213 of them have it whole: its
+  ninth intron starts with GA, and minimap2 ends the exon before it four bases
+  late, at a GT.
 - A gene that the haplotype has where its walk in the graph does not cross it. On
   20 haplotypes TTLL2 is turned round, 140 kb away.
 - A further copy of a gene outside the loci above, since a gene is added only to

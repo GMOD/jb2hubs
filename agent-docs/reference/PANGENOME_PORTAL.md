@@ -424,6 +424,10 @@ their version):
     NA18747#2 gets 1,094, because CAT v1.3 annotates nothing on two of its
     contigs. Where Liftoff has a gene of the name, 99% of the models have the
     coding exons of that gene.
+  - FGFR1 stays out on 214 haplotypes, and 213 of them have it whole. Its ninth
+    intron starts with GA, so minimap2 ends the exon before it four bases late,
+    at a GT, and test 3 finds the coding sequence out of frame. Reading the
+    bases beside an intron that the transcript lacks as intron would let it in.
   - A Liftoff file is 1.4 GB of GFF3 without an index. Its genes are sorted, so
     `pangenomeLiftoffAt.ts` finds a place by halving the file with range
     requests.
