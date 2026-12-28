@@ -271,8 +271,10 @@ describe('the percents', () => {
     const [marks, plain] = shareDisplays('t', plan, [blood], 100)
     assert.equal(marks!.type, 'LinearMarkDisplay')
     assert.deepEqual(marks!.rows.sort, rows)
+    const { axis, ...arrangement } = marks!.rows as { axis?: object }
+    assert.deepEqual(axis, { grid: true })
     assert.deepEqual(plain!.rows, {
-      ...marks!.rows,
+      ...arrangement,
       field: 'source',
       hidden: ['Blood (10) differs'],
     })

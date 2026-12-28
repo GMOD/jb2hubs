@@ -844,6 +844,17 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   does not give. About 3 in 10 counted samples are on the 10 kb one, by their
   coordinates. Clustering that ignores organs breaks them into 33 pieces or
   more.
+- **Three of ENCODE's contact maps sit beside the calls**
+  (`ucscExtensions/hg38.json`), read from ENCODE's own bucket: GM12878, CD8 T
+  cells and heart left ventricle, so that each of blood's subgroups and one
+  other organ has a map to compare. The CD8 one was picked over the deeper
+  activated CD4 one, which has a blank bin at _IKZF1_'s boundary. A track of one
+  map over another (`observed/control`) was mostly speckle, and a log scale hid
+  the triangles. By the samples' own calls, GM12878 and heart show the named
+  difference at 313 of 552 boundaries, so no description says that the maps show
+  it everywhere: at _PLEK_ and _EYA4_ they do not.
+- **A row of percents has room over a full bar**, or two rows at 100% read as
+  one tall one. Its axis is off, since it would say 115 in every row.
 - **`minCalls` keeps ENCODE's shallow samples out of every count.** Its 117 hg38
   samples have 4 to 10,276 domains each, by how deeply each was sequenced. Of
   the boundaries that 90% of the 53 deepest have, samples with under 3,000 have

@@ -18,9 +18,11 @@ gene, so a gene can name them.
 - **About 20 links**, picked by hand from the ranking below, each a gene, a line
   of what differs, and a launch. A list of all of them would be a dump.
 - **One view for all of them**: genes, `hg38-tadsEncode-bigBed-summary`,
-  `hg38-tadsEncode-bigBed-share`, `hg38-wgEncodeReg4MarkCtcf`, and the two maps
-  of [the Hi-C idea](hic-contact-maps-for-the-tads.md), which comes first. The
-  summary is in `config-staging.json` only, so launch that (`ucscV5ConfigPath`).
+  `hg38-tadsEncode-bigBed-share`, `hg38-wgEncodeReg4MarkCtcf`, and two of the
+  maps `hg38-encodeHic-GM12878`, `-CD8T` and `-heartLV`. The summary is in
+  `config-staging.json` only, so launch that (`ucscV5ConfigPath`).
+- **A blog post, `2026-12-28-tad-tracks.md`, already has two such views and
+  names six more genes.** The list is for a reader who does not find the post.
 - **Where it goes is open.** Colin likes quiet pages and approves what a page
   shows before it lands, so bring a render and one proposed place.
 
@@ -45,9 +47,9 @@ within 25 kb of a coding gene:
 | chr11:60480000  | _MS4A1_     | more in B cells    | 9/9     | 1/11    |
 | chr17:16905000  | _TNFRSF13B_ | more in B cells    | 9/9     | 4/11    |
 
-- **The first eight show on the two Hi-C maps**, by those two samples' own
-  calls. The last four are T and NK cells against B cells, and need a T cell map
-  beside GM12878, which is a B cell line.
+- **The first eight show on the GM12878 and heart maps**, by those two samples'
+  own calls. The last four are T and NK cells against B cells, for the CD8 T
+  cell map beside GM12878, a B cell line.
 - **Left out, since the maps contradict them**: _PLEK_, where the heart map's
   own calls have the boundary; _EYA4_ ("less in blood"), where GM12878 is one of
   the 3 blood samples with it; and _LGI1_ ("more in colon"), with no colon map.

@@ -26,8 +26,8 @@ does not list them. Found on 2026-12-28.
   no gate sees it: the compat gate blocks UCSC's data and the url check asks
   only whether the file is there. `addBigDataTracks` has no unit test; write
   one.
-- For the TADs, [ENCODE's two maps](hic-contact-maps-for-the-tads.md) come
-  first.
+- The TADs have three of ENCODE's maps instead (`ucscExtensions/hg38.json`),
+  since H1 and HFFc6 are not among the samples counted.
 
 ## VCF
 

@@ -463,6 +463,11 @@ export function shareDisplays(
 ) {
   const rows = shareRows(groups)
   const encoding = { y: { scale: { domainMin: 0, domainMax: 100 } } }
+  // Room over a full bar, or two rows at 100% read as one tall one. The axis is
+  // off since it would then say 115, once a row
+  const spaced = {
+    y: { scale: { domainMin: 0, domainMax: 115 }, axis: { show: false } },
+  }
   const arrangement = {
     sort: rows.map(r => r.name),
     colors: Object.fromEntries(rows.map(r => [r.name, r.color])),
@@ -482,7 +487,7 @@ export function shareDisplays(
       type: 'LinearMarkDisplay',
       displayId: `${trackId}-LinearMarkDisplay`,
       height,
-      encoding,
+      encoding: spaced,
       transform: [
         {
           type: 'formula',
@@ -490,7 +495,7 @@ export function shareDisplays(
           as: 'row',
         },
       ],
-      rows: { field: 'row', ...arrangement },
+      rows: { field: 'row', ...arrangement, axis: { grid: true } },
       marks: [
         { mark: 'bar', encoding: { y: 'score' } },
         {

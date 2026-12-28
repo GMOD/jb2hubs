@@ -1407,6 +1407,72 @@
       "metadata": {
         "source": "Read live from the UCSC Genome Browser API, which serves this track though its file is not offered for download"
       }
+    },
+    {
+      "type": "HicTrack",
+      "trackId": "hg38-encodeHic-GM12878",
+      "name": "ENCODE Hi-C - B cells (GM12878)",
+      "description": "How often each two places on the genome touch, in GM12878, a B cell line: the redder the point below and between them, the more often. A domain (TAD) is a triangle, and a boundary is the gap between two. ENCODE called one sample of the ENCODE TADs tracks from this map.",
+      "assemblyNames": ["hg38"],
+      "category": ["Regulation"],
+      "adapter": {
+        "type": "HicAdapter",
+        "uri": "https://encode-public.s3.amazonaws.com/2022/05/16/588daa8a-6319-46f7-939b-da2ae91b8d4f/ENCFF318GOM.hic"
+      },
+      "displays": [
+        {
+          "type": "LinearHicDisplay",
+          "displayId": "hg38-encodeHic-GM12878-LinearHicDisplay",
+          "height": 200
+        }
+      ],
+      "metadata": {
+        "source": "https://www.encodeproject.org/experiments/ENCSR916MFV/"
+      }
+    },
+    {
+      "type": "HicTrack",
+      "trackId": "hg38-encodeHic-CD8T",
+      "name": "ENCODE Hi-C - T cells (CD8+)",
+      "description": "How often each two places on the genome touch, in CD8-positive T cells: the redder the point below and between them, the more often. A domain (TAD) is a triangle, and a boundary is the gap between two. ENCODE called one sample of the ENCODE TADs tracks from this map.",
+      "assemblyNames": ["hg38"],
+      "category": ["Regulation"],
+      "adapter": {
+        "type": "HicAdapter",
+        "uri": "https://encode-public.s3.amazonaws.com/2024/03/04/f65b4d4e-329c-48cb-aa62-35021e54c96f/ENCFF063KHP.hic"
+      },
+      "displays": [
+        {
+          "type": "LinearHicDisplay",
+          "displayId": "hg38-encodeHic-CD8T-LinearHicDisplay",
+          "height": 200
+        }
+      ],
+      "metadata": {
+        "source": "https://www.encodeproject.org/experiments/ENCSR558BNW/"
+      }
+    },
+    {
+      "type": "HicTrack",
+      "trackId": "hg38-encodeHic-heartLV",
+      "name": "ENCODE Hi-C - heart left ventricle",
+      "description": "How often each two places on the genome touch, in the left ventricle of a heart: the redder the point below and between them, the more often. A domain (TAD) is a triangle, and a boundary is the gap between two. ENCODE called one sample of the ENCODE TADs tracks from this map.",
+      "assemblyNames": ["hg38"],
+      "category": ["Regulation"],
+      "adapter": {
+        "type": "HicAdapter",
+        "uri": "https://encode-public.s3.amazonaws.com/2022/04/11/460f13ae-bfd1-4dba-9a90-a38107e19444/ENCFF004YZQ.hic"
+      },
+      "displays": [
+        {
+          "type": "LinearHicDisplay",
+          "displayId": "hg38-encodeHic-heartLV-LinearHicDisplay",
+          "height": 200
+        }
+      ],
+      "metadata": {
+        "source": "https://www.encodeproject.org/experiments/ENCSR324EJR/"
+      }
     }
   ]
 }
