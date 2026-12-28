@@ -9,7 +9,8 @@
 # list_assembly_dirs), and dumped into one
 # tabix-indexed BED with a `source` column. A family drawn by its edges
 # (src/combinedEdges.ts) also gets <composite>-<type>.share.bed.gz and
-# .groups.json, and .domains.bed.gz where its spec asks (src/sharedDomains.ts).
+# .groups.json, and where its spec asks .summary.bed.gz (src/sharedBoundaries.ts)
+# and .domains.bed.gz (src/sharedDomains.ts).
 # A family rebuilds when a source file, the source list or this
 # code changes.
 #
@@ -25,7 +26,7 @@ if [ "${1:-}" = --skip-download ]; then
   SKIP_RSYNC=true
 fi
 CODE=(createCombinedTracks.sh src/combinedTracks.ts src/combinedEdges.ts
-  src/sharedDomains.ts)
+  src/sharedBoundaries.ts src/sharedDomains.ts)
 
 combined_bed() {
   local tmp rc=0
@@ -48,6 +49,9 @@ write_family() {
   write_indexed_gz_from "$out" bed combined_bed combine "$@" || return 1
   if [ -n "$edges" ]; then
     write_indexed_gz_from "$base.share.bed.gz" bed combined_bed share "$@" || return 1
+    if [[ "$edges" == *summary* ]]; then
+      write_indexed_gz_from "$base.summary.bed.gz" bed combined_bed summary "$@" || return 1
+    fi
     if [[ "$edges" == *domains* ]]; then
       write_indexed_gz_from "$base.domains.bed.gz" bed combined_bed domains "$@" || return 1
     fi

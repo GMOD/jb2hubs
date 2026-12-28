@@ -645,12 +645,11 @@ describe('a set of domain calls', () => {
     edges,
   }
   const sources = combinedSources(tadsDb, tads)
+  const all = { samples: 2, groups: [] }
+  const plan = { all, compared: all }
 
   it('is a track of shares and, for JBrowse 5, one of ticks', () => {
-    const built = edgesTracks('hg38', tads, edges, tadsDb, sources, {
-      samples: 2,
-      groups: [],
-    })
+    const built = edgesTracks('hg38', tads, edges, tadsDb, sources, plan)
     assert.deepEqual(
       built.map(({ track }) => [
         track.trackId,
@@ -672,10 +671,13 @@ describe('a set of domain calls', () => {
     const built = edgesTracks(
       'hg38',
       tads,
-      { ...edges, domains: { label: 'shared domains', height: 170 } },
+      {
+        ...edges,
+        domains: { label: 'shared domains', height: 170, minPercent: 20 },
+      },
       tadsDb,
       sources,
-      { samples: 2, groups: [] },
+      plan,
     )
     assert.deepEqual(
       built.map(({ track }) => track.trackId),
@@ -692,6 +694,47 @@ describe('a set of domain calls', () => {
       JSON.stringify(track.adapter),
       /tads-bigBed\.domains\.bed\.gz"/,
     )
+  })
+
+  it('puts the summary, for JBrowse 5, before the tracks behind it', () => {
+    const built = edgesTracks(
+      'hg38',
+      tads,
+      { ...edges, summary: { label: 'boundary summary', height: 130 } },
+      tadsDb,
+      sources,
+      plan,
+    )
+    assert.deepEqual(
+      built.map(({ track }) => [
+        track.trackId,
+        track.name,
+        track.metadata?.needsJBrowse5,
+      ])[0],
+      [
+        'hg38-tads-bigBed-summary',
+        '3D Genome Browser - boundary summary',
+        true,
+      ],
+    )
+    assert.equal(built.length, 3)
+  })
+
+  it('says how many samples have too few domains to compare, and keeps their ticks', () => {
+    const [share, ticks] = edgesTracks(
+      'hg38',
+      tads,
+      { ...edges, minCalls: 3000 },
+      tadsDb,
+      sources,
+      { all, compared: { samples: 1, groups: [] } },
+    ).map(({ track }) => track)
+    assert.match(
+      share?.description ?? '',
+      /1 samples with fewer than 3000 domains are left out/,
+    )
+    assert.match(JSON.stringify(share?.displays), /All samples \(1\)/)
+    assert.match(ticks?.description ?? '', /in 2 samples, one row each/)
   })
 
   it('takes the place of its subtracks', () => {

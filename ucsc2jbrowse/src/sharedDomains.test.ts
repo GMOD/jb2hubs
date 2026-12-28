@@ -13,7 +13,7 @@ const spans = (...ends: [number, number][]) =>
   ends.map(([start, end]) => ({ refName: 'chr1', start, end }))
 const rows = (domains: SharedDomains) =>
   domains
-    .lines()
+    .lines(5)
     .trimEnd()
     .split('\n')
     .map(line => line.split('\t'))
@@ -81,7 +81,7 @@ describe('SharedDomains', () => {
     ])
   })
 
-  it('leaves out a domain under 5% of the samples share', () => {
+  it('leaves out a domain fewer of the samples share than asked', () => {
     const domains = new SharedDomains()
     for (let i = 0; i < 100; i++) {
       domains.add(

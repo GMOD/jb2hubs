@@ -12,11 +12,14 @@ import type { Guard } from 'hubtools'
 export interface DomainsSpec {
   label: string
   height: number
+  /** a domain fewer of the samples share gets no arc */
+  minPercent: number
 }
 
 export const isDomainsSpec: Guard<DomainsSpec> = isShape({
   label: isString,
   height: isNumber,
+  minPercent: isNumber,
 })
 
 interface Call {
@@ -29,7 +32,6 @@ interface Call {
 // Two calls with both ends this close are one domain, called by two samples
 const BIN = 25_000
 // Calls one sample makes alone outnumber the shared ones, and hide them
-const MIN_PERCENT = 5
 const MIN_SAMPLES = 2
 
 const LIGHT = '#c3d4e6'
@@ -112,14 +114,14 @@ export class SharedDomains {
   }
 
   /** A percent is of the samples with calls on that chromosome. */
-  lines() {
+  lines(minPercent: number) {
     return [...this.calls]
       .flatMap(([refName, calls]) => {
         const called = samplesOf(calls).size
         return mergeCalls(calls).flatMap(({ start, end, samples }) => {
           const n = samples.size
           const percent = (100 * n) / called
-          return n >= MIN_SAMPLES && percent >= MIN_PERCENT
+          return n >= MIN_SAMPLES && percent >= minPercent
             ? [
                 [
                   refName,

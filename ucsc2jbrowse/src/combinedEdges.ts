@@ -1,7 +1,9 @@
 import { isArrayOf, isNumber, isOptional, isShape, isString } from 'hubtools'
 
+import { isSummarySpec } from './sharedBoundaries.ts'
 import { isDomainsSpec } from './sharedDomains.ts'
 
+import type { SummarySpec } from './sharedBoundaries.ts'
 import type { DomainsSpec } from './sharedDomains.ts'
 import type { Guard } from 'hubtools'
 
@@ -18,6 +20,15 @@ export interface EdgesSpec {
   /** what a reader has to know before comparing samples */
   note?: string
   shareHeight: number
+  /**
+   * A sample with fewer domains counts in no percent, arc or summary bar. How
+   * many a sample has follows how deeply it was sequenced: ENCODE's have 4 to
+   * 10,276 on hg38, and the shallow ones lack boundaries nearly every other has.
+   * They keep their rows of ticks.
+   */
+  minCalls?: number
+  /** a track of one bar per boundary (sharedBoundaries.ts) */
+  summary?: SummarySpec
   /** where domains leave gaps and nest, a third track, of arcs */
   domains?: DomainsSpec
 }
@@ -27,6 +38,8 @@ export const isEdgesSpec: Guard<EdgesSpec> = isShape({
   label: isString,
   note: isOptional(isString),
   shareHeight: isNumber,
+  minCalls: isOptional(isNumber),
+  summary: isOptional(isSummarySpec),
   domains: isOptional(isDomainsSpec),
 })
 
@@ -35,15 +48,27 @@ export interface EdgeGroup {
   count: number
 }
 
-/** Written beside the files it describes, so the config never disagrees with them. */
 export interface EdgeGroups {
   samples: number
   groups: EdgeGroup[]
 }
 
-export const isEdgeGroups: Guard<EdgeGroups> = isShape({
+/** Written beside the files it describes, so the config never disagrees with them. */
+export interface EdgePlan {
+  /** the rows of ticks */
+  all: EdgeGroups
+  /** the samples the other tracks count, `minCalls` applied */
+  compared: EdgeGroups
+}
+
+const isEdgeGroups: Guard<EdgeGroups> = isShape({
   samples: isNumber,
   groups: isArrayOf(isShape({ name: isString, count: isNumber })),
+})
+
+export const isEdgePlan: Guard<EdgePlan> = isShape({
+  all: isEdgeGroups,
+  compared: isEdgeGroups,
 })
 
 export interface EdgeSample {
@@ -63,7 +88,7 @@ export interface Span {
 
 // A percent of fewer samples says little, so smaller groups share one
 const MIN_GROUP = 5
-const OTHER = 'Other'
+export const OTHER = 'Other'
 const UNSPECIFIED = 'Unspecified'
 
 // The names beside the rows say which organ is which, so color only has to show

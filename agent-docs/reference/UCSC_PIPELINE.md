@@ -786,7 +786,7 @@ such a run. Colin decided on 2026-12-27 to offer them only combined, with the
 originals gone (`replace: true`), and Schmitt 2016's 21 boundary tracks on hg38
 and hg19 the same way. hg38 comes out at 580 tracks.
 
-A family with `edges` (`src/combinedEdges.ts`) makes two tracks, or three:
+A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
 
 - **`<db>-<key>-share`**: the percent of each organ's samples with a boundary in
   a 25 kb bin or either neighbour, a row per organ. One tabix-indexed bedGraph,
@@ -798,12 +798,33 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, or three:
 - **`<db>-<key>`**: a tick at each boundary, a row per sample, banded by organ
   with the names beside the rows (Colin's idea). `rows.groups` reads the organ
   back from the row's name, `Blood: K562`.
+- **`<db>-<key>-summary`**, where the spec has `summary`
+  (`src/sharedBoundaries.ts`): a bar per boundary, dark where 80% or more of the
+  samples have it, orange with the organ's name where one organ is 60 points or
+  more from the rest. hg38's ENCODE set has 1,642 dark, 552 orange and 9,510
+  pale, in 109 KB. Colin chose on 2026-12-28 to have it beside the percents by
+  organ, not in their place: the counts and the reading of them are both wanted.
 - **`<db>-<key>-domains`**, where the spec has `domains`
-  (`src/sharedDomains.ts`): an arc over each domain that at least 5% of the
-  samples with calls on the chromosome share, and at least 2, darker where more
-  do. Calls with both ends within a 25 kb bin of the commonest pair are one
-  domain. hg38's 117 ENCODE samples come to 16,254 arcs in 291 KB.
+  (`src/sharedDomains.ts`): an arc over each domain that at least `minPercent`
+  of the samples with calls on the chromosome share, and at least 2, darker
+  where more do. Calls with both ends within a 25 kb bin of the commonest pair
+  are one domain. hg38's ENCODE set comes to 6,820 arcs in 122 KB, at 20%.
 
+- **`minCalls` keeps ENCODE's shallow samples out of every count.** Its 117 hg38
+  samples have 4 to 10,276 domains each, by how deeply each was sequenced. Of
+  the boundaries that 90% of the 53 deepest have, samples with under 3,000 have
+  26% or fewer at the median and those with 3,000 to 5,000 have 80%, so breast
+  read as 46% and brain as 52%. The 21 under 3,000 keep their rows of ticks,
+  which are the only copy the site has of their calls. File sizes say the 3D
+  Genome Browser's and the mouse samples are even, within about twofold.
+- **The organs differ for real, in few places.** With the organs shuffled among
+  samples of like depth, about 20 of the 552 orange boundaries would turn up. Of
+  heart's 277 gains, 237 stand against tissue samples of the same assay alone.
+  Blood gains one at _CXCR4_ and lacks two at _MEIS1_. An organ needs 7 samples
+  to be named: blood vessel, with 5, had 246, and 64 when shuffled.
+- **20% loses the 1.9 Mb _SOX9_ domain**, which 8% of ENCODE's samples have. Its
+  caller finds small domains, 190 kb at the median. Mouse, with 16 samples,
+  stays at 5%.
 - **Only ENCODE has the arcs, since only its domains leave gaps and nest.** On
   hg38's chr1, 99.7% of the 3D Genome Browser's domains touch the next and none
   overlap, so each is the space between two ticks. Of ENCODE's, 71% have a gap

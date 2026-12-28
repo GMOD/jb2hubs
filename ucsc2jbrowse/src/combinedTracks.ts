@@ -19,8 +19,9 @@ import {
 import { checkIfFileAccessible } from './checkIfFileAccessible.ts'
 import {
   EdgeShares,
+  OTHER,
   edgesOf,
-  isEdgeGroups,
+  isEdgePlan,
   isEdgesSpec,
   parseTable,
   planEdges,
@@ -31,6 +32,13 @@ import {
   ticksHeader,
 } from './combinedEdges.ts'
 import { isTrackDb } from './guards.ts'
+import {
+  MOST_PERCENT,
+  ORGAN_POINTS,
+  SUMMARY_HEADER,
+  SharedBoundaries,
+  summaryDisplay,
+} from './sharedBoundaries.ts'
 import {
   DOMAINS_HEADER,
   SharedDomains,
@@ -44,7 +52,7 @@ import {
   trackDbLineage,
 } from './utils/trackDbSettings.ts'
 
-import type { EdgeGroups, EdgesSpec, Span } from './combinedEdges.ts'
+import type { EdgePlan, EdgesSpec, Span } from './combinedEdges.ts'
 import type { TrackDbEntry, UcscTrack } from './types.ts'
 import type { FinalizeStep } from './utils/finalizeStep.ts'
 import type { Guard } from 'hubtools'
@@ -138,6 +146,10 @@ export function shareFile(family: CombinedFamily) {
 
 export function domainsFile(family: CombinedFamily) {
   return `${COMBINED_DIR}/${combinedKey(family)}.domains.bed.gz`
+}
+
+export function summaryFile(family: CombinedFamily) {
+  return `${COMBINED_DIR}/${combinedKey(family)}.summary.bed.gz`
 }
 
 export function groupsFile(family: CombinedFamily) {
@@ -768,7 +780,7 @@ export function edgesTracks(
   edges: EdgesSpec,
   tracksDb: Record<string, TrackDbEntry>,
   sources: CombinedSource[],
-  groups: EdgeGroups,
+  { all, compared }: EdgePlan,
 ) {
   const composite = tracksDb[family.composite]
   if (!composite) {
@@ -779,6 +791,11 @@ export function edgesTracks(
   const about = [composite.longLabel, edges.note]
     .filter(text => text !== undefined)
     .join('. ')
+  const shallow = all.samples - compared.samples
+  const leftOut =
+    shallow > 0
+      ? ` ${shallow} samples with fewer than ${edges.minCalls} domains are left out, since they lack boundaries for want of data.`
+      : ''
   const common = {
     category: composite.grp ? [categoryLabel(composite.grp)] : [],
     assemblyNames: [assemblyName],
@@ -793,7 +810,7 @@ export function edgesTracks(
     type: 'MultiQuantitativeTrack',
     trackId: `${trackId}-share`,
     name: `${name}, % of samples`,
-    description: `Percent of samples with a boundary within about 25 kb, by ${edges.groupBy.toLowerCase()}, of those with calls on the chromosome. ${about}`,
+    description: `Percent of samples with a boundary within about 25 kb, by ${edges.groupBy.toLowerCase()}, of those with calls on the chromosome.${leftOut} ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedGraphTabixAdapter',
@@ -801,13 +818,13 @@ export function edgesTracks(
       shareFile(family),
     ),
     metadata: { ucsc },
-    displays: [shareDisplay(`${trackId}-share`, groups, edges.shareHeight)],
+    displays: [shareDisplay(`${trackId}-share`, compared, edges.shareHeight)],
   }
   const ticks: UcscTrack = {
     type: 'FeatureTrack',
     trackId,
     name,
-    description: `A tick at each boundary in ${groups.samples} samples, one row each. ${about}`,
+    description: `A tick at each boundary in ${all.samples} samples, one row each. ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedTabixAdapter',
@@ -815,15 +832,35 @@ export function edgesTracks(
       combinedFile(family),
     ),
     metadata: { ucsc, needsJBrowse5: true },
-    displays: [ticksDisplay(trackId, groups, family.height)],
+    displays: [ticksDisplay(trackId, all, family.height)],
   }
+  const summary: UcscTrack[] = edges.summary
+    ? [
+        {
+          type: 'FeatureTrack',
+          trackId: `${trackId}-summary`,
+          name: `${composite.shortLabel} - ${edges.summary.label}`,
+          description: `A bar per boundary, as high as the percent of samples with it: dark blue in ${MOST_PERCENT}% or more, and orange where one ${edges.groupBy.toLowerCase()}, named above the bar, is at least ${ORGAN_POINTS} points from the other samples.${leftOut} ${about}`,
+          ...common,
+          adapter: csiAdapter(
+            'BedTabixAdapter',
+            'bedGzLocation',
+            summaryFile(family),
+          ),
+          metadata: { ucsc, needsJBrowse5: true },
+          displays: [
+            summaryDisplay(`${trackId}-summary`, edges.summary.height),
+          ],
+        },
+      ]
+    : []
   const domains: UcscTrack[] = edges.domains
     ? [
         {
           type: 'FeatureTrack',
           trackId: `${trackId}-domains`,
           name: `${composite.shortLabel} - ${edges.domains.label}`,
-          description: `An arc over each domain that at least 5% of the samples share, darker where more do. A domain is a stretch of DNA in contact mostly with itself: unlike a loop, an arc here does not mean its two ends touch. ${about}`,
+          description: `An arc over each domain that at least ${edges.domains.minPercent}% of the samples share, darker where more do.${leftOut} A domain is a stretch of DNA in contact mostly with itself: unlike a loop, an arc here does not mean its two ends touch. ${about}`,
           ...common,
           adapter: csiAdapter(
             'BedTabixAdapter',
@@ -837,7 +874,10 @@ export function edgesTracks(
         },
       ]
     : []
-  return [share, ...domains, ticks].map(track => ({ track, sources }))
+  return [...summary, share, ...domains, ticks].map(track => ({
+    track,
+    sources,
+  }))
 }
 
 function builtEdgesTracks(
@@ -850,6 +890,7 @@ function builtEdgesTracks(
   const files = [
     `${combinedFile(family)}.csi`,
     `${shareFile(family)}.csi`,
+    ...(edges.summary ? [`${summaryFile(family)}.csi`] : []),
     ...(edges.domains ? [`${domainsFile(family)}.csi`] : []),
     groupsFile(family),
   ]
@@ -860,7 +901,7 @@ function builtEdgesTracks(
         edges,
         tracksDb,
         combinedSources(tracksDb, family),
-        readChecked(path.join(dir, groupsFile(family)), isEdgeGroups),
+        readChecked(path.join(dir, groupsFile(family)), isEdgePlan),
       )
     : []
 }
@@ -1026,10 +1067,38 @@ async function writeCombinedBed(
   }
 }
 
-const EDGES_OUTPUTS = ['combine', 'share', 'domains', 'groups'] as const
+// `combine` writes an `edges` family's ticks, `share` its percents, `summary` a
+// bar per boundary, `domains` the domains its samples share, and `groups` what
+// the config has to know
+const EDGES_OUTPUTS = [
+  'combine',
+  'share',
+  'summary',
+  'domains',
+  'groups',
+] as const
 
-// `combine` writes an `edges` family's ticks, `share` its percents, `domains`
-// the domains its samples share, and `groups` what the config has to know
+async function readSpans(sources: CombinedSource[], gbdbDir: string) {
+  const sizes = new Map<string, number>()
+  const spans: Span[][] = []
+  for (const { gbdbPath } of sources) {
+    const bb = new BigBed({ path: path.join(gbdbDir, gbdbPath) })
+    const { refsByNumber } = await bb.getHeader()
+    const own: Span[] = []
+    for (const { name, length } of Object.values(refsByNumber)) {
+      sizes.set(name, length)
+      for (const { start, end } of await bb.getFeatures(name, 0, length)) {
+        own.push({ refName: name, start, end })
+      }
+    }
+    spans.push(own)
+  }
+  if (spans.every(own => own.length === 0)) {
+    throw new Error(`no features in any of ${sources.length} sources`)
+  }
+  return { spans, sizeOf: (refName: string) => sizes.get(refName) ?? 0 }
+}
+
 async function writeEdges(
   output: (typeof EDGES_OUTPUTS)[number],
   tracksDb: Record<string, TrackDbEntry>,
@@ -1040,73 +1109,72 @@ async function writeEdges(
 ) {
   const sources = combinedSources(tracksDb, family)
   const { gbdbPath, primaryKey } = metadataTable(tracksDb, family)
-  const { samples, groups } = planEdges(
-    sources.map(s => ({
-      // a faceted composite's subtrack is named <composite>_<primary key>
-      id: s.table.slice(family.composite.length + 1),
-      label: s.label,
-    })),
-    parseTable(
-      fs.readFileSync(path.join(gbdbDir, gbdbPath), 'utf8'),
-      primaryKey,
-    ),
-    edges.groupBy,
+  const { spans: perSource, sizeOf } = await readSpans(sources, gbdbDir)
+  const table = parseTable(
+    fs.readFileSync(path.join(gbdbDir, gbdbPath), 'utf8'),
+    primaryKey,
   )
-  const plan = { samples: samples.length, groups }
-  if (output === 'groups') {
-    out.write(`${JSON.stringify(plan, undefined, 2)}\n`)
-    return
-  }
-  const sizes = new Map<string, number>()
-  const sizeOf = (refName: string) => sizes.get(refName) ?? 0
-  const shares = new EdgeShares(groups)
-  const domains = new SharedDomains()
-  out.write(
-    {
-      combine: ticksHeader(primaryKey),
-      share: shareHeader(plan),
-      domains: DOMAINS_HEADER,
-    }[output],
-  )
-  let total = 0
-  for (const [i, sample] of samples.entries()) {
-    const bb = new BigBed({ path: path.join(gbdbDir, sources[i]!.gbdbPath) })
-    const { refsByNumber } = await bb.getHeader()
-    const spans: Span[] = []
-    for (const { name, length } of Object.values(refsByNumber)) {
-      sizes.set(name, length)
-      for (const { start, end } of await bb.getFeatures(name, 0, length)) {
-        spans.push({ refName: name, start, end })
+  const named = sources.map((s, i) => ({
+    // a faceted composite's subtrack is named <composite>_<primary key>
+    id: s.table.slice(family.composite.length + 1),
+    label: s.label,
+    spans: perSource[i]!,
+  }))
+  const all = planEdges(named, table, edges.groupBy)
+  if (output === 'combine') {
+    out.write(ticksHeader(primaryKey))
+    for (const [i, sample] of all.samples.entries()) {
+      if (!out.write(tickLines(sample, edgesOf(perSource[i]!), sizeOf))) {
+        await once(out, 'drain')
       }
     }
-    total += spans.length
-    const at = edgesOf(spans)
-    if (output === 'share') {
-      shares.add(sample.group, at)
-    } else if (output === 'domains') {
-      domains.add(sample.id, sample.group, spans)
-    } else if (!out.write(tickLines(sample, at, sizeOf))) {
-      await once(out, 'drain')
+    return
+  }
+  const { minCalls = 0 } = edges
+  const deep = named.filter(s => s.spans.length >= minCalls)
+  const { samples, groups } = planEdges(deep, table, edges.groupBy)
+  const compared = { samples: samples.length, groups }
+  const calls = samples.map(({ id, group }, i) => ({
+    id,
+    group,
+    spans: deep[i]!.spans,
+  }))
+  if (output === 'groups') {
+    const plan: EdgePlan = {
+      all: { samples: all.samples.length, groups: all.groups },
+      compared,
     }
-  }
-  if (total === 0) {
-    throw new Error(`no features in any of ${sources.length} sources`)
-  }
-  if (output === 'share') {
-    out.write(shares.lines(samples.length, sizeOf))
-  } else if (output === 'domains') {
-    out.write(domains.lines())
+    out.write(`${JSON.stringify(plan, undefined, 2)}\n`)
+  } else if (output === 'share') {
+    const shares = new EdgeShares(groups)
+    for (const { group, spans } of calls) {
+      shares.add(group, edgesOf(spans))
+    }
+    out.write(shareHeader(compared) + shares.lines(samples.length, sizeOf))
+  } else if (output === 'summary') {
+    const shared = new SharedBoundaries(groups.filter(g => g.name !== OTHER))
+    for (const { id, group, spans } of calls) {
+      shared.add(id, group, edgesOf(spans))
+    }
+    out.write(SUMMARY_HEADER + shared.lines(sizeOf))
+  } else if (edges.domains) {
+    const shared = new SharedDomains()
+    for (const { id, group, spans } of calls) {
+      shared.add(id, group, spans)
+    }
+    out.write(DOMAINS_HEADER + shared.lines(edges.domains.minPercent))
   }
 }
 
 // CLI, for createCombinedTracks.sh:
 //   sources <db> <tracks.json>   prints key, label and gbdb path per source,
-//     then `edges` for a family drawn by its edges, whose metadata table is
-//     listed too
+//     then, for a family drawn by its edges, `edges` and the tracks it asks for,
+//     and its spec, so that a change to it rebuilds the files. Its metadata table
+//     is listed too
 //   combine <db> <tracks.json> <key> <gbdbDir>   prints the unsorted BED
-//   share|domains|groups <db> <tracks.json> <key> <gbdbDir>   prints an edges
-//     family's unsorted percents, the unsorted domains its samples share, or the
-//     groups they are of
+//   share|summary|domains|groups <db> <tracks.json> <key> <gbdbDir>   prints an
+//     edges family's percents, a bar per boundary, or the domains its samples
+//     share, all unsorted, or the groups they are of
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, db, tracksJson, key, gbdbDir] = process.argv.slice(2)
   if (!db || !tracksJson) {
@@ -1132,7 +1200,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
               ['metadata', metadataTable(tracksDb, family).gbdbPath],
             ].map(row => [
               ...row,
-              family.edges?.domains ? 'edges,domains' : 'edges',
+              [
+                'edges',
+                ...(family.edges?.summary ? ['summary'] : []),
+                ...(family.edges?.domains ? ['domains'] : []),
+              ].join(','),
+              JSON.stringify(family.edges),
             ])
           : rows
         for (const row of listed) {
