@@ -27,6 +27,9 @@ export interface GeneModel {
   strand: string
   exons: Range[]
   cds: Range[]
+  // a gene the annotation leaves out (`pangenomeMissedGenes.ts`), which the row
+  // says with a score of 1, so that a rebuild finds it anew
+  missed?: true
 }
 
 export interface CatTranscript extends GeneModel {
@@ -80,9 +83,10 @@ export function referenceReader() {
   return { add, transcripts }
 }
 
-const length = (ranges: Range[]) => ranges.reduce((n, [s, e]) => n + e - s, 0)
+export const length = (ranges: Range[]) =>
+  ranges.reduce((n, [s, e]) => n + e - s, 0)
 
-function sharedBases(a: Range[], b: Range[]) {
+export function sharedBases(a: Range[], b: Range[]) {
   let n = 0
   for (const [s1, e1] of a) {
     for (const [s2, e2] of b) {
@@ -506,7 +510,7 @@ export function bed12(t: GeneModel) {
     t.start,
     t.end,
     t.name,
-    0,
+    t.missed ? 1 : 0,
     t.strand,
     thickStart,
     thickEnd,
@@ -546,5 +550,6 @@ export function bed12Model(line: string): GeneModel {
     cds: exons
       .map(([s, e]): Range => [Math.max(s, thickStart), Math.min(e, thickEnd)])
       .filter(([s, e]) => s < e),
+    ...(f[4] === '1' ? { missed: true } : {}),
   }
 }

@@ -677,6 +677,7 @@ test('a published row read back prints the row it was', () => {
   for (const published of [
     'CM1.1\t100\t900\tCYP2D6\t0\t-\t150\t410\t0\t3\t60,10,40\t0,300,760',
     'CM1.1\t950\t990\tNDUFA6-DT\t0\t+\t950\t950\t0\t1\t40\t0',
+    'CM1.1\t950\t990\tDDT\t1\t+\t950\t990\t0\t1\t40\t0',
   ]) {
     assert.equal(bed12(bed12Model(published)), published)
   }
@@ -690,4 +691,12 @@ test('a published row read back prints the row it was', () => {
     ],
   )
   assert.throws(() => bed12Model('CM1.1\t100\t900\tCYP2D6'))
+})
+
+test('a score of 1 says that the annotation missed the gene', () => {
+  const missed = (score: number) =>
+    bed12Model(`CM1.1\t950\t990\tDDT\t${score}\t+\t950\t990\t0\t1\t40\t0`)
+      .missed
+  assert.equal(missed(1), true)
+  assert.equal(missed(0), undefined)
 })

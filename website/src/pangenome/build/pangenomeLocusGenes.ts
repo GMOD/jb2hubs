@@ -157,8 +157,8 @@ export const GENE_LOCI: GeneLocus[] = [
   },
 ]
 
-const MIN_IDENTITY = 0.95
-const MIN_COVERAGE = 0.9
+export const MIN_IDENTITY = 0.95
+export const MIN_COVERAGE = 0.9
 
 export interface AltTranscript {
   id: string
@@ -211,12 +211,13 @@ const reverseComplement = (bases: string) =>
     .join('')
 
 // The transcript's bases 5' to 3' and its CDS in transcript coordinates, from
-// `bases`, its contig from `offset`. A pseudogene's CDS is empty
-export function spliced(t: AltTranscript, bases: string, offset: number) {
+// `basesOf`, which gives its contig's bases. A pseudogene's CDS is empty
+export function spliced(
+  t: Pick<AltTranscript, 'strand' | 'exons' | 'cds'>,
+  basesOf: (start: number, end: number) => string,
+) {
   const exons = t.exons.toSorted((a, b) => a[0] - b[0])
-  const forward = exons
-    .map(([s, e]) => bases.slice(s - offset, e - offset))
-    .join('')
+  const forward = exons.map(([s, e]) => basesOf(s, e)).join('')
   const intoTranscript = (x: number) => {
     let n = 0
     for (const [s, e] of exons) {
@@ -247,8 +248,15 @@ export interface WindowHit {
 
 // A minimap2 -c PAF line of a transcript spliced onto a window, whose target
 // is named `<contig>:<start>-<end>`, as a model in contig coordinates: its
-// exons from the cigar's introns, its coding span from the CDS's bases.
-export function windowHit(paf: string, gene: string, cds: Range): WindowHit {
+// exons from the cigar's introns, its coding span from the CDS's bases. Given
+// `introns`, where the transcript has them, a gap that none of those is nearest
+// to is no intron, but sequence that the window has more of inside an exon.
+export function windowHit(
+  paf: string,
+  gene: string,
+  cds: Range,
+  introns?: number[],
+): WindowHit {
   const f = paf.split('\t')
   const [qname, qlen, qstart, qend, strand, target, , tstart] = f
   const cigar = f.find(c => c.startsWith('cg:Z:'))?.slice(5)
@@ -263,10 +271,29 @@ export function windowHit(paf: string, gene: string, cds: Range): WindowHit {
     strand === '+' ? cds : [length - cds[1], length - cds[0]]
   let t = offset + Number(tstart)
   let q = strand === '+' ? Number(qstart) : length - Number(qend)
+  const ops = [...cigar.matchAll(/(\d+)([MIDN=X])/g)]
+  const gaps: number[] = []
+  let at = q
+  for (const [, n, op] of ops) {
+    if (op === 'N') {
+      gaps.push(at)
+    } else if (op !== 'D') {
+      at += Number(n)
+    }
+  }
+  const isIntron = new Set(
+    introns?.map(i => {
+      const x = strand === '+' ? i : length - i
+      return gaps.reduce(
+        (a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a),
+        Infinity,
+      )
+    }) ?? gaps,
+  )
   let exonStart = t
   const exons: Range[] = []
   let thick: Range | undefined
-  for (const [, n, op] of cigar.matchAll(/(\d+)([MIDN=X])/g)) {
+  for (const [, n, op] of ops) {
     const len = Number(n)
     if (op === 'M' || op === '=' || op === 'X') {
       const lo = Math.max(q, coding[0])
@@ -281,7 +308,7 @@ export function windowHit(paf: string, gene: string, cds: Range): WindowHit {
       q += len
     } else if (op === 'I') {
       q += len
-    } else if (op === 'D') {
+    } else if (op === 'D' || !isIntron.has(q)) {
       t += len
     } else {
       exons.push([exonStart, t])

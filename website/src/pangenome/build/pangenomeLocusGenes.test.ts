@@ -70,8 +70,12 @@ const alt: AltTranscript = {
   ],
 }
 
+// KI270879.1 from base 10
+const basesOf = (start: number, end: number) =>
+  'ACGTNNNNNNGGATCC'.slice(start - 10, end - 10)
+
 test('a minus-strand transcript reads 5′ to 3′, with its CDS in transcript coordinates', () => {
-  assert.deepEqual(spliced(alt, 'ACGTNNNNNNGGATCC', 10), {
+  assert.deepEqual(spliced(alt, basesOf), {
     bases: 'GGATCCACGT',
     cds: [3, 8],
   })
@@ -109,8 +113,29 @@ test('a spliced hit becomes a model in contig coordinates, its exons split at th
   assert.equal(hit.coverage, 1)
 })
 
+test('given the transcript’s introns, a gap elsewhere is part of its exon', () => {
+  // a gap 4 bases before the transcript's end, and one 7 before it
+  const line = paf.replace('4M50N6M', '4M50N3M20N3M')
+  const exons = (introns?: number[]) =>
+    windowHit(line, 'GSTT1', [3, 8], introns).model.exons
+  assert.equal(exons().length, 3)
+  assert.deepEqual(exons([6]), [
+    [1100, 1104],
+    [1154, 1180],
+  ])
+  assert.deepEqual(exons([4]), [
+    [1100, 1157],
+    [1177, 1180],
+  ])
+  assert.deepEqual(exons([]), [[1100, 1180]])
+  // its bases count as coding
+  assert.deepEqual(windowHit(line, 'GSTT1', [3, 8], []).model.cds, [
+    [1102, 1157],
+  ])
+})
+
 test('a pseudogene, with no CDS, gives a model with none', () => {
-  const { cds } = spliced({ ...alt, cds: [] }, 'ACGTNNNNNNGGATCC', 10)
+  const { cds } = spliced({ ...alt, cds: [] }, basesOf)
   assert.deepEqual(windowHit(paf, 'KIR2DP1', cds).model.cds, [])
 })
 

@@ -22,6 +22,8 @@
 //   node src/pangenome/build/generatePangenomeGeneModels.ts --reference <gencode.v48.gff3.gz>
 // `--published` starts from a file this program wrote, in place of the
 // annotation it reduced: the locus genes and the names are given again over it.
+// The genes that `generatePangenomeMissedGenes.ts` added are left out, for that
+// to find again.
 import fs from 'fs'
 import path from 'path'
 import readline from 'readline'
@@ -226,7 +228,11 @@ async function publishedModels(bed: string) {
   if (!models.length) {
     throw new Error(`${bed} holds no gene models`)
   }
-  return { models, summary: 'read as published' }
+  const annotated = models.filter(m => !m.missed)
+  return {
+    models: annotated,
+    summary: `read as published, without ${models.length - annotated.length} that the annotation missed`,
+  }
 }
 
 const source = gencodeOnly ?? liftoff ?? published ?? input!

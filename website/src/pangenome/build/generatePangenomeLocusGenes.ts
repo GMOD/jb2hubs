@@ -103,7 +103,7 @@ for (const [id, { locus }] of candidates) {
   if (bases.length !== end - start) {
     throw new Error(`${file} holds ${bases.length} bases of ${end - start}`)
   }
-  const s = spliced(t, bases, start)
+  const s = spliced(t, (a, b) => bases.slice(a - start, b - start))
   cdsOf.set(id, s.cds)
   transcriptsOf.set(locus, `${transcriptsOf.get(locus)!}>${id}\n${s.bases}\n`)
 }
