@@ -441,17 +441,22 @@ export async function regionAnswer(
 export const rowsFocusable = (dataset: PangenomeDataset) =>
   Boolean(dataset.walksUrl)
 
+const reachesEdge = (
+  { start, end }: { start: number; end: number },
+  window: { start: number; end: number },
+) => start <= window.start || end >= window.end
+
 // The page's rows that have a lane. One whose haplotypes are unknown up to an
 // edge of the window has none: a lane of theirs ends short of it, or lies on
 // another copy, as HG00097#2's at 12.02 Mb drew SPAG11B and DEFB103B under
-// hg38's SPAG11A and DEFB103A
+// hg38's SPAG11A and DEFB103A. Its own haplotypes' stretches say so, since one is
+// drawn over all alike to it: at KIR 14 haplotypes unknown at one base were drawn
+// unknown from the edge 417 bp before it, and had no lane
 const lanedRows = ({ region, reading }: RegionAnswer) =>
   (reading?.panel?.rows ?? []).filter(
     r =>
       !r.marks.some(
-        m =>
-          m.kind === 'uncalled' &&
-          (m.start <= region.start || m.end >= region.end),
+        m => m.kind === 'uncalled' && reachesEdge(m.own ?? m, region),
       ),
   )
 

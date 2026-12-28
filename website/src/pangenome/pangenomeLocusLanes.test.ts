@@ -375,6 +375,22 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
     within.marks.map(m => [changeKey(m), 'an allele']),
   )
   assert.deepEqual(shown(rows, 'START#1', cited), shown(rows, undefined, cited))
+  // what the row's own haplotypes have no call over decides, not where it is drawn
+  const drawnToEdge = (haplotype: string, start: number, end: number) => {
+    const r = row(haplotype, [1000, 1900])
+    return {
+      ...r,
+      marks: r.marks.map(m => ({ ...m, own: { start, end } })),
+    }
+  }
+  assert.deepEqual(
+    shown([
+      row('REF#1'),
+      drawnToEdge('NEAR#1', 1417, 1900),
+      drawnToEdge('EDGE#1', 1000, 1900),
+    ]),
+    both(['REF#1', 'NEAR#1']),
+  )
   // where no row is left there is no fold and no link
   assert.deepEqual(shown([toEnd, toStart]), {
     fold: undefined,

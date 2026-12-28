@@ -1597,6 +1597,67 @@ test('stretches without a call are one where they start and end within the floor
   )
 })
 
+// KIR, chr19:54,754,089-54,868,515: 14 haplotypes unknown at one base, 417 bp
+// from the edge that the stretch they share a place with starts at
+test("a stretch without a call says what the row's own haplotypes have no call over, beside where it is drawn", () => {
+  const ownOf = (...haplotypes: HaplotypeDepartures[][]) =>
+    panelOf([...many(40, 'REF'), ...haplotypes.flat()])!.rows.flatMap(r =>
+      r.marks.flatMap(m =>
+        m.kind === 'uncalled'
+          ? [[r.shares, m.start, m.end, m.own?.start, m.own?.end]]
+          : [],
+      ),
+    )
+  const inside = gap(8000, 12_000)
+  const edge = many(20, 'EDGE', [gap(0, 900)])
+  assert.deepEqual(
+    ownOf(
+      edge,
+      many(10, 'NEAR', [gap(40, 900), inside]),
+      many(5, 'FAR', [gap(45, 870), inside]),
+    ),
+    [
+      [20, 0, 900, 0, 900],
+      [15, 0, 900, 40, 900],
+      [15, 8000, 12_000, 8000, 12_000],
+    ],
+  )
+  // both of one haplotype's that are drawn as one
+  assert.deepEqual(
+    ownOf(
+      many(20, 'EDGE', [gap(0, 0, 3000)]),
+      many(10, 'TWO', [gap(20, 20, 3000), gap(40, 40, 3000), inside]),
+    ),
+    [
+      [20, 0, 41, 0, 1],
+      [10, 0, 41, 20, 41],
+      [10, 8000, 12_000, 8000, 12_000],
+    ],
+  )
+  // two lists that a cited allele makes one row: 5 of the 11 are unknown from
+  // the edge, whichever list has more haplotypes
+  const gene = (altLength: number, ...unknown: [number, number]) => [
+    gap(...unknown),
+    change(5000, 5000, altLength),
+  ]
+  const joined = (more: [number, number], fewer: [number, number]) =>
+    panelOf(
+      [
+        ...many(40, 'REF'),
+        ...many(6, 'GENE', gene(54_200, ...more)),
+        ...many(5, 'LONGER', gene(55_300, ...fewer)),
+      ],
+      [GENE],
+    )!.rows.flatMap(r =>
+      r.marks.flatMap(m =>
+        m.kind === 'uncalled' ? [[r.label, r.shares, m.own]] : [],
+      ),
+    )
+  const whole = [['the gene', 11, { start: 0, end: 900 }]]
+  assert.deepEqual(joined([40, 900], [0, 880]), whole)
+  assert.deepEqual(joined([0, 880], [40, 900]), whole)
+})
+
 test('a name lists the stretches without a call from left to right', () => {
   const [left, right] = [gap(5000, 6000), gap(15_000, 16_000)]
   assert.deepEqual(

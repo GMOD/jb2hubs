@@ -46,12 +46,15 @@ interface OwnPart {
   altLength: number
 }
 
-// A site where the form says nothing about structure: no call.
+// A site where the form says nothing about structure: no call. `start`/`end` are
+// where it is drawn, over every such stretch alike to it, and `own`, for a walk
+// row, is what its own haplotypes have no call over
 export interface StateMark {
   kind: 'uncalled'
   site: number
   start: number
   end: number
+  own?: { start: number; end: number }
 }
 
 export type FormMark = ChangeMark | StateMark

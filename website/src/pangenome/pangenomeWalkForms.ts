@@ -468,6 +468,7 @@ interface Item {
   words: string
   spot: Span
   change?: OwnChange
+  noCalls?: Span[]
 }
 
 const NO_CALL = 'unknown'
@@ -730,6 +731,7 @@ export function writtenForms(
           site: sites.indexOf(spot),
           words: NO_CALL,
           spot,
+          noCalls: noCalls.filter(u => noCallSpots.get(u) === spot),
         })),
       )
       .toSorted(
@@ -798,7 +800,12 @@ export function writtenForms(
               altLength: spanOfAll(owned.map(o => o.c.altLength)),
             },
           }
-        : { kind: 'uncalled', site: item.site, ...item.spot }
+        : {
+            kind: 'uncalled',
+            site: item.site,
+            ...item.spot,
+            own: spanOver(members.flatMap(m => m.items[k]?.noCalls ?? []))[0],
+          }
     })
     return {
       members: members.map(m => m.haplotype),

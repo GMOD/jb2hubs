@@ -987,7 +987,10 @@ with the gene and annotation rows, and puts the picked row first.
   other copy, 4 Mb away, with SPAG11B and DEFB103B under hg38's SPAG11A and
   DEFB103A. Where no row is left there is no fold and no link, and picking such
   a row leaves the lanes as they are. A row unknown only inside the window keeps
-  its lane: its walk has both edges.
+  its lane: its walk has both edges. A stretch without a call is drawn over all
+  that are alike to it, so a row drawn unknown from the edge may start up to the
+  floor inside it. Its mark's `own`, what its own haplotypes have no call over,
+  decides (2026-12-28).
 - **The lanes are a page of their own, framed.** `website/pangenome-lanes/` is a
   separate Vite build of `@jbrowse/react-linear-genome-view2`,
   `@jbrowse/display-ui`'s `TrackStack`,

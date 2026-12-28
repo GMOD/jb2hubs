@@ -755,6 +755,21 @@ const unionSpread = (marks: FormMark[]) => {
     : undefined
 }
 
+// A stretch without a call, over what the haplotypes of either of two lists that
+// are one row have no call over
+function bareInEither(m: FormMark, other: FormMark | undefined): FormMark {
+  if (isChange(m) || !m.own || !other || isChange(other) || !other.own) {
+    return m
+  }
+  return {
+    ...m,
+    own: {
+      start: Math.min(m.own.start, other.own.start),
+      end: Math.max(m.own.end, other.own.end),
+    },
+  }
+}
+
 const leastMost = (values: readonly number[]) =>
   bounds(values.map(v => [v, v])).map(basePairs)
 
@@ -843,6 +858,7 @@ function writtenRows(
         ? {
             ...held,
             members: held.members.concat(l.form.members),
+            marks: held.marks.map((m, i) => bareInEither(m, l.marks[i])),
             over: held.over.map((o, i) => o.concat(l.marks[i] ?? [])),
           }
         : {
