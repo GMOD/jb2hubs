@@ -398,6 +398,37 @@ their version):
     51 of 98 haplotypes and KIR2DS4 on 30, and KIR3DS1 KIR3DL1. minimap2's `-G`
     is 10 kb there: at its default a KIR2DS5 took its first exon from the gene
     29 kb before it, and KIR2DS3 named the copy.
+  - DDT and DDTL overlap at their ends, on opposite strands, so hits and CAT's
+    models are compared a strand at a time (2026-12-28). With both strands
+    together DDT hid DDTL. The eight loci listed before give the same 9,719
+    models either way.
+- **A gene that CAT v1.3 leaves out is added from GRCh38's model, with a score
+  of 1** (`pangenomeMissedGenes.ts`, 2026-12-28). A haplotype's walk crosses
+  about 68 coding genes that its file lacks, CDK12 on 400 of 462 haplotypes, and
+  the lanes drew most of them as a gap. Of 119 on three haplotypes, HPRC's CAT
+  v1.1 had 71.
+  - A gene is added where five tests hold: the alignment limits of the loci
+    above, no coding bases in a gene drawn there, a whole coding sequence, fewer
+    differences from this gene than from any other place on GRCh38, and a gene
+    of the same name there in HPRC's Liftoff annotation of the assembly.
+  - Test 4 counts differences against every transcript and against every
+    chromosome. An alignment to a chromosome drops SMIM11's first coding exon,
+    which has 12 coding bases, and runs from SLC35E2B on into SLC35E2A. Against
+    transcripts alone ZNF705D passes with the bases of the pseudogene ZNF705CP,
+    because GENCODE annotates only part of that pseudogene.
+  - minimap2 aligns sequence that a haplotype has more of inside an exon as an
+    intron. `windowHit` keeps it in the exon where GRCh38's transcript has no
+    intron near. ARMCX4 has one coding exon, and the 242 haplotypes whose files
+    lack it have about 410 bases of a repeat there that GRCh38 lacks.
+  - It adds 15,015 rows of 1,285 genes to 460 files, 32 to the median file.
+    NA18747#2 gets 1,094, because CAT v1.3 annotates nothing on two of its
+    contigs. Where Liftoff has a gene of the name, 99% of the models have the
+    coding exons of that gene.
+  - A Liftoff file is 1.4 GB of GFF3 without an index. Its genes are sorted, so
+    `pangenomeLiftoffAt.ts` finds a place by halving the file with range
+    requests.
+  - A rebuild from the published files drops the rows with a score of 1 and
+    looks for the genes again. The page and the config use no score.
 
 Checked on 2026-10-16 by mapping each GRCh38 gene to the haplotype with minimap2
 and comparing with the models: GSTM1 (HG00128#1, HG01243#1 present; HG00097#1,

@@ -2188,12 +2188,14 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
     coding base between the ends of FCGR2A and FCGR2C, is borne out by bases of
     the intron before it. All 2,326 FCGR2 and FCGR3 genes of the 459 haplotypes
     counted by other code read the same (2026-12-26).
-- **The build box is not needed to change a name or add a copy** (2026-12-26).
+- **The build box is not needed to change a name or add a gene** (2026-12-26).
   `FROM_PUBLISHED=1` starts `buildHprcGenes.sh` from the files hosted now, 1 GB,
   where a full build starts from 50 GB of annotation. On seven haplotypes,
-  HG002#1 among them, the two gave the same bytes. It uploads nothing. The full
-  build's last step is a sync, which deletes what the folder lacks, so copy the
-  changed files up by hand.
+  HG002#1 among them, the two gave the same bytes. It uploads nothing. The
+  laptop's bgzip is not the build box's, so there it needs
+  `ALLOW_BGZIP_DRIFT=1`; 458 of the files hosted since 2026-12-26 are its. The
+  full build's last step is a sync, which deletes what the folder lacks, so copy
+  the changed files up by hand.
 - **CAT gives some copies no model, which draws as a deletion.** On 2026-12-25
   213 of 462 haplotypes lacked a CYP2D6 they have, 158 of them their only one,
   and two rows of the CYP2D6 page showed a duplication as one gene. The loci in
@@ -2201,7 +2203,11 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
   2026-12-26 have them; `genes-backup-2026-12-26/` beside `genes/` in the bucket
   is what was there before. To test a page, splice its genes' transcripts onto
   each haplotype's stretch and compare with the models, with GRCh38 as the
-  control: DDT over DDTL and HPR over HP1 are the method's noise.
+  control: HPR over HP1 is the method's noise. DDT over DDTL was taken for noise
+  too, and was a gene that 250 files lacked.
+- **CAT leaves out whole genes too**, and the same step now adds them, with a
+  score of 1 (2026-12-28, PANGENOME_PORTAL.md). GSTT1's page drew no DDT on
+  three of its seven lanes, and all three chromosomes have it.
 
 Then `upload.sh` publishes the config. `pangenomePanels.test.ts` fails if a
 haplotype the lane track maps has no gene track.

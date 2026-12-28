@@ -30,6 +30,17 @@
 # HPRC's assembly (36 MB of range reads in about 30 s, kept in the work dir;
 # needs minimap2).
 #
+# CAT v1.3 leaves out about 68 of the coding genes that a haplotype's walk
+# crosses, CDK12 on 400 of 462 haplotypes. After the files are built,
+# website/src/pangenome/build/generatePangenomeMissedGenes.ts looks for those genes in
+# all haplotypes at once and adds the ones that pass the five tests of
+# website/src/pangenome/build/pangenomeMissedGenes.ts, with a score of 1 where every
+# other row has 0. Of 119 genes that v1.3 leaves out of three haplotypes, HPRC's
+# CAT v1.1 had 71.
+# It range-reads the haplotypes' bases at the genes (1.2 GB) and HPRC's Liftoff
+# annotations, 1.4 GB files without an index (8 GB), and keeps 2.5 GB in the
+# work dir, 1 GB of it GRCh38.
+#
 # CAT can put one copy's name on another, as RHD on RHCE across the inversion
 # between them, so website/src/pangenome/build/pangenomeGeneNames.ts names SMN, C4,
 # CYP2D6, FCGR2, FCGR3, RHD and RHCE from each haplotype's own sequence, read by range request and kept in
@@ -51,9 +62,10 @@
 #   PUBLISH=0       build and write the README, then stop before the sync
 #   FROM_PUBLISHED=1  start from the gene files published now, in place of the
 #                   CAT and Liftoff annotations they were reduced from: about
-#                   2 GB of disk and no build box. It finds the locus genes and
-#                   names the genes again, which is all that a change to
-#                   pangenomeLocusGenes.ts or pangenomeGeneNames.ts changes. A
+#                   6 GB of disk and no build box. It finds the locus genes,
+#                   names the genes and finds those CAT leaves out again, which
+#                   is all that a change to pangenomeLocusGenes.ts,
+#                   pangenomeGeneNames.ts or pangenomeMissedGenes.ts changes. A
 #                   change to pangenomeGeneModels.ts needs the full build. It
 #                   gave seven haplotypes the bytes a full build gives them.
 #                   It publishes nothing: it lists the files whose genes
@@ -68,10 +80,13 @@ CAT_INDEX=https://raw.githubusercontent.com/human-pangenomics/hprc_intermediate_
 GENCODE_URL=https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_48/gencode.v48.annotation.gff3.gz
 GENCODE_ALT_URL=https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_48/gencode.v48.chr_patch_hapl_scaff.annotation.gff3.gz
 LIFTOFF_URL=https://s3-us-west-2.amazonaws.com/human-pangenomics/T2T/HG002/assemblies/annotation/JHULiftoff/v0.6
+HPRC_LIFTOFF_INDEX=https://raw.githubusercontent.com/human-pangenomics/hprc_intermediate_assembly/main/data_tables/annotation/liftoff/liftoff_genes_hprc_r2_v1.0.index.csv
 WALKS_URL=https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz
+GRCH38_URL=https://jbrowse.org/genomes/GRCh38/fasta/hg38.prefix.fa.gz
 DEST=jbrowse-data:jbrowse.org/pangenome/hprc-grch38/genes
 CONVERTER="$(pwd)/../src/pangenome/build/generatePangenomeGeneModels.ts"
 LOCUS_GENERATOR="$(pwd)/../src/pangenome/build/generatePangenomeLocusGenes.ts"
+MISSED_GENERATOR="$(pwd)/../src/pangenome/build/generatePangenomeMissedGenes.ts"
 PUBLISHED_URL=https://jbrowse.org/pangenome/hprc-grch38/genes
 FROM_PUBLISHED="${FROM_PUBLISHED:-0}"
 CONVERTER_HASH=from-published
@@ -96,18 +111,15 @@ for tool in minimap2 samtools; do
     exit 1
   fi
 done
-mkdir -p "$WORK/raw" "$WORK/published" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus"
+mkdir -p "$WORK/raw" "$WORK/published" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus" "$WORK/missed"
 exec > >(tee -a "$WORK/build.log") 2>&1
 log "Building gene models in $WORK"
 
 curl -fsSL -o "$WORK/cat_index.csv" "$CAT_INDEX"
 GENCODE="$WORK/${GENCODE_URL##*/}"
 GENCODE_ALT="$WORK/${GENCODE_ALT_URL##*/}"
-GENCODE_URLS=("$GENCODE_ALT_URL")
-if [ "$FROM_PUBLISHED" = 0 ]; then
-  GENCODE_URLS+=("$GENCODE_URL")
-fi
-for url in "${GENCODE_URLS[@]}"; do
+GRCH38="$WORK/${GRCH38_URL##*/}"
+for url in "$GENCODE_URL" "$GENCODE_ALT_URL" "$GRCH38_URL.fai" "$GRCH38_URL.gzi" "$GRCH38_URL"; do
   file="$WORK/${url##*/}"
   if [ ! -f "$file" ]; then
     curl -fsS -o "$file.part" "$url"
@@ -269,6 +281,32 @@ fi
 } |
   xargs -P "$JOBS" -n 3 bash -c 'build_genes "$@"' _
 
+# The genes CAT leaves out, found anew each time: an earlier run's have a score
+# of 1 in the files
+MISSED="$WORK/missed/genes.tsv"
+node --no-warnings=ExperimentalWarning "$MISSED_GENERATOR" \
+  "$WALKS" "$GENCODE" "$GRCH38" "$WORK/genes" "$WORK/missed" >"$MISSED.part"
+mv "$MISSED.part" "$MISSED"
+
+add_missed() {
+  set -euo pipefail
+  local assembly=$1
+  local out="$WORK/genes/$assembly.genes.bed.gz"
+  {
+    bgzip -dc "$out" | awk -F'\t' '$5 == 0'
+    awk -F'\t' -v assembly="$assembly" '$1 == assembly' "$MISSED" | cut -f2-
+  } | LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$out.part"
+  if cmp -s <(bgzip -dc "$out") <(bgzip -dc "$out.part"); then
+    rm "$out.part"
+  else
+    index_genes "$out"
+  fi
+}
+export -f add_missed
+export MISSED
+printf '%s\n' "$CAT_ASSEMBLIES" "$LIFTOFF_ASSEMBLIES" |
+  xargs -P "$JOBS" -n 1 bash -c 'add_missed "$@"' _
+
 cat >"$WORK/genes/README.txt" <<EOF
 HPRC release 2 gene models, one transcript per gene per haplotype, for JBrowse 2
 ================================================================================
@@ -366,16 +404,63 @@ $(cat "$WORK/locus/summary.txt")
 - KIR2DL5 stands for KIR2DL5A and KIR2DL5B, whose coding sequences one base
   tells apart. Which it is, its place in the cluster says.
 
+Genes CAT leaves out
+--------------------
+
+CAT v1.3 leaves out coding genes that GRCh38 and the haplotype both have, CDK12
+on 400 of 462 haplotypes. website/src/pangenome/build/generatePangenomeMissedGenes.ts
+adds them with a score of 1, in column 5. Every other row has a score of 0, and
+is from the annotation or from one of the loci above.
+
+$(cat "$WORK/missed/summary.txt")
+
+It looks for each coding gene of GRCh38.genes.bed.gz, except those of chrM and
+chrY, in the haplotypes whose file has no coding model of that name. GRCh38's
+transcript is spliced onto the haplotype's assembly where its walk in the graph
+crosses the gene, as for the loci above, and the model is that alignment. Where
+the haplotype has more sequence inside an exon, that sequence is part of the
+exon. The gene is added where all of these hold:
+
+1. It aligns at 95% identity or more over 90% of the transcript.
+2. None of its coding bases are in a coding gene that the file has there. A gene
+   that shares coding bases with it on GRCh38 too may share them here, as
+   FAM120A does with FAM120AOS.
+3. Its coding sequence is whole in the haplotype's own bases: it starts with a
+   start codon, ends with the first stop codon in frame, and is at least 98% as
+   long as GRCh38's.
+4. Its coding bases differ from GRCh38's transcript of the gene less than from
+   any other transcript of GRCh38.genes.bed.gz, pseudogenes included, and less
+   than from any other place on GRCh38's chromosomes ($GRCH38_URL).
+   A gene that is as near to another is left out, also where the other is a
+   readthrough of the two genes there.
+5. HPRC's second annotation of the same assembly, made with Liftoff, has a coding
+   gene of that name on that strand over at least half of those coding bases, and
+   no other gene over any of them, except as in test 2. Its files are listed in
+
+     $HPRC_LIFTOFF_INDEX
+
+   Genes that GRCh38 has twice by mistake on chr21, such as CBS and U2AF1, are
+   added without test 5, because Liftoff gives them the false copy's name or
+   none. GENCODE gives the false copies the gene_type "artifact", and test 4
+   leaves those copies out.
+
+Of 119 genes that v1.3 leaves out of three haplotypes, HPRC's CAT v1.1 had 71.
+HG002 gets no gene here, because its one annotation is Liftoff's.
+
 What these miss, because CAT does:
 
-- A further copy of a gene outside the loci above. Count copies from these
-  files at those loci alone.
+- A gene that fails one of the five tests above.
+- A gene that the haplotype has where its walk in the graph does not cross it. On
+  20 haplotypes TTLL2 is turned round, 140 kb away.
+- A further copy of a gene outside the loci above, since a gene is added only to
+  a file that has none of its name. Count copies from these files at those loci
+  alone.
 - A gene only GRCh38's alt contigs hold, outside the loci above, has no model
   of its own. A copy of one is labelled with whichever GRCh38 paralog CAT
   projected onto it.
-- HG00272 has no walk in the graph's file, so the loci above are not read in it
-  and CAT's names stay: HG00272.2's KIR2DS2 is KIR2DP1 and its KIR2DL2 is
-  KIR2DL3.
+- HG00272 has no walk in the graph's file, so the loci above are not read in it,
+  no gene is added, and CAT's names stay: HG00272.2's KIR2DS2 is KIR2DP1 and its
+  KIR2DL2 is KIR2DL3.
 - An extra copy CAT calls a novel isoform of a neighbouring gene has no model:
   HG01346#1's second GSTM1 is a "GSTM2" putative_novel_isoform.
 
