@@ -11,7 +11,7 @@ import {
   windowHit,
 } from './pangenomeLocusGenes.ts'
 
-import type { CatTranscript } from './pangenomeGeneModels.ts'
+import type { CatTranscript, GeneModel } from './pangenomeGeneModels.ts'
 import type { AltTranscript, WindowHit } from './pangenomeLocusGenes.ts'
 
 const gffRow = (type: string, start: number, end: number, id: string) =>
@@ -188,11 +188,13 @@ test('a locus model replaces the CAT models of its family it overlaps, and no ot
   )
 })
 
+const coding = (name: string, start: number, end: number, strand = '-') => ({
+  ...cat(name, start, end),
+  strand,
+  cds: [[start, end]] as [number, number][],
+})
+
 test('a locus that replaces nothing adds a copy only where CAT has no coding gene', () => {
-  const coding = (name: string, start: number, end: number) => ({
-    ...cat(name, start, end),
-    cds: [[start, end]] as [number, number][],
-  })
   const merged = mergeLocusModels(
     [coding('CYP2D6', 1000, 5000), cat('NDUFA6-DT', 14000, 16000)],
     [
@@ -214,5 +216,50 @@ test('a locus that replaces nothing adds a copy only where CAT has no coding gen
       ['NDUFA6-DT', 14000],
       ['CYP2D6', 13000],
     ],
+  )
+})
+
+test('two genes whose ends overlap on opposite strands are both kept, and each replaces its own', () => {
+  const ddt = GENE_LOCI.find(locus => locus.id === 'ddt')!
+  // HG01243#1, where CAT's one DDTL is DDT
+  const hits = [
+    coding('DDT', 18_718_264, 18_721_336, '+'),
+    coding('DDTL', 18_720_149, 18_725_799, '-'),
+  ].map(model => ({ ...hit(model.name, 0, 1, 0.99), model }))
+  assert.deepEqual(
+    nameHits(hits).map(h => h.gene),
+    ['DDT', 'DDTL'],
+  )
+  const merged = (annotated: GeneModel[], found: CatTranscript[]) =>
+    mergeLocusModels(
+      annotated,
+      found.map(model => ({ ...model, locus: 'ddt' })),
+      [ddt],
+    ).map(t => `${t.name} ${t.start} ${t.strand}`)
+  assert.deepEqual(
+    merged(
+      [coding('DDTL', 18_718_264, 18_723_914, '+')],
+      hits.map(h => h.model),
+    ),
+    ['DDT 18718264 +', 'DDTL 18720149 -'],
+  )
+  // HG00097#1, whose DDTL is too short to be found again
+  assert.deepEqual(
+    merged(
+      [coding('DDTL', 21_895_305, 21_896_709, '+')],
+      [coding('DDT', 21_895_522, 21_898_583, '-')],
+    ),
+    ['DDTL 21895305 +', 'DDT 21895522 -'],
+  )
+})
+
+test('a coding gene on the other strand does not keep a locus from adding a copy', () => {
+  const merged = mergeLocusModels(
+    [coding('TNXB', 1000, 5000, '-')],
+    [{ ...coding('C4B', 1000, 5000, '+'), locus: 'c4' }],
+  )
+  assert.deepEqual(
+    merged.map(t => t.name),
+    ['TNXB', 'C4B'],
   )
 })

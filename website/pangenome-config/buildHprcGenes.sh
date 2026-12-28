@@ -355,11 +355,14 @@ $(cat "$WORK/locus/summary.txt")
 - The candidate gene that aligns best names each copy, and the copy gets a
   model when that gene aligns at 95% identity or more over 90% of its
   transcript. The model replaces the CAT models of the gene's family that
-  overlap it. At GSTT2, HPR and C4 it is added only where CAT has no coding
-  gene, and CAT's own models stay.
+  overlap it on its strand. At GSTT2, HPR and C4 it is added only where CAT has
+  no coding gene on that strand, and CAT's own models stay.
 - A haplotype with GSTT1 has GSTT4 on one side of it and GSTTP2 on the other.
   CAT calls GSTTP2 GSTT4 and gives GSTT4 no model.
 - GSTT2 and GSTT2B are 99.8% alike, and the name of either can be the other's.
+- DDT and DDTL overlap at their ends, on opposite strands. CAT gives DDT no
+  model on 250 haplotypes. On 90, a 2.2 kb inversion has swapped the last exons
+  of the two, and CAT names them the wrong way round or cuts one short.
 - KIR2DL5 stands for KIR2DL5A and KIR2DL5B, whose coding sequences one base
   tells apart. Which it is, its place in the cluster says.
 

@@ -19,9 +19,10 @@ export interface GeneLocus {
   // GENCODE transcript ids from the alt-aware annotation, by gene name; each
   // hit in a window is named by the candidate that aligns best there
   genes: Record<string, string[]>
-  // CAT models a locus model replaces where they overlap it, by name. Without
-  // it the locus only fills in copies: a model is added where CAT has no coding
-  // gene at all, since CAT gives some further copies of a gene no model
+  // CAT models a locus model replaces where they overlap it on its strand, by
+  // name. Without it the locus only fills in copies: a model is added where CAT
+  // has no coding gene on that strand, since CAT gives some further copies of a
+  // gene no model
   replaces?: RegExp
   // The longest intron minimap2 may splice over, where copies of the genes stand
   // so close that a copy takes its first exon from the one before it
@@ -50,6 +51,15 @@ export const GENE_LOCI: GeneLocus[] = [
       GSTT2: ['ENST00000634759.1', 'ENST00000618279.3'],
       GSTT2B: ['ENST00000290765.9'],
     },
+  },
+  {
+    // Two genes whose ends overlap, on opposite strands. A 2.2 kb inversion in
+    // some haplotypes swaps their last exons: on HG01243#1 CAT's DDTL is DDT,
+    // and DDTL, turned round beside it, has no model
+    id: 'ddt',
+    window: { refName: 'chr22', start: 23_960_000, end: 23_980_000 },
+    genes: { DDT: ['ENST00000398344.9'], DDTL: ['ENST00000215770.6'] },
+    replaces: /^DDTL?$/,
   },
   {
     // A chromosome can have two or more CYP2D6 side by side before CYP2D7, and
@@ -308,21 +318,19 @@ export function windowHit(paf: string, gene: string, cds: Range): WindowHit {
 
 const score = (h: WindowHit) => h.identity * h.coverage
 
-// Of hits that overlap, the best-aligned names the copy, kept when it aligns
-// at MIN_IDENTITY over MIN_COVERAGE of the transcript
+const overlap = (a: GeneModel, b: GeneModel) =>
+  a.refName === b.refName &&
+  a.strand === b.strand &&
+  a.start < b.end &&
+  b.start < a.end
+
+// Of hits that overlap on one strand, the best-aligned names the copy, kept
+// when it aligns at MIN_IDENTITY over MIN_COVERAGE of the transcript
 export function nameHits(hits: WindowHit[]) {
   const ranked = hits.toSorted((a, b) => score(b) - score(a))
   const named: WindowHit[] = []
   for (const h of ranked) {
-    const m = h.model
-    if (
-      !named.some(
-        n =>
-          n.model.refName === m.refName &&
-          n.model.start < m.end &&
-          m.start < n.model.end,
-      )
-    ) {
+    if (!named.some(n => overlap(n.model, h.model))) {
       named.push(h)
     }
   }
@@ -363,11 +371,9 @@ export const isLocusModelRow = isShape({
   model: isLocusModel,
 })
 
-const overlap = (a: GeneModel, b: GeneModel) =>
-  a.refName === b.refName && a.start < b.end && b.start < a.end
-
 // The locus models in place of the annotation's models they replace, and those
-// of a locus that replaces none where the annotation has no coding gene
+// of a locus that replaces none where the annotation has no coding gene, both on
+// the strand of the locus model
 export function mergeLocusModels(
   models: GeneModel[],
   locusModels: LocusModel[],
