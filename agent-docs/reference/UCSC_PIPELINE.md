@@ -788,22 +788,32 @@ and hg19 the same way. hg38 comes out at 580 tracks.
 
 A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
 
-- **`<db>-<key>-share`**: the percent of each organ's samples with a boundary in
-  a 25 kb bin or either neighbour, a row per organ. One tabix-indexed bedGraph,
-  a value column per row, so it needs no bigWig tool. Organs under 5 samples
-  share the row "Other". The percent is of the samples with calls on that
-  chromosome: 271 of the 3D Genome Browser's 464 have any on chrY, and ENCODE
-  lacks some samples on 23 of 24 chromosomes. An organ with fewer than 5 there,
-  and not most of its samples, gets a blank.
+- **`<db>-<key>-share`**: the percent of each organ's samples with each
+  boundary, a row per organ. One tabix-indexed bedGraph, a value column per row,
+  so it needs no bigWig tool. Edges a 25 kb bin or less apart are one boundary
+  (`mergeEdges`), and it gets one bar of 20 kb. Until 2026-12-28 every 25 kb bin
+  had a value and counted its neighbours' edges, so blood's boundaries at 68.29,
+  68.36 and 68.45 Mb of chr2 were one block, and Colin could not find the one
+  that other organs lack. Organs under 5 samples share the row "Other". The
+  percent is of the samples with calls on that chromosome: 271 of the 3D Genome
+  Browser's 464 have any on chrY, and ENCODE lacks some samples on 23 of 24
+  chromosomes. An organ with fewer than 5 there, and not most of its samples,
+  gets a blank.
+- **An organ's bar is orange where the summary names it**, in JBrowse 5. A
+  bedGraph cannot mark one value, so the percent is written again in a column
+  `Blood (25) differs`, which the mark display draws over the row and the plain
+  display hides. Only a family with a summary has them: the 3D Genome Browser's
+  10 trachea samples are one study's, and would be orange at 492 boundaries.
 - **`<db>-<key>`**: a tick at each boundary, a row per sample, banded by organ
   with the names beside the rows (Colin's idea). `rows.groups` reads the organ
   back from the row's name, `Blood: K562`.
 - **`<db>-<key>-summary`**, where the spec has `summary`
   (`src/sharedBoundaries.ts`): a bar per boundary, dark where 80% or more of the
-  samples have it, orange with the organ's name where one organ is 60 points or
-  more from the rest. hg38's ENCODE set has 1,642 dark, 552 orange and 9,510
-  pale, in 109 KB. Colin chose on 2026-12-28 to have it beside the percents by
-  organ, not in their place: the counts and the reading of them are both wanted.
+  samples have it, orange and labelled "more in blood" or "less in blood" where
+  one organ is 60 points or more from the rest. hg38's ENCODE set has 1,642
+  dark, 552 orange and 9,510 pale, in 109 KB. Colin chose on 2026-12-28 to have
+  it beside the percents by organ, not in their place: the counts and the
+  reading of them are both wanted.
 - **`<db>-<key>-domains`**, where the spec has `domains`
   (`src/sharedDomains.ts`): an arc over each domain that at least `minPercent`
   of the samples with calls on the chromosome share, and at least 2, darker

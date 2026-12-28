@@ -1,35 +1,41 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { SharedBoundaries, mergeEdges } from './sharedBoundaries.ts'
+import {
+  SharedBoundaries,
+  mergeEdges,
+  namedOrgans,
+} from './sharedBoundaries.ts'
 
 const at = (...positions: number[]) => new Map([['chr1', new Set(positions)]])
-const rows = (shared: SharedBoundaries) =>
-  shared
-    .lines(() => 100_000_000)
+const table = (lines: string) =>
+  lines
     .split('\n')
     .filter(line => line !== '')
     .map(line => line.split('\t'))
     .toSorted((a, b) => Number(a[1]) - Number(b[1]))
+const sizeOf = () => 100_000_000
+const summary = (shared: SharedBoundaries) => table(shared.summaryLines(sizeOf))
+const shares = (shared: SharedBoundaries) => table(shared.shareLines(sizeOf))
 
 // 10 heart samples and 20 others, each with the edges `edgesOf` gives it
 function family(edgesOf: (organ: string, i: number) => number[]) {
-  const shared = new SharedBoundaries([
+  const groups = [
     { name: 'Heart', count: 10 },
     { name: 'Eye', count: 5 },
-  ])
-  for (const [organ, count] of [
-    ['Heart', 10],
-    ['Eye', 5],
-    ['Other', 15],
-  ] as const) {
+    { name: 'Other', count: 15 },
+  ]
+  const plan = { samples: 30, groups }
+  const spec = { label: 'summary', height: 100 }
+  const shared = new SharedBoundaries(plan, namedOrgans(plan, spec))
+  for (const [g, { name, count }] of groups.entries()) {
     for (let i = 0; i < count; i++) {
       // an edge of its own, so that every sample has calls on the chromosome
-      const own = 50_000_000 + organ.length * 5_000_000 + i * 100_000
-      shared.add(`${organ}${i}`, organ, at(own, ...edgesOf(organ, i)))
+      const own = 50_000_000 + g * 5_000_000 + i * 100_000
+      shared.add(`${name}${i}`, name, at(own, ...edgesOf(name, i)))
     }
   }
-  return rows(shared)
+  return shared
 }
 
 describe('mergeEdges', () => {
@@ -71,13 +77,15 @@ describe('mergeEdges', () => {
   })
 })
 
-describe('SharedBoundaries', () => {
+describe('the summary', () => {
   it('tells what most samples have from what some do, and drops the rest', () => {
-    const boundaries = family((_, i) => [
-      ...(i < 9 ? [1_000_000] : []),
-      ...(i < 3 ? [2_000_000] : []),
-      ...(i < 1 ? [3_000_000] : []),
-    ])
+    const boundaries = summary(
+      family((_, i) => [
+        ...(i < 9 ? [1_000_000] : []),
+        ...(i < 3 ? [2_000_000] : []),
+        ...(i < 1 ? [3_000_000] : []),
+      ]),
+    )
     assert.deepEqual(
       boundaries.map(r => r.slice(1)),
       [
@@ -85,12 +93,12 @@ describe('SharedBoundaries', () => {
         ['1990000', '2010000', '9 of 30 samples', '30', 'some', ''],
       ],
     )
-    assert.equal(family(() => [1_000_000])[0]?.[5], 'most')
+    assert.equal(summary(family(() => [1_000_000]))[0]?.[5], 'most')
   })
 
-  it('names the organ that has a boundary the others lack, or the reverse', () => {
-    const boundaries = family(organ =>
-      organ === 'Heart' ? [1_000_000] : [2_000_000],
+  it('says which way an organ differs from the others', () => {
+    const boundaries = summary(
+      family(organ => (organ === 'Heart' ? [1_000_000] : [2_000_000])),
     )
     assert.deepEqual(
       boundaries.map(r => [r[3], r[5], r[6]]),
@@ -98,12 +106,12 @@ describe('SharedBoundaries', () => {
         [
           '10 of 30 samples. Heart: 10 of 10. Other samples: 0 of 20',
           'organ',
-          'Heart',
+          'more in heart',
         ],
         [
           '20 of 30 samples. Heart: 0 of 10. Other samples: 20 of 20',
           'organ',
-          'less in Heart',
+          'less in heart',
         ],
       ],
     )
@@ -111,21 +119,51 @@ describe('SharedBoundaries', () => {
 
   it('names no organ of under 7 samples', () => {
     assert.deepEqual(
-      family(organ => (organ === 'Eye' ? [1_000_000] : [])),
+      summary(family(organ => (organ === 'Eye' ? [1_000_000] : []))),
       [],
     )
   })
+})
 
-  it('counts only the samples with calls on the chromosome', () => {
-    const shared = new SharedBoundaries([])
-    shared.add('a', 'Blood', at(1_000_000))
-    shared.add('b', 'Blood', new Map([['chr2', new Set([1_000_000])]]))
+describe('the percents by organ', () => {
+  it('repeat the organ that differs in its own column', () => {
+    const rows = shares(
+      family((organ, i) => [
+        ...(organ === 'Heart' ? [1_000_000] : []),
+        ...(i < 5 ? [2_000_000] : []),
+      ]),
+    )
     assert.deepEqual(
-      rows(shared).map(r => [r[0], r[3], r[4]]),
+      rows.slice(0, 2).map(r => r.slice(1)),
       [
-        ['chr1', '1 of 1 samples', '100'],
-        ['chr2', '1 of 1 samples', '100'],
+        ['990000', '1010000', '33.3', '100', '0', '0', '100'],
+        ['1990000', '2010000', '50', '50', '100', '33.3', ''],
       ],
     )
+  })
+
+  it('are of the samples with calls on the chromosome', () => {
+    const plan = {
+      samples: 42,
+      groups: [
+        { name: 'Prostate', count: 10 },
+        { name: 'Breast', count: 27 },
+        { name: 'Skin', count: 5 },
+      ],
+    }
+    const shared = new SharedBoundaries(plan, namedOrgans(plan, undefined))
+    const add = (organ: string, i: number, p: number) => {
+      shared.add(`${organ}${i}`, organ, new Map([['chrY', new Set([p])]]))
+    }
+    for (let i = 0; i < 6; i++) {
+      add('Prostate', i, i < 3 ? 100_000 : 900_000)
+    }
+    add('Breast', 0, 100_000)
+    for (let i = 0; i < 4; i++) {
+      add('Skin', i, i < 1 ? 100_000 : 900_000)
+    }
+    // Prostate is 3 of the 6 called, not of 10; Breast's one of 27 says
+    // nothing; Skin has under five called, but most of its samples
+    assert.deepEqual(shares(shared)[0]?.slice(3), ['45.5', '50', '', '25'])
   })
 })

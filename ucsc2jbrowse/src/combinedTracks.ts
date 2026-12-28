@@ -18,14 +18,12 @@ import {
 
 import { checkIfFileAccessible } from './checkIfFileAccessible.ts'
 import {
-  EdgeShares,
-  OTHER,
   edgesOf,
   isEdgePlan,
   isEdgesSpec,
   parseTable,
   planEdges,
-  shareDisplay,
+  shareDisplays,
   shareHeader,
   tickLines,
   ticksDisplay,
@@ -37,6 +35,7 @@ import {
   ORGAN_POINTS,
   SUMMARY_HEADER,
   SharedBoundaries,
+  namedOrgans,
   summaryDisplay,
 } from './sharedBoundaries.ts'
 import {
@@ -791,6 +790,11 @@ export function edgesTracks(
   const about = [composite.longLabel, edges.note]
     .filter(text => text !== undefined)
     .join('. ')
+  const organs = namedOrgans(compared, edges.summary)
+  const orange =
+    organs.length > 0
+      ? ` In JBrowse 5 a bar is orange where that ${edges.groupBy.toLowerCase()} is at least ${ORGAN_POINTS} points from the other samples.`
+      : ''
   const shallow = all.samples - compared.samples
   const leftOut =
     shallow > 0
@@ -810,7 +814,7 @@ export function edgesTracks(
     type: 'MultiQuantitativeTrack',
     trackId: `${trackId}-share`,
     name: `${name}, % of samples`,
-    description: `Percent of samples with a boundary within about 25 kb, by ${edges.groupBy.toLowerCase()}, of those with calls on the chromosome.${leftOut} ${about}`,
+    description: `Percent of samples with each boundary, by ${edges.groupBy.toLowerCase()}, of those with calls on the chromosome. Edges within about 25 kb are one boundary.${orange}${leftOut} ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedGraphTabixAdapter',
@@ -818,7 +822,12 @@ export function edgesTracks(
       shareFile(family),
     ),
     metadata: { ucsc },
-    displays: [shareDisplay(`${trackId}-share`, compared, edges.shareHeight)],
+    displays: shareDisplays(
+      `${trackId}-share`,
+      compared,
+      organs,
+      edges.shareHeight,
+    ),
   }
   const ticks: UcscTrack = {
     type: 'FeatureTrack',
@@ -1145,18 +1154,17 @@ async function writeEdges(
       compared,
     }
     out.write(`${JSON.stringify(plan, undefined, 2)}\n`)
-  } else if (output === 'share') {
-    const shares = new EdgeShares(groups)
-    for (const { group, spans } of calls) {
-      shares.add(group, edgesOf(spans))
-    }
-    out.write(shareHeader(compared) + shares.lines(samples.length, sizeOf))
-  } else if (output === 'summary') {
-    const shared = new SharedBoundaries(groups.filter(g => g.name !== OTHER))
+  } else if (output === 'share' || output === 'summary') {
+    const organs = namedOrgans(compared, edges.summary)
+    const shared = new SharedBoundaries(compared, organs)
     for (const { id, group, spans } of calls) {
       shared.add(id, group, edgesOf(spans))
     }
-    out.write(SUMMARY_HEADER + shared.lines(sizeOf))
+    out.write(
+      output === 'share'
+        ? shareHeader(compared, organs) + shared.shareLines(sizeOf)
+        : SUMMARY_HEADER + shared.summaryLines(sizeOf),
+    )
   } else if (edges.domains) {
     const shared = new SharedDomains()
     for (const { id, group, spans } of calls) {

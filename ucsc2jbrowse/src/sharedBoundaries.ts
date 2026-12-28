@@ -1,12 +1,12 @@
 import { isNumber, isShape, isString } from 'hubtools'
 
-import type { EdgeGroup } from './combinedEdges.ts'
+import type { EdgeGroup, EdgeGroups } from './combinedEdges.ts'
 import type { Guard } from 'hubtools'
 
 /**
  * A track of one bar per boundary, which picks out the two kinds worth a look:
  * those most samples have, and those one organ has and the others lack, or the
- * reverse. The percents by organ and the ticks have both, in over 100 rows.
+ * reverse. The percents have the same boundaries, a row per organ.
  */
 export interface SummarySpec {
   label: string
@@ -33,6 +33,11 @@ export const ORGAN_POINTS = 60
 // samples were at 21 and 8, the 9 heart samples at 282 and 10.
 const MIN_ORGAN = 7
 const MIN_REST = 20
+// A percent of fewer samples says little, so smaller groups share one
+export const MIN_GROUP = 5
+export const OTHER = 'Other'
+
+export const STANDS_OUT = '#d2691e'
 
 const MOST = 'most'
 const ORGAN = 'organ'
@@ -78,16 +83,62 @@ export function mergeEdges(edges: Map<string, Iterable<number>>) {
   })
 }
 
-/** Gathers each sample's edges, and writes the boundaries enough of them share. */
+/**
+ * The groups large enough to be named where they differ from the rest, in a
+ * family with a summary. The 3D Genome Browser's has none: its 10 trachea
+ * samples are one study's, and differed at 492 boundaries, more than any organ
+ * from several studies.
+ */
+export function namedOrgans(
+  { groups }: EdgeGroups,
+  summary: SummarySpec | undefined,
+) {
+  return summary === undefined
+    ? []
+    : groups.filter(g => g.name !== OTHER && g.count >= MIN_ORGAN)
+}
+
+/**
+ * Whether a group has the calls on a chromosome for a percent of them: on chrY
+ * one breast sample of 27 does, and every boundary of its would read as 100%.
+ * JBrowse draws nothing for the blank written instead.
+ */
+function saysEnough(called: number, size: number) {
+  return called >= MIN_GROUP || called * 2 > size
+}
+
+interface Count {
+  /** the samples with the boundary, of those with calls on the chromosome */
+  n: number
+  called: number
+}
+
+function percentOf({ n, called }: Count) {
+  return called === 0 ? 0 : (100 * n) / called
+}
+
+function rounded(percent: number) {
+  return String(Math.round(percent * 10) / 10)
+}
+
+/** A percent for the file, blank where too few samples have calls. */
+function cell(count: Count, size: number) {
+  return saysEnough(count.called, size) ? rounded(percentOf(count)) : ''
+}
+
+/** Gathers each sample's edges, and writes the boundaries they make. */
 export class SharedBoundaries {
   private edges = new Map<string, Map<string, Set<number>>>()
 
   private groupOf = new Map<string, string>()
 
-  private organs: string[]
+  private plan: EdgeGroups
 
-  constructor(organs: EdgeGroup[]) {
-    this.organs = organs.map(o => o.name)
+  private organs: EdgeGroup[]
+
+  constructor(plan: EdgeGroups, organs: EdgeGroup[]) {
+    this.plan = plan
+    this.organs = organs
   }
 
   add(sample: string, group: string, edges: Map<string, Set<number>>) {
@@ -98,56 +149,107 @@ export class SharedBoundaries {
     }
   }
 
+  private countByGroup(samples: Iterable<string>) {
+    const counts = new Map<string, number>()
+    for (const sample of samples) {
+      const group = this.groupOf.get(sample)!
+      counts.set(group, (counts.get(group) ?? 0) + 1)
+    }
+    return counts
+  }
+
+  private boundaries(sizeOf: (refName: string) => number) {
+    return [...this.edges].flatMap(([refName, edges]) => {
+      const calledBy = this.countByGroup(edges.keys())
+      return mergeEdges(edges).map(({ at, samples }) => {
+        const by = this.countByGroup(samples)
+        const all: Count = { n: samples.size, called: edges.size }
+        const organs = new Map(
+          this.plan.groups.map(({ name }): [string, Count] => [
+            name,
+            { n: by.get(name) ?? 0, called: calledBy.get(name) ?? 0 },
+          ]),
+        )
+        return {
+          span: [
+            refName,
+            Math.max(0, at - HALF_BAR),
+            Math.min(sizeOf(refName), at + HALF_BAR),
+          ],
+          all,
+          organs,
+          differs: this.standsOut(all, organs),
+        }
+      })
+    })
+  }
+
   /** The organ furthest from the other samples, where one is far enough. */
-  private standsOut(called: string[], samples: Set<string>) {
+  private standsOut(all: Count, organs: Map<string, Count>) {
     return this.organs
-      .flatMap(organ => {
-        const own = called.filter(s => this.groupOf.get(s) === organ)
-        const rest = called.filter(s => this.groupOf.get(s) !== organ)
-        const n = own.filter(s => samples.has(s)).length
-        const others = rest.filter(s => samples.has(s)).length
-        const points =
-          100 * (n / (own.length || 1) - others / (rest.length || 1))
-        return own.length >= MIN_ORGAN &&
-          rest.length >= MIN_REST &&
+      .flatMap(({ name }) => {
+        const own = organs.get(name)!
+        const rest = { n: all.n - own.n, called: all.called - own.called }
+        const points = percentOf(own) - percentOf(rest)
+        return own.called >= MIN_ORGAN &&
+          rest.called >= MIN_REST &&
           Math.abs(points) >= ORGAN_POINTS
-          ? [
-              {
-                points,
-                label: points > 0 ? organ : `less in ${organ}`,
-                text: `${organ}: ${n} of ${own.length}. Other samples: ${others} of ${rest.length}`,
-              },
-            ]
+          ? [{ name, points, own, rest }]
           : []
       })
       .toSorted((a, b) => Math.abs(b.points) - Math.abs(a.points))[0]
   }
 
-  /** A percent is of the samples with calls on that chromosome. */
-  lines(sizeOf: (refName: string) => number) {
-    return [...this.edges]
-      .flatMap(([refName, edges]) => {
-        const called = [...edges.keys()]
-        return mergeEdges(edges).flatMap(({ at, samples }) => {
-          const percent = (100 * samples.size) / called.length
-          const organ = this.standsOut(called, samples)
-          return organ || percent >= MIN_PERCENT
-            ? [
+  /**
+   * The percent of each group's samples with each boundary, and again in a
+   * column of its own for an organ that differs. A percent is of the samples
+   * with calls on that chromosome: 193 of the 3D Genome Browser's 464 have none
+   * on chrY.
+   */
+  shareLines(sizeOf: (refName: string) => number) {
+    const { samples, groups } = this.plan
+    return this.boundaries(sizeOf)
+      .map(({ span, all, organs, differs }) => {
+        return [
+          ...span,
+          cell(all, samples),
+          ...groups.map(g => cell(organs.get(g.name)!, g.count)),
+          ...this.organs.map(g =>
+            g.name === differs?.name ? rounded(percentOf(differs.own)) : '',
+          ),
+        ].join('\t')
+      })
+      .map(line => `${line}\n`)
+      .join('')
+  }
+
+  summaryLines(sizeOf: (refName: string) => number) {
+    return this.boundaries(sizeOf)
+      .flatMap(({ span, all, differs }) => {
+        const percent = percentOf(all)
+        const organ = differs?.name.toLowerCase()
+        return differs || percent >= MIN_PERCENT
+          ? [
+              [
+                ...span,
                 [
-                  refName,
-                  Math.max(0, at - HALF_BAR),
-                  Math.min(sizeOf(refName), at + HALF_BAR),
-                  [
-                    `${samples.size} of ${called.length} samples`,
-                    ...(organ ? [organ.text] : []),
-                  ].join('. '),
-                  Math.round(percent * 10) / 10,
-                  organ ? ORGAN : percent >= MOST_PERCENT ? MOST : SOME,
-                  organ?.label ?? '',
-                ].join('\t'),
-              ]
-            : []
-        })
+                  `${all.n} of ${all.called} samples`,
+                  ...(differs
+                    ? [
+                        `${differs.name}: ${differs.own.n} of ${differs.own.called}`,
+                        `Other samples: ${differs.rest.n} of ${differs.rest.called}`,
+                      ]
+                    : []),
+                ].join('. '),
+                rounded(percent),
+                differs ? ORGAN : percent >= MOST_PERCENT ? MOST : SOME,
+                // the organ alone left open which way it differs
+                differs
+                  ? `${differs.points > 0 ? 'more' : 'less'} in ${organ}`
+                  : '',
+              ].join('\t'),
+            ]
+          : []
       })
       .map(line => `${line}\n`)
       .join('')
@@ -179,7 +281,7 @@ export function summaryDisplay(trackId: string, height: number) {
             scale: {
               type: 'ordinal',
               domain: [MOST, ORGAN, SOME],
-              range: ['#1d4f86', '#d2691e', '#b9c6d3'],
+              range: ['#1d4f86', STANDS_OUT, '#b9c6d3'],
               names: [
                 `In ${MOST_PERCENT}% or more of samples`,
                 'Differs by organ',

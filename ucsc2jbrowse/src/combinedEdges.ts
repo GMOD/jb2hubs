@@ -1,6 +1,11 @@
 import { isArrayOf, isNumber, isOptional, isShape, isString } from 'hubtools'
 
-import { isSummarySpec } from './sharedBoundaries.ts'
+import {
+  MIN_GROUP,
+  OTHER,
+  STANDS_OUT,
+  isSummarySpec,
+} from './sharedBoundaries.ts'
 import { isDomainsSpec } from './sharedDomains.ts'
 
 import type { SummarySpec } from './sharedBoundaries.ts'
@@ -86,9 +91,6 @@ export interface Span {
   end: number
 }
 
-// A percent of fewer samples says little, so smaller groups share one
-const MIN_GROUP = 5
-export const OTHER = 'Other'
 const UNSPECIFIED = 'Unspecified'
 
 // The names beside the rows say which organ is which, so color only has to show
@@ -105,7 +107,6 @@ function shadeOf(shades: string[], i: number) {
 
 // The callers work in 5 to 40 kb bins
 const TICK = 10_000
-const BIN = 25_000
 
 /** What a feature of the ticks file is: an edge, or a sample's row. */
 const EDGE = 'edge'
@@ -221,90 +222,7 @@ export function tickLines(
     .join('')
 }
 
-/**
- * Whether a group has the calls on a chromosome for a percent of them: on chrY
- * one breast sample of 27 does, and every boundary of its would read as 100%.
- * JBrowse draws nothing for the blank written instead.
- */
-function saysEnough(called: number, size: number) {
-  return called >= MIN_GROUP || called * 2 > size
-}
-
-/**
- * Counts, per bin and group, the samples with an edge in the bin or either
- * neighbour: two callers' bins put one boundary up to a bin apart. A percent is
- * of the samples with calls on that chromosome, since 193 of the 3D Genome
- * Browser's 464 have none on chrY.
- */
-export class EdgeShares {
-  private counts = new Map<string, Map<number, number[]>>()
-
-  /** per chromosome, the samples with calls on it: all, then by group */
-  private called = new Map<string, number[]>()
-
-  private groups: EdgeGroup[]
-
-  constructor(groups: EdgeGroup[]) {
-    this.groups = groups
-  }
-
-  add(group: string, edges: Map<string, Set<number>>) {
-    const column = this.groups.findIndex(g => g.name === group)
-    for (const [refName, at] of edges) {
-      const called = this.called.get(refName) ?? this.zeros()
-      this.called.set(refName, called)
-      this.count(called, column)
-      const bins = new Set(
-        [...at].flatMap(p => {
-          const bin = Math.round(p / BIN)
-          return [bin - 1, bin, bin + 1]
-        }),
-      )
-      const byBin = this.counts.get(refName) ?? new Map<number, number[]>()
-      this.counts.set(refName, byBin)
-      for (const bin of bins) {
-        const row = byBin.get(bin) ?? this.zeros()
-        this.count(row, column)
-        byBin.set(bin, row)
-      }
-    }
-  }
-
-  private zeros() {
-    return Array.from({ length: this.groups.length + 1 }, () => 0)
-  }
-
-  private count(row: number[], column: number) {
-    row[0]!++
-    if (column !== -1) {
-      row[column + 1]!++
-    }
-  }
-
-  lines(samples: number, sizeOf: (refName: string) => number) {
-    const sizes = [samples, ...this.groups.map(g => g.count)]
-    return [...this.counts]
-      .flatMap(([refName, byBin]) => {
-        const called = this.called.get(refName)!
-        return [...byBin].flatMap(([bin, row]) => {
-          const start = Math.max(0, bin * BIN - BIN / 2)
-          const end = Math.min(sizeOf(refName), bin * BIN + BIN / 2)
-          const percents = row.map((n, i) =>
-            saysEnough(called[i]!, sizes[i]!)
-              ? String(Math.round((1000 * n) / called[i]!) / 10)
-              : '',
-          )
-          return start < end
-            ? [[refName, start, end, ...percents].join('\t')]
-            : []
-        })
-      })
-      .map(line => `${line}\n`)
-      .join('')
-  }
-}
-
-/** The share file's rows, its header's value columns in order. */
+/** The rows of the percents, the share file's first value columns in order. */
 export function shareRows({ samples, groups }: EdgeGroups) {
   return [
     { name: `All samples (${samples})`, color: INK },
@@ -315,8 +233,16 @@ export function shareRows({ samples, groups }: EdgeGroups) {
   ]
 }
 
-export function shareHeader(groups: EdgeGroups) {
-  return `#${['chrom', 'start', 'end', ...shareRows(groups).map(r => r.name)].join('\t')}\n`
+// Ends the name of a column that has a row's percent again where the organ
+// differs from the rest, since a bedGraph has no other way to mark one value
+const DIFFERS = ' differs'
+
+function differsColumns(organs: EdgeGroup[]) {
+  return organs.map(g => `${g.name} (${g.count})${DIFFERS}`)
+}
+
+export function shareHeader(groups: EdgeGroups, organs: EdgeGroup[]) {
+  return `#${['chrom', 'start', 'end', ...shareRows(groups).map(r => r.name), ...differsColumns(organs)].join('\t')}\n`
 }
 
 function escapeRegExp(text: string) {
@@ -370,21 +296,62 @@ export function ticksDisplay(
   }
 }
 
-export function shareDisplay(
+/**
+ * The percents' display, and before it, where some of `organs` are named, one
+ * that paints an organ's bar orange where it differs from the rest. That one
+ * needs JBrowse 5, so config.json leaves it out. The plain one has a color per
+ * row and none per bar, so it hides those columns.
+ */
+export function shareDisplays(
   trackId: string,
   groups: EdgeGroups,
+  organs: EdgeGroup[],
   height: number,
 ) {
   const rows = shareRows(groups)
-  return {
+  const encoding = { y: { scale: { domainMin: 0, domainMax: 100 } } }
+  const arrangement = {
+    sort: rows.map(r => r.name),
+    colors: Object.fromEntries(rows.map(r => [r.name, r.color])),
+  }
+  const plain = {
     type: 'LinearWiggleDisplay',
     displayId: `${trackId}-LinearWiggleDisplay`,
     height,
-    encoding: { y: { scale: { domainMin: 0, domainMax: 100 } } },
-    rows: {
-      field: 'source',
-      sort: rows.map(r => r.name),
-      colors: Object.fromEntries(rows.map(r => [r.name, r.color])),
-    },
+    encoding,
+    rows: { field: 'source', ...arrangement },
   }
+  if (organs.length === 0) {
+    return [plain]
+  }
+  return [
+    {
+      type: 'LinearMarkDisplay',
+      displayId: `${trackId}-LinearMarkDisplay`,
+      height,
+      encoding,
+      transform: [
+        {
+          type: 'formula',
+          expr: `jexl:replace(feature.source,'${DIFFERS}','')`,
+          as: 'row',
+        },
+      ],
+      rows: { field: 'row', ...arrangement },
+      marks: [
+        { mark: 'bar', encoding: { y: 'score' } },
+        {
+          mark: 'bar',
+          transform: [
+            {
+              type: 'filter',
+              expr: `jexl:feature.source!=feature.row`,
+            },
+          ],
+          encoding: { y: 'score', color: { value: STANDS_OUT } },
+        },
+      ],
+    },
+    { ...plain, rows: { ...plain.rows, hidden: differsColumns(organs) } },
+  ]
 }
