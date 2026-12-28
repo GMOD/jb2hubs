@@ -6,6 +6,7 @@ const TABLES =
   'https://raw.githubusercontent.com/human-pangenomics/hprc_intermediate_assembly/main/data_tables'
 export const ASSEMBLY_INDEX = `${TABLES}/assemblies_release2_v1.0.index.csv`
 export const CAT_INDEX = `${TABLES}/annotation/cat/cat_genes_hprc_r2_v1.3.index.csv`
+export const LIFTOFF_INDEX = `${TABLES}/annotation/liftoff/liftoff_genes_hprc_r2_v1.0.index.csv`
 
 // The haplotypes CAT does not annotate that read JHU's Liftoff annotation of
 // HG002 v1.1 (`pangenome-config/buildHprcGenes.sh`)

@@ -27,7 +27,7 @@ export function writeAtomically(file: string, text: string) {
   fs.renameSync(`${file}.part`, file)
 }
 
-async function fetchRetrying(input: RequestInfo, init?: RequestInit) {
+export async function fetchRetrying(input: RequestInfo, init?: RequestInit) {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(input, {
