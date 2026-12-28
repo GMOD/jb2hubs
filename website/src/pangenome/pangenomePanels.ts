@@ -797,13 +797,51 @@ const repeated = (names: string[]) => (name: string) =>
 const moreChanges = (n: number) =>
   n === 1 ? ', and 1 more change' : `, and ${n} more changes`
 
+// Some of a row's changes, and how many more it has
+const saidOf = (said: string[], all: string[]) =>
+  `${said.join(', ')}${all.length > said.length ? moreChanges(all.length - said.length) : ''}`
+
+const timesIn = (words: string[], word: string) =>
+  words.filter(w => w === word).length
+
+const holds = (words: string[], some: string[]) =>
+  some.every(w => timesIn(words, w) >= timesIn(some, w))
+
+// Every choice of `n` of the words, those of the earliest words first
+const choices = (words: string[], n: number): string[][] =>
+  n === 0
+    ? [[]]
+    : words.flatMap((w, i) =>
+        choices(words.slice(i + 1), n - 1).map(rest => [w, ...rest]),
+      )
+
+// What sets a row apart from the others of its name: its largest change still,
+// then the fewest of its other changes, the largest first, that none of them
+// has all of. Undefined where one of them has the same changes
+function setApart(all: string[], others: string[][]) {
+  const [largest, ...rest] = all
+  if (largest === undefined || others.some(o => holds(o, all))) {
+    return undefined
+  }
+  for (let n = 1; n < rest.length; n++) {
+    const said = choices(rest, n)
+      .map(c => [largest, ...c])
+      .find(c => !others.some(o => holds(o, c)))
+    if (said) {
+      return said
+    }
+  }
+  return all
+}
+
 // Walk rows: the haplotypes whose own changes read alike, a cited allele's
-// name read as its words, are one row, named by its changes, largest first;
-// where names of rows drawn would repeat they name every change, then where
-// each lies to the ruler's precision with any place they have no call at,
-// then to one figure more, then to the bp, which two places never share. A row
-// with no call and no change says where, "unknown at 161.54 Mb", so it does not
-// read as the haplotypes with no call anywhere in the window
+// name read as its words, are one row, named by its largest change and how many
+// more it has. Where names of rows drawn would repeat, each adds the changes
+// that set it apart; rows of the same changes say where each lies, to the
+// ruler's precision with any place they have no call at, then to one figure
+// more, then to the bp, which two places never share. A row with no call and
+// no change says where, "unknown at 161.54 Mb", so it does not read as the
+// haplotypes with no call anywhere in the window
 function writtenRows(
   forms: StructuralForm[],
   {
@@ -901,13 +939,15 @@ function writtenRows(
       ? onRuler(r)
       : all.length === LISTED_CHANGES && head !== second
         ? all.join(', ')
-        : all.length > 1
-          ? `${head}${moreChanges(all.length - 1)}`
-          : head
+        : saidOf([head], all)
   }
-  const every = (r: WrittenRow) => changesSaid(r).join(', ') || onRuler(r)
+  const apart = (r: WrittenRow, alike: WrittenRow[]) => {
+    const all = changesSaid(r)
+    const said = setApart(all, alike.filter(o => o !== r).map(changesSaid))
+    return said ? saidOf(said, all) : onRuler(r)
+  }
   const stages = [
-    every,
+    apart,
     onRuler,
     placed(megabases(digits + 1)),
     placed(basePairs),
@@ -921,7 +961,12 @@ function writtenRows(
     (held, stage) =>
       held.map((name, i) => {
         const r = drawn[i]
-        return r && repeated(held)(name) ? stage(r) : name
+        return r && repeated(held)(name)
+          ? stage(
+              r,
+              drawn.filter((_, k) => held[k] === name),
+            )
+          : name
       }),
     drawn.map(short),
   )

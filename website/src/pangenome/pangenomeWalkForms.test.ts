@@ -989,6 +989,52 @@ test('a row of many changes counts the rest as changes', () => {
   ])
 })
 
+// HLA-DRB1 named three rows by all fifteen of their changes, nine lines each,
+// since their largest and their number of changes were the same
+test('rows of one name keep their largest change and add the fewest that set them apart', () => {
+  const lost = change(1000, 6000, 0)
+  const adds = (at: number, bp: number) => change(at, at, bp)
+  const [a, b, c, d] = [
+    adds(8000, 900),
+    adds(10_000, 700),
+    adds(12_000, 500),
+    adds(14_000, 300),
+  ]
+  const labels = (...rows: (typeof lost)[][]) =>
+    named([
+      ...many(100, 'REF'),
+      ...rows.flatMap((marks, i) => many(40 - i, `R${i}-`, marks)),
+    ])
+      .slice(1)
+      .map(([label]) => label)
+  assert.deepEqual(labels([lost, a, b], [lost, a, c]), [
+    'skips 5 kb, adds ~700 bp, and 1 more change',
+    'skips 5 kb, adds ~500 bp, and 1 more change',
+  ])
+  // no one change is the first row's alone, nor the third's
+  assert.deepEqual(labels([lost, a, b, d], [lost, a, c, d], [lost, b, c, d]), [
+    'skips 5 kb, adds ~900 bp, adds ~700 bp, and 1 more change',
+    'skips 5 kb, adds ~900 bp, adds ~500 bp, and 1 more change',
+    'skips 5 kb, adds ~700 bp, adds ~500 bp, and 1 more change',
+  ])
+})
+
+test('a change a row makes twice sets it apart from one that makes it once', () => {
+  const adds = (at: number, bp: number) => change(at, at, bp)
+  assert.deepEqual(
+    named([
+      ...many(100, 'REF'),
+      ...many(20, 'A', [adds(2000, 1800), adds(6000, 1800), adds(9000, 1800)]),
+      ...many(10, 'B', [adds(2000, 1800), adds(6000, 1800), adds(9000, 400)]),
+    ]),
+    [
+      ['', 100],
+      ['adds 1.8 kb, adds 1.8 kb, adds 1.8 kb', 20],
+      ['adds 1.8 kb, adds ~400 bp, and 1 more change', 10],
+    ],
+  )
+})
+
 // chr5:117.45 Mb: HG04115#2 alone deletes 2,877 bp
 test('a window whose rows draw no change is no map', () => {
   assert.equal(

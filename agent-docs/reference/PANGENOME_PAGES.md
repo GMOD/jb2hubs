@@ -773,10 +773,14 @@ What its map and graph say:
   two overlapping tandem copies; every row is drawn where there are at most
   `COMPLETE_PANEL_SIZE` (10) besides the reference's; one past an edge of the
   window adds ", starting before this window" or ", ending after this window";
-  "unknown" is a stretch the haplotype has no call over. The row's name is that
-  list, a cited allele named where each member's own change is the allele at its
-  own place and size. Where two drawn rows would share a name, they name every
-  change, then where each change and each stretch without a call lies ("adds 82
+  "unknown" is a stretch the haplotype has no call over. The row's name is its
+  largest change and how many more it has, or both where it has two, a cited
+  allele named where each member's own change is the allele at its own place and
+  size. It is never a longer list: until 2026-12-28 rows that would share a name
+  named every change, nine lines each at HLA-DRB1. Now each keeps its largest
+  change and adds the fewest others that none of those rows has all of ("4 kb
+  replaced by 23 kb, adds 1.2 kb, and 13 more changes"). Rows of the same
+  changes say where each change and each stretch without a call lies ("adds 82
   kb at 161.61 Mb"), to one figure more than the ruler's where that still
   repeats, and else to the bp. "Unknown at" stands once for all of a row's
   places ("unknown at 103.62, 103.68 and 103.72 Mb"). A mark's hover gives its
@@ -1441,10 +1445,10 @@ with a change the graph can place. Clicking a row relights the same drawing.
     other way round is turned first (`turnedContigs`), so it isn't drawn as one
     long inversion.
   - **The map marks each lit row with its thread's colour**, a 10 px square
-    before the row's name, from what the worker lifted (`litSwatches` over
-    bandage-core's `walkLift`), not from the row's place: a thread two lit rows
-    share is lifted once, in the first's colour, so the second row gets no
-    square. A click's relit drawing moves the squares when it arrives.
+    before the row's name, from what the worker lifted, not from the row's
+    place. A click's relit drawing moves the squares when it arrives. The square
+    stands beside a name: in a mock-up without names, under the Genes lane, it
+    was read as a gene's colour (2026-12-28).
 - **Why the cited allele's row opens:** CFH / CFHR, the first page a visit sees,
   opened on a 164 bp → 2.29 kb change 1% carry under a card about the deletion
   30% carry, and CYP2D6 on an unnamed insertion with *5 one row down.
