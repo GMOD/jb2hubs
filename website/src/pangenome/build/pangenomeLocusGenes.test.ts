@@ -134,6 +134,33 @@ test('given the transcript’s introns, a gap elsewhere is part of its exon', ()
   ])
 })
 
+test('bases that an alignment skips beside an intron are intron', () => {
+  // FGFR1 has an intron that starts with GA. minimap2 skips four bases to start
+  // it at a GT, and the exon before it would end four bases late
+  for (const cigar of ['4M4D46N6M', '4M46N4D6M', '4M2D44N4D6M']) {
+    const { model } = windowHit(
+      paf.replace('4M50N6M', cigar),
+      'FGFR1',
+      [3, 8],
+      [6],
+    )
+    assert.deepEqual(model.exons, windowHit(paf, 'FGFR1', [3, 8]).model.exons)
+    assert.deepEqual(model.cds, [
+      [1102, 1104],
+      [1154, 1157],
+    ])
+  }
+  // and inside an exon they are not
+  assert.deepEqual(
+    windowHit(paf.replace('4M50N6M', '4M46N3M4D3M'), 'FGFR1', [3, 8], [6]).model
+      .exons,
+    [
+      [1100, 1104],
+      [1150, 1160],
+    ],
+  )
+})
+
 test('a pseudogene, with no CDS, gives a model with none', () => {
   const { cds } = spliced({ ...alt, cds: [] }, basesOf)
   assert.deepEqual(windowHit(paf, 'KIR2DP1', cds).model.cds, [])

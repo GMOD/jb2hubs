@@ -250,7 +250,9 @@ export interface WindowHit {
 // is named `<contig>:<start>-<end>`, as a model in contig coordinates: its
 // exons from the cigar's introns, its coding span from the CDS's bases. Given
 // `introns`, where the transcript has them, a gap that none of those is nearest
-// to is no intron, but sequence that the window has more of inside an exon.
+// to is no intron, but sequence that the window has more of inside an exon. What
+// the alignment skips beside an intron is intron: FGFR1 has one that starts with
+// GA, and minimap2 skips four bases to start it at a GT.
 export function windowHit(
   paf: string,
   gene: string,
@@ -308,12 +310,14 @@ export function windowHit(
       q += len
     } else if (op === 'I') {
       q += len
-    } else if (op === 'D' || !isIntron.has(q)) {
-      t += len
     } else {
-      exons.push([exonStart, t])
+      if (isIntron.has(q)) {
+        if (exonStart < t) {
+          exons.push([exonStart, t])
+        }
+        exonStart = t + len
+      }
       t += len
-      exonStart = t
     }
   }
   exons.push([exonStart, t])

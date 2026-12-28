@@ -420,14 +420,20 @@ their version):
     intron. `windowHit` keeps it in the exon where GRCh38's transcript has no
     intron near. ARMCX4 has one coding exon, and the 242 haplotypes whose files
     lack it have about 410 bases of a repeat there that GRCh38 lacks.
-  - It adds 15,015 rows of 1,285 genes to 460 files, 32 to the median file.
+  - It adds 15,228 rows of 1,286 genes to 460 files, 32 to the median file.
     NA18747#2 gets 1,094, because CAT v1.3 annotates nothing on two of its
     contigs. Where Liftoff has a gene of the name, 99% of the models have the
     coding exons of that gene.
-  - FGFR1 stays out on 214 haplotypes, and 213 of them have it whole. Its ninth
-    intron starts with GA, so minimap2 ends the exon before it four bases late,
-    at a GT, and test 3 finds the coding sequence out of frame. Reading the
-    bases beside an intron that the transcript lacks as intron would let it in.
+  - FGFR1's ninth intron starts with GA, and minimap2 skips four bases to start
+    it at a GT. The exon before it ended four bases late, and test 3 refused the
+    gene on 214 haplotypes. `windowHit` counts what an alignment skips beside an
+    intron as intron, which gave 213 of them FGFR1 and changed none of the
+    models of the loci above.
+  - Of the 90 genes still missing most often, three haplotypes each were looked
+    at. Most are drawn there under a twin's name (CT47A, OR4F16, DEFB107B), are
+    lost in part or whole (KRTAP9-6, BTNL3), or are segments of antibody genes.
+    MUC19, missing on 400 haplotypes, aligns without a whole reading frame, and
+    nobody has looked into why.
   - A Liftoff file is 1.4 GB of GFF3 without an index. Its genes are sorted, so
     `pangenomeLiftoffAt.ts` finds a place by halving the file with range
     requests.

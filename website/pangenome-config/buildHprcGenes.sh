@@ -419,7 +419,9 @@ chrY, in the haplotypes whose file has no coding model of that name. GRCh38's
 transcript is spliced onto the haplotype's assembly where its walk in the graph
 crosses the gene, as for the loci above, and the model is that alignment. Where
 the haplotype has more sequence inside an exon, that sequence is part of the
-exon. The gene is added where all of these hold:
+exon. What the alignment skips beside an intron is part of the intron, as at
+FGFR1's ninth, which starts with GA where most start with GT. The gene is added
+where all of these hold:
 
 1. It aligns at 95% identity or more over 90% of the transcript.
 2. None of its coding bases are in a coding gene that the file has there. A gene
@@ -450,9 +452,6 @@ HG002 gets no gene here, because its one annotation is Liftoff's.
 What these miss, because CAT does:
 
 - A gene that fails one of the five tests above, as MUC19 does on 400 haplotypes.
-  FGFR1 fails test 3 on 214 haplotypes, though 213 of them have it whole: its
-  ninth intron starts with GA, and minimap2 ends the exon before it four bases
-  late, at a GT.
 - A gene that the haplotype has where its walk in the graph does not cross it. On
   20 haplotypes TTLL2 is turned round, 140 kb away.
 - A further copy of a gene outside the loci above, since a gene is added only to
