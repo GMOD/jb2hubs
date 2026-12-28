@@ -869,7 +869,7 @@ export function edgesTracks(
           type: 'FeatureTrack',
           trackId: `${trackId}-domains`,
           name: `${composite.shortLabel} - ${edges.domains.label}`,
-          description: `An arc over each domain that at least ${edges.domains.minPercent}% of the samples share, darker where more do.${leftOut} A domain is a stretch of DNA in contact mostly with itself: unlike a loop, an arc here does not mean its two ends touch. ${about}`,
+          description: `An arc over each domain that at least ${edges.domains.minPercent}% of the samples share, colored from blue to red by how many do.${leftOut} A domain is a stretch of DNA in contact mostly with itself: unlike a loop, an arc here does not mean its two ends touch. ${about}`,
           ...common,
           adapter: csiAdapter(
             'BedTabixAdapter',

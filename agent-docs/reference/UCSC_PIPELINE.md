@@ -816,9 +816,13 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
   reading of them are both wanted.
 - **`<db>-<key>-domains`**, where the spec has `domains`
   (`src/sharedDomains.ts`): an arc over each domain that at least `minPercent`
-  of the samples with calls on the chromosome share, and at least 2, darker
-  where more do. Calls with both ends within a 25 kb bin of the commonest pair
-  are one domain. hg38's ENCODE set comes to 6,820 arcs in 122 KB, at 20%.
+  of the samples with calls on the chromosome share, and at least 2. Calls with
+  both ends within a 25 kb bin of the commonest pair are one domain. hg38's
+  ENCODE set comes to 6,820 arcs in 122 KB, at 20%.
+- **An arc's color is one of five rainbow steps**, blue under 30% to red at 60%
+  or more. Colin could hardly see the shades of the one-blue ramp it had, chose
+  a rainbow on 2026-12-28 over three blues, three hues, and the percent as the
+  arc's height, and the steps over a smooth one.
 
 - **`minCalls` keeps ENCODE's shallow samples out of every count.** Its 117 hg38
   samples have 4 to 10,276 domains each, by how deeply each was sequenced. Of

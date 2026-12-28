@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { SharedDomains, mergeCalls } from './sharedDomains.ts'
+import { SharedDomains, domainsDisplay, mergeCalls } from './sharedDomains.ts'
 
 const call = (sample: string, start: number, end: number) => ({
   sample,
@@ -65,6 +65,22 @@ describe('mergeCalls', () => {
       merged.map(d => [...d.samples.keys()].toSorted()),
       [['b', 'c', 'd'], ['a']],
     )
+  })
+})
+
+describe('domainsDisplay', () => {
+  it('has a color and a name for each step of the percent', () => {
+    const [mark] = domainsDisplay('t', 170).marks
+    const { domain, range, names } = mark!.encoding.color.scale
+    assert.deepEqual(names, [
+      'Under 30%',
+      '30 to 40%',
+      '40 to 50%',
+      '50 to 60%',
+      '60% or more',
+    ])
+    assert.equal(range.length, domain.length + 1)
+    assert.equal(new Set(range).size, names.length)
   })
 })
 

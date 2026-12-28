@@ -34,10 +34,21 @@ const BIN = 25_000
 // Calls one sample makes alone outnumber the shared ones, and hide them
 const MIN_SAMPLES = 2
 
-const LIGHT = '#c3d4e6'
-const DARK = '#1d4f86'
-// Few domains are in more samples than this
-const DARK_PERCENT = 60
+/**
+ * The percents where an arc's color changes. A ramp of one blue left thin arcs
+ * looking alike, and so did three blues, so each step has a hue of its own. The
+ * yellow stays clear of the orange that marks an organ in the summary above.
+ */
+const STEPS = [30, 40, 50, 60]
+const STEP_COLORS = ['#3a4fc4', '#1597c9', '#2fa84f', '#dcb900', '#d7261e']
+
+function stepNames(steps: number[]) {
+  return [
+    `Under ${steps[0]}%`,
+    ...steps.slice(1).map((to, i) => `${steps[i]} to ${to}%`),
+    `${steps.at(-1)}% or more`,
+  ]
+}
 
 function median(values: number[]) {
   return values.toSorted((a, b) => a - b)[values.length >> 1]!
@@ -156,14 +167,14 @@ export function domainsDisplay(trackId: string, height: number) {
           color: {
             field: 'percent',
             scale: {
-              type: 'linear',
-              domainMin: 0,
-              domainMax: DARK_PERCENT,
-              range: [LIGHT, DARK],
+              type: 'threshold',
+              domain: STEPS,
+              range: STEP_COLORS,
+              names: stepNames(STEPS),
             },
-            legend: { title: '% of samples' },
+            legend: { title: 'Share of samples', descending: true },
           },
-          strokeWidth: 1.5,
+          strokeWidth: 2.5,
         },
       },
     ],
