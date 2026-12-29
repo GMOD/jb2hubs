@@ -6,10 +6,13 @@ import { fileURLToPath } from 'node:url'
 
 import { regionAnswer } from './pangenomeAnswer.ts'
 import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
+import { readWalkForms } from './pangenomeWalkForms.ts'
 
 import type { ReadHooks } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
+import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
+import type { Posted } from './pangenomeWorkerClient.ts'
 
 // Whole answers off small walk files, served by range as the bucket serves its
 const requests: string[] = []
@@ -329,4 +332,57 @@ test('rows of changes of 1 kb or more take one read of the paths and no walk, an
   const [tiles, none] = await readOnce('narrow', 'c:28,001-34,000')
   assert.ok(tiles! > 2)
   assert.equal(none, 0)
+})
+
+// Workers as a browser has them, but in this process, each noting which file it
+// was asked for and whether the page dropped it
+class PageWorker extends EventTarget {
+  static all: PageWorker[] = []
+  // a read held here is one that is still going on
+  static holdWalks = false
+  readonly asked: string[] = []
+  dropped = false
+  constructor() {
+    super()
+    PageWorker.all.push(this)
+  }
+  postMessage({ id, ...request }: Posted<WalkFormsRequest>) {
+    this.asked.push(request.readsPaths ? 'paths' : 'walks')
+    if (request.readsPaths || !PageWorker.holdWalks) {
+      void readWalkForms(request).then(result => {
+        if (!this.dropped) {
+          this.dispatchEvent(
+            new MessageEvent('message', { data: { id, result } }),
+          )
+        }
+      })
+    }
+  }
+  terminate() {
+    this.dropped = true
+  }
+}
+
+test('a browser reads the paths and the walk file at once, and drops the walk file where the paths have rows', async t => {
+  const [locus] = HPRC_DATASET.loci
+  const span = { chrom: 'c', start: 0, end: 60_000 }
+  const loci = [{ ...locus!, ...span, misread: [], pathsChecked: span }]
+  const windows = ['c:1-60,000', 'c:28,001-34,000', WINDOW]
+  const inNode = await Promise.all(windows.map(w => read(KINDS, w, { loci })))
+  Reflect.set(globalThis, 'Worker', PageWorker)
+  t.after(() => Reflect.deleteProperty(globalThis, 'Worker'))
+  // no rows, and rows of changes too small for the paths: the walk file is read
+  // once for each, and its worker is kept
+  assert.deepEqual(await read(KINDS, windows[0]!, { loci }), inNode[0])
+  assert.deepEqual(await read(KINDS, windows[1]!, { loci }), inNode[1])
+  const [walks, paths] = PageWorker.all
+  assert.equal(PageWorker.all.length, 2)
+  assert.deepEqual(walks!.asked, ['walks', 'walks'])
+  assert.deepEqual(paths!.asked, ['paths', 'paths'])
+  assert.equal(walks!.dropped, false)
+  // rows: the page doesn't wait for the walk file
+  PageWorker.holdWalks = true
+  assert.deepEqual(await read(KINDS, windows[2]!, { loci }), inNode[2])
+  assert.equal(walks!.dropped, true)
+  assert.equal(paths!.dropped, false)
 })

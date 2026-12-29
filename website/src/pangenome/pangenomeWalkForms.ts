@@ -1114,9 +1114,9 @@ async function formsOfPaths(
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
 ) {
-  const { walksUrl, eventsUrl, readsPaths, region } = request
+  const { walksUrl, eventsUrl, region } = request
   const { floorBp } = placing([], region)
-  if (!readsPaths || eventsUrl === undefined || floorBp < FOLD_BELOW_BP) {
+  if (eventsUrl === undefined || floorBp < FOLD_BELOW_BP) {
     return undefined
   }
   try {
@@ -1140,17 +1140,18 @@ async function formsOfPaths(
   }
 }
 
-export const readWalkForms = async (
+export const readWalkForms = (
   request: WalkFormsRequest,
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
-): Promise<StructuralFormsResult> =>
-  (await formsOfPaths(request, signal, onProgress)) ??
-  walkFileForms(
-    walkFile(request.walksUrl, request.eventsUrl),
-    movedCopiesFile(request),
-    request.region,
-    signal,
-    onProgress,
-    request.strip,
-  )
+): Promise<StructuralFormsResult | undefined> =>
+  request.readsPaths
+    ? formsOfPaths(request, signal, onProgress)
+    : walkFileForms(
+        walkFile(request.walksUrl, request.eventsUrl),
+        movedCopiesFile(request),
+        request.region,
+        signal,
+        onProgress,
+        request.strip,
+      )

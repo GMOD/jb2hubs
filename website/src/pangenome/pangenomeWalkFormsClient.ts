@@ -16,9 +16,9 @@ export interface WalkFormsRequest {
   walksUrl: string
   // the haplotypes' paths, undefined where the dataset has none
   eventsUrl: string | undefined
-  // whether to read the rows from those paths where they have all that rows are
-  // made of. They lack the small changes that `strip` counts, so then it isn't
-  // answered
+  // whether to read the rows from those paths, and answer undefined where they
+  // lack what rows are made of. They lack the small changes that `strip` counts,
+  // so it isn't answered from them
   readsPaths: boolean
   // the dataset's, undefined where it has none
   movedCopiesUrl: string | undefined
@@ -54,7 +54,7 @@ export class WalkFormsStopped extends Error {
 export const walkFormsClient = (
   spawn: () => PangenomeWorker<
     WalkFormsRequest,
-    StructuralFormsResult,
+    StructuralFormsResult | undefined,
     WalkFormsProgress
   >,
   deadlineMs = WALK_FORMS_DEADLINE_MS,
@@ -64,12 +64,15 @@ export const walkFormsClient = (
     deadline: { ms: deadlineMs, error: ms => new WalkFormsTooSlow(ms) },
   })
 
-const askWorker = walkFormsClient(
-  () =>
-    new Worker(new URL('./pangenomeWalkForms.worker.ts', import.meta.url), {
-      type: 'module',
-    }),
-)
+const spawnWorker = () =>
+  new Worker(new URL('./pangenomeWalkForms.worker.ts', import.meta.url), {
+    type: 'module',
+  })
+
+// A worker for each file, so the walk file's read doesn't hold up the paths' and
+// can be dropped by itself
+const askPaths = walkFormsClient(spawnWorker)
+const askWalks = walkFormsClient(spawnWorker)
 
 async function readInPlace(
   request: WalkFormsRequest,
@@ -87,5 +90,5 @@ export async function walkForms(
 ) {
   return typeof Worker === 'undefined'
     ? readInPlace(request, signal, hooks.onProgress)
-    : askWorker(request, signal, hooks)
+    : (request.readsPaths ? askPaths : askWalks)(request, signal, hooks)
 }

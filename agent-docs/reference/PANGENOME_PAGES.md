@@ -254,7 +254,11 @@ either. The other graphs have no walk file and keep the sidecar.
   0.8 and 4.5
   - **The walk file is read instead** under 25 kb, where the paths can't be read
     (the worker logs a warning), and for a page that ends up with no rows, whose
-    strip counts changes under 1 kb. Such a page reads both, 0.6 s more
+    strip counts changes under 1 kb
+  - **A browser reads both at once,** each in a worker of its own
+    (`readForms`), and drops the walk file's read once the paths have rows. Read
+    one after the other, a page without rows, as most genes' are, took half a
+    second more. Node reads one after the other
   - **It is the same page** in 22 of 22 windows of the other species and 55 of
     60 human ones, and at 60 random human windows every haplotype read alike. Of
     the five, two windows are 1 kb narrower, KIR's quotes another haplotype's
@@ -267,7 +271,7 @@ either. The other graphs have no walk file and keep the sidecar.
     times as wide
   - **The claims gate holds these rows to the walk file**, which it reads by
     itself
-- **A worker reads them** (`pangenomeWalkForms.worker.ts`, one per question),
+- **A worker reads them** (`pangenomeWalkForms.worker.ts`, one for each file),
   since the read is CPU-bound and an `AbortSignal` stops it only between awaits.
   In node, for `check-pangenome-launches`, the read runs in place.
 - **Abridged walks expand all or nothing, under 8 M steps** (`partial: false`).

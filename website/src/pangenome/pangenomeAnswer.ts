@@ -150,6 +150,9 @@ async function readWalks(
     signal,
     { onProgress },
   )
+  if (!forms) {
+    return undefined
+  }
   const placed = forms.forms.reduce((n, f) => n + f.members.length, 0)
   return {
     source: 'walks' as const,
@@ -194,7 +197,8 @@ async function readCallset(
 // A window's forms from the graph's own walks where it has a walk file, which
 // give exact lengths, else from the callset's sidecar. Either reader, and
 // @gmod/tabix with it, loads on the first reading rather than with the page.
-// `readsPaths` lets the rows come from the haplotypes' paths, in less time
+// `readsPaths` asks the haplotypes' paths for the rows, in less time, and gives
+// undefined where they can't tell them
 const readStructuralForms = (
   dataset: PangenomeDataset,
   region: ParsedRegion,
@@ -212,31 +216,51 @@ const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
     : dataset.knownAlleles.filter(a => overlapsAllele(a, region))
 
 // The haplotypes' paths show the rows, and the walk file is read where they show
-// none, since the page then has a strip of every change, small ones too
+// none, since the page then has a strip of every change, small ones too. Which it
+// will be is not known before the paths are read, so a browser reads both at
+// once, each in a worker of its own, and drops the walk file's read where the
+// paths have rows. Node reads in place, one after the other
 async function readForms(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
   signal?: AbortSignal,
   hooks?: ReadHooks,
 ) {
-  const read = await readStructuralForms(dataset, asked, signal, hooks)
-  const { listed, ...answer } = answerOf(dataset, asked, read)
-  if (listed || !read.forms.fromPaths) {
-    return answer
+  const rowsFound = new AbortController()
+  const readWhole = async () => {
+    const read = await readStructuralForms(
+      dataset,
+      asked,
+      signal ? AbortSignal.any([signal, rowsFound.signal]) : rowsFound.signal,
+      hooks,
+      false,
+    )
+    // only a read of the paths can have no answer
+    return answerOf(dataset, asked, read!)
   }
-  const { listed: _, ...whole } = answerOf(
-    dataset,
-    asked,
-    await readStructuralForms(dataset, asked, signal, hooks, false),
-  )
-  return whole
+  if (dataset.walksUrl === undefined) {
+    return readWhole()
+  }
+  const beside = typeof Worker === 'undefined' ? undefined : readWhole()
+  // one that is dropped fails with nobody waiting for it
+  void Promise.allSettled([beside])
+  try {
+    // the walk file's read tells its progress, the longer of the two
+    const read = await readStructuralForms(dataset, asked, signal, {
+      stopped: hooks?.stopped,
+    })
+    const answer = read && answerOf(dataset, asked, read)
+    return answer?.listed ? answer : await (beside ?? readWhole())
+  } finally {
+    rowsFound.abort()
+  }
 }
 
 // What a read of a window's forms says of it, and whether the page has rows of it
 function answerOf(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
-  read: Awaited<ReturnType<typeof readStructuralForms>>,
+  read: NonNullable<Awaited<ReturnType<typeof readStructuralForms>>>,
 ) {
   const { source } = read
   const region = read.forms.widened

@@ -10,6 +10,6 @@ import type { StructuralFormsResult } from './pangenomeSvStates.ts'
 import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
 
-serve<WalkFormsRequest, StructuralFormsResult, WalkFormsProgress>(
+serve<WalkFormsRequest, StructuralFormsResult | undefined, WalkFormsProgress>(
   (request, report) => readWalkForms(request, undefined, report),
 )

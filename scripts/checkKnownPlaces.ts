@@ -635,10 +635,11 @@ const readRows: Reader = async (dataset, place) => {
         })
       // as the page does, which reads the walk file where the haplotypes' paths
       // show no rows
-      forms = await read(true)
-      if (forms.fromPaths && !shownRows(dataset, window, forms).rows) {
-        forms = await read(false)
-      }
+      const paths = await read(true)
+      forms =
+        paths && shownRows(dataset, window, paths).rows
+          ? paths
+          : (await read(false))!
       placed ||= !!forms.aligned?.length
     }
     if (!onWrongCopy(dataset, window)) {
