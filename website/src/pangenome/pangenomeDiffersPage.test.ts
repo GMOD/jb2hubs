@@ -307,9 +307,16 @@ test('a read of the paths that the reader stops, or that has no list of moved co
       {},
       stop.signal,
     )
-    setTimeout(() => {
+    // once the paths' read has begun, after the walk file's header
+    const waits = setInterval(() => {
+      if (requests.some(r => r.startsWith('stalls'))) {
+        stop.abort()
+      }
+    }, 5)
+    t.after(() => {
+      clearInterval(waits)
       stop.abort()
-    }, 50)
+    })
     await assert.rejects(reading, { name: 'AbortError' })
   })
   const unlisted = await walksRead(async () => {
