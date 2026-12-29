@@ -41,10 +41,11 @@
 // rows withheld leave an answer that names a row or the map, counts
 // haplotypes or lights rows in the graph
 //
-// On CFHR, RHD, HP and PRSS1 it also fails where the fold of haplotype lanes is
-// not open on load, gives way to its link, draws a lane in part, or lacks one
-// whose heading is its row's name, how many haplotypes are in the row, and the
-// one drawn.
+// On CFHR, RHD, HP, PRSS1 and GSTT1, and on TPSAB1 and SIGLEC14 as typed, it also
+// fails where the fold of haplotype lanes is not open on load, gives way to its
+// link, draws a lane in part, shows a gene past what a lane matches, or lacks a
+// lane whose heading is its row's name, how many haplotypes are in the row, and
+// the one drawn.
 //
 // It also opens the window of each locus off the example list (AMY1, LPA,
 // SMN, NPHP1 and DEFB withhold their rows) and holds it to its case alone:
@@ -125,7 +126,7 @@ const { graphRow } = await site('pangenomePanels.ts')
 const { lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
-const { pxIntoView } = await site(
+const { matchPx, pxIntoView } = await site(
   'laneInView.ts',
   '../website/pangenome-lanes/src',
 )
@@ -728,11 +729,16 @@ const UNMAPPED = {
   'fly/plexus': 'wrong copy',
 }
 
+// Typed, two genes of whose lanes one lost an end past a large gap, with the gene
+const lanesTyped = (DATASET.id === 'hprc' ? ['TPSAB1', 'SIGLEC14'] : []).filter(
+  name => !wanted || wanted.includes(name),
+)
+
 const examples = [
   ...allExamples,
   ...unlistedExamples(DATASET).map(e => ({ ...e, unlisted: true })),
 ].filter(e => !wanted || wanted.includes(e.id))
-if (examples.length === 0) {
+if (examples.length === 0 && lanesTyped.length === 0) {
   throw new Error(`no examples named ${values.examples}`)
 }
 for (const key of Object.keys(UNMAPPED)) {
@@ -1240,8 +1246,24 @@ async function checkGraph(page, example, opened, facts) {
   return problems
 }
 
-// HP's lanes and PRSS1's each have one that the display alone draws in part
-const LANES_FOLDS = ['cfhr', 'rhd', 'hp', 'prss']
+// HP's lanes and PRSS1's each have one that the display alone draws in part, and
+// some of GSTT1's have room at their ends for a gene that the others don't show
+const LANES_FOLDS = ['cfhr', 'rhd', 'hp', 'prss', 'gstt1']
+
+// Bases of the window that a lane matches on its contig and doesn't draw
+function leftOut({ frame, pieces }, { start, end }) {
+  return pieces
+    .filter(
+      p =>
+        p.refName === frame.refName &&
+        (p.mateEnd <= frame.fitMin || p.mateStart >= frame.fitMax),
+    )
+    .reduce(
+      (n, p) =>
+        n + Math.max(0, Math.min(end, p.end) - Math.max(start, p.start)),
+      0,
+    )
+}
 
 // The fold of the walk lanes: open on load exactly where the page means it to be,
 // then every lane drawn whole, each under its row's name, count and haplotype
@@ -1286,6 +1308,18 @@ async function checkLanes(page, example) {
           (frame.alsoAt.length > 0 || Math.abs(pxIntoView(frame, width)) >= 1),
       )
       .map(({ heading }) => `lanes: "${heading}" is drawn in part`),
+    ...drawn
+      .filter(lane => lane.frame && leftOut(lane, answer.region) > 0)
+      .map(
+        lane =>
+          `lanes: "${lane.heading}" leaves out ${leftOut(lane, answer.region)} bases that it matches in the window`,
+      ),
+    ...drawn.flatMap(({ heading, frame, width, names }) => {
+      const [from, to] = frame ? matchPx(frame, width) : [0, width]
+      return names
+        .filter(n => n.seen && (n.x < from - 1 || n.x > to + 1))
+        .map(n => `lanes: "${heading}" shows ${n.text} past what it matches`)
+    }),
   ]
 }
 
@@ -1299,7 +1333,31 @@ const lanesDrawn = page =>
       frame?.evaluate(() => {
         const d =
           window.JBrowseRootModel?.session?.view?.tracks?.[0]?.displays?.[0]
-        return (d?.laneOrder ?? []).map(lane => {
+        const tops = (d?.laneOrder ?? []).map(
+          lane =>
+            document
+              .querySelector(
+                `[data-testid="multiway-lane-label-${CSS.escape(lane)}"]`,
+              )
+              ?.getBoundingClientRect().top ?? Infinity,
+        )
+        // each gene's name: the lane it stands under, the middle of it, and
+        // whether that is what a reader sees there
+        const names = [
+          ...document.querySelectorAll('[data-testid=multiway-gene-label]'),
+        ].map(e => {
+          const { left, right, top, bottom } = e.getBoundingClientRect()
+          const x = (left + right) / 2
+          return {
+            text: e.textContent,
+            top,
+            x,
+            seen:
+              document.elementFromPoint(x, (top + bottom) / 2)?.className !==
+              'lane-end',
+          }
+        })
+        return (d?.laneOrder ?? []).map((lane, i) => {
           const [, genome] = /^\{(.+?)\}/.exec(lane) ?? [undefined, lane]
           // what a reader sees of the name: the page's own print of it where
           // it hides the display's (bareNamesCss), else the display's
@@ -1321,6 +1379,21 @@ const lanesDrawn = page =>
             bands: d.features.filter(
               f => d.laneKey(f.get('mate')?.assemblyName ?? '') === genome,
             ).length,
+            names: names.filter(
+              n => n.top >= tops[i] && n.top < (tops[i + 1] ?? Infinity),
+            ),
+            // the stretches of the reference that the lane matches, and where
+            pieces: d.features
+              .filter(
+                f => d.laneKey(f.get('mate')?.assemblyName ?? '') === genome,
+              )
+              .map(f => ({
+                start: f.get('start'),
+                end: f.get('end'),
+                refName: f.get('mate').refName,
+                mateStart: f.get('mate').start,
+                mateEnd: f.get('mate').end,
+              })),
           }
         })
       }),
@@ -1434,6 +1507,23 @@ async function checkExample(example) {
   return { id: example.id, problems, warnings }
 }
 
+async function checkTypedLanes(name) {
+  const page = await browser.newPage()
+  await page.goto(`${pangenomePage}?region=${name}`, {
+    waitUntil: 'domcontentloaded',
+  })
+  await page
+    .waitForSelector('.ui-lanes-fold', { timeout: TIMEOUT })
+    .catch(e => {
+      if (!(e instanceof TimeoutError)) {
+        throw e
+      }
+    })
+  const problems = await checkLanes(page, { region: name })
+  await page.close()
+  return { id: `${name}, typed`, problems, warnings: [] }
+}
+
 const lanesAloneOf = ({ id }) => {
   const own = DATASET.loci.find(l => l.id === id)?.lanes
   return lanesAlone(own) ? own : undefined
@@ -1448,7 +1538,10 @@ const checks = examples.flatMap(example => {
 })
 
 const results = []
-for (const check of checks) {
+for (const check of [
+  ...checks,
+  ...lanesTyped.map(name => () => checkTypedLanes(name)),
+]) {
   const result = await check()
   results.push(result)
   console.log(`${result.problems.length ? 'FAIL' : 'ok  '} ${result.id}`)

@@ -1,4 +1,4 @@
-import { Component, useEffect } from 'react'
+import { Component, useEffect, useState } from 'react'
 
 import { EmbedProvider, TrackStack } from '@jbrowse/display-ui/embed'
 import ComparativeAdaptersPlugin from '@jbrowse/plugin-comparative-adapters'
@@ -8,9 +8,9 @@ import {
   loadPlugins,
   useCreateViewState,
 } from '@jbrowse/react-linear-genome-view2'
-import { reaction } from 'mobx'
+import { compareStructural, reaction } from 'mobx'
 
-import { isLaneFrame, pxIntoView } from './laneInView.ts'
+import { isLaneFrame, matchPx, pxIntoView } from './laneInView.ts'
 import {
   ConfigLacksLanes,
   bareNamesCss,
@@ -146,6 +146,60 @@ function slideLanesIntoView(state: ViewModel) {
   return false
 }
 
+interface LaneEnd {
+  left: number
+  width: number
+  top: number
+  height: number
+}
+
+// The room each lane has past the stretch that it matches the window over, with
+// its line, its genes and their names. A haplotype that skips some of the window
+// has its neighbours' genes there, which no other lane shows: MIF stood on three
+// of GSTT1's lanes and not on the reference's, as if they had gained it
+function laneEnds(state: ViewModel): LaneEnd[] {
+  const display: unknown = state.session.view.tracks[0]?.displays[0]
+  const frames = fieldOf(display, 'rowFrames')
+  const order = fieldOf(display, 'laneOrder')
+  const stack = fieldOf(display, 'laneStack')
+  const lanes = fieldOf(stack, 'lanes')
+  const width = Number(fieldOf(display, 'canvasWidthPx'))
+  const height =
+    Number(fieldOf(stack, 'glyphHeight')) +
+    Number(fieldOf(display, 'geneLabelPx'))
+  return frames instanceof Map && Array.isArray(order) && Array.isArray(lanes)
+    ? order.flatMap((lane: unknown, row) => {
+        const frame: unknown = frames.get(lane)
+        const top = Number(fieldOf(lanes[row], 'glyphTop'))
+        const [from, to] = isLaneFrame(frame)
+          ? matchPx(frame, width)
+          : [0, width]
+        return [
+          { left: 0, width: from },
+          { left: to, width: width - to },
+        ]
+          .filter(end => end.width >= 1 && top + height > 0)
+          .map(end => ({ ...end, top, height: height + 1 }))
+      })
+    : []
+}
+
+// `spanned`: each row is a stretch that the page fixed, drawn whole
+function useLaneEnds(state: ViewModel | undefined, spanned: boolean) {
+  const [ends, setEnds] = useState<LaneEnd[]>([])
+  useEffect(
+    () =>
+      state && !spanned
+        ? reaction(() => laneEnds(state), setEnds, {
+            equals: compareStructural,
+            fireImmediately: true,
+          })
+        : undefined,
+    [state, spanned],
+  )
+  return ends
+}
+
 const FAILED_PHASES = new Set(['error', 'renderError', 'tooLarge', 'canceled'])
 const SETTLE_MS = 300
 
@@ -227,11 +281,22 @@ function useLanesMessages(state: ViewModel | undefined, spanned: boolean) {
 
 function Lanes({ query }: { query: LanesQuery }) {
   const state = useCreateViewState(() => buildLanes(query))
+  const spanned = query.spans !== undefined
   useNamesWhereTheyFit(state, query)
-  useLanesMessages(state, query.spans !== undefined)
+  useLanesMessages(state, spanned)
+  const ends = useLaneEnds(state, spanned)
   return state ? (
     <EmbedProvider session={state.session}>
-      <TrackStack view={state.session.view} />
+      <div className="lanes">
+        <TrackStack view={state.session.view} />
+        {ends.map(end => (
+          <div
+            key={`${end.top} ${end.left}`}
+            className="lane-end"
+            style={end}
+          />
+        ))}
+      </div>
     </EmbedProvider>
   ) : null
 }

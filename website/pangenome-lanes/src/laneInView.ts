@@ -44,6 +44,21 @@ const withHoles = (
     .filter(o => o.at < bp || (from && o.at === bp))
     .reduce((n, o) => n + o.bp, bp)
 
+/** px from the left of a page `width` px wide at which a lane's match starts and
+ * ends, off the page where it does */
+export function matchPx(
+  { min, max, fitMin, fitMax, flipped, openings }: LaneFrame,
+  width: number,
+): readonly [number, number] {
+  const px = (bp: number) => {
+    const along = ((bp - min) * width) / (max - min)
+    return flipped ? width - along : along
+  }
+  const from = px(withHoles(openings, fitMin, true))
+  const to = px(withHoles(openings, fitMax, false))
+  return flipped ? [to, from] : [from, to]
+}
+
 /** px to slide a lane rightward for all of its match to be on a page `width` px
  * wide, or the middle of it where the page is too narrow */
 export function pxIntoView(

@@ -136,6 +136,13 @@ test('a gene typed by name opens the graph keeping its name, and a typed window 
   }
   const typed = await regionAnswer(dataset, [], 'ACTB')
   assert.deepEqual(typed.named, ['ACTB'])
+  // a gene that only its name places is drawn, and may code for nothing, as
+  // HLA-H does, whose lanes were bare lines
+  assert.deepEqual(
+    typed.genes.map(g => g.symbol),
+    ['ACTB'],
+  )
+  assert.equal(typed.codes, false)
   const gene = graphLaunch(typed)
   assert.deepEqual(gene.display.keptGeneNames, ['ACTB'])
   assert.ok(!('highlight' in gene.lgv))

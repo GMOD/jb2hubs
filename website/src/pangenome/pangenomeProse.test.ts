@@ -52,6 +52,7 @@ test('the live region reads the title, and why a window could not be read', () =
   const answer = (a: Partial<RegionAnswer>): RegionAnswer => ({
     region: { chrom: 'chr1', start: 100, end: 2000 },
     genes: [],
+    codes: false,
     named: [],
     alleles: [],
     launches: [],

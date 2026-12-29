@@ -87,6 +87,9 @@ export interface RegionAnswer {
   title?: string
   // Drawn where there is a reading; `named` are those the question names.
   genes: WindowGene[]
+  // Whether the window has a coding gene, which is what its lanes draw: `genes`
+  // holds a typed one that codes for nothing too
+  codes: boolean
   named: string[]
   example?: PangenomeExample
   // The dataset's known alleles in the window, unless it is too wide for any
@@ -414,6 +417,7 @@ export async function regionAnswer(
     ...(widenedFrom ? { widenedFrom } : {}),
     title,
     genes,
+    codes: listed.length > 0,
     named: namedGenes,
     example,
     alleles,
@@ -488,9 +492,16 @@ export function syntenyLanes(
   ].slice(0, MAX_LANES)
 }
 
-// The window the lanes draw: the answer's, or a wider one where a row adds more
-// at one place than the window is long. The display would take the two sides of
-// that for two places and draw one: HP's row that adds 65 kb, in 50 kb, lost HP
+// The display leaves out an end of a lane that stands past a gap of a quarter of
+// the window and is under a twentieth of what the lane matches: SIGLEC14, on the
+// haplotypes that add 16 kb beside it. With a tenth of the window more on each
+// side an end is a twelfth of it at least
+const LANES_FLANK = 1 / 10
+
+// The window the lanes draw: the answer's with a flank on each side, a wider one
+// where a row adds more at one place than the window is long. The display would
+// take the two sides of that for two places and draw one: HP's row that adds 65
+// kb, in 50 kb, lost HP
 function lanesRegion(dataset: PangenomeDataset, answer: RegionAnswer) {
   const { chrom, start, end } = answer.region
   const added = lanedRows(answer)
@@ -502,7 +513,9 @@ function lanesRegion(dataset: PangenomeDataset, answer: RegionAnswer) {
           : most,
       0,
     )
-  const pad = Math.max(0, Math.ceil((1.05 * added - (end - start)) / 2))
+  const pad = Math.ceil(
+    Math.max(LANES_FLANK * (end - start), (1.05 * added - (end - start)) / 2),
+  )
   const whole = dataset.graphBrowser.chromosomes.find(c => c.name === chrom)
   return {
     chrom,
@@ -629,8 +642,7 @@ export function lanesFold(
         // haplotypes have genes of their own. A fly's or a rice's lane is a bare
         // line, which would read as a haplotype without the gene
         startsOpen:
-          dataset.graphBrowser.haplotypeGenesUrl !== undefined &&
-          answer.genes.length > 0,
+          dataset.graphBrowser.haplotypeGenesUrl !== undefined && answer.codes,
       }
     : undefined
 }

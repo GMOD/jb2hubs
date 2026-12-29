@@ -32,6 +32,19 @@
       .names-above [data-testid^='multiway-lane-frozen-'] {
         display: none;
       }
+      /* A finger that moves up or down the lanes scrolls the page they are in */
+      * {
+        touch-action: pan-y !important;
+      }
+      .lanes {
+        position: relative;
+      }
+      /* What a lane draws past its match (laneEnds in LanesPage.tsx) */
+      .lane-end {
+        position: absolute;
+        z-index: 1;
+        background: #fff;
+      }
       .lanes-error {
         margin: 8px;
         color: #8a1c1c;

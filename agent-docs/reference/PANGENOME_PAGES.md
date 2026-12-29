@@ -1018,7 +1018,7 @@ jbrowse-web, with the gene and annotation rows.
   a pale red, which in the rows above means "shorter sequence here". A track
   with band colours of its own keeps them, as C4's, PGA's, SMN's and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
-  one that the haplotype lacks. The display does that in two ways:
+  one that the haplotype lacks. The display does that in three ways:
   - It lines each lane up with the one above, which can push an end past the
     page's edge. PRSS2 was half off it on the haplotypes that add 20 kb beside
     it. The lanes page slides such a lane back until all of it is in view
@@ -1028,6 +1028,20 @@ jbrowse-web, with the gene and annotation rows.
     and draws one. The 13 haplotypes that add 65 kb at HP, in a window of 50 kb,
     were drawn without HP. So the lanes open as wide as the most that a row adds
     at one place (`lanesRegion`), in the fold and in JBrowse.
+  - It leaves out an end of a lane that stands past a gap of a quarter of the
+    window and holds under a twentieth of what the lane matches
+    (`alignmentBlocks.js`, `CLUSTER_GAP` and `STRAY_SHARE`). SIGLEC14 was
+    missing from the lane that adds 16 kb beside it, and TPSAB1 from that of 308
+    haplotypes. So the lanes open a tenth of the window wider on each side than
+    the rows (`LANES_FLANK`), which makes an end a twelfth. Of 168 lanes on 32
+    pages, 6 left out an end before and none does (2026-12-28).
+- **A lane ends where its match does** (`laneEnds` in `LanesPage.tsx`). A
+  haplotype that skips some of the window has room at its lane's ends, and the
+  display fills it with the next genes, which the other lanes don't show: MIF
+  stood on three of GSTT1's lanes and not on the reference's, as if they had
+  gained it. What a lane draws past its match is covered.
+- **The fold stays shut where the window has no coding gene** (`codes`), since a
+  lane draws no other: HLA-H's, typed, were bare lines.
 - **A row that is unknown up to the window's first or last base has no lane**
   (`lanedRows`, 2026-12-27), in the fold or in JBrowse. At NPHP1 the lane of
   HG00097#1 ended after 15 of 130 kb, and at DEFB that of HG00097#2 was its

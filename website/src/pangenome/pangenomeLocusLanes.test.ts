@@ -138,6 +138,7 @@ const answerFor = (dataset: PangenomeDataset, id: string): RegionAnswer => {
     region: { chrom: locus.chrom, start: locus.start, end: locus.end },
     title: example.label,
     genes: [],
+    codes: false,
     named: [],
     example,
     alleles: [],
@@ -285,18 +286,20 @@ test('the synteny link says "The same rows in JBrowse" only where a locus has it
 // A lane of a haplotype without genes of its own is a bare line, and at fly's
 // Cyp28d1 would read as a strain that lacks the gene it has twice
 test('the fold of the walk lanes starts open where they show genes: human alone, in a window with a coding gene', () => {
-  const opens = (dataset: PangenomeDataset, id: string, genes = ['G']) =>
+  const opens = (dataset: PangenomeDataset, id: string, codes = true) =>
     lanesFold(
       dataset,
       withOneRow({
         ...answerFor(dataset, id),
         example: undefined,
-        genes: genes.map(symbol => ({ symbol, start: 0, end: 9 })),
+        genes: [{ symbol: 'G', start: 0, end: 9 }],
+        codes,
       }),
       { unplaced: false },
     )?.startsOpen
   assert.equal(opens(HPRC_DATASET, 'rhd'), true)
-  assert.equal(opens(HPRC_DATASET, 'rhd', []), false)
+  // HLA-H, typed: a gene, and none that its lanes would draw
+  assert.equal(opens(HPRC_DATASET, 'rhd', false), false)
   assert.equal(opens(FLY_DATASET, 'cyp28d1'), false)
   assert.equal(opens(ARABIDOPSIS_DATASET, 'rps5'), false)
   assert.equal(opens(RICE_DATASET, 'qsw5'), false)
@@ -448,11 +451,12 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
   })
 })
 
-// The display draws two stretches of a haplotype a window apart one at a time
-test('the lanes open as wide as the most that a row adds at one place, in the fold and in JBrowse', () => {
-  const locOf = (added: number) => {
+// The display draws two stretches of a haplotype a window apart one at a time, and
+// leaves out an end of a lane that holds under a twentieth of its match
+test('the lanes open a tenth of the window wider on each side, or as wide as the most that a row adds at one place, in the fold and in JBrowse', () => {
+  const locOf = (added: number, start = 72_040_000, end = start + 50_000) => {
     const answer = {
-      region: { chrom: 'chr16', start: 72_040_000, end: 72_090_000 },
+      region: { chrom: 'chr16', start, end },
       genes: [],
       named: [],
       alleles: [],
@@ -483,9 +487,12 @@ test('the lanes open as wide as the most that a row adds at one place, in the fo
     assert.equal(parseLaunch(launch).views[0]?.loc, loc)
     return loc
   }
-  assert.equal(locOf(20_000), 'chr16:72040001-72090000')
+  assert.equal(locOf(20_000), 'chr16:72035001-72095000')
   // 65 kb and a twentieth more
   assert.equal(locOf(65_000), 'chr16:72030876-72099125')
+  // no further than the chromosome's ends
+  assert.equal(locOf(20_000, 1_000), 'chr16:1-56000')
+  assert.equal(locOf(20_000, 90_286_345, 90_336_345), 'chr16:90281346-90338345')
 })
 
 test('the heading of a locus with lanes of its own names the stretch they draw, or most of it', () => {
