@@ -1,14 +1,17 @@
 // Print the genes that HPRC's CAT v1.3 annotation leaves out of the haplotypes
-// that have them, by the tests of `src/pangenome/build/pangenomeMissedGenes.ts`,
-// for `pangenome-config/buildHprcGenes.sh` to add to the gene files: one line a
-// gene, sorted, the assembly's name and then the BED12 row. It cuts the walk file
-// over each GRCh38 gene that a file lacks, once for all the haplotypes that lack
-// it, range-reads their assemblies there, splices GRCh38's transcript onto them
-// with minimap2, aligns what they have to every chromosome of GRCh38, and
-// range-reads HPRC's Liftoff annotation where the other tests hold. What it reads
-// stays in <work dir>, beside summary.txt, which says what was added.
+// that have them, or has only pieces of, by the tests of
+// `src/pangenome/build/pangenomeMissedGenes.ts`, for
+// `pangenome-config/buildHprcGenes.sh` to change the gene files by: one line a
+// row, sorted, the assembly's name, `+` for a gene to add or `-` for a piece that
+// leaves, and then the BED12 row. It cuts the walk file over each GRCh38 gene that
+// a file has no whole model of, for the haplotypes that lack it, range-reads their
+// assemblies there, splices GRCh38's transcript onto them with minimap2, aligns
+// what they have to every chromosome of GRCh38, and range-reads HPRC's Liftoff
+// annotation where the other tests hold. What it reads stays in <work dir>, beside
+// summary.txt, which says what was added.
 //   node src/pangenome/build/generatePangenomeMissedGenes.ts <GRCh38.walks.gz, or its url>
-//     <gencode.v48.annotation.gff3.gz> <GRCh38.fa.gz> <genes dir> <work dir>
+//     <gencode.v48.annotation.gff3.gz> <GRCh38.fa.gz> <GRCh38.genes.bed.gz>
+//     <dir of the haplotypes' gene files> <work dir>
 import { spawn } from 'child_process'
 import { once } from 'events'
 import fs from 'fs'
@@ -45,12 +48,17 @@ import {
 } from './pangenomeLocusGenes.ts'
 import {
   codingPlace,
-  falseCopyReader,
+  copied,
+  gencodeGeneReader,
   intronsOf,
   isAnnotated,
   isNearest,
   lacking,
+  leaves,
+  longestIntron,
+  mayLeave,
   missedHere,
+  pieceTest,
   sharing,
 } from './pangenomeMissedGenes.ts'
 import { walksAt } from './pangenomeWalksAt.ts'
@@ -59,16 +67,28 @@ import type { Stretch } from './pangenomeAssemblyBases.ts'
 import type { GeneModel } from './pangenomeGeneModels.ts'
 import type { CodingPlace, MissedGene } from './pangenomeMissedGenes.ts'
 
-const [walksFile, gencode, grch38, genesDir, work] = process.argv.slice(2)
-if (!walksFile || !gencode || !grch38 || !genesDir || !work) {
+const [walksFile, gencode, grch38, referenceGenes, genesDir, work] =
+  process.argv.slice(2)
+if (
+  !walksFile ||
+  !gencode ||
+  !grch38 ||
+  !referenceGenes ||
+  !genesDir ||
+  !work
+) {
   throw new Error(
-    'usage: node src/pangenome/build/generatePangenomeMissedGenes.ts <walks.gz> <gencode.gff3.gz> <GRCh38.fa.gz> <genes dir> <work dir>',
+    'usage: node src/pangenome/build/generatePangenomeMissedGenes.ts <walks.gz> <gencode.gff3.gz> <GRCh38.fa.gz> <GRCh38.genes.bed.gz> <genes dir> <work dir>',
   )
 }
 
 const READERS = 6
 // The walk is cut this far past the gene, so that an alignment ends inside it
 const PAD = 1000
+// The haplotypes a cut keeps: RBFOX1's 1.7 Mb on 366 of them took 3 GB
+const CUT = 100
+// minimap2's longest intron
+const LONGEST_INTRON = 200_000
 // Liftoff's gene can start before GENCODE's transcript of it
 const LIFTOFF_PAD = 100_000
 
@@ -91,80 +111,94 @@ async function* linesOf(command: string, args: string[], input = '') {
 
 const assemblyOf = (haplotype: string) => haplotype.replace('#', '.')
 
-// A gene file's models, without those that an earlier run of this added
-const geneFile = async (assembly: string) => {
+async function modelsOf(file: string) {
   const models: GeneModel[] = []
-  for await (const line of lines(
-    path.join(genesDir, `${assembly}.genes.bed.gz`),
-  )) {
-    const model = bed12Model(line)
-    if (!model.missed) {
-      models.push(model)
-    }
+  for await (const line of lines(file)) {
+    models.push(bed12Model(line))
   }
   return models
 }
+const genesOf = (haplotype: string) =>
+  modelsOf(path.join(genesDir, `${assemblyOf(haplotype)}.genes.bed.gz`))
 
-const falseCopies = falseCopyReader()
+const gencodeGenes = gencodeGeneReader()
 for await (const line of lines(gencode)) {
-  falseCopies.add(line)
+  gencodeGenes.add(line)
 }
-const { copies } = falseCopies
-const doubled = falseCopies.doubled()
+const { copies, spans } = gencodeGenes
+const doubled = gencodeGenes.doubled()
 if (!doubled.size) {
   throw new Error(`${gencode} types no gene an artifact`)
 }
 
-const reference = await geneFile('GRCh38')
+const reference = await modelsOf(referenceGenes)
+const isPiece = pieceTest(reference)
 const walks = walksAt(walksFile)
 const liftoff = await indexByHaplotype(LIFTOFF_INDEX)
-const { haplotypes } = await walks.getHeader()
 const lackedBy = new Map<GeneModel, string[]>()
-for (const haplotype of haplotypes) {
+// Each haplotype's pieces, as rows, which take less room than models
+const piecesOf = new Map<string, string[]>()
+for (const haplotype of (await walks.getHeader()).haplotypes) {
   // HG002's one annotation is Liftoff's, and GRCh38 and CHM13 have none here
   if (liftoff.has(haplotype)) {
-    for (const gene of lacking(
-      reference,
-      await geneFile(assemblyOf(haplotype)),
-    )) {
+    const own = await genesOf(haplotype)
+    for (const gene of lacking(reference, own)) {
       lackedBy.set(gene, [...(lackedBy.get(gene) ?? []), haplotype])
     }
+    piecesOf.set(haplotype, own.filter(isPiece).map(bed12))
   }
 }
 
-const windows = new Map<string, { gene: GeneModel; window: Stretch }[]>()
-for (const [gene, lackers] of lackedBy) {
-  const refName = await walks.getSequenceName('GRCh38', gene.refName)
-  if (!refName) {
-    throw new Error(`${walksFile} has no ${gene.refName}`)
+// Where the walks of these haplotypes cross a stretch of GRCh38
+async function crossings(
+  { refName, start, end }: Stretch,
+  haplotypes: string[],
+) {
+  const sequence = await walks.getSequenceName('GRCh38', refName)
+  if (!sequence) {
+    throw new Error(`${walksFile} has no ${refName}`)
   }
-  const { fragments } = await walks.getCutForRange(
-    refName,
-    Math.max(0, gene.start - PAD),
-    gene.end + PAD,
-    {
-      keep: walksKept(lackers, refName),
+  const found: (Stretch & { haplotype: string })[] = []
+  for (let i = 0; i < haplotypes.length; i += CUT) {
+    const some = haplotypes.slice(i, i + CUT)
+    const { fragments } = await walks.getCutForRange(sequence, start, end, {
+      keep: walksKept(some, sequence),
       context: 0,
       links: 'none',
       unabridged: 'all',
       stepBudget: Infinity,
       byteBudget: Infinity,
       departureByteBudget: Infinity,
-    },
-  )
-  for (const f of fragments) {
-    const haplotype = panSNHaplotype(f.name)
-    const window = {
-      refName: panSNContig(f.name),
-      start: f.hapStart,
-      end: f.hapEnd,
+    })
+    for (const f of fragments) {
+      const haplotype = panSNHaplotype(f.name)
+      if (haplotype && some.includes(haplotype)) {
+        found.push({
+          haplotype,
+          refName: copied(panSNContig(f.name)),
+          start: f.hapStart,
+          end: f.hapEnd,
+        })
+      }
     }
+  }
+  return found
+}
+
+const windows = new Map<string, { gene: GeneModel; window: Stretch }[]>()
+for (const [gene, lackers] of lackedBy) {
+  for (const { haplotype, ...window } of await crossings(
+    {
+      refName: gene.refName,
+      start: Math.max(0, gene.start - PAD),
+      end: gene.end + PAD,
+    },
+    lackers,
+  )) {
+    // a shorter stretch cannot hold enough of the transcript
     if (
-      haplotype &&
-      lackers.includes(haplotype) &&
-      // a shorter stretch cannot hold enough of the transcript
       window.end - window.start >=
-        MIN_IDENTITY * MIN_COVERAGE * length(gene.exons)
+      MIN_IDENTITY * MIN_COVERAGE * length(gene.exons)
     ) {
       windows.set(haplotype, [
         ...(windows.get(haplotype) ?? []),
@@ -230,6 +264,7 @@ const queries = new Map(
           cds,
           introns: intronsOf(gene),
           sharers: sharing(gene, reference),
+          longIntron: longestIntron(gene) > LONGEST_INTRON,
         },
       ] as const,
     ]
@@ -239,17 +274,31 @@ const queries = new Map(
 const readBases = assemblyBasesReader(path.join(work, 'bases'))
 const whole: (MissedGene & { haplotype: string })[] = []
 await mapWithConcurrency([...windows], READERS, async ([haplotype, ws]) => {
-  const own = (await geneFile(assemblyOf(haplotype))).filter(m => m.cds.length)
+  const own = (await genesOf(haplotype)).filter(m => m.cds.length)
   const texts = await readBases(
     haplotype,
     ws.map(w => w.window),
   )
   for (const [i, { gene, window }] of ws.entries()) {
-    const { file, cds, introns, sharers } = queries.get(gene)!
+    const { file, cds, introns, sharers, longIntron } = queries.get(gene)!
     const hits = []
     for await (const line of linesOf(
       'minimap2',
-      ['-c', '-x', 'splice:hq', '-uf', '-N', '50', '-p', '0.5', '-', file],
+      [
+        '-c',
+        '-x',
+        'splice:hq',
+        '-uf',
+        '-N',
+        '50',
+        '-p',
+        '0.5',
+        // no intron is longer than the window, and a haplotype's can be longer
+        // than GRCh38's
+        ...(longIntron ? ['-G', `${window.end - window.start}`] : []),
+        '-',
+        file,
+      ],
       texts[i],
     )) {
       hits.push(windowHit(line, gene.name, cds, introns))
@@ -293,7 +342,7 @@ async function placeOn(
     '-o',
     'pipefail',
     '-c',
-    '"$@" | minimap2 -t 2 -c --eqx -x splice:hq -uf -w 10 -N 200 -p 0.2 --end-bonus 10 - "$0"',
+    '"$@" | minimap2 -t 4 -c --eqx -x splice:hq -uf -w 10 -N 200 -p 0.2 --end-bonus 10 - "$0"',
     copyFile,
     ...fasta,
   ])) {
@@ -320,17 +369,16 @@ const nearest = whole.filter(g => {
   return isNearest(name, placesOf.get(keyOf(g))!, named.get(name)!, copies)
 })
 
-const added: { assembly: string; model: GeneModel }[] = []
+const added: { haplotype: string; model: GeneModel }[] = []
 await mapWithConcurrency(
   [...Map.groupBy(nearest, g => g.haplotype)],
   READERS,
   async ([haplotype, found]) => {
-    const assembly = assemblyOf(haplotype)
     const genesAt = liftoffAt(
       new RemoteFile(httpsOf(liftoff.get(haplotype)!.location!), {
         fetch: fetchRetrying,
       }),
-      path.join(work, 'liftoff', assembly),
+      path.join(work, 'liftoff', assemblyOf(haplotype)),
     )
     await mapWithConcurrency(found, READERS, async ({ model, sharers }) => {
       const { refName, start, end } = model
@@ -341,7 +389,7 @@ await mapWithConcurrency(
         isAnnotated(model, await upTo(LIFTOFF_PAD), sharers, doubled) ||
         isAnnotated(model, await upTo(MAX_GENE_SPAN), sharers, doubled)
       ) {
-        added.push({ assembly, model: { ...model, missed: true } })
+        added.push({ haplotype, model: { ...model, missed: true } })
       }
     })
   },
@@ -349,22 +397,48 @@ await mapWithConcurrency(
 if (!added.length) {
   throw new Error('no haplotype has a gene that its file lacks')
 }
-for (const row of added
-  .map(({ assembly, model }) => `${assembly}\t${bed12(model)}`)
-  .toSorted()) {
-  process.stdout.write(`${row}\n`)
+
+// The pieces that leave, by the walk over all of their gene
+const pieces = [...piecesOf].flatMap(([haplotype, rows]) => {
+  const models = added.filter(g => g.haplotype === haplotype).map(g => g.model)
+  return rows
+    .map(row => ({ haplotype, models, piece: bed12Model(row) }))
+    .filter(({ piece }) => mayLeave(piece, models))
+})
+const leaving: typeof added = []
+for (const [name, ofGene] of Map.groupBy(pieces, p => p.piece.name)) {
+  const haplotypes = [...new Set(ofGene.map(p => p.haplotype))]
+  const stretches: Awaited<ReturnType<typeof crossings>> = []
+  for (const span of spans.get(name)!) {
+    stretches.push(...(await crossings(span, haplotypes)))
+  }
+  for (const { haplotype, models, piece } of ofGene) {
+    const own = stretches.filter(s => s.haplotype === haplotype)
+    if (leaves(piece, models, own)) {
+      leaving.push({ haplotype, model: piece })
+    }
+  }
 }
 
+const changes = (sign: string, genes: typeof added) =>
+  genes.map(
+    ({ haplotype, model }) =>
+      `${assemblyOf(haplotype)}\t${sign}\t${bed12(model)}\n`,
+  )
+process.stdout.write(
+  [...changes('+', added), ...changes('-', leaving)].toSorted().join(''),
+)
+
 const files = new Map<string, Set<string>>()
-for (const { assembly, model } of added) {
-  files.set(model.name, (files.get(model.name) ?? new Set()).add(assembly))
+for (const { haplotype, model } of added) {
+  files.set(model.name, (files.get(model.name) ?? new Set()).add(haplotype))
 }
 const most = [...files]
   .toSorted(([a, x], [b, y]) => y.size - x.size || (a < b ? -1 : 1))
   .slice(0, 25)
   .map(([name, { size }]) => `${name} ${size}`)
-const summary = `  ${added.length} rows of ${files.size} genes in ${new Set(added.map(g => g.assembly)).size} files. The 25 genes added to most: ${most.join(', ')}`
+const summary = `  ${added.length} rows of ${files.size} genes in ${new Set(added.map(g => g.haplotype)).size} files. The 25 genes added to most: ${most.join(', ')}`
 writeAtomically(path.join(work, 'summary.txt'), `${summary}\n`)
 console.error(
-  `  ${[...windows.values()].flat().length} places of ${crossed.size} genes that a file lacks; ${whole.length} pass tests 1 to 3, ${nearest.length} test 4 too\n${summary}`,
+  `  ${[...windows.values()].flat().length} places of ${crossed.size} genes that a file lacks; ${whole.length} pass tests 1 to 3, ${nearest.length} test 4 too; ${leaving.length} pieces leave\n${summary}`,
 )

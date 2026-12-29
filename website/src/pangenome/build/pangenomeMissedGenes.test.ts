@@ -4,13 +4,17 @@ import { test } from 'node:test'
 import { bed12Model } from './pangenomeGeneModels.ts'
 import {
   codingPlace,
-  falseCopyReader,
+  gencodeGeneReader,
   intronsOf,
   isAnnotated,
   isNearest,
   isWhole,
   lacking,
+  leaves,
+  longestIntron,
+  mayLeave,
   missedHere,
+  pieceTest,
   sharing,
 } from './pangenomeMissedGenes.ts'
 
@@ -63,6 +67,77 @@ test('a file lacks the GRCh38 coding genes it has no coding model of, and chrM a
     names(lacking(reference, [pseudogene('MALL', 5000), gene('NPHP1', 6000)])),
     ['CDK12', 'MALL'],
   )
+})
+
+test('a file lacks a gene it has only pieces of, shorter than 98% of GRCh38’s', () => {
+  const reference = [
+    { ...gene('NF1', 100, { refName: 'chr17' }), cds: [[0, 1000]] },
+    // two genes of one name, of 300 and 200 coding bases
+    { ...gene('PINX1', 100, { refName: 'chr8' }), cds: [[0, 300]] },
+    { ...gene('PINX1', 120, { refName: 'chr8' }), cds: [[0, 200]] },
+  ] as GeneModel[]
+  const model = (name: string, bases: number): GeneModel => ({
+    ...gene(name, 5000),
+    cds: [[0, bases]],
+  })
+  const lacks = (...own: GeneModel[]) => names(lacking(reference, own))
+  const NF1 = model('NF1', 980)
+  assert.deepEqual(lacks(NF1, model('PINX1', 196)), [])
+  assert.deepEqual(lacks(model('NF1', 979), model('PINX1', 196)), ['NF1'])
+  // pieces do not add up to a gene, and a whole model beside one does
+  assert.deepEqual(
+    lacks(model('NF1', 500), model('NF1', 500), model('PINX1', 300)),
+    ['NF1'],
+  )
+  assert.deepEqual(lacks(NF1, model('NF1', 41), model('PINX1', 300)), [])
+  assert.deepEqual(lacks(NF1, model('PINX1', 195)), ['PINX1', 'PINX1'])
+  const isPiece = pieceTest(reference)
+  assert.ok(isPiece(model('NF1', 41)))
+  // a model that codes for nothing is no piece, nor is one of a gene that
+  // GRCh38's file lacks
+  assert.ok(!isPiece(pseudogene('NF1', 100)))
+  assert.ok(!isPiece(model('KIR2DS1', 41)))
+})
+
+test('a whole gene takes the place of the pieces in its stretch of the walk', () => {
+  const NF1 = gene('NF1', 1200)
+  const stretch = { refName: 'ctg', start: 100, end: 1300 }
+  // a piece of a transcript that ends before the gene's starts, and one inside it
+  for (const piece of [gene('NF1', 150), gene('NF1', 1200)]) {
+    assert.ok(leaves(piece, [NF1], [stretch]))
+    // the gene fails a test, so another gene is all that was added
+    assert.ok(!leaves(piece, [], [stretch]))
+    assert.ok(!leaves(piece, [gene('RNF135', 1200)], [stretch]))
+    // the gene is added in another stretch of the walk
+    assert.ok(!leaves(piece, [gene('NF1', 8000)], [stretch]))
+    assert.ok(
+      !leaves(
+        piece,
+        [gene('NF1', 8000)],
+        [stretch, { refName: 'ctg', start: 7900, end: 9000 }],
+      ),
+    )
+    assert.ok(!leaves({ ...piece, refName: 'other' }, [NF1], [stretch]))
+  }
+  // a piece off the walk stays beside it
+  assert.ok(!leaves(gene('NF1', 5000), [NF1], [stretch]))
+})
+
+test('a piece of HLA-DRB5 leaves where the walk does not cross the gene', () => {
+  const piece = gene('HLA-DRB5', 1000)
+  const crossed = { refName: 'ctg', start: 20_000, end: 35_000 }
+  assert.ok(leaves(piece, [], [crossed]))
+  assert.ok(leaves(piece, [], []))
+  assert.ok(!leaves(piece, [], [{ ...crossed, start: 900 }]))
+  // no other gene is held to that
+  assert.ok(!leaves(gene('NPIPB4', 1000), [], [crossed]))
+})
+
+test('the walk is asked about the pieces of a gene that is added, and of HLA-DRB5', () => {
+  const added = [gene('NF1', 1200)]
+  assert.ok(mayLeave(gene('NF1', 150), added))
+  assert.ok(mayLeave(gene('HLA-DRB5', 150), added))
+  assert.ok(!mayLeave(gene('CR1', 150), added))
 })
 
 // 30 coding bases in two exons, on the forward strand of a contig from base 100
@@ -155,6 +230,18 @@ test('introns are placed in the transcript from its own start', () => {
   assert.deepEqual(intronsOf(gene('CDK12', 100)), [10])
   assert.deepEqual(intronsOf(gene('CDK12', 100, { strand: '-' })), [20])
   assert.deepEqual(intronsOf({ ...CDK12, exons: [[5000, 5060]] }), [])
+})
+
+test('the longest intron of a gene is the most bases between two of its exons', () => {
+  const model = gene('DMD', 100)
+  assert.equal(longestIntron(model), 30)
+  const exons: [number, number][] = [
+    [840, 860],
+    [100, 110],
+    [900, 950],
+  ]
+  assert.equal(longestIntron({ ...model, exons }), 730)
+  assert.equal(longestIntron({ ...model, exons: [[100, 160]] }), 0)
 })
 
 test('the genes that share coding bases with one are named, on either strand', () => {
@@ -267,12 +354,12 @@ test('Liftoff is not asked for a gene that GRCh38 has twice by mistake', () => {
   assert.ok(isAnnotated(gene('SIK1', 100), [], ['SIK1'], new Set(['SIK1'])))
 })
 
-test('the false copies and the genes they double are read from GENCODE', () => {
+test('where the genes lie, the false copies and the genes they double are read from GENCODE', () => {
   const row = (type: string, start: number, attributes: string) =>
     ['chr21', 'HAVANA', type, start, start + 9, '.', '-', '.', attributes].join(
       '\t',
     )
-  const reader = falseCopyReader()
+  const reader = gencodeGeneReader()
   for (const line of [
     '##gff-version 3',
     row(
@@ -288,4 +375,7 @@ test('the false copies and the genes they double are read from GENCODE', () => {
   }
   assert.deepEqual(reader.copies, [{ refName: 'chr21', start: 0, end: 10 }])
   assert.deepEqual(reader.doubled(), new Set(['CBS']))
+  assert.deepEqual(reader.spans.get('CBS'), [
+    { refName: 'chr21', start: 100, end: 110 },
+  ])
 })

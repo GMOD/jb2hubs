@@ -402,11 +402,15 @@ their version):
     models are compared a strand at a time (2026-12-28). With both strands
     together DDT hid DDTL. The eight loci listed before give the same 9,719
     models either way.
-- **A gene that CAT v1.3 leaves out is added from GRCh38's model, with a score
-  of 1** (`pangenomeMissedGenes.ts`, 2026-12-28). A haplotype's walk crosses
-  about 68 coding genes that its file lacks, CDK12 on 400 of 462 haplotypes, and
-  the lanes drew most of them as a gap. Of 119 on three haplotypes, HPRC's CAT
-  v1.1 had 71.
+- **A gene that CAT v1.3 leaves out or cuts short is added from GRCh38's model,
+  with a score of 1** (`pangenomeMissedGenes.ts`, 2026-12-28). A haplotype's
+  walk crosses about 68 coding genes that its file lacks, CDK12 on 400 of 462
+  haplotypes, and the lanes drew most of them as a gap. Of 119 on three
+  haplotypes, HPRC's CAT v1.1 had 71. Of others CAT has only a piece, a short
+  transcript where it lost the canonical one: NF1 was three exons with 41 coding
+  bases on 398 haplotypes, and DMD a quarter of itself on 137.
+  - A gene is looked for where the file has no coding model of its name with 98%
+    of GRCh38's coding bases, which is what test 3 asks for.
   - A gene is added where five tests hold: the alignment limits of the loci
     above, no coding bases in a gene drawn there, a whole coding sequence, fewer
     differences from this gene than from any other place on GRCh38, and a gene
@@ -420,10 +424,25 @@ their version):
     intron. `windowHit` keeps it in the exon where GRCh38's transcript has no
     intron near. ARMCX4 has one coding exon, and the 242 haplotypes whose files
     lack it have about 410 bases of a repeat there that GRCh38 lacks.
-  - It adds 15,228 rows of 1,286 genes to 460 files, 32 to the median file.
-    NA18747#2 gets 1,094, because CAT v1.3 annotates nothing on two of its
-    contigs. Where Liftoff has a gene of the name, 99% of the models have the
-    coding exons of that gene.
+  - It adds 39,831 rows of 1,532 genes to 460 files, 92 to the median file.
+    NA18747#2 gets 1,168, because CAT v1.3 annotates nothing on two of its
+    contigs.
+  - 24,577 of the rows took the place of 24,749 pieces: those in the same
+    stretch of the haplotype's walk across the gene, not only those that the
+    whole gene overlaps. 4,709 lay beside it. NF1's was of a transcript that
+    starts 1.2 kb past the end of the canonical one, and RBFOX1's lay 420 kb
+    away.
+  - minimap2's longest intron is 200 kb unless it is told otherwise. DMD,
+    RBFOX1, XKR6, SMYD3 and RANBP17 have longer ones and aligned in halves. For
+    such a gene it is the length of the window, since a haplotype's intron can
+    be longer than GRCh38's.
+  - A lone exon of 100 coding bases that CAT names HLA-DRB5, on 69 haplotypes
+    that have HLA-DRB4 in its place, is left out, because their walk crosses the
+    gene 19 kb away. The same rule for every piece would take out real genes.
+    5,650 more pieces of 328 genes lie off their gene's walk, among them MUC20's
+    on 191 haplotypes and NBPF8's on 100. Others are not the gene they are named
+    for: TIMM8A on 115 haplotypes without a chrX is the pseudogene TIMM8AP1, and
+    MT-ND3 on 221 is mitochondrial sequence in a chromosome.
   - FGFR1's ninth intron starts with GA, and minimap2 skips four bases to start
     it at a GT. The exon before it ended four bases late, and test 3 refused the
     gene on 214 haplotypes. `windowHit` counts what an alignment skips beside an
@@ -434,11 +453,23 @@ their version):
     lost in part or whole (KRTAP9-6, BTNL3), or are segments of antibody genes.
     MUC19, missing on 400 haplotypes, aligns without a whole reading frame, and
     nobody has looked into why.
+  - What is still wrong was counted on 2026-12-29 by code apart from the
+    build's, for every coding gene on every haplotype. The files' README has the
+    count, and `known-issues.tsv` beside it each case. Some causes are known.
+    RNF215 stays a piece on 276 haplotypes because minimap2 skips four of its
+    exons, on GRCh38 itself too. TTC34 does on 345: on 299 the walk crosses it
+    in two stretches, about 300 kb apart. MSH5 does on 69, as near to
+    MSH5-SAPCD1 as to itself. GPX1, SELENON and SELENOH read a stop codon as
+    selenocysteine and UFSP1 starts with CTG, so they fail test 3 on every
+    haplotype. HG00272 has no walk, and keeps its pieces.
   - A Liftoff file is 1.4 GB of GFF3 without an index. Its genes are sorted, so
     `pangenomeLiftoffAt.ts` finds a place by halving the file with range
     requests.
   - A rebuild from the published files drops the rows with a score of 1 and
-    looks for the genes again. The page and the config use no score.
+    looks for the genes again. The pieces that gave way are not in those files,
+    so rules that add fewer genes would leave gaps there, and need a full build.
+    Its work dir keeps the pieces, in `annotated/`. The page and the config use
+    no score.
 
 Checked on 2026-10-16 by mapping each GRCh38 gene to the haplotype with minimap2
 and comparing with the models: GSTM1 (HG00128#1, HG01243#1 present; HG00097#1,

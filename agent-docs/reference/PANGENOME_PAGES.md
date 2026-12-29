@@ -2276,7 +2276,8 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
   too, and was a gene that 250 files lacked.
 - **CAT leaves out whole genes too**, and the same step now adds them, with a
   score of 1 (2026-12-28, PANGENOME_PORTAL.md). GSTT1's page drew no DDT on
-  three of its seven lanes, and all three chromosomes have it.
+  three of its seven lanes, and all three chromosomes have it. A gene that CAT
+  cuts short, as it does NF1 to 41 coding bases, is put back whole the same way.
 
 Then `upload.sh` publishes the config. `pangenomePanels.test.ts` fails if a
 haplotype the lane track maps has no gene track.

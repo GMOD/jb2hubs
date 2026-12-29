@@ -31,15 +31,17 @@
 # needs minimap2).
 #
 # CAT v1.3 leaves out about 68 of the coding genes that a haplotype's walk
-# crosses, CDK12 on 400 of 462 haplotypes. After the files are built,
+# crosses, CDK12 on 400 of 462 haplotypes, and has only a piece of others: NF1 was
+# three exons with 41 coding bases on 400. After the files are built,
 # website/src/pangenome/build/generatePangenomeMissedGenes.ts looks for those genes in
 # all haplotypes at once and adds the ones that pass the five tests of
 # website/src/pangenome/build/pangenomeMissedGenes.ts, with a score of 1 where every
-# other row has 0. Of 119 genes that v1.3 leaves out of three haplotypes, HPRC's
-# CAT v1.1 had 71.
-# It range-reads the haplotypes' bases at the genes (1.2 GB) and HPRC's Liftoff
-# annotations, 1.4 GB files without an index (8 GB), and keeps 2.5 GB in the
-# work dir, 1 GB of it GRCh38.
+# other row has 0. They take the place of the pieces, which stay in
+# <work dir>/annotated/. Of 119 genes that v1.3 leaves out of three haplotypes,
+# HPRC's CAT v1.1 had 71.
+# It range-reads the haplotypes' bases at the genes, 6.6 GB as text, and HPRC's
+# Liftoff annotations, 1.4 GB files without an index, and keeps what it reads in
+# the work dir with GRCh38, 1 GB.
 #
 # CAT can put one copy's name on another, as RHD on RHCE across the inversion
 # between them, so website/src/pangenome/build/pangenomeGeneNames.ts names SMN, C4,
@@ -63,14 +65,17 @@
 #   PUBLISH=0       build and write the README, then stop before the sync
 #   FROM_PUBLISHED=1  start from the gene files published now, in place of the
 #                   CAT and Liftoff annotations they were reduced from: about
-#                   6 GB of disk and no build box. It finds the locus genes,
+#                   11 GB of disk and no build box. It finds the locus genes,
 #                   names the genes and finds those CAT leaves out again, which
-#                   is all that a change to pangenomeLocusGenes.ts,
-#                   pangenomeGeneNames.ts or pangenomeMissedGenes.ts changes. A
-#                   change to pangenomeGeneModels.ts needs the full build. It
-#                   gave seven haplotypes the bytes a full build gives them.
-#                   It publishes nothing: it lists the files whose genes
-#                   changed in <work dir>/changed.txt, to copy up by hand.
+#                   is all that a change to pangenomeLocusGenes.ts or
+#                   pangenomeGeneNames.ts changes. The pieces that whole genes
+#                   took the place of are not in the published files, so a change
+#                   to pangenomeMissedGenes.ts that adds fewer genes leaves gaps
+#                   where they were. That needs the full build, as a change to
+#                   pangenomeGeneModels.ts does. Seven haplotypes got the bytes
+#                   that a full build gives them. Nothing is published: the files
+#                   whose genes changed are listed in <work dir>/changed.txt, to
+#                   copy up by hand.
 set -euo pipefail
 cd "$(dirname "$0")"
 source ../../lib/common.sh
@@ -112,7 +117,7 @@ for tool in minimap2 samtools; do
     exit 1
   fi
 done
-mkdir -p "$WORK/raw" "$WORK/published" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus" "$WORK/missed"
+mkdir -p "$WORK/raw" "$WORK/published" "$WORK/annotated" "$WORK/genes" "$WORK/stamps" "$WORK/walks" "$WORK/locus" "$WORK/missed"
 exec > >(tee -a "$WORK/build.log") 2>&1
 log "Building gene models in $WORK"
 
@@ -200,12 +205,12 @@ build_genes() {
   if [ "$source" = liftoff ]; then
     raw="$WORK/raw/$assembly.${url##*/}"
   fi
-  local out="$WORK/genes/$assembly.genes.bed.gz"
+  local out="$WORK/annotated/$assembly.genes.bed.gz"
   local stamp="$WORK/stamps/$assembly.converter" built=''
   if [ -f "$stamp" ]; then
     read -r built <"$stamp"
   fi
-  if [ "$FROM_PUBLISHED" = 0 ] && [ -f "$out" ] && [ -f "$out.tbi" ] && [ "$built" = "$BUILD_STAMP" ]; then
+  if [ "$FROM_PUBLISHED" = 0 ] && [ -f "$out" ] && [ "$built" = "$BUILD_STAMP" ]; then
     return
   fi
   if [ "$FROM_PUBLISHED" = 1 ]; then
@@ -233,7 +238,11 @@ build_genes() {
     --bases "$WORK/bases" \
     --haplotype "${assembly%.*}#${assembly##*.}" |
     LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$out.part"
-  index_genes "$out"
+  if [ "$(bgzip -dc "$out.part" | wc -l)" = 0 ]; then
+    echo "$assembly: the converter wrote no gene models; not stamping it" >&2
+    return 1
+  fi
+  mv "$out.part" "$out"
   echo "$BUILD_STAMP" >"$stamp"
 }
 export -f build_genes
@@ -282,22 +291,38 @@ fi
 } |
   xargs -P "$JOBS" -n 3 bash -c 'build_genes "$@"' _
 
-# The genes CAT leaves out, found anew each time: an earlier run's have a score
-# of 1 in the files
+# The genes that CAT leaves out or cuts short, found anew each time. annotated/
+# keeps the pieces that leave
 MISSED="$WORK/missed/genes.tsv"
 node --no-warnings=ExperimentalWarning "$MISSED_GENERATOR" \
-  "$WALKS" "$GENCODE" "$GRCH38" "$WORK/genes" "$WORK/missed" >"$MISSED.part"
+  "$WALKS" "$GENCODE" "$GRCH38" "$REFERENCE_GENES" "$WORK/annotated" \
+  "$WORK/missed" >"$MISSED.part"
 mv "$MISSED.part" "$MISSED"
 
 add_missed() {
   set -euo pipefail
   local assembly=$1
   local out="$WORK/genes/$assembly.genes.bed.gz"
-  {
-    bgzip -dc "$out" | awk -F'\t' '$5 == 0'
-    awk -F'\t' -v assembly="$assembly" '$1 == assembly' "$MISSED" | cut -f2-
-  } | LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$out.part"
-  if cmp -s <(bgzip -dc "$out") <(bgzip -dc "$out.part"); then
+  awk -F'\t' -v assembly="$assembly" '
+    NR == FNR {
+      if ($1 == assembly) {
+        row = substr($0, length($1 FS $2 FS) + 1)
+        if ($2 == "+") { print row } else { leaves[row] = 1 }
+      }
+      next
+    }
+    $0 in leaves { leaves[$0] = 0; next }
+    { print }
+    END {
+      for (row in leaves) {
+        if (leaves[row]) {
+          print assembly " has no such row: " row >"/dev/stderr"
+          exit 1
+        }
+      }
+    }' "$MISSED" <(bgzip -dc "$WORK/annotated/$assembly.genes.bed.gz") |
+    LC_ALL=C sort -k1,1 -k2,2n | bgzip -c >"$out.part"
+  if [ -f "$out" ] && cmp -s <(bgzip -dc "$out") <(bgzip -dc "$out.part"); then
     rm "$out.part"
   else
     index_genes "$out"
@@ -408,24 +433,26 @@ $(cat "$WORK/locus/summary.txt")
 - KIR2DL5 stands for KIR2DL5A and KIR2DL5B, whose coding sequences one base
   tells apart. Which it is, its place in the cluster says.
 
-Genes CAT leaves out
---------------------
+Genes CAT leaves out or cuts short
+----------------------------------
 
 CAT v1.3 leaves out coding genes that GRCh38 and the haplotype both have, CDK12
-on 400 of 462 haplotypes. website/src/pangenome/build/generatePangenomeMissedGenes.ts
-adds them with a score of 1, in column 5. Every other row has a score of 0, and
-is from the annotation or from one of the loci above.
+on 400 of 462 haplotypes. Of others it has only a piece, a short transcript where
+it lost the canonical one: NF1 was three exons with 41 coding bases on 400.
+website/src/pangenome/build/generatePangenomeMissedGenes.ts adds the whole gene
+with a score of 1, in column 5. Every other row has a score of 0, and is from the
+annotation or from one of the loci above.
 
 $(cat "$WORK/missed/summary.txt")
 
 It looks for each coding gene of GRCh38.genes.bed.gz, except those of chrM and
-chrY, in the haplotypes whose file has no coding model of that name. GRCh38's
-transcript is spliced onto the haplotype's assembly where its walk in the graph
-crosses the gene, as for the loci above, and the model is that alignment. Where
-the haplotype has more sequence inside an exon, that sequence is part of the
-exon. What the alignment skips beside an intron is part of the intron, as at
-FGFR1's ninth, which starts with GA where most start with GT. The gene is added
-where all of these hold:
+chrY, in the haplotypes whose file has no coding model of that name with 98% of
+GRCh38's coding bases. GRCh38's transcript is spliced onto the haplotype's
+assembly where its walk in the graph crosses the gene, as for the loci above, and
+the model is that alignment. Where the haplotype has more sequence inside an exon,
+that sequence is part of the exon. What the alignment skips beside an intron is
+part of the intron, as at FGFR1's ninth, which starts with GA where most start
+with GT. The gene is added where all of these hold:
 
 1. It aligns at 95% identity or more over 90% of the transcript.
 2. None of its coding bases are in a coding gene that the file has there. A gene
@@ -450,6 +477,16 @@ where all of these hold:
    none. GENCODE gives the false copies the gene_type "artifact", and test 4
    leaves those copies out.
 
+The gene takes the place of the pieces of its name in the same stretch of the
+haplotype's walk across it. They need not overlap it: NF1's was of a transcript
+that starts 1.2 kb past the end of the one drawn. Where a test fails the piece
+stays. A lone exon of 100 coding bases that CAT calls HLA-DRB5, on 69 haplotypes
+that have HLA-DRB4 in its place, is left out.
+
+A rebuild from these files looks for each of these genes again, and gives the same
+files. The pieces that gave way are not in them, so rules that add fewer genes
+would leave gaps there, and need a full build from CAT's annotations.
+
 Of 119 genes that v1.3 leaves out of three haplotypes, HPRC's CAT v1.1 had 71.
 HG002 gets no gene here, because its one annotation is Liftoff's.
 
@@ -458,9 +495,8 @@ What these miss, because CAT does:
 - A gene that fails one of the five tests above, as MUC19 does on 400 haplotypes.
 - A gene that the haplotype has where its walk in the graph does not cross it. On
   20 haplotypes TTLL2 is turned round, 140 kb away.
-- A further copy of a gene outside the loci above, since a gene is added only to
-  a file that has none of its name. Count copies from these files at those loci
-  alone.
+- A further copy of a gene outside the loci above, since a gene is looked for only
+  where a file has none whole. Count copies from these files at those loci alone.
 - A gene only GRCh38's alt contigs hold, outside the loci above, has no model
   of its own. A copy of one is labelled with whichever GRCh38 paralog CAT
   projected onto it.
@@ -469,6 +505,55 @@ What these miss, because CAT does:
   KIR2DL2 is KIR2DL3.
 - An extra copy CAT calls a novel isoform of a neighbouring gene has no model:
   HG01346#1's second GSTM1 is a "GSTM2" putative_novel_isoform.
+
+What is still wrong, counted
+----------------------------
+
+On 29 December 2026 each of GRCh38's 19,843 coding genes was looked for on each
+of these 464 haplotypes, by code apart from the build's: in these files, and where
+a file does not draw the gene whole in its place, in the haplotype's own bases.
+The haplotype's walk crosses or skips the gene in 9,082,165 cases:
+
+  9,011,801  right
+     56,519  right too: the haplotype does not have the gene whole
+      4,838  a piece is drawn, and the haplotype has the whole gene
+      3,223  not drawn, and the haplotype has it
+      1,473  drawn under the name of a gene much like it
+      4,311  can't tell: two genes are too alike, or the assembly breaks there
+
+known-issues.tsv, beside this file, has each case of the last four. By gene,
+with the number of haplotypes:
+
+- A piece:
+  SELENON 460, SELENOH 460, GPX1 460, UFSP1 460, CTRB1 411, RNF215 276, SPINK14
+  238, SIRPB1 183, TCAF2 178, ANKRD36B 173, GHR 142, NOMO2 127, PSG9 96, MISFA
+  93, NBPF14 78, MSH5 69, LPA 67, AKR1C8 51, TTC34 38, KSR1 34, NSF 33, NPIPB5
+  33, IGHG3 26, NPIPB3 25, and 627 of 247 other genes
+- Not drawn:
+  MUC19 111, KRTAP9-8 98, IGHD3OR15-3A 81, IGHD5OR15-5A 76, IGHD4OR15-4A 76,
+  IGHD2OR15-2A 76, IGHD1OR15-1A 76, SPDYE8 71, H2AB3 62, DMRTC1 61, PRR20E 56,
+  OPN1MW2 50, CT47A3 49, NPIPB5 47, CT47A4 46, NUDT4B 45, AP1B1 45, ARL17A 34,
+  CT45A1 32, NBPF1 32, TCAF2 30, FAM86B2 27, CT47A11 27, DEFB108C 27, and 1,888
+  of 742 other genes
+- Another name:
+  TMEM191C 242 (as TMEM191B), NOMO3 188 (as NOMO1), FAM86B2 149 (as FAM86B1),
+  NPIPB12 109 (as NPIPB13), PGA3 77 (as PGA4), NPIPB3 50 (as NPIPB5), GOLGA6B
+  46 (as GOLGA6A), OR2T5 37 (as OR2T29), OR2T2 36 (as OR2T35), CNTNAP3 28 (as
+  CNTNAP3C), GOLGA8R 27 (as GOLGA8O), GOLGA8O 25 (as GOLGA8R), OR51A4 24 (as
+  OR51A2), EIF3C 23 (as EIF3CL), GOLGA8M 22 (as GOLGA8J), OR2T3 21 (as OR2T34),
+  NBPF14 21 (as NBPF10), GOLGA8Q 17 (as GOLGA8O), NPIPA1 16 (as NPIPA8), CKMT1A
+  15 (as CKMT1B), GTF2H2C 13 (as GTF2H2), NPIPB5 13 (as NPIPB13), UPK3BL2 11
+  (as UPK3BL1), LGALS9B 11 (as LGALS9C), and 252 of 110 other genes
+- Can't tell:
+  DEFB107B 388, OR4F16 260, OR2T5 252, DEFB109B 235, DEFB130B 195, TP53TG3C
+  193, CT47A3 186, CT47A2 177, CT47A4 174, SPDYE11 96, NXF2 88, TP53TG3E 81,
+  GOLGA8F 80, SPDYE17 67, SPDYE8 67, PRAMEF25 64, SPDYE14 63, DEFB106B 61, F8A2
+  60, PRR20D 59, DEFB104B 55, PRR20B 48, CT47A7 48, CSNK1E 42, and 1,272 of 292
+  other genes
+
+The count does not see two genes much alike that are both drawn whole, each under
+the other's name; a further copy of a gene; chrY; or a gene that the haplotype's
+walk does not reach, as where its contig ends.
 
 HG002
 -----
