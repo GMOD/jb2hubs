@@ -518,19 +518,20 @@ const { pathsOfWindow, walkFile } =
 const { FOLD_BELOW_BP } =
   await import('../website/src/pangenome/pangenomeGraphLayout.ts')
 for (const { id, walksUrl, eventsUrl, graphBrowser } of PANGENOME_DATASETS) {
-  if (walksUrl) {
-    const [{ name }] = graphBrowser.chromosomes
+  // one request reads a sequence's paths, and none is decoded here
+  for (const { name } of walksUrl ? graphBrowser.chromosomes : []) {
     try {
       const paths = await pathsOfWindow(
         walkFile(walksUrl, eventsUrl),
         { chrom: name, start: 0, end: 1 },
         FOLD_BELOW_BP,
+        [],
       )
       if (!paths) {
         listProblems.push(`${id}: the graph can't be folded from ${eventsUrl}`)
       }
     } catch (e) {
-      listProblems.push(`${id}: ${String(e)}`)
+      listProblems.push(`${id} ${name}: ${String(e)}`)
     }
   }
 }

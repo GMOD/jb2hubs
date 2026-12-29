@@ -117,7 +117,7 @@ export const runsOfWindow = (
 
 // The window's walks as runs without their changes under `foldBelowBp`, from
 // the events file, which holds every haplotype's path that way: HLA-DRB1's
-// 114 kb fold in a quarter of the CPU time that the walk file's do, where each
+// 114 kb fold in a third of the CPU time that the walk file's do, where each
 // walk is rebuilt step by step. Undefined where the file has no paths to fold
 // at that size: it holds changes from a larger one, or joins them by another
 // distance than the fold does.

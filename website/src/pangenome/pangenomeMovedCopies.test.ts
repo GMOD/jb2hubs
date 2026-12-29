@@ -7,16 +7,19 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 import { figureSvg } from '@jbrowse/bandage-core/figure'
+import { APART_BP } from '@jbrowse/graph-fold'
 
 import { regionAnswer } from './pangenomeAnswer.ts'
 import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
 import { PATHS_REQUEST_MS } from './pangenomeDeadlines.ts'
+import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import {
   movedCopiesOf,
   movedCopiesReader,
   movedPieces,
 } from './pangenomeMovedCopies.ts'
 import { formsErrorNote } from './pangenomeProse.ts'
+import { pathsOfWindow } from './pangenomeWalkCut.ts'
 import { walkFileForms } from './pangenomeWalkForms.ts'
 
 import type { Departure } from '@gmod/gfa-tabix'
@@ -143,19 +146,23 @@ test('where the list is not there, is broken or is of another graph, the page sa
 
 // The graph the worker folds over a window, from the paths in `eventsUrl` where
 // it can
-async function foldedFrom(eventsUrl: string, walks = WALKS) {
+async function foldedFrom(
+  eventsUrl: string,
+  walks = WALKS,
+  haplotypes = ['REF#1', 'GONE#1', 'FAR#1', 'TURN#1'],
+  region = { chrom: 'c', start: 1000, end: 11_500 },
+) {
   Object.assign(globalThis, {
     self: { addEventListener: () => {}, postMessage: () => {} },
   })
   const { painted } = await import('./pangenomeGraphLayout.worker.ts')
-  const haplotypes = ['REF#1', 'GONE#1', 'FAR#1', 'TURN#1']
   // the worker keeps what it read of a window by its walk file's url
   const walksUrl = `${base}/${walks}?${encodeURIComponent(eventsUrl)}`
   const { folded, fromPaths, abridged } = await painted(
     {
       walksUrl,
       eventsUrl,
-      region: { chrom: 'c', start: 1000, end: 11_500 },
+      region,
       layout: 'stress',
       genes: [],
       haplotypes,
@@ -165,8 +172,19 @@ async function foldedFrom(eventsUrl: string, walks = WALKS) {
     },
     haplotypes,
   )
+  // which way each thread reads each node it is on, by its first walk
+  const { pathVisits: visits } = folded
+  const strands = (visits?.paths ?? []).map((name, i) =>
+    [
+      name,
+      ...Array.from(visits!.path).flatMap((path, j) =>
+        path === i ? [visits!.reversed[j]] : [],
+      ),
+    ].join(' '),
+  )
   return {
     fromPaths,
+    strands: strands.toSorted(),
     abridged,
     nodes: folded.nodes
       .map(({ length, stable, carriers }) => ({
@@ -202,6 +220,61 @@ test("the graph is folded from the walk file where the paths are another walk fi
   )
   assert.equal(other.fromPaths, false)
   assert.ok(other.threads.length > 1)
+})
+
+// COPY reads 100 kb of the window, goes on past it, and comes back the other way
+test('a haplotype that comes back over the window turned round is two threads from the paths too', async () => {
+  const walks = 'copies.R.walks.gz'
+  const from = (eventsUrl: string) =>
+    foldedFrom(eventsUrl, walks, ['REF#1', 'DEL#1', 'COPY#1'], {
+      chrom: 'c',
+      start: 110_000,
+      end: 190_000,
+    })
+  const paths = await from(`${base}/${walks}.paths.events.gz`)
+  const cut = await from(`${base}/none.events.gz`)
+  assert.equal(paths.fromPaths, true)
+  assert.equal(cut.fromPaths, false)
+  assert.deepEqual(paths.threads, cut.threads)
+  assert.deepEqual(paths.strands, cut.strands)
+  assert.ok(paths.strands.some(s => /^COPY\S* .* ?1$/.test(s)))
+})
+
+test('the graph is folded from the walk file over a hole in the reference, which a fold of the paths refuses', async t => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const walks = 'hole.R.walks.gz'
+  const holed = await foldedFrom(`${base}/${walks}.paths.events.gz`, walks, [
+    'REF#1',
+    'REF#2',
+    'GONE#1',
+  ])
+  assert.equal(holed.fromPaths, false)
+  assert.ok(holed.threads.length > 1)
+  assert.ok(
+    warned.mock.calls.some(c =>
+      /paths\.events\.gz: \S/.test(String(c.arguments[0])),
+    ),
+  )
+})
+
+test('paths that join changes by another distance than the fold, or lack those it draws, are not read', async () => {
+  const region = { chrom: 'c', start: 1000, end: 11_500 }
+  const read = (header: { apart: number; floor: number } | undefined) => {
+    const walks = new WalkFile({
+      walksPath: fixture(WALKS),
+      eventsPath: fixture(`${WALKS}.paths.events.gz`),
+    })
+    walks.getLinesHeader = () =>
+      Promise.resolve(header && { ...header, nRuns: undefined })
+    return pathsOfWindow(walks, region, FOLD_BELOW_BP)
+  }
+  assert.ok(await read({ apart: APART_BP, floor: FOLD_BELOW_BP }))
+  assert.equal(await read({ apart: APART_BP + 1, floor: 1000 }), undefined)
+  assert.equal(
+    await read({ apart: APART_BP, floor: FOLD_BELOW_BP + 1 }),
+    undefined,
+  )
+  assert.equal(await read(undefined), undefined)
 })
 
 test("the graph is folded from the walk file where the paths' server stalls", async t => {

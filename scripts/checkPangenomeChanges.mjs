@@ -1062,7 +1062,7 @@ const blind =
 // here
 const drawnWindows = results.filter(r => r.fromPaths !== undefined)
 const pathsUnread =
-  !wanted && drawnWindows.length > 0 && !drawnWindows.some(r => r.fromPaths)
+  drawnWindows.length > 0 && !drawnWindows.some(r => r.fromPaths)
     ? [`no window is drawn from the haplotypes' paths, ${DATASET.eventsUrl}`]
     : []
 

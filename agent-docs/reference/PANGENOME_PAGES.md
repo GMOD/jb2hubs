@@ -1558,9 +1558,10 @@ with a change the graph can place. Clicking a row relights the same drawing.
   (`pathsOfWindow`) and the worker folds them with `foldThreadRuns`, given
   `ownRuns`: without those no gene on a loop is named.
   - **It is the same graph.** On 2026-12-29, over 27 windows of human, fly, dog
-    and Arabidopsis, every thread held the same haplotypes and every change had
-    the same place and size. The first and last nodes end 1 kb past the window,
-    where the cut's go on to the end of a node, up to 452 bp further
+    and Arabidopsis, and by a reviewer over 140 of human, fly and rice, every
+    thread held the same haplotypes and every change had the same place and
+    size. The first and last nodes end 1 kb past the window, where the cut's go
+    on to the end of a node, up to 452 bp further
   - **CPU time in Node on a busy laptop**, all but the rows: HLA-DRB1's 114 kb
     15.5 s from the walk file and 5.2 from the paths, GSTT1 8.1 and 0.4, CFHR
     6.8 and 1.2, HBA 3.8 and 0.4, a 5 kb window 0.9 and 0.2
@@ -1569,6 +1570,13 @@ with a change the graph can place. Clicking a row relights the same drawing.
     `check-pangenome-changes` fails where no window is drawn from the paths, and
     `check-pangenome-assets` where a dataset's file can't be
   - No walk is abridged in the paths, so a window drawn from them lists none
+  - **A piece of the reference is as thick as the threads over it.** The cut
+    counted the haplotypes that step on it, and the paths can't say which skip a
+    piece in a change under 1 kb, so such a piece is drawn a little thicker than
+    before: fly chr2R:4,249,229 has 476 bp that 7 of 27 have
+  - **The first window on a sequence fetches its paths whole,** 1 MB on average
+    and 1.5 MB on human chr1. A small window saves under a second of computing,
+    so on a slow connection it can come later than from the walk file
 - **The cut reads the walk file** (`walksUrl`, `gfa-to-tabix --walks`), the file
   the lanes fold's track reads. `pangenomeWalkCut.ts` cuts it with gfa-tabix's
   `WalkFile.getGraphForRange` with `contained: true` (walk format 8), and

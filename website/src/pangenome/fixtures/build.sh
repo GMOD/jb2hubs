@@ -22,8 +22,11 @@ build reach reach.R.gfa --refs R --tile 1000
 build copies copies.R.gfa --refs R --tile 1000
 build unknown unknown.GRCh38.gfa --refs GRCh38 --tile 65536
 build moved moved.R.gfa --refs R --tile 1000
+build hole hole.R.gfa --refs R --tile 1000
 # the haplotypes' paths, by gfa-to-tabix 6.9.0 or later
-"$B" events moved.R.walks.gz -o moved.R.walks.gz.paths
+for walks in moved copies hole; do
+  "$B" events "$walks.R.walks.gz" -o "$walks.R.walks.gz.paths"
+done
 # FAR has 2000-5000 at 10000, and TURN has it in its own place, turned round
 {
   echo "# graph:Z:$(grep -o 'graph:Z:[0-9a-f]*' moved.R.walks.gz.idx | cut -d: -f3) reference:Z:R"

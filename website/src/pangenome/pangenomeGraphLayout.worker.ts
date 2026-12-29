@@ -228,11 +228,16 @@ async function foldedPaths(
       haplotypes,
     )
     const fold = paths && foldRuns(paths, nameOf(region))
-    return fold?.folded ? fold : undefined
+    if (fold?.folded) {
+      return fold
+    }
+    console.warn(
+      `the graph is drawn without ${eventsUrl}: ${fold ? fold.reason : 'it has no paths to fold at this size'}`,
+    )
   } catch (e) {
     console.warn(`the graph is drawn without ${eventsUrl}`, e)
-    return undefined
   }
+  return undefined
 }
 
 // The window folded from the haplotypes' paths, else the walk file's cut, or
