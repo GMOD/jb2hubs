@@ -26,12 +26,7 @@ import {
   graphLeavesOutMany,
   refusedPicks,
 } from './pangenomeComplex.ts'
-import {
-  ANSWER_DEADLINE_MS,
-  PATIENT_ANSWER_DEADLINE_MS,
-  PATIENT_WALK_FORMS_DEADLINE_MS,
-  WALK_FORMS_DEADLINE_MS,
-} from './pangenomeDeadlines.ts'
+import { ANSWER_DEADLINE_MS, SLOW_READ_S } from './pangenomeDeadlines.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
 import {
@@ -61,9 +56,9 @@ class Dropped extends Error {
   }
 }
 
-function deadlineMessage(e: unknown, deadlineMs: number) {
+function deadlineMessage(e: unknown) {
   return cancelled(e)
-    ? `No answer in ${deadlineMs / 1000} s; try again.`
+    ? `No answer in ${ANSWER_DEADLINE_MS / 1000} s; try again.`
     : e instanceof Error
       ? e.message
       : String(e)
@@ -117,17 +112,15 @@ function Answer({
   asked,
   dataset,
   focus,
-  patient,
   onFocus,
-  onKeepReading,
+  onRead,
 }: {
   answer: RegionAnswer
   asked: string
   dataset: PangenomeDataset
   focus: string
-  patient: boolean
   onFocus: (haplotype?: string) => void
-  onKeepReading: () => void
+  onRead: () => void
 }) {
   const [expand, setExpand] = useState<string[]>([])
   const [layoutParam, setLayout] = useUrlState('layout', 'stress')
@@ -400,18 +393,15 @@ function Answer({
           )}
           {answer.formsError && (
             <div className="ui-unread">
-              <p className="ui-note">
-                {formsErrorNote(answer.formsError, patient)}
-              </p>
-              {answer.formsError.name === 'WalkFormsTooSlow' && !patient && (
+              <p className="ui-note">{formsErrorNote(answer.formsError)}</p>
+              {answer.formsError.name === 'WalkFormsStopped' && (
                 <p className="ui-actions">
                   <button
                     type="button"
                     className="ui-btn-secondary"
-                    onClick={onKeepReading}
+                    onClick={onRead}
                   >
-                    Keep reading, up to{' '}
-                    {PATIENT_WALK_FORMS_DEADLINE_MS / 60_000} min
+                    Read it
                   </button>
                 </p>
               )}
@@ -441,36 +431,15 @@ function useSecondsSinceMount() {
   return seconds
 }
 
-function ReadingClock({ patient }: { patient: boolean }) {
-  const elapsed = useSecondsSinceMount()
-  const limit =
-    (patient ? PATIENT_WALK_FORMS_DEADLINE_MS : WALK_FORMS_DEADLINE_MS) / 1000
-  return (
-    <>
-      <span
-        className="ui-hint"
-        aria-hidden="true"
-      >
-        {elapsed} s of up to {limit} s
-      </span>
-      <progress
-        value={Math.min(elapsed, limit)}
-        max={limit}
-        aria-hidden="true"
-      />
-    </>
-  )
-}
-
 function ReadingStatus({
   progress,
-  patient,
   onStop,
 }: {
   progress?: WalkFormsProgress
-  patient: boolean
   onStop: () => void
 }) {
+  const elapsed = useSecondsSinceMount()
+  const slow = progress !== undefined && elapsed >= SLOW_READ_S
   return (
     <div
       className="ui-reading"
@@ -482,9 +451,16 @@ function ReadingStatus({
       />
       <div className="ui-reading-text">
         <span>{readingStage(progress)}…</span>
-        {progress && <ReadingClock patient={patient} />}
+        {progress && (
+          <span className="ui-hint">
+            <span aria-hidden="true">
+              {elapsed} s{slow && '. '}
+            </span>
+            {slow && 'A window like this can take a minute on a busy device.'}
+          </span>
+        )}
       </div>
-      {patient && (
+      {slow && (
         <button
           type="button"
           className="ui-btn-secondary"
@@ -602,14 +578,13 @@ export default function PangenomeRegionBox({
   })
   const [row, setRow] = useUrlState('row', '')
   const question = useRef<AbortController | undefined>(undefined)
-  const [patientFor, setPatientFor] = useState('')
-  const patient = patientFor === asked
-  const readKey = `${asked} ${patient}`
+  const [stoppedFor, setStoppedFor] = useState('')
+  const stopped = stoppedFor === asked
+  const readKey = `${asked} ${stopped}`
   const [heard, setHeard] = useState<{
     readKey: string
     progress: WalkFormsProgress
   }>()
-  const deadlineMs = patient ? PATIENT_ANSWER_DEADLINE_MS : ANSWER_DEADLINE_MS
   const {
     data: answer,
     error,
@@ -617,7 +592,7 @@ export default function PangenomeRegionBox({
     isValidating,
     mutate,
   } = useSWRImmutable(
-    asked ? ['pangenome-region', dataset.id, asked, patient] : null,
+    asked ? ['pangenome-region', dataset.id, asked, stopped] : null,
     ([, , text]) => {
       question.current?.abort()
       const asking = new AbortController()
@@ -626,9 +601,12 @@ export default function PangenomeRegionBox({
         dataset,
         examples,
         text,
-        AbortSignal.any([asking.signal, AbortSignal.timeout(deadlineMs)]),
+        AbortSignal.any([
+          asking.signal,
+          AbortSignal.timeout(ANSWER_DEADLINE_MS),
+        ]),
         {
-          patient,
+          stopped,
           onProgress: progress => {
             if (question.current === asking) {
               setHeard({ readKey, progress })
@@ -638,21 +616,29 @@ export default function PangenomeRegionBox({
       ).catch((e: unknown) => {
         throw asking.signal.aborted
           ? new Dropped()
-          : new Error(deadlineMessage(e, deadlineMs), { cause: e })
+          : new Error(deadlineMessage(e), { cause: e })
       })
     },
     LIVE_QUERY,
   )
-  // The same question again retries it, once its read has ended.
+  // Ends the read in progress. A question that SWR holds an answer to runs no
+  // fetcher, so the next one can't be left to end it.
+  const drop = () => {
+    question.current?.abort()
+    setHeard(undefined)
+  }
+  // The same question again retries it, once its read has ended, and reads one
+  // that was stopped.
   const ask = (raw: string) => {
     const text = raw.trim()
-    if (text === asked) {
+    if (text === asked && !stopped) {
       if (!isValidating) {
         void mutate()
       }
     } else if (text) {
+      drop()
       setRow('')
-      setPatientFor('')
+      setStoppedFor('')
       setAsked(text)
     }
   }
@@ -681,10 +667,9 @@ export default function PangenomeRegionBox({
         <ReadingStatus
           key={readKey}
           progress={heard?.readKey === readKey ? heard.progress : undefined}
-          patient={patient}
           onStop={() => {
-            question.current?.abort()
-            setPatientFor('')
+            drop()
+            setStoppedFor(asked)
           }}
         />
       )}
@@ -712,12 +697,11 @@ export default function PangenomeRegionBox({
           asked={asked}
           dataset={dataset}
           focus={row}
-          patient={patient}
           onFocus={haplotype => {
             setRow(haplotype ?? '')
           }}
-          onKeepReading={() => {
-            setPatientFor(asked)
+          onRead={() => {
+            setStoppedFor('')
           }}
         />
       )}

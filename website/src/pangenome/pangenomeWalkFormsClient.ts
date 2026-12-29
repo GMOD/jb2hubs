@@ -25,6 +25,14 @@ export class WalkFormsTooSlow extends Error {
   }
 }
 
+// The reader stopped the read, so the answer comes without its rows.
+export class WalkFormsStopped extends Error {
+  constructor() {
+    super('the reader stopped the read')
+    this.name = 'WalkFormsStopped'
+  }
+}
+
 // The worker's read of the walk file's index serves the next question: HPRC's
 // is 1.3 MB.
 export const walkFormsClient = (

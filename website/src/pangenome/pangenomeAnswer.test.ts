@@ -47,24 +47,45 @@ async function refusingServer() {
   return { base, asked, close: () => server.close() }
 }
 
+const servedFrom = (base: string) => ({
+  ...HPRC_DATASET,
+  walksUrl: `${base}/walks.gz`,
+  svStatesUrl: undefined,
+  svStatesCalls: undefined,
+  reference: {
+    ...HPRC_DATASET.reference,
+    geneGffUrl: `${base}/genes.gff3.gz`,
+  },
+})
+
 test('a walk file the server refuses keeps the launches', async t => {
   const server = await refusingServer()
   t.after(server.close)
-  const dataset = {
-    ...HPRC_DATASET,
-    walksUrl: `${server.base}/walks.gz`,
-    svStatesUrl: undefined,
-    svStatesCalls: undefined,
-    reference: {
-      ...HPRC_DATASET.reference,
-      geneGffUrl: `${server.base}/genes.gff3.gz`,
-    },
-  }
+  const dataset = servedFrom(server.base)
   const answer = await regionAnswer(dataset, [], 'chr16:170,001-180,000')
   assert.deepEqual(answer.formsError, { name: 'HttpError', zoomHelps: true })
   assert.equal(answer.reading, undefined)
   assert.ok(answer.launches.length > 0)
   assert.ok(server.asked.some(url => url.startsWith('/walks')))
+})
+
+test('a window whose read the reader stopped asks for no walks and keeps the launches', async t => {
+  const server = await refusingServer()
+  t.after(server.close)
+  const answer = await regionAnswer(
+    servedFrom(server.base),
+    [],
+    'chr16:170,001-180,000',
+    undefined,
+    { stopped: true },
+  )
+  assert.deepEqual(answer.formsError, {
+    name: 'WalkFormsStopped',
+    zoomHelps: true,
+  })
+  assert.equal(answer.reading, undefined)
+  assert.ok(answer.launches.length > 0)
+  assert.ok(!server.asked.some(url => url.startsWith('/walks')))
 })
 
 // ACTB in a trix index as `jbrowse text-index` writes one, served by range; any
@@ -172,15 +193,14 @@ test('a walk read past a budget says how far to narrow, or that narrowing does n
   )
 })
 
-test("a walk read past the page's deadline says the page gave up, and a patient one says it still had not finished", () => {
-  const slow = { name: 'WalkFormsTooSlow', zoomHelps: true }
+test('a walk read that never ended, one the reader stopped and one that failed each say so', () => {
   assert.equal(
-    formsErrorNote(slow),
-    'Reading this window took longer than 18 s on this device.',
+    formsErrorNote({ name: 'WalkFormsTooSlow', zoomHelps: true }),
+    'Reading this window had not finished after 2 min. Narrow it to map it here, or open it in JBrowse.',
   )
   assert.equal(
-    formsErrorNote(slow, true),
-    'Reading this window had not finished after 120 s. Narrow it to map it here, or open it in JBrowse.',
+    formsErrorNote({ name: 'WalkFormsStopped', zoomHelps: true }),
+    'You stopped this window before it was read.',
   )
   assert.equal(
     formsErrorNote({ name: 'WorkerFailed', zoomHelps: true }),

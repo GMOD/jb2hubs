@@ -67,7 +67,7 @@ test('the live region reads the title, and why a window could not be read', () =
         formsError: { name: 'WalkFormsTooSlow', zoomHelps: true },
       }),
     ),
-    'HLA. Reading this window took longer than 18 s on this device.',
+    'HLA. Reading this window had not finished after 2 min. Narrow it to map it here, or open it in JBrowse.',
   )
 })
 

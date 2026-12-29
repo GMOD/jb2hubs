@@ -1,10 +1,7 @@
 // The page's wording of an answer: its sizes, the graph's caption and what it
 // says while it reads.
 
-import {
-  PATIENT_WALK_FORMS_DEADLINE_MS,
-  WALK_FORMS_DEADLINE_MS,
-} from './pangenomeDeadlines.ts'
+import { WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { STRUCTURAL_BP } from './pangenomeSvStates.ts'
 
@@ -107,12 +104,7 @@ export const readingStage = (progress?: WalkFormsProgress) =>
       ? 'Placing the haplotypes'
       : readingPhase(progress ?? { stage: 'reading' })
 
-const seconds = (ms: number) => `${ms / 1000} s`
-
-export function formsErrorNote(
-  { name, fitsBp, zoomHelps }: FormsError,
-  patient = false,
-) {
+export function formsErrorNote({ name, fitsBp, zoomHelps }: FormsError) {
   return name === 'WalkFormsTooLarge'
     ? zoomHelps
       ? `This window holds more of the graph than the page can read at once. ${
@@ -122,10 +114,10 @@ export function formsErrorNote(
         }`
       : 'The haplotypes leave the reference too often over this window for the page to read them, usually where a repeat collapses. Narrowing it will not help.'
     : name === 'WalkFormsTooSlow'
-      ? patient
-        ? `Reading this window had not finished after ${seconds(PATIENT_WALK_FORMS_DEADLINE_MS)}. Narrow it to map it here, or open it in JBrowse.`
-        : `Reading this window took longer than ${seconds(WALK_FORMS_DEADLINE_MS)} on this device.`
-      : 'This window could not be read here. Open it in JBrowse.'
+      ? `Reading this window had not finished after ${WALK_FORMS_DEADLINE_MS / 60_000} min. Narrow it to map it here, or open it in JBrowse.`
+      : name === 'WalkFormsStopped'
+        ? 'You stopped this window before it was read.'
+        : 'This window could not be read here. Open it in JBrowse.'
 }
 
 // What the live region reads out when an answer arrives. It sits outside the

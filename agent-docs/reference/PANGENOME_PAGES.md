@@ -259,45 +259,45 @@ either. The other graphs have no walk file and keep the sidecar.
   narrow (`fitsBp` of gfa-tabix's `RegionTooLargeError`, carried back through
   the worker), or, where the departure records are what is over
   (`DepartureReadError`, `zoomHelps` false), that narrowing will not help. A
-  window past 18 s (`WalkFormsTooSlow`, a slow machine) says the read took
-  longer than that on this device and offers "Keep reading, up to 2 min", which
-  asks the worker again with a deadline of its own
-  (`PATIENT_WALK_FORMS_DEADLINE_MS`, in `pangenomeDeadlines.ts`) and the box's
-  moved out beside it; a read still unfinished then says so and suggests
-  JBrowse. A walk file or worker that fails says "This window could not be read
-  here. Open it in JBrowse."; the live region reads the note too, and the
-  launches stay. JBrowse is named only where the page itself gave up: its graph
-  track refuses the same oversized windows. Until then the page answered such a
-  window from the sidecar, whose rows were false at times: at HBA its card read
-  "−α3.7: 15 of the 460" where the sidecar's own record has 30 carriers and the
-  walks 30 of 459. `regionAnswer` tests all six names (`WALKS_UNREAD`): testing
-  only the unreachable-file three rejected the whole answer, launches included,
-  for a worker that did not load (2026-11-21).
-- **A read in progress shows its stage and its time against the wait**
-  (2026-12-11). The worker posts `WalkFormsProgress` (the window's own read,
-  which holds nearly all the time; each edge read where a change runs past the
-  window, counted done of total; the placing) through the shared worker client,
-  and `ReadingStatus` shows a spinner, the stage, and "7 s of up to 18 s" over a
-  bar of the same; the clock starts at the first progress message, so the gene
-  lookup before it is not counted, and a window that reads no walks shows no
-  clock. gfa-tabix 14.1's `onProgress` names the phase inside the window's read,
-  and the stage line follows it: finding where the window's changes end (the
-  departure records), reading, decoding, then tracing each haplotype, with "over
-  the 110 kb their changes span" where the read has widened past the window. On
-  the class II tutorial window (2026-12-11, laptop Node) the records take 0.3 s,
-  the fetch 0.07 s, decoding 6 s and tracing 2.5 s. A byte count was weighed and
-  left: the read runs in rounds, each learning its own total only when it
-  starts, so a bar would restart every round and sit full through the decode
-  that holds most of the time; the phases carry no total for the same reason.
-  MHC class II passes the budget and says so in about 3 s, the plain cut that
-  counts its steps. The box's own deadline is 25 s, past the read's 18 s and the
-  gene lookup before it.
+  read goes on for up to 2 min (`WALK_FORMS_DEADLINE_MS`), which only one that
+  is stuck should meet: it then says it had not finished and suggests JBrowse. A
+  walk file or worker that fails says "This window could not be read here. Open
+  it in JBrowse."; the live region reads the note too, and the launches stay.
+  JBrowse is named only where the page itself gave up: its graph track refuses
+  the same oversized windows. Until then the page answered such a window from
+  the sidecar, whose rows were false at times: at HBA its card read "−α3.7: 15
+  of the 460" where the sidecar's own record has 30 carriers and the walks 30
+  of 459. `regionAnswer` tests all their names (`WALKS_UNREAD`): testing only
+  the unreachable-file three rejected the whole answer, launches included, for a
+  worker that did not load (2026-11-21).
+- **A read in progress shows its stage and its time** (2026-12-11). The worker
+  posts `WalkFormsProgress` (the window's own read, which holds nearly all the
+  time; each edge read where a change runs past the window, counted done of
+  total; the placing) through the shared worker client, and `ReadingStatus`
+  shows a spinner, the stage and the seconds so far; a window that reads no
+  walks shows no seconds. From 10 s on (`SLOW_READ_S`) it says that such a
+  window can take a minute and has a Stop button, which ends the worker and
+  answers without the rows, the launches in place and a button to read it after
+  all. Until 2026-12-28 the page gave up at 18 s by the clock, and "Keep
+  reading" began again from nothing: on a laptop with other work on every core
+  HLA-DRB1's rows take 20 to 45 s, so it never drew there. gfa-tabix 14.1's
+  `onProgress` names the phase inside the window's read, and the stage line
+  follows it: finding where the window's changes end (the departure records),
+  reading, decoding, then tracing each haplotype, with "over the 110 kb their
+  changes span" where the read has widened past the window. On the class II
+  tutorial window (2026-12-11, laptop Node) the records take 0.3 s, the fetch
+  0.07 s, decoding 6 s and tracing 2.5 s. A byte count was weighed and left: the
+  read runs in rounds, each learning its own total only when it starts, so a bar
+  would restart every round and sit full through the decode that holds most of
+  the time; the phases carry no total for the same reason. MHC class II passes
+  the budget and says so in about 3 s, the plain cut that counts its steps. The
+  box's own deadline is 30 s past the read's, for the gene lookup before it.
 - **The HLA example is HLA-DQB1, chr6:32,655,001-32,670,000** (2026-12-11). The
   tutorial's class II window, HLA-DRB5 through HLA-DRB1, reads its walks in 9 s
   of laptop wall time and every window over HLA-DRB1 or HLA-DQA1 in 7 s or more,
   since the read runs on to where their changes end; four times that passes the
-  18 s deadline. DQB1's reads in 3.6 s, 4.5 s for the whole answer in Chrome.
-  Chrome's CPU throttle cannot slow the read: DevTools refuses
+  18 s that the page then waited. DQB1's reads in 3.6 s, 4.5 s for the whole
+  answer in Chrome. Chrome's CPU throttle cannot slow the read: DevTools refuses
   `Emulation.setCPUThrottlingRate` on a worker, so a 4x run of the page timed
   8.4 s, unthrottled where it counts.
 - **20 of 19,369 gene windows pass the budget** (2026-10-21), each saying so in
@@ -733,7 +733,7 @@ it, "The graph is not drawn here." takes the graph's place and the rows are no
 buttons. The rows show as soon as the window is read, whatever the drawing is
 doing; they become buttons, with "Click a row to light it in the graph", only
 once a graph is shown, and beside a drawing that fails unrefused they stay, no
-buttons, under the graph frame's error ("The graph gave no answer in 30 s." for
+buttons, under the graph frame's error ("The graph gave no answer in 60 s." for
 a timeout, else "The graph failed to draw."). Without rows, a graph that folds
 to over 25 nodes (`READABLE_NODES`), offers no haplotype a choice (no node end
 with two links, no link back to its own node), or whose drawing holds fewer than
@@ -1073,8 +1073,8 @@ jbrowse-web, with the gene and annotation rows.
   (`svgReady`) and that has held for 300 ms; `height` when it changes; `error`
   from its error boundary or a failed display. The fold (`PangenomeLanesFold`)
   reads only its own frame's messages from its own origin, shows "Reading the
-  lanes…" until `ready`, and at 18 s (`WALK_FORMS_DEADLINE_MS`) or on `error`
-  puts the header link and a plain note in its place.
+  lanes…" until `ready`, and at 60 s (`DRAWING_DEADLINE_MS`) or on `error` puts
+  the header link and a plain note in its place.
 - **An open fold loads its frame once it is within 400 px of the screen and the
   graph above it has settled.** The frame is JBrowse, and runs on the page's own
   thread.
@@ -1596,7 +1596,7 @@ with a change the graph can place. Clicking a row relights the same drawing.
   s, the steps around the engine 0.2 s, and the graph and layout it would post
   back clone to hundreds of MB.
 - **The worker keeps its cuts per window**, so another row's highlight redraws
-  in about 0.13 s. `pangenomeGraphLayout.ts` terminates it when the 30 s
+  in about 0.13 s. `pangenomeGraphLayout.ts` terminates it when the 60 s
   deadline passes or a row of another window is clicked while it is busy.
 - **Main-thread blocking**, measured 2026-10-19 in a dev-server page on ada
   during a `run.sh`, from click to drawn. Before, the page cut without

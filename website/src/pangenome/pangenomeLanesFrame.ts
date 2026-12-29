@@ -1,4 +1,4 @@
-import { WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
+import { DRAWING_DEADLINE_MS } from './pangenomeDeadlines.ts'
 
 import type { LanesMessage } from '../../pangenome-lanes/src/lanesMessages.ts'
 
@@ -7,7 +7,7 @@ export type LanesFrameState =
   | { phase: 'ready'; height: number }
   | { phase: 'failed'; why: string }
 
-export const LANES_DEADLINE_MS = WALK_FORMS_DEADLINE_MS
+export const LANES_DEADLINE_MS = DRAWING_DEADLINE_MS
 
 // The lanes page read the config fresh and found no lanes track of the name
 // asked for (`ConfigLacksLanes`), so a reload would only read it again.

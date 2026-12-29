@@ -6,6 +6,7 @@
 import '../styles/pangenome.css'
 
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
+import { DRAWING_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import {
   GRAPH_LAYOUTS,
   layoutClient,
@@ -24,9 +25,6 @@ import { Superseded } from './pangenomeWorkerClient.ts'
 import type { GraphLayout, GraphRequest } from './pangenomeGraphLayout.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 
-// The page gives up on a stalled read or layout after this long.
-const DEADLINE_MS = 30_000
-
 const draw = layoutClient(
   () =>
     new Worker(new URL('./pangenomeGraphLayout.worker.ts', import.meta.url), {
@@ -39,7 +37,7 @@ const draw = layoutClient(
 export function useGraphDrawing(request: GraphRequest | undefined) {
   const { data, error, isLoading } = useSWRImmutable(
     request ? ['pangenome-graph', request] : null,
-    ([, r]) => draw(r, AbortSignal.timeout(DEADLINE_MS)),
+    ([, r]) => draw(r, AbortSignal.timeout(DRAWING_DEADLINE_MS)),
     { ...LIVE_QUERY, keepPreviousData: true },
   )
   const failed = error && !isLoading && !(error instanceof Superseded)
@@ -128,7 +126,7 @@ export default function PangenomeGraph({
       {failed ? (
         <p className="ui-error">
           {error instanceof DOMException && error.name === 'TimeoutError'
-            ? `The graph gave no answer in ${DEADLINE_MS / 1000} s.`
+            ? `The graph gave no answer in ${DRAWING_DEADLINE_MS / 1000} s.`
             : 'The graph failed to draw.'}
         </p>
       ) : data ? (

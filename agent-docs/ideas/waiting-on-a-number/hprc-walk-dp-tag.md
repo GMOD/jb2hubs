@@ -33,7 +33,7 @@ file and all 19,369 RefSeq Select genes, each with its 10 kb flanks:
   DLGAP1, PTPRN2, CNTNAP3)
 - The 190 genes next nearest the budget read their walks in at most 4.2 s
   (HLA-DQA1), 156 of them under 2 s, on ada's i9-12900K. A laptop took 6–9 s at
-  the LPA and KIR example windows, inside `WalkFormsTooSlow`'s 18 s
+  the LPA and KIR example windows
 - Those windows have no map since the page stopped answering them from the
   sidecar (2026-12-11), whose rows were false at times; at MHC class II the
   walks give 29 forms (graph-walks' validation table)

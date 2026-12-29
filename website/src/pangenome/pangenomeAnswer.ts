@@ -7,7 +7,6 @@
 import { lanePitch } from 'hubtools/lanePitch'
 
 import { compared, tooManyUnplaced } from './pangenomeComplex.ts'
-import { PATIENT_WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import {
@@ -68,7 +67,8 @@ export interface Reading {
 
 export interface ReadHooks {
   onProgress?: (progress: WalkFormsProgress) => void
-  patient?: boolean
+  // the reader stopped this window's read: the answer without it
+  stopped?: boolean
 }
 
 export interface FormsError {
@@ -108,12 +108,15 @@ async function readWalks(
   { walksUrl, movedCopiesUrl }: { walksUrl: string; movedCopiesUrl?: string },
   region: ParsedRegion,
   signal?: AbortSignal,
-  { onProgress, patient }: ReadHooks = {},
+  { onProgress, stopped }: ReadHooks = {},
 ) {
-  const { walkForms } = await import('./pangenomeWalkFormsClient.ts')
+  const { WalkFormsStopped, walkForms } =
+    await import('./pangenomeWalkFormsClient.ts')
+  if (stopped) {
+    throw new WalkFormsStopped()
+  }
   const forms = await walkForms({ walksUrl, movedCopiesUrl, region }, signal, {
     onProgress,
-    deadlineMs: patient ? PATIENT_WALK_FORMS_DEADLINE_MS : undefined,
   })
   const placed = forms.forms.reduce((n, f) => n + f.members.length, 0)
   return {
@@ -123,12 +126,13 @@ async function readWalks(
   }
 }
 
-// A walk read past gfa-tabix's budgets, or past its deadline on a slow
-// machine, or a worker or file that failed: the answer keeps its launches and
+// A walk read past gfa-tabix's budgets, past its deadline or
+// stopped by the reader, or a worker or file that failed: the answer keeps its launches and
 // says the forms could not be read. Tested by name, which survives the worker.
 const WALKS_UNREAD = new Set([
   'WalkFormsTooLarge',
   'WalkFormsTooSlow',
+  'WalkFormsStopped',
   'WorkerFailed',
   'HttpError',
   'FileUnreachable',

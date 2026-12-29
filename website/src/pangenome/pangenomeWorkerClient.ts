@@ -117,7 +117,6 @@ interface Options<Request> {
 
 export interface Hooks<Progress> {
   onProgress?: (progress: Progress) => void
-  deadlineMs?: number
 }
 
 interface Pending<Request, Result, Progress> {
@@ -185,7 +184,7 @@ export function workerClient<Request, Result, Progress = never>(
   return function ask(
     request: Request,
     signal?: AbortSignal,
-    { onProgress, deadlineMs = deadline?.ms }: Hooks<Progress> = {},
+    { onProgress }: Hooks<Progress> = {},
   ) {
     return new Promise<Result>((resolve, reject) => {
       signal?.throwIfAborted()
@@ -215,11 +214,10 @@ export function workerClient<Request, Result, Progress = never>(
         )
       }
       const timer =
-        deadline && deadlineMs !== undefined
-          ? setTimeout(() => {
-              abandon(deadline.error(deadlineMs))
-            }, deadlineMs)
-          : undefined
+        deadline &&
+        setTimeout(() => {
+          abandon(deadline.error(deadline.ms))
+        }, deadline.ms)
       signal?.addEventListener('abort', abort, { once: true })
       const posted = { ...request, id }
       pending.set(id, {

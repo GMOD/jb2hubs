@@ -276,19 +276,6 @@ test("a worker's progress reaches the request it belongs to, and not another", a
   assert.deepEqual(heard, ['b placing', 'a reading'])
 })
 
-test('a request that asks to wait longer gets its own deadline', async () => {
-  const { workers, ask } = walkFormsOf(5)
-  const patient = ask(walksAt(lpa), undefined, {
-    deadlineMs: 60,
-  })
-  await new Promise(resolve => setTimeout(resolve, 20))
-  assert.equal(workers[0]!.terminated, false)
-  await assert.rejects(patient, {
-    name: 'WalkFormsTooSlow',
-    message: /0\.06 s/,
-  })
-})
-
 test('how far a too-large window must narrow survives the trip back', () => {
   const error = errorOf(
     structuredClone(
