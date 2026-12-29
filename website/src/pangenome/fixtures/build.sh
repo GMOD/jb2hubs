@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuilds the walk-file fixtures from their GFAs with gfa-to-tabix 5.0, in
-# walk format 8, and the list of moved copies beside one, which needs bgzip.
+# walk format 8, and the events file and the list of moved copies beside one, which needs bgzip.
 # Usage: fixtures/build.sh <gfa-to-tabix binary>
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,6 +22,8 @@ build reach reach.R.gfa --refs R --tile 1000
 build copies copies.R.gfa --refs R --tile 1000
 build unknown unknown.GRCh38.gfa --refs GRCh38 --tile 65536
 build moved moved.R.gfa --refs R --tile 1000
+# the haplotypes' paths, by gfa-to-tabix 6.9.0 or later
+"$B" events moved.R.walks.gz -o moved.R.walks.gz.paths
 # FAR has 2000-5000 at 10000, and TURN has it in its own place, turned round
 {
   echo "# graph:Z:$(grep -o 'graph:Z:[0-9a-f]*' moved.R.walks.gz.idx | cut -d: -f3) reference:Z:R"

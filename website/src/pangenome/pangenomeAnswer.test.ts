@@ -50,6 +50,7 @@ async function refusingServer() {
 const servedFrom = (base: string) => ({
   ...HPRC_DATASET,
   walksUrl: `${base}/walks.gz`,
+  eventsUrl: `${base}/walks.gz.paths.events.gz`,
   svStatesUrl: undefined,
   svStatesCalls: undefined,
   reference: {
@@ -147,6 +148,7 @@ test('a gene typed by name opens the graph keeping its name, and a typed window 
   const dataset = {
     ...HPRC_DATASET,
     walksUrl: `${server.base}/walks.gz`,
+    eventsUrl: `${server.base}/walks.gz.paths.events.gz`,
     svStatesUrl: undefined,
     svStatesCalls: undefined,
     reference: {

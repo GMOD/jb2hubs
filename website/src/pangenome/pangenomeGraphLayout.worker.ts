@@ -3,7 +3,7 @@
 // only PangenomeGraph.tsx starts it: the site as deployed is distributed under
 // GPL terms, and its source is public.
 
-import { panSNHaplotype } from '@gmod/gfa-tabix'
+import { ownRuns, panSNHaplotype } from '@gmod/gfa-tabix'
 import { figureSvg } from '@jbrowse/bandage-core/figure'
 import { siteGenes } from '@jbrowse/bandage-core/genes/siteGenes'
 import { NODE_PX, widthAt } from '@jbrowse/bandage-core/grammar/channels'
@@ -25,6 +25,7 @@ import {
 import { loopGenes } from './pangenomeHaplotypeGenes.ts'
 import {
   abridgedWalks,
+  pathsOfWindow,
   readWindow,
   splitByRows,
   turnedContigs,
@@ -158,7 +159,7 @@ function memo<T>() {
   }
 }
 
-const cuts = memo<Awaited<ReturnType<typeof readWindow>>>()
+const reads = memo<Awaited<ReturnType<typeof readOf>>>()
 const layouts = memo<Awaited<ReturnType<typeof layOut>>>()
 const loops = memo<Awaited<ReturnType<typeof loopGenes<SiteCarrier>>>>()
 
@@ -187,31 +188,76 @@ async function namesOnLoops(
   )
 }
 
-const cutKey = (
-  walksUrl: string,
-  region: ParsedRegion,
+type Source = Pick<GraphRequest, 'walksUrl' | 'eventsUrl' | 'region'>
+
+const readKey = (
+  { walksUrl, region }: Source,
   expand: string[],
   haplotypes: string[],
 ) =>
   `${windowKey(walksUrl, region)} ${expand.join(' ')} of ${haplotypes.join(' ')}`
 
 const layoutKey = (
-  walksUrl: string,
-  region: ParsedRegion,
+  source: Source,
   expand: string[],
   haplotypes: string[],
   layout: GraphLayout,
-) => `${layout} ${cutKey(walksUrl, region, expand, haplotypes)}`
+) => `${layout} ${readKey(source, expand, haplotypes)}`
 
-const cutOf = (
-  walksUrl: string,
-  region: ParsedRegion,
-  expand: string[],
+const nameOf = ({ chrom, start, end }: ParsedRegion) =>
+  `${chrom}:${start}-${end}`
+
+// `ownRuns` puts the haplotypes that take each loop on its node, with where it
+// lies on their contigs, which the names of the genes there are read by
+const foldRuns = (
+  runs: Parameters<typeof foldThreadRuns>[0] & Parameters<typeof ownRuns>[0],
+  name: string,
+) => foldThreadRuns(runs, FOLD_BELOW_BP, { name, ownRuns: ownRuns(runs) })
+
+// The window folded from the haplotypes' paths, or undefined where they can't
+// be read or a fold refuses them, as it does over a gap in the reference
+async function foldedPaths(
+  { walksUrl, eventsUrl, region }: Source,
   haplotypes: string[],
-) =>
-  cuts(cutKey(walksUrl, region, expand, haplotypes), () =>
-    readWindow(walkFile(walksUrl), region, expand, haplotypes),
+) {
+  try {
+    const paths = await pathsOfWindow(
+      walkFile(walksUrl, eventsUrl),
+      region,
+      FOLD_BELOW_BP,
+      haplotypes,
+    )
+    const fold = paths && foldRuns(paths, nameOf(region))
+    return fold?.folded ? fold : undefined
+  } catch (e) {
+    console.warn(`the graph is drawn without ${eventsUrl}`, e)
+    return undefined
+  }
+}
+
+// The window folded from the haplotypes' paths, else the walk file's cut, or
+// its runs where the cut is refused, still to fold. The paths have every walk
+// whole, so `expand` asks nothing of them
+async function readOf(source: Source, expand: string[], haplotypes: string[]) {
+  const fold = await foldedPaths(source, haplotypes)
+  return fold
+    ? { fold }
+    : readWindow(
+        walkFile(source.walksUrl, source.eventsUrl),
+        source.region,
+        expand,
+        haplotypes,
+      )
+}
+
+const read = (source: Source, expand: string[], haplotypes: string[]) =>
+  reads(readKey(source, expand, haplotypes), () =>
+    readOf(source, expand, haplotypes),
   )
+
+// The walks a read has abridged: none in the haplotypes' paths, or in runs
+const abridgedIn = (window: Awaited<ReturnType<typeof readOf>>) =>
+  'tables' in window && window.tables ? abridgedWalks(window.tables) : []
 
 // The most nodes a folded window may hold. HLA class II's folds to 66 and
 // KIR's to 43, and both read; AMY1's folds to 130 in 158 threads, from 122 to
@@ -238,17 +284,13 @@ class NotFolded extends Error {
 
 // The folded cut is placed once, for every row's highlight
 async function layOut(
-  walksUrl: string,
-  region: ParsedRegion,
+  source: Source,
   expand: string[],
   haplotypes: string[],
   layout: GraphLayout,
 ) {
-  const { tables, runs } = await cutOf(walksUrl, region, expand, haplotypes)
-  const name = `${region.chrom}:${region.start}-${region.end}`
-  const { graph, folded } = tables
-    ? foldThreads(loadGraph(tables, name), FOLD_BELOW_BP)
-    : foldedRuns(runs, name)
+  const window = await read(source, expand, haplotypes)
+  const { graph, folded } = foldOf(window, nameOf(source.region))
   if (graph.nodes.length > FOLDED_NODE_LIMIT) {
     throw new TooTangled(graph.nodes.length)
   }
@@ -256,12 +298,23 @@ async function layOut(
     graph,
     foldedBelowBp: folded ? FOLD_BELOW_BP : 0,
     layout: (await forceLayout(graph, specOf(layout), layoutEngine)).result,
-    abridged: tables ? abridgedWalks(tables) : [],
+    abridged: abridgedIn(window),
+    fromPaths: 'fold' in window,
   }
 }
 
-function foldedRuns(runs: Parameters<typeof foldThreadRuns>[0], name: string) {
-  const fold = foldThreadRuns(runs, FOLD_BELOW_BP, { name })
+function foldOf(window: Awaited<ReturnType<typeof readOf>>, name: string) {
+  if ('fold' in window) {
+    return window.fold
+  }
+  const { tables, runs } = window
+  return tables
+    ? foldThreads(loadGraph(tables, name), FOLD_BELOW_BP)
+    : foldedRuns(runs, name)
+}
+
+function foldedRuns(runs: Parameters<typeof foldRuns>[0], name: string) {
+  const fold = foldRuns(runs, name)
   if (!fold.folded) {
     throw new NotFolded(fold.reason)
   }
@@ -285,22 +338,11 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
 
 // What the figure paints for a request: the folded graph turned and split by
 // the rows lit, its layout, spec and genes. checkPangenomeChanges reads the
-// drawing's geometry off it in node
-export async function painted(
-  {
-    walksUrl,
-    region,
-    layout,
-    haplotype,
-    lit,
-    expand,
-    genes,
-    haplotypeGenesUrl,
-  }: GraphRequest,
-  haplotypes: string[],
-) {
-  const { tables } = await cutOf(walksUrl, region, [], haplotypes)
-  const shown = tables ? abridgedWalks(tables) : []
+// drawing's geometry off it in node, and whether it is `fromPaths`
+export async function painted(request: GraphRequest, haplotypes: string[]) {
+  const { region, layout, haplotype, lit, expand, genes, haplotypeGenesUrl } =
+    request
+  const shown = abridgedIn(await read(request, [], haplotypes))
   const full = [...new Set(haplotype ? [haplotype, ...expand] : expand)]
     .filter(h => shown.some(w => w.haplotype === h))
     .toSorted()
@@ -309,13 +351,14 @@ export async function painted(
     foldedBelowBp,
     layout: placed,
     abridged,
-  } = await layouts(layoutKey(walksUrl, region, full, haplotypes, layout), () =>
-    layOut(walksUrl, region, full, haplotypes, layout),
+    fromPaths,
+  } = await layouts(layoutKey(request, full, haplotypes, layout), () =>
+    layOut(request, full, haplotypes, layout),
   )
   const named =
     haplotypeGenesUrl &&
     (await namesOnLoops(
-      cutKey(walksUrl, region, full, haplotypes),
+      readKey(request, full, haplotypes),
       haplotypeGenesUrl,
       graph.nodes,
       genes,
@@ -353,6 +396,7 @@ export async function painted(
     folded: graph,
     foldedBelowBp,
     abridged,
+    fromPaths,
     rows,
     lanes,
   }

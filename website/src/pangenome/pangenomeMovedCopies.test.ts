@@ -51,7 +51,7 @@ const change = (
 
 // Serves the fixtures and `made` by range, as the bucket does its files
 const server = createServer((req, res) => {
-  const name = req.url!.slice(1)
+  const name = new URL(req.url!, 'http://localhost').pathname.slice(1)
   const file = fixture(name)
   const bytes =
     made[name] ?? (existsSync(file) ? readFileSync(file) : undefined)
@@ -75,6 +75,7 @@ const answerOf = (window: string, listed: string | undefined, walks = WALKS) =>
     {
       ...HPRC_DATASET,
       walksUrl: `${base}/${walks}`,
+      eventsUrl: `${base}/${walks}.paths.events.gz`,
       movedCopiesUrl: listed && `${base}/${listed}`,
       svStatesUrl: undefined,
       svStatesCalls: undefined,
@@ -137,6 +138,69 @@ test('where the list is not there, is broken or is of another graph, the page sa
   }
 })
 
+// The graph the worker folds over a window, from the paths in `eventsUrl` where
+// it can
+async function foldedFrom(eventsUrl: string, walks = WALKS) {
+  Object.assign(globalThis, {
+    self: { addEventListener: () => {}, postMessage: () => {} },
+  })
+  const { painted } = await import('./pangenomeGraphLayout.worker.ts')
+  const haplotypes = ['REF#1', 'GONE#1', 'FAR#1', 'TURN#1']
+  // the worker keeps what it read of a window by its walk file's url
+  const walksUrl = `${base}/${walks}?${encodeURIComponent(eventsUrl)}`
+  const { folded, fromPaths, abridged } = await painted(
+    {
+      walksUrl,
+      eventsUrl,
+      region: { chrom: 'c', start: 1000, end: 11_500 },
+      layout: 'stress',
+      genes: [],
+      haplotypes,
+      placed: haplotypes,
+      lit: [],
+      expand: [],
+    },
+    haplotypes,
+  )
+  return {
+    fromPaths,
+    abridged,
+    nodes: folded.nodes
+      .map(({ length, stable, carriers }) => ({
+        length,
+        at: stable?.start,
+        carriers: carriers?.map(c => [c.path, c.start, c.bp]),
+      }))
+      .toSorted((a, b) => (a.at ?? -a.length) - (b.at ?? -b.length)),
+    threads: (folded.paths ?? [])
+      .map(
+        p =>
+          `${(p.members ?? [p.name]).toSorted().join(' ')} ${p.nodeIds.length}`,
+      )
+      .toSorted(),
+  }
+}
+
+test("the graph folded from the haplotypes' paths is the one folded from the walk file", async () => {
+  const paths = await foldedFrom(`${base}/${WALKS}.paths.events.gz`)
+  const walks = await foldedFrom(`${base}/none.events.gz`)
+  assert.equal(paths.fromPaths, true)
+  assert.equal(walks.fromPaths, false)
+  assert.deepEqual(paths.nodes, walks.nodes)
+  assert.deepEqual(paths.threads, walks.threads)
+  // the loop of FAR's copy says where it lies on FAR's contig
+  assert.ok(paths.nodes.some(n => n.length === 3000 && n.carriers?.length))
+})
+
+test("the graph is folded from the walk file where the paths are another walk file's", async () => {
+  const other = await foldedFrom(
+    `${base}/${WALKS}.paths.events.gz`,
+    'copies.R.walks.gz',
+  )
+  assert.equal(other.fromPaths, false)
+  assert.ok(other.threads.length > 1)
+})
+
 // The worker draws the graph without the list
 test('the graph says that haplotypes skip a stretch, and not that they lost or gained it', async () => {
   Object.assign(globalThis, {
@@ -149,6 +213,7 @@ test('the graph says that haplotypes skip a stretch, and not that they lost or g
   const { graph, placed, figure } = await painted(
     {
       walksUrl: `${base}/${WALKS}`,
+      eventsUrl: `${base}/${WALKS}.paths.events.gz`,
       region: { chrom: 'c', start: 1000, end: 11_500 },
       layout: 'stress',
       genes: [],

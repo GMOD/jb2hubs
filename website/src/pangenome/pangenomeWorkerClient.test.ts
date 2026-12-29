@@ -80,6 +80,7 @@ const amy1 = { chrom: 'chr1', start: 103_619_117, end: 103_623_197 }
 const live = () => new AbortController().signal
 const req = (region: typeof lpa, haplotype?: string) => ({
   walksUrl: 'w',
+  eventsUrl: 'e',
   region,
   layout: 'stress' as const,
   haplotype,

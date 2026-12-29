@@ -37,6 +37,9 @@ export const graphLayoutOf = (value: string): GraphLayout =>
 // The window folded, each lit row's haplotypes in its row's colour
 export interface GraphRequest {
   walksUrl: string
+  // the events file with the haplotypes' paths, which the graph is folded from
+  // where it can be
+  eventsUrl: string
   region: ParsedRegion
   layout: GraphLayout
   // the window's genes, outlined and named on the reference they lie on

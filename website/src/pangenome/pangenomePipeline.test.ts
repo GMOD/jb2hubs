@@ -221,6 +221,33 @@ test("the shape refuses a list of moved copies that is another walk file's, or t
   assert.deepEqual(rulesOf(list, lanesWithout), ['lanes'])
 })
 
+test("the shape refuses a paths file that is another walk file's, or that a JBrowse track does not share with the page", () => {
+  const human = onWalks.find(d => d.id === 'hprc')!
+  const config = configOf(human.graphBrowser.bucketDir)
+  const rulesOf = (eventsUrl: string, shown = config) =>
+    walkShapeProblems(
+      { ...human, eventsUrl } as PangenomeDataset,
+      shown,
+      callsetScripts,
+    ).map(p => p.rule)
+  const paths = human.eventsUrl!
+  assert.deepEqual(rulesOf(paths), [])
+  assert.deepEqual(rulesOf(paths.replace('.gapmarks.', '.')), [
+    'walks',
+    'lanes',
+    'lanes',
+  ])
+  const lanesWithout: GraphConfig = {
+    ...config,
+    tracks: config.tracks.map(t =>
+      t.trackId === human.graphBrowser.haplotypeLanesTrackId
+        ? { ...t, adapter: { ...t.adapter, eventsLocation: undefined } }
+        : t,
+    ),
+  }
+  assert.deepEqual(rulesOf(paths, lanesWithout), ['lanes'])
+})
+
 test('the reference file list names walk datasets and files they read', () => {
   for (const id of Object.keys(REFERENCE_FILES)) {
     assert.ok(

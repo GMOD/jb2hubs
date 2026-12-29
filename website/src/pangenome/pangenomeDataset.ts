@@ -169,6 +169,9 @@ export function publishedFiles(
 type FormsSource =
   | {
       walksUrl: string
+      // The events file beside the walk file, which holds each haplotype's path
+      // without its changes under 1 kb. The page's graph is drawn from it
+      eventsUrl: string
       // The graph's hosted list of moved copies (pangenomeMovedCopies.ts). A
       // dataset without one goes by the list built into the site
       movedCopiesUrl?: string
@@ -177,6 +180,7 @@ type FormsSource =
     }
   | {
       walksUrl?: undefined
+      eventsUrl?: undefined
       movedCopiesUrl?: undefined
       svStatesUrl: string
       svStatesCalls: 'minigraph --call' | 'vg deconstruct'
@@ -348,6 +352,8 @@ export const HPRC_DATASET: PangenomeDataset = {
   graphBrowser: HPRC_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz',
+  eventsUrl:
+    'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.walks.gz.confirmed.paths.events.gz',
   movedCopiesUrl:
     'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.moved-copies.v1.bed.gz',
   loci: PANGENOME_LOCI,
@@ -628,6 +634,8 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
   graphBrowser: ARABIDOPSIS_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.gapmarks.TAIR10.walks.gz',
+  eventsUrl:
+    'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.gapmarks.TAIR10.walks.gz.confirmed.paths.events.gz',
   loci: ARABIDOPSIS_PANGENOME_LOCI,
   knownAlleles: ARABIDOPSIS_KNOWN_ALLELES,
   heading: 'Arabidopsis 1001 Genomes Plus pangenome',
@@ -696,6 +704,8 @@ export const FLY_DATASET: PangenomeDataset = {
   graphBrowser: FLY_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6.walks.gz',
+  eventsUrl:
+    'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.gapmarks.dm6.walks.gz.confirmed.paths.events.gz',
   loci: FLY_PANGENOME_LOCI,
   knownAlleles: FLY_KNOWN_ALLELES,
   heading: 'Drosophila melanogaster pangenome',
@@ -781,6 +791,8 @@ export const RICE_DATASET: PangenomeDataset = {
   graphBrowser: RICE_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.gapmarks.Nipponbare.walks.gz',
+  eventsUrl:
+    'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.gapmarks.Nipponbare.walks.gz.confirmed.paths.events.gz',
   loci: RICE_PANGENOME_LOCI,
   knownAlleles: RICE_KNOWN_ALLELES,
   heading: 'Rice pangenome',
@@ -960,6 +972,8 @@ export const DOG_DATASET: PangenomeDataset = {
   graphBrowser: DOG_GRAPH_BROWSER,
   walksUrl:
     'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.gapmarks.canFam4.walks.gz',
+  eventsUrl:
+    'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.gapmarks.canFam4.walks.gz.confirmed.paths.events.gz',
   loci: DOG_PANGENOME_LOCI,
   knownAlleles: DOG_KNOWN_ALLELES,
   heading: 'Dog pangenome',

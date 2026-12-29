@@ -126,7 +126,7 @@ function Answer({
   const [layoutParam, setLayout] = useUrlState('layout', 'stress')
   const layout = graphLayoutOf(layoutParam)
   const { region, reading, launches } = answer
-  const { walksUrl } = dataset
+  const { walksUrl, eventsUrl } = dataset
   // A locus with lanes of its own is answered without a walk read, and its
   // changes are not listed
   const unplaced = reading
@@ -179,6 +179,7 @@ function Answer({
     reading && requested && openingHaplotype && walksUrl && open && !asksTooFew
       ? {
           walksUrl,
+          eventsUrl,
           region,
           layout,
           haplotype: openingHaplotype,

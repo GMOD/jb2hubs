@@ -111,8 +111,11 @@ const CASES = {
     { id: 'chr16-32.28', region: 'chr16:32,265,313-32,305,313', changes: 359 },
     // a 12 kb deletion ending after the window
     { id: 'chr10-46.80', region: 'chr10:46,799,218-46,839,218', changes: 94 },
-    // 30-54 kb replacements running past the window, partly missing
-    { id: 'chr15-20.29', region: 'chr15:20,290,432-20,330,432', changes: 173 },
+    // 30-54 kb replacements running past the window, partly missing. The
+    // changes are read over what the drawing spans: read 90 bp further, to
+    // 20,331,522, the walk file has no call for the 4.4 kb insertions of
+    // HG02280#1 and NA19700#1 at 20,293,242, and 173 changes
+    { id: 'chr15-20.29', region: 'chr15:20,290,432-20,330,432', changes: 175 },
     // changes of 210 and 297 kb past the window's end, refused as a graph since
     // the gaps in the assemblies leave the haplotypes in too many pieces
     { id: 'chr1-2.63', region: 'chr1:2,632,022-2,672,022' },
@@ -1019,14 +1022,18 @@ await Promise.all(
       if (FAULTS.some(f => f.at === window.id)) {
         kept.set(window.id, read)
       }
-      const result = { window, ...verdict(window, read) }
+      const result = {
+        window,
+        ...verdict(window, read),
+        fromPaths: read.drawing?.fromPaths,
+      }
       results.push(result)
       const { drawn, spanned, problems } = result.found
       const known = problems.filter(p =>
         (listed[window.id]?.problems ?? []).includes(p),
       ).length
       console.log(
-        `${result.problems.length ? 'FAIL' : 'ok  '} ${window.id}: ${read.drawing ? `${result.judged} of ${result.changes} changes held${drawn ? `, drawn ${drawn}` : ''}${spanned ? `, ${spanned} haplotypes across the window` : ''}${known > 0 ? `, ${known} listed problems` : ''}` : drawn}`,
+        `${result.problems.length ? 'FAIL' : 'ok  '} ${window.id}: ${read.drawing ? `${result.judged} of ${result.changes} changes held${drawn ? `, drawn ${drawn}` : ''}${spanned ? `, ${spanned} haplotypes across the window` : ''}${known > 0 ? `, ${known} listed problems` : ''}${result.fromPaths ? '' : ', drawn from the walk file'}` : drawn}`,
       )
       for (const line of result.problems) {
         console.log(`       ${line}`)
@@ -1048,6 +1055,15 @@ const judgedAll = results.reduce((n, r) => n + (r.judged ?? 0), 0)
 const blind =
   judgedAll === 0 && results.some(r => r.window.changes > 0)
     ? ['no window holds a change of 1 kb or more to judge']
+    : []
+
+// The page draws a window from the walk file where the haplotypes' paths can't be
+// read, and says nothing, so a paths file that no window can be drawn from fails
+// here
+const drawnWindows = results.filter(r => r.fromPaths !== undefined)
+const pathsUnread =
+  !wanted && drawnWindows.length > 0 && !drawnWindows.some(r => r.fromPaths)
+    ? [`no window is drawn from the haplotypes' paths, ${DATASET.eventsUrl}`]
     : []
 
 // One at a time, in order
@@ -1083,7 +1099,7 @@ for (const p of planted) {
 for (const line of stale) {
   console.log(`better: ${line}`)
 }
-for (const line of blind) {
+for (const line of [...blind, ...pathsUnread]) {
   console.log(`FAIL ${line}`)
 }
 
@@ -1114,6 +1130,7 @@ console.log(
     failed
       ? `${failed} of ${results.length} windows draw their changes worse than ${LIST} lists`
       : `all ${results.length} windows draw their ${judgedAll} changes held as well as ${LIST} lists: ${results.reduce((n, r) => n + r.found.problems.length, 0)} problems found, ${results.filter(r => r.found.drawn).length} windows not drawn with every haplotype, ${results.reduce((n, r) => n + (r.found.spanned ?? 0), 0)} haplotypes across a whole window`,
+    `${drawnWindows.filter(r => r.fromPaths).length} of ${drawnWindows.length} drawn windows are drawn from the haplotypes' paths`,
     ...(gained
       ? [
           `${gained} windows do better than ${LIST} lists; --out writes the list as found`,
@@ -1126,4 +1143,6 @@ console.log(
         : `all ${planted.length} planted faults caught`,
   ].join('\n'),
 )
-process.exit(failed || missed || blind.length > 0 ? 1 : 0)
+process.exit(
+  failed || missed || blind.length > 0 || pathsUnread.length > 0 ? 1 : 0,
+)

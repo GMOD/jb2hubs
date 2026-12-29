@@ -1106,6 +1106,7 @@ export async function pageDrawing(dataset, examples, text) {
       : undefined
   const request = {
     walksUrl: dataset.walksUrl,
+    eventsUrl: dataset.eventsUrl,
     region,
     layout: 'stress',
     genes: [],

@@ -640,11 +640,12 @@ Since 2026-12-18 three gates keep them on one pipeline:
   no sidecar, a Minigraph-Cactus build, a `graphVcf` that a `build*SvCallset.sh`
   sourcing `mcSvCallset.sh` publishes, a lane track and a graph track that read
   the page's walk file, an aliased assembly for every compared haplotype the
-  lanes map, the page's list of moved copies on both of those tracks, every
-  graph file under `filePrefix` with no rGFA in the file table, a tutorial,
-  known alleles and examples. `pnpm check-pangenome-assets` holds the haplotype
-  rule exactly, against the walk header CI cannot read. Mouse, cattle and tomato
-  are on `ON_MINIGRAPH` (`pangenomePipeline.ts`) until their rebuilds
+  lanes map, the page's list of moved copies and its file of the haplotypes'
+  paths on both of those tracks, every graph file under `filePrefix` with no
+  rGFA in the file table, a tutorial, known alleles and examples.
+  `pnpm check-pangenome-assets` holds the haplotype rule exactly, against the
+  walk header CI cannot read. Mouse, cattle and tomato are on `ON_MINIGRAPH`
+  (`pangenomePipeline.ts`) until their rebuilds
   (`agent-docs/todo/walks-and-genes-for-every-pangenome.md`). The list only
   shrinks: the test names the only ids it may hold, and a listed dataset that
   gains a `walksUrl` fails until it is removed. A walk dataset owes no piece:
@@ -1549,6 +1550,25 @@ with a change the graph can place. Clicking a row relights the same drawing.
   HLA's per-row drawings keep their widths (swept 2026-11-25: the same 10 of 84
   rows refuse as on 14.6.0, none new). Re-sweep HLA on any later bump.
 
+- **The graph is folded from the haplotypes' paths** (`eventsUrl`, the
+  `.paths.events.gz` beside the walk file, which the JBrowse tracks name too).
+  The file holds each path without its changes under 1 kb, which the graph
+  leaves out at any width, so no walk is rebuilt step by step.
+  `pangenomeWalkCut.ts` reads them with gfa-tabix's `getLineRunsForRange`
+  (`pathsOfWindow`) and the worker folds them with `foldThreadRuns`, given
+  `ownRuns`: without those no gene on a loop is named.
+  - **It is the same graph.** On 2026-12-29, over 27 windows of human, fly, dog
+    and Arabidopsis, every thread held the same haplotypes and every change had
+    the same place and size. The first and last nodes end 1 kb past the window,
+    where the cut's go on to the end of a node, up to 452 bp further
+  - **CPU time in Node on a busy laptop**, all but the rows: HLA-DRB1's 114 kb
+    15.5 s from the walk file and 5.2 from the paths, GSTT1 8.1 and 0.4, CFHR
+    6.8 and 1.2, HBA 3.8 and 0.4, a 5 kb window 0.9 and 0.2
+  - **Where the paths can't be read or folded,** the worker logs a warning and
+    reads the walk file as below. The page doesn't say so, so
+    `check-pangenome-changes` fails where no window is drawn from the paths, and
+    `check-pangenome-assets` where a dataset's file can't be
+  - No walk is abridged in the paths, so a window drawn from them lists none
 - **The cut reads the walk file** (`walksUrl`, `gfa-to-tabix --walks`), the file
   the lanes fold's track reads. `pangenomeWalkCut.ts` cuts it with gfa-tabix's
   `WalkFile.getGraphForRange` with `contained: true` (walk format 8), and

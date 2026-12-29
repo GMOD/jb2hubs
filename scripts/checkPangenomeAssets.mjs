@@ -511,6 +511,30 @@ for (const dataset of PANGENOME_DATASETS.filter(d => d.movedCopiesUrl)) {
   }
 }
 
+// Each dataset's file of haplotypes' paths, which the page's graph is folded
+// from: where it can't be, the page falls back to the walk file and says nothing
+const { pathsOfWindow, walkFile } =
+  await import('../website/src/pangenome/pangenomeWalkCut.ts')
+const { FOLD_BELOW_BP } =
+  await import('../website/src/pangenome/pangenomeGraphLayout.ts')
+for (const { id, walksUrl, eventsUrl, graphBrowser } of PANGENOME_DATASETS) {
+  if (walksUrl) {
+    const [{ name }] = graphBrowser.chromosomes
+    try {
+      const paths = await pathsOfWindow(
+        walkFile(walksUrl, eventsUrl),
+        { chrom: name, start: 0, end: 1 },
+        FOLD_BELOW_BP,
+      )
+      if (!paths) {
+        listProblems.push(`${id}: the graph can't be folded from ${eventsUrl}`)
+      }
+    } catch (e) {
+      listProblems.push(`${id}: ${String(e)}`)
+    }
+  }
+}
+
 console.log(
   `${refs.length} url(s) across ${configs.length} pangenome config(s)`,
 )
@@ -604,7 +628,7 @@ if (
     `\n${broken.length} url(s) gone, ${inconsistent.length} config(s) ` +
       `mixing versions, ${fatalUnpublished.length} file(s) not published as ` +
       `committed, ${methodProblems.length} Method fold problem(s), ` +
-      `${listProblems.length} list(s) of moved copies not read.`,
+      `${listProblems.length} list(s) of moved copies or file(s) of haplotypes' paths not read.`,
   )
   process.exit(1)
 }

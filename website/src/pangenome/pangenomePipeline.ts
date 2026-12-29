@@ -60,6 +60,7 @@ export interface GraphConfig {
       uri?: string
       walksUri?: string
       movedCopies?: string
+      eventsLocation?: { uri?: string }
       coarse?: { uri?: string }
       assemblyNames?: string[]
       assemblyNameToPanSN?: Record<string, string>
@@ -169,7 +170,13 @@ export function walkShapeProblems(
   const fail = (rule: WalkRule, problem: string) => {
     problems.push({ rule, problem })
   }
-  const { graphBrowser: g, walksUrl, movedCopiesUrl, filePrefix } = dataset
+  const {
+    graphBrowser: g,
+    walksUrl,
+    eventsUrl,
+    movedCopiesUrl,
+    filePrefix,
+  } = dataset
   const trackOf = (id: string | undefined) =>
     config.tracks.find(t => t.trackId === id)
 
@@ -189,6 +196,10 @@ export function walkShapeProblems(
       walksUrl.replace(/\.walks\.gz$/, '.moved-copies.v1.bed.gz')
   ) {
     fail('walks', `its list ${movedCopiesUrl} is not named as its walk file is`)
+  }
+
+  if (eventsUrl !== undefined && !eventsUrl.startsWith(`${walksUrl}.`)) {
+    fail('walks', `its paths ${eventsUrl} are not named as its walk file is`)
   }
 
   if (dataset.build.tool !== 'Minigraph-Cactus') {
@@ -256,6 +267,12 @@ export function walkShapeProblems(
       fail(
         'lanes',
         `${track.trackId} reads the list of moved copies ${track.adapter.movedCopies}, the page ${movedCopiesUrl}`,
+      )
+    }
+    if (track && track.adapter.eventsLocation?.uri !== eventsUrl) {
+      fail(
+        'lanes',
+        `${track.trackId} draws the haplotypes' paths of ${track.adapter.eventsLocation?.uri}, the page's graph those of ${eventsUrl}`,
       )
     }
   }

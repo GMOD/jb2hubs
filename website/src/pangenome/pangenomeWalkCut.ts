@@ -15,6 +15,7 @@ import {
 import { isLoadedBackbone } from '@jbrowse/bandage-core/anchoredNodes'
 import { pathWalk } from '@jbrowse/bandage-core/pathAnchoring'
 import { PathVisits } from '@jbrowse/bandage-core/pathVisits'
+import { APART_BP } from '@jbrowse/graph-fold'
 
 import { PageFile } from './pangenomeTabix.ts'
 
@@ -40,14 +41,25 @@ const files = new Map<string, WalkFile>()
 
 const idxUrlOf = (url: string) => url.replace(/(?=$|[?#])/, '.idx')
 
-export function walkFile(url: string) {
-  let file = files.get(url)
+// `eventsUrl` names the events file beside it, which `pathsOfWindow` reads
+export function walkFile(url: string, eventsUrl?: string) {
+  const key = `${url} ${eventsUrl ?? ''}`
+  let file = files.get(key)
   if (!file) {
-    file = new WalkFile({
+    const walks = {
       walksFilehandle: new PageFile(url),
       idxFilehandle: new PageFile(idxUrlOf(url)),
-    })
-    files.set(url, file)
+    }
+    file = new WalkFile(
+      eventsUrl === undefined
+        ? walks
+        : {
+            ...walks,
+            eventsFilehandle: new PageFile(eventsUrl),
+            eventsIdxFilehandle: new PageFile(idxUrlOf(eventsUrl)),
+          },
+    )
+    files.set(key, file)
   }
   return file
 }
@@ -89,6 +101,29 @@ export const runsOfWindow = (
     contained: true,
     haplotypes,
   })
+
+// The window's walks as runs without their changes under `foldBelowBp`, from
+// the events file, which holds every haplotype's path that way: HLA-DRB1's
+// 114 kb fold in a quarter of the CPU time that the walk file's do, where each
+// walk is rebuilt step by step. Undefined where the file has no paths to fold
+// at that size: it holds changes from a larger one, or joins them by another
+// distance than the fold does.
+export async function pathsOfWindow(
+  walks: WalkFile,
+  { chrom, start, end }: ParsedRegion,
+  foldBelowBp: number,
+  haplotypes?: string[],
+) {
+  const lines = await walks.getLinesHeader()
+  return lines?.apart === APART_BP && foldBelowBp >= lines.floor
+    ? walks.getLineRunsForRange(chrom, start, end, {
+        threshold: foldBelowBp,
+        context: Math.max(CONTEXT_BP, lines.floor),
+        contained: true,
+        haplotypes,
+      })
+    : undefined
+}
 
 // The window cut, or, where the cut's limits refuse it, read as runs
 export const readWindow = (
