@@ -5,7 +5,9 @@
 // hosted file that the dataset or the hosted config names, so a switch to a new file is
 // tested by itself.
 //
-//   rows    the forms the page's map and rows are made from (walk file or sv-states sidecar)
+//   rows    the forms the page's map and rows are made from (walk file or sv-states
+//           sidecar), and where a page read from a walk file has no rows, the changes
+//           its strip draws, each haplotype's own from 50 bp on
 //   table   the variant table the dataset names (its VCF), read by region
 //   events  the confirmed event marks the hosted graph config names
 //
@@ -34,11 +36,15 @@ import {
   tooManyUnplaced,
 } from '../website/src/pangenome/pangenomeComplex.ts'
 import { PANGENOME_DATASETS } from '../website/src/pangenome/pangenomeDataset.ts'
+import { differencesOf } from '../website/src/pangenome/pangenomeDiffers.ts'
 import { overlapsAllele } from '../website/src/pangenome/pangenomeKnownAlleles.ts'
 import {
   misreadIn,
+  onCutInCells,
+  pathsHold,
   onWrongCopy,
 } from '../website/src/pangenome/pangenomeLinks.ts'
+import { movedCopiesFile } from '../website/src/pangenome/pangenomeMovedCopies.ts'
 import { structuralPanel } from '../website/src/pangenome/pangenomePanels.ts'
 import { sequenceNames } from '../website/src/pangenome/pangenomeRegion.ts'
 import {
@@ -52,8 +58,16 @@ import {
   fileRefName,
   tabixFile,
 } from '../website/src/pangenome/pangenomeTabix.ts'
-import { readWalkForms } from '../website/src/pangenome/pangenomeWalkForms.ts'
-import { MAX_DETAIL_WINDOW_BP } from '../website/src/pangenome/pangenomeWindow.ts'
+import { walkFile } from '../website/src/pangenome/pangenomeWalkCut.ts'
+import {
+  countedOf,
+  readHaplotypes,
+  readWalkForms,
+} from '../website/src/pangenome/pangenomeWalkForms.ts'
+import {
+  MAX_DETAIL_WINDOW_BP,
+  MAX_READ_BP,
+} from '../website/src/pangenome/pangenomeWindow.ts'
 
 import type { PangenomeDataset } from '../website/src/pangenome/pangenomeDataset.ts'
 import type { ParsedRegion } from '../website/src/pangenome/pangenomeRegion.ts'
@@ -126,8 +140,10 @@ export interface Place {
     haplotypes: number
     exact?: boolean
   }
-  // the page's rows never list it, for the reason `why` gives
+  // no row lists it, for the reason `why` gives, and the page's strip shows it
   unlisted?: boolean
+  // nor does a strip, since too many haplotypes are unknown there
+  withheld?: boolean
   // of a `none` place: only a loss with these ends is a finding
   ends?: { start: number; end: number; off: number }
   why: string
@@ -178,10 +194,10 @@ export function parsePlaces(text: string): Place[] {
     const kind = KINDS.find(k => k === row('kind'))
     if (
       row('expect') !== 'none' &&
-      (!['states', 'unlisted'].includes(row('expect')) || !kind)
+      (!['states', 'unlisted', 'withheld'].includes(row('expect')) || !kind)
     ) {
       throw new Error(
-        `expect is none, or states or unlisted with a kind: ${line}`,
+        `expect is none, or states, unlisted or withheld with a kind: ${line}`,
       )
     }
     return {
@@ -193,6 +209,7 @@ export function parsePlaces(text: string): Place[] {
       to: count(at[3]!, 'window end'),
       haplotype: row('haplotype'),
       unlisted: row('expect') === 'unlisted',
+      withheld: row('expect') === 'withheld',
       states:
         row('expect') !== 'none'
           ? {
@@ -236,7 +253,7 @@ const SHARED_DATASETS: Record<string, string> = {
 // with a little around, or for a longer one the widest window at its left end
 function askedFor(from: number, to: number) {
   const pad = 2000
-  return to - from + 2 * pad <= MAX_DETAIL_WINDOW_BP
+  return to - from + 2 * pad <= MAX_READ_BP
     ? { from: Math.max(1, from - pad), to: to + pad }
     : {
         from: Math.max(1, from - MAX_DETAIL_WINDOW_BP / 3),
@@ -338,19 +355,19 @@ export const withShared = (own: Place[], shared: Place[]) => [
   ...shared.filter(s => !own.some(o => sameEnds(o, s))),
 ]
 
-// Why the page lists no rows to hold a true shared row to, or undefined where
-// it does
-export function listsNoRows(dataset: PangenomeDataset, place: Place) {
+// Why the page shows nothing to hold a true row to, or undefined where it does.
+// A page read from a sidecar has no strip
+export function showsNothing(dataset: PangenomeDataset, place: Place) {
   const { states } = place
-  return place.unlisted
+  return place.withheld || (place.unlisted && dataset.walksUrl === undefined)
     ? place.why
     : !states || !place.name.startsWith('shared ')
       ? undefined
       : onWrongCopy(dataset, region(place))
-        ? 'the page shows no rows there, the graph mixing up gene copies'
+        ? 'the page shows nothing there, the graph mixing up gene copies'
         : dataset.walksUrl !== undefined &&
-            states.end - states.start > MAX_DETAIL_WINDOW_BP
-          ? 'longer than the widest window the page lists rows for'
+            states.end - states.start > MAX_READ_BP
+          ? 'longer than the widest window the page reads'
           : undefined
 }
 
@@ -387,6 +404,31 @@ export function rowStatements({ forms }: StructuralFormsResult): Statement[] {
     }),
   )
 }
+
+// What the strip of a page without rows draws of 50 bp or more, haplotype by
+// haplotype. Where one is unknown it draws no change of it
+export const stripStatements = (
+  counted: ReturnType<typeof countedOf>,
+): Statement[] =>
+  counted.flatMap(({ read, changes, unknown }) =>
+    changes.flatMap(c => {
+      const kind = differencesOf(c)[0]?.kind
+      return !kind ||
+        ['small', 'unknown'].includes(kind) ||
+        unknown.some(u => u.start <= c.refStart && c.refEnd <= u.end)
+        ? []
+        : [
+            {
+              haplotype: read.haplotype,
+              start: c.refStart + 1,
+              end: c.refEnd,
+              refLength: c.refLength,
+              altLength: c.altLength,
+              inverted: kind === 'inversion',
+            },
+          ]
+    }),
+  )
 
 export function tableStatements(
   header: string,
@@ -493,8 +535,8 @@ function mustFind(anything: boolean) {
   }
 }
 
-// The page reads no forms for a window wider than MAX_DETAIL_WINDOW_BP, so a
-// wide one is read as the windows a reader can ask, side by side
+// A wide window is read as ones of MAX_DETAIL_WINDOW_BP side by side, since the
+// rows of a wider one leave out more: their floor rises with its width
 export function tiles({ start, end }: { start: number; end: number }) {
   const n = Math.ceil((end - start) / MAX_DETAIL_WINDOW_BP)
   return Array.from({ length: n }, (_, i) => ({
@@ -503,8 +545,9 @@ export function tiles({ start, end }: { start: number; end: number }) {
   }))
 }
 
-// What `regionAnswer` shows of a window's forms: none of the haplotypes the
-// graph misreads there, and no row at all where too many are left unplaced
+// What `regionAnswer` lists of a window's forms: none of the haplotypes the graph
+// misreads there. No `rows` where it lists none: too many are left `unplaced`, or
+// no change is shared by enough
 function shownRows(
   dataset: PangenomeDataset,
   window: ParsedRegion,
@@ -519,15 +562,48 @@ function shownRows(
     ? compared(forms.aligned, dataset.reference.label)
     : undefined
   const gapped = new Set(forms.gapped)
-  return tooManyUnplaced(
+  const unplaced = tooManyUnplaced(
     aligned,
     panel?.rows ??
       forms.forms.map(f => ({
         members: f.members.filter(h => !gapped.has(h)),
       })),
   )
+  return {
+    unplaced,
+    rows: unplaced || !panel ? undefined : rowStatements(forms),
+  }
+}
+
+// What the page shows of a window it lists no rows for: its strip, but where the
+// sequenced cells had cut their own DNA, or too many haplotypes are `unplaced` and
+// nothing outside holds the others' paths. A sidecar's page has no strip, so it is
+// held to every form, as one shared by enough would be listed
+async function shownWithoutRows(
+  dataset: PangenomeDataset,
+  window: ParsedRegion,
+  read: StructuralFormsResult,
+  unplaced: boolean,
+) {
+  const { walksUrl, movedCopiesUrl } = dataset
+  const misread = misreadIn(dataset, window)
+  if (walksUrl === undefined) {
+    return rowStatements(withoutHaplotypes(read, misread))
+  }
+  const own = await readHaplotypes(
+    walkFile(walksUrl),
+    movedCopiesFile({ walksUrl, movedCopiesUrl }),
+    window,
+  )
+  const shown = { ...window, ...own.window }
+  return onCutInCells(dataset, shown) ||
+    (unplaced && !pathsHold(dataset, shown))
     ? []
-    : rowStatements(forms)
+    : stripStatements(
+        countedOf(own.haplotypes, own.window, [
+          { ...window, haplotypes: [...misread] },
+        ]),
+      )
 }
 
 const readRows: Reader = async (dataset, place) => {
@@ -553,7 +629,10 @@ const readRows: Reader = async (dataset, place) => {
       placed ||= !!forms.aligned?.length
     }
     if (!onWrongCopy(dataset, window)) {
-      out.push(...shownRows(dataset, window, forms))
+      const { rows, unplaced } = shownRows(dataset, window, forms)
+      out.push(
+        ...(rows ?? (await shownWithoutRows(dataset, window, forms, unplaced))),
+      )
     }
   }
   // a sidecar has no row where no assembly differs, so ask around the window
@@ -756,7 +835,7 @@ export async function checkPlaces(
       if (!dataset) {
         throw new Error(`no dataset ${place.dataset}`)
       }
-      const skip = listsNoRows(dataset, place)
+      const skip = showsNothing(dataset, place)
       if (skip) {
         return { place, status: 'skipped', line: `SKIP ${label}: ${skip}` }
       }
@@ -884,7 +963,7 @@ async function main() {
   const n = (status: Result['status']) =>
     results.filter(r => r.status === status).length
   console.log(
-    `known places: ${places.length} rows, ${n('holds')} hold, ${n('waiting')} wait for a fix, ${n('finding')} fail, ${n('unread')} unread, ${n('skipped')} with no rows to hold`,
+    `known places: ${places.length} rows, ${n('holds')} hold, ${n('waiting')} wait for a fix, ${n('finding')} fail, ${n('unread')} unread, ${n('skipped')} with nothing to hold`,
   )
   if (unread) {
     console.log(unread)

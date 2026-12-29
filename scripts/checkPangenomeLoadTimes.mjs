@@ -4,8 +4,8 @@
 // Opens every locus of a dataset's page, on the example list or off it, each
 // in a browser with an empty cache, and times what a visitor waits for:
 //
-// - first: seconds until the answer shows anything of its own, a row, a note,
-//   a graph or its ribbons
+// - first: seconds until the answer shows anything of its own, a row, the strip
+//   of a page without rows, a note, a graph or its ribbons
 // - settled: seconds until no "Reading…" line is left and the page has
 //   stopped changing what it shows. Lanes too far down the page to have loaded
 //   say nothing, and are not waited for
@@ -19,7 +19,9 @@
 // - the page ends with nothing drawn and no note or hint
 //
 // A locus is opened by its window, as its example asks for it, and one with
-// lanes of its own by its name, which is how its page is reached.
+// lanes of its own by its name, which is how its page is reached. Some genes that
+// no locus holds are opened by name too (GENES), up to the widest window that the
+// page reads.
 //
 // AMY1 went live on 17 December 2026 reading its walks for 16 s before it
 // printed "Changes here are not listed.", and no check timed a page.
@@ -76,8 +78,13 @@ const dataset = PANGENOME_DATASETS.find(d => d.id === values.dataset)
 if (!dataset) {
   throw new Error(`no dataset is named ${values.dataset}`)
 }
+// A short gene, one with rows, a graph and lanes over 213 kb, and one of 493 kb
+const GENES = { hprc: ['APOE', 'EGFR', 'ESR1'] }
 const wanted = values.loci?.split(',')
-const loci = dataset.loci.filter(l => !wanted || wanted.includes(l.id))
+const loci = [
+  ...dataset.loci,
+  ...(GENES[dataset.id] ?? []).map(id => ({ id, name: id, unlisted: true })),
+].filter(l => !wanted || wanted.includes(l.id))
 if (loci.length === 0) {
   throw new Error(`no loci named ${values.loci}`)
 }
@@ -90,6 +97,7 @@ const shown = page =>
   page.evaluate(() => {
     return {
       rows: document.querySelectorAll('.ui-lanes .ui-form-row').length,
+      strip: document.querySelector('.ui-differs path') !== null,
       graph: document.querySelector('figure.ui-graph img') !== null,
       ribbons:
         document.querySelector('.ui-lanes-frame[data-phase="ready"]') !== null,
@@ -109,7 +117,7 @@ const shown = page =>
     }
   })
 
-const drawn = s => [s.rows > 0, s.graph, s.ribbons].some(Boolean)
+const drawn = s => [s.rows > 0, s.strip, s.graph, s.ribbons].some(Boolean)
 const anything = s =>
   drawn(s) || [s.note, s.hint, s.error].some(t => t !== undefined)
 
@@ -117,9 +125,11 @@ async function timeLocus(browser, locus) {
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
   await page.setCacheEnabled(false)
-  const text = locus.lanes
-    ? locus.gene
-    : `${locus.chrom}:${locus.start + 1}-${locus.end}`
+  const text =
+    locus.name ??
+    (locus.lanes
+      ? locus.gene
+      : `${locus.chrom}:${locus.start + 1}-${locus.end}`)
   const url = `${SITE}/pangenomes/${dataset.id}/?region=${encodeURIComponent(text)}`
   const started = Date.now()
   const seconds = () => (Date.now() - started) / 1000
@@ -204,6 +214,7 @@ for (const locus of loci) {
   const ends =
     [
       r.rows > 0 ? `${r.rows} rows` : undefined,
+      r.strip ? 'strip' : undefined,
       r.graph ? 'graph' : undefined,
       r.ribbons ? 'ribbons' : undefined,
       r.note === undefined ? undefined : 'note',

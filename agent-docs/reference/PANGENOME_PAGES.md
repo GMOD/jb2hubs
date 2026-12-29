@@ -206,14 +206,15 @@ window in the /protein-browser's shape:
   as if every haplotype had a change.
 - **A change running past the window's edge is read whole**
   (`getWholeFormsForRange`): the read widens to its far ends, up to
-  `MAX_DETAIL_WINDOW_BP`, and the map is of the window read, with a line naming
-  the window asked. Read alone, such a change makes no mark, and its haplotype
-  has no call under it. At AMY1A the read widens to 124 kb and gives the rows of
-  the 150 kb AMY1 window, each matching the raw VCF's 176 kb record there. FLNA
-  / EMD's card counts 190 of 462 inverted (41%) beside a row at 55%, because 116
-  haplotypes have no call there. A window with no map counts them apart too
-  (`readingSentence`): chr9:40.25 Mb read "The graph's 462 haplotypes share
-  GRCh38's structure here" where the graph aligns 22.
+  `MAX_DETAIL_WINDOW_BP`, or `MAX_READ_BP` for a window over that, and the map
+  is of the window read, with a line naming the window asked. Read alone, such a
+  change makes no mark, and its haplotype has no call under it. At AMY1A the
+  read widens to 124 kb and gives the rows of the 150 kb AMY1 window, each
+  matching the raw VCF's 176 kb record there. FLNA / EMD's card counts 190 of
+  462 inverted (41%) beside a row at 55%, because 116 haplotypes have no call
+  there. A window with no map counts them apart too (`readingSentence`):
+  chr9:40.25 Mb read "The graph's 462 haplotypes share GRCh38's structure here"
+  where the graph aligns 22.
 - **The key says "Click a row to pick its haplotype"** where the dataset has a
   walk file: the click lights the row in the graph where one is drawn and names
   its haplotype on the button either way. "Click a row to draw its graph" sat
@@ -416,8 +417,9 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
 - **Colours are the matrix's `svType` preset**: deletion `#e41a1c`, insertion
   `#800080`, inversion `#ff7f00`. A replacement or net change is the pale red or
   purple of its direction.
-- **A window with no panel draws no map**: no sidecar, past
-  `MAX_DETAIL_WINDOW_BP`, or nothing informative.
+- **A window with no panel draws no map**: no sidecar, past `MAX_READ_BP`, or
+  nothing informative. A page that reads walks has a strip in the map's place
+  ("A page without rows" below).
 
 **The map's changes match the assemblies outside complex loci, for 1 kb changes
 and 50 bp ones alike** (measured 2026-10-21 with
@@ -727,37 +729,33 @@ A window is a graph page where all three hold, else a walk-rows page:
 
 The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth or
 more of the compared haplotypes aligned in the window (no GRCh38 or CHM13) would
-be in no row shown, it shows no rows, names or counts. Graph: beside rows the
-graph is drawn wherever the worker folds the window (its own limit is 100 folded
-nodes), so KIR's 43 nodes draw beside its nine rows; where the worker refuses
-it, "The graph is not drawn here." takes the graph's place and the rows are no
-buttons. The rows show as soon as the window is read, whatever the drawing is
-doing; they become buttons, with "Click a row to light it in the graph", only
-once a graph is shown, and beside a drawing that fails unrefused they stay, no
-buttons, under the graph frame's error ("The graph gave no answer in 60 s." for
-a timeout, else "The graph failed to draw."). Without rows, a graph that folds
-to over 25 nodes (`READABLE_NODES`), offers no haplotype a choice (no node end
-with two links, no link back to its own node), or whose drawing holds fewer than
-nine tenths of the compared haplotypes aligned there, is not drawn; where the
-haplotypes asked for already fall short, it is not asked for. A graph without
-rows is drawn from the haplotypes read whole there with no row lit, opening on
-the first of them by name, under "Changes here are not listed. The graph shows
-the paths haplotypes take here."; with no graph the note is "Changes here are
-not listed." alone. A window without rows has no Multiway synteny link. No note
-points to another view. A window with no compared haplotype aligned, as on a
-sequence the walk file lacks, is not judged by the row test.
+be in no row shown, it shows no rows and says "Changes here are not listed.", or
+at LPA and GSTM1 has a strip in their place ("A page without rows" below).
+Graph: beside rows the graph is drawn wherever the worker folds the window (its
+own limit is 100 folded nodes), so KIR's 43 nodes draw beside its nine rows;
+where the worker refuses it, "The graph is not drawn here." takes the graph's
+place and the rows are no buttons. The rows show as soon as the window is read,
+whatever the drawing is doing; they become buttons, with "Click a row to light
+it in the graph", only once a graph is shown, and beside a drawing that fails
+unrefused they stay, no buttons, under the graph frame's error ("The graph gave
+no answer in 60 s." for a timeout, else "The graph failed to draw."). Without
+rows, a graph that folds to over 25 nodes (`READABLE_NODES`), offers no
+haplotype a choice (no node end with two links, no link back to its own node),
+or whose drawing holds fewer than nine tenths of the compared haplotypes aligned
+there, is not drawn; where the haplotypes asked for already fall short, it is
+not asked for. Nor is it asked for where no haplotype read whole makes a change
+of 1 kb or more, since the graph would be one line (`asksGraph`). A graph
+without rows is drawn from the haplotypes read whole there with no row lit,
+opening on the first of them by name. A window without rows has no Multiway
+synteny link. No note points to another view. A window with no compared
+haplotype aligned, as on a sequence the walk file lacks, is not judged by the
+row test.
 
-A window where no haplotype's changes differ from the reference's by the rows'
-floor (no panel, as at ACTB, BRCA1 and most of the genome) shows no map and no
-note, and draws its graph of the haplotypes read whole there at any node count,
-with no row lit, opening on the first by name; where nothing differs by 1 kb or
-more that is one line, and it may show a rare change no row holds. Until
-2026-12-19 it showed only its heading, as did a window with rows of which none
-lit a change. A window with no launch (`graphCollapsed`: SRGAP2, DEFB, and a
-window over SMN that is not its example) draws no graph. It says "Nothing draws
-legibly at this window." in the button's place, or, where it has rows, "The
-graph is not drawn here." under them. One with no compared haplotype aligned has
-none to open on.
+A window with no launch (`graphCollapsed`: SRGAP2, DEFB, and a window over SMN
+that is not its example) draws no graph. Where it has rows, "The graph is not
+drawn here." stands under them. Where it has neither rows nor a strip, it says
+"Nothing draws legibly at this window." in the button's place (`nothingShown`).
+One with no compared haplotype aligned has none to open on.
 
 What its map and graph say:
 
@@ -879,16 +877,85 @@ What its map and graph say:
   GRCh38 there, so the fold keeps their walk, over the same nodes and links, a
   thread of its own.
 
+### A page without rows
+
+A row takes five haplotypes that share a change, so most typed genes have no
+rows: 28 of 40 well-known human genes on 2026-12-28. Their page has a strip
+under the ruler and the genes, "Haplotypes that differ from GRCh38"
+(`PangenomeDiffers.tsx`; `pangenomeDiffers.ts` counts, and
+`pangenomeDiffersLayout.ts` places the marks and names). A bar is as tall as the
+share of haplotypes whose walk has something else at that base, or nothing, from
+"none" at the foot to "all 462" at the top. No page has it beside rows.
+
+- **A page whose rows are withheld has no strip.** So many haplotypes are
+  unknown there that the walks of the others can skip a gene that they have
+  elsewhere. A strip said that 110 of 457 lack NTAN1, and each has it on a
+  stretch turned round; at NAIP, GTF2H2, CCL3L3, CCL4L2 and HLA-DRB5 it was
+  wrong too. Of 311 strips in 400 random genes this takes 12. Two loci keep
+  theirs, because their walks were held to the assemblies: LPA (`pathsChecked`)
+  and GSTM1 (`wrongGraph`).
+
+- **Every haplotype counts, once per base**: all those the page compares that
+  are aligned in the window, less a locus's `misread`. The strip has no size
+  floor and no fewest haplotypes. Its scale says how many are counted, and where
+  the panel has more, "all 122 aligned here", as at NPHP1, or on chrX "all 345
+  aligned here". Where none is aligned, as over a centromere, there is no strip,
+  and the page says "Changes here are not listed."
+- **A change skips or adds by the bases it leaves fewer or more of**
+  (`differencesOf`). Its pieces are joined as the rows join them and summed. 50
+  bp or more fewer is "skips", 50 bp or more extra is "adds", a stretch turned
+  round is "inversion", and everything else is "changes under 50 bp". At LPA
+  three in four haplotypes have up to 100 kb in place of up to 30 kb of the
+  gene's repeats, and the strip draws those 30 kb as "adds".
+- **A stretch of 50 bp or more replaced by about as long a one is unknown**,
+  because a walk has lengths and no bases. At chr2:88,807,587 19 haplotypes have
+  2,672 bp in place of 2,672, and in their assemblies those are GRCh38's but for
+  three bases.
+- **Those unknown hang from the top**, over the stretches of 50 bp or more that
+  a row would draw grey.
+- **A pixel shows one base of those it covers**: in grey the one where most
+  haplotypes differ, and in colour the one where most skip, add or turn. A
+  coloured mark is at least 3 px wide and 2 px tall, so one haplotype's shows.
+  The key has a line for each kind that is a pixel tall somewhere, and says how
+  many bases a bar stands for: "Each bar is the most changed of about 680 bases"
+  at ESR1, where over half the bars are a quarter of the strip or taller, and
+  one base in 150 is.
+- **Fourteen well-known alleles under 50 bp have their names on it**
+  (`HUMAN_SMALL_ALLELES`): "ε4 · 65 haplotypes", or of a repeat "CAG repeat · 9
+  to 28 copies". Each has a dark bar, and a card under the strip. One that no
+  haplotype has gets no name and no card.
+- **There is no strip over the immunoglobulin loci** (`cutInCells`). HPRC
+  sequenced B cells grown in culture, and a B cell cuts these loci to make its
+  antibody. Up to 21 of the 455 haplotypes aligned at ZNF280B, in the lambda
+  chain's, skip some of it for that, and a strip would show them as people
+  without it. The page says "Changes here are not listed.", and where it draws a
+  graph, "The graph shows the paths haplotypes take here."
+- **A page reads windows of up to 500 kb** (`MAX_READ_BP`), which hold 98.6% of
+  human coding genes with 10 kb on either side. JBrowse still opens one over
+  `MAX_DETAIL_WINDOW_BP` on the coarse tier, without the callset.
+
+Three checks hold the strip:
+
+- gfa-to-tabix's claims gate counts it again from each haplotype's path, with
+  none of the page's code or gfa-tabix's (`stripTruth.mjs`): the height at each
+  pixel, each name's number and place, the key, and that a page has a strip
+  exactly where it lists no rows and withholds none.
+- `check-pangenome-graphs` opens ten genes by name (`TYPED`), each with what its
+  page has to show, and checks in the browser that a strip's names stand inside
+  it and over no other.
+- `check-known-places` reads the strip where a page has no rows. One haplotype's
+  false loss fails there, where a row would have taken five.
+
 ### Where the graph lines up the wrong gene copy
 
-C4, FCGR and GSTM1 are `wrongCopy` loci: a mapped window touching one shows no
-rows, graph, card or JBrowse launch, only `WRONG_COPY`. C4's own example and
-FCGR's name are the exceptions: they show lanes read from the assemblies
-(below), not the walks. The graph itself puts some haplotypes' copy of a gene on
-GRCh38's other copy, or at GSTM1 deletes the gene and inserts it again 20 bp on,
-and HPRC's VCF, made from it, agrees with it, so the claims gate, the change
-gate and the graph check all passed. Aligning HPRC release 2 assemblies to
-GRCh38 showed it (2026-12-22):
+C4 and FCGR are `wrongCopy` loci: a window touching one shows no rows, strip,
+graph, card or JBrowse launch, only `WRONG_COPY`. C4's own example and the names
+of FCGR and its genes are the exceptions: they show lanes read from the
+assemblies (below), not the walks. The graph itself puts some haplotypes' copy
+of a gene on GRCh38's other copy, or at GSTM1 deletes the gene and inserts it
+again 20 bp on, and HPRC's VCF, made from it, agrees with it, so the claims
+gate, the change gate and the graph check all passed. Aligning HPRC release 2
+assemblies to GRCh38 showed it (2026-12-22):
 
 - **C4:** all three aligned of the 95 in "adds 33 kb, skips 33 kb" run along
   GRCh38 for 150 kb (HG00235#2, NA20799#1, HG04187#2). Both aligned of the 13 in
@@ -899,11 +966,21 @@ GRCh38 showed it (2026-12-22):
 - **GSTM1:** all three aligned of the 82 in "18 kb replaced by 18 kb" have the
   gene.
 
-A wider window touching one is withheld too, up to 2 Mb (`MAX_FULL_GRAPH_BP`),
-since JBrowse draws the full graph to about there and the coarse tier past it.
-The claims and change gates read these windows through `withWrongCopies`, or its
-like, so they still test the reader there. A check against the walk file or the
-VCF cannot clear a locus of this: only the haplotype's own assembly can.
+GSTM1 is a `wrongGraph` locus (2026-12-28). The hosted list of moved copies
+names the 84 haplotypes that the graph has skip the gene and add it 20 bp on, so
+they are unknown on the page, and what it reads off the other walks is right: by
+31-base words of the gene's own, the 305 haplotypes that skip it lack it, and
+the 156 others counted have it. Its page has the strip and the lanes of a
+haplotype with the gene and one without it, headed "Genes on 2 haplotypes". The
+graph and the callset read no list, so the page draws no graph and opens no
+JBrowse.
+
+A wider window touching any of the three is withheld in the same way, up to 2 Mb
+(`MAX_FULL_GRAPH_BP`), since JBrowse draws the full graph to about there and the
+coarse tier past it. The claims and change gates read these windows through
+`withWrongCopies`, or its like, so they still test the reader there. A check
+against the walk file or the VCF cannot clear a locus of this: only the
+haplotype's own assembly can.
 
 ### Haplotypes left out as misread
 
@@ -929,7 +1006,7 @@ assemblies to the reference (2026-12-22), not a sample of them:
   file began to mark gaps, which the page reads as no call.
 - **KIR (unlisted):** 13 haplotypes.
 
-At C4, FCGR and GSTM1 too many are wrong to leave out: at C4 124 of 462.
+At C4 and FCGR too many are wrong to leave out: at C4 124 of 462.
 
 A test that needs no assembly, run on these same loci, flagged 279 of 292 false
 haplotypes and 19 of 6,284 true ones: a haplotype whose inserted sequence covers
@@ -951,8 +1028,8 @@ reference row does not), so they are `unlisted` for now. A walk-rows page of a
 fixed panel was built for them on 2026-11-28 and dropped the same day; since
 2026-12-11 every window with a map opens its walk lanes in a fold of their own
 (see "The haplotype lanes fold" below), and a row click still only lights the
-graph. A typed window over one of these loci still gets a map and, where it
-folds, a graph.
+graph. A typed window over one of these loci still gets a map, or at LPA a
+strip, and, where it folds, a graph.
 
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
@@ -970,17 +1047,17 @@ lanes of its own.
 An example that draws nothing is `unlisted` (2026-12-22), and
 `check-pangenome-graphs` fails a listed one without rows and a graph, or lanes
 that stand for it. Arabidopsis's RPP5, RPP1, S-locus and MAM leave a tenth or
-more of the accessions in no row and fold to 193, 172, 48 and 32 nodes, over
-`READABLE_NODES`; its knob, at 1.28 Mb, and cattle's DEFB are too wide to map,
-so a typed window over one opens in JBrowse only. Arabidopsis lists RPM1, HPA1
-and RPS5, whose window is 25 kb, so its rows count changes from 1 kb. Fly's
-plexus drew nothing over the whole gene. Over chr2R:22,550,000-22,565,000, where
-px¹'s changes are, it draws rows, and they are false, so it is `wrongCopy`: px¹
-has 1.5 kb of its first exon twice, and the graph runs 15 of the other 28
-strains through the second copy, "~940 bp replaced by ~940 bp". Aligned, they
-differ from dm6 there at 9 to 15 bases of 937. `check-pangenome-graphs` failed
-that row, since a walk that leaves the reference for as many bp as it skips
-changes nothing the row can name.
+more of the accessions in no row, so their pages list no changes, and they fold
+to 193, 172, 48 and 32 nodes, over `READABLE_NODES`. Its knob, at 1.28 Mb, and
+cattle's DEFB are too wide to read, so a typed window over one opens in JBrowse
+only. Arabidopsis lists RPM1, HPA1 and RPS5, whose window is 25 kb, so its rows
+count changes from 1 kb. Fly's plexus drew nothing over the whole gene. Over
+chr2R:22,550,000-22,565,000, where px¹'s changes are, it draws rows, and they
+are false, so it is `wrongCopy`: px¹ has 1.5 kb of its first exon twice, and the
+graph runs 15 of the other 28 strains through the second copy, "~940 bp replaced
+by ~940 bp". Aligned, they differ from dm6 there at 9 to 15 bases of 937.
+`check-pangenome-graphs` failed that row, since a walk that leaves the reference
+for as many bp as it skips changes nothing the row can name.
 
 ### The haplotype lanes fold
 
@@ -1253,10 +1330,10 @@ the example list. `lanesAlone` is that rule for a figure or this.
 **FCGR has lanes and no loop** (`pangenome-config/buildHprcFcgrLanes.py`):
 GRCh38 and three haplotypes, one with no FCGR3B, one with two and one with no
 FCGR3A. The locus stays `wrongCopy` and `unlisted`: "FCGR" typed opens the rows,
-which stand for it alone (`LocusLanes.alone`), and its window or one of its
-genes typed still shows nothing. `check-pangenome-graphs` opens it both ways,
-and fails where the name draws no rows, other genes than the page lists, or a
-row joined to nothing. `check-pangenome-launches` opens its JBrowse link and its
+which stand for it alone (`LocusLanes.alone`), as one of its genes typed does,
+and its window shows nothing. `check-pangenome-graphs` opens it both ways, and
+fails where the name draws no rows, other genes than the page lists, or a row
+joined to nothing. `check-pangenome-launches` opens its JBrowse link and its
 lanes page.
 
 - **Every row is joined to GRCh38, which is second from the top**
@@ -1473,9 +1550,9 @@ with a change the graph can place. Clicking a row relights the same drawing.
   inverted stretch. Colin picked the named genes over all of them (2026-11-25).
   A gene on an insertion's loop is named from the gene files of five of the
   haplotypes that take it (`pangenomeHaplotypeGenes.ts`, human alone), where all
-  five have it, and not on a loop fewer than five take. It is the name alone:
-  the page counts no haplotypes, and at C4, FCGR and GSTM1, where the graph
-  takes one copy for another, it draws no graph to name.
+  five have it, and not on a loop fewer than five take. It is the name alone,
+  with no count. At C4, FCGR and GSTM1, where the graph takes one copy for
+  another, the page draws no graph to name.
 - **Up to four rows are lit, each as wide as its share** (`litRows`,
   `countLaneWidth: 'share'`, bandage-core 14.7.0): the reference's row in blue,
   the row a visit opens on in orange, then the next two commonest. A click
@@ -1725,8 +1802,8 @@ and a line of EAS, as the frequency table above has it. Colour without bands was
 tried: 462 rows in 150 px read as speckle, and `rows.color` beside dog's row
 names is a 3 px sliver.
 
-- **The page itself still states no count or group.** The bands are the
-  launch's.
+- **No row of the page states a count or a group.** The bands are the launch's.
+  The page's counts are in the headings of the lanes and the names on a strip.
 - **HPRC reads `demos/hprc/hprc_samples.tsv`** (jbrowse-components
   `scripts/build_hprc_samples.sh`). HG002, HG005, HG06807 and NA21309 have no
   superpopulation there and draw uncoloured under the last band. HG00272 is in
@@ -1887,8 +1964,9 @@ lists its named alleles beside its loci (`HUMAN_KNOWN_ALLELES`,
 `MOUSE_KNOWN_ALLELES`, …, typed in `pangenomeKnownAlleles.ts`). The list feeds
 three places:
 
-- **The page** names each allele in a window under 150 kb, with what it does,
-  what the reference carries, and its papers.
+- **The page** has a card for each allele in a window that it reads, with what
+  it does, what the reference has, and its papers. An allele under 50 bp has a
+  card where the page's strip names it.
 - **The map** calls a change by the allele's drawn name ("Celtic polled" for
   "adds 209 bp", "Hp1" for "skips 1.7 kb" at HP). `drawnChangeOf` matches a mark
   in the same direction, within 10% of the size, and placed at the allele: a
@@ -1917,6 +1995,13 @@ The rules for adding one, after the first set (2026-10-23):
   deletion is Hp1.
 - **Leave `drawn` empty where the map draws the allele in pieces.** GSTM1's 18
   kb deletion sits beside an 18 kb insertion of a copy on about 80 haplotypes.
+- **Check an allele under 50 bp in the assemblies**, since a walk shows how many
+  bases a haplotype has there and not which. Each one listed has dbSNP's place
+  on GRCh38. Every haplotype whose walk differs there has the allele in its own
+  assembly, and 1000 Genomes' short reads give the same number of copies to each
+  of the 222 people it shares with HPRC but one, whose haplotype is left out
+  (`notIn`, at MTHFR C677T). gfa-to-tabix's `named-alleles.tsv` lists the same
+  alleles from outside the page, so add one there too.
 
 **Catalogs open under the known alleles** (`pangenomeCatalogs.ts`), in launches
 under 150 kb:
@@ -1994,9 +2079,8 @@ problems were in what the links showed, and each finding below is a rule in
   matrix, and no panel or one lane. The callset has no record between
   chr8:7,546,668 and 8,096,808. SMN's one launch drew 4 of 8 lanes, the
   commonest labelled "a rarer change at 1 site", over 24 forms. SRGAP2's window
-  reads no haplotype departing from GRCh38 in the walks and has no launch, so
-  the page says only "Nothing draws legibly at this window." (`NOTHING_DRAWS`),
-  which `check-pangenome-graphs` holds it to.
+  has no launch and no change that five haplotypes share in the walks, so its
+  page has a strip alone.
 - **A dropped example stays in `PANGENOME_LOCI` as `unlisted`.** A typed window
   reads `graphCollapsed` and `callsetBlank` off the loci, so deleting a locus
   gives a typed window back the launch that hangs. HPRC offers 19 examples.
@@ -2126,7 +2210,7 @@ state does to the reference's structure, and one character per haplotype.
 `structuralForms` (`pangenomeSvStates.ts`) groups a window's haplotypes out of a
 ranged read of it. The box on the page (`PangenomeRegionBox.tsx`) runs it and
 `structuralPanel` (`pangenomePanels.ts`) in the reader's browser for an example,
-a locstring or a gene symbol, over a window of up to 150 kb, and
+a locstring or a gene symbol, over a window of up to 500 kb, and
 `check-pangenome-launches` runs the same two functions over each example before
 booting it. An example and the same window typed in the box therefore get the
 same answer, because both go through the same two functions. HPRC, dog, rice,

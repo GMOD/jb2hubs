@@ -1,7 +1,10 @@
 # Places the /pangenomes pages are held to, every day, by scripts/checkKnownPlaces.ts.
 #   none    no loss or replacement of 1 kb or more stated there for the haplotype
 #   states  the change, by kind, its start and end within `off` bp, in `haplotypes` haplotypes or more, or with `=` exactly
-#   unlisted  a true change the rows never list, with the reason; not checked
+#   unlisted  a true change that no row lists, with the reason: the strip that a page read from a
+#             walk file has in place of rows shows it
+#   withheld  one that the page shows nothing of, since too many haplotypes are unknown there for rows
+#             or a strip; not checked
 # The rows surface is also held to gfa-to-tabix's scripts/check-deletions/known-variants.tsv, so a
 # place listed there is not repeated here. A row here with a shared row's ends takes its place.
 # window, start and end are 1-based. A row with `until` waits for that fix: it fails nothing
@@ -110,6 +113,7 @@ site-tomato-chr1-22kb	tomato	rows	chr1:82,808,206-82,833,846	*	states	deletion	8
 site-tomato-chr6-11kb	tomato	rows	chr6:14,251,745-14,266,637	*	unlisted	deletion	14253745	14264637	1000	2	10.9 kb that cerasiforme_BGV006232 and pimpinellifolium_LA2093 lack: the rows give them one net loss, 58 and 51 kb, for the whole 71 kb bubble, as minigraph --call reads it	
 site-chr10-reference-N	hprc	rows	chr10:47,778,368-47,872,368	*	none		47780368	47870368	1000		false: 90 kb of which every base is N in GRCh38, told as replaced	
 site-cattle-chr27-gap	bovine	rows	chr27:6,295,695-6,445,694	*	none		6345695	7202077	1000		false: Angus has 500 N here	cattle's fix
+GSTM1-strip	hprc	rows	chr1:109,681,912-109,704,357	*	states	deletion	109683913	109702357	1000	=305	the page has a strip in place of rows here. By 31-base words of the gene's own in the assemblies these 305 lack it, and the 156 others counted have it. The shared table's 307 has CHM13 too, and HG03521#2, which two contigs cover	
 table-GSTM1	hprc	table	chr1:109,681,912-109,704,357	*	states	deletion	109683912	109702357	1000	=307	false today: v6 says GSTM1 lost in 390, and many of those have the copy set down beside the skip	the deploy after that, which fixes the variant tables and event marks
 table-C4-one-copy	hprc	table	chr6:31,994,629-32,031,366	*	states	deletion	31996629	32029366	1000	=46	false today: v6 says a C4 copy lost in 154; 46 have one C4 gene, the rest another copy before it	the deploy after that, which fixes the variant tables and event marks
 table-chr13-108bp	hprc	table	chr13:111,697,177-111,697,179	HG00544#2,HG02257#1,HG02280#1,HG02451#1,HG02615#2,HG03041#1,NA18505#2,NA18943#1,NA19700#1,NA19700#2,NA19835#2	none		111697178	111782546	1000		false today: v6 gives these 11, who lose 108 bp, a record of 85,370 bp for 85,262	the deploy after that, which fixes the variant tables and event marks
@@ -117,9 +121,10 @@ site-fly-chrX-9kb	fly	rows	chrX:3,491,142-3,504,247	*	states	deletion	3493141	35
 table-C4-short-second	hprc	table	chr6:32,015,423-32,025,790	*	states	deletion	32017423	32023790	1000	=245	the second C4 gene short of the 6.4 kb HERV-K(C4) insertion: 245, not the graph table's 225, which leaves out 20 haplotypes that have a third C4 copy set down there and all have a single long C4 gene in their assemblies	
 site-chr9-114.32	hprc	rows	chr9:114,320,776-114,331,547	*	states	deletion	114322776	114329547	1000	=5	6.8 kb that 6 lack, CHM13 one of them, which the page leaves out; the other 153 have as much of their own beside it	
 site-chr8-defensins	hprc	rows	chr8:6,931,001-7,081,000	*	states	deletion	6996787	7015890	1000	=48	19 kb among the alpha defensins that 48 lack. Read at 150 kb: at 60 kb and narrower the page lists no changes, 165 of 462 being unknown there. Live states it for 213, counting the 165 with a copy beside	
-site-chr13-83.91	hprc	rows	chr13:83,906,353-83,915,465	*	unlisted	deletion	83908353	83913465	1000	1	5.1 kb that 1 haplotype lacks, under the 5 a row needs; the page also lists no changes here, 201 of 462 being unknown there	
-site-chrX-55.08	hprc	rows	chrX:55,077,940-55,095,873	*	unlisted	deletion	55079940	55093873	1000	2	13.9 kb that 2 haplotypes lack, under the 5 a row needs	
-site-fly-chr2R-3.24	fly	rows	chr2R:3,237,922-3,244,599	*	unlisted	deletion	3239922	3242599	1000	2	2.7 kb that 2 lack: "Changes here are not listed", at this window and at 60 and 150 kb, on the live site too	
+NPHP1-strip	hprc	rows	chr2:110,113,348-110,215,013	HG00733#2	unlisted	deletion	110095178	110395947	1000	1	the deletion that causes nephronophthisis, 300 kb, on one haplotype, under the 5 a row needs. Neither of HPRC's annotations finds NPHP1 on that assembly, and both find it on HG00733#1	
+site-chr13-83.91	hprc	rows	chr13:83,906,353-83,915,465	*	withheld	deletion	83908353	83913465	1000	1	5.1 kb that 1 haplotype lacks, under the 5 a row needs; the page also lists no changes here, 201 of 462 being unknown there	
+site-chrX-55.08	hprc	rows	chrX:55,077,940-55,095,873	*	withheld	deletion	55079940	55093873	1000	2	13.9 kb that 2 haplotypes lack, under the 5 a row needs	
+site-fly-chr2R-3.24	fly	rows	chr2R:3,237,922-3,244,599	*	withheld	deletion	3239922	3242599	1000	2	2.7 kb that 2 lack: "Changes here are not listed", at this window and at 60 and 150 kb, on the live site too	
 site-chrX-52.11	hprc	rows	chrX:52,112,734-52,124,783	*	none						false: 8 kb that the graph has 122 skip. Their contigs have it further on	
 site-chrX-104.02	hprc	rows	chrX:103,987,436-104,041,759	*	none						false: 34 kb and 15 kb beside it that the graph has 179 skip. Their contigs have both here	
 site-chr6-SVA	hprc	rows	chr6:33,056,945-33,062,827	*	states	deletion	33058946	33060827	1000	=215	1.9 kb, an SVA that 215 lack. They have another of its family 1.7 kb further on, which is no copy of this one	

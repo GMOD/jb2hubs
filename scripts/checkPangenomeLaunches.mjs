@@ -44,6 +44,10 @@
 //   node scripts/checkPangenomeLaunches.mjs --loci amy1-multiway
 //       # only AMY1's "Multiway synteny" link, as the config canary runs it
 //
+// Some genes that no example names are opened too, as a reader types them (GENES):
+// one of 213 kb with rows and lanes, one of 493 kb, the widest that a page reads
+// but for a few, and GSTM1, whose page has lanes and no launch.
+//
 // AMY1's page (`--site`'s /pangenomes/hprc/) opens its lanes fold on load,
 // with no click, and draws the frame at the height of the lanes it holds.
 // AMY1's own lanes (`--loci amy1`, and every run without --loci) are held to
@@ -154,12 +158,27 @@ const datasets = PANGENOME_DATASETS.filter(
 if (datasets.length === 0) {
   throw new Error(`--dataset ${values.dataset} names no dataset`)
 }
+// Each gene with what its page opens, said here so that a page which lost one is
+// not passed on the rest
+const GENES = {
+  hprc: {
+    EGFR: ['graph', 'lanes', 'lanes page'],
+    ESR1: ['graph'],
+    GSTM1: ['lanes page'],
+  },
+}
 // A locus off the list whose own lanes stand for it (FCGR) is asked for by its
-// name, since its window alone has no launch
-const namedLoci = dataset =>
-  unlistedExamples(dataset).filter(e =>
+// name, since its window alone has no launch, and so is a gene of GENES
+const namedLoci = dataset => [
+  ...unlistedExamples(dataset).filter(e =>
     lanesAlone(dataset.loci.find(l => l.id === e.id)?.lanes),
-  )
+  ),
+  ...Object.entries(GENES[dataset.id] ?? {}).map(([gene, opens]) => ({
+    id: gene,
+    names: [gene],
+    opens,
+  })),
+]
 // a misspelt locus would otherwise drop out and pass on whatever is left
 const lociIds = new Set(
   datasets.flatMap(d => [
@@ -191,6 +210,7 @@ for (const dataset of datasets) {
         : example.region,
     )
     const wide = isWide(answer.region)
+    const before = launches.length
     // A single-row display means the declaration was ignored, silently.
     const matrix = drawsCallset(dataset, answer.region)
       ? [
@@ -245,7 +265,11 @@ for (const dataset of datasets) {
         type: 'MultiWaySyntenyDisplay',
       },
     ]
-    const headerLink = lanesLaunch(dataset, answer)
+    // a page whose rows are withheld links to none but a locus's own
+    const headerLink =
+      answer.reading?.tooManyUnplaced && !own
+        ? undefined
+        : lanesLaunch(dataset, answer)
     if (headerLink) {
       launches.push({
         name: `${dataset.id}/${example.id}: lanes`,
@@ -262,6 +286,12 @@ for (const dataset of datasets) {
         expectDisplays: lanesDisplays,
         expectLanes,
       })
+    }
+    const opens = launches.slice(before).map(l => l.name.split(': ')[1])
+    if (example.opens && opens.join() !== example.opens.join()) {
+      throw new Error(
+        `${dataset.id}/${example.id} opens ${opens.join(', ') || 'nothing'}, where GENES says ${example.opens.join(', ')}`,
+      )
     }
   }
 
