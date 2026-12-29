@@ -3,7 +3,6 @@
 // model per gene (pangenome-config/buildHprcGenes.sh). The reference's genes
 // say nothing of a loop, whose sequence the reference lacks.
 
-import { HttpError } from '../lib/fetchJson.ts'
 import { tabixFile } from './pangenomeTabix.ts'
 
 // where a haplotype's walk has a loop's sequence, on its own contig
@@ -79,12 +78,6 @@ async function carrierGenes(
   return parseBedGenes(lines).filter(gene => gene.coding.length > 0)
 }
 
-// A loop is left unnamed where its files cannot be read, and is drawn still
-const unread = (e: unknown) =>
-  e instanceof HttpError ||
-  (e instanceof Error &&
-    ['FileUnreachable', 'TimeoutError', 'AbortError'].includes(e.name))
-
 /**
  * What some of the haplotypes on each loop have there, by the loop's node: the
  * loops most haplotypes take first
@@ -108,11 +101,12 @@ export async function loopGenes<C extends LoopCarrier>(
         spread(carriers, CARRIERS).map(carrier =>
           carrierGenes(genesUrl, carrier, signal).then(
             genes => [{ carrier, genes }],
+            // A loop is left unnamed where its files can't be read, and is drawn
+            // still, whatever the error: while new files are uploaded an index
+            // is of the file before it, and the read throws of a bad header
             (e: unknown) => {
-              if (unread(e)) {
-                return []
-              }
-              throw e
+              console.warn(`no genes read of ${carrier.path}`, e)
+              return []
             },
           ),
         ),

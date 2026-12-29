@@ -75,6 +75,17 @@ test('five haplotypes spread over each loop are read, on the ten loops most take
   )
 })
 
+test('a loop whose files are not what their index says has no genes, and is no error', async t => {
+  t.mock.method(console, 'warn', () => {})
+  globalThis.fetch = () => Promise.resolve(new Response('not a BGZF file'))
+  const genes = await loopGenes(
+    'https://example.test/genes',
+    [loop('Common', 10)],
+    AbortSignal.timeout(5000),
+  )
+  assert.equal(genes.size, 0)
+})
+
 test('a loop fewer than five haplotypes take is not read', async () => {
   globalThis.fetch = () => Promise.reject(new Error('asked for a file'))
   const genes = await loopGenes(
