@@ -400,6 +400,17 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
   })
 })
 
+test('the heading of a locus with lanes of its own names the stretch they draw, or most of it', () => {
+  for (const { id, start, end, lanes } of PANGENOME_DATASETS.flatMap(
+    d => d.loci,
+  )) {
+    if (lanes && !lanes.headed) {
+      const drawn = referenceStretch(lanes)
+      assert.ok(end - start > 0.4 * (drawn.end - drawn.start), id)
+    }
+  }
+})
+
 test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locus without its own lanes sets a row height', () => {
   assert.equal(own.rowHeight, 50)
   const answer = answerFor(HPRC_DATASET, 'amy1')

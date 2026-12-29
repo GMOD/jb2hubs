@@ -1191,6 +1191,8 @@ the example list. `lanesAlone` is that rule for a figure or this.
   whole.
 - **GRCh38's layout is rare**: SMN2 then SMN1, both forward, is 18 of the 275
   with one of each. In 178 SMN2 is reversed.
+- **The heading names the 2.2 Mb that the lanes draw** (`LocusLanes.headed`).
+  The locus's window is 60 kb around SMN1, and SMN2 lies outside it.
 - **A segmental duplication strip was tried and dropped**: one bar over most of
   every row.
 

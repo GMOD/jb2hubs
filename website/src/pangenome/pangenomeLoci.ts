@@ -243,6 +243,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     lanes: {
       trackId: 'hprc_smn_copies',
       rows: SMN_ROWS,
+      // 2.2 Mb, where the locus's window is SMN1 alone
+      headed: true,
       title: 'SMN1 and SMN2 on five chromosomes',
       alone: true,
       rowHeight: 100,
