@@ -222,11 +222,6 @@ export const outgrewSmallChanges = (progress: WalkFormsProgress) =>
   progress.widenedBp !== undefined &&
   !showsSmallChanges({ start: 0, end: progress.widenedBp })
 
-// The paths' worker failed or never answered, which says nothing of the walk file
-const pathsFailed = (e: unknown) =>
-  e instanceof Error &&
-  (e.name === 'WorkerFailed' || e.name === 'WalkFormsTooSlow')
-
 // The haplotypes' paths show the rows, and the walk file is read where they show
 // none, since the page then has a strip of every change, small ones too. One after
 // the other: begun beside the paths, the walk file's read took the processor from
@@ -238,7 +233,11 @@ const pathsFailed = (e: unknown) =>
 // that its rows show. The walk file's read tells how far it goes before its slow
 // part, so the paths are asked then, beside it, and it is dropped once they have
 // rows. The paths alone can't tell, since they can grow a window that the walk file
-// doesn't (chr17:46.46 Mb)
+// doesn't (chr17:46.46 Mb).
+//
+// The walk file's read can still find a change there too wide for any read and go
+// back to the window asked. That comes at its end, so the paths' wider page is shown:
+// APOBR's of 55 kb for 24, and no other of the 3,114 genes asked at under 25 kb
 async function readForms(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
@@ -272,8 +271,6 @@ async function readForms(
         },
       })
     : undefined
-  // one that is dropped fails with nobody waiting for it
-  void Promise.allSettled([beside])
   try {
     if (beside) {
       const whole = await Promise.race([beside, grown.promise])
@@ -288,7 +285,9 @@ async function readForms(
       signal,
       beside ? { stopped: hooks?.stopped } : hooks,
     ).catch((e: unknown) => {
-      if (pathsFailed(e)) {
+      // The walk file's read is on its way, and a reader who stops this one stops
+      // both. With none begun, only a crash leaves the time for one
+      if (beside || (e instanceof Error && e.name === 'WorkerFailed')) {
         return undefined
       }
       throw e

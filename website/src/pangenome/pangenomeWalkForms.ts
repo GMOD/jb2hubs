@@ -1126,11 +1126,9 @@ async function formsOfPaths(
       signal,
       onProgress,
       request.strip,
-      { floorBp: Math.max(placing([], region).floorBp, FOLD_BELOW_BP) },
+      { floorBp: FOLD_BELOW_BP },
     )
-    return (forms.floorBp ?? 0) < FOLD_BELOW_BP
-      ? undefined
-      : { ...forms, fromPaths: true as const }
+    return (forms.floorBp ?? 0) < FOLD_BELOW_BP ? undefined : forms
   } catch (e) {
     // the walk file's rows need the list as much
     if (signal?.aborted || e instanceof MovedCopiesUnread) {

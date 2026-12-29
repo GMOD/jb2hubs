@@ -264,7 +264,22 @@ either. The other graphs have no walk file and keep the sidecar.
     is asked at 23 kb and shown at 96, HBA2 and HLA-C grow as well. The walk
     file's read says how far the window grows before its slow part
     (`widenedBp`), and the page asks for the paths then, beside it, and drops it
-    once they have rows. A gene that stays small costs no more bytes than before
+    once they have rows. A gene that stays small costs no more bytes than
+    before, unless that read goes back to the window asked
+  - **Then the page can be wider than the walk file's.** The walk file's read
+    goes back to the window asked where a change there is too wide for any read,
+    or small changes take it past 150 kb, and only its end tells. The paths have
+    been asked by then and go on. APOBR shows 55 kb, "no change of 1 kb or more"
+    and "unknown", for a strip over its 24. It is the only one of 3,114 genes
+    asked at under 25 kb whose page differs so. Of 32,559 random windows 29 went
+    back, and about 1 in 6 of those compared had another page. A rule that kept
+    the paths' rows only where one of their changes touches the window asked
+    would mend 5 of the 6 found, and make 6 of 24 other genes wait for the walk
+    file, so it was left out
+  - **Small windows that grow say nothing false:** of 187 beside large changes,
+    in human, Arabidopsis, rice and fly, 168 are the same and 10 differ in width
+    alone (2026-12-29). RNASE2's is 3.2 kb narrower and so lacks a row of 6, and
+    TAF11L7's is twice as wide
   - **It is the same page** in 22 of 22 windows of the other species and 55 of
     60 human ones, and at 60 random human windows every haplotype read alike. Of
     the five, two windows are 1 kb narrower, KIR's quotes another haplotype's

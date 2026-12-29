@@ -6,11 +6,13 @@ import { fileURLToPath } from 'node:url'
 
 import { structuralForms } from '@gmod/gfa-tabix'
 
-import { regionAnswer } from './pangenomeAnswer.ts'
+import { outgrewSmallChanges, regionAnswer } from './pangenomeAnswer.ts'
 import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { readWalkForms } from './pangenomeWalkForms.ts'
+import { WalkFormsTooSlow } from './pangenomeWalkFormsClient.ts'
 import { SMALL_CHANGES_BELOW_BP } from './pangenomeWindow.ts'
+import { replyError } from './pangenomeWorkerClient.ts'
 
 import type { ReadHooks } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -363,12 +365,37 @@ test("the page's width for small changes is gfa-tabix's", () => {
   assert.equal(floorOf(SMALL_CHANGES_BELOW_BP), FOLD_BELOW_BP)
 })
 
+test('a small window outgrows its small changes only where the walk file reads on to 25 kb', () => {
+  const grownTo = (widenedBp?: number) =>
+    outgrewSmallChanges({
+      stage: 'reading',
+      ...(widenedBp === undefined ? {} : { widenedBp }),
+    })
+  assert.equal(grownTo(), false)
+  assert.equal(grownTo(SMALL_CHANGES_BELOW_BP - 1), false)
+  assert.equal(grownTo(SMALL_CHANGES_BELOW_BP), true)
+})
+
+test('the paths answer no window that stays small, whose rows show changes they lack', async () => {
+  const answer = (start: number, end: number) =>
+    readWalkForms({
+      walksUrl: `${base}/${KINDS}`,
+      eventsUrl: `${base}/${PATHS}`,
+      readsPaths: true,
+      movedCopiesUrl: undefined,
+      region: { chrom: 'c', start, end },
+    })
+  assert.equal(await answer(56_600, 57_900), undefined)
+  assert.ok(await answer(10_000, 46_000))
+})
+
 // Workers as a browser has them, but in this process, each noting which file it
 // was asked for and whether the page dropped it
 class PageWorker extends EventTarget {
   static all: PageWorker[] = []
-  // the file whose read never ends, or whose worker crashes
+  // the file whose read never ends or fails, or whose worker crashes
   static hangs?: string
+  static fails?: string
   static crashes?: string
   readonly asked: string[] = []
   dropped = false
@@ -382,6 +409,11 @@ class PageWorker extends EventTarget {
     if (file === PageWorker.crashes) {
       setTimeout(() => {
         this.dispatchEvent(new Event('error'))
+      })
+    } else if (file === PageWorker.fails) {
+      const error = replyError(new WalkFormsTooSlow(120_000))
+      setTimeout(() => {
+        this.reply({ id, error })
       })
     } else {
       void readWalkForms(request, undefined, progress => {
@@ -409,12 +441,14 @@ async function inBrowser(
   window: string,
   {
     hangs,
+    fails,
     crashes,
     loci = [],
     hooks,
     signal,
   }: {
     hangs?: string
+    fails?: string
     crashes?: string
     loci?: PangenomeLocus[]
     hooks?: ReadHooks
@@ -422,6 +456,7 @@ async function inBrowser(
   } = {},
 ) {
   PageWorker.hangs = hangs
+  PageWorker.fails = fails
   PageWorker.crashes = crashes
   PageWorker.all = PageWorker.all.filter(w => !w.dropped)
   for (const w of PageWorker.all) {
@@ -481,19 +516,33 @@ test('a browser has the page of the walk file where the worker of the paths cras
   }
 })
 
+test('a browser has the page of the walk file where the read of the paths fails beside it, and begins no second read after a wide one', async () => {
+  const grown = await inBrowser(GROWS, { fails: 'paths' })
+  assert.deepEqual(
+    grown.page,
+    await read(KINDS, GROWS, { eventsUrl: undefined }),
+  )
+  const wide = await inBrowser(WINDOW, { fails: 'paths' })
+  assert.deepEqual(wide.asked, ['paths'])
+  assert.equal(wide.page.formsError?.name, 'WalkFormsTooSlow')
+})
+
 test('a question that is dropped ends the read that it waits for, which tells its progress', async t => {
   const { window, loci } = WITHHELD
-  for (const [hangs, asked] of [
-    ['walks', { window, loci }],
-    ['walks', { window: SMALL }],
-    ['paths', { window: GROWS }],
-    ['paths', { window: WINDOW }],
+  // how many reads tell it: a wide window's, one after the other, and of two
+  // beside each other the walk file's alone
+  for (const [hangs, reads, asked] of [
+    ['walks', 2, { window, loci }],
+    ['walks', 1, { window: SMALL }],
+    ['paths', 1, { window: GROWS }],
+    ['paths', 1, { window: WINDOW }],
   ] as const) {
     const stop = new AbortController()
     const stages: string[] = []
     const { window: at, ...more } = { loci: [], ...asked }
     const waits = setInterval(() => {
-      if (workersAsked().asked.includes(hangs) && stages.includes('placing')) {
+      const told = stages.filter(stage => stage === 'placing').length
+      if (workersAsked().asked.includes(hangs) && told >= reads) {
         stop.abort()
       }
     }, 20)
