@@ -10,6 +10,7 @@ import { figureSvg } from '@jbrowse/bandage-core/figure'
 
 import { regionAnswer } from './pangenomeAnswer.ts'
 import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
+import { PATHS_REQUEST_MS } from './pangenomeDeadlines.ts'
 import {
   movedCopiesOf,
   movedCopiesReader,
@@ -56,7 +57,9 @@ const server = createServer((req, res) => {
   const bytes =
     made[name] ?? (existsSync(file) ? readFileSync(file) : undefined)
   const [, from, to] = /bytes=(\d+)-(\d+)/.exec(req.headers.range ?? '') ?? []
-  if (!bytes) {
+  if (name.startsWith('stalls')) {
+    // an answer that never comes
+  } else if (!bytes) {
     res.writeHead(404).end()
   } else if (from) {
     res.writeHead(206).end(bytes.subarray(Number(from), Number(to) + 1))
@@ -199,6 +202,19 @@ test("the graph is folded from the walk file where the paths are another walk fi
   )
   assert.equal(other.fromPaths, false)
   assert.ok(other.threads.length > 1)
+})
+
+test("the graph is folded from the walk file where the paths' server stalls", async t => {
+  const waits: number[] = []
+  const timeout = AbortSignal.timeout.bind(AbortSignal)
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    waits.push(ms)
+    return timeout(50)
+  })
+  const stalled = await foldedFrom(`${base}/stalls.events.gz`)
+  assert.equal(stalled.fromPaths, false)
+  assert.ok(stalled.threads.length > 1)
+  assert.ok(waits.includes(PATHS_REQUEST_MS))
 })
 
 // The worker draws the graph without the list

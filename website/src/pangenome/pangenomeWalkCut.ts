@@ -17,6 +17,7 @@ import { pathWalk } from '@jbrowse/bandage-core/pathAnchoring'
 import { PathVisits } from '@jbrowse/bandage-core/pathVisits'
 import { APART_BP } from '@jbrowse/graph-fold'
 
+import { PATHS_REQUEST_MS } from './pangenomeDeadlines.ts'
 import { PageFile } from './pangenomeTabix.ts'
 
 import type { ParsedRegion } from './pangenomeRegion.ts'
@@ -41,6 +42,18 @@ const files = new Map<string, WalkFile>()
 
 const idxUrlOf = (url: string) => url.replace(/(?=$|[?#])/, '.idx')
 
+// A request that stalls fails, so the graph need not wait for it: the walk file
+// draws the same
+class PathsFile extends PageFile {
+  override fetch(input: RequestInfo, init?: RequestInit) {
+    const limit = AbortSignal.timeout(PATHS_REQUEST_MS)
+    return super.fetch(input, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit,
+    })
+  }
+}
+
 // `eventsUrl` names the events file beside it, which `pathsOfWindow` reads
 export function walkFile(url: string, eventsUrl?: string) {
   const key = `${url} ${eventsUrl ?? ''}`
@@ -55,8 +68,8 @@ export function walkFile(url: string, eventsUrl?: string) {
         ? walks
         : {
             ...walks,
-            eventsFilehandle: new PageFile(eventsUrl),
-            eventsIdxFilehandle: new PageFile(idxUrlOf(eventsUrl)),
+            eventsFilehandle: new PathsFile(eventsUrl),
+            eventsIdxFilehandle: new PathsFile(idxUrlOf(eventsUrl)),
           },
     )
     files.set(key, file)
