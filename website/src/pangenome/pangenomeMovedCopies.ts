@@ -32,9 +32,11 @@ const files = new Map<string, MovedCopiesFile>()
 // A dataset's hosted list, which is read whole, once for the life of the page
 export function movedCopiesFile({
   walksUrl,
+  eventsUrl,
   movedCopiesUrl,
 }: {
   walksUrl: string
+  eventsUrl?: string
   movedCopiesUrl?: string
 }) {
   if (movedCopiesUrl === undefined) {
@@ -45,7 +47,7 @@ export function movedCopiesFile({
     files.get(key) ??
     new MovedCopiesFile({
       file: new PageFile(movedCopiesUrl),
-      walks: walkFile(walksUrl),
+      walks: walkFile(walksUrl, eventsUrl),
     })
   files.set(key, file)
   return file
@@ -53,7 +55,7 @@ export function movedCopiesFile({
 
 // The list is not there, is broken or is of another graph. Any loss may then be
 // false, so the reading fails
-class MovedCopiesUnread extends Error {
+export class MovedCopiesUnread extends Error {
   constructor(cause: unknown) {
     super(`the list of moved copies could not be read: ${String(cause)}`, {
       cause,

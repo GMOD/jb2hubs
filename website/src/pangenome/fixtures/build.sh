@@ -23,8 +23,10 @@ build copies copies.R.gfa --refs R --tile 1000
 build unknown unknown.GRCh38.gfa --refs GRCh38 --tile 65536
 build moved moved.R.gfa --refs R --tile 1000
 build hole hole.R.gfa --refs R --tile 1000
+# gfa-tabix's test_data/lines/forms.R.gfa: a haplotype for each kind of change
+build kinds kinds.R.gfa --refs R --tile 10000 --gaps kinds.R.gaps.bed
 # the haplotypes' paths, by gfa-to-tabix 6.9.0 or later
-for walks in moved copies hole; do
+for walks in moved copies hole kinds; do
   "$B" events "$walks.R.walks.gz" -o "$walks.R.walks.gz.paths"
 done
 # FAR has 2000-5000 at 10000, and TURN has it in its own place, turned round

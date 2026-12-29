@@ -21,7 +21,11 @@ import {
 import { differencesOf, differsAt, namedCounts } from './pangenomeDiffers.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas, spreadOf } from './pangenomeMarks.ts'
-import { movedCopiesFile, movedCopiesReader } from './pangenomeMovedCopies.ts'
+import {
+  MovedCopiesUnread,
+  movedCopiesFile,
+  movedCopiesReader,
+} from './pangenomeMovedCopies.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { referenceGapsIn } from './pangenomeReferenceGaps.ts'
 import { EXCLUDED_SAMPLES } from './pangenomeSvStates.ts'
@@ -42,6 +46,7 @@ import type {
 } from './pangenomeWalkFormsClient.ts'
 import type {
   Departure,
+  FormsForRangeOptions,
   FormsProgress,
   HaplotypeDepartures,
   WalkFile,
@@ -902,17 +907,30 @@ export function countedOf(
     })
 }
 
-// What a page without rows shows of a read: its strip, and whether any haplotype
-// read whole makes a change the graph would draw (`branches`), which folds those
-// under FOLD_BELOW_BP into the reference
+type Counted = ReturnType<typeof countedOf>
+
+// Whether any haplotype read whole makes a change that the graph would draw, which
+// folds those under FOLD_BELOW_BP into the reference
+function branchesIn(counted: Counted, notWhole: readonly string[] = []) {
+  const cut = new Set(notWhole)
+  return counted.some(
+    ({ read, changes }) =>
+      !cut.has(read.haplotype) &&
+      changes.some(
+        c => Math.max(c.refLength, c.altLength, c.invertedBp) >= FOLD_BELOW_BP,
+      ),
+  )
+}
+
+// What a page without rows shows of a read: its strip, and `branches`, whether it
+// has a graph to draw
 export function differsOfWalks(
   haplotypes: HaplotypeDepartures[],
   window: Span,
   { misread, named }: StripRequest = { misread: [], named: [] },
-  notWhole: readonly string[] = [],
+  notWhole?: readonly string[],
 ) {
   const counted = countedOf(haplotypes, window, misread)
-  const cut = new Set(notWhole)
   return {
     strip: {
       haplotypes: counted.length,
@@ -930,14 +948,7 @@ export function differsOfWalks(
         window,
       ),
     },
-    branches: counted.some(
-      ({ read, changes }) =>
-        !cut.has(read.haplotype) &&
-        changes.some(
-          c =>
-            Math.max(c.refLength, c.altLength, c.invertedBp) >= FOLD_BELOW_BP,
-        ),
-    ),
+    branches: branchesIn(counted, notWhole),
   }
 }
 
@@ -949,6 +960,10 @@ const readingProgress = (
     ? { stage: 'reading', phase, widenedBp: end - start }
     : { stage: 'reading', phase }
 
+// What gfa-tabix reads the haplotypes' paths by, in place of the walk file: the
+// smallest change the rows tell apart
+type Lines = NonNullable<FormsForRangeOptions['lines']>
+
 // The haplotypes over a window as the page takes them: read on past an edge that
 // a change crosses, and with no call where the list of moved copies has them.
 // `movedCopies` is undefined for a dataset with no hosted list
@@ -958,6 +973,7 @@ export async function readHaplotypes(
   region: ParsedRegion,
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
+  lines?: Lines,
 ) {
   const asked = { start: region.start, end: region.end }
   const referenceGaps = await referenceGapsIn(walks, region.chrom, signal)
@@ -973,6 +989,7 @@ export async function readHaplotypes(
       maxBp: isWide(region) ? MAX_READ_BP : MAX_DETAIL_WINDOW_BP,
       exclude: EXCLUDED_SAMPLES,
       referenceGaps,
+      lines,
       onProgress: progress => {
         onProgress?.(readingProgress(progress, asked))
       },
@@ -1008,11 +1025,12 @@ export async function walkFileForms(
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
   strip?: StripRequest,
+  lines?: Lines,
 ) {
   const asked = { start: region.start, end: region.end }
   onProgress?.({ stage: 'reading' })
   const { window, haplotypes, referenceGaps, withoutMovedCopies } =
-    await readHaplotypes(walks, movedCopies, region, signal, onProgress)
+    await readHaplotypes(walks, movedCopies, region, signal, onProgress, lines)
   const result = placing(haplotypes, window)
   const placed = placedBy(result)
   const spans = edgeReadSpans(
@@ -1032,6 +1050,7 @@ export async function walkFileForms(
         .getFormsForRange(region.chrom, span.start, span.end, {
           signal,
           referenceGaps,
+          lines,
         })
         .then(async (past): Promise<EdgeRead[]> => [
           { ...span, haplotypes: await withoutMovedCopies(past, span) },
@@ -1053,7 +1072,15 @@ export async function walkFileForms(
   const formed = formsOfWalks(haplotypes, window, edgeReads.flat(), result)
   const forms = {
     ...formed,
-    ...differsOfWalks(haplotypes, window, strip, formed.pastEdge),
+    // a strip counts small changes too, which the haplotypes' paths leave out
+    ...(lines
+      ? {
+          branches: branchesIn(
+            countedOf(haplotypes, window, strip?.misread ?? []),
+            formed.pastEdge,
+          ),
+        }
+      : differsOfWalks(haplotypes, window, strip, formed.pastEdge)),
     aligned: alignedIn(haplotypes, window),
     gapped: haplotypes
       .filter(h => hasNoCall(h, window, result.floorBp))
@@ -1078,13 +1105,49 @@ export async function walkFileForms(
     : forms
 }
 
-export const readWalkForms = (
+// A window's rows from the haplotypes' paths, in a third of the CPU time that the
+// walk file takes over HLA-DRB1's 114 kb, or undefined where they can't be read or
+// the window's rows go down to changes that the paths leave out, as they do under
+// 25 kb. No strip comes with them
+async function formsOfPaths(
   request: WalkFormsRequest,
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
-) =>
+) {
+  const { walksUrl, eventsUrl, readsPaths, region } = request
+  const { floorBp } = placing([], region)
+  if (!readsPaths || eventsUrl === undefined || floorBp < FOLD_BELOW_BP) {
+    return undefined
+  }
+  try {
+    const forms = await walkFileForms(
+      walkFile(walksUrl, eventsUrl),
+      movedCopiesFile(request),
+      region,
+      signal,
+      onProgress,
+      request.strip,
+      { floorBp },
+    )
+    return { ...forms, fromPaths: true as const }
+  } catch (e) {
+    // the walk file's rows need the list as much
+    if (signal?.aborted || e instanceof MovedCopiesUnread) {
+      throw e
+    }
+    console.warn(`the rows are read without ${eventsUrl}`, e)
+    return undefined
+  }
+}
+
+export const readWalkForms = async (
+  request: WalkFormsRequest,
+  signal?: AbortSignal,
+  onProgress?: (progress: WalkFormsProgress) => void,
+): Promise<StructuralFormsResult> =>
+  (await formsOfPaths(request, signal, onProgress)) ??
   walkFileForms(
-    walkFile(request.walksUrl),
+    walkFile(request.walksUrl, request.eventsUrl),
     movedCopiesFile(request),
     request.region,
     signal,

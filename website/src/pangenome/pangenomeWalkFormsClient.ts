@@ -14,6 +14,12 @@ import type { Hooks, PangenomeWorker } from './pangenomeWorkerClient.ts'
 
 export interface WalkFormsRequest {
   walksUrl: string
+  // the haplotypes' paths, undefined where the dataset has none
+  eventsUrl: string | undefined
+  // whether to read the rows from those paths where they have all that rows are
+  // made of. They lack the small changes that `strip` counts, so then it isn't
+  // answered
+  readsPaths: boolean
   // the dataset's, undefined where it has none
   movedCopiesUrl: string | undefined
   region: ParsedRegion

@@ -121,16 +121,19 @@ async function readWalks(
   region: ParsedRegion,
   signal?: AbortSignal,
   { onProgress, stopped }: ReadHooks = {},
+  readsPaths = true,
 ) {
   const { WalkFormsStopped, walkForms } =
     await import('./pangenomeWalkFormsClient.ts')
   if (stopped) {
     throw new WalkFormsStopped()
   }
-  const { movedCopiesUrl, loci, knownAlleles } = dataset
+  const { eventsUrl, movedCopiesUrl, loci, knownAlleles } = dataset
   const forms = await walkForms(
     {
       walksUrl,
+      eventsUrl,
+      readsPaths,
       movedCopiesUrl,
       region,
       strip: {
@@ -191,21 +194,25 @@ async function readCallset(
 // A window's forms from the graph's own walks where it has a walk file, which
 // give exact lengths, else from the callset's sidecar. Either reader, and
 // @gmod/tabix with it, loads on the first reading rather than with the page.
+// `readsPaths` lets the rows come from the haplotypes' paths, in less time
 const readStructuralForms = (
   dataset: PangenomeDataset,
   region: ParsedRegion,
   signal?: AbortSignal,
   hooks?: ReadHooks,
+  readsPaths?: boolean,
 ) =>
   dataset.walksUrl === undefined
     ? readCallset(dataset.svStatesUrl, region, signal)
-    : readWalks(dataset, dataset.walksUrl, region, signal, hooks)
+    : readWalks(dataset, dataset.walksUrl, region, signal, hooks, readsPaths)
 
 const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
   isUnread(region)
     ? []
     : dataset.knownAlleles.filter(a => overlapsAllele(a, region))
 
+// The haplotypes' paths show the rows, and the walk file is read where they show
+// none, since the page then has a strip of every change, small ones too
 async function readForms(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
@@ -213,6 +220,24 @@ async function readForms(
   hooks?: ReadHooks,
 ) {
   const read = await readStructuralForms(dataset, asked, signal, hooks)
+  const { listed, ...answer } = answerOf(dataset, asked, read)
+  if (listed || !read.forms.fromPaths) {
+    return answer
+  }
+  const { listed: _, ...whole } = answerOf(
+    dataset,
+    asked,
+    await readStructuralForms(dataset, asked, signal, hooks, false),
+  )
+  return whole
+}
+
+// What a read of a window's forms says of it, and whether the page has rows of it
+function answerOf(
+  dataset: PangenomeDataset,
+  asked: ParsedRegion,
+  read: Awaited<ReturnType<typeof readStructuralForms>>,
+) {
   const { source } = read
   const region = read.forms.widened
     ? { ...asked, ...read.forms.widened }
@@ -267,7 +292,7 @@ async function readForms(
     },
   }
   const widenedFrom = read.forms.changesRunPast ? asked : undefined
-  return { reading, region, alleles, widenedFrom }
+  return { reading, region, alleles, widenedFrom, listed }
 }
 
 // The box gave up, or the next question dropped this one.

@@ -205,6 +205,8 @@ test('a failed worker rejects what it owed and the next request starts another',
 const forms = (haplotype: string) => structuralForms([], [haplotype], 1)
 const walksAt = (region: typeof lpa) => ({
   walksUrl: 'w',
+  eventsUrl: undefined,
+  readsPaths: true,
   movedCopiesUrl: undefined,
   region,
 })

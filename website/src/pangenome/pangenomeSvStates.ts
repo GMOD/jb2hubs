@@ -247,6 +247,9 @@ export interface StructuralFormsResult {
   // walks only: what a page without rows shows (differsOfWalks)
   strip?: DiffersStrip
   branches?: boolean
+  // walks only: read from the haplotypes' paths, which lack the small changes
+  // that a strip counts, so there is none
+  fromPaths?: boolean
 }
 
 export interface LeftOut {

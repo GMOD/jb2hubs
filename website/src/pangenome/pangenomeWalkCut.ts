@@ -42,8 +42,8 @@ const files = new Map<string, WalkFile>()
 
 const idxUrlOf = (url: string) => url.replace(/(?=$|[?#])/, '.idx')
 
-// A request that stalls fails, so the graph need not wait for it: the walk file
-// draws the same
+// A request that stalls fails, so neither the rows nor the graph waits for it: both
+// can be read from the walk file
 class PathsFile extends PageFile {
   override fetch(input: RequestInfo, init?: RequestInit) {
     const limit = AbortSignal.timeout(PATHS_REQUEST_MS)
@@ -54,7 +54,7 @@ class PathsFile extends PageFile {
   }
 }
 
-// `eventsUrl` names the events file beside it, which `pathsOfWindow` reads
+// `eventsUrl` names the events file beside it, which holds the haplotypes' paths
 export function walkFile(url: string, eventsUrl?: string) {
   const key = `${url} ${eventsUrl ?? ''}`
   let file = files.get(key)

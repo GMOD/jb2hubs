@@ -12,8 +12,14 @@ import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
 
 // Whole answers off small walk files, served by range as the bucket serves its
+const requests: string[] = []
 const server = createServer((req, res) => {
-  const file = fileURLToPath(new URL(`fixtures${req.url}`, import.meta.url))
+  const { pathname } = new URL(req.url!, 'http://localhost')
+  requests.push(pathname.slice(1))
+  const file = fileURLToPath(new URL(`fixtures${pathname}`, import.meta.url))
+  if (pathname.startsWith('/stalls')) {
+    return
+  }
   const bytes = existsSync(file) ? readFileSync(file) : undefined
   const [, from, to] = /bytes=(\d+)-(\d+)/.exec(req.headers.range ?? '') ?? []
   if (!bytes) {
@@ -33,9 +39,13 @@ const read = async (
   walks: string,
   window: string,
   more: Partial<
-    Pick<PangenomeDataset, 'loci' | 'knownAlleles' | 'cutInCells'>
+    Pick<
+      PangenomeDataset,
+      'loci' | 'knownAlleles' | 'cutInCells' | 'eventsUrl' | 'movedCopiesUrl'
+    >
   > = {},
   hooks: ReadHooks = {},
+  signal?: AbortSignal,
 ) => {
   const chrom = window.split(':')[0]!
   const { reading, launches, region, formsError } = await regionAnswer(
@@ -57,7 +67,7 @@ const read = async (
     },
     [],
     window,
-    undefined,
+    signal,
     hooks,
   )
   return { reading: reading!, launches, region, formsError }
@@ -228,4 +238,95 @@ test('the page reads a window over 150 kb, and none over 500', async () => {
     (await read('moved.R.walks.gz', 'c:1-500,001')).reading,
     undefined,
   )
+})
+
+// kinds.R.gfa: 60 kb with a haplotype for each kind of change
+const KINDS = 'kinds.R.walks.gz'
+const PATHS = `${KINDS}.paths.events.gz`
+
+const WINDOW = 'c:10,001-36,000'
+
+test("the haplotypes' paths give the rows that the walk file gives, and so does the walk file where they can't be read", async t => {
+  const walks = await read(KINDS, WINDOW, { eventsUrl: undefined })
+  assert.equal(walks.reading.panel?.rows.length, 10)
+  assert.equal(walks.reading.tooManyUnplaced, false)
+  assert.deepEqual(await read(KINDS, WINDOW), walks)
+  const warned = t.mock.method(console, 'warn', () => {})
+  const timeout = AbortSignal.timeout.bind(AbortSignal)
+  t.mock.method(AbortSignal, 'timeout', () => timeout(50))
+  // one that is not there, one that never answers and another walk file's
+  for (const paths of [
+    'none.events.gz',
+    'stalls.events.gz',
+    'moved.R.walks.gz.paths.events.gz',
+  ]) {
+    const without = await read(KINDS, WINDOW, {
+      eventsUrl: `${base}/${paths}`,
+    })
+    assert.deepEqual(without, walks, paths)
+  }
+  assert.equal(warned.mock.callCount(), 3)
+})
+
+test('a page whose rows are withheld has the strip of the walk file, small changes too', async () => {
+  const [locus] = HPRC_DATASET.loci
+  const span = { chrom: 'c', start: 0, end: 60_000 }
+  const loci = [{ ...locus!, ...span, misread: [], pathsChecked: span }]
+  const from = (more: Partial<PangenomeDataset>) =>
+    read(KINDS, 'c:1-60,000', { loci, ...more })
+  const page = await from({})
+  assert.equal(page.reading.tooManyUnplaced, true)
+  assert.ok(page.reading.strip?.at.some(s => s.counts.small))
+  assert.deepEqual(page, await from({ eventsUrl: undefined }))
+})
+
+test('a read of the paths that the reader stops, or that has no list of moved copies, is not begun again on the walk file', async t => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const walksRead = async (reading: () => Promise<unknown>) => {
+    requests.length = 0
+    await reading()
+    return requests.filter(r => r === KINDS).length
+  }
+  const stop = new AbortController()
+  const stopped = await walksRead(async () => {
+    const reading = read(
+      `${KINDS}?stop`,
+      WINDOW,
+      { eventsUrl: `${base}/stalls.events.gz?stop` },
+      {},
+      stop.signal,
+    )
+    setTimeout(() => {
+      stop.abort()
+    }, 50)
+    await assert.rejects(reading, { name: 'AbortError' })
+  })
+  const unlisted = await walksRead(async () => {
+    const { formsError } = await read(`${KINDS}?unlisted`, WINDOW, {
+      eventsUrl: `${base}/${PATHS}?unlisted`,
+      movedCopiesUrl: `${base}/none.bed.gz`,
+    })
+    assert.equal(formsError?.name, 'MovedCopiesUnread')
+  })
+  // the header, and the size of the file
+  assert.ok(stopped <= 2, `${stopped}`)
+  assert.ok(unlisted <= 2, `${unlisted}`)
+  assert.equal(warned.mock.callCount(), 0)
+})
+
+test('rows of changes of 1 kb or more take one read of the paths and no walk, and rows of smaller ones no paths', async () => {
+  // a query names files that nothing has read yet
+  const readOnce = async (query: string, window: string) => {
+    requests.length = 0
+    const eventsUrl = `${base}/${PATHS}?${query}`
+    const { reading } = await read(`${KINDS}?${query}`, window, { eventsUrl })
+    assert.ok(reading.panel!.rows.length > 1)
+    return [KINDS, PATHS].map(name => requests.filter(r => r === name).length)
+  }
+  const [header, paths] = await readOnce('wide', 'c:10,001-46,000')
+  // the header, and the size of the file
+  assert.deepEqual([header, paths], [2, 3])
+  const [tiles, none] = await readOnce('narrow', 'c:28,001-34,000')
+  assert.ok(tiles! > 2)
+  assert.equal(none, 0)
 })

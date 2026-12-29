@@ -247,6 +247,26 @@ either. The other graphs have no walk file and keep the sidecar.
   the walks give four forms (416 reference, 30 −α3.7, 6 triplication, 7 +10 kb),
   where the sidecar gave 17 forms of small insertions. They hold deletions the
   sidecar drops (the 1000 Genomes check below).
+- **Rows of changes of 1 kb or more come from the haplotypes' paths** (from
+  2026-12-29, `eventsUrl`), so in windows of 25 kb and up. `formsOfPaths` passes
+  gfa-tabix 14.9's `lines: { floorBp }`, and no walk is read. In Chrome on a
+  quiet laptop HLA-DRB1's rows took 2.0 s, and 11.4 from the walk file; KIR's
+  0.8 and 4.5
+  - **The walk file is read instead** under 25 kb, where the paths can't be read
+    (the worker logs a warning), and for a page that ends up with no rows, whose
+    strip counts changes under 1 kb. Such a page reads both, 0.6 s more
+  - **It is the same page** in 22 of 22 windows of the other species and 55 of
+    60 human ones, and at 60 random human windows every haplotype read alike. Of
+    the five, two windows are 1 kb narrower, KIR's quotes another haplotype's
+    length for its row (75 bp apart), HG03942#1 at the beta-defensins has no
+    change where the walk file gives a gap of its other pass, and at chr7:73.08
+    Mb 347 skip 28 kb whole where they skipped it "starting before this window"
+  - **The last is by design:** a change too wide for any read stops the walk
+    file's read from widening for the others, and the paths' read goes on. In
+    dense places, such as Arabidopsis's Chr2:3.61 Mb, a window can come out four
+    times as wide
+  - **The claims gate holds these rows to the walk file**, which it reads by
+    itself
 - **A worker reads them** (`pangenomeWalkForms.worker.ts`, one per question),
   since the read is CPU-bound and an `AbortSignal` stops it only between awaits.
   In node, for `check-pangenome-launches`, the read runs in place.
