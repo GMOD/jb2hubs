@@ -35,8 +35,9 @@
 // the fold has READABLE_NODES or fewer nodes, offers a haplotype a choice and
 // holds all but under a tenth of those aligned haplotypes. A page without rows
 // has the strip that counts at each base how many haplotypes differ, and no
-// Multiway synteny link. The check fails where rows or graph are shown or
-// withheld against that, where a page has neither rows nor a strip or has both,
+// Multiway synteny link; where too many are in no row it has the strip only at a
+// locus whose paths were held to the assemblies. The check fails where rows, strip
+// or graph are shown or withheld against that, or rows and a strip together,
 // where a note stands beside a strip or is not the case's, where a graph
 // withheld leaves a row a button or a "light it in the graph" hint, and where a
 // page without rows names a row or the map, counts haplotypes but in its strip's
@@ -115,7 +116,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
-const { laneLabel, misreadIn, onCutInCells } = await site('pangenomeLinks.ts')
+const { laneLabel, misreadIn, onCutInCells, pathsHold } =
+  await site('pangenomeLinks.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
@@ -1017,9 +1019,8 @@ async function expectedCase(example) {
       : (reading?.matrixRows.order ?? []).filter(h => !gapped.has(h)),
   )
   const other = aligned.filter(h => !inRows.has(h)).length
-  const rows =
-    reading?.panel !== undefined &&
-    (aligned.length === 0 || other < UNPLACED_SHARE * aligned.length)
+  const tooMany = aligned.length > 0 && other >= UNPLACED_SHARE * aligned.length
+  const rows = reading?.panel !== undefined && !tooMany
   const requested = reading
     ? rows
       ? graphHaplotypes(reading.matrixRows)
@@ -1043,12 +1044,14 @@ async function expectedCase(example) {
         !graphLeavesOutMany(aligned, heldOf(graph))))
   return {
     rows,
-    // one counts who differs at each base, so not where nobody is aligned or the
-    // sequenced cells had cut their own DNA
+    // one counts who differs at each base, so not where nobody is aligned, the
+    // sequenced cells had cut their own DNA, or too many are in no row, unless their
+    // paths were held to the assemblies
     strip:
       !rows &&
       reading !== undefined &&
       aligned.length > 0 &&
+      (!tooMany || pathsHold(DATASET, region)) &&
       !onCutInCells(DATASET, region),
     graph: shown,
     launches,
@@ -1272,7 +1275,7 @@ function checkCase(seen, want) {
       ? [
           want.rows
             ? 'shows a strip beside its rows'
-            : 'shows a strip where the sequenced cells had cut their own DNA',
+            : `shows a strip where the sequenced cells had cut their own DNA, or ${want.other} of ${want.aligned} aligned haplotypes are in no row and nothing holds their paths`,
         ]
       : []),
     ...(want.strip && seen.strip ? checkStrip(seen, want) : []),
@@ -1304,7 +1307,13 @@ function checkCase(seen, want) {
     ...(!want.graph && seen.buttons > 0
       ? ['makes rows buttons with no graph to light']
       : []),
-    ...(!want.rows && /\brows?\b|\bmap\b/i.test(seen.text)
+    // the note over a strip read past the window asked says "the map reads on"
+    ...(!want.rows &&
+    /\brows?\b|\bmap\b/i.test(
+      want.strip
+        ? seen.text.replace(', so the map reads on to where', '')
+        : seen.text,
+    )
       ? ['has no rows but its answer names a row or the map']
       : []),
     ...(!want.rows && /\brows?\b/i.test(seen.alt)
