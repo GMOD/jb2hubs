@@ -4,7 +4,8 @@
 //
 // A family is here only where a published definition reads the name from stated
 // bases. A model those bases do not name takes the family's name, which is true
-// of every copy: `SMN`, `C4`, `RHD/RHCE`, `CYP2D6/CYP2D7`, `FCGR2`, `FCGR3`.
+// of every copy: `SMN`, `C4`, `RHD/RHCE`, `CYP2D6/CYP2D7`, `FCGR2`, `FCGR3`,
+// `UGT2B17/UGT2B15`, `CFHR3/CFHR4`.
 import type { GeneModel, Placement } from './pangenomeGeneModels.ts'
 
 interface Family {
@@ -16,9 +17,6 @@ interface Family {
   // where each gene lies on GRCh38, 0-based, for a family whose sequence alone
   // can mislead: the place has to agree with it
   places?: Record<string, Placement>
-  // for a family whose models are named by the gene that aligns best over the
-  // whole copy: a hybrid reads as one gene and aligns best to the other
-  matchesName?: true
 }
 
 const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
@@ -46,10 +44,6 @@ const SMN_EXON_7 = /CAGGGTTT([CT])AGACAAAATCAAAAAGAA/g
 // (https://pmc.ncbi.nlm.nih.gov/articles/PMC8577214), as codons
 const C4_EXON_26 =
   /GA[CT](?:(CC[ACGT]TG[CT]CC[ACGT]GT[ACGT](?:CT[ACGT]|TT[AG])GA[CT])|((?:CT[ACGT]|TT[AG])(?:TC[ACGT]|AG[CT])CC[ACGT]GT[ACGT]AT[ACT]CA[CT]))(?:CG[ACGT]|AG[AG])(?:TC[ACGT]|AG[CT])/g
-
-// Exon 1 at c.137, where CYP2D7 has a T that CYP2D6 lacks
-// (https://a.storyblok.com/f/70677/x/23b673ba0c/cyp2d6_structural-variation_v3-5.pdf)
-const CYP2D_EXON_1 = /GGCAACCT(T?)GCTGCA/g
 
 // The 44 bases where the coding exons of GRCh38's RHD and RHCE differ
 // (ENST00000328664 and ENST00000294413, whose exons are the same lengths):
@@ -135,6 +129,79 @@ function votes(bases: string, sites: ReturnType<typeof tellingBases>) {
   }
 }
 
+// The gene whose bases more of the sites have; none where they are as many
+function nearer(
+  bases: string,
+  sites: ReturnType<typeof tellingBases>,
+  [a, b]: [string, string],
+) {
+  const { first, second } = votes(bases, sites)
+  return first > second ? a : second > first ? b : undefined
+}
+
+// Exon 1, CYP2D6's base then CYP2D7's. CYP2D7 also has a T more at c.137, but
+// CYP2D6*15 has it too, and one CYP2D7 does not
+const CYP2D_EXON_1 = tellingBases([
+  'CCCCTGGCC G/A TGATAGTGGC',
+  'GCACCGGC G/A CCAACGCTGG',
+  'CCAGG C/T CCCCTGCCAC',
+])
+// CYP2D6*36 has CYP2D7's exon 9, here from residue 467 to 486, and a T at c.100
+// (Gaedigk et al. 2006, https://doi.org/10.1124/dmd.105.008292). A CYP2D6*4 can
+// have both. It has an A at the end of intron 3, where every other copy has a G
+const CYP2D6_36 = [
+  /TTCTCCGTGGCCGCCGGACAGCCCCGGCCCAGCCACTCTCGTGTCGTCAGCTTTCTGGTGACC/,
+  /GCACGCTACTCACC/,
+  /CC[AC]ACCCCCAGGACGCC/,
+]
+
+// A model has the name of the gene that aligns best over the whole copy. A hybrid
+// has the other's exon 1: CYP2D6*68, CYP2D6 up to there and CYP2D7 from there, and
+// *13, the other way round, are neither gene
+function readCyp2d(model: GeneModel, bases: string) {
+  const own = sense(model, bases)
+  const gene = nearer(own, CYP2D_EXON_1, ['CYP2D6', 'CYP2D7'])
+  return gene !== model.name
+    ? undefined
+    : gene === 'CYP2D6' && CYP2D6_36.every(p => p.test(own))
+      ? 'CYP2D6*36'
+      : gene
+}
+
+// The first and last coding exons of UGT2B17 and UGT2B15, UGT2B17's base first
+const UGT2B_HEAD = tellingBases([
+  'TCTGAAATGGA T/C GTCAGTCTTT',
+  'CTGCTGAT G/A CAGCTCAGTT',
+  'AAAGGTGCT G/A GTGTGGCCCA',
+  'CATGAGGTGA T/C TGTGTTGACA',
+  'CGGCTTCTA T/C TCTTGTCAAT',
+])
+const UGT2B_TAIL = tellingBases([
+  'TAAAGAGAAT A/G TCATGAAATT',
+  'GTCATGCGCCA T/C AAAGGAGCCA',
+  'AGCACCTTCG G/A GTCGCAGC',
+  'GCCTGCGTGGCAACT A/G TGATATTTAT',
+  'GCTTGCCAAAA C/A AGGAAAGAAG',
+])
+
+// A copy with the start of one and the end of the other is a hybrid of the two
+function readUgt2b(model: GeneModel, bases: string) {
+  const own = sense(model, bases)
+  const genes: [string, string] = ['UGT2B17', 'UGT2B15']
+  const start = nearer(own, UGT2B_HEAD, genes)
+  return start === nearer(own, UGT2B_TAIL, genes) ? start : undefined
+}
+
+// The last coding exon of CFHR3 and CFHR4, CFHR3's base first
+const CFHR_LAST = tellingBases([
+  'AAAATAACATA A/C AGTTAAAAGG',
+  'AAAAGGAA G/A AAGTGACA',
+  'GGGATATAATGC A/G AATACATCA',
+  'AATACATCA A/G TTCTATCATT',
+  'TTCAAGCAGTGTGT C/A GGGAAGG',
+  'GGGAAGG G/C ATAGTGGAAT',
+])
+
 // c.440, c.472, c.608 and c.700, FCGR3A's base then FCGR3B's
 // (https://pmc.ncbi.nlm.nih.gov/articles/PMC6786274). Exon 3 also differs, but
 // between FCGR3B's alleles
@@ -207,18 +274,13 @@ function readFcgr2(model: GeneModel, bases: string) {
 }
 
 const FAMILIES: Family[] = [
+  { names: /^CYP2D[67]$/, family: 'CYP2D6/CYP2D7', read: readCyp2d },
+  { names: /^UGT2B1[57]$/, family: 'UGT2B17/UGT2B15', read: readUgt2b },
   {
-    // CYP2D6*36, a CYP2D6 with CYP2D7's exon 9, is CYP2D6 by both. *68, exon 1
-    // of CYP2D6 on the rest of CYP2D7, and *13, the other way round, are neither
-    names: /^CYP2D[67]$/,
-    family: 'CYP2D6/CYP2D7',
+    names: /^CFHR[34]$/,
+    family: 'CFHR3/CFHR4',
     read: (model, bases) =>
-      only(
-        [...sense(model, bases).matchAll(CYP2D_EXON_1)].map(m =>
-          m[1] ? 'CYP2D7' : 'CYP2D6',
-        ),
-      ),
-    matchesName: true,
+      nearer(sense(model, bases), CFHR_LAST, ['CFHR3', 'CFHR4']),
   },
   {
     names: /^SMN[12]$/,
@@ -289,9 +351,5 @@ export function geneName(
     )
   }
   const read = family.read(model, bases.toUpperCase())
-  return read &&
-    placed.every(gene => gene === read) &&
-    (!family.matchesName || read === model.name)
-    ? read
-    : family.family
+  return read && placed.every(gene => gene === read) ? read : family.family
 }

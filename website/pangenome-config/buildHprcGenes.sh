@@ -43,10 +43,11 @@
 #
 # CAT can put one copy's name on another, as RHD on RHCE across the inversion
 # between them, so website/src/pangenome/build/pangenomeGeneNames.ts names SMN, C4,
-# CYP2D6, FCGR2, FCGR3, RHD and RHCE from each haplotype's own sequence, read by range request and kept in
-# the work dir. checkHprcGeneNames.py holds the files to the sequence by code
-# of its own, and checkHprcKirNames.py the KIR genes to IPD-KIR's alleles, before
-# they are published.
+# CYP2D6, FCGR2, FCGR3, RHD, RHCE, UGT2B15, UGT2B17, CFHR3 and CFHR4 from each
+# haplotype's own sequence, read by range request and kept in the work dir.
+# checkHprcGeneNames.py holds the files to the sequence by code of its own, and
+# checkHprcKirNames.py the KIR genes to IPD-KIR's alleles, before they are
+# published.
 #
 # Which haplotypes is whatever the config names: run
 # website/src/pangenome/build/generatePangenomeHaplotypes.ts first. On the build box, not in run.sh:
@@ -356,9 +357,12 @@ website/src/pangenome/build/pangenomeGeneNames.ts, HG002's too:
 - AMY1A, AMY1B and AMY1C are all AMY1: the letters are GRCh38's three places,
   and no base tells the copies apart. GRCh38's own file keeps the letters.
 
-- CYP2D6 or CYP2D7 by the one that aligns best, where exon 1 agrees: CYP2D7 has
-  a T at c.137 that CYP2D6 lacks. A hybrid, as CYP2D6*68 is, is CYP2D6/CYP2D7.
-  CYP2D6*36, whose exon 9 is CYP2D7's, is CYP2D6.
+- CYP2D6 or CYP2D7 by the one that aligns best, where three bases of exon 1
+  agree. A hybrid, as CYP2D6*68 is, is CYP2D6/CYP2D7. CYP2D6*36 is a CYP2D6 with
+  CYP2D7's exon 9 and a T at c.100, and is not a CYP2D6*4. No other allele has a
+  name of its own here: a CYP2D6 with that exon 9 and no T at c.100 is CYP2D6.
+- UGT2B17 or UGT2B15 by the first and last coding exons, and UGT2B17/UGT2B15
+  where they disagree. CFHR3 or CFHR4 by the last.
 - FCGR3A or FCGR3B by four bases, and FCGR3 where they disagree. FCGR2A, FCGR2B
   or FCGR2C by both ends of the gene: one with FCGR2A's start and FCGR2C's end
   is FCGR2A/FCGR2C, and the other way round FCGR2C/FCGR2A.

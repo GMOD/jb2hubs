@@ -2243,7 +2243,15 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
     to put the model at the same gene, or it is `RHD/RHCE`.
   - CYP2D6 and CYP2D7 are held to exon 1 as well as to the best alignment, and a
     hybrid is `CYP2D6/CYP2D7`. An exon 1 marker one codon off called all 976
-    copies CYP2D6, so try a marker on every copy before trusting it.
+    copies CYP2D6, so try a marker on every copy before trusting it. The marker
+    is three bases since 2026-12-28. The one before, a T at c.137, is in
+    CYP2D6\*15 too, and is missing from one CYP2D7.
+  - 52 copies on 45 haplotypes are `CYP2D6*36` since 2026-12-28: CYP2D7's exon
+    9, a T at c.100, and no CYP2D6\*4. HG00597#1 has a copy with that exon 9 and
+    no T, which stays `CYP2D6`.
+  - UGT2B17 and UGT2B15 are read at both ends and CFHR3 and CFHR4 at the last
+    exon, for three names that CAT has wrong: NA19776#1's second UGT2B15 was
+    UGT2B17, HG04160#1 has a hybrid of the two, and HG00272#2's CFHR3 is CFHR4.
   - FCGR2 needs both ends: FCGR2C is FCGR2B up to its last exons and FCGR2A from
     there, and ten haplotypes have a gene with the ends of two. c.818, the one
     coding base between the ends of FCGR2A and FCGR2C, is borne out by bases of

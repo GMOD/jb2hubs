@@ -111,12 +111,97 @@ test('where the walk places neither gene the sequence names it', () => {
   assert.equal(named(gene('RHD', '+', rh('DDDDDDDEDD'))), 'RHD')
 })
 
+// Exon 1 of GRCh38's CYP2D6 and CYP2D7
+const EXON_1_OF_6 =
+  'ATGGGGCTAGAAGCACTGGTGCCCCTGGCCGTGATAGTGGCCATCTTCCTGCTCCTGGTGGACCTGATGCACCGGCGCCAACGCTGGGCTGCACGCTACCCACCAGGCCCCCTGCCACTGCCCGGGCTGGGCAACCTGCTGCATGTGGACTTCCAGAACACACCATACTGCTTCGACCAG'
+const EXON_1_OF_7 =
+  'ATGGGGCTAGAAGCACTGGTGCCCCTGGCCATGATAGTGGCCATCTTCCTGCTCCTGGTGGACCTGATGCACCGGCACCAACGCTGGGCTGCACGCTACCCGCCAGGTCCCCTGCCACTGCCCGGGCTGGGCAACCTTGCTGCATGTGGACTTCCAGAACACACCATACTGCTTCGACCAG'
+const cyp2d = (name: string, strand: string, ...exons: string[]) =>
+  named(gene(name, strand, exons))
+
 test('a CYP2D6 or CYP2D7 whose exon 1 is the other gene is named neither', () => {
-  const exon1 = (t: string) => `CTGGGCAACCT${t}GCTGCATGTGG`
-  assert.equal(named(gene('CYP2D6', '-', [exon1('')])), 'CYP2D6')
-  assert.equal(named(gene('CYP2D7', '-', [exon1('T')])), 'CYP2D7')
-  assert.equal(named(gene('CYP2D7', '-', [exon1('')])), 'CYP2D6/CYP2D7')
-  assert.equal(named(gene('CYP2D6', '+', [exon1('T')])), 'CYP2D6/CYP2D7')
+  assert.equal(cyp2d('CYP2D6', '-', EXON_1_OF_6), 'CYP2D6')
+  assert.equal(cyp2d('CYP2D7', '-', EXON_1_OF_7), 'CYP2D7')
+  assert.equal(cyp2d('CYP2D7', '-', EXON_1_OF_6), 'CYP2D6/CYP2D7')
+  assert.equal(cyp2d('CYP2D6', '+', EXON_1_OF_7), 'CYP2D6/CYP2D7')
+})
+
+test('the T that CYP2D7 has more in exon 1 does not name a copy alone', () => {
+  // CYP2D6*15 has it, on NA19240#1, and the CYP2D7 of NA18976#1 lacks it
+  const more = EXON_1_OF_6.replace('GCAACCTGC', 'GCAACCTTGC')
+  const less = EXON_1_OF_7.replace('GCAACCTTGC', 'GCAACCTGC')
+  assert.equal(more.length, EXON_1_OF_7.length)
+  assert.equal(cyp2d('CYP2D6', '-', more), 'CYP2D6')
+  assert.equal(cyp2d('CYP2D7', '-', less), 'CYP2D7')
+})
+
+test('a CYP2D6 with the exon 9 of CYP2D7 and a T at c.100 is CYP2D6*36, unless it is a CYP2D6*4', () => {
+  const T100 = EXON_1_OF_6.replace('GCTACCCACC', 'GCTACTCACC')
+  // the end of intron 3, before exon 4
+  const intron3 = (base: string) => `CCCACCCCCA${base}GACGCCCCTTTCG`
+  const exon9 = {
+    of6: 'TTCAGCTTCTCGGTGCCCACTGGACAGCCCCGGCCCAGCCACCATGGTGTCTTTGCTTTCCTGGTGAGCC',
+    of7: 'TTCAGCTTCTCCGTGGCCGCCGGACAGCCCCGGCCCAGCCACTCTCGTGTCGTCAGCTTTCTGGTGACCC',
+  }
+  assert.notEqual(T100, EXON_1_OF_6)
+  for (const strand of ['+', '-']) {
+    assert.equal(
+      cyp2d('CYP2D6', strand, T100, intron3('G'), exon9.of7),
+      'CYP2D6*36',
+    )
+  }
+  assert.equal(cyp2d('CYP2D6', '-', T100, intron3('G'), exon9.of6), 'CYP2D6')
+  assert.equal(cyp2d('CYP2D6', '-', T100, intron3('A'), exon9.of7), 'CYP2D6')
+  assert.equal(
+    cyp2d('CYP2D6', '-', EXON_1_OF_6, intron3('G'), exon9.of7),
+    'CYP2D6',
+  )
+  // a CYP2D7, though it had that T
+  assert.equal(
+    cyp2d(
+      'CYP2D7',
+      '-',
+      EXON_1_OF_7.replace('GCTACCCGCC', 'GCTACTCACC'),
+      intron3('G'),
+      exon9.of7,
+    ),
+    'CYP2D7',
+  )
+  // CYP2D6*68, which aligns best to CYP2D7
+  assert.equal(
+    cyp2d('CYP2D7', '-', T100, intron3('G'), exon9.of7),
+    'CYP2D6/CYP2D7',
+  )
+  // the name stands in a file that is read again
+  assert.equal(geneName(gene('CYP2D6*36', '-', [exon9.of7]).model), 'CYP2D6*36')
+})
+
+test('UGT2B17 and UGT2B15 are read at both ends, and a gene with the ends of two is neither', () => {
+  const start = {
+    of17: 'ATGTCTCTGAAATGGATGTCAGTCTTTCTGCTGATGCAGCTCAGTTGTTACTTTAGCTCTGGGAGTTGTGGAAAGGTGCTGGTGTGGCCCACAG',
+    of15: 'ATGTCTCTGAAATGGACGTCAGTCTTTCTGCTGATACAGCTCAGTTGTTACTTTAGCTCTGGAAGCTGTGGAAAGGTGCTAGTGTGGCCCACAG',
+  }
+  const end = {
+    of17: 'GGCAACTATGATATTTATGATCACAAAATGTTGCCTGTTTTGTTTCCGAAAGCTTGCCAAAACAGGAAAGAAGAAGAAAAGGGATTAG',
+    of15: 'GGCAACTGTGATATTTATCATCACAAAATTTTGCCTGTTTTGTTTCCGAAAGCTTGCCAAAAAAGGAAAGAAGAAGAAAAGAGATTAG',
+  }
+  const ugt2b = (name: string, ...exons: string[]) =>
+    named(gene(name, '-', exons))
+  assert.equal(ugt2b('UGT2B17', start.of17, end.of17), 'UGT2B17')
+  // NA19776#1, whose UGT2B15 CAT names UGT2B17
+  assert.equal(ugt2b('UGT2B17', start.of15, end.of15), 'UGT2B15')
+  // HG04160#1
+  assert.equal(ugt2b('UGT2B17', start.of17, end.of15), 'UGT2B17/UGT2B15')
+})
+
+test('CFHR3 and CFHR4 are told by their last exon', () => {
+  const last = {
+    of3: 'ATGAATAAAAATAACATAAAGTTAAAAGGAAGAAGTGACAGAAAATATTATGCAAAAACAGGGGATACCATTG',
+    of4: 'ATGAATAAAAATAACATACAGTTAAAAGGAAAAAGTGACATAAAATATTATGCAAAAACAGGGGATACCATTG',
+  }
+  assert.equal(named(gene('CFHR3', '+', [last.of3])), 'CFHR3')
+  // HG00272#2, whose CFHR4 CAT names CFHR3
+  assert.equal(named(gene('CFHR3', '+', [last.of4])), 'CFHR4')
 })
 
 test('FCGR3A and FCGR3B are told by four bases, one of which may be hidden, and a gene with some of each is neither', () => {
