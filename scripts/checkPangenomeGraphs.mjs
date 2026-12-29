@@ -41,9 +41,10 @@
 // rows withheld leave an answer that names a row or the map, counts
 // haplotypes or lights rows in the graph
 //
-// On CFHR and RHD it also fails where the fold of haplotype lanes is not open on
-// load, gives way to its link, or lacks a lane whose heading is its row's name,
-// how many haplotypes are in the row, and the one drawn.
+// On CFHR, RHD, HP and PRSS1 it also fails where the fold of haplotype lanes is
+// not open on load, gives way to its link, draws a lane in part, or lacks one
+// whose heading is its row's name, how many haplotypes are in the row, and the
+// one drawn.
 //
 // It also opens the window of each locus off the example list (AMY1, LPA,
 // SMN, NPHP1 and DEFB withhold their rows) and holds it to its case alone:
@@ -124,6 +125,10 @@ const { graphRow } = await site('pangenomePanels.ts')
 const { lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
+const { pxIntoView } = await site(
+  'laneInView.ts',
+  '../website/pangenome-lanes/src',
+)
 const { lanesAlone } = await site('pangenomeLocusLanes.ts')
 const { WIDE_WINDOW_NOTE, isWide } = await site('pangenomeWindow.ts')
 const { pangenomeExamples, unlistedExamples } = await site(
@@ -1235,10 +1240,12 @@ async function checkGraph(page, example, opened, facts) {
   return problems
 }
 
-const LANES_FOLDS = ['cfhr', 'rhd']
+// HP's lanes and PRSS1's each have one that the display alone draws in part
+const LANES_FOLDS = ['cfhr', 'rhd', 'hp', 'prss']
 
 // The fold of the walk lanes: open on load exactly where the page means it to be,
-// then every lane drawn, each under its row's name, count and haplotype alone
+// then every lane drawn whole, each under its row's name, count and haplotype
+// alone
 async function checkLanes(page, example) {
   const answer = await regionAnswer(DATASET, allExamples, example.region)
   const fold = await page.$('.ui-lanes-fold')
@@ -1272,6 +1279,13 @@ async function checkLanes(page, example) {
           .filter(label => !lanes.includes(label))
           .map(label => `lanes: none reads "${label}": ${lanes.join('; ')}`)
       : []),
+    ...drawn
+      .filter(
+        ({ frame, width }) =>
+          frame &&
+          (frame.alsoAt.length > 0 || Math.abs(pxIntoView(frame, width)) >= 1),
+      )
+      .map(({ heading }) => `lanes: "${heading}" is drawn in part`),
   ]
 }
 
@@ -1297,6 +1311,9 @@ const lanesDrawn = page =>
             label: d.laneLabel(lane),
             heading:
               print && print !== 'none' ? JSON.parse(print) : name?.textContent,
+            // where the lane stands on the page (laneInView.ts)
+            frame: d.rowFrames.get(lane),
+            width: d.canvasWidthPx,
             genes: (d.laneGenes.held.get(d.laneKey(lane))?.genes ?? [])
               .map(g => g.feature)
               .toSorted((a, b) => a.get('start') - b.get('start'))

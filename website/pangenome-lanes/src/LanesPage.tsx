@@ -10,6 +10,7 @@ import {
 } from '@jbrowse/react-linear-genome-view2'
 import { reaction } from 'mobx'
 
+import { isLaneFrame, pxIntoView } from './laneInView.ts'
 import {
   ConfigLacksLanes,
   bareNamesCss,
@@ -116,6 +117,35 @@ function fieldOf(display: unknown, key: string) {
   return value
 }
 
+// Slides each lane that has an end off the page back into view (laneInView.ts),
+// which the display allows once its lanes are frozen. Whether any moved
+function slideLanesIntoView(state: ViewModel) {
+  const display: unknown = state.session.view.tracks[0]?.displays[0]
+  const frames = fieldOf(display, 'rowFrames')
+  const width = Number(fieldOf(display, 'canvasWidthPx'))
+  const freeze = fieldOf(display, 'setLanesFrozen')
+  const nudge = fieldOf(display, 'nudgeLane')
+  const moves =
+    frames instanceof Map
+      ? [...frames].flatMap(([lane, frame]: [unknown, unknown]) => {
+          const px = isLaneFrame(frame) ? pxIntoView(frame, width) : 0
+          return Math.abs(px) >= 1 ? [{ lane, px }] : []
+        })
+      : []
+  if (
+    moves.length > 0 &&
+    typeof freeze === 'function' &&
+    typeof nudge === 'function'
+  ) {
+    Reflect.apply(freeze, display, [true])
+    for (const { lane, px } of moves) {
+      Reflect.apply(nudge, display, [lane, px])
+    }
+    return true
+  }
+  return false
+}
+
 const FAILED_PHASES = new Set(['error', 'renderError', 'tooLarge', 'canceled'])
 const SETTLE_MS = 300
 
@@ -138,12 +168,14 @@ function lanesStatus(state: ViewModel) {
           : 'pending'
 }
 
-function useLanesMessages(state: ViewModel | undefined) {
+// `spanned`: each row is fixed to a stretch of its contig, and none is slid
+function useLanesMessages(state: ViewModel | undefined, spanned: boolean) {
   useEffect(() => {
     const stops: (() => void)[] = []
     if (state) {
       Reflect.set(window, 'JBrowseRootModel', state)
       let ready = false
+      let slid = spanned
       let settling: ReturnType<typeof setTimeout> | undefined
       let height = 0
       const observer = new ResizeObserver(() => {
@@ -158,17 +190,25 @@ function useLanesMessages(state: ViewModel | undefined) {
         observer.disconnect()
         clearTimeout(settling)
       })
+      const settle = () => {
+        settling = setTimeout(() => {
+          if (!slid && slideLanesIntoView(state)) {
+            slid = true
+            settle()
+          } else {
+            ready = true
+            height = pageHeight()
+            postToParent({ type: 'ready', height })
+          }
+        }, SETTLE_MS)
+      }
       stops.push(
         reaction(
           () => lanesStatus(state),
           status => {
             clearTimeout(settling)
             if (status === 'ready' && !ready) {
-              settling = setTimeout(() => {
-                ready = true
-                height = pageHeight()
-                postToParent({ type: 'ready', height })
-              }, SETTLE_MS)
+              settle()
             } else if (status !== 'ready' && status !== 'pending') {
               postToParent({ type: 'error', message: status })
             }
@@ -182,13 +222,13 @@ function useLanesMessages(state: ViewModel | undefined) {
         stop()
       }
     }
-  }, [state])
+  }, [state, spanned])
 }
 
 function Lanes({ query }: { query: LanesQuery }) {
   const state = useCreateViewState(() => buildLanes(query))
   useNamesWhereTheyFit(state, query)
-  useLanesMessages(state)
+  useLanesMessages(state, query.spans !== undefined)
   return state ? (
     <EmbedProvider session={state.session}>
       <TrackStack view={state.session.view} />

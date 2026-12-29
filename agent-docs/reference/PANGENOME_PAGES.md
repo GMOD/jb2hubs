@@ -1013,6 +1013,17 @@ jbrowse-web, with the gene and annotation rows.
   fold's "Lanes" line (`laneGenes.drawn`). It was a caption under them while the
   fold was shut. Nor do they show the display's own key, or its ticks, which had
   no numbers.
+- **No lane is drawn in part.** A reader takes a gene that is off the page for
+  one that the haplotype lacks. The display does that in two ways:
+  - It lines each lane up with the one above, which can push an end past the
+    page's edge. PRSS2 was half off it on the haplotypes that add 20 kb beside
+    it. The lanes page slides such a lane back until all of it is in view
+    (`laneInView.ts`), before it says that it is ready. A lane whose scale is
+    just short of it, by a tenth at most, stays cut by half of that at each end.
+  - It takes two stretches of a contig that lie a window apart for two places,
+    and draws one. The 13 haplotypes that add 65 kb at HP, in a window of 50 kb,
+    were drawn without HP. So the lanes open as wide as the most that a row adds
+    at one place (`lanesRegion`), in the fold and in JBrowse.
 - **A row that is unknown up to the window's first or last base has no lane**
   (`lanedRows`, 2026-12-27), in the fold or in JBrowse. At NPHP1 the lane of
   HG00097#1 ended after 15 of 130 kb, and at DEFB that of HG00097#2 was its

@@ -31,6 +31,7 @@ import {
   referenceStretch,
   rowSpan,
 } from './pangenomeLocusLanes.ts'
+import { sizedChange } from './pangenomeMarks.ts'
 import { changeKey } from './pangenomePanels.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 
@@ -445,6 +446,46 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
     jbrowse: undefined,
     jbrowseTop: undefined,
   })
+})
+
+// The display draws two stretches of a haplotype a window apart one at a time
+test('the lanes open as wide as the most that a row adds at one place, in the fold and in JBrowse', () => {
+  const locOf = (added: number) => {
+    const answer = {
+      region: { chrom: 'chr16', start: 72_040_000, end: 72_090_000 },
+      genes: [],
+      named: [],
+      alleles: [],
+      launches: [],
+      reading: {
+        panel: {
+          rows: [
+            {
+              haplotype: 'H#1',
+              members: ['H#1'],
+              label: 'a',
+              marks: [
+                sizedChange(
+                  'insertion',
+                  { site: 0, start: 72_060_000, end: 72_060_000 },
+                  added,
+                ),
+              ],
+            },
+          ],
+          alleleNames: {},
+        },
+      },
+    } as unknown as RegionAnswer
+    const src = lanesFrameUrl(HPRC_DATASET, answer)!
+    const launch = lanesLaunch(HPRC_DATASET, answer)!
+    const { loc } = parseLanesQuery(src.slice(src.indexOf('?')))
+    assert.equal(parseLaunch(launch).views[0]?.loc, loc)
+    return loc
+  }
+  assert.equal(locOf(20_000), 'chr16:72040001-72090000')
+  // 65 kb and a twentieth more
+  assert.equal(locOf(65_000), 'chr16:72030876-72099125')
 })
 
 test('the heading of a locus with lanes of its own names the stretch they draw, or most of it', () => {

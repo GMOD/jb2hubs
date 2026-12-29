@@ -23,6 +23,7 @@ import {
   walkLanesWrongIn,
 } from './pangenomeLinks.ts'
 import { lanesAlone } from './pangenomeLocusLanes.ts'
+import { isChange } from './pangenomeMarks.ts'
 import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
 import { referenceRowLabel } from './pangenomeProse.ts'
 import {
@@ -487,6 +488,29 @@ export function syntenyLanes(
   ].slice(0, MAX_LANES)
 }
 
+// The window the lanes draw: the answer's, or a wider one where a row adds more
+// at one place than the window is long. The display would take the two sides of
+// that for two places and draw one: HP's row that adds 65 kb, in 50 kb, lost HP
+function lanesRegion(dataset: PangenomeDataset, answer: RegionAnswer) {
+  const { chrom, start, end } = answer.region
+  const added = lanedRows(answer)
+    .flatMap(r => r.marks)
+    .reduce(
+      (most, m) =>
+        isChange(m)
+          ? Math.max(most, m.spread?.altLength[1] ?? m.altLength)
+          : most,
+      0,
+    )
+  const pad = Math.max(0, Math.ceil((1.05 * added - (end - start)) / 2))
+  const whole = dataset.graphBrowser.chromosomes.find(c => c.name === chrom)
+  return {
+    chrom,
+    start: Math.max(0, start - pad),
+    end: Math.min(whole?.length ?? Infinity, end + pad),
+  }
+}
+
 const labelledLanes = (
   dataset: PangenomeDataset,
   answer: RegionAnswer,
@@ -519,7 +543,7 @@ export function lanesLaunch(
   return haplotypeLanesForRegion(
     dataset,
     {
-      ...answer.region,
+      ...lanesRegion(dataset, answer),
       label: answer.title ?? formatRegion(answer.region),
     },
     lanes.map(l => l.haplotype),
@@ -538,7 +562,7 @@ export function lanesFrameUrl(
     ? locusLanesPageUrl(dataset, own)
     : lanesPageUrl(
         dataset,
-        answer.region,
+        lanesRegion(dataset, answer),
         labelledLanes(dataset, answer, picked),
         topLane(answer, picked),
       )

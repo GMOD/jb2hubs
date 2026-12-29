@@ -1,0 +1,62 @@
+// The display lines each lane up with the one above it, which can push an end of
+// a lane past the page's edge: of a haplotype that adds 20 kb beside PRSS2, PRSS2
+// itself. A reader takes a gene that is off the page for one the haplotype
+// lacks, so the page slides each lane back until all that it draws is in view.
+
+import {
+  isArrayOf,
+  isBoolean,
+  isNumber,
+  isOptional,
+  isShape,
+} from 'hubtools/guards'
+
+import type { Guard } from 'hubtools/guards'
+
+// What the display's `rowFrames` holds of a lane: the stretch of its contig on
+// screen (`min` to `max`), the one it matches the window over (`fitMin` to
+// `fitMax`), whether it reads leftward, and the holes it opens where it skips
+// some of the reference, which `min` and `max` count and the match does not
+export interface LaneFrame {
+  min: number
+  max: number
+  fitMin: number
+  fitMax: number
+  flipped: boolean
+  openings?: readonly { at: number; bp: number }[]
+}
+
+export const isLaneFrame: Guard<LaneFrame> = isShape({
+  min: isNumber,
+  max: isNumber,
+  fitMin: isNumber,
+  fitMax: isNumber,
+  flipped: isBoolean,
+  openings: isOptional(isArrayOf(isShape({ at: isNumber, bp: isNumber }))),
+})
+
+const withHoles = (
+  openings: LaneFrame['openings'] = [],
+  bp: number,
+  from: boolean,
+) =>
+  openings
+    .filter(o => o.at < bp || (from && o.at === bp))
+    .reduce((n, o) => n + o.bp, bp)
+
+/** px to slide a lane rightward for all of its match to be on a page `width` px
+ * wide, or the middle of it where the page is too narrow */
+export function pxIntoView(
+  { min, max, fitMin, fitMax, flipped, openings }: LaneFrame,
+  width: number,
+) {
+  const from = withHoles(openings, fitMin, true)
+  const to = withHoles(openings, fitMax, false)
+  const span = max - min
+  const wanted =
+    to - from > span
+      ? (from + to - span) / 2
+      : Math.min(Math.max(min, to - span), from)
+  const px = ((min - wanted) * width) / span
+  return flipped ? -px : px
+}
