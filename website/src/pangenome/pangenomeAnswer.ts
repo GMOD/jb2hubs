@@ -228,17 +228,17 @@ const pathsFailed = (e: unknown) =>
   (e.name === 'WorkerFailed' || e.name === 'WalkFormsTooSlow')
 
 // The haplotypes' paths show the rows, and the walk file is read where they show
-// none, since the page then has a strip of every change, small ones too. Which it
-// will be is not known before the paths are read, so a browser reads both at
-// once, each in a worker of its own, and drops the walk file's read where the
-// paths have rows. Node reads in place, one after the other.
+// none, since the page then has a strip of every change, small ones too. One after
+// the other: begun beside the paths, the walk file's read took the processor from
+// them, and HLA-DRB1's rows came later for a read that was then dropped.
 //
-// The paths leave out the small changes that rows show in a window under 25 kb.
-// Where a change runs past such a window the read goes on to its end, HLA-A's
-// from 23 kb to 96, and over 25 kb the paths have all that its rows show. The walk
-// file's read tells how far it goes before its slow part, so the paths are asked
-// then, and not for each small gene. Node goes by the same read, since the paths
-// alone can grow a window that the walk file doesn't (chr17:46.46 Mb)
+// The paths leave out the small changes that rows show in a window under 25 kb, so
+// such a window has the walk file read first. Where a change runs past it the read
+// goes on to its end, HLA-A's from 23 kb to 96, and over 25 kb the paths have all
+// that its rows show. The walk file's read tells how far it goes before its slow
+// part, so the paths are asked then, beside it, and it is dropped once they have
+// rows. The paths alone can't tell, since they can grow a window that the walk file
+// doesn't (chr17:46.46 Mb)
 async function readForms(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
@@ -260,33 +260,34 @@ async function readForms(
   if (dataset.walksUrl === undefined) {
     return readWhole(hooks)
   }
-  const small = showsSmallChanges(asked)
   const grown = Promise.withResolvers<undefined>()
-  const beside =
-    typeof Worker === 'undefined' && !small
-      ? undefined
-      : readWhole({
-          ...hooks,
-          onProgress: progress => {
-            hooks?.onProgress?.(progress)
-            if (outgrewSmallChanges(progress)) {
-              grown.resolve(undefined)
-            }
-          },
-        })
+  const beside = showsSmallChanges(asked)
+    ? readWhole({
+        ...hooks,
+        onProgress: progress => {
+          hooks?.onProgress?.(progress)
+          if (outgrewSmallChanges(progress)) {
+            grown.resolve(undefined)
+          }
+        },
+      })
+    : undefined
   // one that is dropped fails with nobody waiting for it
   void Promise.allSettled([beside])
   try {
-    if (beside && small) {
+    if (beside) {
       const whole = await Promise.race([beside, grown.promise])
       if (whole) {
         return whole
       }
     }
-    // the walk file's read tells its progress, the longer of the two
-    const read = await readStructuralForms(dataset, asked, signal, {
-      stopped: hooks?.stopped,
-    }).catch((e: unknown) => {
+    // beside the walk file's read, that one tells its progress, the longer of the two
+    const read = await readStructuralForms(
+      dataset,
+      asked,
+      signal,
+      beside ? { stopped: hooks?.stopped } : hooks,
+    ).catch((e: unknown) => {
       if (pathsFailed(e)) {
         return undefined
       }

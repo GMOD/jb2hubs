@@ -453,16 +453,17 @@ const WITHHELD = {
   loci: [{ ...anyLocus!, ...HELD, misread: [], pathsChecked: HELD }],
 }
 
-test('a browser with rows of the paths drops the read of the walk file, in a wide window and a small one that grows', async () => {
-  for (const window of [WINDOW, GROWS]) {
-    const { page, asked, dropped } = await inBrowser(window, { hangs: 'walks' })
-    assert.deepEqual(page, await read(KINDS, window))
-    assert.deepEqual(asked, ['paths', 'walks'])
-    assert.deepEqual(dropped, ['walks'])
-  }
+test('a browser with rows of the paths reads no walk in a wide window, and drops that read in a small one that grows', async () => {
+  const wide = await inBrowser(WINDOW)
+  assert.deepEqual(wide.page, await read(KINDS, WINDOW))
+  assert.deepEqual(wide.asked, ['paths'])
+  const grown = await inBrowser(GROWS, { hangs: 'walks' })
+  assert.deepEqual(grown.page, await read(KINDS, GROWS))
+  assert.deepEqual(grown.asked, ['paths', 'walks'])
+  assert.deepEqual(grown.dropped, ['walks'])
 })
 
-test('a browser without rows of the paths has the walk file read once, begun beside them', async () => {
+test('a browser without rows of the paths has the walk file read once', async () => {
   const { window, loci } = WITHHELD
   const strip = await inBrowser(window, { loci })
   assert.deepEqual(strip.page, await read(KINDS, window, { loci }))
@@ -480,28 +481,40 @@ test('a browser has the page of the walk file where the worker of the paths cras
   }
 })
 
-test('a question that is dropped ends both reads, and the walk file tells its progress', async () => {
-  const stop = new AbortController()
-  const stages: string[] = []
+test('a question that is dropped ends the read that it waits for, which tells its progress', async t => {
   const { window, loci } = WITHHELD
-  await assert.rejects(
-    inBrowser(window, {
-      loci,
-      hangs: 'walks',
-      signal: stop.signal,
-      hooks: {
-        onProgress: ({ stage }) => {
-          stages.push(stage)
-          if (stage === 'placing') {
-            setTimeout(() => {
-              stop.abort()
-            }, 200)
-          }
+  for (const [hangs, asked] of [
+    ['walks', { window, loci }],
+    ['walks', { window: SMALL }],
+    ['paths', { window: GROWS }],
+    ['paths', { window: WINDOW }],
+  ] as const) {
+    const stop = new AbortController()
+    const stages: string[] = []
+    const { window: at, ...more } = { loci: [], ...asked }
+    const waits = setInterval(() => {
+      if (workersAsked().asked.includes(hangs) && stages.includes('placing')) {
+        stop.abort()
+      }
+    }, 20)
+    t.after(() => {
+      clearInterval(waits)
+      stop.abort()
+    })
+    await assert.rejects(
+      inBrowser(at, {
+        ...more,
+        hangs,
+        signal: stop.signal,
+        hooks: {
+          onProgress: ({ stage }) => {
+            stages.push(stage)
+          },
         },
-      },
-    }),
-    { name: 'AbortError' },
-  )
-  assert.ok(stages.includes('reading'))
-  assert.ok(workersAsked().dropped.includes('walks'))
+      }),
+      { name: 'AbortError' },
+    )
+    assert.ok(stages.includes('reading'))
+    assert.ok(workersAsked().dropped.includes(hangs), `${hangs} at ${at}`)
+  }
 })
