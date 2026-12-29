@@ -285,9 +285,13 @@ async function readForms(
       signal,
       beside ? { stopped: hooks?.stopped } : hooks,
     ).catch((e: unknown) => {
-      // The walk file's read is on its way, and a reader who stops this one stops
-      // both. With none begun, only a crash leaves the time for one
-      if (beside || (e instanceof Error && e.name === 'WorkerFailed')) {
+      // The walk file's read is on its way, or has ended. With none begun, only a
+      // crash leaves the time for one. A question that is dropped has no page, also
+      // where that read has failed
+      if (
+        !signal?.aborted &&
+        (beside || (e instanceof Error && e.name === 'WorkerFailed'))
+      ) {
         return undefined
       }
       throw e

@@ -255,6 +255,13 @@ either. The other graphs have no walk file and keep the sidecar.
   - **The walk file is read instead** where the window shown is under 25 kb,
     where the paths can't be read (the worker logs a warning), and for a page
     that ends up with no rows, whose strip counts changes under 1 kb
+  - **Also where the paths leave too many haplotypes unknown to list anything,**
+    though that read mostly ends with the same words. Stopping at the paths
+    there was tried on 2026-12-29 and dropped: in 3 of 287 such windows, among
+    them Arabidopsis's Chr1:21,002,898-21,034,558, the walk file's read goes on
+    over a large insertion just past the edge and has rows. It also did nothing
+    for HLA-DRB5, the slowest page (14 to 33 s, then "Changes here are not
+    listed."), whose read widens from 33 kb to 91
   - **One after the other** (`readForms`), each file in a worker of its own. On
     2026-12-29 staging read both at once: BRCA1, a page without rows, came 1.5 s
     sooner, but HLA-DRB1's rows came 0.7 s later in 7 of 8 pairs on a busy

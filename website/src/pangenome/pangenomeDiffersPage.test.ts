@@ -404,6 +404,8 @@ class PageWorker extends EventTarget {
   static hangs?: string
   static fails?: string
   static crashes?: string
+  // the files whose reads have ended, whatever the page was told of it
+  static ended: string[] = []
   readonly asked: string[] = []
   dropped = false
   constructor() {
@@ -417,16 +419,14 @@ class PageWorker extends EventTarget {
       setTimeout(() => {
         this.dispatchEvent(new Event('error'))
       })
-    } else if (file === PageWorker.fails) {
-      const error = replyError(new WalkFormsTooSlow(120_000))
-      setTimeout(() => {
-        this.reply({ id, error })
-      })
     } else {
       void readWalkForms(request, undefined, progress => {
         this.reply({ id, progress })
       }).then(result => {
-        if (file !== PageWorker.hangs) {
+        PageWorker.ended.push(file)
+        if (file === PageWorker.fails) {
+          this.reply({ id, error: replyError(new WalkFormsTooSlow(120_000)) })
+        } else if (file !== PageWorker.hangs) {
           this.reply({ id, result })
         }
       })
@@ -464,6 +464,7 @@ async function inBrowser(
 ) {
   PageWorker.hangs = hangs
   PageWorker.fails = fails
+  PageWorker.ended = []
   PageWorker.crashes = crashes
   PageWorker.all = PageWorker.all.filter(w => !w.dropped)
   for (const w of PageWorker.all) {
@@ -534,33 +535,40 @@ test('a browser has the page of the walk file where the read of the paths fails 
   assert.equal(wide.page.formsError?.name, 'WalkFormsTooSlow')
 })
 
-test('a question that is dropped ends the read that it waits for, which tells its progress', async t => {
+test('a question that is dropped ends the read that it waits for, and one read at a time tells its progress', async t => {
   const { window, loci } = WITHHELD
   // how many reads tell it: a wide window's, one after the other, and of two
   // beside each other the walk file's alone
-  for (const [hangs, reads, asked] of [
-    ['walks', 2, { window, loci }],
-    ['walks', 1, { window: SMALL }],
-    ['paths', 1, { window: GROWS }],
-    ['paths', 1, { window: WINDOW }],
+  for (const [reads, asked] of [
+    [2, { window, loci, hangs: 'walks' }],
+    [1, { window: SMALL, hangs: 'walks' }],
+    [1, { window: GROWS, hangs: 'paths' }],
+    [1, { window: GROWS, hangs: 'paths', fails: 'walks' }],
+    [1, { window: WINDOW, hangs: 'paths' }],
   ] as const) {
     const stop = new AbortController()
     const stages: string[] = []
+    const told = () => stages.filter(stage => stage === 'placing').length
     const { window: at, ...more } = { loci: [], ...asked }
+    const ended = 'fails' in asked ? [asked.hangs, asked.fails] : [asked.hangs]
+    const begun = performance.now()
+    let ticks = 0
     const waits = setInterval(() => {
-      const told = stages.filter(stage => stage === 'placing').length
-      if (workersAsked().asked.includes(hangs) && told >= reads) {
+      if (ended.every(f => PageWorker.ended.includes(f)) && told() >= reads) {
+        ticks++
+      }
+      // the page's genes, which it reads beside these, have come by then: one
+      // still on its way ends a dropped question by itself
+      if (ticks > 15 || performance.now() - begun > 10_000) {
         stop.abort()
       }
     }, 20)
     t.after(() => {
       clearInterval(waits)
-      stop.abort()
     })
     await assert.rejects(
       inBrowser(at, {
         ...more,
-        hangs,
         signal: stop.signal,
         hooks: {
           onProgress: ({ stage }) => {
@@ -570,7 +578,7 @@ test('a question that is dropped ends the read that it waits for, which tells it
       }),
       { name: 'AbortError' },
     )
-    assert.ok(stages.includes('reading'))
-    assert.ok(workersAsked().dropped.includes(hangs), `${hangs} at ${at}`)
+    assert.equal(told(), reads, at)
+    assert.ok(workersAsked().dropped.includes(asked.hangs), at)
   }
 })
