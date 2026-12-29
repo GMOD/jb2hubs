@@ -1013,6 +1013,10 @@ jbrowse-web, with the gene and annotation rows.
   fold's "Lanes" line (`laneGenes.drawn`). It was a caption under them while the
   fold was shut. Nor do they show the display's own key, or its ticks, which had
   no numbers.
+- **A band between two lanes is grey, and orange where one is turned round**
+  (2026-12-28, `lanesConfig.ts`). JBrowse's own colour for the same way round is
+  a pale red, which in the rows above means "shorter sequence here". A track
+  with band colours of its own keeps them, as C4's, PGA's, SMN's and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
   one that the haplotype lacks. The display does that in two ways:
   - It lines each lane up with the one above, which can push an end past the

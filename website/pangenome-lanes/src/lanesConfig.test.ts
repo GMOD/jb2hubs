@@ -92,6 +92,30 @@ test('the lanes show no key of their own and no ticks', () => {
   }
 })
 
+test('a band is grey, and orange where a lane is turned round, unless the track has colours of its own', () => {
+  const color = (trackId: string, haplotype: string) => {
+    const [display] =
+      lanesConfig(served(), {
+        ...query,
+        trackId,
+        lanes: [{ haplotype, label: haplotype }],
+        first: undefined,
+      }).tracks.at(-1)?.displays ?? []
+    const json: unknown = JSON.parse(JSON.stringify(display))
+    return json
+  }
+  const range = (json: unknown) =>
+    JSON.stringify(json).match(/"range":(\[[^\]]*\])/)?.[1]
+  assert.equal(
+    range(color('hprc_v2_1_walk_lanes', 'HG00126#2')),
+    '["#ebebeb","#ffb870"]',
+  )
+  assert.notEqual(
+    range(color('hprc_c4_copies', 'HG00438#1')),
+    '["#ebebeb","#ffb870"]',
+  )
+})
+
 test('a gene file named relative to the config reads from beside it', () => {
   const genes = lanesConfig(served(), query).tracks.find(
     t => t.trackId === 'HG00126.2_cat_genes',

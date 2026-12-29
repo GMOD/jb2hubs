@@ -18,6 +18,20 @@ const CONFIG_DEADLINE_MS = 15_000
 const PLUGIN_ROOT = 'https://jbrowse.org/plugins/'
 const LANES_DISPLAY = 'MultiWaySyntenyDisplay'
 
+// In the page's rows red is what a haplotype skips, pale red a stretch that is
+// shorter there and orange an inversion. JBrowse's own band between two lanes
+// that run the same way is pale red too, and read as a loss; here it is grey,
+// and orange where one of the two is turned round
+const BANDS = {
+  encoding: {
+    opacity: 1,
+    color: {
+      field: 'strand',
+      scale: { domain: ['1', '-1'], range: ['#ebebeb', '#ffb870'] },
+    },
+  },
+}
+
 const isConfig = isShape({
   plugins: isOptional(
     isArrayOf(isShape({ name: isString, esmUrl: isOptional(isString) })),
@@ -190,6 +204,8 @@ export function lanesConfig(
         assemblyNames: [...kept],
         displays: [
           {
+            // a track with band colours of its own keeps them
+            ribbons: BANDS,
             ...lanesDisplay,
             rows,
             ...(namesAbove ? { labels: labelsAbove(lanesDisplay) } : {}),
