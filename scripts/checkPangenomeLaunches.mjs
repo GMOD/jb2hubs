@@ -266,15 +266,16 @@ for (const dataset of datasets) {
   }
 
   // One whole-chromosome launch, the shortest the page draws no map of, as the
-  // cheapest proof that the graph track cuts its coarse tier at that zoom;
-  // --loci does not apply. Fly's 19.5 kb chrM is narrower than a locus and
-  // cuts the fine tier, as it should.
+  // cheapest proof that the graph track draws the haplotypes' paths at that
+  // zoom, from the events file its config names. It reports those as its fine
+  // tier, and the coarse one where it could not read them. --loci does not
+  // apply.
   const shortest = graph.chromosomes
     .filter(c => isWide({ start: 0, end: c.length }))
     .toSorted((a, b) => a.length - b.length)[0]
   if (shortest && !wanted) {
     launches.push({
-      name: `${dataset.id}/${shortest.name}: whole-chromosome tier graph`,
+      name: `${dataset.id}/${shortest.name}: whole-chromosome graph`,
       url: retarget(
         graphRegionUrl(dataset, {
           chrom: shortest.name,
@@ -283,7 +284,7 @@ for (const dataset of datasets) {
         }),
       ),
       expectDisplays: [graphDisplay],
-      expectTier: 'coarse',
+      expectTier: 'fine',
     })
   }
 }

@@ -51,13 +51,14 @@ no later and the graph no later. The plugin's cache lifetimes are
 jbrowse-plugin-list's ADR 0011: a release can reach a browser ten minutes late.
 
 `pnpm check-pangenome-launches` boots every launch of every dataset on `main`,
-including one whole-chromosome tier launch each (the shortest chromosome), and
-reads back which tier the graph track cut. A staging deploy runs it for every
-walk dataset when the pangenome inputs change ("One pipeline, held before it
-ships", below); run it by hand with `--dataset` to narrow it. The JBrowse docs'
-pangenome tutorials (`website/docs/tutorials/pangenome_hprc.md` and its
-`pangenome_*` siblings in jbrowse-components) describe these pages, so a visible
-change here is owed there.
+including one whole chromosome each (the shortest), and reads back which tier
+the graph track cut. A whole chromosome has to be `fine`, the haplotypes' paths
+from the events file: `coarse` means that file was not read. A staging deploy
+runs it for every walk dataset when the pangenome inputs change ("One pipeline,
+held before it ships", below); run it by hand with `--dataset` to narrow it. The
+JBrowse docs' pangenome tutorials (`website/docs/tutorials/pangenome_hprc.md`
+and its `pangenome_*` siblings in jbrowse-components) describe these pages, so a
+visible change here is owed there.
 
 ### One graph, one route, and almost no prose
 
