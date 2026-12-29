@@ -7,6 +7,7 @@ import { minCarriersFor } from './pangenomeSvStates.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { HaplotypeCounts } from './pangenomeHaplotypeCounts.ts'
+import type { PangenomeLocus } from './pangenomeLoci.ts'
 
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four']
 
@@ -50,15 +51,15 @@ function noCallSaid(dataset: PangenomeDataset) {
 const termsSaid = (dataset: PangenomeDataset) =>
   `A haplotype is one ${dataset.walksUrl === undefined ? 'assembly' : 'assembled copy of a genome'}; unknown means ${noCallSaid(dataset)}`
 
+const misreadSaid = ({ gene, misread = [], misjoined = [] }: PangenomeLocus) =>
+  `at ${gene}, ${misread.length - misjoined.length} haplotypes the graph draws wrongly${misjoined.length > 0 ? ` and ${misjoined.length} whose assembly is misjoined there` : ''}`
+
 const leftOutSaid = ({ build, haplotypeCounts, loci }: PangenomeDataset) => {
   const misread = loci.filter(l => l.misread && !l.unlisted)
   return [
     ...haplotypeCounts.excluded.map(sample => `${sample}, a second reference`),
     ...(build.leftOut === undefined ? [] : [build.leftOut]),
-    ...misread.map(
-      l =>
-        `at ${l.gene}, ${l.misread?.length} haplotypes the graph draws wrongly`,
-    ),
+    ...misread.map(misreadSaid),
   ]
 }
 

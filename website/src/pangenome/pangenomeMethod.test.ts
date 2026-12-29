@@ -61,7 +61,7 @@ test('HPRC states its haplotypes, CHM13 and the row rule', () => {
       '231 phased diploid assemblies from diverse human populations; 462 haplotypes, two per sample',
     Forms: "Read from each haplotype's walk through the graph",
     'Left out':
-      'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
+      'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly and 2 whose assembly is misjoined there; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
     Rows: 'A form fewer than 5 haplotypes share has no row of its own',
     Terms:
       'A haplotype is one assembled copy of a genome; unknown means its walk covers that stretch of GRCh38 twice or not at all, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out, or skips a stretch that the assembly has near by',

@@ -86,6 +86,23 @@ export const sizedChange = (
 
 export const isChange = (m: FormMark) => 'delta' in m
 
+const leastToMost = (values: readonly number[]): readonly [number, number] => [
+  values.reduce((a, b) => Math.min(a, b), Infinity),
+  values.reduce((a, b) => Math.max(a, b), -Infinity),
+]
+
+// The least and most of each side over the haplotypes that make the change, an
+// inversion's being the stretch it turns
+export const spreadOf = (
+  owners: readonly Owner[],
+  kind: ChangeMark['kind'],
+) => ({
+  refLength: leastToMost(
+    owners.map(o => (kind === 'inversion' ? o.end - o.start : o.refLength)),
+  ),
+  altLength: leastToMost(owners.map(o => o.altLength)),
+})
+
 // The bases a change gains or loses.
 export const sizeOf = (m: FormMark) =>
   !isChange(m) || m.kind === 'inversion' ? 0 : Math.abs(m.delta)

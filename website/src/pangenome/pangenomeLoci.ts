@@ -48,6 +48,9 @@ export interface PangenomeLocus {
   // lost. The rest of the panel is drawn right. Every row's members were
   // aligned to the reference (2026-12-22, PANGENOME_PAGES.md).
   misread?: string[]
+  // Those of `misread` that the graph draws as their assembly has them, where
+  // the assembly is wrong: joined over genes that the person's reads have
+  misjoined?: string[]
   // The walks pair near-identical copies wrongly here, so lanes read off them
   // would join one gene to another, and no window over the locus opens any. A row
   // compares a haplotype with the reference alone, so the rows stay.
@@ -72,7 +75,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr1',
     start: 196_740_000,
     end: 196_850_000,
-    // These keep CFHR3: a 121.9 kb deletion takes CFHR1 and CFHR4 instead.
+    // The first 11 keep CFHR3: a 121.9 kb deletion takes CFHR1 and CFHR4
+    // instead. The other two lack nothing: NucFlag calls a misjoin where their
+    // assemblies lack CFHR3 and CFHR1, none of their HiFi reads crosses the join,
+    // and their short reads have two copies of both genes (2026-12-28).
     misread: [
       'HG00280#2',
       'HG02109#1',
@@ -85,7 +91,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
       'HG03521#1',
       'HG03540#2',
       'NA18505#2',
+      'HG02273#2',
+      'HG04204#1',
     ],
+    misjoined: ['HG02273#2', 'HG04204#1'],
   },
   {
     id: 'mhc-hla',
@@ -605,7 +614,7 @@ export const HUMAN_KNOWN_ALLELES: KnownAllele[] = [
     end: 196_843_410,
     about:
       'A deletion of CFHR3 and CFHR1 on a common CFH haplotype that lowers the risk of age-related macular degeneration. People with two copies have neither protein in their serum.',
-    inPanel: '127 of the 462 haplotypes',
+    inPanel: '125 of the 462 haplotypes',
     drawn: [{ gain: false, bp: 85_000, label: 'CFHR3–CFHR1 deletion' }],
     citations: [
       {

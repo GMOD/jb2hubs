@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { PANGENOME_DATASETS } from './pangenomeDataset.ts'
-import { gains, sizeOf, sizedChange } from './pangenomeMarks.ts'
+import { gains, isChange, sizeOf, sizedChange } from './pangenomeMarks.ts'
 import {
   changeKind,
   mergeSplitEvents,
@@ -62,6 +62,40 @@ test('a haplotype left out is in no form, and a form of those alone goes', () =>
     ],
   )
   assert.equal(withoutHaplotypes(result, new Set()), result)
+})
+
+test("a mark's own changes and sizes are of the haplotypes left in", () => {
+  const owner = (haplotype: string, refLength: number) => ({
+    haplotype,
+    start: 100,
+    end: 100 + refLength,
+    refLength,
+    altLength: 0,
+    delta: -refLength,
+    past: false,
+    parts: [],
+  })
+  const result = structuralForms(
+    [parseSvStateRow('chr1\t100\t200\tid\t1:-1700\t1110')],
+    ['A#1', 'A#2', 'B#1', 'B#2'],
+    1,
+  )
+  const forms = result.forms.map(f => ({
+    ...f,
+    marks: f.marks.map(m => ({
+      ...m,
+      owners: [owner('A#1', 1700), owner('A#2', 1690), owner('B#1', 1900)],
+      spread: { refLength: [1690, 1900], altLength: [0, 0] } as const,
+    })),
+  }))
+  const [mark] = withoutHaplotypes({ ...result, forms }, new Set(['B#1']))
+    .forms.flatMap(f => f.marks)
+    .filter(isChange)
+  assert.deepEqual(
+    mark?.owners?.map(o => o.haplotype),
+    ['A#1', 'A#2'],
+  )
+  assert.deepEqual(mark?.spread, { refLength: [1690, 1700], altLength: [0, 0] })
 })
 
 test('a rare no call is not a rare change', () => {

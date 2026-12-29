@@ -14,6 +14,7 @@ import {
   DOG_DATASET,
   HPRC_DATASET,
   MOUSE_DATASET,
+  PANGENOME_DATASETS,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import { misreadIn, onWrongCopy, withWrongCopies } from './pangenomeLinks.ts'
@@ -259,10 +260,27 @@ test('the change check reads the walks at a locus whose own lanes stand for it',
 
 test('the haplotypes misread at a locus are those of the windows touching it', () => {
   const cfhr = { chrom: 'chr1', start: 196_849_999, end: 196_900_000 }
-  assert.equal(misreadIn(HPRC_DATASET, cfhr).size, 11)
+  assert.equal(misreadIn(HPRC_DATASET, cfhr).size, 13)
   assert.ok(misreadIn(HPRC_DATASET, cfhr).has('HG00280#2'))
+  // two assemblies joined over CFHR3 and CFHR1
+  assert.ok(misreadIn(HPRC_DATASET, cfhr).has('HG02273#2'))
+  assert.ok(misreadIn(HPRC_DATASET, cfhr).has('HG04204#1'))
   assert.equal(misreadIn(HPRC_DATASET, { ...cfhr, start: 196_850_000 }).size, 0)
   assert.equal(misreadIn(withWrongCopies(HPRC_DATASET), cfhr).size, 0)
+})
+
+test('a haplotype whose assembly is misjoined at a locus is among those left out there', () => {
+  const misjoined = PANGENOME_DATASETS.flatMap(d => d.loci).filter(
+    l => l.misjoined,
+  )
+  assert.ok(misjoined.length > 0)
+  for (const l of misjoined) {
+    assert.deepEqual(
+      l.misjoined?.filter(h => !l.misread?.includes(h)),
+      [],
+      l.id,
+    )
+  }
 })
 
 test('a word of a label that is not one of its names opens no example', () => {

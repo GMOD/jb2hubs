@@ -7,7 +7,12 @@
 // its sequence not compared, which folds a poly-A tract's 46 lengths into one
 // and took RHD from 29 forms to 3 (2026-09-17).
 
-import { formDeltas, sizedChange } from './pangenomeMarks.ts'
+import {
+  formDeltas,
+  isChange,
+  sizedChange,
+  spreadOf,
+} from './pangenomeMarks.ts'
 
 import type { FormMark } from './pangenomeMarks.ts'
 
@@ -245,6 +250,17 @@ export interface LeftOut {
   why: 'inside' | 'past' | 'partly'
 }
 
+// A mark without the changes of the haplotypes left out, which its hover's sizes
+// and its cited allele go by
+function withoutOwners(m: FormMark, gone: ReadonlySet<string>): FormMark {
+  const owners = isChange(m)
+    ? m.owners?.filter(o => !gone.has(o.haplotype))
+    : undefined
+  return isChange(m) && owners?.length
+    ? { ...m, owners, spread: spreadOf(owners, m.kind) }
+    : m
+}
+
 // The forms as if some haplotypes were not in the read, and no form of theirs
 export function withoutHaplotypes(
   forms: StructuralFormsResult,
@@ -256,7 +272,11 @@ export function withoutHaplotypes(
     : {
         ...forms,
         forms: forms.forms
-          .map(f => ({ ...f, members: kept(f.members) }))
+          .map(f => ({
+            ...f,
+            members: kept(f.members),
+            marks: f.marks.map(m => withoutOwners(m, gone)),
+          }))
           .filter(f => f.members.length > 0),
         unplaced: kept(forms.unplaced),
         pastEdge: kept(forms.pastEdge),

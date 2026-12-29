@@ -14,7 +14,7 @@ import {
 
 import { alignedIn, hasNoCall, walkedSpans } from './pangenomeComplex.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
-import { formDeltas } from './pangenomeMarks.ts'
+import { formDeltas, spreadOf } from './pangenomeMarks.ts'
 import { movedCopiesFile, movedCopiesReader } from './pangenomeMovedCopies.ts'
 import { inversionName, sidedName, twoFigures } from './pangenomePanels.ts'
 import { referenceGapsIn } from './pangenomeReferenceGaps.ts'
@@ -643,11 +643,6 @@ const commonest = (keys: string[]) => {
   return [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 }
 
-const spanOfAll = (values: number[]): readonly [number, number] => [
-  values.reduce((a, b) => Math.min(a, b), Infinity),
-  values.reduce((a, b) => Math.max(a, b), -Infinity),
-]
-
 // Each placed haplotype's list: its own changes, each written as the page
 // writes one, at the place it lies in, and "unknown" over each stretch it has no
 // call over. Such a stretch has a side at the floor (`noCallsIn`), or keeps it
@@ -763,6 +758,21 @@ export function writtenForms(
       const at =
         owned.length > 0 ? commonest(owned.map(o => placeKey(o.c))) : ''
       const c = owned.find(o => placeKey(o.c) === at)?.c
+      const owners = owned.map(o => ({
+        haplotype: o.haplotype,
+        start: o.c.refStart,
+        end: o.c.refEnd,
+        refLength: o.c.refLength,
+        altLength: o.c.altLength,
+        delta: o.c.altLength - o.c.refLength,
+        past: o.c.before || o.c.after,
+        parts: o.c.parts.map(d => ({
+          start: d.refStart,
+          end: d.refEnd,
+          refLength: d.refEnd - d.refStart,
+          altLength: d.altLength,
+        })),
+      }))
       return c
         ? {
             kind: markKind(c),
@@ -776,29 +786,8 @@ export function writtenForms(
             end: c.refEnd,
             state: item.words,
             spot: item.spot,
-            owners: owned.map(o => ({
-              haplotype: o.haplotype,
-              start: o.c.refStart,
-              end: o.c.refEnd,
-              refLength: o.c.refLength,
-              altLength: o.c.altLength,
-              delta: o.c.altLength - o.c.refLength,
-              past: o.c.before || o.c.after,
-              parts: o.c.parts.map(d => ({
-                start: d.refStart,
-                end: d.refEnd,
-                refLength: d.refEnd - d.refStart,
-                altLength: d.altLength,
-              })),
-            })),
-            spread: {
-              refLength: spanOfAll(
-                owned.map(o =>
-                  o.c.inverted ? o.c.refEnd - o.c.refStart : o.c.refLength,
-                ),
-              ),
-              altLength: spanOfAll(owned.map(o => o.c.altLength)),
-            },
+            owners,
+            spread: spreadOf(owners, markKind(c)),
           }
         : {
             kind: 'uncalled',

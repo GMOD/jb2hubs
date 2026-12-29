@@ -912,7 +912,12 @@ them. The Method fold counts them. Found by aligning every row's members'
 assemblies to the reference (2026-12-22), not a sample of them:
 
 - **CFHR:** 11 of the 138 drawn with the CFHR3–CFHR1 deletion have CFHR3, and a
-  121.9 kb deletion takes CFHR1 and CFHR4.
+  121.9 kb deletion takes CFHR1 and CFHR4. HG02273#2 and HG04204#1 are left out
+  too, and the row holds 125 (2026-12-28). The graph draws their assemblies
+  right, and the assemblies are wrong: NucFlag calls a misjoin there, none of
+  their HiFi reads crosses the join, and by their short reads both people have
+  two copies of CFHR3 and CFHR1. They are the locus's `misjoined`, which the
+  Method fold counts apart.
 - **HP:** the 8 of "16 kb replaced by 64 kb" lose nothing and have four copies
   of HPR.
 - **PGA:** 5 of the 111 of "skips 19 kb" lack PGA5, not PGA4.
