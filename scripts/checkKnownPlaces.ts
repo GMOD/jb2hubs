@@ -31,6 +31,7 @@ import {
 } from 'node:worker_threads'
 
 import { WalkFile } from '../website/node_modules/@gmod/gfa-tabix/esm/index.js'
+import { outgrewSmallChanges } from '../website/src/pangenome/pangenomeAnswer.ts'
 import {
   compared,
   tooManyUnplaced,
@@ -67,6 +68,7 @@ import {
 import {
   MAX_DETAIL_WINDOW_BP,
   MAX_READ_BP,
+  showsSmallChanges,
 } from '../website/src/pangenome/pangenomeWindow.ts'
 
 import type { PangenomeDataset } from '../website/src/pangenome/pangenomeDataset.ts'
@@ -625,21 +627,29 @@ const readRows: Reader = async (dataset, place) => {
       placed ||= rows.length > 0
     } else {
       const { walksUrl, eventsUrl, movedCopiesUrl } = dataset
-      const read = (readsPaths: boolean) =>
-        readWalkForms({
-          walksUrl,
-          eventsUrl,
-          readsPaths,
-          movedCopiesUrl,
-          region: window,
-        })
       // as the page does, which reads the walk file where the haplotypes' paths
-      // show no rows
-      const paths = await read(true)
+      // show no rows, and asks the paths of a small window only where it grows
+      let asksPaths = !showsSmallChanges(window)
+      const read = (readsPaths: boolean) =>
+        readWalkForms(
+          {
+            walksUrl,
+            eventsUrl,
+            readsPaths,
+            movedCopiesUrl,
+            region: window,
+          },
+          undefined,
+          progress => {
+            asksPaths ||= outgrewSmallChanges(progress)
+          },
+        )
+      const whole = asksPaths ? undefined : await read(false)
+      const paths = asksPaths ? await read(true) : undefined
       forms =
         paths && shownRows(dataset, window, paths).rows
           ? paths
-          : (await read(false))!
+          : (whole ?? (await read(false)))!
       placed ||= !!forms.aligned?.length
     }
     if (!onWrongCopy(dataset, window)) {

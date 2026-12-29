@@ -49,8 +49,8 @@ export class WalkFormsStopped extends Error {
   }
 }
 
-// The worker's read of the walk file's index serves the next question: HPRC's
-// is 1.3 MB.
+// The worker's read of its file's index serves the next question, unless the page
+// dropped the worker, as it does the walk file's where the paths have rows
 export const walkFormsClient = (
   spawn: () => PangenomeWorker<
     WalkFormsRequest,

@@ -327,7 +327,7 @@ test('a read of the paths that the reader stops, or that has no list of moved co
 const SMALL = 'c:56,601-57,900'
 const GROWS = 'c:29,001-49,000'
 
-test('rows of changes of 1 kb or more take one read of the paths and no walk, also where a small window grows', async () => {
+test('rows of changes of 1 kb or more take one read of the paths, also where a small window grows', async () => {
   // a query names files that nothing has read yet
   const readOnce = async (query: string, window: string) => {
     requests.length = 0
@@ -345,7 +345,8 @@ test('rows of changes of 1 kb or more take one read of the paths and no walk, al
   assert.deepEqual(wide.asked, [2, 3])
   assert.ok(wide.rows! > 1)
   const grown = await readOnce('grown', GROWS)
-  assert.deepEqual(grown.asked, [2, 3])
+  // the walk file's read is begun too, since it tells that the window grows
+  assert.equal(grown.asked[1], 3)
   assert.ok(grown.rows! > 1)
   assert.equal(grown.floorBp, 1000)
   assert.ok(grown.region.end - grown.region.start >= SMALL_CHANGES_BELOW_BP)
@@ -366,16 +367,9 @@ test("the page's width for small changes is gfa-tabix's", () => {
 // was asked for and whether the page dropped it
 class PageWorker extends EventTarget {
   static all: PageWorker[] = []
-  // a read held here is one that is still going on
-  static holdWalks = false
-  // for the next page: the workers that the page kept, asked for nothing yet
-  static next(holdWalks: boolean) {
-    PageWorker.holdWalks = holdWalks
-    PageWorker.all = PageWorker.all.filter(w => !w.dropped)
-    for (const w of PageWorker.all) {
-      w.asked.length = 0
-    }
-  }
+  // the file whose read never ends, or whose worker crashes
+  static hangs?: string
+  static crashes?: string
   readonly asked: string[] = []
   dropped = false
   constructor() {
@@ -383,12 +377,19 @@ class PageWorker extends EventTarget {
     PageWorker.all.push(this)
   }
   postMessage({ id, ...request }: Posted<WalkFormsRequest>) {
-    this.asked.push(request.readsPaths ? 'paths' : 'walks')
-    if (request.readsPaths || !PageWorker.holdWalks) {
+    const file = request.readsPaths ? 'paths' : 'walks'
+    this.asked.push(file)
+    if (file === PageWorker.crashes) {
+      setTimeout(() => {
+        this.dispatchEvent(new Event('error'))
+      })
+    } else {
       void readWalkForms(request, undefined, progress => {
         this.reply({ id, progress })
       }).then(result => {
-        this.reply({ id, result })
+        if (file !== PageWorker.hangs) {
+          this.reply({ id, result })
+        }
       })
     }
   }
@@ -402,41 +403,105 @@ class PageWorker extends EventTarget {
   }
 }
 
-test('a browser reads the paths and the walk file at once, and drops the walk file where the paths have rows', async t => {
-  const [locus] = HPRC_DATASET.loci
-  const span = { chrom: 'c', start: 0, end: 60_000 }
-  const loci = [{ ...locus!, ...span, misread: [], pathsChecked: span }]
-  Reflect.set(globalThis, 'Worker', PageWorker)
-  t.after(() => Reflect.deleteProperty(globalThis, 'Worker'))
-  const reads = async (window: string, holdWalks: boolean) => {
-    PageWorker.next(holdWalks)
-    const page = await read(KINDS, window, { loci })
-    const inNode = Reflect.deleteProperty(globalThis, 'Worker')
-      ? await read(KINDS, window, { loci })
-      : undefined
-    Reflect.set(globalThis, 'Worker', PageWorker)
-    assert.deepEqual(page, inNode)
-    return PageWorker.all
-      .flatMap(w => w.asked.map(a => (w.dropped ? `${a} dropped` : a)))
-      .toSorted((a, b) => a.localeCompare(b))
+// What a browser's page of a window is, the files it asked for and which of the
+// reads it dropped
+async function inBrowser(
+  window: string,
+  {
+    hangs,
+    crashes,
+    loci = [],
+    hooks,
+    signal,
+  }: {
+    hangs?: string
+    crashes?: string
+    loci?: PangenomeLocus[]
+    hooks?: ReadHooks
+    signal?: AbortSignal
+  } = {},
+) {
+  PageWorker.hangs = hangs
+  PageWorker.crashes = crashes
+  PageWorker.all = PageWorker.all.filter(w => !w.dropped)
+  for (const w of PageWorker.all) {
+    w.asked.length = 0
   }
-  // withheld rows: the strip is the walk file's
-  assert.deepEqual(await reads('c:1-60,000', false), ['paths', 'walks'])
-  // small changes: the paths aren't asked for
-  assert.deepEqual(await reads(SMALL, false), ['walks'])
-  // rows: the page doesn't wait for the walk file
-  assert.deepEqual(await reads(WINDOW, true), ['paths', 'walks dropped'])
+  Reflect.set(globalThis, 'Worker', PageWorker)
+  try {
+    const page = await read(KINDS, window, { loci }, hooks, signal)
+    return { page, ...workersAsked() }
+  } finally {
+    Reflect.deleteProperty(globalThis, 'Worker')
+  }
+}
+
+const workersAsked = () => {
+  const of = (workers: PageWorker[]) =>
+    workers.flatMap(w => w.asked).toSorted((a, b) => a.localeCompare(b))
+  return {
+    asked: of(PageWorker.all),
+    dropped: of(PageWorker.all.filter(w => w.dropped)),
+  }
+}
+
+const [anyLocus] = HPRC_DATASET.loci
+const HELD = { chrom: 'c', start: 0, end: 60_000 }
+// withholds its rows, so the page has the walk file's strip
+const WITHHELD = {
+  window: 'c:1-60,000',
+  loci: [{ ...anyLocus!, ...HELD, misread: [], pathsChecked: HELD }],
+}
+
+test('a browser with rows of the paths drops the read of the walk file, in a wide window and a small one that grows', async () => {
+  for (const window of [WINDOW, GROWS]) {
+    const { page, asked, dropped } = await inBrowser(window, { hangs: 'walks' })
+    assert.deepEqual(page, await read(KINDS, window))
+    assert.deepEqual(asked, ['paths', 'walks'])
+    assert.deepEqual(dropped, ['walks'])
+  }
 })
 
-test('a browser asks for the paths once a small window grows past 25 kb', async t => {
-  PageWorker.next(false)
-  Reflect.set(globalThis, 'Worker', PageWorker)
-  t.after(() => Reflect.deleteProperty(globalThis, 'Worker'))
-  const page = await read(KINDS, GROWS)
-  assert.ok(page.region.end - page.region.start >= SMALL_CHANGES_BELOW_BP)
-  const asked = PageWorker.all.flatMap(w => w.asked)
-  assert.deepEqual(
-    asked.toSorted((a, b) => a.localeCompare(b)),
-    ['paths', 'walks'],
+test('a browser without rows of the paths has the walk file read once, begun beside them', async () => {
+  const { window, loci } = WITHHELD
+  const strip = await inBrowser(window, { loci })
+  assert.deepEqual(strip.page, await read(KINDS, window, { loci }))
+  assert.deepEqual(strip.asked, ['paths', 'walks'])
+  assert.deepEqual(strip.dropped, [])
+  const small = await inBrowser(SMALL)
+  assert.deepEqual(small.page, await read(KINDS, SMALL))
+  assert.deepEqual(small.asked, ['walks'])
+})
+
+test('a browser has the page of the walk file where the worker of the paths crashes', async () => {
+  for (const window of [WINDOW, GROWS]) {
+    const { page } = await inBrowser(window, { crashes: 'paths' })
+    assert.deepEqual(page, await read(KINDS, window, { eventsUrl: undefined }))
+  }
+})
+
+test('a question that is dropped ends both reads, and the walk file tells its progress', async () => {
+  const stop = new AbortController()
+  const stages: string[] = []
+  const { window, loci } = WITHHELD
+  await assert.rejects(
+    inBrowser(window, {
+      loci,
+      hangs: 'walks',
+      signal: stop.signal,
+      hooks: {
+        onProgress: ({ stage }) => {
+          stages.push(stage)
+          if (stage === 'placing') {
+            setTimeout(() => {
+              stop.abort()
+            }, 200)
+          }
+        },
+      },
+    }),
+    { name: 'AbortError' },
   )
+  assert.ok(stages.includes('reading'))
+  assert.ok(workersAsked().dropped.includes('walks'))
 })
