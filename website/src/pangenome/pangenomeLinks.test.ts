@@ -609,8 +609,7 @@ test('every rGFA track a launch opens names a display its track has', () => {
       const { spec } = parseLaunch(url)
       const inSession = new Set(spec.sessionTracks?.map(t => t.trackId))
       for (const entry of spec.views[0]!.tracks as (
-        | string
-        | { trackId: string; type?: string }
+        string | { trackId: string; type?: string }
       )[]) {
         const { trackId, type } =
           typeof entry === 'string'
