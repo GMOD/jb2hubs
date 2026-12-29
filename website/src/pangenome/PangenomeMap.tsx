@@ -22,9 +22,9 @@ import type { FormMark } from './pangenomeMarks.ts'
 import type { PanelRow, StructuralPanel } from './pangenomePanels.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 
-function Ruler({ region }: { region: ParsedRegion }) {
+function Ruler({ region, trackPx }: { region: ParsedRegion; trackPx: number }) {
   const x = scale(region)
-  const { ticks, digits } = rulerTicks(region)
+  const { ticks, digits } = rulerTicks(region, trackPx)
   return (
     <div className="ui-lane ui-ruler">
       <span className="ui-lane-name" />
@@ -277,7 +277,10 @@ export default function PangenomeMap({
         ref={lanes}
         className={`ui-lanes${lit ? ' has-lit' : ''}`}
       >
-        <Ruler region={region} />
+        <Ruler
+          region={region}
+          trackPx={trackPx}
+        />
         {genes.length > 0 && (
           <GeneLanes
             region={region}

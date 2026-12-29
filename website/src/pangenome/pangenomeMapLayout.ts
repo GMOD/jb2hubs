@@ -26,22 +26,31 @@ export function scale(region: ParsedRegion) {
 // How many decimals of a megabase tell the ruler's ticks apart
 export const rulerDigits = (span: number) => (tickStep(span) >= 10_000 ? 2 : 3)
 
+// About what a tick's number takes of the ruler, and the axis label at its right
+// end with half a number beside it
+const TICK_PX = 44
+const AXIS_PX = 72
+
 // The ruler's ticks, each a round number of bases, short of the axis label at
-// the right end, and how many decimals of a megabase tell them apart.
-export function rulerTicks(region: ParsedRegion) {
+// the right end, and how many decimals of a megabase tell them apart. A phone's
+// ruler has room for fewer.
+export function rulerTicks(region: ParsedRegion, trackPx: number) {
   const x = scale(region)
-  const step = tickStep(region.end - region.start)
+  const span = region.end - region.start
+  const step = tickStep(span)
+  const every = step * Math.max(1, Math.ceil((TICK_PX * span) / step / trackPx))
+  const until = Math.min(0.9, 1 - AXIS_PX / trackPx)
   const ticks = []
   for (
-    let pos = Math.ceil(region.start / step) * step;
+    let pos = Math.ceil(region.start / every) * every;
     pos < region.end;
-    pos += step
+    pos += every
   ) {
-    if (x(pos) < 0.9) {
+    if (x(pos) < until) {
       ticks.push(pos)
     }
   }
-  return { ticks, digits: rulerDigits(region.end - region.start) }
+  return { ticks, digits: rulerDigits(span) }
 }
 
 // Genes stacked so overlapping ones do not hide each other: TNXB covers

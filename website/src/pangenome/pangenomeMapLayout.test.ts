@@ -24,13 +24,30 @@ test('a tick step gives the ruler six ticks at most', () => {
 
 test("the ruler's ticks are round, inside the window and clear of its label", () => {
   assert.deepEqual(
-    rulerTicks({ chrom: 'chr6', start: 32_510_000, end: 32_600_000 }),
+    rulerTicks({ chrom: 'chr6', start: 32_510_000, end: 32_600_000 }, 720),
     { ticks: [32_520_000, 32_540_000, 32_560_000, 32_580_000], digits: 2 },
   )
   assert.deepEqual(
-    rulerTicks({ chrom: 'chr1', start: 2_428_400, end: 2_430_300 }),
+    rulerTicks({ chrom: 'chr1', start: 2_428_400, end: 2_430_300 }, 720),
     { ticks: [2_429_000, 2_430_000], digits: 3 },
   )
+})
+
+// CYP2D6 on a phone 390 px wide, where six numbers were printed over each other
+test("a phone's ruler has the ticks that fit it, round ones still", () => {
+  const cyp2d6 = { chrom: 'chr22', start: 42_116_822, end: 42_140_000 }
+  assert.deepEqual(rulerTicks(cyp2d6, 720), {
+    ticks: [42_120_000, 42_125_000, 42_130_000, 42_135_000],
+    digits: 3,
+  })
+  assert.deepEqual(rulerTicks(cyp2d6, 205), {
+    ticks: [42_120_000, 42_125_000, 42_130_000],
+    digits: 3,
+  })
+  assert.deepEqual(rulerTicks(cyp2d6, 150), {
+    ticks: [42_120_000],
+    digits: 3,
+  })
 })
 
 test('a base outside the window is clamped to its edge', () => {
