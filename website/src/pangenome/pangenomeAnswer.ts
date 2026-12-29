@@ -126,9 +126,9 @@ async function readWalks(
   }
 }
 
-// A walk read past gfa-tabix's budgets, past its deadline or
-// stopped by the reader, or a worker or file that failed: the answer keeps its launches and
-// says the forms could not be read. Tested by name, which survives the worker.
+// A walk read past gfa-tabix's budgets, past its deadline or stopped by the
+// reader, or a worker or file that failed: the answer keeps its launches and says
+// the forms could not be read. Tested by name, which survives the worker.
 const WALKS_UNREAD = new Set([
   'WalkFormsTooLarge',
   'WalkFormsTooSlow',

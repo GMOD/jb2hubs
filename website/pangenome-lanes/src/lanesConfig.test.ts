@@ -105,7 +105,7 @@ test('a band is grey, and orange where a lane is turned round, unless the track 
     return json
   }
   const range = (json: unknown) =>
-    JSON.stringify(json).match(/"range":(\[[^\]]*\])/)?.[1]
+    /"range":(\[[^\]]*\])/.exec(JSON.stringify(json))?.[1]
   assert.equal(
     range(color('hprc_v2_1_walk_lanes', 'HG00126#2')),
     '["#ebebeb","#ffb870"]',

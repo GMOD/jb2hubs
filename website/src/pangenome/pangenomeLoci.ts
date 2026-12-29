@@ -103,7 +103,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     fullName: 'Major histocompatibility complex',
     // Class II's HLA-DQB1. HLA-DRB5 through HLA-DRB1, the tutorial's window,
     // reads its walks in 9 s on a laptop and every window over HLA-DRB1 or
-    // HLA-DQA1 in 7 s or more, half a minute on a machine 4x slower; this one reads in 3.6 s (2026-12-11). The whole MHC is 5 Mb.
+    // HLA-DQA1 in 7 s or more, half a minute on a machine 4x slower; this one
+    // reads in 3.6 s (2026-12-11). The whole MHC is 5 Mb.
     chrom: 'chr6',
     start: 32_655_000,
     end: 32_670_000,

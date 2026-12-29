@@ -1514,7 +1514,7 @@ async function checkTypedLanes(name) {
   })
   await page
     .waitForSelector('.ui-lanes-fold', { timeout: TIMEOUT })
-    .catch(e => {
+    .catch((/** @type {unknown} */ e) => {
       if (!(e instanceof TimeoutError)) {
         throw e
       }
