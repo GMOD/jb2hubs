@@ -17,9 +17,16 @@ import {
   PANGENOME_DATASETS,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
-import { misreadIn, onWrongCopy, withWrongCopies } from './pangenomeLinks.ts'
+import {
+  misreadIn,
+  onCutInCells,
+  onWrongCopy,
+  onWrongGraph,
+  withWrongCopies,
+} from './pangenomeLinks.ts'
 import { formsErrorNote } from './pangenomeProse.ts'
 
+import type { RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 
 test('the box deadline reaches the answer, not a fallback', async () => {
@@ -226,14 +233,14 @@ test('a name off the example list opens its window once no gene has it', () => {
   assert.equal(exampleFor(unlistedExamples(HPRC_DATASET), 'ERBB2'), undefined)
 })
 
-// C4 by part of its example's window and by C4A's, a window beside GSTM1 whose edge is on
+// C4 by part of its example's window and by C4A's, a window beside FCGR whose edge is on
 // it, all of FCGR's, and one too wide to map, which JBrowse would draw in full:
 // none is read, so none needs the network but the genes
 test('a window on a locus the graph lines up with the wrong copy shows nothing of it', async () => {
   for (const text of [
     'chr6:31,980,001-32,040,000',
     'chr6:31,972,058-32,012,681',
-    'chr1:109,600,001-109,680,010',
+    'chr1:161,400,001-161,495,010',
     'chr1:161,495,001-161,640,000',
     'chr6:31,500,001-32,500,000',
   ]) {
@@ -250,6 +257,74 @@ test('a window on a locus the graph lines up with the wrong copy shows nothing o
       lanesFold(HPRC_DATASET, answer, { unplaced: false }),
       undefined,
     )
+  }
+})
+
+// GSTM1's own window by name, one beside it whose edge is on it, and one that
+// JBrowse would draw in full
+test('a window where only the graph is wrong opens no graph and no JBrowse, and its lanes say how many haplotypes they are of', () => {
+  const at = (start: number, end: number) =>
+    onWrongGraph(HPRC_DATASET, { chrom: 'chr1', start, end })
+  assert.ok(at(109_677_816, 109_703_745))
+  assert.ok(at(109_600_000, 109_680_010))
+  assert.ok(!at(109_600_000, 109_680_000))
+  assert.ok(at(109_000_000, 111_000_000))
+  assert.ok(!at(109_000_000, 111_000_001))
+  assert.ok(!withWrongCopies(HPRC_DATASET).loci.some(l => l.wrongGraph))
+  const row = (haplotype: string, label: string) => ({
+    haplotype,
+    members: [haplotype],
+    shares: 1,
+    structure: label,
+    label,
+    marks: [],
+    titles: [],
+  })
+  const answer = {
+    region: { chrom: 'chr1', start: 109_677_816, end: 109_703_745 },
+    genes: [{ symbol: 'GSTM1', start: 109_687_816, end: 109_693_745 }],
+    codes: true,
+    named: ['GSTM1'],
+    alleles: [],
+    launches: [],
+    reading: {
+      panel: { rows: [row('HG00128#1', ''), row('HG00097#1', 'skips 18 kb')] },
+    },
+  } as unknown as RegionAnswer
+  const fold = (wrongGraph: boolean, unplaced = true) =>
+    lanesFold(HPRC_DATASET, { ...answer, wrongGraph }, { unplaced })
+  assert.equal(fold(true)?.title, 'Genes on 2 haplotypes')
+  assert.equal(fold(true)?.withoutRows, true)
+  assert.equal(fold(true)?.startsOpen, true)
+  assert.equal(fold(true)?.launchUrl, undefined)
+  // beside rows, as GSTM2's page has them, the lanes are one of each
+  assert.equal(fold(true, false)?.title, 'One haplotype of each row')
+  assert.equal(fold(false)?.title, 'One haplotype of each row')
+  assert.equal(fold(false)?.withoutRows, false)
+})
+
+test("the human page has no strip over the loci that a B cell cuts, ADAM6's among them", () => {
+  const cut = (chrom: string, start: number, end: number) =>
+    onCutInCells(HPRC_DATASET, { chrom, start, end })
+  assert.ok(cut('chr14', 105_959_728, 105_982_269))
+  assert.ok(cut('chr2', 88_857_300, 88_857_400))
+  assert.ok(cut('chr22', 22_234_785, 22_255_515))
+  assert.ok(!cut('chr14', 104_759_348, 104_805_748))
+  assert.ok(!cut('chr11', 5_215_463, 5_237_071))
+})
+
+test('a gene whose own window is withheld opens the lanes that draw it', () => {
+  const examples = pangenomeExamples(HPRC_DATASET)
+  for (const gene of ['FCGR', 'FCGR3B', 'fcgr3a', 'FCGR2A', 'HSPA6']) {
+    assert.equal(featuredExample(HPRC_DATASET, examples, gene)?.id, 'fcgr')
+  }
+  const drawn = HPRC_DATASET.loci
+    .find(l => l.id === 'fcgr')!
+    .lanes!.rows.flatMap(r => r.genes.split(/, |\//))
+  for (const name of HPRC_DATASET.loci
+    .find(l => l.id === 'fcgr')!
+    .names!.filter(n => n !== 'FCGR')) {
+    assert.ok(drawn.includes(name), name)
   }
 })
 

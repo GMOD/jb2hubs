@@ -454,16 +454,44 @@ const onFlaggedLocus = (
         : l.start < region.end && region.start < l.end),
   )
 
-// Whether a window touches a locus whose haplotypes the graph lines up with the
-// wrong gene copy, up to the widest at which JBrowse still draws that in full
-export const onWrongCopy = (dataset: PangenomeDataset, region: GraphRegion) =>
-  region.end - region.start <= MAX_FULL_GRAPH_BP &&
+// Whether a window touches a locus that a flag withholds the graph of, up to the
+// widest at which JBrowse still draws that in full
+const onWithheld =
+  (flag: 'wrongCopy' | 'wrongGraph') =>
+  (dataset: PangenomeDataset, region: GraphRegion) =>
+    region.end - region.start <= MAX_FULL_GRAPH_BP &&
+    dataset.loci.some(
+      l =>
+        l[flag] &&
+        l.chrom === region.chrom &&
+        l.start < region.end &&
+        region.start < l.end,
+    )
+
+// One whose haplotypes the graph lines up with the wrong gene copy
+export const onWrongCopy = onWithheld('wrongCopy')
+
+// One where only the graph and the callset say so, and what the page reads off
+// the paths is right
+export const onWrongGraph = onWithheld('wrongGraph')
+
+// Whether what the paths do over a window is known to be right although so many
+// haplotypes are unknown there that the page has no rows
+export const pathsHold = (dataset: PangenomeDataset, region: GraphRegion) =>
+  onWrongGraph(dataset, region) ||
   dataset.loci.some(
-    l =>
-      l.wrongCopy &&
-      l.chrom === region.chrom &&
-      l.start < region.end &&
-      region.start < l.end,
+    ({ chrom, pathsChecked }) =>
+      pathsChecked !== undefined &&
+      chrom === region.chrom &&
+      pathsChecked.start <= region.start &&
+      region.end <= pathsChecked.end,
+  )
+
+// Whether a window touches a stretch that the sequenced cells had cut
+export const onCutInCells = (dataset: PangenomeDataset, region: GraphRegion) =>
+  (dataset.cutInCells ?? []).some(
+    c =>
+      c.chrom === region.chrom && c.start < region.end && region.start < c.end,
   )
 
 // The haplotypes the graph misreads at a locus the window touches
@@ -499,6 +527,7 @@ export const withWrongCopies = <T extends Pick<PangenomeDataset, 'loci'>>(
   loci: dataset.loci.map(l => ({
     ...l,
     wrongCopy: undefined,
+    wrongGraph: undefined,
     misread: undefined,
     lanes: lanesAlone(l.lanes) ? undefined : l.lanes,
   })),

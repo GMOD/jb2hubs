@@ -23,13 +23,32 @@ export const SYNTENY_LINK = 'Multiway synteny'
 export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
 export const NOT_DRAWN = 'The graph is not drawn here.'
-// In place of the JBrowse button where a window has no launch, over a
-// `graphCollapsed` locus of a dataset whose callset takes the bubbles launch's
-// place (regionLaunches), and no rows
+// Over a `graphCollapsed` locus of a dataset whose callset takes the bubbles
+// launch's place (regionLaunches)
 export const NOTHING_DRAWS = 'Nothing draws legibly at this window.'
-// In the same place over a `wrongCopy` locus
+// Over a `wrongCopy` locus, and a `wrongGraph` one that is not read
 export const WRONG_COPY =
   'This graph mixes up near-identical gene copies here, so it is not shown.'
+
+// What a page says in place of the JBrowse button where its window has no
+// launch and it has nothing else to show of it, no rows and no strip
+export const nothingShown = (
+  {
+    wrongCopy,
+    wrongGraph,
+    reading,
+  }: {
+    wrongCopy?: boolean
+    wrongGraph?: boolean
+    reading?: { strip?: unknown }
+  },
+  rows: boolean,
+) =>
+  rows || reading?.strip
+    ? undefined
+    : wrongCopy || wrongGraph
+      ? WRONG_COPY
+      : NOTHING_DRAWS
 
 // The reference a haplotype's walks cover, less what lies across a gap: a run
 // of N in its assembly or in the reference, or contig the graph left out. The
@@ -78,8 +97,9 @@ export const hasNoCall = (
   )
 
 // The haplotypes the page compares: none of the reference's or an excluded
-// sample's, as checkPangenomeGraphs reads them
-export function compared(haplotypes: readonly string[], reference: string) {
+// sample's, as checkPangenomeGraphs reads them. A walk file lists none of its
+// reference's own
+export function compared(haplotypes: readonly string[], reference = '') {
   const left = new Set([reference].concat(EXCLUDED_SAMPLES))
   return haplotypes.filter(
     h => !left.has((panSNHaplotype(h) ?? h).split('#')[0] ?? h),
@@ -167,14 +187,21 @@ export const graphLeavesOutMany = (
   drawn: readonly string[],
 ) => leavesOutATenth(aligned, drawn)
 
+// Whether a page asks for a graph: beside its rows, which it lights, and without
+// rows only where a haplotype makes a change that the graph draws. Elsewhere it
+// is one straight line, which says that everybody has the reference's sequence
+export const asksGraph = (rows: boolean, reading?: { branches?: boolean }) =>
+  rows || reading?.branches === true
+
 // What a window's answer shows: its rows unless too many haplotypes are in
-// none, its graph unless the graph tests refuse it, and a note where either
-// is withheld. A window whose rows are withheld says so as soon as its walks
-// are read, while its graph is still being tried: LPA's window said nothing for
-// the seconds its graph took to cut, then only that. The note about a graph
-// waits for the drawing to settle
+// none, its graph unless the graph tests refuse it, and a note where either is
+// withheld and no strip shows what the rows would have listed. A window whose
+// rows are withheld says so as soon as its walks are read, while its graph is
+// still being tried: LPA's window said nothing for the seconds its graph took to
+// cut, then only that. The note about a graph waits for the drawing to settle
 export function answerParts({
   unplaced,
+  strip = false,
   asked = true,
   nodes,
   branches,
@@ -183,6 +210,8 @@ export function answerParts({
   pending,
 }: {
   unplaced: boolean
+  // whether the page has a strip in place of rows
+  strip?: boolean
   // false where a window with rows has no launch, and so no graph
   asked?: boolean
   nodes?: number
@@ -191,23 +220,26 @@ export function answerParts({
   error?: unknown
   pending: boolean
 }) {
+  const alone = unplaced || strip
   const graph =
     asked &&
     !graphRefused(error) &&
     !(
-      unplaced &&
+      alone &&
       (tooManyNodesAlone(nodes) || branches === false || leavesOutMany)
     )
   const drawn = graph && nodes !== undefined && error === undefined
   return {
     rows: !unplaced,
     graph,
-    note: unplaced
-      ? drawn && !pending
-        ? GRAPH_SHOWN_NOTE
-        : NOT_LISTED
-      : pending || graph
-        ? undefined
-        : NOT_DRAWN,
+    note: strip
+      ? undefined
+      : unplaced
+        ? drawn && !pending
+          ? GRAPH_SHOWN_NOTE
+          : NOT_LISTED
+        : pending || graph
+          ? undefined
+          : NOT_DRAWN,
   }
 }

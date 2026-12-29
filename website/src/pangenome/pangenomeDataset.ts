@@ -16,12 +16,17 @@ import { GWAS_CATALOG, omiaCattle } from './pangenomeCatalogs.ts'
 import { DOG_KNOWN_ALLELES, DOG_PANGENOME_LOCI } from './pangenomeDogLoci.ts'
 import { FLY_KNOWN_ALLELES, FLY_PANGENOME_LOCI } from './pangenomeFlyLoci.ts'
 import { HAPLOTYPE_COUNTS } from './pangenomeHaplotypeCounts.generated.ts'
-import { HUMAN_KNOWN_ALLELES, PANGENOME_LOCI } from './pangenomeLoci.ts'
+import {
+  HUMAN_KNOWN_ALLELES,
+  IMMUNOGLOBULIN_LOCI,
+  PANGENOME_LOCI,
+} from './pangenomeLoci.ts'
 import {
   MOUSE_KNOWN_ALLELES,
   MOUSE_PANGENOME_LOCI,
 } from './pangenomeMouseLoci.ts'
 import { RICE_KNOWN_ALLELES, RICE_PANGENOME_LOCI } from './pangenomeRiceLoci.ts'
+import { HUMAN_SMALL_ALLELES } from './pangenomeSmallAlleles.ts'
 import {
   TOMATO_KNOWN_ALLELES,
   TOMATO_PANGENOME_LOCI,
@@ -221,6 +226,9 @@ interface PangenomeDatasetFields {
   // `build/generatePangenomeHaplotypeCounts.ts`
   haplotypeCounts: HaplotypeCounts
   loci: PangenomeLocus[]
+  // Where the cells that were sequenced had cut their own DNA, so a person can
+  // have what their haplotype skips. A page has no strip there
+  cutInCells?: readonly { chrom: string; start: number; end: number }[]
   knownAlleles: KnownAllele[]
   catalogs?: CatalogTrack[]
   // The sidecar spells each strain's `/` as `_` (C57BL_6J).
@@ -357,7 +365,8 @@ export const HPRC_DATASET: PangenomeDataset = {
   movedCopiesUrl:
     'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38.gapmarks.GRCh38.moved-copies.v1.bed.gz',
   loci: PANGENOME_LOCI,
-  knownAlleles: HUMAN_KNOWN_ALLELES,
+  cutInCells: IMMUNOGLOBULIN_LOCI,
+  knownAlleles: [...HUMAN_KNOWN_ALLELES, ...HUMAN_SMALL_ALLELES],
   catalogs: [GWAS_CATALOG],
   heading: 'Human pangenome (HPRC release 2)',
   filePrefix: 'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38',

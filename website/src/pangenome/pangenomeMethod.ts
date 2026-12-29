@@ -63,6 +63,11 @@ const leftOutSaid = ({ build, haplotypeCounts, loci }: PangenomeDataset) => {
   ]
 }
 
+// What the strip of a page without rows counts, and which word it has for a
+// stretch replaced by another (differencesOf)
+const withoutRowsSaid = ({ reference }: PangenomeDataset) =>
+  `How many haplotypes differ from ${reference.label} at each base; one with other sequence in place of a stretch skips if that is shorter, adds if it is longer, and is unknown if it is about as long, since a walk has lengths and no bases`
+
 export function methodLines(dataset: PangenomeDataset) {
   const { build, reference } = dataset
   const accession =
@@ -102,6 +107,9 @@ export function methodLines(dataset: PangenomeDataset) {
           },
         ]
       : []),
+    ...(dataset.walksUrl === undefined
+      ? []
+      : [{ term: 'Without rows', text: withoutRowsSaid(dataset) }]),
     ...(laneGenes ? [{ term: 'Lanes', text: laneGenes.drawn }] : []),
     { term: 'Terms', text: termsSaid(dataset) },
   ]

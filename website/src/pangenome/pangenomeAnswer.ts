@@ -8,7 +8,7 @@ import { lanePitch } from 'hubtools/lanePitch'
 
 import { compared, tooManyUnplaced } from './pangenomeComplex.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
-import { overlapsAllele } from './pangenomeKnownAlleles.ts'
+import { namedPlaces, overlapsAllele } from './pangenomeKnownAlleles.ts'
 import {
   MAX_LANES,
   haplotypeLanesForRegion,
@@ -17,7 +17,10 @@ import {
   locusLanesPageUrl,
   locusLanesUrl,
   misreadIn,
+  onCutInCells,
   onWrongCopy,
+  onWrongGraph,
+  pathsHold,
   regionLaunches,
   walkLanesWrongIn,
 } from './pangenomeLinks.ts'
@@ -38,9 +41,10 @@ import {
   structuralForms,
   withoutHaplotypes,
 } from './pangenomeSvStates.ts'
-import { isWide } from './pangenomeWindow.ts'
+import { isUnread } from './pangenomeWindow.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
+import type { DiffersStrip } from './pangenomeDiffers.ts'
 import type { PangenomeExample } from './pangenomeExamples.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { LaunchLink, MatrixRows } from './pangenomeLinks.ts'
@@ -63,6 +67,11 @@ export interface Reading {
   tooManyUnplaced: boolean
   // walks only: the compared haplotypes aligned in the window
   aligned: string[]
+  // walks only: what the page shows where it has no rows, and nowhere else,
+  // since beside rows it said again what they say
+  strip?: DiffersStrip
+  // walks only: whether a haplotype makes a change that the graph would draw
+  branches?: boolean
 }
 
 export interface ReadHooks {
@@ -95,17 +104,20 @@ export interface RegionAnswer {
   // The dataset's known alleles in the window, unless it is too wide for any
   // one to be what it is about.
   alleles: KnownAllele[]
-  // Undefined without a sidecar, and past MAX_DETAIL_WINDOW_BP, where the forms
-  // would be hundreds of singletons.
+  // Undefined without a sidecar, and for a window that the page doesn't read
+  // (isUnread)
   reading?: Reading
   formsError?: FormsError
   // The window is on a `wrongCopy` locus, so it has no reading and no launch
   wrongCopy?: boolean
+  // The window is on a `wrongGraph` locus, so it has no launch and no graph
+  wrongGraph?: boolean
   launches: LaunchLink[]
 }
 
 async function readWalks(
-  { walksUrl, movedCopiesUrl }: { walksUrl: string; movedCopiesUrl?: string },
+  dataset: PangenomeDataset,
+  walksUrl: string,
   region: ParsedRegion,
   signal?: AbortSignal,
   { onProgress, stopped }: ReadHooks = {},
@@ -115,9 +127,26 @@ async function readWalks(
   if (stopped) {
     throw new WalkFormsStopped()
   }
-  const forms = await walkForms({ walksUrl, movedCopiesUrl, region }, signal, {
-    onProgress,
-  })
+  const { movedCopiesUrl, loci, knownAlleles } = dataset
+  const forms = await walkForms(
+    {
+      walksUrl,
+      movedCopiesUrl,
+      region,
+      strip: {
+        misread: loci
+          .filter(l => l.chrom === region.chrom && l.misread)
+          .map(({ start, end, misread = [] }) => ({
+            start,
+            end,
+            haplotypes: misread,
+          })),
+        named: namedPlaces(knownAlleles, region.chrom),
+      },
+    },
+    signal,
+    { onProgress },
+  )
   const placed = forms.forms.reduce((n, f) => n + f.members.length, 0)
   return {
     source: 'walks' as const,
@@ -170,10 +199,10 @@ const readStructuralForms = (
 ) =>
   dataset.walksUrl === undefined
     ? readCallset(dataset.svStatesUrl, region, signal)
-    : readWalks(dataset, region, signal, hooks)
+    : readWalks(dataset, dataset.walksUrl, region, signal, hooks)
 
 const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
-  isWide(region)
+  isUnread(region)
     ? []
     : dataset.knownAlleles.filter(a => overlapsAllele(a, region))
 
@@ -200,19 +229,35 @@ async function readForms(
     ? compared(forms.aligned, dataset.reference.label)
     : undefined
   const gapped = new Set(forms.gapped)
+  const unplaced = tooManyUnplaced(
+    aligned,
+    panel?.rows ??
+      forms.forms.map(f => ({
+        members: f.members.filter(h => !gapped.has(h)),
+      })),
+  )
+  const listed = panel !== undefined && !unplaced
+  // No strip where the rows are withheld for the haplotypes unknown there: the
+  // others' paths can then skip a gene that they have elsewhere. At NTAN1 110 do,
+  // and each has it on a stretch turned round (2026-12-29). And nobody differs
+  // where nobody is aligned, as over chr1's centromere
+  const strip =
+    listed ||
+    (unplaced && !pathsHold(dataset, region)) ||
+    onCutInCells(dataset, region) ||
+    !forms.strip?.haplotypes
+      ? undefined
+      : forms.strip
   const reading: Reading = {
     source,
     haplotypes,
     panel,
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    tooManyUnplaced: tooManyUnplaced(
-      aligned,
-      panel?.rows ??
-        forms.forms.map(f => ({
-          members: f.members.filter(h => !gapped.has(h)),
-        })),
-    ),
+    // a page of walks with neither rows nor a strip says that it lists no changes
+    tooManyUnplaced: unplaced || (!!forms.strip && !listed && !strip),
+    strip,
+    branches: forms.branches,
     aligned: aligned ?? [],
     floorBp: forms.floorBp,
     matrixRows: {
@@ -253,7 +298,7 @@ async function readGenes(
   region: ParsedRegion,
   signal?: AbortSignal,
 ) {
-  return !isWide(region)
+  return !isUnread(region)
     ? import('./pangenomeRefSeqGenes.ts').then(({ refSeqGenesInWindow }) =>
         refSeqGenesInWindow(
           dataset.reference.geneGffUrl,
@@ -372,7 +417,7 @@ export async function regionAnswer(
   const alone = lanesAlone(own)
   const askedWrong = !alone && onWrongCopy(dataset, placedRegion)
   const [answered, askedGenes] = await Promise.all([
-    isWide(placedRegion) || own || askedWrong
+    isUnread(placedRegion) || own || askedWrong
       ? { ...unread, formsError: undefined }
       : readForms(dataset, placedRegion, signal, hooks).then(
           read => ({ ...read, formsError: undefined }),
@@ -388,6 +433,7 @@ export async function regionAnswer(
   // A window beside the locus whose changes run into it reads on over it
   const wrongCopy =
     askedWrong || (!alone && onWrongCopy(dataset, answered.region))
+  const wrongGraph = !alone && onWrongGraph(dataset, answered.region)
   const { reading, region, alleles, widenedFrom, formsError } = wrongCopy
     ? { ...unread, alleles: [], formsError: undefined }
     : answered
@@ -428,9 +474,10 @@ export async function regionAnswer(
     reading,
     formsError,
     wrongCopy,
+    wrongGraph,
     // a locus whose lanes stand for it opens them alone
     launches:
-      wrongCopy || alone
+      wrongCopy || wrongGraph || alone
         ? []
         : regionLaunches(
             dataset,
@@ -630,18 +677,22 @@ export function lanesFold(
     dataset.walksUrl && !walkLanesWrongIn(dataset, answer.region)
       ? lanesFrameUrl(dataset, answer, picked)
       : undefined
+  const { length } = syntenyLanes(answer, dataset.reference.label)
   return src
     ? {
-        title: 'One haplotype of each row',
+        title:
+          answer.wrongGraph && unplaced
+            ? `Genes on ${length === 1 ? 'one haplotype' : `${length} haplotypes`}`
+            : 'One haplotype of each row',
         src,
         launchUrl: unplaced ? undefined : lanesLaunch(dataset, answer, picked),
-        expectedHeight:
-          lanePitch(true) *
-          (syntenyLanes(answer, dataset.reference.label).length + 1),
+        expectedHeight: lanePitch(true) * (length + 1),
         about: undefined,
         figure: undefined,
         alone: false,
-        withoutRows: false,
+        // its rows are withheld for the haplotypes unknown there, and each lane
+        // is right
+        withoutRows: answer.wrongGraph === true,
         // Open where the lanes show genes: the window has a coding one, and the
         // haplotypes have genes of their own. A fly's or a rice's lane is a bare
         // line, which would read as a haplotype without the gene

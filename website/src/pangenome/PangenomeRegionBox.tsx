@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import GeneCombobox from '../components/GeneCombobox.tsx'
 import { useUrlState } from '../hooks/useUrlState.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
+import PangenomeDiffers from './PangenomeDiffers.tsx'
 import PangenomeGraph, { useGraphDrawing } from './PangenomeGraph.tsx'
 import PangenomeLanesFold from './PangenomeLanesFold.tsx'
 import PangenomeMap from './PangenomeMap.tsx'
@@ -19,11 +20,11 @@ import {
   syntenyLinkTitle,
 } from './pangenomeAnswer.ts'
 import {
-  NOTHING_DRAWS,
-  WRONG_COPY,
   SYNTENY_LINK,
   answerParts,
+  asksGraph,
   graphLeavesOutMany,
+  nothingShown,
   refusedPicks,
 } from './pangenomeComplex.ts'
 import { ANSWER_DEADLINE_MS, SLOW_READ_S } from './pangenomeDeadlines.ts'
@@ -34,11 +35,12 @@ import {
   graphLayoutOf,
   readWhole,
 } from './pangenomeGraphLayout.ts'
+import { allelesTold } from './pangenomeKnownAlleles.ts'
 import { referenceStretch } from './pangenomeLocusLanes.ts'
 import { graphRow, litRows } from './pangenomePanels.ts'
 import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
-import { WIDE_WINDOW_NOTE, isWide } from './pangenomeWindow.ts'
+import { WIDE_WINDOW_NOTE, isUnread } from './pangenomeWindow.ts'
 
 import type { RegionAnswer } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
@@ -169,14 +171,19 @@ function Answer({
   // Without rows, a graph requested of too few of the aligned haplotypes is not
   // drawn, and its note shows at once
   const asksTooFew =
-    unplaced &&
+    !panel &&
     reading !== undefined &&
     requested !== undefined &&
     graphLeavesOutMany(reading.aligned, requested.haplotypes)
-  // Where the window has no launch, the page says nothing draws legibly
-  // there (NOTHING_DRAWS), and draws no graph either
+  // A window with no launch draws no graph either
   const graphed: GraphRequest | undefined =
-    reading && requested && openingHaplotype && walksUrl && open && !asksTooFew
+    reading &&
+    asksGraph(panel !== undefined, reading) &&
+    requested &&
+    openingHaplotype &&
+    walksUrl &&
+    open &&
+    !asksTooFew
       ? {
           walksUrl,
           eventsUrl,
@@ -194,12 +201,13 @@ function Answer({
   const graphPending = graphed !== undefined && !drawing.data && !drawing.failed
   const shows = answerParts({
     unplaced,
+    strip: reading?.strip !== undefined,
     asked: open !== undefined || !panel,
     nodes: drawing.data?.nodes,
     branches: drawing.data?.branches,
     leavesOutMany:
       asksTooFew ||
-      (unplaced &&
+      (!panel &&
         reading !== undefined &&
         drawing.data !== undefined &&
         graphLeavesOutMany(reading.aligned, drawing.data.held)),
@@ -236,6 +244,28 @@ function Answer({
         setExpand([...expand, haplotype])
       }}
     />
+  )
+  const nothing = nothingShown(answer, panel !== undefined)
+  const widened = answer.widenedFrom && (
+    <p className="ui-hint">
+      Haplotypes' changes {answer.title ? `at ${answer.title} ` : ''}run past{' '}
+      {formatRegion(answer.widenedFrom)}, so the map reads on to where they end.
+    </p>
+  )
+  const strip = reading?.strip && (
+    <>
+      {widened}
+      <PangenomeDiffers
+        region={region}
+        genes={genes}
+        named={answer.named}
+        referenceLabel={referenceLabel}
+        panelHaplotypes={dataset.haplotypeCounts.haplotypes}
+        strip={reading.strip}
+        alleles={answer.alleles}
+      />
+      <KnownAlleles alleles={allelesTold(answer.alleles, reading.strip)} />
+    </>
   )
   return (
     <section className="ui-answer">
@@ -286,11 +316,7 @@ function Answer({
             )}
           </p>
         ) : (
-          !panel && (
-            <p className="ui-hint">
-              {answer.wrongCopy ? WRONG_COPY : NOTHING_DRAWS}
-            </p>
-          )
+          nothing && <p className="ui-hint">{nothing}</p>
         )}
       </div>
       {!shows.rows ? (
@@ -298,7 +324,10 @@ function Answer({
           {shows.note && !fold?.alone && (
             <p className="ui-note ui-refused">{shows.note}</p>
           )}
-          {fold?.alone && <KnownAlleles alleles={answer.alleles} />}
+          {fold?.alone && (
+            <KnownAlleles alleles={allelesTold(answer.alleles)} />
+          )}
+          {strip}
           {fold?.figure && (
             <figure className="ui-graph ui-locus-figure">
               <img
@@ -358,15 +387,8 @@ function Answer({
         <>
           {panel && (
             <>
-              {answer.widenedFrom && (
-                <p className="ui-hint">
-                  Haplotypes' changes{' '}
-                  {answer.title ? `at ${answer.title} ` : ''}run past{' '}
-                  {formatRegion(answer.widenedFrom)}, so the map reads on to
-                  where they end.
-                </p>
-              )}
-              <KnownAlleles alleles={answer.alleles} />
+              {widened}
+              <KnownAlleles alleles={allelesTold(answer.alleles)} />
               <PangenomeMap
                 region={region}
                 genes={graphGenes(answer)}
@@ -389,7 +411,8 @@ function Answer({
               />
             </>
           )}
-          {isWide(region) && !answer.wrongCopy && (
+          {strip}
+          {isUnread(region) && open && (
             <p className="ui-hint">{WIDE_WINDOW_NOTE}</p>
           )}
           {answer.formsError && (

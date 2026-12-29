@@ -36,13 +36,22 @@ export interface PangenomeLocus {
   // which.
   callsetBlank?: boolean
   // The graph lines up near-identical copies wrongly here: some haplotypes' gene
-  // on GRCh38's other copy, or as a loss with the same gene inserted beside it
-  // (GSTM1). Its walks, its VCF and every picture of either then state a gene
-  // lost that the haplotype's own assembly has, or the wrong one lost. The page
-  // shows no rows, graph or launch over the window and says why. Found by
-  // aligning HPRC release 2 assemblies to GRCh38 (2026-12-22); it goes once
-  // the drawing agrees with them.
+  // on GRCh38's other copy. Its walks, its VCF and every picture of either then
+  // state a gene lost that the haplotype's own assembly has, or the wrong one
+  // lost. The page shows no rows, graph or launch over the window and says why.
+  // Found by aligning HPRC release 2 assemblies to GRCh38 (2026-12-22); it goes
+  // once the drawing agrees with them.
   wrongCopy?: boolean
+  // The graph draws some haplotypes' gene as a loss with the same gene inserted
+  // beside it, and the hosted list of moved copies names every one of them, so
+  // what the page reads off their paths is right: they are unknown there. The
+  // graph and the callset read no list. The page shows its strip and the lanes,
+  // and no graph or launch
+  wrongGraph?: boolean
+  // The stretch where each haplotype's path was held to its own assembly. A page
+  // whose rows are withheld has a strip only inside one, or at a `wrongGraph`
+  // locus
+  pathsChecked?: { start: number; end: number }
   // Haplotypes left out of the rows and the graph over the window: the graph
   // draws a gene of theirs lost that their own assembly has, or the wrong copy
   // lost. The rest of the panel is drawn right. Every row's members were
@@ -215,6 +224,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
     // multiway synteny view, not this page (2026-11-28).
     unlisted: true,
+    // The path gives the gene the length that its model has on the haplotype's
+    // own assembly, within 60 bp, in 440 of the 445 read across it: longer than
+    // GRCh38's in 439. The other five models leave repeats out (2026-12-29).
+    pathsChecked: { start: 160_511_000, end: 160_685_000 },
   },
   {
     id: 'rhd',
@@ -290,7 +303,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
   {
     id: 'fcgr',
     gene: 'FCGR (1q23.3)',
-    names: ['FCGR'],
+    // and the genes its lanes draw, whose own windows are withheld
+    names: ['FCGR', 'FCGR2A', 'HSPA6', 'FCGR3A', 'FCGR2C', 'FCGR3B', 'FCGR2B'],
     fullName: 'Fc-gamma receptor cluster',
     chrom: 'chr1',
     start: 161_495_000,
@@ -401,7 +415,9 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     end: 110_210_000,
     // 3 records of 50 bp or more, the longest 109 bp.
     callsetBlank: true,
-    // The nephronophthisis deletion is rare, and no haplotype carries it.
+    // The nephronophthisis deletion is rare: of the 122 haplotypes aligned here
+    // HG00733#2 has it, and neither of HPRC's annotations finds NPHP1 on that
+    // assembly.
     unlisted: true,
   },
   {
@@ -412,8 +428,11 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     start: 109_680_000,
     end: 109_715_000,
     // "18 kb replaced by 18 kb", 82 haplotypes, drawn past GSTM1: HG00235#2,
-    // NA19036#1 and NA20799#1 have the gene.
-    wrongCopy: true,
+    // NA19036#1 and NA20799#1 have the gene. The list of moved copies names
+    // them. By 31-base words of the gene's own in all 464 assemblies, each of the
+    // 305 haplotypes that skip it lacks it, and each of the 156 others read here
+    // has it (2026-12-28).
+    wrongGraph: true,
     unlisted: true,
   },
   {
@@ -521,6 +540,16 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     callsetBlank: true,
     unlisted: true,
   },
+]
+
+// IGK, IGH and IGL (NCBI Gene 50802, 3492 and 3535). HPRC sequenced B cells grown
+// in culture, and a B cell cuts these loci to make its antibody: at ADAM6, in
+// IGH, 103 of the 322 haplotypes aligned skip the gene, no two of them between
+// the same two bases (2026-12-28). A strip would count them as people without it
+export const IMMUNOGLOBULIN_LOCI = [
+  { chrom: 'chr2', start: 88_857_360, end: 90_235_368 },
+  { chrom: 'chr14', start: 105_586_436, end: 106_879_844 },
+  { chrom: 'chr22', start: 22_026_075, end: 22_922_913 },
 ]
 
 // Carriers read off the v3 sidecar on 2026-10-23 (GSTT1 and FLNA–EMD on
