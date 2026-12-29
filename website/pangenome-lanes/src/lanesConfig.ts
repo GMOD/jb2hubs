@@ -154,10 +154,14 @@ export function lanesConfig(
       : {}
   const ownLabels = isRecord(ownRows.labels) ? ownRows.labels : {}
   const rows = {
+    // One lane alone would be read against the reference, under a badge that
+    // says so, where two are each read against the one above
+    field: 'assembly',
     ...ownRows,
     kept: haplotypes,
     labels: {
       ...ownLabels,
+      ...(query.reference ? { [anchor.name]: query.reference } : {}),
       ...Object.fromEntries(query.lanes.map(l => [l.haplotype, l.label])),
     },
     ...(query.sort
@@ -191,6 +195,9 @@ export function lanesConfig(
             ...(namesAbove ? { labels: labelsAbove(lanesDisplay) } : {}),
             height: (query.rowHeight ?? lanePitch(true)) * (wanted.size + 1),
             legend: { show: false },
+            // ticks along each lane with no number on them, which tell a reader
+            // nothing
+            axis: { show: false },
           },
         ],
       },

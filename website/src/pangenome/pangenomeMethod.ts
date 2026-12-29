@@ -70,6 +70,7 @@ export function methodLines(dataset: PangenomeDataset) {
     (isAccession(reference.assembly) ? reference.assembly : undefined)
   const leftOut = leftOutSaid(dataset)
   const minCarriers = minCarriersFor(dataset.haplotypeCounts.haplotypes)
+  const { laneGenes } = dataset.graphBrowser
   return [
     {
       term: 'Graph',
@@ -101,6 +102,7 @@ export function methodLines(dataset: PangenomeDataset) {
           },
         ]
       : []),
+    ...(laneGenes ? [{ term: 'Lanes', text: laneGenes.drawn }] : []),
     { term: 'Terms', text: termsSaid(dataset) },
   ]
 }

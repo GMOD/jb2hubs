@@ -91,11 +91,11 @@ plots read as meaningless (2026-10-12).
   visible; the lede stays gone. `methodLines` (`pangenomeMethod.ts`) derives
   each line: the dataset's `build` record (tool, version, who built it, a
   reference accession only where the README gives one, a sample the build left
-  out, the README link), the forms source, the panel's counts and the 1% row
-  rule. It states no threshold the page states already. The counts are generated
-  from the walk or sidecar header (`build/generatePangenomeHaplotypeCounts.ts`),
-  and `pnpm check-pangenome-assets` fails where they drift or a README is
-  not 200.
+  out, the README link), the forms source, the panel's counts, the 1% row rule
+  and what the lanes draw of a gene. It states no threshold the page states
+  already. The counts are generated from the walk or sidecar header
+  (`build/generatePangenomeHaplotypeCounts.ts`), and
+  `pnpm check-pangenome-assets` fails where they drift or a README is not 200.
 - **The examples are a select, not a row of links (2026-11-11):** HPRC's wrapped
   to three lines above the answer, and the select names the example on screen.
 - **The box never remounts (2026-11-21):** the form was keyed on the question,
@@ -760,18 +760,19 @@ none to open on.
 
 What its map and graph say:
 
-- **A row states no count or share.** Read off walks, a row is exactly the
-  placed haplotypes whose own changes in the window read alike (`writtenForms`,
-  `writtenRows`): each joined run with a side at the floor is one change written
-  from its summed sides, sizes to two figures ("adds 54 kb", "2.6 kb replaced by
-  2.6 kb"), at its place (overlapping changes of any haplotype merged), and
-  changes written alike at one place are one only where their starts and their
-  ends lie within 500 bp (`SAME_CHANGE_BP`, truvari bench's default refdist), so
-  breakpoint jitter between assemblies makes no new row (chr7:73.05 Mb's 28 kb
-  deletion, whose start moves by up to 190 bp in a segmental duplication, is one
-  row of 213), while CYP2D6's 14 kb insertion 8.1 kb right of the common one, at
-  one place through a deletion spanning both, is another, as are deletions of
-  two overlapping tandem copies; every row is drawn where there are at most
+- **A row states no count or share**; its lane's heading says how many
+  haplotypes are in it. Read off walks, a row is exactly the placed haplotypes
+  whose own changes in the window read alike (`writtenForms`, `writtenRows`):
+  each joined run with a side at the floor is one change written from its summed
+  sides, sizes to two figures ("adds 54 kb", "2.6 kb replaced by 2.6 kb"), at
+  its place (overlapping changes of any haplotype merged), and changes written
+  alike at one place are one only where their starts and their ends lie within
+  500 bp (`SAME_CHANGE_BP`, truvari bench's default refdist), so breakpoint
+  jitter between assemblies makes no new row (chr7:73.05 Mb's 28 kb deletion,
+  whose start moves by up to 190 bp in a segmental duplication, is one row of
+  213), while CYP2D6's 14 kb insertion 8.1 kb right of the common one, at one
+  place through a deletion spanning both, is another, as are deletions of two
+  overlapping tandem copies; every row is drawn where there are at most
   `COMPLETE_PANEL_SIZE` (10) besides the reference's; one past an edge of the
   window adds ", starting before this window" or ", ending after this window";
   "unknown" is a stretch the haplotype has no call over. The row's name is its
@@ -984,13 +985,34 @@ changes nothing the row can name.
 
 Decided 2026-12-11, reversing the 2026-11-28 note that no page draws walk rows
 or opens the walk lanes. Under the graph, a fold titled "One haplotype of each
-row, aligned to GRCh38" draws the lanes JBrowse's `MultiWaySyntenyDisplay` draws
-over `hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
-`MAX_LANES` (10), each labelled in the page's words ("skips 6.4 kb · HG00126#2 ·
-1 of 217"). The frame opens in the page's row order at the moment the fold is
-opened; the header's "Multiway synteny ↗" opens the same lanes in jbrowse-web,
-with the gene and annotation rows, and puts the picked row first.
+row" draws the lanes JBrowse's `MultiWaySyntenyDisplay` draws over
+`hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
+`MAX_LANES` (10). The picked row's lane stands first, or else that of the first
+row with a cited allele (`topLane`), and the display puts the others beside
+those most like them. The header's "Multiway synteny ↗" opens the same lanes in
+jbrowse-web, with the gene and annotation rows.
 
+- **The fold starts open where its lanes show genes** (`startsOpen`, 2026-12-28;
+  Colin, 2026-12-25: "go for it"): on the human page, in a window with a coding
+  gene. Shut, almost nobody saw the lanes. Fly's, Arabidopsis's, rice's and
+  dog's haplotypes have no genes of their own in their configs, so their lanes
+  are bare lines: at fly's Cyp28d1, a strain that has the gene twice would read
+  as one that lacks it. Theirs stay shut until each haplotype has a gene file
+  (`haplotypeGenesUrl`, which a test holds to the configs). The lanes that a
+  locus names for itself have genes, and start open on every page.
+- **A lane's heading is its row's name, how many haplotypes are in the row, and
+  the one it draws**: "−α3.7 · 29 haplotypes · HG00642#2" (`laneLabel`). It said
+  "−α3.7 · HG00642#2 · 1 of 29" until 2026-12-28, which reads as a frequency. A
+  row of one haplotype gives no number. The reference's is "Reference: GRCh38",
+  the page's name for it, where the display says hg38. The display writes the
+  contig and its coordinates after each name, and the lanes page prints the
+  names alone (`bareNamesCss`, as for SMN), so they fit a phone 390 px wide but
+  for names of three changes; JBrowse shows the rest. The claims gate holds each
+  heading to the walk file (`row-lane`).
+- **Nothing stands under the lanes.** What they draw of each gene is the Method
+  fold's "Lanes" line (`laneGenes.drawn`). It was a caption under them while the
+  fold was shut. Nor do they show the display's own key, or its ticks, which had
+  no numbers.
 - **A row that is unknown up to the window's first or last base has no lane**
   (`lanedRows`, 2026-12-27), in the fold or in JBrowse. At NPHP1 the lane of
   HG00097#1 ended after 15 of 130 kb, and at DEFB that of HG00097#2 was its
@@ -1021,20 +1043,22 @@ with the gene and annotation rows, and puts the picked row first.
   the display's `displayPhase` is `ready`, its walk records and lane data are in
   (`svgReady`) and that has held for 300 ms; `height` when it changes; `error`
   from its error boundary or a failed display. The fold (`PangenomeLanesFold`)
-  reads only its own frame's messages from its own origin, mounts the frame when
-  opened and unmounts it on close, shows "Reading the lanes…" until `ready`, and
-  at 18 s (`WALK_FORMS_DEADLINE_MS`) or on `error` puts the header link and a
-  plain note in its place.
+  reads only its own frame's messages from its own origin, shows "Reading the
+  lanes…" until `ready`, and at 18 s (`WALK_FORMS_DEADLINE_MS`) or on `error`
+  puts the header link and a plain note in its place.
+- **An open fold loads its frame once it is within 400 px of the screen and the
+  graph above it has settled.** The frame is JBrowse, and runs on the page's own
+  thread.
 - **Picking a row does not reload the frame**: `LanesFrame` keeps the url it had
-  when the fold was opened (`srcWhenOpened`), so a pick made later does not
-  reach an open frame. Closing and reopening the fold frames the page's order
-  then, and the header link follows every pick.
-- **Every lane draws one coding canonical model per gene, and the fold says
-  so**: the reference lane GENCODE v48's (`hg38_gencode_canonical`), a haplotype
-  lane its CAT genes (HG002's, JHU's Liftoff of RefSeq).
-  `HPRC_GRAPH_BROWSER.laneGenes` is the one place both the note and the config's
-  `laneGeneTracks` come from; `generatePangenomeHaplotypes.ts` declares the
-  track it names (see "The reference lane draws GENCODE by CAT's rules").
+  when it loaded (`srcWhenOpened`), so a pick made later does not reach a loaded
+  frame. Closing and reopening the fold does, and the header link follows every
+  pick.
+- **Every lane draws one coding canonical model per gene**: the reference lane
+  GENCODE v48's (`hg38_gencode_canonical`), a haplotype lane its CAT genes
+  (HG002's, JHU's Liftoff of RefSeq). `HPRC_GRAPH_BROWSER.laneGenes` is the one
+  place both the Method line and the config's `laneGeneTracks` come from;
+  `generatePangenomeHaplotypes.ts` declares the track it names (see "The
+  reference lane draws GENCODE by CAT's rules").
 
 **A locus may name lanes of its own (`PangenomeLocus.lanes`,
 `pangenomeLocusLanes.ts`), and AMY1, C4, SMN and dog AMY2B do, among others.**

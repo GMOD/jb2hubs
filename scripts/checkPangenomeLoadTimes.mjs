@@ -7,7 +7,8 @@
 // - first: seconds until the answer shows anything of its own, a row, a note,
 //   a graph or its ribbons
 // - settled: seconds until no "Reading…" line is left and the page has
-//   stopped changing what it shows
+//   stopped changing what it shows. Lanes too far down the page to have loaded
+//   say nothing, and are not waited for
 //
 // It fails a locus where
 // - first or settled is over its budget (--first, --settled, in seconds)

@@ -756,7 +756,7 @@ test('the lanes launch narrows the lane track to the haplotypes given', () => {
   assert.deepEqual(lanes.rows.kept, HAPLOTYPES)
 })
 
-test("a lane leads with its row's name, then its haplotype and how many share the form, and a picked one sorts first", () => {
+test("a lane leads with its row's name and how many haplotypes are in the row, then the one drawn, and a picked one sorts first", () => {
   const [first = '', second = ''] = HAPLOTYPES
   const labels = {
     [first]: laneLabel({
@@ -770,7 +770,7 @@ test("a lane leads with its row's name, then its haplotype and how many share th
       name: 'adds 33 kb',
     }),
   }
-  assert.equal(labels[first], `skips 6.4 kb · ${first} · 1 of 217`)
+  assert.equal(labels[first], `skips 6.4 kb · 217 haplotypes · ${first}`)
   assert.equal(labels[second], `adds 33 kb · ${second}`)
   const { lanes } = lanesOf(
     haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES, second, labels),
@@ -804,7 +804,7 @@ test('the lanes launch is undefined without the lane track or haplotypes', () =>
 test('the lanes page url carries the config, the window and each lane with its label, in order', () => {
   const lanes = HAPLOTYPES.map((haplotype, i) => ({
     haplotype,
-    label: `skips ${i + 1} kb · ${haplotype} · 1 of ${i + 2}`,
+    label: `skips ${i + 1} kb · ${i + 2} haplotypes · ${haplotype}`,
   }))
   const url = lanesPageUrl(HPRC_DATASET, cfhr, lanes, HAPLOTYPES[2])
   assert.ok(url?.startsWith(`${LANES_PAGE_PATH}index.html?`))
@@ -815,6 +815,9 @@ test('the lanes page url carries the config, the window and each lane with its l
     loc: `${cfhr.chrom}:${cfhr.start + 1}-${cfhr.end}`,
     lanes,
     first: HAPLOTYPES[2],
+    // the reference as the page names it, and every name alone above its genes
+    reference: 'Reference: GRCh38',
+    inlineFrom: 10_000,
   })
   assert.equal(lanesPageUrl(HPRC_DATASET, cfhr, []), undefined)
 })

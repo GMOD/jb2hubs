@@ -41,9 +41,9 @@
 // rows withheld leave an answer that names a row or the map, counts
 // haplotypes or lights rows in the graph
 //
-// On CFHR and RHD it also opens the haplotype lanes fold and fails where the
-// lanes page posts an error, draws fewer lanes than the fold asks for, or the
-// fold gives way to its link at the deadline.
+// On CFHR and RHD it also fails where the fold of haplotype lanes is not open on
+// load, gives way to its link, or lacks a lane whose heading is its row's name,
+// how many haplotypes are in the row, and the one drawn.
 //
 // It also opens the window of each locus off the example list (AMY1, LPA,
 // SMN, NPHP1 and DEFB withhold their rows) and holds it to its case alone:
@@ -106,7 +106,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
-const { misreadIn } = await site('pangenomeLinks.ts')
+const { laneLabel, misreadIn } = await site('pangenomeLinks.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
@@ -121,7 +121,7 @@ const {
   showsAlternativePath,
 } = await site('pangenomeComplex.ts')
 const { graphRow } = await site('pangenomePanels.ts')
-const { locusLanesOf, regionAnswer, syntenyLanes } =
+const { lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { lanesAlone } = await site('pangenomeLocusLanes.ts')
@@ -1040,8 +1040,13 @@ const namesRow = (line, label) =>
   (line.startsWith(`${label} `) &&
     /^\S+[: ][\d,]+\.\.[\d,]+$/.test(line.slice(label.length + 1)))
 
-async function checkOwn(page, own) {
-  const lanes = await page
+// 'ready' once an open fold's lanes are drawn, else what stands in their place.
+// The page loads them where the fold is near the screen
+async function lanesOutcome(page) {
+  await page.$eval('.ui-lanes-fold', fold => {
+    fold.scrollIntoView()
+  })
+  return page
     .waitForFunction(
       () => {
         const phase = document.querySelector('.ui-lanes-frame')?.dataset.phase
@@ -1060,6 +1065,10 @@ async function checkOwn(page, own) {
         return 'neither drew nor said why'
       },
     )
+}
+
+async function checkOwn(page, own) {
+  const lanes = await lanesOutcome(page)
   const seen = await answerState(page)
   const figure = await page.evaluate(async src => {
     const img = document.querySelector('figure.ui-locus-figure img')
@@ -1228,71 +1237,42 @@ async function checkGraph(page, example, opened, facts) {
 
 const LANES_FOLDS = ['cfhr', 'rhd']
 
-async function waitForLanes(page, summary) {
-  await page.evaluate(() => {
-    window.lanesMessages = []
-    window.addEventListener('message', e => {
-      if (e.data?.source === 'pangenome-lanes') {
-        window.lanesMessages.push(e.data)
-      }
-    })
-  })
-  await summary.click()
-  return page
-    .waitForFunction(
-      () =>
-        window.lanesMessages.find(m => m.type !== 'height') ??
-        document.querySelector('.ui-lanes-fold .ui-note')?.textContent,
-      { timeout: LANES_DEADLINE_MS + 5000, polling: 250 },
-    )
-    .then(
-      handle => handle.jsonValue(),
-      e => {
-        if (!(e instanceof TimeoutError)) {
-          throw e
-        }
-        return undefined
-      },
-    )
-}
-
-async function lanesOutcome(page) {
-  const summary = await page.$('.ui-lanes-fold > summary')
-  return summary ? waitForLanes(page, summary) : 'no fold'
-}
-
+// The fold of the walk lanes: open on load exactly where the page means it to be,
+// then every lane drawn, each under its row's name, count and haplotype alone
 async function checkLanes(page, example) {
-  const outcome = await lanesOutcome(page)
   const answer = await regionAnswer(DATASET, allExamples, example.region)
-  const lanesWanted = syntenyLanes(answer, REFERENCE).length
-  const drawn =
-    outcome?.type === 'ready'
-      ? await (
-          await page.$('.ui-lanes-frame')
-        )
-          ?.contentFrame()
-          .then(frame =>
-            frame.evaluate(
-              () =>
-                window.JBrowseRootModel?.session?.views?.[0]?.tracks?.[0]
-                  ?.displays?.[0]?.rowAssemblies?.length ?? 0,
-            ),
-          )
+  const fold = await page.$('.ui-lanes-fold')
+  if (!fold) {
+    return ['lanes: no fold']
+  }
+  const { startsOpen } = lanesFold(DATASET, answer, { unplaced: false })
+  const open = await fold.evaluate(d => d.open)
+  if (!open) {
+    await (await page.$('.ui-lanes-fold > summary')).click()
+  }
+  const outcome = await lanesOutcome(page)
+  const drawn = outcome === 'ready' ? ((await lanesDrawn(page)) ?? []) : []
+  const [reference, ...lanes] = drawn.map(l => l.heading)
+  const headings = syntenyLanes(answer, REFERENCE).map(laneLabel)
+  const height =
+    outcome === 'ready'
+      ? await page.$eval('.ui-lanes-frame', frame => frame.clientHeight)
       : undefined
-  return outcome === undefined
-    ? [`lanes: neither ready nor a note in ${LANES_DEADLINE_MS / 1000 + 5} s`]
-    : typeof outcome === 'string'
-      ? [`lanes: ${outcome}`]
-      : outcome.type === 'error'
-        ? [`lanes: ${outcome.message}`]
-        : [
-            ...(outcome.height > 0
-              ? []
-              : ['lanes: the frame posted no height']),
-            ...((drawn ?? 0) >= lanesWanted
-              ? []
-              : [`lanes: ${drawn} of ${lanesWanted} haplotype lanes drawn`]),
-          ]
+  return [
+    ...(open === startsOpen
+      ? []
+      : [`lanes: the fold is ${open ? 'open' : 'shut'} on load`]),
+    ...(outcome === 'ready' ? [] : [`lanes: ${outcome}`]),
+    ...(height === 0 ? ['lanes: the frame has no height'] : []),
+    ...(outcome === 'ready' && reference !== `Reference: ${REFERENCE}`
+      ? [`lanes: the reference's reads "${reference}"`]
+      : []),
+    ...(outcome === 'ready'
+      ? headings
+          .filter(label => !lanes.includes(label))
+          .map(label => `lanes: none reads "${label}": ${lanes.join('; ')}`)
+      : []),
+  ]
 }
 
 // What the lanes page draws, off its display: each row's label, top to bottom,
@@ -1307,8 +1287,16 @@ const lanesDrawn = page =>
           window.JBrowseRootModel?.session?.view?.tracks?.[0]?.displays?.[0]
         return (d?.laneOrder ?? []).map(lane => {
           const [, genome] = /^\{(.+?)\}/.exec(lane) ?? [undefined, lane]
+          // what a reader sees of the name: the page's own print of it where
+          // it hides the display's (bareNamesCss), else the display's
+          const name = document.querySelector(
+            `[data-testid="multiway-lane-label-${CSS.escape(lane)}"]`,
+          )
+          const print = name && getComputedStyle(name, '::before').content
           return {
             label: d.laneLabel(lane),
+            heading:
+              print && print !== 'none' ? JSON.parse(print) : name?.textContent,
             genes: (d.laneGenes.held.get(d.laneKey(lane))?.genes ?? [])
               .map(g => g.feature)
               .toSorted((a, b) => a.get('start') - b.get('start'))

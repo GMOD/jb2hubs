@@ -580,7 +580,6 @@ export function lanesFold(
       about: own.about,
       figure: own.figure,
       alone: lanesAlone(own),
-      note: undefined,
       withoutRows: true,
       // nothing else on the page to see, so it starts open
       startsOpen: true,
@@ -601,9 +600,13 @@ export function lanesFold(
         about: undefined,
         figure: undefined,
         alone: false,
-        note: dataset.graphBrowser.laneGenes?.drawn,
         withoutRows: false,
-        startsOpen: false,
+        // Open where the lanes show genes: the window has a coding one, and the
+        // haplotypes have genes of their own. A fly's or a rice's lane is a bare
+        // line, which would read as a haplotype without the gene
+        startsOpen:
+          dataset.graphBrowser.haplotypeGenesUrl !== undefined &&
+          answer.genes.length > 0,
       }
     : undefined
 }

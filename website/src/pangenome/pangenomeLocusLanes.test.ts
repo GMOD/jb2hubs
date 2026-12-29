@@ -18,6 +18,7 @@ import {
 } from './pangenomeAnswer.ts'
 import {
   DOG_DATASET,
+  FLY_DATASET,
   HPRC_DATASET,
   ARABIDOPSIS_DATASET,
   RICE_DATASET,
@@ -211,7 +212,6 @@ test('the fold shows with withheld rows for the loci with lanes of their own onl
   })
   assert.ok(fold?.withoutRows)
   assert.deepEqual(fold.about, own.about)
-  assert.equal(fold.note, undefined)
   assert.ok(fold.launchUrl)
   for (const dataset of PANGENOME_DATASETS) {
     for (const locus of dataset.loci) {
@@ -241,7 +241,7 @@ const withOneRow = (answer: RegionAnswer): RegionAnswer => ({
   } as unknown as RegionAnswer['reading'],
 })
 
-test('the synteny link says "The same rows in JBrowse" and the fold starts open only where a locus has its own lanes', () => {
+test('the synteny link says "The same rows in JBrowse" only where a locus has its own lanes, and their fold starts open', () => {
   assert.equal(OWN_SYNTENY_TITLE, 'The same rows in JBrowse')
   assert.equal(
     ROWS_SYNTENY_TITLE,
@@ -279,11 +279,58 @@ test('the synteny link says "The same rows in JBrowse" and the fold starts open 
     example: undefined,
   })
   assert.equal(syntenyLinkTitle(HPRC_DATASET, typed), ROWS_SYNTENY_TITLE)
-  assert.equal(
-    lanesFold(HPRC_DATASET, typed, { unplaced: false, picked: 'H#1' })
-      ?.startsOpen,
-    false,
-  )
+})
+
+// A lane of a haplotype without genes of its own is a bare line, and at fly's
+// Cyp28d1 would read as a strain that lacks the gene it has twice
+test('the fold of the walk lanes starts open where they show genes: human alone, in a window with a coding gene', () => {
+  const opens = (dataset: PangenomeDataset, id: string, genes = ['G']) =>
+    lanesFold(
+      dataset,
+      withOneRow({
+        ...answerFor(dataset, id),
+        example: undefined,
+        genes: genes.map(symbol => ({ symbol, start: 0, end: 9 })),
+      }),
+      { unplaced: false },
+    )?.startsOpen
+  assert.equal(opens(HPRC_DATASET, 'rhd'), true)
+  assert.equal(opens(HPRC_DATASET, 'rhd', []), false)
+  assert.equal(opens(FLY_DATASET, 'cyp28d1'), false)
+  assert.equal(opens(ARABIDOPSIS_DATASET, 'rps5'), false)
+  assert.equal(opens(RICE_DATASET, 'qsw5'), false)
+  assert.equal(opens(DOG_DATASET, 'smad2'), false)
+})
+
+test('a dataset names a folder of genes exactly where its config gives each haplotype a gene file from it', () => {
+  for (const { id, graphBrowser } of PANGENOME_DATASETS) {
+    if (graphBrowser.haplotypeLanesTrackId) {
+      const { assemblies, tracks } = JSON.parse(
+        readFileSync(
+          new URL(
+            `../../pangenome-config/${graphBrowser.bucketDir}.json`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ) as {
+        assemblies: { name: string }[]
+        tracks: { assemblyNames: string[]; adapter: { uri?: unknown } }[]
+      }
+      const withGenes = new Set(
+        tracks
+          .filter(t => String(t.adapter.uri).startsWith('genes/'))
+          .flatMap(t => t.assemblyNames),
+      )
+      const haplotypes = assemblies.slice(1).map(a => a.name)
+      assert.ok(haplotypes.length > 0, id)
+      assert.equal(
+        haplotypes.filter(h => withGenes.has(h)).length,
+        graphBrowser.haplotypeGenesUrl ? haplotypes.length : 0,
+        id,
+      )
+    }
+  }
 })
 
 test('a window typed over AMY1 opens no lanes, since its walks pair the wrong copies, and one beside it opens the walk lanes', () => {

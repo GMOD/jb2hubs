@@ -28,6 +28,8 @@ export interface LanesQuery {
   // px of width from which the rows' names fit on their gene rows; a narrower
   // page prints each name above its row
   inlineFrom?: number
+  // the reference's row's name, in place of the one the config gives it
+  reference?: string
 }
 
 export function lanesQueryString({
@@ -40,6 +42,7 @@ export function lanesQueryString({
   spans,
   rowHeight,
   inlineFrom,
+  reference,
 }: LanesQuery) {
   const params = new URLSearchParams({ config, track: trackId, loc })
   for (const { haplotype, label } of lanes) {
@@ -60,6 +63,9 @@ export function lanesQueryString({
   }
   if (inlineFrom !== undefined) {
     params.set('inlinefrom', String(inlineFrom))
+  }
+  if (reference) {
+    params.set('reference', reference)
   }
   return params.toString()
 }
@@ -91,6 +97,7 @@ export function parseLanesQuery(search: string): LanesQuery {
   const inlineFromParam = params.get('inlinefrom')
   const inlineFrom =
     inlineFromParam === null ? undefined : Number(inlineFromParam)
+  const reference = params.get('reference')
   const problem = !isUnder(config, CONFIG_ROOT)
     ? `config must be a config under ${CONFIG_ROOT}`
     : !trackId
@@ -132,5 +139,6 @@ export function parseLanesQuery(search: string): LanesQuery {
     ...(spanned.length > 0 ? { spans: Object.fromEntries(spanned) } : {}),
     ...(rowHeight !== undefined ? { rowHeight } : {}),
     ...(inlineFrom !== undefined ? { inlineFrom } : {}),
+    ...(reference ? { reference } : {}),
   }
 }

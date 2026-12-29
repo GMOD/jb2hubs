@@ -965,10 +965,10 @@ async function checkAmy1Fold(region, expectedHeight) {
 const { SYNTENY_LINK } =
   await import('../website/src/pangenome/pangenomeComplex.ts')
 const AMY1_REFERENCE_HEADER = '250Kbp'
-// the words a change label is made of ("skips 6.4 kb · HG00126#2 · 1 of 217",
-// "No change of 1 kb"); a row labelled by its haplotype holds none
+// the words a change label is made of ("skips 6.4 kb · 217 haplotypes ·
+// HG00126#2", "No change of 1 kb"); a row labelled by its haplotype holds none
 const CHANGE_LABEL =
-  /\b(change|skips|adds|replaced|inversion|shorter|longer|kb|of \d)\b|·/i
+  /\b(change|skips|adds|replaced|inversion|shorter|longer|kb|haplotypes)\b|·/i
 // a row may be off the reference's scale by this share before it fails:
 // the widths are px of a ~1600 px view, so 1% is well under a pixel a kb
 const SCALE_SLACK = 0.01

@@ -298,8 +298,10 @@ export interface LaneSpec {
   name: string
 }
 
+// The row's name and how many haplotypes are in it, then the one drawn. "1 of
+// 29" after the haplotype read as a frequency
 export const laneLabel = ({ haplotype, alike, name }: LaneSpec) =>
-  [name, haplotype, ...(alike > 1 ? [`1 of ${alike}`] : [])].join(' · ')
+  [name, ...(alike > 1 ? [`${alike} haplotypes`] : []), haplotype].join(' · ')
 
 // A lanes display's rows as a launch sends them
 export interface LanesRows {
@@ -367,6 +369,11 @@ export function haplotypeLanesForRegion(
     : undefined
 }
 
+// Wider than any page: every row's name prints above its genes, alone. The
+// display would write the contig and its coordinates after it, which JBrowse
+// shows
+const NAMES_ALONE_PX = 10_000
+
 export function lanesPageUrl(
   dataset: PangenomeDataset,
   region: GraphRegion,
@@ -382,6 +389,8 @@ export function lanesPageUrl(
         loc: locOf(region),
         lanes: labelled,
         first,
+        reference: `Reference: ${dataset.reference.label}`,
+        inlineFrom: NAMES_ALONE_PX,
       })}`
     : undefined
 }

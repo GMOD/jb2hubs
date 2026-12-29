@@ -197,6 +197,7 @@ function Answer({
         }
       : undefined
   const drawing = useGraphDrawing(graphed)
+  const graphPending = graphed !== undefined && !drawing.data && !drawing.failed
   const shows = answerParts({
     unplaced,
     asked: open !== undefined || !panel,
@@ -209,7 +210,7 @@ function Answer({
         drawing.data !== undefined &&
         graphLeavesOutMany(reading.aligned, drawing.data.held)),
     error: drawing.failed ? drawing.error : undefined,
-    pending: graphed !== undefined && !drawing.data && !drawing.failed,
+    pending: graphPending,
   })
   // The rows show as soon as they are read, whatever the drawing is doing. A
   // graph shown lights them; until one is, or beside a drawing that failed,
@@ -223,8 +224,8 @@ function Answer({
       launchUrl={fold.launchUrl}
       expectedHeight={fold.expectedHeight}
       about={fold.about}
-      genesDrawn={fold.note}
       startsOpen={fold.startsOpen}
+      graphPending={graphPending}
     />
   )
   const graph = graphed && (

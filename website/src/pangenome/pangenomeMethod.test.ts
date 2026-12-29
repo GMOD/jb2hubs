@@ -52,7 +52,7 @@ test("each panel description's leading count is the header's", () => {
   }
 })
 
-test('HPRC states its haplotypes, CHM13 and the row rule', () => {
+test('HPRC states its haplotypes, CHM13, the row rule and what its lanes draw', () => {
   assert.deepEqual(said(methodLines(HPRC_DATASET)), {
     Graph:
       'Minigraph-Cactus release 2 (v2.1), built by the Human Pangenome Reference Consortium',
@@ -63,6 +63,8 @@ test('HPRC states its haplotypes, CHM13 and the row rule', () => {
     'Left out':
       'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly and 2 whose assembly is misjoined there; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
     Rows: 'A form fewer than 5 haplotypes share has no row of its own',
+    Lanes:
+      "One canonical coding model per gene: GENCODE v48's on GRCh38, CAT's by the same rules on each haplotype, and JHU's Liftoff of RefSeq on HG002; a gene that CAT left out is added only where the haplotype's own sequence has it whole",
     Terms:
       'A haplotype is one assembled copy of a genome; unknown means its walk covers that stretch of GRCh38 twice or not at all, or crosses a gap in the assembly, a gap in GRCh38 or a part of the assembly that the graph left out, or skips a stretch that the assembly has near by',
   })

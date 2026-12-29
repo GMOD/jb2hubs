@@ -35,7 +35,10 @@ const query = {
   trackId: 'hprc_v2_1_walk_lanes',
   loc: 'chr1:196740001-196850000',
   lanes: [
-    { haplotype: 'HG00126#2', label: 'skips 6.4 kb · HG00126#2 · 1 of 217' },
+    {
+      haplotype: 'HG00126#2',
+      label: 'skips 6.4 kb · 217 haplotypes · HG00126#2',
+    },
     { haplotype: 'HG002#1', label: 'GRCh38 · HG002#1' },
   ],
   first: 'HG002#1',
@@ -70,13 +73,23 @@ test('the lane track opens only its lanes display, set to the lanes, labels and 
   assert.equal(lanes.displays?.length, 1)
   const [display] = lanes.displays ?? []
   assert.deepEqual(display && 'rows' in display ? display.rows : undefined, {
+    field: 'assembly',
     kept: ['HG00126#2', 'HG002#1'],
     labels: {
-      'HG00126#2': 'skips 6.4 kb · HG00126#2 · 1 of 217',
+      'HG00126#2': 'skips 6.4 kb · 217 haplotypes · HG00126#2',
       'HG002#1': 'GRCh38 · HG002#1',
     },
     sort: ['HG002#1'],
   })
+})
+
+test('the lanes show no key of their own and no ticks', () => {
+  for (const q of [query, amy1Query]) {
+    const [display] = lanesConfig(served(), q).tracks.at(-1)?.displays ?? []
+    assert.ok(display && 'legend' in display && 'axis' in display)
+    assert.deepEqual(display.legend, { show: false })
+    assert.deepEqual(display.axis, { show: false })
+  }
 })
 
 test('a gene file named relative to the config reads from beside it', () => {
@@ -165,6 +178,7 @@ test('the rows a page sends are kept whole: lanes, labels, order and spans', () 
   assert.equal(lanes?.trackId, 'hprc_amy1_ribbons')
   const [display] = lanes?.displays ?? []
   assert.deepEqual(display && 'rows' in display ? display.rows : undefined, {
+    field: 'assembly',
     kept: ['HG00544#2', 'HG00329#1'],
     labels: {
       hg38: 'GRCh38',
@@ -305,6 +319,20 @@ test('names above their rows print alone, under every name the display may key t
       lane,
     )
   }
+})
+
+test("the reference's row takes the name the page gives it, over the config's own", () => {
+  const { assemblies, labels } = lanesConfig(
+    served(),
+    { ...pgaQuery, reference: 'Reference: GRCh38' },
+    true,
+  )
+  assert.equal(labels.hg38, 'Reference: GRCh38')
+  assert.ok(
+    bareNamesCss(assemblies, labels).includes(
+      '.names-above [data-testid="multiway-lane-label-hg38"]::before{font-size:10px;content:"Reference: GRCh38"}',
+    ),
+  )
 })
 
 // FCGR's rows: joined to the reference, each is one contig of its genome

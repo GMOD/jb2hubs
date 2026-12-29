@@ -106,6 +106,8 @@ export interface PangenomeGraphBrowser extends InBucket {
   // One lane per haplotype walk, each in its own contig's coordinates, read
   // from the walk file at query time.
   haplotypeLanesTrackId?: string
+  // the gene tracks the lanes' config names, and what the lanes draw of each
+  // gene, for the Method fold
   laneGenes?: { trackIds: string[]; drawn: string }
   // The folder of each haplotype's own genes, `<sample>.<haplotype>.genes.bed.gz`,
   // which name the graph's loops
@@ -253,7 +255,7 @@ export const HPRC_GRAPH_BROWSER: PangenomeGraphBrowser = {
   laneGenes: {
     trackIds: ['hg38_gencode_canonical'],
     drawn:
-      "Each lane draws one canonical coding model per gene: the GRCh38 lane GENCODE v48's, each haplotype's lane its CAT genes by the same rules, and HG002's JHU's Liftoff of RefSeq. A gene that CAT left out is added only where the haplotype's own sequence has it whole.",
+      "One canonical coding model per gene: GENCODE v48's on GRCh38, CAT's by the same rules on each haplotype, and JHU's Liftoff of RefSeq on HG002; a gene that CAT left out is added only where the haplotype's own sequence has it whole",
   },
   haplotypeGenesUrl: bucketUrl({ bucketDir: 'hprc-grch38' }, 'genes'),
   // hg38.chrom.sizes, primary chromosomes only: the graph's rGFA has no

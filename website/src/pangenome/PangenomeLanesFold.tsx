@@ -9,10 +9,52 @@ import {
 
 import type { LanesFrameState } from './pangenomeLanesFrame.ts'
 
+// About a screen's half, so a reader who scrolls finds the lanes drawn
+const NEAR_SCREEN = '400px 0px'
+
 interface LanesFrameProps {
   src: string
   launchUrl?: string
   expectedHeight: number
+}
+
+function ReadingLanes() {
+  return (
+    <div
+      className="ui-reading"
+      role="status"
+    >
+      <span
+        className="ui-spinner"
+        aria-hidden="true"
+      />
+      <span>Reading the lanes…</span>
+    </div>
+  )
+}
+
+// Whether the element has come within `NEAR_SCREEN` of the screen
+function useNearScreen() {
+  const ref = useRef<HTMLDetailsElement>(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          setNear(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: NEAR_SCREEN },
+    )
+    if (ref.current) {
+      observer.observe(ref.current)
+    }
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+  return { ref, near }
 }
 
 function LanesFrame({
@@ -62,18 +104,7 @@ function LanesFrame({
     </p>
   ) : (
     <>
-      {state.phase === 'reading' && (
-        <div
-          className="ui-reading"
-          role="status"
-        >
-          <span
-            className="ui-spinner"
-            aria-hidden="true"
-          />
-          <span>Reading the lanes…</span>
-        </div>
-      )}
+      {state.phase === 'reading' && <ReadingLanes />}
       <iframe
         ref={frame}
         className="ui-lanes-frame"
@@ -86,23 +117,32 @@ function LanesFrame({
   )
 }
 
+// The lanes are JBrowse in a frame, on the page's own thread, so an open fold
+// loads them once it is near the screen and the graph above it has settled
 export default function PangenomeLanesFold({
   title,
   about,
-  genesDrawn,
   startsOpen = false,
+  graphPending = false,
   ...frame
 }: LanesFrameProps & {
   title: string
   about?: readonly string[]
-  genesDrawn?: string
   startsOpen?: boolean
+  graphPending?: boolean
 }) {
   const [open, setOpen] = useState(startsOpen)
   const [phase, setPhase] = useState<LanesFrameState['phase']>('reading')
+  const { ref, near } = useNearScreen()
+  // a graph drawn again, as in the other layout, doesn't unload the lanes
+  const [waits, setWaits] = useState(graphPending)
+  if (waits && !graphPending) {
+    setWaits(false)
+  }
   const captions = open && lanesCaptionsShown(phase)
   return (
     <details
+      ref={ref}
       className="ui-fold ui-lanes-fold"
       open={open}
       onToggle={e => {
@@ -119,13 +159,21 @@ export default function PangenomeLanesFold({
             {paragraph}
           </p>
         ))}
-      {open && (
-        <LanesFrame
-          {...frame}
-          onPhase={setPhase}
-        />
-      )}
-      {captions && genesDrawn && <p className="ui-hint">{genesDrawn}</p>}
+      {open &&
+        (near && !waits ? (
+          <LanesFrame
+            {...frame}
+            onPhase={setPhase}
+          />
+        ) : (
+          <>
+            {near && <ReadingLanes />}
+            <div
+              className="ui-lanes-room"
+              style={{ height: frame.expectedHeight }}
+            />
+          </>
+        ))}
     </details>
   )
 }

@@ -14,7 +14,10 @@ const query = {
   trackId: 'hprc_v2_1_walk_lanes',
   loc: 'chr1:196740001-196850000',
   lanes: [
-    { haplotype: 'HG00126#2', label: 'skips 6.4 kb · HG00126#2 · 1 of 217' },
+    {
+      haplotype: 'HG00126#2',
+      label: 'skips 6.4 kb · 217 haplotypes · HG00126#2',
+    },
     { haplotype: 'HG00097#1', label: 'GRCh38 · HG00097#1' },
   ],
 }
@@ -136,4 +139,13 @@ test('the order may place the reference, by the name its span has, and nothing e
     () => parseLanesQuery(lanesQueryString({ ...query, sort: ['hg38'] })),
     BadLanesQuery,
   )
+})
+
+test("the reference's row's name reads back as written, and none is sent where the config's stands", () => {
+  const named = { ...query, reference: 'Reference: GRCh38' }
+  assert.equal(
+    parseLanesQuery(lanesQueryString(named)).reference,
+    named.reference,
+  )
+  assert.ok(!('reference' in parseLanesQuery(lanesQueryString(query))))
 })
