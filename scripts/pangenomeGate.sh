@@ -22,6 +22,8 @@
 # The pages read their configs from the bucket both sites share, so staging refuses to check or stamp while any
 # config or sidecar differs from its upload stamp: the stamp then names the bytes the checks read.
 # SKIP_PANGENOME_GATE=1 lets a production deploy through unchecked, saying so.
+# JOBS=3 runs three checks at once, each a browser or a reader of the walk files by itself. A check's lines are then
+# printed when it ends.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 stamp=$root/scripts/.pangenome-checks-passed
@@ -77,6 +79,24 @@ unuploaded() {
 
 passed_hash() { cut -d' ' -f1 "$stamp" 2>/dev/null || true; }
 
+# <name> <command...>: one check, whose name goes to the file $failed if it doesn't pass
+check() {
+  local name=$1 out
+  shift
+  if [ "${JOBS:-1}" = 1 ]; then
+    echo "==> $name"
+    "$@" || echo "$name" >>"$failed"
+  else
+    while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n || true; done
+    {
+      out=$(mktemp)
+      "$@" >"$out" 2>&1 || echo "$name" >>"$failed"
+      flock "$failed" cat <(echo "==> $name") "$out"
+      rm "$out"
+    } &
+  fi
+}
+
 case "${1:-}" in
 hash)
   inputs_hash
@@ -122,21 +142,20 @@ staging)
   ids=$(datasets true)
   walks=$(datasets d.walksUrl)
   echo "Pangenome gate: inputs changed ($want); checking launches for $ids and graphs for $walks on $site"
-  failed=()
+  failed=$(mktemp)
+  trap 'rm -f "$failed"' EXIT
   for id in $ids; do
     if [[ " $walks " == *" $id "* ]]; then
-      echo "==> check-pangenome-graphs $site --dataset $id"
-      node scripts/checkPangenomeGraphs.mjs "$site" --dataset "$id" || failed+=("check-pangenome-graphs --dataset $id")
-      echo "==> check-pangenome-changes --dataset $id"
-      node scripts/checkPangenomeChanges.mjs --dataset "$id" || failed+=("check-pangenome-changes --dataset $id")
+      check "check-pangenome-graphs $site --dataset $id" node scripts/checkPangenomeGraphs.mjs "$site" --dataset "$id"
+      check "check-pangenome-changes --dataset $id" node scripts/checkPangenomeChanges.mjs --dataset "$id"
     fi
-    echo "==> check-pangenome-launches --dataset $id --site $site"
-    node scripts/checkPangenomeLaunches.mjs --dataset "$id" --site "$site" || failed+=("check-pangenome-launches --dataset $id")
+    check "check-pangenome-launches --dataset $id --site $site" node scripts/checkPangenomeLaunches.mjs --dataset "$id" --site "$site"
   done
-  node scripts/checkKnownPlaces.ts || failed+=("check-known-places")
-  if [ ${#failed[@]} -gt 0 ]; then
-    echo "Pangenome gate: ${#failed[@]} check(s) failed on $site, so production stays refused:" >&2
-    printf '  %s\n' "${failed[@]}" >&2
+  check check-known-places node scripts/checkKnownPlaces.ts
+  wait
+  if [ -s "$failed" ]; then
+    echo "Pangenome gate: $(wc -l <"$failed") check(s) failed on $site, so production stays refused:" >&2
+    sed 's/^/  /' "$failed" >&2
     exit 1
   fi
   if [ "$(inputs_hash)" != "$want" ]; then
