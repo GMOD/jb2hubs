@@ -5,6 +5,7 @@ import {
   entrySuggestion,
   geneSuggestions,
   placeSuggestions,
+  spellingSuggestions,
   suggestEntries,
 } from './searchSuggestions.ts'
 
@@ -216,7 +217,10 @@ function attach({
     suggestions =
       entries.length > 0 || index.length === 0
         ? entries.map(entrySuggestion)
-        : geneSuggestions(input.value.trim())
+        : [
+            ...(target ? [] : spellingSuggestions(index, input.value)),
+            ...geneSuggestions(input.value.trim()),
+          ]
     otherVersionsOf = other
     if (target && target.genomes.length > 0) {
       looking = true

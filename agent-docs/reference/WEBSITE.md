@@ -126,6 +126,12 @@ The configs from before the change are on ada as
   where the other words are the whole of a genome's name, or "human herpesvirus"
   would read four indexes for nothing. 137 of the 239 UCSC configs have no name
   index, and the line says so rather than that they lack the gene.
+- A search that matches no genome is checked for a misspelling
+  (`src/components/spelling.ts`): "sacharomyces" offers "saccharomyces", on
+  `/search` and in the header's list. Until 2026-12-29 it offered to look the
+  word up as a gene or to ask UCSC for a genome we host. The words come from the
+  names in the search index, so there is no dictionary to keep. It runs only
+  when nothing matches, since it reads every name.
 - `robots.txt` blocks the crawlers that take the whole site, 130,000 pages a
   pass, for what the traffic costs. Agents that fetch a page because someone
   asked (ChatGPT-User, Claude-User) are let in (Colin, 2026-12-25).

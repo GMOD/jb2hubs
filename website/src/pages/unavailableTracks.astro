@@ -20,7 +20,7 @@ const {
   description="UCSC genome browser tracks that are not on this site, and why: most are large sets of individual experiments held back to keep the browser fast."
 >
   <Container>
-    <h3>Unavailable tracks</h3>
+    <h1>Unavailable tracks</h1>
     {dataBeingRegenerated && (
       <p>
         The pipeline is regenerating this list; it is incomplete until the next
@@ -38,7 +38,7 @@ const {
       <a href="https://github.com/GMOD/jb2hubs">open an issue</a>.
     </p>
 
-    <h3 style="margin-top: 3rem;">Held back</h3>
+    <h2>Held back</h2>
     <p>
       {removedCount.toLocaleString()} tracks across {assemblyRows.length}{' '}
       assemblies are left out, for {reasonRows.length} reasons: large experiment
@@ -46,7 +46,7 @@ const {
       the converter does not have yet.
     </p>
 
-    <h4>By reason</h4>
+    <h3>By reason</h3>
     <table>
       <thead>
         <tr>
@@ -66,7 +66,7 @@ const {
       </tbody>
     </table>
 
-    <h4>By assembly</h4>
+    <h3>By assembly</h3>
     <table>
       <thead>
         <tr>
@@ -94,7 +94,7 @@ const {
       .
     </p>
 
-    <h3 style="margin-top: 3rem;">Files we could not download</h3>
+    <h2>Files we could not download</h2>
     <p>
       We could not fetch {blockedCount.toLocaleString()} files in{' '}
       {blockedDirectories.length} directories when we built the site, so the

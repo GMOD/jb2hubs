@@ -28,6 +28,7 @@ import {
   otherVersionsNote,
   searchGenomes,
 } from './searchScoring.ts'
+import { suggestSpelling } from './spelling.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
 import type { SearchResult } from './searchScoring.ts'
@@ -55,6 +56,19 @@ const statusLegend = (
 
 function launchUrl(entry: IndexEntry) {
   return jbrowseUrl(genomeConfigPath(hostedGenome(entry)))
+}
+
+// What the filters leave of the index
+function keeps(
+  clade: string,
+  cladeSets: Map<string, Set<number>> | undefined,
+  curatedOnly: boolean,
+) {
+  // A clade the file has no entry for matches nothing, never everything.
+  const cladeSet = cladeSets?.get(clade)
+  return (entry: IndexEntry) =>
+    (!clade || cladeSet?.has(entry[6]) === true) &&
+    (!curatedOnly || isCurated(entry))
 }
 
 // A filter left on is the
@@ -114,17 +128,9 @@ export default function SearchPage() {
   const cladePending = !!clade && !cladeSets
   const { entries: results, otherVersionsOf } = useMemo((): SearchResult => {
     const terms = searchTerms(genomeQuery)
-    // A clade the file has no entry for matches nothing, never everything.
-    const cladeSet = cladeSets?.get(clade)
     return terms.length === 0 || cladePending
       ? { entries: [] }
-      : searchGenomes(
-          index,
-          terms,
-          entry =>
-            (!clade || cladeSet?.has(entry[6]) === true) &&
-            (!curatedOnly || isCurated(entry)),
-        )
+      : searchGenomes(index, terms, keeps(clade, cladeSets, !!curatedOnly))
   }, [index, genomeQuery, clade, curatedOnly, cladeSets, cladePending])
   const target = useMemo(
     () =>
@@ -140,6 +146,32 @@ export default function SearchPage() {
     !cladePending &&
     !!rankedQuery &&
     results.length === 0
+  // Words after a genome's name may be a gene, "mouse brca1", and are misspelled
+  // only once no genome named has it.
+  const spelling =
+    nothingFound && (!target || place.answer?.links.length === 0)
+      ? suggestSpelling(
+          index,
+          searchTerms(genomeQuery),
+          keeps(clade, cladeSets, !!curatedOnly),
+        )
+      : undefined
+
+  const didYouMean = spelling ? (
+    <>
+      Did you mean{' '}
+      <a
+        href={`/search/?${new URLSearchParams({
+          q: spelling,
+          ...(clade ? { clade } : {}),
+          ...(curatedOnly ? { curated: curatedOnly } : {}),
+        })}`}
+      >
+        {spelling}
+      </a>
+      ?
+    </>
+  ) : null
 
   const {
     pageCount,
@@ -239,6 +271,7 @@ export default function SearchPage() {
           quiet={results.length > 0}
         />
       )}
+      {target && didYouMean && <p className={styles.noResults}>{didYouMean}</p>}
       {target?.kind === 'region' && target.genomes.length === 0 && (
         <p className={styles.noResults}>
           Which genome? Put its name first, as in{' '}
@@ -252,7 +285,7 @@ export default function SearchPage() {
         <div className={styles.noResults}>
           No genomes match &ldquo;{rankedQuery}&rdquo;
           {clade ? ' in this clade' : ''}
-          {curatedOnly ? ' among reference assemblies' : ''}.{' '}
+          {curatedOnly ? ' among reference assemblies' : ''}. {didYouMean}{' '}
           <NothingFoundHint
             query={rankedQuery}
             filtered={!!clade || !!curatedOnly}

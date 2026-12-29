@@ -503,6 +503,18 @@ function searchText(rows: Searchable[], terms: string[], include?: Include) {
   return scored.toSorted((a, b) => b.score - a.score).map(s => s.entry)
 }
 
+// The rows that hold every term as typed, in no order
+export function rowsMatching(
+  index: IndexEntry[],
+  terms: string[],
+  include?: Include,
+) {
+  const query = prepareTerms(terms)
+  return searchable(index)
+    .filter(s => (!include || include(s.entry)) && score(s, query) >= 0)
+    .map(s => s.entry)
+}
+
 // Best-first ranking over the whole index, shared by the search page and the
 // header typeahead so both order results the same way. `include` narrows the
 // candidates before scoring (the page's clade / reference-only filters). The

@@ -1,6 +1,6 @@
 // Taxon id -> names people type that no row of the taxon leads with, so search
-// put a pest, a virus or a namesake first: "rice" was the rice moth, "corn" the
-// corn crake. Only for what the ranking rule in searchScoring.ts gets wrong;
+// put a pest, a virus or a namesake first, or found nothing: "rice" was the rice
+// moth, "corn" the corn crake, "hiv" the small hive beetle. Only for what the ranking rule in searchScoring.ts gets wrong;
 // it finds banana, oak and sweet potato without help (measured over
 // 233 queries, 2026-12-24).
 export const EVERYDAY_NAMES: Record<number, string[]> = {
@@ -17,6 +17,9 @@ export const EVERYDAY_NAMES: Record<number, string[]> = {
   3885: ['bean'],
   2711: ['orange'],
   3708: ['canola', 'rapeseed'],
+  3483: ['hemp'],
+  3712: ['broccoli'],
+  109376: ['broccoli'],
   // animals
   10090: ['mouse', 'house mouse'],
   9598: ['chimp', 'chimpanzee'],
@@ -31,7 +34,30 @@ export const EVERYDAY_NAMES: Record<number, string[]> = {
   7165: ['mosquito'],
   180454: ['mosquito'],
   7091: ['silkworm'],
+  79782: ['bedbug'],
+  6613: ['squid'],
+  232323: ['water bear'],
+  2072580: ['water bear'],
+  947160: ['water bear'],
+  2943436: ['water bear'],
+  697321: ['water bear'],
+  947166: ['water bear'],
+  // microbes
+  4932: ["baker's yeast"],
+  559292: ["baker's yeast"],
+  83332: ['tb'],
+  1773: ['tb'],
+  261594: ['anthrax'],
+  214092: ['plague'],
   // viruses
   2697049: ['covid-19'],
   10244: ['mpox'],
+  11320: ['flu'],
+  11676: ['hiv', 'hiv-1'],
+  11709: ['hiv-2'],
+  10376: ['ebv'],
+  10407: ['hbv'],
+  10359: ['cmv', 'cytomegalovirus'],
+  10298: ['hsv-1'],
+  10335: ['chickenpox'],
 }

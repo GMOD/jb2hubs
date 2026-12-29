@@ -18,6 +18,9 @@ export default defineConfig({
   // whitespace (the browser collapses runs to one space); the size cost is
   // negligible for a static docs site.
   compressHTML: false,
+  // Folders of pages with no page of their own, where a reader lands by trimming
+  // a url. nginx answered them with a bare 403. The clades are on the home page.
+  redirects: { '/hubs': '/', '/taxonomy': '/', '/accession': '/search/' },
   markdown: { processor: unified({ rehypePlugins: [rehypeFigure] }) },
   build: {
     // Astro's default ('auto') inlines any stylesheet under 4kB into every page

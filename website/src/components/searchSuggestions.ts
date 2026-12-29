@@ -3,6 +3,7 @@ import { bareCommonName } from 'hubtools/commonName'
 import { searchTerms } from '../lib/searchTerms.ts'
 import { parsePlaceQuery, placeTarget } from './placeQuery.ts'
 import { entryHref, genePageHref, searchGenomes } from './searchScoring.ts'
+import { suggestSpelling } from './spelling.ts'
 
 import type { IndexEntry } from '../lib/searchIndex.ts'
 import type { PlaceAnswer } from './genomePlaces.ts'
@@ -55,6 +56,24 @@ export function placeSuggestions({ place, links }: PlaceAnswer): Suggestion[] {
     meta: `Open in JBrowse · ${title}`,
     href,
   }))
+}
+
+// What a query no genome matches was meant to be, where a near spelling of it
+// matches one
+export function spellingSuggestions(
+  index: IndexEntry[],
+  query: string,
+): Suggestion[] {
+  const spelling = suggestSpelling(index, searchTerms(query))
+  return spelling
+    ? [
+        {
+          title: spelling,
+          meta: 'Did you mean this?',
+          href: `/search/?q=${encodeURIComponent(spelling)}`,
+        },
+      ]
+    : []
 }
 
 // What a query no genome matches may be instead: a gene
