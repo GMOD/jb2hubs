@@ -41,7 +41,7 @@ import {
   structuralForms,
   withoutHaplotypes,
 } from './pangenomeSvStates.ts'
-import { isUnread } from './pangenomeWindow.ts'
+import { SMALL_CHANGES_BELOW_BP, isUnread } from './pangenomeWindow.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { DiffersStrip } from './pangenomeDiffers.ts'
@@ -219,7 +219,13 @@ const allelesIn = (dataset: PangenomeDataset, region: ParsedRegion) =>
 // none, since the page then has a strip of every change, small ones too. Which it
 // will be is not known before the paths are read, so a browser reads both at
 // once, each in a worker of its own, and drops the walk file's read where the
-// paths have rows. Node reads in place, one after the other
+// paths have rows. Node reads in place, one after the other.
+//
+// The paths leave out the small changes that rows show in a window under 25 kb.
+// Where a change runs past such a window the read goes on to its end, HLA-A's
+// from 23 kb to 96, and over 25 kb the paths have all that its rows show. The walk
+// file's read tells how far it goes before its slow part, so a browser asks the
+// paths then, and not for each small gene
 async function readForms(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
@@ -227,30 +233,51 @@ async function readForms(
   hooks?: ReadHooks,
 ) {
   const rowsFound = new AbortController()
-  const readWhole = async () => {
+  const readWhole = async (whole?: ReadHooks) => {
     const read = await readStructuralForms(
       dataset,
       asked,
       signal ? AbortSignal.any([signal, rowsFound.signal]) : rowsFound.signal,
-      hooks,
+      whole,
       false,
     )
     // only a read of the paths can have no answer
     return answerOf(dataset, asked, read!)
   }
   if (dataset.walksUrl === undefined) {
-    return readWhole()
+    return readWhole(hooks)
   }
-  const beside = typeof Worker === 'undefined' ? undefined : readWhole()
+  const grown = Promise.withResolvers<undefined>()
+  const beside =
+    typeof Worker === 'undefined'
+      ? undefined
+      : readWhole({
+          ...hooks,
+          onProgress: progress => {
+            hooks?.onProgress?.(progress)
+            if (
+              progress.stage === 'reading' &&
+              (progress.widenedBp ?? 0) >= SMALL_CHANGES_BELOW_BP
+            ) {
+              grown.resolve(undefined)
+            }
+          },
+        })
   // one that is dropped fails with nobody waiting for it
   void Promise.allSettled([beside])
   try {
+    if (beside && asked.end - asked.start < SMALL_CHANGES_BELOW_BP) {
+      const whole = await Promise.race([beside, grown.promise])
+      if (whole) {
+        return whole
+      }
+    }
     // the walk file's read tells its progress, the longer of the two
     const read = await readStructuralForms(dataset, asked, signal, {
       stopped: hooks?.stopped,
     })
     const answer = read && answerOf(dataset, asked, read)
-    return answer?.listed ? answer : await (beside ?? readWhole())
+    return answer?.listed ? answer : await (beside ?? readWhole(hooks))
   } finally {
     rowsFound.abort()
   }

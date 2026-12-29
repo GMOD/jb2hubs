@@ -4,6 +4,10 @@
 // HPRC tutorial's cuts run 70–130 kb. Every human window fits.
 export const MAX_DETAIL_WINDOW_BP = 150_000
 
+// Rows in a window under this width tell changes from 50 bp up apart, and from
+// 1 kb up in a wider one (gfa-tabix's `autoFloor`)
+export const SMALL_CHANGES_BELOW_BP = 25_000
+
 export const isWide = (region: { start: number; end: number }) =>
   region.end - region.start > MAX_DETAIL_WINDOW_BP
 

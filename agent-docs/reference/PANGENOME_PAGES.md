@@ -252,13 +252,19 @@ either. The other graphs have no walk file and keep the sidecar.
   gfa-tabix 14.9's `lines: { floorBp }`, and no walk is read. In Chrome on a
   quiet laptop HLA-DRB1's rows took 2.0 s, and 11.4 from the walk file; KIR's
   0.8 and 4.5
-  - **The walk file is read instead** under 25 kb, where the paths can't be read
-    (the worker logs a warning), and for a page that ends up with no rows, whose
-    strip counts changes under 1 kb
-  - **A browser reads both at once,** each in a worker of its own
-    (`readForms`), and drops the walk file's read once the paths have rows. Read
-    one after the other, a page without rows, as most genes' are, took half a
-    second more. Node reads one after the other
+  - **The walk file is read instead** where the window shown is under 25 kb,
+    where the paths can't be read (the worker logs a warning), and for a page
+    that ends up with no rows, whose strip counts changes under 1 kb
+  - **A browser reads both at once,** each in a worker of its own (`readForms`),
+    and drops the walk file's read once the paths have rows. Read one after the
+    other, a page without rows, as most genes' are, took half a second more.
+    Node reads one after the other
+  - **A window under 25 kb that grows past it** is read from the paths too: a
+    change runs past its edge, and at 25 kb the rows go down to 1 kb only. HLA-A
+    is asked at 23 kb and shown at 96, HBA2 and HLA-C grow as well. The walk
+    file's read says how far the window grows before its slow part
+    (`widenedBp`), and a browser asks for the paths then, so a gene that stays
+    small costs no more bytes than before
   - **It is the same page** in 22 of 22 windows of the other species and 55 of
     60 human ones, and at 60 random human windows every haplotype read alike. Of
     the five, two windows are 1 kb narrower, KIR's quotes another haplotype's

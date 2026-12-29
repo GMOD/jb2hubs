@@ -4,15 +4,21 @@ import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { structuralForms } from '@gmod/gfa-tabix'
+
 import { regionAnswer } from './pangenomeAnswer.ts'
 import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
+import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { readWalkForms } from './pangenomeWalkForms.ts'
+import { SMALL_CHANGES_BELOW_BP } from './pangenomeWindow.ts'
 
 import type { ReadHooks } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
+import type { StructuralFormsResult } from './pangenomeSvStates.ts'
+import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
-import type { Posted } from './pangenomeWorkerClient.ts'
+import type { Posted, Reply } from './pangenomeWorkerClient.ts'
 
 // Whole answers off small walk files, served by range as the bucket serves its
 const requests: string[] = []
@@ -317,21 +323,43 @@ test('a read of the paths that the reader stops, or that has no list of moved co
   assert.equal(warned.mock.callCount(), 0)
 })
 
-test('rows of changes of 1 kb or more take one read of the paths and no walk, and rows of smaller ones no paths', async () => {
+// Under 25 kb both: no change runs past SMALL, and GROWS is read on to 52 kb
+const SMALL = 'c:56,601-57,900'
+const GROWS = 'c:29,001-49,000'
+
+test('rows of changes of 1 kb or more take one read of the paths and no walk, also where a small window grows', async () => {
   // a query names files that nothing has read yet
   const readOnce = async (query: string, window: string) => {
     requests.length = 0
     const eventsUrl = `${base}/${PATHS}?${query}`
-    const { reading } = await read(`${KINDS}?${query}`, window, { eventsUrl })
-    assert.ok(reading.panel!.rows.length > 1)
-    return [KINDS, PATHS].map(name => requests.filter(r => r === name).length)
+    const page = await read(`${KINDS}?${query}`, window, { eventsUrl })
+    const asked = [KINDS, PATHS].map(
+      name => requests.filter(r => r === name).length,
+    )
+    assert.deepEqual(page, await read(KINDS, window, { eventsUrl: undefined }))
+    const { floorBp, panel } = page.reading
+    return { asked, floorBp, region: page.region, rows: panel?.rows.length }
   }
-  const [header, paths] = await readOnce('wide', 'c:10,001-46,000')
-  // the header, and the size of the file
-  assert.deepEqual([header, paths], [2, 3])
-  const [tiles, none] = await readOnce('narrow', 'c:28,001-34,000')
-  assert.ok(tiles! > 2)
-  assert.equal(none, 0)
+  // of the walk file the header and its size
+  const wide = await readOnce('wide', 'c:10,001-46,000')
+  assert.deepEqual(wide.asked, [2, 3])
+  assert.ok(wide.rows! > 1)
+  const grown = await readOnce('grown', GROWS)
+  assert.deepEqual(grown.asked, [2, 3])
+  assert.ok(grown.rows! > 1)
+  assert.equal(grown.floorBp, 1000)
+  assert.ok(grown.region.end - grown.region.start >= SMALL_CHANGES_BELOW_BP)
+  // one that stays small shows small changes, which only the walk file has
+  const small = await readOnce('small', SMALL)
+  assert.ok(small.asked[0]! > 2)
+  assert.equal(small.floorBp, 50)
+})
+
+test("the page's width for small changes is gfa-tabix's", () => {
+  const floorOf = (end: number) =>
+    structuralForms([], { window: { start: 0, end } }).floorBp
+  assert.equal(floorOf(SMALL_CHANGES_BELOW_BP - 1), 50)
+  assert.equal(floorOf(SMALL_CHANGES_BELOW_BP), FOLD_BELOW_BP)
 })
 
 // Workers as a browser has them, but in this process, each noting which file it
@@ -340,6 +368,14 @@ class PageWorker extends EventTarget {
   static all: PageWorker[] = []
   // a read held here is one that is still going on
   static holdWalks = false
+  // for the next page: the workers that the page kept, asked for nothing yet
+  static next(holdWalks: boolean) {
+    PageWorker.holdWalks = holdWalks
+    PageWorker.all = PageWorker.all.filter(w => !w.dropped)
+    for (const w of PageWorker.all) {
+      w.asked.length = 0
+    }
+  }
   readonly asked: string[] = []
   dropped = false
   constructor() {
@@ -349,13 +385,16 @@ class PageWorker extends EventTarget {
   postMessage({ id, ...request }: Posted<WalkFormsRequest>) {
     this.asked.push(request.readsPaths ? 'paths' : 'walks')
     if (request.readsPaths || !PageWorker.holdWalks) {
-      void readWalkForms(request).then(result => {
-        if (!this.dropped) {
-          this.dispatchEvent(
-            new MessageEvent('message', { data: { id, result } }),
-          )
-        }
+      void readWalkForms(request, undefined, progress => {
+        this.reply({ id, progress })
+      }).then(result => {
+        this.reply({ id, result })
       })
+    }
+  }
+  reply(data: Reply<StructuralFormsResult | undefined, WalkFormsProgress>) {
+    if (!this.dropped) {
+      this.dispatchEvent(new MessageEvent('message', { data }))
     }
   }
   terminate() {
@@ -367,22 +406,37 @@ test('a browser reads the paths and the walk file at once, and drops the walk fi
   const [locus] = HPRC_DATASET.loci
   const span = { chrom: 'c', start: 0, end: 60_000 }
   const loci = [{ ...locus!, ...span, misread: [], pathsChecked: span }]
-  const windows = ['c:1-60,000', 'c:28,001-34,000', WINDOW]
-  const inNode = await Promise.all(windows.map(w => read(KINDS, w, { loci })))
   Reflect.set(globalThis, 'Worker', PageWorker)
   t.after(() => Reflect.deleteProperty(globalThis, 'Worker'))
-  // no rows, and rows of changes too small for the paths: the walk file is read
-  // once for each, and its worker is kept
-  assert.deepEqual(await read(KINDS, windows[0]!, { loci }), inNode[0])
-  assert.deepEqual(await read(KINDS, windows[1]!, { loci }), inNode[1])
-  const [walks, paths] = PageWorker.all
-  assert.equal(PageWorker.all.length, 2)
-  assert.deepEqual(walks!.asked, ['walks', 'walks'])
-  assert.deepEqual(paths!.asked, ['paths', 'paths'])
-  assert.equal(walks!.dropped, false)
+  const reads = async (window: string, holdWalks: boolean) => {
+    PageWorker.next(holdWalks)
+    const page = await read(KINDS, window, { loci })
+    const inNode = Reflect.deleteProperty(globalThis, 'Worker')
+      ? await read(KINDS, window, { loci })
+      : undefined
+    Reflect.set(globalThis, 'Worker', PageWorker)
+    assert.deepEqual(page, inNode)
+    return PageWorker.all
+      .flatMap(w => w.asked.map(a => (w.dropped ? `${a} dropped` : a)))
+      .toSorted((a, b) => a.localeCompare(b))
+  }
+  // withheld rows: the strip is the walk file's
+  assert.deepEqual(await reads('c:1-60,000', false), ['paths', 'walks'])
+  // small changes: the paths aren't asked for
+  assert.deepEqual(await reads(SMALL, false), ['walks'])
   // rows: the page doesn't wait for the walk file
-  PageWorker.holdWalks = true
-  assert.deepEqual(await read(KINDS, windows[2]!, { loci }), inNode[2])
-  assert.equal(walks!.dropped, true)
-  assert.equal(paths!.dropped, false)
+  assert.deepEqual(await reads(WINDOW, true), ['paths', 'walks dropped'])
+})
+
+test('a browser asks for the paths once a small window grows past 25 kb', async t => {
+  PageWorker.next(false)
+  Reflect.set(globalThis, 'Worker', PageWorker)
+  t.after(() => Reflect.deleteProperty(globalThis, 'Worker'))
+  const page = await read(KINDS, GROWS)
+  assert.ok(page.region.end - page.region.start >= SMALL_CHANGES_BELOW_BP)
+  const asked = PageWorker.all.flatMap(w => w.asked)
+  assert.deepEqual(
+    asked.toSorted((a, b) => a.localeCompare(b)),
+    ['paths', 'walks'],
+  )
 })

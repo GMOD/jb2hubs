@@ -1107,16 +1107,15 @@ export async function walkFileForms(
 
 // A window's rows from the haplotypes' paths, in a third of the CPU time that the
 // walk file takes over HLA-DRB1's 114 kb, or undefined where they can't be read or
-// the window's rows go down to changes that the paths leave out, as they do under
-// 25 kb. No strip comes with them
+// the rows go down to changes that the paths leave out, as they do in a window
+// that is under 25 kb with all its changes whole. No strip comes with them
 async function formsOfPaths(
   request: WalkFormsRequest,
   signal?: AbortSignal,
   onProgress?: (progress: WalkFormsProgress) => void,
 ) {
   const { walksUrl, eventsUrl, region } = request
-  const { floorBp } = placing([], region)
-  if (eventsUrl === undefined || floorBp < FOLD_BELOW_BP) {
+  if (eventsUrl === undefined) {
     return undefined
   }
   try {
@@ -1127,9 +1126,11 @@ async function formsOfPaths(
       signal,
       onProgress,
       request.strip,
-      { floorBp },
+      { floorBp: Math.max(placing([], region).floorBp, FOLD_BELOW_BP) },
     )
-    return { ...forms, fromPaths: true as const }
+    return (forms.floorBp ?? 0) < FOLD_BELOW_BP
+      ? undefined
+      : { ...forms, fromPaths: true as const }
   } catch (e) {
     // the walk file's rows need the list as much
     if (signal?.aborted || e instanceof MovedCopiesUnread) {
