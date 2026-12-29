@@ -2,6 +2,7 @@ import assert from 'node:assert'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 import { structuralForms } from '@gmod/gfa-tabix'
@@ -354,8 +355,9 @@ test('rows of changes of 1 kb or more take one read of the paths, also where a s
   assert.deepEqual(wide.asked, [2, 3])
   assert.ok(wide.rows! > 1)
   const grown = await readOnce('grown', GROWS)
-  // the walk file's read is begun too, since it tells that the window grows
-  assert.equal(grown.asked[1], 3)
+  // the walk file's read tells that the window grows, and of a file this small it
+  // may end before the paths'
+  assert.ok(grown.asked[1]! > 0)
   assert.ok(grown.rows! > 1)
   assert.equal(grown.floorBp, 1000)
   assert.ok(grown.region.end - grown.region.start >= SMALL_CHANGES_BELOW_BP)
@@ -404,6 +406,8 @@ class PageWorker extends EventTarget {
   static hangs?: string
   static fails?: string
   static crashes?: string
+  // the file whose read ends after the other's
+  static last?: string
   // the files whose reads have ended, whatever the page was told of it
   static ended: string[] = []
   readonly asked: string[] = []
@@ -416,13 +420,19 @@ class PageWorker extends EventTarget {
     const file = request.readsPaths ? 'paths' : 'walks'
     this.asked.push(file)
     if (file === PageWorker.crashes) {
-      setTimeout(() => {
+      setImmediate(() => {
         this.dispatchEvent(new Event('error'))
       })
     } else {
       void readWalkForms(request, undefined, progress => {
         this.reply({ id, progress })
-      }).then(result => {
+      }).then(async result => {
+        while (
+          file === PageWorker.last &&
+          !PageWorker.ended.some(f => f !== file)
+        ) {
+          await setTimeout(5)
+        }
         PageWorker.ended.push(file)
         if (file === PageWorker.fails) {
           this.reply({ id, error: replyError(new WalkFormsTooSlow(120_000)) })
@@ -450,6 +460,7 @@ async function inBrowser(
     hangs,
     fails,
     crashes,
+    last,
     loci = [],
     hooks,
     signal,
@@ -457,6 +468,7 @@ async function inBrowser(
     hangs?: string
     fails?: string
     crashes?: string
+    last?: string
     loci?: PangenomeLocus[]
     hooks?: ReadHooks
     signal?: AbortSignal
@@ -466,6 +478,7 @@ async function inBrowser(
   PageWorker.fails = fails
   PageWorker.ended = []
   PageWorker.crashes = crashes
+  PageWorker.last = last
   PageWorker.all = PageWorker.all.filter(w => !w.dropped)
   for (const w of PageWorker.all) {
     w.asked.length = 0
@@ -535,6 +548,32 @@ test('a browser has the page of the walk file where the read of the paths fails 
   assert.equal(wide.page.formsError?.name, 'WalkFormsTooSlow')
 })
 
+// well under the two minutes that a read may take
+const AT_ONCE = { timeout: 30_000 }
+
+test(
+  'a browser has the page of the walk file where the paths have not answered by the time it has one',
+  AT_ONCE,
+  async () => {
+    const { page, dropped } = await inBrowser(GROWS, { hangs: 'paths' })
+    assert.deepEqual(page, await read(KINDS, GROWS, { eventsUrl: undefined }))
+    assert.deepEqual(dropped, ['paths'])
+  },
+)
+
+test('a small window that grows to where no rows are listed has the strip of the one read of the walk file', async () => {
+  const { loci } = WITHHELD
+  const window = 'c:37,501-57,501'
+  const { page, asked } = await inBrowser(window, { loci, last: 'walks' })
+  assert.ok(page.region.end - page.region.start >= SMALL_CHANGES_BELOW_BP)
+  assert.ok(page.reading.strip?.at.some(s => s.counts.small))
+  assert.deepEqual(
+    page,
+    await read(KINDS, window, { loci, eventsUrl: undefined }),
+  )
+  assert.deepEqual(asked, ['paths', 'walks'])
+})
+
 test('a question that is dropped ends the read that it waits for, and one read at a time tells its progress', async t => {
   const { window, loci } = WITHHELD
   // how many reads tell it: a wide window's, one after the other, and of two
@@ -542,7 +581,6 @@ test('a question that is dropped ends the read that it waits for, and one read a
   for (const [reads, asked] of [
     [2, { window, loci, hangs: 'walks' }],
     [1, { window: SMALL, hangs: 'walks' }],
-    [1, { window: GROWS, hangs: 'paths' }],
     [1, { window: GROWS, hangs: 'paths', fails: 'walks' }],
     [1, { window: WINDOW, hangs: 'paths' }],
   ] as const) {

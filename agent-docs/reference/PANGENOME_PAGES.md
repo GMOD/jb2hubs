@@ -257,11 +257,12 @@ either. The other graphs have no walk file and keep the sidecar.
     that ends up with no rows, whose strip counts changes under 1 kb
   - **Also where the paths leave too many haplotypes unknown to list anything,**
     though that read mostly ends with the same words. Stopping at the paths
-    there was tried on 2026-12-29 and dropped: in 3 of 287 such windows, among
-    them Arabidopsis's Chr1:21,002,898-21,034,558, the walk file's read goes on
-    over a large insertion just past the edge and has rows. It also did nothing
-    for HLA-DRB5, the slowest page (14 to 33 s, then "Changes here are not
-    listed."), whose read widens from 33 kb to 91
+    there was tried on 2026-12-29 and dropped: in 3 of 287 such windows, one of
+    Arabidopsis (Chr1:21,002,898-21,034,558) and two of rice, the walk file's
+    read goes on over a large insertion just past the edge and has rows. Hardly
+    any of the 287 were human. It also did nothing for HLA-DRB5, the slowest
+    page (14 to 33 s, then "Changes here are not listed."), whose read widens
+    from 33 kb to 91
   - **One after the other** (`readForms`), each file in a worker of its own. On
     2026-12-29 staging read both at once: BRCA1, a page without rows, came 1.5 s
     sooner, but HLA-DRB1's rows came 0.7 s later in 7 of 8 pairs on a busy
@@ -270,9 +271,12 @@ either. The other graphs have no walk file and keep the sidecar.
     change runs past its edge, and at 25 kb the rows go down to 1 kb only. HLA-A
     is asked at 23 kb and shown at 96, HBA2 and HLA-C grow as well. The walk
     file's read says how far the window grows before its slow part
-    (`widenedBp`), and the page asks for the paths then, beside it, and drops it
-    once they have rows. A gene that stays small costs no more bytes than
-    before, unless that read goes back to the window asked
+    (`widenedBp`), and the page asks for the paths then, beside it. The first to
+    have the page gives it and the other is dropped, mostly the paths by some
+    seconds. Until 2026-12-29 it waited for the paths' end though the walk
+    file's page was ready, and a stalled request held HLA-C's rows from 6 s to
+    28 in a test. A gene that stays small costs no more bytes than before,
+    unless that read goes back to the window asked
   - **Then the page can be wider than the walk file's.** The walk file's read
     goes back to the window asked where a change there is too wide for any read,
     or small changes take it past 150 kb, and only its end tells. The paths have
@@ -285,8 +289,13 @@ either. The other graphs have no walk file and keep the sidecar.
     file, so it was left out
   - **Small windows that grow say nothing false:** of 187 beside large changes,
     in human, Arabidopsis, rice and fly, 168 are the same and 10 differ in width
-    alone (2026-12-29). RNASE2's is 3.2 kb narrower and so lacks a row of 6, and
-    TAF11L7's is twice as wide
+    alone (2026-12-29). Six of the other 9 quote another haplotype's length at
+    KIR3DL1, 75 bp apart, two are at PRAMEF1, and at rice's chr11:25,043,863 the
+    page lists 9 rows where the walk file's withholds them, each true
+  - **Two genes found apart from those differ more.** RNASE2's page is 3.2 kb
+    narrower and lacks a row of 6. TAF11L7's is 135 kb for 69 and lists five
+    rows where the walk file's page says "Changes here are not listed.", and 425
+    of its 430 haplotypes are in rows of "unknown" alone
   - **It is the same page** in 22 of 22 windows of the other species and 55 of
     60 human ones, and at 60 random human windows every haplotype read alike. Of
     the five, two windows are 1 kb narrower, KIR's quotes another haplotype's

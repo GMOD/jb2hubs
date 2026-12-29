@@ -231,8 +231,9 @@ export const outgrewSmallChanges = (progress: WalkFormsProgress) =>
 // such a window has the walk file read first. Where a change runs past it the read
 // goes on to its end, HLA-A's from 23 kb to 96, and over 25 kb the paths have all
 // that its rows show. The walk file's read tells how far it goes before its slow
-// part, so the paths are asked then, beside it, and it is dropped once they have
-// rows. The paths alone can't tell, since they can grow a window that the walk file
+// part, so the paths are asked then, beside it. The first to have the page gives it,
+// and the other is dropped: the paths by seconds, unless a request of theirs stalls.
+// The paths alone can't tell, since they can grow a window that the walk file
 // doesn't (chr17:46.46 Mb).
 //
 // The walk file's read can still find a change there too wide for any read and go
@@ -244,24 +245,17 @@ async function readForms(
   signal?: AbortSignal,
   hooks?: ReadHooks,
 ) {
-  const rowsFound = new AbortController()
-  const readWhole = async (whole?: ReadHooks) => {
+  const found = new AbortController()
+  const reading = signal
+    ? AbortSignal.any([signal, found.signal])
+    : found.signal
+  const grown = Promise.withResolvers<undefined>()
+  const pageOfWalks = async () => {
     const read = await readStructuralForms(
       dataset,
       asked,
-      signal ? AbortSignal.any([signal, rowsFound.signal]) : rowsFound.signal,
-      whole,
-      false,
-    )
-    // only a read of the paths can have no answer
-    return answerOf(dataset, asked, read!)
-  }
-  if (dataset.walksUrl === undefined) {
-    return readWhole(hooks)
-  }
-  const grown = Promise.withResolvers<undefined>()
-  const beside = showsSmallChanges(asked)
-    ? readWhole({
+      reading,
+      {
         ...hooks,
         onProgress: progress => {
           hooks?.onProgress?.(progress)
@@ -269,37 +263,62 @@ async function readForms(
             grown.resolve(undefined)
           }
         },
-      })
-    : undefined
-  try {
-    if (beside) {
-      const whole = await Promise.race([beside, grown.promise])
-      if (whole) {
-        return whole
-      }
-    }
-    // beside the walk file's read, that one tells its progress, the longer of the two
+      },
+      false,
+    )
+    // only a read of the paths can have no answer
+    return answerOf(dataset, asked, read!)
+  }
+  // The page that the paths have rows for, or undefined where the walk file has to
+  // give it. Beside the walk file's read, that one tells its progress, the longer of
+  // the two
+  const pageOfPaths = async (walksBegun: boolean) => {
     const read = await readStructuralForms(
       dataset,
       asked,
-      signal,
-      beside ? { stopped: hooks?.stopped } : hooks,
+      reading,
+      walksBegun ? undefined : hooks,
     ).catch((e: unknown) => {
       // The walk file's read is on its way, or has ended. With none begun, only a
       // crash leaves the time for one. A question that is dropped has no page, also
       // where that read has failed
       if (
         !signal?.aborted &&
-        (beside || (e instanceof Error && e.name === 'WorkerFailed'))
+        (walksBegun || (e instanceof Error && e.name === 'WorkerFailed'))
       ) {
         return undefined
       }
       throw e
     })
     const answer = read && answerOf(dataset, asked, read)
-    return answer?.listed ? answer : await (beside ?? readWhole(hooks))
+    return answer?.listed ? answer : undefined
+  }
+  try {
+    if (dataset.walksUrl === undefined) {
+      return await pageOfWalks()
+    }
+    if (!showsSmallChanges(asked)) {
+      return (await pageOfPaths(false)) ?? (await pageOfWalks())
+    }
+    const ofWalks = pageOfWalks()
+    const small = await Promise.race([ofWalks, grown.promise])
+    if (small) {
+      return small
+    }
+    const ofPaths = pageOfPaths(true).then(page => page ?? ofWalks)
+    // The first to have a page. A walk file's read that fails leaves it to the
+    // paths, which end with its error where they have none
+    return await Promise.race([
+      ofWalks.catch((e: unknown) => {
+        if (signal?.aborted) {
+          throw e
+        }
+        return ofPaths
+      }),
+      ofPaths,
+    ])
   } finally {
-    rowsFound.abort()
+    found.abort()
   }
 }
 
