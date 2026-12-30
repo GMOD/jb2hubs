@@ -209,6 +209,11 @@ function Answer({
   // they light nothing and are no buttons
   const graphShown =
     shows.graph && drawing.data !== undefined && !drawing.failed
+  // Each haplotype's own genes come before the map of its rows and the graph,
+  // where they start open: they are what a visitor came to see (Colin,
+  // 2026-12-30). A fold that starts shut stays at the foot. What leads the page
+  // is not read last: only a fold at the foot waits for the graph
+  const lanesLead = fold?.startsOpen === true
   const lanes = fold && (
     <PangenomeLanesFold
       title={fold.title}
@@ -217,13 +222,9 @@ function Answer({
       expectedHeight={fold.expectedHeight}
       about={fold.about}
       startsOpen={fold.startsOpen}
-      graphPending={graphPending}
+      graphPending={!lanesLead && graphPending}
     />
   )
-  // Each haplotype's own genes come before the map of its rows and the graph,
-  // where they start open: they are what a visitor came to see (Colin,
-  // 2026-12-30). A fold that starts shut stays at the foot
-  const lanesLead = fold?.startsOpen === true
   const graph = graphed && (
     <PangenomeGraph
       region={region}
