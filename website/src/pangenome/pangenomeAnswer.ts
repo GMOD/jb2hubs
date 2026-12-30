@@ -607,22 +607,20 @@ function topLane(answer: RegionAnswer, picked?: string) {
   )
 }
 
-export function syntenyLanes(
-  answer: RegionAnswer,
-  referenceLabel: string,
-  picked?: string,
-) {
+// The lanes a page's gene rows draw, in the order the map under them uses
+export function syntenyLanes(answer: RegionAnswer, referenceLabel: string) {
   const { floorBp } = answer.reading?.panel ?? {}
-  const top = topLane(answer, picked)
   const lanes = lanedRows(answer).map(r => ({
     haplotype: r.haplotype,
     alike: r.members.length,
     name: r.label || referenceRowLabel({ floorBp }, referenceLabel),
   }))
-  return [
-    ...lanes.filter(l => l.haplotype === top),
-    ...lanes.filter(l => l.haplotype !== top),
-  ].slice(0, MAX_LANES)
+  // The map draws the row with no change first and the rest as the panel
+  // built them, and the gene rows read the same way, so a row is in the same
+  // place in both: at CYP2D6 the CYP2D6*5 row was second here and third in the
+  // map, a glance apart on one screen. The lead row is still what the JBrowse
+  // launch opens on top, where one view is asked for and not two to read down
+  return lanes.slice(0, MAX_LANES)
 }
 
 // The display leaves out an end of a lane that stands past a gap of a quarter of
@@ -657,12 +655,8 @@ function lanesRegion(dataset: PangenomeDataset, answer: RegionAnswer) {
   }
 }
 
-const labelledLanes = (
-  dataset: PangenomeDataset,
-  answer: RegionAnswer,
-  picked?: string,
-) =>
-  syntenyLanes(answer, dataset.reference.label, picked).map(l => ({
+const labelledLanes = (dataset: PangenomeDataset, answer: RegionAnswer) =>
+  syntenyLanes(answer, dataset.reference.label).map(l => ({
     haplotype: l.haplotype,
     label: laneLabel(l),
   }))
@@ -685,7 +679,7 @@ export function lanesLaunch(
   if (walkLanesWrongIn(dataset, answer.region)) {
     return undefined
   }
-  const lanes = labelledLanes(dataset, answer, picked)
+  const lanes = labelledLanes(dataset, answer)
   return haplotypeLanesForRegion(
     dataset,
     {
@@ -709,7 +703,7 @@ export function lanesFrameUrl(
     : lanesPageUrl(
         dataset,
         lanesRegion(dataset, answer),
-        labelledLanes(dataset, answer, picked),
+        labelledLanes(dataset, answer),
         topLane(answer, picked),
       )
 }
@@ -762,10 +756,10 @@ export function lanesFold(
   const { length } = syntenyLanes(answer, dataset.reference.label)
   return src
     ? {
-        title:
-          answer.wrongGraph && unplaced
-            ? `Genes on ${length === 1 ? 'one haplotype' : `${length} haplotypes`}`
-            : 'One haplotype of each row',
+        // One heading everywhere. "Genes on N haplotypes" counted the rows
+        // drawn, not the haplotypes they stand for, so at GSTM1 it read "Genes
+        // on 2 haplotypes" over two rows labelled 70 haplotypes and 305
+        title: 'One haplotype of each row',
         src,
         launchUrl: unplaced ? undefined : lanesLaunch(dataset, answer, picked),
         expectedHeight: lanePitch(true) * (length + 1),

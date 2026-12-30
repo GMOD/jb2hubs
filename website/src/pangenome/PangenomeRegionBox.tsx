@@ -25,6 +25,7 @@ import {
   graphLeavesOutMany,
   nothingShown,
   refusedPicks,
+  SOME_UNKNOWN,
   straightLine,
 } from './pangenomeComplex.ts'
 import { ANSWER_DEADLINE_MS, SLOW_READ_S } from './pangenomeDeadlines.ts'
@@ -242,9 +243,17 @@ function Answer({
     straightLine({ rows: panel !== undefined, unplaced, drawing: drawing.data })
       ? drawing.data
       : undefined
+  // "Nothing to plot here." claims nothing is there, so the page says it only
+  // where every haplotype the dataset compares is aligned in the window. At
+  // NPHP1 just 122 of 462 are, and the other 340 are unknown, not unchanged
+  const compared = dataset.haplotypeCounts.haplotypes
+  const unknown = reading ? compared - reading.aligned.length : 0
   const graph = line ? (
     <p className="ui-note ui-nothing">
-      {[NOTHING_TO_PLOT, graphCaption(line, captioned)].join(' ')}
+      {[
+        unknown > 0 ? SOME_UNKNOWN : NOTHING_TO_PLOT,
+        graphCaption(line, captioned),
+      ].join(' ')}
     </p>
   ) : (
     graphed && (
@@ -321,7 +330,11 @@ function Answer({
           {shows.note && !fold?.alone && !answer.wrongGraph && (
             <p className="ui-note ui-refused">{shows.note}</p>
           )}
-          {fold?.alone && <KnownAlleles alleles={answer.alleles} />}
+          {/* The cited allele is told wherever the window holds one. It used
+              to be drawn inside the bars, so taking those off left GSTM1, fly's
+              plexus and dog's RSPO2 — every page with no rows and no figure of
+              its own — with no citation at all */}
+          <KnownAlleles alleles={answer.alleles} />
           {fold?.figure && (
             <figure className="ui-graph ui-locus-figure">
               <img

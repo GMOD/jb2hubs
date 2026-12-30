@@ -408,19 +408,22 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
     }
   }
   // The link orders every lane, not the top one alone: named the top alone,
-  // the display ordered the rest itself
-  const both = (lanes: string[], top?: string) => ({
+  // the display ordered the rest itself. The fold reads as the map under it
+  // does, the panel's own order, which the claims gate holds the map to
+  // (`first-row`); only the JBrowse launch puts the picked lane on top, since
+  // one view is asked for there and not two to read down the page
+  const both = (lanes: string[], top?: string, launch = lanes) => ({
     fold: lanes,
     foldTop: top,
     jbrowse: lanes,
-    jbrowseOrder: lanes,
+    jbrowseOrder: launch,
   })
   const rows = [row('REF#1'), toEnd, middle, toStart, within]
   const lanes = ['REF#1', 'MIDDLE#1', 'WITHIN#1']
   assert.deepEqual(shown(rows), both(lanes))
   assert.deepEqual(
     shown(rows, 'MIDDLE#1'),
-    both(['MIDDLE#1', 'REF#1', 'WITHIN#1'], 'MIDDLE#1'),
+    both(lanes, 'MIDDLE#1', ['MIDDLE#1', 'REF#1', 'WITHIN#1']),
   )
   // a pick of a row without a lane leaves the others as they are
   assert.deepEqual(shown(rows, 'START#1'), both(lanes))

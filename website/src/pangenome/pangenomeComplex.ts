@@ -24,8 +24,16 @@ export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
 export const NOT_DRAWN = 'The graph is not drawn here.'
 // In the place of a graph that would be one straight line (`straightLine`),
-// before the caption that it would have
+// before the caption that it would have. It says nothing is there, so it is
+// only true where every haplotype the dataset compares is aligned in the
+// window; where some are not, `SOME_UNKNOWN` takes its place. Typed NPHP1 said
+// these words over a window only 122 of 462 haplotypes are aligned in
 export const NOTHING_TO_PLOT = 'Nothing to plot here.'
+// The same place, where some of the compared haplotypes are unknown in the
+// window: what is unknown, and what the one line of the drawing means. It
+// counts nothing, since the page states no counts of haplotypes
+export const SOME_UNKNOWN =
+  'Some haplotypes are unknown here, and the rest take one route.'
 // In place of the JBrowse button where a window has no launch, over a
 // `graphCollapsed` locus of a dataset whose callset takes the bubbles launch's
 // place (regionLaunches), and no rows

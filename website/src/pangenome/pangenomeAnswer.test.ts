@@ -7,6 +7,7 @@ import {
   featuredExample,
   lanesFold,
   regionAnswer,
+  syntenyLanes,
 } from './pangenomeAnswer.ts'
 import {
   ARABIDOPSIS_DATASET,
@@ -261,7 +262,7 @@ test('a window on a locus the graph lines up with the wrong copy shows nothing o
 
 // GSTM1's own window by name, one beside it whose edge is on it, and one that
 // JBrowse would draw in full
-test('a window where only the graph is wrong opens no graph and no JBrowse, and its lanes say how many haplotypes they are of', () => {
+test('a window where only the graph is wrong opens no graph and no JBrowse, and its lanes are headed as every other page is', () => {
   const at = (start: number, end: number) =>
     onWrongGraph(HPRC_DATASET, { chrom: 'chr1', start, end })
   assert.ok(at(109_677_816, 109_703_745))
@@ -292,7 +293,9 @@ test('a window where only the graph is wrong opens no graph and no JBrowse, and 
   } as unknown as RegionAnswer
   const fold = (wrongGraph: boolean, unplaced = true) =>
     lanesFold(HPRC_DATASET, { ...answer, wrongGraph }, { unplaced })
-  assert.equal(fold(true)?.title, 'Genes on 2 haplotypes')
+  // one heading on every page: "Genes on 2 haplotypes" counted the rows drawn,
+  // and stood over two rows of 70 and 305 haplotypes
+  assert.equal(fold(true)?.title, 'One haplotype of each row')
   assert.equal(fold(true)?.withoutRows, true)
   assert.equal(fold(true)?.startsOpen, true)
   assert.equal(fold(true)?.launchUrl, undefined)
@@ -300,6 +303,50 @@ test('a window where only the graph is wrong opens no graph and no JBrowse, and 
   assert.equal(fold(true, false)?.title, 'One haplotype of each row')
   assert.equal(fold(false)?.title, 'One haplotype of each row')
   assert.equal(fold(false)?.withoutRows, false)
+})
+
+// The map draws the row with no change first and the rest as the panel built
+// them, and the claims gate holds it to that (`first-row`). The gene rows above
+// it read the same way, so a row is in the same place in both: at CYP2D6 the
+// CYP2D6*5 row was second above and third below, a glance apart on one screen
+test('the gene rows list a page\u2019s rows as the map under them does', () => {
+  const row = (haplotype: string, label: string, marks: unknown[] = []) => ({
+    haplotype,
+    members: [haplotype],
+    shares: 1,
+    structure: label,
+    label,
+    marks,
+    titles: [],
+  })
+  const answer = {
+    region: { chrom: 'chr22', start: 42_116_823, end: 42_140_000 },
+    genes: [],
+    named: [],
+    alleles: [],
+    launches: [],
+    reading: {
+      panel: {
+        floorBp: 50,
+        alleleNames: { 'deletion 42123230 42123230': 'CYP2D6*5' },
+        rows: [
+          row('HG00097#1', ''),
+          row('HG00408#2', 'adds 14 kb'),
+          row('HG00099#1', 'CYP2D6*5', [
+            { kind: 'change', look: 'deletion', start: 42_123_230 },
+          ]),
+          row('HG00320#2', 'adds 12 kb'),
+        ],
+      },
+    },
+  } as unknown as RegionAnswer
+  // the panel's own order, with the row that cites an allele left where it is
+  assert.deepEqual(syntenyLanes(answer, 'GRCh38').map(l => l.name), [
+    'No change of 50 bp or more',
+    'adds 14 kb',
+    'CYP2D6*5',
+    'adds 12 kb',
+  ])
 })
 
 test('a gene whose own window is withheld opens the lanes that draw it', () => {
