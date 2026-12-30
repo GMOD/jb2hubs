@@ -404,14 +404,16 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
       fold: frame?.lanes.map(l => l.haplotype),
       foldTop: frame?.first,
       jbrowse: typeof track === 'object' ? track.rows?.kept : undefined,
-      jbrowseTop: typeof track === 'object' ? track.rows?.sort : undefined,
+      jbrowseOrder: typeof track === 'object' ? track.rows?.sort : undefined,
     }
   }
+  // The link orders every lane, not the top one alone: named the top alone,
+  // the display ordered the rest itself
   const both = (lanes: string[], top?: string) => ({
     fold: lanes,
     foldTop: top,
     jbrowse: lanes,
-    jbrowseTop: top && [top],
+    jbrowseOrder: lanes,
   })
   const rows = [row('REF#1'), toEnd, middle, toStart, within]
   const lanes = ['REF#1', 'MIDDLE#1', 'WITHIN#1']
@@ -447,7 +449,7 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
     fold: undefined,
     foldTop: undefined,
     jbrowse: undefined,
-    jbrowseTop: undefined,
+    jbrowseOrder: undefined,
   })
 })
 

@@ -362,7 +362,12 @@ export function haplotypeLanesForRegion(
         {
           kept: haplotypes,
           labels: Object.fromEntries(haplotypes.map(h => [h, labels[h] ?? h])),
-          ...(first ? { sort: [first] } : {}),
+          // Every lane in order, the top one first: named the top alone, the
+          // display put the rest in its own order, and the link opened the
+          // rows in an order the page never shows
+          sort: first
+            ? [first, ...haplotypes.filter(h => h !== first)]
+            : haplotypes,
         },
         haplotypes.length,
       )
@@ -389,6 +394,11 @@ export function lanesPageUrl(
         loc: locOf(region),
         lanes: labelled,
         first,
+        // Every lane in order, not the top one alone: named the top alone, the
+        // display put the rest in its own order, and the gene rows and the map
+        // under them listed the same rows differently. At HLA-A the map read
+        // "skips 5.7 kb, skips 1.8 kb" second and the lanes read it fourth
+        sort: labelled.map(l => l.haplotype),
         reference: `Reference: ${dataset.reference.label}`,
         inlineFrom: NAMES_ALONE_PX,
       })}`

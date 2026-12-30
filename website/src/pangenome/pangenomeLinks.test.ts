@@ -780,7 +780,13 @@ test("a lane leads with its row's name and how many haplotypes are in the row, t
     lanes.rows.labels,
     Object.fromEntries(HAPLOTYPES.map(h => [h, labels[h] ?? h])),
   )
-  assert.deepEqual(lanes.rows.sort, [second])
+  // every lane in order, the picked one first: with the picked one named alone
+  // the display ordered the rest itself, and the link opened the rows in an
+  // order the page never shows
+  assert.deepEqual(lanes.rows.sort, [
+    second,
+    ...HAPLOTYPES.filter(h => h !== second),
+  ])
 })
 
 test('the lanes launch is undefined without the lane track or haplotypes', () => {
@@ -815,6 +821,10 @@ test('the lanes page url carries the config, the window and each lane with its l
     loc: `${cfhr.chrom}:${cfhr.start + 1}-${cfhr.end}`,
     lanes,
     first: HAPLOTYPES[2],
+    // every lane in order, so the gene rows and the map under them list the
+    // same rows the same way; named the top alone, the display ordered the
+    // rest itself
+    sort: HAPLOTYPES,
     // the reference as the page names it, and every name alone above its genes
     reference: 'Reference: GRCh38',
     inlineFrom: 10_000,
