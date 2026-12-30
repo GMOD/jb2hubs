@@ -12,12 +12,16 @@ import { HPRC_DATASET, HPRC_GRAPH_BROWSER } from './pangenomeDataset.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { readWalkForms } from './pangenomeWalkForms.ts'
 import { WalkFormsTooSlow } from './pangenomeWalkFormsClient.ts'
-import { SMALL_CHANGES_BELOW_BP } from './pangenomeWindow.ts'
+import {
+  MAX_READ_BP,
+  SMALL_CHANGES_BELOW_BP,
+  isUnread,
+  isWide,
+} from './pangenomeWindow.ts'
 import { replyError } from './pangenomeWorkerClient.ts'
 
 import type { ReadHooks } from './pangenomeAnswer.ts'
 import type { PangenomeDataset } from './pangenomeDataset.ts'
-import type { PangenomeLocus } from './pangenomeLoci.ts'
 import type { StructuralFormsResult } from './pangenomeSvStates.ts'
 import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
@@ -51,10 +55,7 @@ const read = async (
   walks: string,
   window: string,
   more: Partial<
-    Pick<
-      PangenomeDataset,
-      'loci' | 'knownAlleles' | 'cutInCells' | 'eventsUrl' | 'movedCopiesUrl'
-    >
+    Pick<PangenomeDataset, 'loci' | 'eventsUrl' | 'movedCopiesUrl'>
   > = {},
   hooks: ReadHooks = {},
   signal?: AbortSignal,
@@ -85,18 +86,8 @@ const read = async (
   return { reading: reading!, launches, region, formsError }
 }
 
-test('a page has a strip where it has no rows, and none beside them', async () => {
-  const rows = await read('moved.R.walks.gz', 'c:1,001-11,500')
-  assert.equal(rows.reading.panel?.rows.length, 4)
-  assert.equal(rows.reading.strip, undefined)
-  const none = await read('moved.R.walks.gz', 'c:6,001-8,000')
-  assert.equal(none.reading.panel, undefined)
-  assert.equal(none.reading.strip?.haplotypes, 5)
-  assert.equal(none.reading.branches, false)
-})
-
 // Nothing is known of a window that was not read, so nothing is drawn of it
-test('a page whose read was stopped, or failed, has no strip', async () => {
+test('a page whose read was stopped, or failed, has no reading', async () => {
   const stopped = await read(
     'moved.R.walks.gz',
     'c:6,001-8,000',
@@ -108,115 +99,6 @@ test('a page whose read was stopped, or failed, has no strip', async () => {
   const failed = await read('none.R.walks.gz', 'c:6,001-8,000')
   assert.ok(failed.formsError)
   assert.equal(failed.reading, undefined)
-})
-
-test('a page has no strip where no haplotype is aligned, and says that it lists no changes', async () => {
-  const { reading } = await read('moved.R.walks.gz', 'c:50,001-60,000')
-  assert.deepEqual(reading.aligned, [])
-  assert.equal(reading.strip, undefined)
-  assert.equal(reading.tooManyUnplaced, true)
-})
-
-// B cells cut the immunoglobulin loci, and rows are of what several share
-test('a page over DNA that the sequenced cells had cut has rows but no strip, and says so', async () => {
-  const cutInCells = [{ chrom: 'c', start: 7999, end: 9000 }]
-  const at = (window: string) =>
-    read('moved.R.walks.gz', window, { cutInCells })
-  const none = await at('c:6,001-8,000')
-  assert.equal(none.reading.strip, undefined)
-  assert.equal(none.reading.tooManyUnplaced, true)
-  assert.equal((await at('c:6,001-7,999')).reading.strip?.haplotypes, 5)
-  const elsewhere = [{ ...cutInCells[0]!, chrom: 'd' }]
-  const other = await read('moved.R.walks.gz', 'c:6,001-8,000', {
-    cutInCells: elsewhere,
-  })
-  assert.equal(other.reading.strip?.haplotypes, 5)
-  const rows = await at('c:1,001-11,500')
-  assert.equal(rows.reading.panel?.rows.length, 4)
-  assert.equal(rows.reading.tooManyUnplaced, false)
-})
-
-// One of three skips 11 kb there and one is unknown, so its rows are withheld. A
-// strip would say that the one lacks it, as NTAN1's did of 110 that have the gene
-test('a page whose rows are withheld has a strip only where the paths were held to the assemblies', async () => {
-  const at = async (more: Partial<PangenomeLocus>) => {
-    const [locus] = HPRC_DATASET.loci
-    const { reading } = await read(
-      'unknown.GRCh38.walks.gz',
-      'chr2:88,795,001-88,830,000',
-      {
-        loci: [
-          {
-            ...locus!,
-            chrom: 'chr2',
-            start: 88_800_000,
-            end: 88_820_000,
-            misread: [],
-            ...more,
-          },
-        ],
-      },
-    )
-    assert.equal(reading.tooManyUnplaced, true)
-    return reading.strip?.at
-  }
-  const [start, end] = [88_795_000, 88_830_000]
-  const strip = [
-    {
-      start: 88_807_032,
-      end: 88_817_606,
-      counts: { skips: 1, unknown: 1 },
-    },
-  ]
-  assert.equal(await at({}), undefined)
-  assert.deepEqual(await at({ pathsChecked: { start, end } }), strip)
-  assert.deepEqual(await at({ wrongGraph: true }), strip)
-  // the window reaches past what was checked, on either side or on another
-  // chromosome
-  for (const less of [
-    { pathsChecked: { start: start + 1, end } },
-    { pathsChecked: { start, end: end - 1 } },
-    { pathsChecked: { start, end }, chrom: 'chr3' },
-  ]) {
-    assert.equal(await at(less), undefined)
-  }
-})
-
-// A stretch of E. coli K12 that four strains have. Two of them, IAI39 and Sakai,
-// differ at 1,004,857
-const ECOLI = ['ecoli_pggb.K12.walks.gz', 'chr:1,004,671-1,004,961'] as const
-
-test("a page's strip names its dataset's alleles and leaves out whom the graph misreads there", async () => {
-  const at = { chrom: 'chr', start: 1_004_856, end: 1_004_857 }
-  const allele = {
-    ...at,
-    id: 'a',
-    name: 'A (rs1)',
-    about: '',
-    inPanel: '',
-    drawn: [],
-    small: { label: 'A', dbSnp: 'rs1', ref: 'C', alt: 'T' },
-    citations: [],
-  }
-  const knownAlleles = [allele, { ...allele, id: 'other', chrom: 'plasmid' }]
-  const plain = (await read(...ECOLI, { knownAlleles })).reading.strip!
-  assert.equal(plain.haplotypes, 4)
-  assert.deepEqual(plain.named, [
-    { id: 'a', start: at.start, end: at.end, haplotypes: 2 },
-  ])
-  const [locus] = HPRC_DATASET.loci
-  const loci = [
-    {
-      ...locus!,
-      chrom: 'chr',
-      start: 1_004_000,
-      end: 1_005_000,
-      misread: ['IAI39#1'],
-    },
-  ]
-  const without = (await read(...ECOLI, { knownAlleles, loci })).reading.strip!
-  assert.equal(without.haplotypes, 3)
-  assert.equal(without.named[0]?.haplotypes, 1)
 })
 
 // GSTM1's is the only one: its rows are withheld, and it opens no JBrowse
@@ -252,11 +134,21 @@ test('the page reads a window over 150 kb, and none over 500', async () => {
   )
 })
 
+test('the page reads a window up to 500 kb, which JBrowse still draws from the coarse tier past 150', () => {
+  const window = (bp: number) => ({ start: 1000, end: 1000 + bp })
+  assert.equal(MAX_READ_BP, 500_000)
+  assert.ok(!isUnread(window(500_000)))
+  assert.ok(isUnread(window(500_001)))
+  assert.ok(isWide(window(150_001)))
+})
+
 // kinds.R.gfa: 60 kb with a haplotype for each kind of change
 const KINDS = 'kinds.R.walks.gz'
 const PATHS = `${KINDS}.paths.events.gz`
 
 const WINDOW = 'c:10,001-36,000'
+// too many haplotypes are unknown over all of it, so its rows are withheld
+const WITHHELD = 'c:1-60,000'
 
 test("the haplotypes' paths give the rows that the walk file gives, and so does the walk file where they can't be read", async t => {
   const walks = await read(KINDS, WINDOW, { eventsUrl: undefined })
@@ -280,16 +172,10 @@ test("the haplotypes' paths give the rows that the walk file gives, and so does 
   assert.equal(warned.mock.callCount(), 3)
 })
 
-test('a page whose rows are withheld has the strip of the walk file, small changes too', async () => {
-  const [locus] = HPRC_DATASET.loci
-  const span = { chrom: 'c', start: 0, end: 60_000 }
-  const loci = [{ ...locus!, ...span, misread: [], pathsChecked: span }]
-  const from = (more: Partial<PangenomeDataset>) =>
-    read(KINDS, 'c:1-60,000', { loci, ...more })
-  const page = await from({})
+test("a page whose rows are withheld is the walk file's", async () => {
+  const page = await read(KINDS, WITHHELD)
   assert.equal(page.reading.tooManyUnplaced, true)
-  assert.ok(page.reading.strip?.at.some(s => s.counts.small))
-  assert.deepEqual(page, await from({ eventsUrl: undefined }))
+  assert.deepEqual(page, await read(KINDS, WITHHELD, { eventsUrl: undefined }))
 })
 
 test('a read of the paths that the reader stops, or that has no list of moved copies, is not begun again on the walk file', async t => {
@@ -331,6 +217,21 @@ test('a read of the paths that the reader stops, or that has no list of moved co
   assert.ok(stopped <= 2, `${stopped}`)
   assert.ok(unlisted <= 2, `${unlisted}`)
   assert.equal(warned.mock.callCount(), 0)
+})
+
+test('a page without rows takes one read of the paths too', async () => {
+  const walks = 'copies.R.walks.gz'
+  const window = 'c:1-25,000'
+  requests.length = 0
+  const page = await read(`${walks}?none`, window, {
+    eventsUrl: `${base}/${walks}.paths.events.gz?none`,
+  })
+  // its header and its size
+  assert.equal(requests.filter(r => r === walks).length, 2)
+  assert.equal(page.reading.panel, undefined)
+  assert.equal(page.reading.tooManyUnplaced, false)
+  assert.equal(page.reading.aligned.length, 5)
+  assert.deepEqual(page, await read(walks, window, { eventsUrl: undefined }))
 })
 
 // Under 25 kb both: no change runs past SMALL, and GROWS is read on to 52 kb
@@ -461,7 +362,6 @@ async function inBrowser(
     fails,
     crashes,
     last,
-    loci = [],
     hooks,
     signal,
   }: {
@@ -469,7 +369,6 @@ async function inBrowser(
     fails?: string
     crashes?: string
     last?: string
-    loci?: PangenomeLocus[]
     hooks?: ReadHooks
     signal?: AbortSignal
   } = {},
@@ -485,7 +384,7 @@ async function inBrowser(
   }
   Reflect.set(globalThis, 'Worker', PageWorker)
   try {
-    const page = await read(KINDS, window, { loci }, hooks, signal)
+    const page = await read(KINDS, window, {}, hooks, signal)
     return { page, ...workersAsked() }
   } finally {
     Reflect.deleteProperty(globalThis, 'Worker')
@@ -501,14 +400,6 @@ const workersAsked = () => {
   }
 }
 
-const [anyLocus] = HPRC_DATASET.loci
-const HELD = { chrom: 'c', start: 0, end: 60_000 }
-// withholds its rows, so the page has the walk file's strip
-const WITHHELD = {
-  window: 'c:1-60,000',
-  loci: [{ ...anyLocus!, ...HELD, misread: [], pathsChecked: HELD }],
-}
-
 test('a browser with rows of the paths reads no walk in a wide window, and drops that read in a small one that grows', async () => {
   const wide = await inBrowser(WINDOW)
   assert.deepEqual(wide.page, await read(KINDS, WINDOW))
@@ -519,12 +410,11 @@ test('a browser with rows of the paths reads no walk in a wide window, and drops
   assert.deepEqual(grown.dropped, ['walks'])
 })
 
-test('a browser without rows of the paths has the walk file read once', async () => {
-  const { window, loci } = WITHHELD
-  const strip = await inBrowser(window, { loci })
-  assert.deepEqual(strip.page, await read(KINDS, window, { loci }))
-  assert.deepEqual(strip.asked, ['paths', 'walks'])
-  assert.deepEqual(strip.dropped, [])
+test('a browser has the walk file read once where the paths leave too many haplotypes unknown', async () => {
+  const withheld = await inBrowser(WITHHELD)
+  assert.deepEqual(withheld.page, await read(KINDS, WITHHELD))
+  assert.deepEqual(withheld.asked, ['paths', 'walks'])
+  assert.deepEqual(withheld.dropped, [])
   const small = await inBrowser(SMALL)
   assert.deepEqual(small.page, await read(KINDS, SMALL))
   assert.deepEqual(small.asked, ['walks'])
@@ -561,25 +451,20 @@ test(
   },
 )
 
-test('a small window that grows to where no rows are listed has the strip of the one read of the walk file', async () => {
-  const { loci } = WITHHELD
+test('a small window that grows to where its rows are withheld has the page of the one read of the walk file', async () => {
   const window = 'c:37,501-57,501'
-  const { page, asked } = await inBrowser(window, { loci, last: 'walks' })
+  const { page, asked } = await inBrowser(window, { last: 'walks' })
   assert.ok(page.region.end - page.region.start >= SMALL_CHANGES_BELOW_BP)
-  assert.ok(page.reading.strip?.at.some(s => s.counts.small))
-  assert.deepEqual(
-    page,
-    await read(KINDS, window, { loci, eventsUrl: undefined }),
-  )
+  assert.equal(page.reading.tooManyUnplaced, true)
+  assert.deepEqual(page, await read(KINDS, window, { eventsUrl: undefined }))
   assert.deepEqual(asked, ['paths', 'walks'])
 })
 
 test('a question that is dropped ends the read that it waits for, and one read at a time tells its progress', async t => {
-  const { window, loci } = WITHHELD
   // how many reads tell it: a wide window's, one after the other, and of two
   // beside each other the walk file's alone
   for (const [reads, asked] of [
-    [2, { window, loci, hangs: 'walks' }],
+    [2, { window: WITHHELD, hangs: 'walks' }],
     [1, { window: SMALL, hangs: 'walks' }],
     [1, { window: GROWS, hangs: 'paths', fails: 'walks' }],
     [1, { window: WINDOW, hangs: 'paths' }],
@@ -587,7 +472,7 @@ test('a question that is dropped ends the read that it waits for, and one read a
     const stop = new AbortController()
     const stages: string[] = []
     const told = () => stages.filter(stage => stage === 'placing').length
-    const { window: at, ...more } = { loci: [], ...asked }
+    const { window: at, ...more } = asked
     const ended = 'fails' in asked ? [asked.hangs, asked.fails] : [asked.hangs]
     const begun = performance.now()
     let ticks = 0

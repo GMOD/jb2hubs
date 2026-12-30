@@ -32,7 +32,6 @@ export function markLook(m: FormMark, tick = false) {
 }
 
 const LEGEND = [
-  { look: 'small', says: 'changes under 50 bp' },
   { look: 'deletion', says: 'skips' },
   { look: 'insertion', says: 'adds' },
   { look: 'duplication', says: 'duplicated stretch' },

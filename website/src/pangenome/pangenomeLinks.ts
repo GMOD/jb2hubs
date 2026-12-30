@@ -475,25 +475,6 @@ export const onWrongCopy = onWithheld('wrongCopy')
 // the paths is right
 export const onWrongGraph = onWithheld('wrongGraph')
 
-// Whether what the paths do over a window is known to be right although so many
-// haplotypes are unknown there that the page has no rows
-export const pathsHold = (dataset: PangenomeDataset, region: GraphRegion) =>
-  onWrongGraph(dataset, region) ||
-  dataset.loci.some(
-    ({ chrom, pathsChecked }) =>
-      pathsChecked !== undefined &&
-      chrom === region.chrom &&
-      pathsChecked.start <= region.start &&
-      region.end <= pathsChecked.end,
-  )
-
-// Whether a window touches a stretch that the sequenced cells had cut
-export const onCutInCells = (dataset: PangenomeDataset, region: GraphRegion) =>
-  (dataset.cutInCells ?? []).some(
-    c =>
-      c.chrom === region.chrom && c.start < region.end && region.start < c.end,
-  )
-
 // The haplotypes the graph misreads at a locus the window touches
 export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
   new Set(

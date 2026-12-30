@@ -63,8 +63,6 @@ test('HPRC states its haplotypes, CHM13, the row rule and what its lanes draw', 
     'Left out':
       'CHM13, a second reference; at CFH / CFHR, 11 haplotypes the graph draws wrongly and 2 whose assembly is misjoined there; at HP, 8 haplotypes the graph draws wrongly; at PGA3/4/5, 5 haplotypes the graph draws wrongly',
     Rows: 'A form fewer than 5 haplotypes share has no row of its own',
-    'Without rows':
-      'How many haplotypes differ from GRCh38 at each base; one with other sequence in place of a stretch skips if that is shorter, adds if it is longer, and is unknown if it is about as long, since a walk has lengths and no bases',
     Lanes:
       "One canonical coding model per gene: GENCODE v48's on GRCh38, CAT's by the same rules on each haplotype, and JHU's Liftoff of RefSeq on HG002; a gene that CAT left out is added only where the haplotype's own sequence has it whole",
     Terms:
@@ -85,9 +83,6 @@ test('a mixed panel counts its samples by haplotypes, and a small one has no row
     '25 NCBI assemblies of 16 dogs, two wolves and two dingoes; 25 haplotypes: two from each of 5 samples, one from each of 15',
   )
   assert.equal(lines.Rows, undefined)
-  assert.match(lines['Without rows']!, /differ from canFam4 at each base/)
-  // a page that reads no walks has no strip
-  assert.equal(said(methodLines(TOMATO_DATASET))['Without rows'], undefined)
 })
 
 test('a sidecar says which caller read its assemblies, and whether each call was checked', () => {

@@ -22,13 +22,7 @@ import type { FormMark } from './pangenomeMarks.ts'
 import type { PanelRow, StructuralPanel } from './pangenomePanels.ts'
 import type { ParsedRegion, WindowGene } from './pangenomeRegion.ts'
 
-export function Ruler({
-  region,
-  trackPx,
-}: {
-  region: ParsedRegion
-  trackPx: number
-}) {
+function Ruler({ region, trackPx }: { region: ParsedRegion; trackPx: number }) {
   const x = scale(region)
   const { ticks, digits } = rulerTicks(region, trackPx)
   return (
@@ -50,7 +44,7 @@ export function Ruler({
   )
 }
 
-export function GeneLanes({
+function GeneLanes({
   region,
   genes,
   named,
@@ -99,7 +93,7 @@ export function GeneLanes({
   ))
 }
 
-export function Legend({
+function Legend({
   drawn,
   hint,
 }: {
@@ -225,27 +219,6 @@ function FormRow({
 // the map's width on a laptop, until the ruler's track is measured
 const TRACK_PX_GUESS = 800
 
-// The width of the tracks under a ruler, which `lanes` holds
-export function useTrackPx() {
-  const lanes = useRef<HTMLDivElement>(null)
-  const [trackPx, setTrackPx] = useState(TRACK_PX_GUESS)
-  useLayoutEffect(() => {
-    const track = lanes.current?.querySelector('.ui-ruler .ui-track')
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        setTrackPx(entry.contentRect.width)
-      }
-    })
-    if (track) {
-      observer.observe(track)
-    }
-    return () => {
-      observer.disconnect()
-    }
-  }, [])
-  return { lanes, trackPx }
-}
-
 // The reference's structure, then one row per group of structural forms, under
 // a ruler and the window's genes, and a row the graph lights in its thread's
 // colour.
@@ -276,7 +249,22 @@ export default function PangenomeMap({
   onFocus?: (haplotype?: string) => void
 }) {
   const [lit, setLit] = useState<string>()
-  const { lanes, trackPx } = useTrackPx()
+  const lanes = useRef<HTMLDivElement>(null)
+  const [trackPx, setTrackPx] = useState(TRACK_PX_GUESS)
+  useLayoutEffect(() => {
+    const track = lanes.current?.querySelector('.ui-ruler .ui-track')
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setTrackPx(entry.contentRect.width)
+      }
+    })
+    if (track) {
+      observer.observe(track)
+    }
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
   const namedSet = new Set(named)
   const shade = genes.filter(g => namedSet.has(g.symbol))
   const carried = new Set(panel.changes.map(c => changeKey(c.mark)))

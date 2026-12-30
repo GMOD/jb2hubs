@@ -8,7 +8,7 @@ import { lanePitch } from 'hubtools/lanePitch'
 
 import { compared, tooManyUnplaced } from './pangenomeComplex.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
-import { namedPlaces, overlapsAllele } from './pangenomeKnownAlleles.ts'
+import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import {
   MAX_LANES,
   haplotypeLanesForRegion,
@@ -17,10 +17,8 @@ import {
   locusLanesPageUrl,
   locusLanesUrl,
   misreadIn,
-  onCutInCells,
   onWrongCopy,
   onWrongGraph,
-  pathsHold,
   regionLaunches,
   walkLanesWrongIn,
 } from './pangenomeLinks.ts'
@@ -44,7 +42,6 @@ import {
 import { isUnread, showsSmallChanges } from './pangenomeWindow.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
-import type { DiffersStrip } from './pangenomeDiffers.ts'
 import type { PangenomeExample } from './pangenomeExamples.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { LaunchLink, MatrixRows } from './pangenomeLinks.ts'
@@ -67,11 +64,6 @@ export interface Reading {
   tooManyUnplaced: boolean
   // walks only: the compared haplotypes aligned in the window
   aligned: string[]
-  // walks only: what the page shows where it has no rows, and nowhere else,
-  // since beside rows it said again what they say
-  strip?: DiffersStrip
-  // walks only: whether a haplotype makes a change that the graph would draw
-  branches?: boolean
 }
 
 export interface ReadHooks {
@@ -128,7 +120,7 @@ async function readWalks(
   if (stopped) {
     throw new WalkFormsStopped()
   }
-  const { eventsUrl, movedCopiesUrl, loci, knownAlleles } = dataset
+  const { eventsUrl, movedCopiesUrl } = dataset
   const forms = await walkForms(
     {
       walksUrl,
@@ -136,16 +128,6 @@ async function readWalks(
       readsPaths,
       movedCopiesUrl,
       region,
-      strip: {
-        misread: loci
-          .filter(l => l.chrom === region.chrom && l.misread)
-          .map(({ start, end, misread = [] }) => ({
-            start,
-            end,
-            haplotypes: misread,
-          })),
-        named: namedPlaces(knownAlleles, region.chrom),
-      },
     },
     signal,
     { onProgress },
@@ -222,10 +204,12 @@ export const outgrewSmallChanges = (progress: WalkFormsProgress) =>
   progress.widenedBp !== undefined &&
   !showsSmallChanges({ start: 0, end: progress.widenedBp })
 
-// The haplotypes' paths show the rows, and the walk file is read where they show
-// none, since the page then has a strip of every change, small ones too. One after
-// the other: begun beside the paths, the walk file's read took the processor from
-// them, and HLA-DRB1's rows came later for a read that was then dropped.
+// The haplotypes' paths show a window's rows, or that it has none. The walk file is
+// read where they can't be, and where they leave too many haplotypes unknown to list
+// rows: its read can go on over a large insertion just past the edge and have them.
+// One after the other: begun beside the paths, the walk file's read took the
+// processor from them, and HLA-DRB1's rows came later for a read that was then
+// dropped.
 //
 // The paths leave out the small changes that rows show in a window under 25 kb, so
 // such a window has the walk file read first. Where a change runs past it the read
@@ -269,9 +253,8 @@ async function readForms(
     // only a read of the paths can have no answer
     return answerOf(dataset, asked, read!)
   }
-  // The page that the paths have rows for, or undefined where the walk file has to
-  // give it. Beside the walk file's read, that one tells its progress, the longer of
-  // the two
+  // The page of the paths, or undefined where the walk file has to give it. Beside
+  // the walk file's read, that one tells its progress, the longer of the two
   const pageOfPaths = async (walksBegun: boolean) => {
     const read = await readStructuralForms(
       dataset,
@@ -291,7 +274,7 @@ async function readForms(
       throw e
     })
     const answer = read && answerOf(dataset, asked, read)
-    return answer?.listed ? answer : undefined
+    return answer?.reading.tooManyUnplaced ? undefined : answer
   }
   try {
     if (dataset.walksUrl === undefined) {
@@ -322,7 +305,7 @@ async function readForms(
   }
 }
 
-// What a read of a window's forms says of it, and whether the page has rows of it
+// What a read of a window's forms says of it
 function answerOf(
   dataset: PangenomeDataset,
   asked: ParsedRegion,
@@ -344,35 +327,19 @@ function answerOf(
     ? compared(forms.aligned, dataset.reference.label)
     : undefined
   const gapped = new Set(forms.gapped)
-  const unplaced = tooManyUnplaced(
-    aligned,
-    panel?.rows ??
-      forms.forms.map(f => ({
-        members: f.members.filter(h => !gapped.has(h)),
-      })),
-  )
-  const listed = panel !== undefined && !unplaced
-  // No strip where the rows are withheld for the haplotypes unknown there: the
-  // others' paths can then skip a gene that they have elsewhere. At NTAN1 110 do,
-  // and each has it on a stretch turned round (2026-12-29). And nobody differs
-  // where nobody is aligned, as over chr1's centromere
-  const strip =
-    listed ||
-    (unplaced && !pathsHold(dataset, region)) ||
-    onCutInCells(dataset, region) ||
-    !forms.strip?.haplotypes
-      ? undefined
-      : forms.strip
   const reading: Reading = {
     source,
     haplotypes,
     panel,
     pastEdge: forms.pastEdge.length,
     notReadWhole: forms.pastEdge,
-    // a page of walks with neither rows nor a strip says that it lists no changes
-    tooManyUnplaced: unplaced || (!!forms.strip && !listed && !strip),
-    strip,
-    branches: forms.branches,
+    tooManyUnplaced: tooManyUnplaced(
+      aligned,
+      panel?.rows ??
+        forms.forms.map(f => ({
+          members: f.members.filter(h => !gapped.has(h)),
+        })),
+    ),
     aligned: aligned ?? [],
     floorBp: forms.floorBp,
     matrixRows: {
@@ -382,7 +349,7 @@ function answerOf(
     },
   }
   const widenedFrom = read.forms.changesRunPast ? asked : undefined
-  return { reading, region, alleles, widenedFrom, listed }
+  return { reading, region, alleles, widenedFrom }
 }
 
 // The box gave up, or the next question dropped this one.

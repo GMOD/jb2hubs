@@ -4,8 +4,8 @@
 // Opens every locus of a dataset's page, on the example list or off it, each
 // in a browser with an empty cache, and times what a visitor waits for:
 //
-// - first: seconds until the answer shows anything of its own, a row, the strip
-//   of a page without rows, a note, a graph or its ribbons
+// - first: seconds until the answer shows anything of its own, a row, a note,
+//   a graph or its ribbons
 // - settled: seconds until no "Reading…" line is left and the page has
 //   stopped changing what it shows. Lanes too far down the page to have loaded
 //   say nothing, and are not waited for
@@ -97,7 +97,6 @@ const shown = page =>
   page.evaluate(() => {
     return {
       rows: document.querySelectorAll('.ui-lanes .ui-form-row').length,
-      strip: document.querySelector('.ui-differs path') !== null,
       graph: document.querySelector('figure.ui-graph img') !== null,
       ribbons:
         document.querySelector('.ui-lanes-frame[data-phase="ready"]') !== null,
@@ -117,7 +116,7 @@ const shown = page =>
     }
   })
 
-const drawn = s => [s.rows > 0, s.strip, s.graph, s.ribbons].some(Boolean)
+const drawn = s => [s.rows > 0, s.graph, s.ribbons].some(Boolean)
 const anything = s =>
   drawn(s) || [s.note, s.hint, s.error].some(t => t !== undefined)
 
@@ -214,7 +213,6 @@ for (const locus of loci) {
   const ends =
     [
       r.rows > 0 ? `${r.rows} rows` : undefined,
-      r.strip ? 'strip' : undefined,
       r.graph ? 'graph' : undefined,
       r.ribbons ? 'ribbons' : undefined,
       r.note === undefined ? undefined : 'note',

@@ -70,11 +70,10 @@ test('a bare visit opens a clear map, not the noisiest', () => {
   )
 })
 
-// FLNA / EMD is off the example list and keeps its allele for a typed window. One
-// under 50 bp is for the page of a typed gene, which no locus is
-test('every known allele that a row can name sits whole inside a locus', () => {
+// FLNA / EMD is off the example list and keeps its allele for a typed window
+test('every known allele sits whole inside a locus', () => {
   for (const d of PANGENOME_DATASETS) {
-    for (const a of d.knownAlleles.filter(x => !x.small)) {
+    for (const a of d.knownAlleles) {
       assert.ok(
         d.loci.some(
           l => l.chrom === a.chrom && l.start <= a.start && a.end <= l.end,

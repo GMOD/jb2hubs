@@ -12,13 +12,7 @@ import {
   structuralForms,
 } from '@gmod/gfa-tabix'
 
-import {
-  alignedIn,
-  compared,
-  hasNoCall,
-  walkedSpans,
-} from './pangenomeComplex.ts'
-import { differencesOf, differsAt, namedCounts } from './pangenomeDiffers.ts'
+import { alignedIn, hasNoCall, walkedSpans } from './pangenomeComplex.ts'
 import { FOLD_BELOW_BP } from './pangenomeGraphLayout.ts'
 import { formDeltas, spreadOf } from './pangenomeMarks.ts'
 import {
@@ -40,10 +34,7 @@ import type {
   StructuralForm,
   StructuralFormsResult,
 } from './pangenomeSvStates.ts'
-import type {
-  StripRequest,
-  WalkFormsRequest,
-} from './pangenomeWalkFormsClient.ts'
+import type { WalkFormsRequest } from './pangenomeWalkFormsClient.ts'
 import type {
   Departure,
   FormsForRangeOptions,
@@ -872,86 +863,6 @@ export function formsOfWalks(
   }
 }
 
-const overlapsWindow = (s: Span, window: Span) =>
-  s.start < window.end && window.start < s.end
-
-// The haplotypes that the strip of a page without rows counts, each with its
-// changes in the window and what is not known of it there: every haplotype the
-// page compares that is aligned in the window, less those the graph misreads
-// there. A run over contig the read did not load may be any number of changes, so
-// it is unknown
-export function countedOf(
-  haplotypes: HaplotypeDepartures[],
-  window: Span,
-  misread: StripRequest['misread'],
-) {
-  const left = new Set(
-    misread.filter(m => overlapsWindow(m, window)).flatMap(m => m.haplotypes),
-  )
-  const here = new Set(compared(alignedIn(haplotypes, window)))
-  return haplotypes
-    .filter(h => here.has(h.haplotype) && !left.has(h.haplotype))
-    .map(read => {
-      const runs = joinedRuns(read.departures)
-        .concat(sameLengthRuns(read.departures))
-        .filter(run => touches(run, window))
-      return {
-        read,
-        changes: runs
-          .filter(run => !unloaded(run))
-          .map(run => ({ ...run, ...sidesOf(run.parts) })),
-        unknown: noCallsIn(read, STRUCTURAL_BP, window).concat(
-          runs.filter(unloaded).map(run => pointed(run, window)),
-        ),
-      }
-    })
-}
-
-type Counted = ReturnType<typeof countedOf>
-
-// Whether any haplotype read whole makes a change that the graph would draw, which
-// folds those under FOLD_BELOW_BP into the reference
-function branchesIn(counted: Counted, notWhole: readonly string[] = []) {
-  const cut = new Set(notWhole)
-  return counted.some(
-    ({ read, changes }) =>
-      !cut.has(read.haplotype) &&
-      changes.some(
-        c => Math.max(c.refLength, c.altLength, c.invertedBp) >= FOLD_BELOW_BP,
-      ),
-  )
-}
-
-// What a page without rows shows of a read: its strip, and `branches`, whether it
-// has a graph to draw
-export function differsOfWalks(
-  haplotypes: HaplotypeDepartures[],
-  window: Span,
-  { misread, named }: StripRequest = { misread: [], named: [] },
-  notWhole?: readonly string[],
-) {
-  const counted = countedOf(haplotypes, window, misread)
-  return {
-    strip: {
-      haplotypes: counted.length,
-      at: differsAt(
-        counted.map(({ changes, unknown }) =>
-          changes
-            .flatMap(differencesOf)
-            .concat(unknown.map(s => ({ ...s, kind: 'unknown' as const }))),
-        ),
-        window,
-      ),
-      named: namedCounts(
-        counted.map(c => c.read),
-        named,
-        window,
-      ),
-    },
-    branches: branchesIn(counted, notWhole),
-  }
-}
-
 const readingProgress = (
   { phase, start, end }: FormsProgress,
   asked: Span,
@@ -964,10 +875,8 @@ const readingProgress = (
 // smallest change the rows tell apart
 type Lines = NonNullable<FormsForRangeOptions['lines']>
 
-// The haplotypes over a window as the page takes them: read on past an edge that
-// a change crosses, and with no call where the list of moved copies has them.
 // `movedCopies` is undefined for a dataset with no hosted list
-export async function readHaplotypes(
+export async function walkFileForms(
   walks: WalkFile,
   movedCopies: MovedCopies | undefined,
   region: ParsedRegion,
@@ -976,6 +885,7 @@ export async function readHaplotypes(
   lines?: Lines,
 ) {
   const asked = { start: region.start, end: region.end }
+  onProgress?.({ stage: 'reading' })
   const referenceGaps = await referenceGapsIn(walks, region.chrom, signal)
   const withoutMovedCopies = await movedCopiesReader(
     walks,
@@ -1015,22 +925,6 @@ export async function readHaplotypes(
       throw walkFormsError(e)
     },
   )
-  return { window, haplotypes, referenceGaps, withoutMovedCopies }
-}
-
-export async function walkFileForms(
-  walks: WalkFile,
-  movedCopies: MovedCopies | undefined,
-  region: ParsedRegion,
-  signal?: AbortSignal,
-  onProgress?: (progress: WalkFormsProgress) => void,
-  strip?: StripRequest,
-  lines?: Lines,
-) {
-  const asked = { start: region.start, end: region.end }
-  onProgress?.({ stage: 'reading' })
-  const { window, haplotypes, referenceGaps, withoutMovedCopies } =
-    await readHaplotypes(walks, movedCopies, region, signal, onProgress, lines)
   const result = placing(haplotypes, window)
   const placed = placedBy(result)
   const spans = edgeReadSpans(
@@ -1072,15 +966,6 @@ export async function walkFileForms(
   const formed = formsOfWalks(haplotypes, window, edgeReads.flat(), result)
   const forms = {
     ...formed,
-    // a strip counts small changes too, which the haplotypes' paths leave out
-    ...(lines
-      ? {
-          branches: branchesIn(
-            countedOf(haplotypes, window, strip?.misread ?? []),
-            formed.pastEdge,
-          ),
-        }
-      : differsOfWalks(haplotypes, window, strip, formed.pastEdge)),
     aligned: alignedIn(haplotypes, window),
     gapped: haplotypes
       .filter(h => hasNoCall(h, window, result.floorBp))
@@ -1108,7 +993,7 @@ export async function walkFileForms(
 // A window's rows from the haplotypes' paths, in a third of the CPU time that the
 // walk file takes over HLA-DRB1's 114 kb, or undefined where they can't be read or
 // the rows go down to changes that the paths leave out, as they do in a window
-// that is under 25 kb with all its changes whole. No strip comes with them
+// that is under 25 kb with all its changes whole
 async function formsOfPaths(
   request: WalkFormsRequest,
   signal?: AbortSignal,
@@ -1125,7 +1010,6 @@ async function formsOfPaths(
       region,
       signal,
       onProgress,
-      request.strip,
       { floorBp: FOLD_BELOW_BP },
     )
     return (forms.floorBp ?? 0) < FOLD_BELOW_BP ? undefined : forms
@@ -1152,5 +1036,4 @@ export const readWalkForms = (
         request.region,
         signal,
         onProgress,
-        request.strip,
       )

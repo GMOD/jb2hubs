@@ -45,13 +45,9 @@ export interface PangenomeLocus {
   // The graph draws some haplotypes' gene as a loss with the same gene inserted
   // beside it, and the hosted list of moved copies names every one of them, so
   // what the page reads off their paths is right: they are unknown there. The
-  // graph and the callset read no list. The page shows its strip and the lanes,
-  // and no graph or launch
+  // graph and the callset read no list. The page shows the lanes, and no graph or
+  // launch
   wrongGraph?: boolean
-  // The stretch where each haplotype's path was held to its own assembly. A page
-  // whose rows are withheld has a strip only inside one, or at a `wrongGraph`
-  // locus
-  pathsChecked?: { start: number; end: number }
   // Haplotypes left out of the rows and the graph over the window: the graph
   // draws a gene of theirs lost that their own assembly has, or the wrong copy
   // lost. The rest of the panel is drawn right. Every row's members were
@@ -224,10 +220,6 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
     // multiway synteny view, not this page (2026-11-28).
     unlisted: true,
-    // The path gives the gene the length that its model has on the haplotype's
-    // own assembly, within 60 bp, in 440 of the 445 read across it: longer than
-    // GRCh38's in 439. The other five models leave repeats out (2026-12-29).
-    pathsChecked: { start: 160_511_000, end: 160_685_000 },
   },
   {
     id: 'rhd',
@@ -540,16 +532,6 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     callsetBlank: true,
     unlisted: true,
   },
-]
-
-// IGK, IGH and IGL (NCBI Gene 50802, 3492 and 3535). HPRC sequenced B cells grown
-// in culture, and a B cell cuts these loci to make its antibody: at ADAM6, in
-// IGH, 103 of the 322 haplotypes aligned skip the gene, no two of them between
-// the same two bases (2026-12-28). A strip would count them as people without it
-export const IMMUNOGLOBULIN_LOCI = [
-  { chrom: 'chr2', start: 88_857_360, end: 90_235_368 },
-  { chrom: 'chr14', start: 105_586_436, end: 106_879_844 },
-  { chrom: 'chr22', start: 22_026_075, end: 22_922_913 },
 ]
 
 // Carriers read off the v3 sidecar on 2026-10-23 (GSTT1 and FLNA–EMD on

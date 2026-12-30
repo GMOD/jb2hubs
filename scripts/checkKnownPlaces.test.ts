@@ -8,7 +8,6 @@ import test from 'node:test'
 
 import { PANGENOME_DATASETS } from '../website/src/pangenome/pangenomeDataset.ts'
 import { structuralForms } from '../website/src/pangenome/pangenomeSvStates.ts'
-import { countedOf } from '../website/src/pangenome/pangenomeWalkForms.ts'
 import {
   COLUMNS,
   READERS,
@@ -16,11 +15,10 @@ import {
   checkPlaces,
   eventStatements,
   exitCode,
+  listsNoRows,
   parsePlaces,
   parseShared,
   rowStatements,
-  showsNothing,
-  stripStatements,
   tableStatements,
   withShared,
 } from './checkKnownPlaces.ts'
@@ -154,68 +152,27 @@ for (const [surface, stated] of Object.entries(SOURCES)) {
   })
 }
 
-// The strip counts every haplotype, where a row takes five
-test('strip: one false loss fails, and what a haplotype is unknown for is none', async () => {
-  const strip = (
-    bp: number,
-    n: number,
-    more: { altLength?: number; gap?: true; loaded?: false } = {},
-  ) =>
-    stripStatements(
-      countedOf(
-        HAPS.map((haplotype, i) => ({
-          haplotype,
-          covered: [[0, 30_000]],
-          departures:
-            i < n
-              ? [
-                  {
-                    refStart: 9999,
-                    refEnd: 9999 + bp,
-                    altLength: 0,
-                    invertedBp: 0,
-                    repeatedBp: 0,
-                    ...more,
-                  },
-                ]
-              : [],
-        })),
-        { start: 8999, end: 20_000 },
-        [],
-      ),
-    )
-  assert.equal(await run(none('rows'), strip(500, 4)), 0)
-  assert.equal(await run(none('rows'), strip(5000, 1)), 1)
-  assert.equal(await run(none('rows'), strip(5000, 4, { altLength: 4990 })), 0)
-  assert.equal(
-    await run(none('rows'), strip(5000, 4, { gap: true, loaded: false })),
-    0,
-  )
-  assert.equal(await run(states('rows'), strip(5000, 3)), 0)
-  assert.equal(await run(states('rows'), strip(5000, 2)), 1)
-})
-
-test('a change that no row lists is held on a page with a strip, up to the widest window it reads', () => {
-  const [walks, sidecar] = ['hprc', 'tomato'].map(id =>
-    PANGENOME_DATASETS.find(d => d.id === id)!,
-  )
+test('a true change is held up to the widest window the page reads, and not where it lists no rows', () => {
+  const hprc = PANGENOME_DATASETS.find(d => d.id === 'hprc')!
   const [unlisted] = table(
     states('rows').map(cell => (cell === 'states' ? 'unlisted' : cell)),
   )
-  assert.equal(showsNothing(walks!, unlisted!), undefined)
-  assert.equal(showsNothing(sidecar!, unlisted!), 'why')
-  const [withheld] = table(
-    states('rows').map(cell => (cell === 'states' ? 'withheld' : cell)),
-  )
-  assert.equal(showsNothing(walks!, withheld!), 'why')
-  const [shared] = table(states('rows'))
-  const of = (bp: number) => ({
-    ...shared!,
+  assert.equal(listsNoRows(hprc, unlisted!), 'why')
+  const [stated] = table(states('rows'))
+  const shared = (from: number, to: number) => ({
+    ...stated!,
     name: 'shared s',
-    states: { ...shared!.states!, end: 10_000 + bp },
+    from,
+    to,
+    states: { ...stated!.states!, start: from, end: to },
   })
-  assert.equal(showsNothing(walks!, of(400_000)), undefined)
-  assert.match(showsNothing(walks!, of(500_001))!, /widest window/)
+  assert.equal(listsNoRows(hprc, shared(10_000, 410_000)), undefined)
+  assert.match(listsNoRows(hprc, shared(10_000, 510_001))!, /widest window/)
+  // GSTM1's, which the graph draws wrong
+  assert.match(
+    listsNoRows(hprc, shared(109_683_912, 109_702_357))!,
+    /mixing up gene copies/,
+  )
 })
 
 test('the shipped table parses and names datasets that have its surface', () => {

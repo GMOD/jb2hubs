@@ -68,13 +68,6 @@
 .ui-answer {
   --lane-name: min(230px, 40%);
   --lane-gap: 10px;
-  /* The matrix's svType preset, so a change reads the same there, and grey for
-     what is unknown, so it reads neither as the reference nor as missing. */
-  --mark-skips: #e41a1c;
-  --mark-adds: #800080;
-  --mark-inversion: #ff7f00;
-  --mark-unknown: #d3d8dc;
-  --mark-small: #a9b1b9;
   margin-top: 1.5rem;
   font-size: var(--text-md);
 }
@@ -247,6 +240,7 @@
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
+/* Colors are the matrix's svType preset, so a change reads the same there. */
 .ui-mark {
   position: absolute;
   top: 0;
@@ -255,27 +249,26 @@
   border-radius: 2px;
 }
 .ui-mark.deletion {
-  background: var(--mark-skips);
+  background: #e41a1c;
 }
 .ui-mark.insertion {
   top: -2px;
   height: calc(100% + 4px);
   width: 3px;
   margin-left: -1px;
-  background: var(--mark-adds);
+  background: #800080;
 }
 /* Set1's blue, beside the preset's Set1 red and orange: the copied stretch. */
 .ui-mark.duplication {
   background: #377eb8;
 }
 .ui-mark.inversion {
-  background: var(--mark-inversion);
+  background: #ff7f00;
 }
+/* No call over this stretch: grey, so it reads neither as the reference nor as
+   missing. */
 .ui-mark.uncalled {
-  background: var(--mark-unknown);
-}
-.ui-mark.small {
-  background: var(--mark-small);
+  background: #d3d8dc;
 }
 /* A size change somewhere in a site much wider than itself: a pale band. */
 .ui-mark.replacement.loss {
@@ -348,74 +341,12 @@
   margin: 0;
 }
 .ui-legend .ui-mark.insertion,
-.ui-legend .ui-mark.small,
 .ui-legend .ui-mark.replacement.point {
   top: auto;
   width: 3px;
   min-width: 3px;
   height: 12px;
   margin: 0;
-}
-/* The strip of a page without rows: how many haplotypes differ at each place,
-   from none at its foot to all at its top. */
-.ui-differs {
-  position: relative;
-}
-.ui-differs .ui-lane-name {
-  padding-right: 2.25rem;
-  box-sizing: border-box;
-}
-.ui-differs-axis {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  width: var(--lane-name);
-  font-size: var(--text-2xs);
-  line-height: 1;
-  color: var(--muted);
-}
-.ui-differs .ui-shade {
-  top: 0;
-  height: 100%;
-}
-.ui-differs svg {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-}
-.ui-differs path.deletion {
-  fill: var(--mark-skips);
-}
-.ui-differs path.insertion {
-  fill: var(--mark-adds);
-}
-.ui-differs path.inversion {
-  fill: var(--mark-inversion);
-}
-.ui-differs path.uncalled {
-  fill: var(--mark-unknown);
-}
-.ui-differs path.small {
-  fill: var(--mark-small);
-}
-.ui-differs path.named {
-  fill: var(--text);
-}
-/* A name over the bars of its neighbours. */
-.ui-differs-name {
-  position: absolute;
-  font-size: var(--text-xs);
-  line-height: 15px;
-  color: var(--text);
-  white-space: nowrap;
-  text-shadow:
-    0 0 2px var(--surface),
-    0 0 2px var(--surface),
-    0 0 3px var(--surface),
-    0 0 4px var(--surface);
 }
 .ui-graph {
   margin: 0.25rem 0 0.75rem;

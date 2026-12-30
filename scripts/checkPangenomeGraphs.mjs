@@ -28,27 +28,24 @@
 // - under stress, on a click of a row with an inversion, lifts its line off the
 //   others there, which the key then names "direction each line runs"
 //
-// Every example falls in one of four cases (pangenomeComplex.ts), read here
-// off the walk file: rows where the page's reader has any and under a tenth of
-// the compared haplotypes aligned in the window are in none of them, and the
-// graph where the page's worker folds the window and, on a page without rows,
-// the fold has READABLE_NODES or fewer nodes, offers a haplotype a choice and
-// holds all but under a tenth of those aligned haplotypes. A page without rows
-// has the strip that counts at each base how many haplotypes differ, and no
-// Multiway synteny link; where too many are in no row it has the strip only at a
-// locus whose paths were held to the assemblies. The check fails where rows, strip
-// or graph are shown or withheld against that, or rows and a strip together,
-// where a note stands beside a strip or is not the case's, where a graph
-// withheld leaves a row a button or a "light it in the graph" hint, and where a
-// page without rows names a row or the map, counts haplotypes but in its strip's
-// names, or lights rows in the graph. Of a strip it holds what only a browser
-// tells: its names stand inside it and over no other, at the width its font gives
-// them. The claims sweep holds its heights and numbers
+// Every example falls in one of these cases (pangenomeComplex.ts), read here off
+// the walk file. Its page has rows where the page's reader has any and under a
+// tenth of the compared haplotypes aligned in the window are in none of them. A
+// `quiet` one has none, since no change is shared by enough haplotypes: it has no
+// note and draws its graph, one line where nothing differs by 1 kb. On an
+// `unlisted` one too many haplotypes are in no row, and it says so. The graph is
+// there where the page's worker folds the window and, on an `unlisted` page, the
+// fold has READABLE_NODES or fewer nodes, offers a haplotype a choice and holds all
+// but under a tenth of those aligned haplotypes. A page without rows has no
+// Multiway synteny link. The check fails where rows or graph are shown or withheld
+// against that, where the note is not the case's, where a graph withheld leaves a
+// row a button or a "light it in the graph" hint, and where a page without rows
+// names a row or the map, counts haplotypes, or lights rows in the graph
 //
 // It opens some genes by name as well, as a reader types them (TYPED), each held
-// to what is said there that its page shows: a strip and no graph (APOE), windows
-// over 150 kb (EGFR, HTT, ESR1), GSTM1, whose graph alone is wrong, and pages that
-// have neither rows nor a strip and say why (ADAM6, NTAN1, DMD).
+// to what is said there that its page shows: a graph alone (APOE), windows over 150
+// kb (EGFR, HTT, ESR1), GSTM1, whose graph alone is wrong and which has only lanes,
+// and pages that list no changes (ADAM6, NTAN1) or are too wide to read (DMD).
 //
 // On CFHR, RHD, HP, PRSS1 and GSTT1, and on the typed genes that have lanes, it
 // also fails where the fold of haplotype lanes is not open on load, gives way to
@@ -116,8 +113,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
-const { laneLabel, misreadIn, onCutInCells, pathsHold } =
-  await site('pangenomeLinks.ts')
+const { laneLabel, misreadIn } = await site('pangenomeLinks.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
@@ -726,14 +722,13 @@ const listed = await listing.evaluate(() =>
 )
 await listing.close()
 // The examples whose pages legitimately list no rows, by `<dataset>/<example>`,
-// each with what they have in their place: a `strip`, where no change is shared by
-// enough haplotypes (SRGAP2), or too many are in no row and the paths were held to
-// the assemblies (LPA, GSTM1); `unlisted`, where too many are in no row and they
-// were not (RPP5), which says that changes are not listed; nothing for
-// a `wide` window, over MAX_READ_BP, which opens in JBrowse only (the Arabidopsis
-// knob at 1.28 Mb); and nothing for a `wrong copy`, a locus whose haplotypes the
-// graph lines up with the wrong gene copy, which must show no rows, strip, graph or
-// launch and say WRONG_COPY. Every other example must draw rows. The page's
+// each with why: `quiet`, where no change is shared by enough haplotypes, so the
+// graph is drawn alone, but at SRGAP2, which has no launch; `unlisted`, where too
+// many are in no row (LPA, RPP5), which says that changes are not listed; `wide`, a
+// window over MAX_READ_BP, which opens in JBrowse only (the Arabidopsis knob at 1.28
+// Mb); `wrong copy`, a locus whose haplotypes the graph lines up with the wrong gene
+// copy, which must show no rows, graph or launch and say WRONG_COPY; and `wrong
+// graph` (GSTM1), which must do the same and has lanes. Every other example must draw rows. The page's
 // reading classes a window too (withoutRowsAs), but a check that took its word
 // would pass a regression that empties every example, so an example it classes
 // that is not here fails, as does one here it no longer classes
@@ -745,23 +740,23 @@ const WITHOUT_ROWS = {
   'arabidopsis/s-locus': 'unlisted',
   'fly/plexus': 'wrong copy',
   'hprc/fcgr': 'wrong copy',
-  'hprc/gstm1': 'strip',
-  'hprc/lpa': 'strip',
-  'hprc/srgap2': 'strip',
+  'hprc/gstm1': 'wrong graph',
+  'hprc/lpa': 'unlisted',
+  'hprc/srgap2': 'quiet',
 }
 
 // Genes that no example names, opened by name, each with what its page must show:
-// `rows`, or a `strip` with the alleles it names, left to right, or one of the
-// others of WITHOUT_ROWS, `unlisted` also where the sequenced cells had cut their
-// own DNA; a `graph` beside it; `lanes`, open and drawn; and whether it `opens`
-// JBrowse. Said here for the same reason
+// `rows` or one of the cases of WITHOUT_ROWS; a `graph`; `lanes`, open and drawn;
+// and whether it `opens` JBrowse. Said here for the same reason
 const TYPED = {
   hprc: [
-    { gene: 'APOE', shows: 'strip', names: ['ε4', 'ε2'] },
-    { gene: 'HTT', shows: 'strip', names: ['CAG repeat'] },
-    { gene: 'ESR1', shows: 'strip', graph: true },
+    { gene: 'APOE', shows: 'quiet', graph: true },
+    { gene: 'HTT', shows: 'quiet', graph: true },
+    { gene: 'ESR1', shows: 'quiet', graph: true },
     { gene: 'EGFR', shows: 'rows', graph: true, lanes: true },
-    { gene: 'GSTM1', shows: 'strip', lanes: true, opens: false },
+    { gene: 'HLA-A', shows: 'rows', graph: true, lanes: true },
+    { gene: 'MUC1', shows: 'rows', graph: true, lanes: true },
+    { gene: 'GSTM1', shows: 'wrong graph', lanes: true, opens: false },
     // of whose lanes one lost an end past a large gap, with the gene
     { gene: 'TPSAB1', shows: 'rows', graph: true, lanes: true },
     { gene: 'SIGLEC14', shows: 'rows', graph: true, lanes: true },
@@ -793,8 +788,7 @@ for (const key of Object.keys(WITHOUT_ROWS)) {
   }
 }
 
-// The page's answer, which mounts once the window is read, with its rows or its
-// strip, or of a locus with lanes of its own those. An error answers too.
+// The page's answer, which mounts once the window is read, with its rows, or of a locus with lanes of its own those. An error answers too.
 async function mapShown(page, { own }) {
   try {
     await page.waitForSelector(
@@ -814,45 +808,23 @@ async function mapShown(page, { own }) {
   }
 }
 
-// What the page answers at an example: the rows or the strip, the notes, the
-// graph. A strip's names count haplotypes, and so does the heading of GSTM1's
-// lanes, so `text` is without them
+// What the page answers at an example: the rows, the notes, the graph
 const answerState = page =>
   page.evaluate(() => {
     // the graph drawn from the walks, not a locus's figure of it (checkOwn)
     const img = document.querySelector(
       'figure.ui-graph:not(.ui-locus-figure) img',
     )
-    const strip = document.querySelector('.ui-differs')
-    const answer = document.querySelector('.ui-answer')?.cloneNode(true)
-    answer
-      ?.querySelectorAll('.ui-differs-name, .ui-lanes-fold > summary')
-      .forEach(e => {
-        e.remove()
-      })
     return {
       rows: document.querySelectorAll('.ui-lanes .ui-form-row').length,
       buttons: document.querySelectorAll('.ui-lanes .ui-lane-btn').length,
-      strip: strip && {
-        track: strip
-          .querySelector('.ui-track')
-          .getBoundingClientRect()
-          .toJSON(),
-        marks: [...strip.querySelectorAll('path')].filter(p =>
-          p.getAttribute('d'),
-        ).length,
-        names: [...strip.querySelectorAll('.ui-differs-name')].map(e => ({
-          text: e.textContent,
-          ...e.getBoundingClientRect().toJSON(),
-        })),
-      },
       lanes: document.querySelector('.ui-lanes-fold') !== null,
       refused: document.querySelector('.ui-refused')?.textContent,
       synteny: [...document.querySelectorAll('a')].some(a =>
         /multiway synteny/i.test(a.textContent),
       ),
       noGraph: document.querySelector('.ui-no-graph')?.textContent,
-      text: answer?.textContent ?? '',
+      text: document.querySelector('.ui-answer')?.textContent ?? '',
       hints: [...document.querySelectorAll('.ui-answer .ui-hint')].map(
         h => h.textContent,
       ),
@@ -871,18 +843,20 @@ function withoutRowsAs(answer) {
   const { reading } = answer
   return answer.wrongCopy
     ? 'wrong copy'
-    : isUnread(answer.region)
-      ? 'wide'
-      : !reading
-        ? 'an error'
-        : reading.panel && !reading.tooManyUnplaced
-          ? undefined
-          : reading.strip
-            ? 'strip'
-            : 'unlisted'
+    : answer.wrongGraph
+      ? 'wrong graph'
+      : isUnread(answer.region)
+        ? 'wide'
+        : !reading
+          ? 'an error'
+          : reading.tooManyUnplaced
+            ? 'unlisted'
+            : reading.panel
+              ? undefined
+              : 'quiet'
 }
 
-// What a page that shows nothing of its window must have: its own words, and the
+// What a page that shows no rows or graph of its window must have: its own words, and the
 // JBrowse button where it has a launch and only there
 function checkNothing(seen, want) {
   const says = want.nothing === 'wide' ? WIDE_WINDOW_NOTE : WRONG_COPY
@@ -894,8 +868,8 @@ function checkNothing(seen, want) {
     ...(want.launches === 0 && seen.opens
       ? ['has no launch and an "Open in JBrowse"']
       : []),
-    ...(seen.rows > 0 || seen.strip || seen.graph
-      ? ['draws rows, a strip or a graph where it shows nothing']
+    ...(seen.rows > 0 || seen.graph
+      ? ['draws rows or a graph where it shows nothing']
       : []),
     ...(seen.refused !== undefined || seen.noGraph !== undefined
       ? [`notes "${seen.refused ?? seen.noGraph}" where it shows nothing`]
@@ -903,37 +877,17 @@ function checkNothing(seen, want) {
   ]
 }
 
-const apart = (a, b) =>
-  a.right <= b.left ||
-  b.right <= a.left ||
-  a.bottom <= b.top + 1 ||
-  b.bottom <= a.top + 1
-
-// What a strip looks like: something drawn, and each name inside it, over no
-// other. Its page has the JBrowse button where it has a launch, and says of the
-// window neither that nothing draws there nor that it is too wide
-function checkStrip(seen, want) {
-  const { track, marks, names } = seen.strip
+// What a `quiet` page says where the JBrowse button is: that nothing draws there
+// where it has no launch, and else the button with no word of the window
+function checkWords(seen, want) {
+  const said = [NOTHING_DRAWS, WIDE_WINDOW_NOTE, WRONG_COPY].filter(words =>
+    seen.hints.includes(words),
+  )
+  const says = want.launches > 0 ? [] : [NOTHING_DRAWS]
   return [
-    ...(marks > 0 ? [] : ['its strip is empty']),
-    ...names
-      .filter(
-        n =>
-          n.left < track.left - 1 ||
-          n.right > track.right + 1 ||
-          n.top < track.top - 1 ||
-          n.bottom > track.bottom + 1,
-      )
-      .map(n => `its strip's name "${n.text}" runs out of it`),
-    ...names.flatMap((a, i) =>
-      names
-        .slice(i + 1)
-        .filter(b => !apart(a, b))
-        .map(b => `its strip's names "${a.text}" and "${b.text}" overlap`),
-    ),
-    ...[NOTHING_DRAWS, WIDE_WINDOW_NOTE, WRONG_COPY]
-      .filter(words => seen.hints.includes(words))
-      .map(words => `says "${words}" beside a strip`),
+    ...(said.join() === says.join()
+      ? []
+      : [`says "${said.join(' ')}", not "${says.join(' ')}"`]),
     ...(want.launches > 0 === seen.opens
       ? []
       : [
@@ -944,23 +898,20 @@ function checkStrip(seen, want) {
   ]
 }
 
-const list = labels => (labels.length > 0 ? labels.join(', ') : 'none')
-
 // What is said of a typed gene (TYPED), against the case its walks make and the
 // page
 function checkTyped(
-  { shows, names = [], graph = false, lanes = false, opens = true },
+  { shows, graph = false, lanes = false, opens = true },
   seen,
   want,
 ) {
-  const said = list((seen.strip?.names ?? []).map(n => n.text.split(' · ')[0]))
-  const { rows, strip, nothing } = want
-  const is = nothing ?? (rows ? 'rows' : strip ? 'strip' : 'unlisted')
+  const { rows, quiet, nothing } = want
+  const is = nothing ?? (rows ? 'rows' : quiet ? 'quiet' : 'unlisted')
   return [
     ...(is === shows
       ? []
       : [`its walks make it ${is}, and TYPED says ${shows}`]),
-    ...(shows === 'unlisted' || graph === seen.graph
+    ...(graph === seen.graph
       ? []
       : [`${seen.graph ? 'draws' : 'has no'} graph, against TYPED`]),
     ...(lanes === seen.lanes
@@ -969,17 +920,14 @@ function checkTyped(
     ...(opens === seen.opens
       ? []
       : [`${seen.opens ? 'opens' : 'does not open'} JBrowse, against TYPED`]),
-    ...(said === list(names)
-      ? []
-      : [`its strip names ${said}, not ${list(names)}`]),
   ]
 }
 
 // The two tests the page applies, read here: whether its reader has rows and a
 // tenth or more of the compared haplotypes aligned in the window are in none of
 // them, counted off the walk file, and whether the haplotypes the page then draws
-// fold within the worker's limit and, without rows, to READABLE_NODES or fewer,
-// branch and leave out under a tenth of the aligned haplotypes
+// fold within the worker's limit and, where rows are withheld, to READABLE_NODES or
+// fewer, branch and leave out under a tenth of the aligned haplotypes
 async function expectedCase(example) {
   const answer = await regionAnswer(DATASET, allExamples, example.region)
   const { region, reading } = answer
@@ -1001,7 +949,7 @@ async function expectedCase(example) {
         : [
             `is said to have ${saidAs ?? 'rows'}, but the page's reading has ${reads ?? 'rows'}`,
           ]
-  if (reads === 'wide' || reads === 'wrong copy') {
+  if (['wide', 'wrong copy', 'wrong graph'].includes(reads)) {
     return { nothing: reads, launches, unsaid }
   }
   const departures = await comparedForms(region)
@@ -1021,6 +969,7 @@ async function expectedCase(example) {
   const other = aligned.filter(h => !inRows.has(h)).length
   const tooMany = aligned.length > 0 && other >= UNPLACED_SHARE * aligned.length
   const rows = reading?.panel !== undefined && !tooMany
+  const quiet = reading !== undefined && !reading.panel && !tooMany
   const requested = reading
     ? rows
       ? graphHaplotypes(reading.matrixRows)
@@ -1030,30 +979,23 @@ async function expectedCase(example) {
     ? ((rows ? graphRow(reading.panel, region.chrom)?.haplotype : undefined) ??
       refusedPicks(reading, REFERENCE)[0])
     : undefined
-  const asksTooFew = !rows && graphLeavesOutMany(aligned, requested.haplotypes)
+  const asksTooFew =
+    tooMany && graphLeavesOutMany(aligned, requested.haplotypes)
   // a window with no launch draws no graph
-  const graph =
-    opening === undefined || asksTooFew || launches === 0
-      ? undefined
-      : await pageFold(region, requested, opening)
+  const asks = opening !== undefined && !asksTooFew && launches > 0
+  const graph = asks ? await pageFold(region, requested, opening) : undefined
   const shown =
     graph !== undefined &&
-    (rows ||
+    (!tooMany ||
       (graph.nodes.length <= READABLE_NODES &&
         showsAlternativePath(graph.edges) &&
         !graphLeavesOutMany(aligned, heldOf(graph))))
   return {
     rows,
-    // one counts who differs at each base, so not where nobody is aligned, the
-    // sequenced cells had cut their own DNA, or too many are in no row, unless their
-    // paths were held to the assemblies
-    strip:
-      !rows &&
-      reading !== undefined &&
-      aligned.length > 0 &&
-      (!tooMany || pathsHold(DATASET, region)) &&
-      !onCutInCells(DATASET, region),
+    quiet,
     graph: shown,
+    // the page says of a graph beside rows, or alone, that it is not drawn
+    refused: !tooMany && !shown && (rows || asks),
     launches,
     unsaid,
     other,
@@ -1111,8 +1053,6 @@ const refusedAs = value => e => {
   throw e
 }
 
-// Each of the four cases: rows iff the row test passes, the graph iff the
-// graph tests pass, and the note of the case
 // A locus whose lanes stand for it (`lanesAlone`): its figure drawn, where it
 // has one, its own
 // lanes open under it with every row, the JBrowse button, and nothing read off
@@ -1245,9 +1185,8 @@ async function checkOwn(page, own) {
 }
 
 function checkCase(seen, want) {
-  // with neither rows nor a strip, the page says that it lists no changes
   const note =
-    want.rows || want.strip
+    want.rows || want.quiet
       ? undefined
       : want.graph
         ? GRAPH_SHOWN_NOTE
@@ -1268,25 +1207,14 @@ function checkCase(seen, want) {
           `shows rows, though ${want.other} of ${want.aligned} aligned haplotypes are in no row`,
         ]
       : []),
-    ...(want.strip && !seen.strip
-      ? ['shows neither rows nor the strip of how many haplotypes differ']
-      : []),
-    ...(!want.strip && seen.strip
-      ? [
-          want.rows
-            ? 'shows a strip beside its rows'
-            : `shows a strip where the sequenced cells had cut their own DNA, or ${want.other} of ${want.aligned} aligned haplotypes are in no row and nothing holds their paths`,
-        ]
-      : []),
-    ...(want.strip && seen.strip ? checkStrip(seen, want) : []),
     ...(want.graph && !seen.graph
       ? [
-          `shows no graph, though the worker folds it and it has rows or ${READABLE_NODES} nodes or fewer`,
+          `shows no graph, though the worker folds it and none of its rows are withheld, or it has ${READABLE_NODES} nodes or fewer`,
         ]
       : []),
     ...(!want.graph && seen.graph
       ? [
-          `shows a graph, though it is refused, or without rows folds to over ${READABLE_NODES} nodes, offers no choice or leaves out a tenth of the aligned haplotypes`,
+          `shows a graph, though it is refused, or with its rows withheld folds to over ${READABLE_NODES} nodes, offers no choice or leaves out a tenth of the aligned haplotypes`,
         ]
       : []),
     ...(!want.rows && seen.synteny
@@ -1295,25 +1223,20 @@ function checkCase(seen, want) {
     ...(seen.refused === note
       ? []
       : [`notes "${seen.refused ?? 'nothing'}", not "${note ?? 'nothing'}"`]),
-    ...(want.rows && !want.graph && seen.noGraph !== NOT_DRAWN
+    ...(want.refused && seen.noGraph !== NOT_DRAWN
       ? [`graph refused with the note "${seen.noGraph}"`]
       : []),
-    ...((want.graph || !want.rows) && seen.noGraph !== undefined
-      ? [`says "${seen.noGraph}" of a graph it draws, or beside no rows`]
+    ...(!want.refused && seen.noGraph !== undefined
+      ? [`says "${seen.noGraph}" of a graph it draws or does not ask for`]
       : []),
+    ...(want.quiet ? checkWords(seen, want) : []),
     ...(!want.graph && /light it in the graph/i.test(seen.text)
       ? ['offers to light a row in a graph that is not drawn']
       : []),
     ...(!want.graph && seen.buttons > 0
       ? ['makes rows buttons with no graph to light']
       : []),
-    // the note over a strip read past the window asked says "the map reads on"
-    ...(!want.rows &&
-    /\brows?\b|\bmap\b/i.test(
-      want.strip
-        ? seen.text.replace(', so the map reads on to where', '')
-        : seen.text,
-    )
+    ...(!want.rows && /\brows?\b|\bmap\b/i.test(seen.text)
       ? ['has no rows but its answer names a row or the map']
       : []),
     ...(!want.rows && /\brows?\b/i.test(seen.alt)

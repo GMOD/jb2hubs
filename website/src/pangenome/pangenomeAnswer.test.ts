@@ -19,7 +19,6 @@ import {
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import {
   misreadIn,
-  onCutInCells,
   onWrongCopy,
   onWrongGraph,
   withWrongCopies,
@@ -301,16 +300,6 @@ test('a window where only the graph is wrong opens no graph and no JBrowse, and 
   assert.equal(fold(true, false)?.title, 'One haplotype of each row')
   assert.equal(fold(false)?.title, 'One haplotype of each row')
   assert.equal(fold(false)?.withoutRows, false)
-})
-
-test("the human page has no strip over the loci that a B cell cuts, ADAM6's among them", () => {
-  const cut = (chrom: string, start: number, end: number) =>
-    onCutInCells(HPRC_DATASET, { chrom, start, end })
-  assert.ok(cut('chr14', 105_959_728, 105_982_269))
-  assert.ok(cut('chr2', 88_857_300, 88_857_400))
-  assert.ok(cut('chr22', 22_234_785, 22_255_515))
-  assert.ok(!cut('chr14', 104_759_348, 104_805_748))
-  assert.ok(!cut('chr11', 5_215_463, 5_237_071))
 })
 
 test('a gene whose own window is withheld opens the lanes that draw it', () => {

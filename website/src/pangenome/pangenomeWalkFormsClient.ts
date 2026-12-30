@@ -6,7 +6,6 @@
 import { WALK_FORMS_DEADLINE_MS } from './pangenomeDeadlines.ts'
 import { workerClient } from './pangenomeWorkerClient.ts'
 
-import type { NamedPlace } from './pangenomeDiffers.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 import type { StructuralFormsResult } from './pangenomeSvStates.ts'
 import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
@@ -17,21 +16,11 @@ export interface WalkFormsRequest {
   // the haplotypes' paths, undefined where the dataset has none
   eventsUrl: string | undefined
   // whether to read the rows from those paths, and answer undefined where they
-  // lack what rows are made of. They lack the small changes that `strip` counts,
-  // so it isn't answered from them
+  // lack what rows are made of
   readsPaths: boolean
   // the dataset's, undefined where it has none
   movedCopiesUrl: string | undefined
   region: ParsedRegion
-  strip?: StripRequest
-}
-
-// What the strip of a page without rows needs beside the walks: the haplotypes
-// the graph misreads over a stretch, whom it leaves out as the rows do, and the
-// places it names
-export interface StripRequest {
-  misread: { start: number; end: number; haplotypes: string[] }[]
-  named: NamedPlace[]
 }
 
 export class WalkFormsTooSlow extends Error {

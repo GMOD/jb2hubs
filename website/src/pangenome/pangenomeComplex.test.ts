@@ -9,7 +9,6 @@ import {
   WRONG_COPY,
   alignedIn,
   answerParts,
-  asksGraph,
   compared,
   graphLeavesOutMany,
   graphRefused,
@@ -398,55 +397,8 @@ test("a refused window's picks are by name, whatever order its rows come in", ()
   )
 })
 
-test('a page without rows asks for a graph only where it would branch, and one with rows always', () => {
-  assert.equal(asksGraph(false, { branches: false }), false)
-  assert.equal(asksGraph(false, { branches: true }), true)
-  assert.equal(asksGraph(false, undefined), false)
-  assert.equal(asksGraph(true, { branches: false }), true)
-})
-
-test('a strip shows the changes, so its page does not say that they are not listed', () => {
-  const withheld = { unplaced: true, pending: false }
-  assert.equal(answerParts(withheld).note, NOT_LISTED)
-  assert.equal(answerParts({ ...withheld, strip: true }).note, undefined)
-  assert.equal(
-    answerParts({
-      unplaced: false,
-      strip: true,
-      pending: false,
-      error: refused,
-    }).note,
-    undefined,
-  )
-})
-
-// MCM3AP's would have 47 nodes and no row to light in them
-test('a page with a strip has a graph only where it reads alone', () => {
-  const graph = (drawing: Partial<Parameters<typeof answerParts>[0]>) =>
-    answerParts({
-      unplaced: false,
-      strip: true,
-      nodes: 25,
-      branches: true,
-      pending: false,
-      ...drawing,
-    }).graph
-  assert.equal(graph({}), true)
-  assert.equal(graph({ nodes: 26 }), false)
-  assert.equal(graph({ branches: false }), false)
-  assert.equal(graph({ leavesOutMany: true }), false)
-  // beside rows it stays
-  assert.equal(graph({ strip: false, nodes: 26 }), true)
-})
-
-// SRGAP2's window has no launch, and said that nothing draws there over its strip
-test('a page with no launch says why only where it shows neither rows nor a strip', () => {
-  const read = { reading: { strip: {} } }
-  assert.equal(nothingShown({}, false), NOTHING_DRAWS)
-  assert.equal(nothingShown({ wrongCopy: true }, false), WRONG_COPY)
-  assert.equal(nothingShown({}, true), undefined)
-  assert.equal(nothingShown(read, false), undefined)
-  assert.equal(nothingShown({ ...read, wrongGraph: true }, false), undefined)
-  // GSTM1 in a window too wide to read
-  assert.equal(nothingShown({ wrongGraph: true }, false), WRONG_COPY)
+test('a page with neither a launch nor rows says why', () => {
+  assert.equal(nothingShown({}), NOTHING_DRAWS)
+  assert.equal(nothingShown({ wrongCopy: true }), WRONG_COPY)
+  assert.equal(nothingShown({ wrongGraph: true }), WRONG_COPY)
 })

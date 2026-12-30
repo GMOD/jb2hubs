@@ -14,7 +14,6 @@ import {
   spreadOf,
 } from './pangenomeMarks.ts'
 
-import type { DiffersStrip } from './pangenomeDiffers.ts'
 import type { FormMark } from './pangenomeMarks.ts'
 
 // 1% of the haplotypes, and at least one: the smallest group worth its own
@@ -244,9 +243,6 @@ export interface StructuralFormsResult {
   aligned?: string[]
   // and those of them a gap leaves with no call over the floor or more of it
   gapped?: string[]
-  // walks only: what a page without rows shows (differsOfWalks)
-  strip?: DiffersStrip
-  branches?: boolean
 }
 
 export interface LeftOut {

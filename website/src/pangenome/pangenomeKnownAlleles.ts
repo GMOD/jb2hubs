@@ -6,15 +6,13 @@
 // beside the graph config.
 //
 // Every claim cites a paper whose abstract or text states it, checked on
-// PubMed; every span and carrier list was read off the dataset's sidecar, or for
-// an allele under 50 bp off its walks and dbSNP.
+// PubMed; every span and carrier list was read off the dataset's sidecar.
 
 import { bucketUrl, mirroredFile } from './pangenomeBucket.ts'
 import { gffAttributes } from './pangenomeGff3.ts'
 import { gains, isChange, sizeOf } from './pangenomeMarks.ts'
 
 import type { PangenomeDataset } from './pangenomeDataset.ts'
-import type { DiffersStrip, NamedPlace } from './pangenomeDiffers.ts'
 import type { FormMark, Owner } from './pangenomeMarks.ts'
 
 // How the map draws a haplotype that differs from the reference here, and
@@ -35,30 +33,6 @@ interface DrawnChange {
   without?: string
 }
 
-// An allele under 50 bp, which no row names. The strip of a page without rows
-// marks it over `start` to `end`, the reference's bases that it replaces, and
-// counts the haplotypes whose path has as many bases as `alt` there instead. A
-// path has no bases, so an entry goes in once every such haplotype's own
-// assembly is found to have `alt`
-interface SmallAllele {
-  // what the strip calls it, where the card has its whole name
-  label: string
-  dbSnp: string
-  // on the reference's strand, as dbSNP writes them
-  ref: string
-  alt: string
-  // haplotypes whose assembly has the allele where their own reads don't
-  notIn?: string[]
-}
-
-// A repeat that haplotypes have more or fewer copies of, `copies` on the
-// reference over `start` to `end`. The strip says how few and how many
-interface RepeatAllele {
-  label: string
-  unit: string
-  copies: number
-}
-
 export interface KnownAllele {
   id: string
   name: string
@@ -77,46 +51,8 @@ export interface KnownAllele {
   // Changes the box counts the rows' haplotypes with, named as here, which
   // the map does not rename: GSTM1's deletion and the copy beside it
   told?: DrawnChange[]
-  // One under 50 bp, which a page names on its strip and nowhere else
-  small?: SmallAllele | RepeatAllele
   citations: { label: string; url: string }[]
 }
-
-// The places of a sequence that its strip names, as the walks' reader asks for
-// them
-export const namedPlaces = (
-  alleles: readonly KnownAllele[],
-  chrom: string,
-): NamedPlace[] =>
-  alleles.flatMap(({ id, start, end, small, chrom: on }): NamedPlace[] =>
-    small === undefined || on !== chrom
-      ? []
-      : 'unit' in small
-        ? [
-            {
-              id,
-              start,
-              end,
-              repeat: { unitBp: small.unit.length, copies: small.copies },
-            },
-          ]
-        : [
-            {
-              id,
-              start,
-              end,
-              altLength: small.alt.length,
-              ...(small.notIn ? { notIn: small.notIn } : {}),
-            },
-          ],
-  )
-
-// The alleles a page tells of: each larger one in its window, and each small one
-// that its strip names, so none that nobody has and none on a page with rows
-export const allelesTold = (
-  alleles: readonly KnownAllele[],
-  strip?: DiffersStrip,
-) => alleles.filter(a => !a.small || strip?.named.some(n => n.id === a.id))
 
 export const overlapsAllele = (
   a: Pick<KnownAllele, 'chrom' | 'start' | 'end'>,
