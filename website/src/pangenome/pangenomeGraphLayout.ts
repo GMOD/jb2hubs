@@ -18,13 +18,15 @@ export const FOLD_BELOW_BP = 1000
 // force layout
 export const GRAPH_LAYOUTS = [
   {
+    // Named for what the picture does, not for the algorithm: "Stress" and
+    // "FMMM" said nothing to a reader
     value: 'stress',
-    label: 'Stress',
+    label: 'Reference straight',
     about: 'Force-directed, the reference held straight',
   },
   {
     value: 'fmmm',
-    label: 'FMMM',
+    label: 'Settled freely',
     about: "Force-directed, Bandage's own layout, settled freely",
   },
 ] as const
