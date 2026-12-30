@@ -29,6 +29,7 @@ export const TOMATO_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr3',
     start: 63_283_700,
     end: 63_287_000,
+    unlisted: true,
   },
 ]
 

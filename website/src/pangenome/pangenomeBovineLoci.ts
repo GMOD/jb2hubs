@@ -75,6 +75,7 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr22',
     start: 51_560_000,
     end: 51_650_000,
+    unlisted: true,
   },
   {
     id: 'bola-i',
@@ -84,6 +85,7 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr23',
     start: 28_605_000,
     end: 28_750_000,
+    unlisted: true,
   },
   {
     id: 'defb',

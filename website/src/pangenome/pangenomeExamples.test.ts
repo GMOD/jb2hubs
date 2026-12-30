@@ -9,10 +9,13 @@ import {
   HPRC_DATASET,
   MOUSE_DATASET,
   PANGENOME_DATASETS,
+  TOMATO_DATASET,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
 import { parseRegion } from './pangenomeRegion.ts'
 import { MAX_DETAIL_WINDOW_BP } from './pangenomeWindow.ts'
+
+import type { PangenomeDataset } from './pangenomeDataset.ts'
 
 test('a locus is an example under its own name, on its launch window', () => {
   const examples = pangenomeExamples(HPRC_DATASET)
@@ -50,6 +53,18 @@ test('a locus is an example under its own name, on its launch window', () => {
     description: 'Chromosome 4 knob inversion',
     region: 'Chr4:1,558,001-2,839,000',
   })
+})
+
+test('mouse, cattle and tomato suggest only the examples that show something', () => {
+  const labels = (d: PangenomeDataset) => pangenomeExamples(d).map(e => e.label)
+  assert.deepEqual(labels(MOUSE_DATASET), [
+    'Myo5a',
+    'Nnt',
+    'Agouti (a)',
+    'Pde6b (rd1)',
+  ])
+  assert.deepEqual(labels(BOVINE_DATASET), ['ASIP', 'POLLED', 'KIT'])
+  assert.deepEqual(labels(TOMATO_DATASET), ['CSR / FW11.3'])
 })
 
 test('a bare visit opens a clear map, not the noisiest', () => {

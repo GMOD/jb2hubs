@@ -39,6 +39,7 @@ export const MOUSE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr11',
     start: 70_970_500,
     end: 71_120_500,
+    unlisted: true,
   },
   {
     id: 'ly49',
@@ -64,6 +65,7 @@ export const MOUSE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr17',
     start: 35_470_000,
     end: 35_601_000,
+    unlisted: true,
   },
   {
     id: 'nnt',
@@ -82,6 +84,7 @@ export const MOUSE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr16',
     start: 97_230_000,
     end: 97_280_000,
+    unlisted: true,
   },
   {
     id: 'nonagouti',

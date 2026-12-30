@@ -383,7 +383,12 @@ test('a word of a label that is not one of its names opens no example', () => {
   assert.equal(label(MOUSE_DATASET, 'agouti'), 'Agouti (a)')
   assert.equal(label(BOVINE_DATASET, 'I'), undefined)
   assert.equal(label(BOVINE_DATASET, 'class'), undefined)
-  assert.equal(label(BOVINE_DATASET, 'bola class i'), 'BoLA class I')
+  // off the example list, and a typed name still opens it
+  assert.equal(label(BOVINE_DATASET, 'bola class i'), undefined)
+  assert.equal(
+    exampleFor(unlistedExamples(BOVINE_DATASET), 'bola class i')?.label,
+    'BoLA class I',
+  )
   assert.equal(label(HPRC_DATASET, '1q23.3'), undefined)
 })
 

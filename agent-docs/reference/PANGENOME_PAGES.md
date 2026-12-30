@@ -1055,6 +1055,14 @@ fixed panel was built for them on 2026-11-28 and dropped the same day; since
 graph. A typed window over one of these loci still gets a map, but at LPA, and,
 where it folds, a graph.
 
+**An example has to show something significant (2026-12-30).** Colin: "i dont
+think we need to plot or suggest apoe as an example if there is nothing
+significant to plot. that is a general rule, we are making showcases." By it
+cattle's BoLA class I and CATHL, mouse's H2-D, Nlrp1 and Mx1 and tomato's ENO
+are `unlisted`. Each still opens by name or window, but the gene lookup comes
+before an unlisted example, so Mx1 and ENO open their gene's own window, Nlrp1
+that of Nlrp1a and H2-D that of H2-D1.
+
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
 `pnpm check-pangenome-graphs <url> --dataset dog` checks the dog page. Dog's
@@ -1945,14 +1953,15 @@ lanes. The graph comes first because lanes above it put the graph 732 px down a
 
 ### Every dataset's examples are curated
 
-Fly offers ten named loci, mouse and Arabidopsis eight, cattle and dog seven and
-rice five, in `pangenomeFlyLoci.ts`, `pangenomeRiceLoci.ts`,
-`pangenomeMouseLoci.ts`, `pangenomeBovineLoci.ts`, `pangenomeDogLoci.ts` and
-`pangenomeArabidopsisLoci.ts`, beside HPRC's 19 in `pangenomeLoci.ts`. A
-catalogue derived by ranking each graph's coarse tier by segments per bubble
-(9f4a5aa removed it) found real places and labelled them "Gm10439 +10",
-"LOC790886" and "AT4G05215 +19". It never found a single-event locus (Nnt, Mx1,
-POLLED, RPM1), each one allele in a quiet window with a segment count of 3 to 9.
+Fly offers eight named loci, dog six, mouse four, cattle, Arabidopsis and rice
+three each, and tomato one, in `pangenomeFlyLoci.ts`, `pangenomeRiceLoci.ts`,
+`pangenomeMouseLoci.ts`, `pangenomeBovineLoci.ts`, `pangenomeDogLoci.ts`,
+`pangenomeTomatoLoci.ts` and `pangenomeArabidopsisLoci.ts`, beside HPRC's 11 in
+`pangenomeLoci.ts`. A catalogue derived by ranking each graph's coarse tier by
+segments per bubble (9f4a5aa removed it) found real places and labelled them
+"Gm10439 +10", "LOC790886" and "AT4G05215 +19". It never found a single-event
+locus (Nnt, Mx1, POLLED, RPM1), each one allele in a quiet window with a segment
+count of 3 to 9.
 
 Each curated window was measured on 2026-10-08 with ranged `tabix` reads of the
 dataset's published `.bubbles.bed.gz`, `.alleles.bed.gz` and
@@ -2105,7 +2114,7 @@ problems were in what the links showed, and each finding below is a rule in
   which `check-pangenome-graphs` holds it to.
 - **A dropped example stays in `PANGENOME_LOCI` as `unlisted`.** A typed window
   reads `graphCollapsed` and `callsetBlank` off the loci, so deleting a locus
-  gives a typed window back the launch that hangs. HPRC offers 19 examples.
+  gives a typed window back the launch that hangs. HPRC offers 11 examples.
 - **A window over 10 Mb opens no gene lane** (`MAX_GENE_LANE_BP`). The lane was
   a "Too many features" banner on 58 of 78 whole-chromosome launches, and the
   graph labels its own genes at that zoom.
