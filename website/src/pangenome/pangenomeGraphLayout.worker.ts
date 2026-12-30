@@ -327,8 +327,13 @@ function foldedRuns(runs: Parameters<typeof foldRuns>[0], name: string) {
 }
 
 // The window's genes as the figure pins them: on the reference as the graph
-// names it, each outlined over its whole span, since the page's genes carry
-// no exons.
+// names it, named and placed and with no exon, since the page's genes carry
+// none. An exon from the gene's start to its end said the opposite: it reads
+// as a single-exon gene, so the drawing outlined every stretch of node that
+// span crosses, and four gold boxes stood at GBA1's foot and three over HBA's
+// graph, marking where the span met a node boundary and nothing else. An empty
+// list is how the drawing is told there is no exon structure; a gene that has
+// one keeps its outline, on each node it crosses.
 const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
   referencePath
     ? genes.map(({ symbol, start, end }) => ({
@@ -337,7 +342,7 @@ const pinned = (genes: WindowGene[], referencePath: string | undefined) =>
         start,
         end,
         strand: 1,
-        exons: [{ start, end }],
+        exons: [],
       }))
     : []
 

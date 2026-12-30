@@ -341,12 +341,10 @@ test('the gene rows list a page\u2019s rows as the map under them does', () => {
     },
   } as unknown as RegionAnswer
   // the panel's own order, with the row that cites an allele left where it is
-  assert.deepEqual(syntenyLanes(answer, 'GRCh38').map(l => l.name), [
-    'No change of 50 bp or more',
-    'adds 14 kb',
-    'CYP2D6*5',
-    'adds 12 kb',
-  ])
+  assert.deepEqual(
+    syntenyLanes(answer, 'GRCh38').map(l => l.name),
+    ['No change of 50 bp or more', 'adds 14 kb', 'CYP2D6*5', 'adds 12 kb'],
+  )
 })
 
 test('a gene whose own window is withheld opens the lanes that draw it', () => {
