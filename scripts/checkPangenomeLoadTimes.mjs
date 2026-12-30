@@ -103,6 +103,9 @@ const shown = page =>
       note:
         document.querySelector('.ui-refused, .ui-no-graph')?.textContent ??
         undefined,
+      // "Nothing to plot here.", known only once the graph is folded, while the
+      // page says that it is cutting it: no note that has to come at once
+      nothing: document.querySelector('.ui-nothing')?.textContent ?? undefined,
       hint:
         document.querySelector(
           '.ui-answer > .ui-hint, .ui-answer-head .ui-hint',
@@ -118,7 +121,7 @@ const shown = page =>
 
 const drawn = s => [s.rows > 0, s.graph, s.ribbons].some(Boolean)
 const anything = s =>
-  drawn(s) || [s.note, s.hint, s.error].some(t => t !== undefined)
+  drawn(s) || [s.note, s.nothing, s.hint, s.error].some(t => t !== undefined)
 
 async function timeLocus(browser, locus) {
   const context = await browser.createBrowserContext()
@@ -184,6 +187,7 @@ async function timeLocus(browser, locus) {
       : []),
     ...(!drawn(state) &&
     state.note === undefined &&
+    state.nothing === undefined &&
     state.hint === undefined &&
     state.error === undefined
       ? ['ends with nothing drawn and no note']
@@ -216,6 +220,7 @@ for (const locus of loci) {
       r.graph ? 'graph' : undefined,
       r.ribbons ? 'ribbons' : undefined,
       r.note === undefined ? undefined : 'note',
+      r.nothing,
       r.hint === undefined ? undefined : 'hint',
     ]
       .filter(Boolean)

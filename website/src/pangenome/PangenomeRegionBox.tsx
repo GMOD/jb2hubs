@@ -19,11 +19,13 @@ import {
   syntenyLinkTitle,
 } from './pangenomeAnswer.ts'
 import {
+  NOTHING_TO_PLOT,
   SYNTENY_LINK,
   answerParts,
   graphLeavesOutMany,
   nothingShown,
   refusedPicks,
+  straightLine,
 } from './pangenomeComplex.ts'
 import { ANSWER_DEADLINE_MS, SLOW_READ_S } from './pangenomeDeadlines.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
@@ -35,7 +37,12 @@ import {
 } from './pangenomeGraphLayout.ts'
 import { referenceStretch } from './pangenomeLocusLanes.ts'
 import { graphRow, litRows } from './pangenomePanels.ts'
-import { formsErrorNote, readingStage, spoken } from './pangenomeProse.ts'
+import {
+  formsErrorNote,
+  graphCaption,
+  readingStage,
+  spoken,
+} from './pangenomeProse.ts'
 import { formatRegion } from './pangenomeRegion.ts'
 import { WIDE_WINDOW_NOTE, isUnread } from './pangenomeWindow.ts'
 
@@ -225,20 +232,36 @@ function Answer({
       graphPending={!lanesLead && graphPending}
     />
   )
-  const graph = graphed && (
-    <PangenomeGraph
-      region={region}
-      drawing={drawing}
-      layout={layout}
-      called={reading?.matrixRows.order ?? []}
-      notReadWhole={reading?.notReadWhole ?? []}
-      rowsFloorBp={shows.rows ? panel?.floorBp : undefined}
-      listed={shows.rows}
-      onLayout={setLayout}
-      onExpand={haplotype => {
-        setExpand([...expand, haplotype])
-      }}
-    />
+  // What the graph says of itself, whether it is drawn or would be a line
+  const captioned = {
+    rowsFloorBp: shows.rows ? panel?.floorBp : undefined,
+    listed: shows.rows,
+  }
+  const line =
+    graphShown &&
+    straightLine({ rows: panel !== undefined, unplaced, drawing: drawing.data })
+      ? drawing.data
+      : undefined
+  const graph = line ? (
+    <p className="ui-note ui-nothing">
+      {[NOTHING_TO_PLOT, graphCaption(line, captioned)].join(' ')}
+    </p>
+  ) : (
+    graphed && (
+      <PangenomeGraph
+        region={region}
+        drawing={drawing}
+        layout={layout}
+        called={reading?.matrixRows.order ?? []}
+        notReadWhole={reading?.notReadWhole ?? []}
+        {...captioned}
+        mayBeLine={!panel && !unplaced}
+        onLayout={setLayout}
+        onExpand={haplotype => {
+          setExpand([...expand, haplotype])
+        }}
+      />
+    )
   )
   return (
     <section className="ui-answer">

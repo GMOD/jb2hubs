@@ -13,12 +13,10 @@ import {
   readGroupsOf,
 } from './pangenomeGraphLayout.ts'
 import {
-  THREADS_CAPTION,
   abridgedSummary,
   bp,
-  foldCaption,
+  graphCaption,
   readGroupsText,
-  rowsOnlyCaption,
 } from './pangenomeProse.ts'
 import { Superseded } from './pangenomeWorkerClient.ts'
 
@@ -61,6 +59,7 @@ export default function PangenomeGraph({
   notReadWhole,
   rowsFloorBp,
   listed,
+  mayBeLine,
   onLayout,
   onExpand,
 }: {
@@ -75,21 +74,17 @@ export default function PangenomeGraph({
   // whether the window's changes are listed; where not, the graph counts no
   // haplotypes
   listed: boolean
+  // whether the page draws nothing should this come out as a straight line, so
+  // that it offers no layouts before it has
+  mayBeLine: boolean
   onLayout: (layout: GraphLayout) => void
   onExpand: (haplotype: string) => void
 }) {
   const { data, error, isLoading, failed } = drawing
   const drawn = data?.region ?? region
   const loc = `${drawn.chrom}:${drawn.start + 1}-${drawn.end}`
-  const caption =
-    data &&
-    [
-      foldCaption(data.foldedBelowBp, rowsFloorBp),
-      data.threadsShare && data.lit.length > 0 && THREADS_CAPTION,
-      listed && data.rowsOnly && rowsOnlyCaption(data.rowsOnly),
-    ]
-      .filter(Boolean)
-      .join(' ')
+  const undecided = mayBeLine && !data && !failed
+  const caption = data && graphCaption(data, { rowsFloorBp, listed })
   const lit =
     data && data.lit.length > 0
       ? `, lit in the colours of their rows: the haplotypes of the rows of ${data.lit.map(l => l.haplotype).join(', ')}`
@@ -103,26 +98,28 @@ export default function PangenomeGraph({
       className="ui-graph"
       aria-busy={isLoading}
     >
-      <p
-        className="ui-actions ui-graph-layouts"
-        role="group"
-        aria-label="Graph layout"
-      >
-        {GRAPH_LAYOUTS.map(({ value, label, about }) => (
-          <button
-            key={value}
-            type="button"
-            className="ui-chip-btn"
-            aria-pressed={value === layout}
-            title={about}
-            onClick={() => {
-              onLayout(value)
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </p>
+      {!undecided && (
+        <p
+          className="ui-actions ui-graph-layouts"
+          role="group"
+          aria-label="Graph layout"
+        >
+          {GRAPH_LAYOUTS.map(({ value, label, about }) => (
+            <button
+              key={value}
+              type="button"
+              className="ui-chip-btn"
+              aria-pressed={value === layout}
+              title={about}
+              onClick={() => {
+                onLayout(value)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </p>
+      )}
       {failed ? (
         <p className="ui-error">
           {error instanceof DOMException && error.name === 'TimeoutError'

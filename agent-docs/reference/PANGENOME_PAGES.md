@@ -806,9 +806,11 @@ where the haplotypes asked for already fall short, it is not asked for. A graph
 without rows is drawn from the haplotypes read whole there with no row lit,
 opening on the first of them by name, under "Changes here are not listed. The
 graph shows the paths haplotypes take here."; with no graph the note is "Changes
-here are not listed." alone. A window without rows has no Multiway synteny link.
-No note points to another view. A window with no compared haplotype aligned, as
-on a sequence the walk file lacks, is not judged by the row test.
+here are not listed." alone. A page that withholds no rows and has none says
+"Nothing to plot here." for a graph of one line ("A page without rows" below). A
+window without rows has no Multiway synteny link. No note points to another
+view. A window with no compared haplotype aligned, as on a sequence the walk
+file lacks, is not judged by the row test.
 
 A window with no launch (`graphCollapsed`: SRGAP2, DEFB, and a window over SMN
 that is not its example) draws no graph. Where it has rows, "The graph is not
@@ -938,16 +940,37 @@ What its map and graph say:
 
 ### A page without rows
 
-A row takes five haplotypes that share a change, so most typed genes have no
-rows: 28 of 40 well-known human genes on 2026-12-28. Where no haplotype's
-changes are shared by enough (no panel, as at APOE, BRCA1 and most of the
-genome), the page shows no map and no note, and draws its graph of the
-haplotypes read whole there at any node count, with no row lit. Where nothing
-differs by 1 kb or more that is one line with the gene's box, captioned "Changes
-under 1 kb are left out."; it may show a rare change that no row holds, as at
-ESR1. Where too many haplotypes are in no row, as at NTAN1 and LPA, the page
-says "Changes here are not listed." and has a graph only where that reads alone
+A row takes five haplotypes whose whole lists of changes in the window read
+alike (`minCarriersFor`, 1% of the panel), so most typed genes have no rows: 28
+of 40 well-known human genes on 2026-12-28. Such a page shows no map. What it
+shows is up to its graph, folded from the haplotypes read whole there:
+
+- **One straight line, as at APOE, HTT and BRCA1:** no graph and no layout
+  buttons. The page says "Nothing to plot here." and then the caption the graph
+  would have, "Changes under 1 kb are left out."
+- **A branch, loop or arch, as at HBB, ESR1 and GBA1:** the graph, at any node
+  count, with no row lit. It shows changes that no row holds.
+
+Where too many haplotypes are in no row, as at NTAN1 and LPA, the page says
+"Changes here are not listed." and has a graph only where that reads alone
 (above).
+
+**Nothing to plot, nothing plotted (2026-12-30).** Colin: "i dont think we need
+to plot or suggest apoe as an example if there is nothing significant to plot.
+that is a general rule, we are making showcases."
+
+- **The drawing itself says that it is a line** (`straightLine`, by the worker's
+  `branches`), so the page folds the graph before it has the words. On 184 pages
+  without rows, 137 human, 25 dog and 22 fly, it agreed with the lines of the
+  picture on every one. The test that the pages had on 29 December, read off the
+  walks' departures, was wrong on 8 of them (AKT1, CDRT15, KIF21A and SLAIN1
+  among them), so it did not come back
+- **The words are about the drawing alone.** The first sentence was "no change
+  of 1 kb or more is shared by five or more haplotypes", and it is false at
+  GBA1: five haplotypes add 21 kb at chr1:155,216,091, two of them have a second
+  change, and so no five lists are alike and there is no row. Its size was no
+  constant either: the rows' floor is 50 bp at APOE, and 10 kb in a window of
+  300 kb or more, as at ESR1
 
 **A page reads windows of up to 500 kb** (`MAX_READ_BP`), which hold 98.6% of
 human coding genes with 10 kb on either side. JBrowse still opens one over
@@ -1055,13 +1078,11 @@ fixed panel was built for them on 2026-11-28 and dropped the same day; since
 graph. A typed window over one of these loci still gets a map, but at LPA, and,
 where it folds, a graph.
 
-**An example has to show something significant (2026-12-30).** Colin: "i dont
-think we need to plot or suggest apoe as an example if there is nothing
-significant to plot. that is a general rule, we are making showcases." By it
-cattle's BoLA class I and CATHL, mouse's H2-D, Nlrp1 and Mx1 and tomato's ENO
-are `unlisted`. Each still opens by name or window, but the gene lookup comes
-before an unlisted example, so Mx1 and ENO open their gene's own window, Nlrp1
-that of Nlrp1a and H2-D that of H2-D1.
+**An example has to show something significant (2026-12-30)**, by the rule in "A
+page without rows": cattle's BoLA class I and CATHL, mouse's H2-D, Nlrp1 and Mx1
+and tomato's ENO are `unlisted`. Each still opens by name or window, but the
+gene lookup comes before an unlisted example, so Mx1 and ENO open their gene's
+own window, Nlrp1 that of Nlrp1a and H2-D that of H2-D1.
 
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.

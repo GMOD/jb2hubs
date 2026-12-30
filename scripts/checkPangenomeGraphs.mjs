@@ -32,7 +32,8 @@
 // the walk file. Its page has rows where the page's reader has any and under a
 // tenth of the compared haplotypes aligned in the window are in none of them. A
 // `quiet` one has none, since no change is shared by enough haplotypes: it has no
-// note and draws its graph, one line where nothing differs by 1 kb. On an
+// note and draws its graph, but where that is one straight line it says "Nothing to
+// plot here." and the graph's caption instead, with no layouts to pick. On an
 // `unlisted` one too many haplotypes are in no row, and it says so. The graph is
 // there where the page's worker folds the window and, on an `unlisted` page, the
 // fold has READABLE_NODES or fewer nodes, offers a haplotype a choice and holds all
@@ -43,8 +44,8 @@
 // names a row or the map, counts haplotypes, or lights rows in the graph
 //
 // It opens some genes by name as well, as a reader types them (TYPED), each held
-// to what is said there that its page shows: a graph alone (APOE), windows over 150
-// kb (EGFR, HTT, ESR1), GSTM1, whose graph alone is wrong and which has only lanes,
+// to what is said there that its page shows: nothing to plot (APOE), a graph alone
+// (GBA1), windows over 150 kb (EGFR, HTT, ESR1), GSTM1, whose graph alone is wrong and which has only lanes,
 // and pages that list no changes (ADAM6, NTAN1) or are too wide to read (DMD).
 //
 // On CFHR, RHD, HP, PRSS1 and GSTT1, and on the typed genes that have lanes, it
@@ -118,6 +119,7 @@ const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
   NOTHING_DRAWS,
+  NOTHING_TO_PLOT,
   NOT_DRAWN,
   NOT_LISTED,
   READABLE_NODES,
@@ -141,7 +143,7 @@ const { MAX_READ_BP, WIDE_WINDOW_NOTE, isUnread } =
 const { pangenomeExamples, unlistedExamples } = await site(
   'pangenomeExamples.ts',
 )
-const { referenceRowLabel } = await site('pangenomeProse.ts')
+const { foldCaption, referenceRowLabel } = await site('pangenomeProse.ts')
 const { referenceGapsIn } = await site('pangenomeReferenceGaps.ts')
 const { movedCopiesFile, movedCopiesReader } = await site(
   'pangenomeMovedCopies.ts',
@@ -723,7 +725,7 @@ const listed = await listing.evaluate(() =>
 await listing.close()
 // The examples whose pages legitimately list no rows, by `<dataset>/<example>`,
 // each with why: `quiet`, where no change is shared by enough haplotypes, so the
-// graph is drawn alone, but at SRGAP2, which has no launch; `unlisted`, where too
+// graph is drawn alone unless it is a line, but at SRGAP2, which has no launch; `unlisted`, where too
 // many are in no row (LPA, RPP5), which says that changes are not listed; `wide`, a
 // window over MAX_READ_BP, which opens in JBrowse only (the Arabidopsis knob at 1.28
 // Mb); `wrong copy`, a locus whose haplotypes the graph lines up with the wrong gene
@@ -750,9 +752,13 @@ const WITHOUT_ROWS = {
 // and whether it `opens` JBrowse. Said here for the same reason
 const TYPED = {
   hprc: [
-    { gene: 'APOE', shows: 'quiet', graph: true },
-    { gene: 'HTT', shows: 'quiet', graph: true },
+    { gene: 'APOE', shows: 'quiet' },
+    { gene: 'HTT', shows: 'quiet' },
+    { gene: 'BRCA1', shows: 'quiet' },
+    { gene: 'HBB', shows: 'quiet', graph: true },
     { gene: 'ESR1', shows: 'quiet', graph: true },
+    // five haplotypes add 21 kb, two of them with a second change, so no row
+    { gene: 'GBA1', shows: 'quiet', graph: true },
     { gene: 'EGFR', shows: 'rows', graph: true, lanes: true },
     { gene: 'HLA-A', shows: 'rows', graph: true, lanes: true },
     { gene: 'MUC1', shows: 'rows', graph: true, lanes: true },
@@ -824,6 +830,8 @@ const answerState = page =>
         /multiway synteny/i.test(a.textContent),
       ),
       noGraph: document.querySelector('.ui-no-graph')?.textContent,
+      nothing: document.querySelector('.ui-nothing')?.textContent,
+      layouts: document.querySelector('.ui-graph-layouts') !== null,
       text: document.querySelector('.ui-answer')?.textContent ?? '',
       hints: [...document.querySelectorAll('.ui-answer .ui-hint')].map(
         h => h.textContent,
@@ -984,8 +992,12 @@ async function expectedCase(example) {
   // a window with no launch draws no graph
   const asks = opening !== undefined && !asksTooFew && launches > 0
   const graph = asks ? await pageFold(region, requested, opening) : undefined
+  // one path, so nothing to plot
+  const line =
+    quiet && graph !== undefined && !showsAlternativePath(graph.edges)
   const shown =
     graph !== undefined &&
+    !line &&
     (!tooMany ||
       (graph.nodes.length <= READABLE_NODES &&
         showsAlternativePath(graph.edges) &&
@@ -994,8 +1006,9 @@ async function expectedCase(example) {
     rows,
     quiet,
     graph: shown,
+    line,
     // the page says of a graph beside rows, or alone, that it is not drawn
-    refused: !tooMany && !shown && (rows || asks),
+    refused: !tooMany && !shown && !line && (rows || asks),
     launches,
     unsaid,
     other,
@@ -1184,6 +1197,9 @@ async function checkOwn(page, own) {
   ]
 }
 
+// In the place of a graph that is one straight line
+const LINE_WORDS = `${NOTHING_TO_PLOT} ${foldCaption(FOLD_BELOW_BP)}`
+
 function checkCase(seen, want) {
   const note =
     want.rows || want.quiet
@@ -1228,6 +1244,14 @@ function checkCase(seen, want) {
       : []),
     ...(!want.refused && seen.noGraph !== undefined
       ? [`says "${seen.noGraph}" of a graph it draws or does not ask for`]
+      : []),
+    ...(seen.nothing === (want.line ? LINE_WORDS : undefined)
+      ? []
+      : [
+          `says "${seen.nothing ?? 'nothing'}" in a graph's place, not "${want.line ? LINE_WORDS : 'nothing'}"`,
+        ]),
+    ...(want.line && seen.layouts
+      ? ['offers layouts of a graph it does not draw']
       : []),
     ...(want.quiet ? checkWords(seen, want) : []),
     ...(!want.graph && /light it in the graph/i.test(seen.text)

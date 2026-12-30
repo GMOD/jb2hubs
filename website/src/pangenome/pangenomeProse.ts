@@ -6,6 +6,7 @@ import { formatRegion } from './pangenomeRegion.ts'
 import { STRUCTURAL_BP } from './pangenomeSvStates.ts'
 
 import type { FormsError, RegionAnswer } from './pangenomeAnswer.ts'
+import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { StructuralPanel } from './pangenomePanels.ts'
 import type { WalkFormsProgress } from './pangenomeWalkForms.ts'
 
@@ -62,6 +63,25 @@ export const rowsOnlyCaption = ({
   others: number
 }) =>
   `Drawn from the ${count(drawn, 'haplotype')} read here; with all ${(drawn + others).toLocaleString('en-US')} the graph is too large to draw.`
+
+// What stands under a graph, or beside the words that take the place of one that
+// would be a straight line
+export const graphCaption = (
+  {
+    foldedBelowBp,
+    threadsShare,
+    lit,
+    rowsOnly,
+  }: Pick<Drawn, 'foldedBelowBp' | 'threadsShare' | 'lit' | 'rowsOnly'>,
+  { rowsFloorBp, listed }: { rowsFloorBp?: number; listed: boolean },
+) =>
+  [
+    foldCaption(foldedBelowBp, rowsFloorBp),
+    threadsShare && lit.length > 0 && THREADS_CAPTION,
+    listed && rowsOnly && rowsOnlyCaption(rowsOnly),
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 export const abridgedSummary = (n: number) =>
   `${count(n, 'haplotype')} ${n === 1 ? 'is' : 'are'} drawn in part by length alone`

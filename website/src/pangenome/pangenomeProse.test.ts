@@ -7,6 +7,7 @@ import {
   abridgedSummary,
   bp,
   foldCaption,
+  graphCaption,
   readGroupsText,
   readingStage,
   referenceRowLabel,
@@ -163,5 +164,22 @@ test("the abridged walks are said to be drawn in part by length, the map's group
   assert.equal(
     readGroupsText({ called: 17, notReadWhole: 0, noCall: 91 }),
     '17 read here, 0 not read whole here and 91 unknown here',
+  )
+})
+
+test("a graph's caption is the same words whether it is drawn or is a line", () => {
+  const line = { foldedBelowBp: FOLD_BELOW_BP, threadsShare: false, lit: [] }
+  assert.equal(
+    graphCaption(line, { listed: true }),
+    'Changes under 1 kb are left out.',
+  )
+  const rowsOnly = { drawn: 5, others: 2 }
+  assert.equal(
+    graphCaption({ ...line, rowsOnly }, { listed: true }),
+    'Changes under 1 kb are left out. Drawn from the 5 haplotypes read here; with all 7 the graph is too large to draw.',
+  )
+  assert.equal(
+    graphCaption({ ...line, rowsOnly }, { listed: false }),
+    'Changes under 1 kb are left out.',
   )
 })

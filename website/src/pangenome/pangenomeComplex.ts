@@ -23,6 +23,9 @@ export const SYNTENY_LINK = 'Multiway synteny'
 export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
 export const NOT_DRAWN = 'The graph is not drawn here.'
+// In the place of a graph that would be one straight line (`straightLine`),
+// before the caption that it would have
+export const NOTHING_TO_PLOT = 'Nothing to plot here.'
 // In place of the JBrowse button where a window has no launch, over a
 // `graphCollapsed` locus of a dataset whose callset takes the bubbles launch's
 // place (regionLaunches), and no rows
@@ -169,6 +172,19 @@ export function showsAlternativePath(
   ])
   return links.some(l => l.from === l.to) || new Set(ends).size < ends.length
 }
+
+// Whether a page whose window was read has no rows, withholds none, and its
+// graph came out as one straight line. The drawing says so itself: a second test,
+// read off the walks, called 8 of 184 such pages wrong (2026-12-30)
+export const straightLine = ({
+  rows,
+  unplaced,
+  drawing,
+}: {
+  rows: boolean
+  unplaced: boolean
+  drawing?: { branches: boolean }
+}) => !rows && !unplaced && drawing?.branches === false
 
 // Whether a graph leaves out a tenth or more of the compared haplotypes
 // aligned in the window, by the row test's share

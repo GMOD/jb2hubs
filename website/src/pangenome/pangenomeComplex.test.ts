@@ -17,6 +17,7 @@ import {
   tooManyNodesAlone,
   refusedPicks,
   showsAlternativePath,
+  straightLine,
   tooManyUnplaced,
 } from './pangenomeComplex.ts'
 import { MAX_LANES } from './pangenomeLinks.ts'
@@ -401,4 +402,14 @@ test('a page with neither a launch nor rows says why', () => {
   assert.equal(nothingShown({}), NOTHING_DRAWS)
   assert.equal(nothingShown({ wrongCopy: true }), WRONG_COPY)
   assert.equal(nothingShown({ wrongGraph: true }), WRONG_COPY)
+})
+
+// APOE's graph is one line, GBA1's has two loops and an arch and no row
+test('a page plots nothing only without rows, with none withheld, once its graph came out as a line', () => {
+  const line = { rows: false, unplaced: false, drawing: { branches: false } }
+  assert.equal(straightLine(line), true)
+  assert.equal(straightLine({ ...line, drawing: { branches: true } }), false)
+  assert.equal(straightLine({ ...line, rows: true }), false)
+  assert.equal(straightLine({ ...line, unplaced: true }), false)
+  assert.equal(straightLine({ ...line, drawing: undefined }), false)
 })
