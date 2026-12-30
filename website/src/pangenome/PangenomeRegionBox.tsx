@@ -220,6 +220,10 @@ function Answer({
       graphPending={graphPending}
     />
   )
+  // Each haplotype's own genes come before the map of its rows and the graph,
+  // where they start open: they are what a visitor came to see (Colin,
+  // 2026-12-30). A fold that starts shut stays at the foot
+  const lanesLead = fold?.startsOpen === true
   const graph = graphed && (
     <PangenomeGraph
       region={region}
@@ -351,6 +355,8 @@ function Answer({
         </>
       ) : (
         <>
+          {panel && <KnownAlleles alleles={answer.alleles} />}
+          {lanesLead && lanes}
           {panel && (
             <>
               {answer.widenedFrom && (
@@ -361,7 +367,6 @@ function Answer({
                   where they end.
                 </p>
               )}
-              <KnownAlleles alleles={answer.alleles} />
               <PangenomeMap
                 region={region}
                 genes={graphGenes(answer)}
@@ -406,7 +411,7 @@ function Answer({
           {shows.graph
             ? graph
             : shows.note && <p className="ui-note ui-no-graph">{shows.note}</p>}
-          {lanes}
+          {!lanesLead && lanes}
         </>
       )}
     </section>
