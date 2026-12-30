@@ -7,7 +7,7 @@
   "scripts": {
     "prebuild": "pnpm run clean",
     "clean": "rimraf dist",
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/index.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'test/*.test.ts'"
   },
   "dependencies": {
