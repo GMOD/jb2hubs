@@ -1,7 +1,13 @@
 export interface PostSource {
   id: string
   body?: string
-  data: { title: string; date: string; description?: string; image?: string }
+  data: {
+    title: string
+    date: string
+    description?: string
+    image?: string
+    draft?: boolean
+  }
 }
 
 export interface PostImage {
@@ -30,6 +36,10 @@ export function postImages(body: string): PostImage[] {
 }
 
 export const postHref = (id: string) => `/blog/${id}/`
+
+// The posts the site builds: every one that is not a draft
+export const published = <T extends PostSource>(posts: T[]) =>
+  posts.filter(p => !p.data.draft)
 
 // Newest first, grouped by year. A post's thumbnail is its frontmatter image,
 // or else its first picture.

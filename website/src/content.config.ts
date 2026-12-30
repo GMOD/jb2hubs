@@ -14,6 +14,10 @@ const blog = defineCollection({
     // The blog index's thumbnail, when the post's first picture is not the one
     // to show.
     image: z.string().optional(),
+    // A post written before the tracks it links to are published. It is not
+    // built, so `checkBuiltLinks` never sees its dead links and main can be
+    // deployed as it stands. Take the flag off when the tracks are there.
+    draft: z.boolean().optional(),
   }),
 })
 

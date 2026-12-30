@@ -2,11 +2,11 @@
 import { getCollection } from 'astro:content'
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
-import { blogFeed } from '../../lib/blogPosts.ts'
+import { blogFeed, published } from '../../lib/blogPosts.ts'
 
 import '../../styles/ui.css'
 
-const years = blogFeed(await getCollection('blog'))
+const years = blogFeed(published(await getCollection('blog')))
 ---
 
 <Layout

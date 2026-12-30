@@ -3,9 +3,10 @@ import { getCollection, render } from 'astro:content'
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
 import PostContent from '../../components/PostContent.astro'
+import { published } from '../../lib/blogPosts.ts'
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog')
+  const posts = published(await getCollection('blog'))
   return posts.map(post => ({
     params: { id: post.id },
     props: { post },

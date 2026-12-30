@@ -6,6 +6,14 @@ description: >-
   called in 117 samples, with the boundaries that differ by tissue or blood cell
   type labelled. This tutorial reads them at MEIS1 and IKZF1.
 image: /blog-img/2026-12-28-tad-tracks/ikzf1-samples.png
+# Every view this post links to names tracks hg38's published config does not
+# have: hg38-tadsEncode-bigBed and its -summary, -share and -domains displays,
+# and hg38-encodeHic-heartLV. The config has only the per-experiment
+# hg38-tadsEncode_ENCSR* tracks and no Hi-C at all, so the links are dead and
+# the built-link check fails on them. The release of 30 December was built
+# without this post for that reason. Take this flag off once those tracks are
+# published, and the post builds again unchanged.
+draft: true
 ---
 
 A topologically associating domain (TAD) is a stretch of DNA that touches itself
