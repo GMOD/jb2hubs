@@ -443,16 +443,14 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   kb", and every other state is net: "15 kb shorter" at mouse nonagouti's site,
   and "17 kb longer" where the map named cattle KIT's repeats "20.6 kb replaced
   by 37.6 kb". A merged row is an insertion only where every record under it is.
-  The map draws a net change as a pale band over its site, keyed "shorter
-  sequence here" or "longer sequence here". A band that would draw under 4 px
-  wide, at the track's measured width, is a tick instead (`drawsAsTick`), green
-  with a dark edge longer and `#9b51d0` shorter, edge or fill 3:1 or more
-  against the track; the key shows its tick beside the band under the same
-  words. As a band, a gain at a 1 bp site was 3 px at 30% opacity, too faint to
-  see. Until then a state was an insertion at a REF under 50 bp, a deletion
-  where it left under 50 bp, and otherwise a replacement, and a deletion and an
-  insertion of one size nearby were a "realigned" shift (`pairShifts`): names
-  the sidecar cannot back.
+  The map draws a net change as a pale band over its site, keyed "shorter here"
+  or "longer here". A band or a skip that would draw under 4 px wide, at the
+  track's measured width, is a tick with a dark edge instead (`drawsAsTick`),
+  the edge 3:1 or more against the track. As a band, a gain at a 1 bp site was 3
+  px at 30% opacity, too faint to see. Until then a state was an insertion at a
+  REF under 50 bp, a deletion where it left under 50 bp, and otherwise a
+  replacement, and a deletion and an insertion of one size nearby were a
+  "realigned" shift (`pairShifts`): names the sidecar cannot back.
 - **Net changes placed and sized alike share a row as replacements did**: one
   direction, each side within a tenth or 50 bp. Rice PSTOL1's gains of 66–73 kb
   are one row, "66–73 kb longer".
@@ -483,15 +481,15 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   the "other forms" row. At SMN that is the commonest form, 97 of 366.
 - **No share is a population frequency**: HPRC is a panel chosen for diversity.
 - **Colours are those of JBrowse's synteny views** (Colin, 2026-12-31), as they
-  look on white at its ribbons' opacity of 0.3: insertion the pale yellow
-  `#ffffb2`, with a dark edge since it is 1:1 on white, and shorter sequence
-  purple, which is a deletion in an alignment coloured by strand. Longer
-  sequence is green. Inversion is `cornflowerblue` at that opacity too,
-  `#d0dffa`, with an edge at full strength, since most are narrow. Deletion
-  stays red, `#e41a1c`. "Unknown" is `#b9c0c6`, darker than it was, which beside
-  the rows' salmon a red-blind reader could not tell from it. JBrowse's variant
-  tracks keep their `svType` preset, purple and orange: the matrix in the map's
-  colours disagreed with the two callsets under it.
+  look on white at its ribbons' opacity of 0.3. What a haplotype adds, or has
+  more of, is the insertion's yellow, `#ffffb2`, with a dark edge in the map,
+  since it is 1:1 on white. What it skips, or has less of, is the purple of a
+  deletion in an alignment coloured by strand, `#e3bcfb`: skips were a solid
+  red, which stood out over everything else. An inversion is `#d0dffa`. The key
+  has one entry a colour, with what it means among the marks drawn: "skips, or
+  shorter here". "Unknown" is a pale grey, `#d5dade`. JBrowse's variant tracks
+  keep their `svType` preset, purple and orange: the matrix in the map's colours
+  disagreed with the two callsets under it.
 - **A window with no panel draws no map**: no sidecar, past `MAX_READ_BP`, or
   nothing informative ("A page without rows" below).
 
@@ -1150,11 +1148,10 @@ cited allele (`topLane`).
   −α3.7 · 29 haplotypes · HG00642#2" (`laneAbout`, sent after the address's
   `#`), then the display's own, the row's scale. It read "1 of 29" until
   2026-12-28, which reads as a frequency. A row of one haplotype gives no
-  number. The reference's heading is "Reference: GRCh38", the page's name for
-  it, where the display says hg38. The display writes the contig and its
-  coordinates after each name, and the lanes page prints the names alone
-  (`bareNamesCss`, as for SMN). The claims gate holds each heading and hover to
-  the walk file (`row-lane`).
+  number. The reference's heading is "Reference: hg38 (GRCh38)". The display
+  writes the contig and its coordinates after each name, and the lanes page
+  prints the names alone (`bareNamesCss`, as for SMN). The claims gate holds
+  each heading and hover to the walk file (`row-lane`).
 - **Under the lanes stands the map's own key** (2026-12-31), of the kinds of
   change the frame says it drew. What they draw of each gene is the Method
   fold's "Lanes" line (`laneGenes.drawn`). They do not show the display's own
@@ -1184,10 +1181,20 @@ cited allele (`topLane`).
   chr18:26,095,001-26,130,000), since its two sides were never seen to meet. One
   that is unknown for the list of moved copies does not: the haplotype walks on
   past it. A locus's own lanes keep the holes.
-- **Each row says what it is compared with**, "vs GRCh38" at its right end
-  (Colin, 2026-12-31). The key alone said it, and at TPSAB1, where three rows
-  one under the other are inverted and draw the gene the same way round, it was
-  unclear whether each was compared with the reference or with the row above.
+- **Each row says what it is compared with**: the display's own badge, "vs
+  hg38", after the row's name (Colin, 2026-12-31). The key alone said it, and at
+  TPSAB1, where three rows one under the other are inverted and draw the gene
+  the same way round, it was unclear whether each was compared with the
+  reference or with the row above. The rows and their key call GRCh38 hg38
+  (`rowsLabel`), and the reference's own row gives both names.
+- **The rows look as the display's own do** (Colin, 2026-12-31): no outline on a
+  band, and a stretch that nothing is aligned over is blank. That was a grey
+  shape, "unknown", which at TPSAB1 was most of two rows. The key says "no
+  alignment" where a row shows a blank 6 px wide or more (`longestBlank`), which
+  is also what a haplotype adds or skips past the map's window. A row takes 48
+  px: from 42 the display draws the genes on the two strands apart, and at 48 a
+  band is 22 px high. The reference's line above each row has no ticks
+  (`anchorTickXsAt`), since they had no number and ran into the genes' names.
 - **A lane is as far off the reference at one end as at the other**
   (`pxBalanced` in `laneInView.ts`), then slid until it is in view. The display
   lines a lane up at one end, and the triangle leaned to the other.
@@ -1195,15 +1202,19 @@ cited allele (`topLane`).
   where the lane is turned round** (Colin, 2026-12-31, `lanesConfig.ts`), so
   that the blue stands out. The bands were grey from 2026-12-28, when pale red
   above meant "shorter sequence here"; that is purple now, and the key says
-  "aligns to GRCh38" beside the salmon. A track with band colours of its own
-  keeps them, as C4's, PGA's, SMN's and AMY1's do.
+  "aligns to hg38" beside the salmon. A track with band colours of its own keeps
+  them, as C4's, PGA's, SMN's and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
-  one that the haplotype lacks. The display does that in three ways:
+  one that the haplotype lacks. The display does that in four ways:
   - It lines each lane up with the one above, which can push an end past the
     page's edge. PRSS2 was half off it on the haplotypes that add 20 kb beside
     it. The lanes page slides such a lane back until all of it is in view
-    (`laneInView.ts`), before it says that it is ready. A lane whose scale is
-    just short of it, by a tenth at most, stays cut by half of that at each end.
+    (`laneInView.ts`), before it says that it is ready.
+  - It scales a lane in steps, 1, 1.5, 2 and 3 times the reference's, and lets
+    one run a tenth past the page. At TPSAB1 a haplotype that matches 42 kb was
+    drawn at a scale that holds 39, without most of TPSB2. The page gives each
+    lane the scale that its match just fits in, and never one larger than the
+    reference's (`scaleToFit`, 2026-12-31).
   - It takes two stretches of a contig that lie a window apart for two places,
     and draws one. The 13 haplotypes that add 65 kb at HP, in a window of 50 kb,
     were drawn without HP. So the lanes open as wide as the most that a row adds
