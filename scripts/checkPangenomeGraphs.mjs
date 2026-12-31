@@ -130,6 +130,7 @@ const {
   showsAlternativePath,
 } = await site('pangenomeComplex.ts')
 const { graphRow } = await site('pangenomePanels.ts')
+const { groupName } = await site('pangenomeProse.ts')
 const { laneChanges, lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
@@ -209,6 +210,7 @@ async function walkFacts(example) {
     name: r.label === '' ? referenceRowLabel(panel, REFERENCE) : r.label,
     members: r.members,
     marks: r.marks,
+    cited: r.cited,
   }))
   const departures = new Map(
     (await comparedForms(region)).map(h => [h.haplotype, h]),
@@ -677,11 +679,13 @@ function viewProblems(map, state, facts, window) {
       : [
           `the map's rows are not those the walks give: ${map.rows.map(r => r.name).join('; ')} against ${rows.map(r => r.name).join('; ')}`,
         ]),
-    ...map.rows.flatMap((r, i) =>
-      r.group === `Group ${i + 1}`
+    // by its place, with the alleles a paper names in it: "Group 2 · CYP2D6*5"
+    ...map.rows.flatMap((r, i) => {
+      const group = groupName(i, sameRows ? rows[i].cited : [])
+      return r.group === group
         ? []
-        : [`row ${i + 1} is called "${r.group}"`],
-    ),
+        : [`row ${i + 1} is called "${r.group}", not "${group}"`]
+    }),
     ...counted,
     ...lighting,
   ]
@@ -753,6 +757,8 @@ const WITHOUT_ROWS = {
   'hprc/fcgr': 'wrong copy',
   'hprc/gstm1': 'wrong graph',
   'hprc/lpa': 'unlisted',
+  // its rows were of haplotypes that the graph misreads (`misreadOver`)
+  'hprc/mns': 'quiet',
   'hprc/srgap2': 'quiet',
 }
 
@@ -1368,13 +1374,16 @@ const onLane = ({ lane, at }) => `${lane.replace('#', '.')}=${at}`
 
 // The changes sent to the lanes that the frame neither draws nor says it left
 // out, where one the display no longer places as the page reads it would be. An
-// inversion is the display's own band, and what is unknown may lie off the lane.
+// inversion is the display's own band, what is unknown may lie off the lane, and a
+// stretch as long as the reference's is blank there, since nothing is aligned over
+// it and it is neither shorter nor longer (SIGLEC14).
 // One left out, as at PSTOL1, is printed and not failed on
+const NO_SHAPE = new Set(['inversion', 'uncalled', 'replacement even'])
 async function changesMissing(page, answer) {
   const sent = Object.entries(laneChanges(DATASET, answer)).flatMap(
     ([lane, made]) =>
       made
-        .filter(c => c.look !== 'inversion' && c.look !== 'uncalled')
+        .filter(c => !NO_SHAPE.has(c.look))
         .map(c => ({ lane, at: `${c.look}:${c.start}-${c.end}:${c.own}` })),
   )
   const frame = await (await page.$('.ui-lanes-frame'))?.contentFrame()
