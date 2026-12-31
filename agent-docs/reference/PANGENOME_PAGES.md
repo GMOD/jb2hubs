@@ -405,8 +405,8 @@ either. The other graphs have no walk file and keep the sidecar.
   (a sidecar deletion paired with an insertion of its size); walks make no such
   mark, and the sidecar cannot tell one, so the shift kind is gone.
 - **A tandem duplication is a mark of its own** (`duplication`), drawn over the
-  copied stretch in Set1 blue `#377eb8`. AMY1's extra gene copies read "dup
-  94.1kb".
+  copied stretch in orange `#ff7f00`, a copy's colour on the pages that count
+  them. AMY1's extra gene copies read "dup 94.1kb".
 
 Where the map reads the sidecar, it draws only what the sidecar supports:
 
@@ -438,15 +438,15 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   by 37.6 kb". A merged row is an insertion only where every record under it is.
   The map draws a net change as a pale band over its site, keyed "shorter
   sequence here" or "longer sequence here". A band that would draw under 4 px
-  wide, at the track's measured width, is a solid tick instead (`drawsAsTick`),
-  `#a860a8` longer and `#c86464` shorter, both 3:1 or more against the track and
-  the gene shade and lighter than insertion's `#800080` and deletion's
-  `#e41a1c`; the key shows its tick beside the band under the same words. As a
-  band, a gain at a 1 bp site was 3 px at 30% opacity, too faint to see. Until
-  then a state was an insertion at a REF under 50 bp, a deletion where it left
-  under 50 bp, and otherwise a replacement, and a deletion and an insertion of
-  one size nearby were a "realigned" shift (`pairShifts`): names the sidecar
-  cannot back.
+  wide, at the track's measured width, is a tick instead (`drawsAsTick`), pale
+  yellow with a dark edge longer and `#c86464` shorter, edge or fill 3:1 or more
+  against the track and the gene shade, and lighter than insertion's yellow and
+  deletion's `#e41a1c`; the key shows its tick beside the band under the same
+  words. As a band, a gain at a 1 bp site was 3 px at 30% opacity, too faint to
+  see. Until then a state was an insertion at a REF under 50 bp, a deletion
+  where it left under 50 bp, and otherwise a replacement, and a deletion and an
+  insertion of one size nearby were a "realigned" shift (`pairShifts`): names
+  the sidecar cannot back.
 - **Net changes placed and sized alike share a row as replacements did**: one
   direction, each side within a tenth or 50 bp. Rice PSTOL1's gains of 66–73 kb
   are one row, "66–73 kb longer".
@@ -476,9 +476,13 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   (`structuralPanel`), so the map and the launches agree; its haplotypes are in
   the "other forms" row. At SMN that is the commonest form, 97 of 366.
 - **No share is a population frequency**: HPRC is a panel chosen for diversity.
-- **Colours are the matrix's `svType` preset**: deletion `#e41a1c`, insertion
-  `#800080`, inversion `#ff7f00`. A replacement or net change is the pale red or
-  purple of its direction.
+- **Colours are those of JBrowse's synteny views** (Colin, 2026-12-31):
+  insertion yellow `#ffff00`, with a dark edge since yellow alone is 1.1:1 on
+  white, and inversion `cornflowerblue`, a reversed band's colour there and on
+  AMY1's and SMN's rows. Deletion stays red, `#e41a1c`. A replacement or net
+  change is the pale red or yellow of its direction. JBrowse's variant tracks
+  keep their `svType` preset, purple and orange: the matrix in the map's colours
+  disagreed with the two callsets under it, and yellow was faint on its grey.
 - **A window with no panel draws no map**: no sidecar, past `MAX_READ_BP`, or
   nothing informative ("A page without rows" below).
 
@@ -1161,11 +1165,11 @@ cited allele (`topLane`).
   row's largest change does not pass, the row is bare, since a reader takes a
   smaller one for it (rice PSTOL1). `check-pangenome-graphs` prints what is not
   drawn.
-- **A band between a lane and the reference is grey, and orange where the lane
-  is turned round** (2026-12-28, `lanesConfig.ts`). JBrowse's own colour for the
-  same way round is a pale red, which in the rows above means "shorter sequence
-  here". A track with band colours of its own keeps them, as C4's, PGA's, SMN's
-  and AMY1's do.
+- **A band between a lane and the reference is grey, and blue where the lane is
+  turned round** (2026-12-28, blue since 2026-12-31, `lanesConfig.ts`).
+  JBrowse's own colour for the same way round is a pale red, which in the rows
+  above means "shorter sequence here". A track with band colours of its own
+  keeps them, as C4's, PGA's, SMN's and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
   one that the haplotype lacks. The display does that in three ways:
   - It lines each lane up with the one above, which can push an end past the

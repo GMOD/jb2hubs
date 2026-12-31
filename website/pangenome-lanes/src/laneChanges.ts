@@ -5,20 +5,28 @@
 // alone says neither which it is nor how much of it the haplotype has. What each
 // change is comes from the page's own rows, never from the white.
 
-// How a change draws, by the class the map marks it with. An inversion has none:
-// the display's own band crosses there, in the same orange (`BANDS`)
+// How a change draws, by the class the map marks it with: yellow for what a
+// haplotype adds and blue for what is turned round, as in JBrowse's synteny
+// views. An inversion has no shape: the display's own band crosses there, in
+// the same blue (`BANDS`)
 export const CHANGE_FILLS: Readonly<Record<string, string>> = {
   deletion: '#e41a1c',
-  insertion: '#800080',
-  duplication: '#377eb8',
+  insertion: '#ffff00',
+  duplication: '#ff7f00',
   'replacement loss': 'rgb(228 26 28 / 30%)',
-  'replacement gain': 'rgb(128 0 128 / 30%)',
+  'replacement gain': 'rgb(255 255 0 / 30%)',
   uncalled: '#d3d8dc',
 }
+export const INVERSION_FILL = 'cornflowerblue'
 
-// One drawn as an outline, as the map has it
-export const CHANGE_OUTLINES: Readonly<Record<string, string>> = {
-  'replacement even': 'rgb(70 70 70 / 80%)',
+// The edge of one, where its fill alone is too near the white under it, or
+// where it has no fill
+export const CHANGE_EDGES: Readonly<
+  Record<string, { px: number; color: string }>
+> = {
+  insertion: { px: 1, color: '#9a7b00' },
+  'replacement gain': { px: 1, color: 'rgb(154 123 0 / 60%)' },
+  'replacement even': { px: 2, color: 'rgb(70 70 70 / 80%)' },
 }
 
 export const INVERSION = 'inversion'

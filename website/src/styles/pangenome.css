@@ -245,7 +245,9 @@
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
-/* Colors are the matrix's svType preset, so a change reads the same there. */
+/* Yellow for what is added and blue for what is turned round, as in JBrowse's
+   synteny views and the gene rows (`laneChanges.ts`). JBrowse's variant tracks
+   have colours and a key of their own. */
 .ui-mark {
   position: absolute;
   top: 0;
@@ -259,16 +261,18 @@
 .ui-mark.insertion {
   top: -2px;
   height: calc(100% + 4px);
-  width: 3px;
-  margin-left: -1px;
-  background: #800080;
+  min-width: 6px;
+  margin-left: -3px;
+  background: #ffff00;
+  border: 1px solid #9a7b00;
+  box-sizing: border-box;
 }
-/* Set1's blue, beside the preset's Set1 red and orange: the copied stretch. */
+/* The copied stretch, in the orange a copy has on the pages that count them. */
 .ui-mark.duplication {
-  background: #377eb8;
+  background: #ff7f00;
 }
 .ui-mark.inversion {
-  background: #ff7f00;
+  background: cornflowerblue;
 }
 /* No call over this stretch: grey, so it reads neither as the reference nor as
    missing. */
@@ -280,10 +284,12 @@
   background: rgb(228 26 28 / 30%);
 }
 .ui-mark.replacement.gain {
-  background: rgb(128 0 128 / 30%);
+  background: rgb(255 255 0 / 30%);
+  border: 1px solid rgb(154 123 0 / 60%);
+  box-sizing: border-box;
 }
-/* A band too narrow to see: a solid tick, 3:1 or more against the track and
-   gene shade, lighter than the insertion and deletion colours. */
+/* A band too narrow to see: a tick, its fill or its edge 3:1 or more against
+   the track and gene shade, lighter than the insertion and deletion colours. */
 .ui-mark.replacement.point {
   top: -2px;
   height: calc(100% + 4px);
@@ -291,7 +297,10 @@
   margin-left: -1px;
 }
 .ui-mark.replacement.gain.point {
-  background: #a860a8;
+  min-width: 6px;
+  margin-left: -3px;
+  background: #ffffc4;
+  border-color: #9a7b00;
 }
 .ui-mark.replacement.loss.point {
   background: #c86464;
@@ -352,6 +361,10 @@
   min-width: 3px;
   height: 12px;
   margin: 0;
+}
+.ui-legend .ui-mark.insertion,
+.ui-legend .ui-mark.replacement.gain.point {
+  min-width: 6px;
 }
 /* Under the gene rows, which run the width of the page: from its left edge */
 .ui-lanes-fold .ui-legend {

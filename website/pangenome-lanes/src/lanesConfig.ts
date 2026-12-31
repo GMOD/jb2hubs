@@ -10,6 +10,7 @@ import {
 } from 'hubtools/guards'
 import { lanePitch } from 'hubtools/lanePitch'
 
+import { INVERSION_FILL } from './laneChanges.ts'
 import { isUnder } from './urlUnder.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
@@ -19,15 +20,15 @@ const PLUGIN_ROOT = 'https://jbrowse.org/plugins/'
 const LANES_DISPLAY = 'MultiWaySyntenyDisplay'
 
 // In the page's rows red is what a haplotype skips, pale red a stretch that is
-// shorter there and orange an inversion. JBrowse's own band between two lanes
+// shorter there and blue an inversion. JBrowse's own band between two lanes
 // that run the same way is pale red too, and read as a loss; here it is grey,
-// and the rows' own orange where one of the two is turned round
+// and JBrowse's own blue where one of the two is turned round
 const BANDS = {
   encoding: {
     opacity: 1,
     color: {
       field: 'strand',
-      scale: { domain: ['1', '-1'], range: ['#ebebeb', '#ff7f00'] },
+      scale: { domain: ['1', '-1'], range: ['#ebebeb', INVERSION_FILL] },
     },
   },
 }

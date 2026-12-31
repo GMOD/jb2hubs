@@ -13,8 +13,8 @@ import { compareStructural, reaction } from 'mobx'
 import { createPortal } from 'react-dom'
 
 import {
+  CHANGE_EDGES,
   CHANGE_FILLS,
-  CHANGE_OUTLINES,
   INVERSION,
   UNKNOWN,
   laneSides,
@@ -476,8 +476,11 @@ function ChangeShapes({ shapes, undrawn }: DrawnChanges) {
               key={key}
               data-change={key}
               fill={CHANGE_FILLS[look] ?? 'none'}
-              stroke={CHANGE_OUTLINES[look]}
-              strokeWidth={CHANGE_OUTLINES[look] ? 2 : undefined}
+              stroke={CHANGE_EDGES[look]?.color}
+              strokeWidth={CHANGE_EDGES[look]?.px}
+              strokeLinejoin="round"
+              // under the fill, which it would hide on a narrow one
+              paintOrder="stroke"
               points={points}
             />
           ))}

@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import {
+  CHANGE_EDGES,
   CHANGE_FILLS,
-  CHANGE_OUTLINES,
+  INVERSION,
+  INVERSION_FILL,
   laneSides as sidesIn,
   leftBare,
 } from './laneChanges.ts'
@@ -158,19 +160,15 @@ test('each change is the colour the map under the rows gives it', () => {
     new URL('../../src/styles/pangenome.css', import.meta.url),
     'utf8',
   )
-  for (const [look, fill] of Object.entries(CHANGE_FILLS)) {
-    const [, rule] =
-      new RegExp(
-        `\\n\\.ui-mark\\.${look.replaceAll(' ', '\\.')} \\{([^}]*)\\}`,
-      ).exec(css) ?? []
-    assert.ok(rule?.includes(`background: ${fill};`), look)
+  const ruleOf = (look: string) =>
+    new RegExp(
+      `\\n\\.ui-mark\\.${look.replaceAll(' ', '\\.')} \\{([^}]*)\\}`,
+    ).exec(css)?.[1]
+  const fills = { ...CHANGE_FILLS, [INVERSION]: INVERSION_FILL }
+  for (const [look, fill] of Object.entries(fills)) {
+    assert.ok(ruleOf(look)?.includes(`background: ${fill};`), look)
   }
-  for (const [look, stroke] of Object.entries(CHANGE_OUTLINES)) {
-    assert.ok(
-      css.includes(
-        `.ui-mark.${look.replaceAll(' ', '.')} {\n  border: 2px solid ${stroke};`,
-      ),
-      look,
-    )
+  for (const [look, { px, color }] of Object.entries(CHANGE_EDGES)) {
+    assert.ok(ruleOf(look)?.includes(`border: ${px}px solid ${color};`), look)
   }
 })

@@ -92,7 +92,7 @@ test('the lanes show no key of their own and no ticks', () => {
   }
 })
 
-test('a band is grey, and orange where a lane is turned round, unless the track has colours of its own', () => {
+test('a band is grey, and blue where a lane is turned round, unless the track has colours of its own', () => {
   const color = (trackId: string, haplotype: string) => {
     const [display] =
       lanesConfig(served(), {
@@ -108,11 +108,11 @@ test('a band is grey, and orange where a lane is turned round, unless the track 
     /"range":(\[[^\]]*\])/.exec(JSON.stringify(json))?.[1]
   assert.equal(
     range(color('hprc_v2_1_walk_lanes', 'HG00126#2')),
-    '["#ebebeb","#ff7f00"]',
+    '["#ebebeb","cornflowerblue"]',
   )
   assert.notEqual(
     range(color('hprc_c4_copies', 'HG00438#1')),
-    '["#ebebeb","#ff7f00"]',
+    '["#ebebeb","cornflowerblue"]',
   )
 })
 
