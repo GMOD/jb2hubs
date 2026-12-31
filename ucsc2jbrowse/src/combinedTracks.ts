@@ -817,7 +817,7 @@ export function edgesTracks(
     type: 'MultiQuantitativeTrack',
     trackId: `${trackId}-share`,
     name: `${name}, % of samples`,
-    description: `Percent of samples with each boundary, by tissue, of those with calls on the chromosome. Edges within about 25 kb are one boundary.${colors}${leftOut} ${about}`,
+    description: `Percent of samples with each boundary, by tissue, of those with calls on the chromosome. Edges within about 25 kb are one boundary. JBrowse 4 draws the tissues over one another, so its bar is the highest of them and not the percent of all samples.${colors}${leftOut} ${about}`,
     ...common,
     adapter: csiAdapter(
       'BedGraphTabixAdapter',

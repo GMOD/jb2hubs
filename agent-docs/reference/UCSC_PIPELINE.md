@@ -900,8 +900,9 @@ A family with `edges` (`src/combinedEdges.ts`) makes two tracks, and up to four:
 - **The ticks and arcs tracks are in `config-staging.json` only**
   (`metadata.needsJBrowse5`, read by `withoutV5Only`): v4.3.0 has no row
   display, and the plain one caps at 40 sections. v4.3.0 opens the share track
-  behind "Force load", its organs overlaid; the setting that lifts that is one
-  main calls legacy.
+  behind "Force load", its organs overlaid, so its bar is the highest of them,
+  which the description says; the setting that lifts that is one main calls
+  legacy.
 - **The organs come from the composite's `metaDataUrl` table**, joined on
   `primaryKey`, the end of the subtrack's name. `<key>.groups.json` is written
   with the two files, so the config never names a row they lack.
