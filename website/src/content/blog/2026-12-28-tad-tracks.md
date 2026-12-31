@@ -24,11 +24,12 @@ find the two places for any point, follow the diagonals up from it to the top
 edge. A domain is a red triangle hanging from that edge, and a boundary is the
 pale notch between two triangles.
 
-![Hi-C map of heart around MEIS1 on hg38, under the boundary summary](/blog-img/2026-12-28-tad-tracks/meis1-heart.webp)
+![Hi-C map of heart around MEIS1 on hg38, under the boundary summary and the heart sample's domain](/blog-img/2026-12-28-tad-tracks/meis1-heart.webp)
 
-[Open this view](https://jbrowse.org/code/jb2/main/#config=https%3A%2F%2Fjbrowse.org%2Fucsc%2Fhg38%2Fconfig-staging.json&assembly=hg38&loc=chr2%3A65%2C900%2C000-67%2C100%2C000&tracks=hg38-ncbiRefSeqSelect,hg38-tadsEncode-bigBed-summary,hg38-encodeHic-heartLV)
+[Open this view](https://jbrowse.org/code/jb2/main/#config=https%3A%2F%2Fjbrowse.org%2Fucsc%2Fhg38%2Fconfig-staging.json&session=spec-%7B%22sessionTracks%22%3A%5B%7B%22type%22%3A%22FeatureTrack%22%2C%22trackId%22%3A%22heart-domains%22%2C%22name%22%3A%22Domains%20called%20in%20this%20heart%20sample%22%2C%22assemblyNames%22%3A%5B%22hg38%22%5D%2C%22adapter%22%3A%7B%22type%22%3A%22FromConfigAdapter%22%2C%22features%22%3A%5B%7B%22uniqueId%22%3A%22d0%22%2C%22refName%22%3A%22chr2%22%2C%22start%22%3A66425000%2C%22end%22%3A66575000%2C%22name%22%3A%22%22%7D%5D%7D%2C%22displays%22%3A%5B%7B%22type%22%3A%22LinearBasicDisplay%22%2C%22displayId%22%3A%22heart-domains-LinearBasicDisplay%22%2C%22height%22%3A80%2C%22encoding%22%3A%7B%22color%22%3A%7B%22value%22%3A%22%23555%22%7D%7D%7D%5D%7D%5D%2C%22views%22%3A%5B%7B%22type%22%3A%22LinearGenomeView%22%2C%22assembly%22%3A%22hg38%22%2C%22loc%22%3A%22chr2%3A65%2C900%2C000-67%2C100%2C000%22%2C%22tracks%22%3A%5B%22hg38-ncbiRefSeqSelect%22%2C%22hg38-tadsEncode-bigBed-summary%22%2C%7B%22trackId%22%3A%22heart-domains%22%2C%22type%22%3A%22LinearBasicDisplay%22%2C%22height%22%3A80%7D%2C%7B%22trackId%22%3A%22hg38-encodeHic-heartLV%22%2C%22type%22%3A%22LinearHicDisplay%22%2C%22height%22%3A300%7D%5D%7D%5D%7D)
 
-In heart, _MEIS1_ is in a small triangle with a pale notch on each side.
+In heart, _MEIS1_ is in a small triangle with a pale notch on each side. The
+gray box is the domain called in this heart sample, the base of the triangle.
 
 The **boundary summary** above the map has a bar for each boundary, as high as
 the percent of samples with the boundary:
@@ -43,8 +44,9 @@ the percent of samples with the boundary:
 Percents are of 93 samples. The other 24 have too few calls to compare or were
 lifted over from hg19.
 
-The two _MEIS1_ boundaries are labelled "less in blood". Hover the first one to
-see the counts: 2 of 25 blood samples have it, against 59 of the 68 others.
+The two _MEIS1_ boundaries are labelled "less in blood", meaning blood cells.
+Hover the first one to see the counts: 2 of 25 blood cell samples have it,
+against 59 of the 68 from other sources, such as heart.
 
 ## Compare T cells and B cells
 
