@@ -816,6 +816,80 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "HG002v1.1.HetSites",
+          "type": "bigBed 4",
+          "longLabel": "HG002 Heterozygous Sites",
+          "bigDataUrl": "contrib/T2TPrimates/pat.v1.1.hets.v1.0.bb",
+          "itemRgb": "on",
+          "priority": "81",
+          "maxWindowToDraw": "1000000",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/hetsitesDescription.html\">contrib/T2TPrimates/hetsitesDescription.html</a>",
+          "group": "var",
+          "shortLabel": "Het Sites in HG002",
+          "visibility": "hide",
+          "maxItems": "100"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCA_018852605.3-HG002v1.1.HetSites",
+      "description": "HG002 Heterozygous Sites",
+      "assemblyNames": ["GCA_018852605.3"],
+      "name": "Het Sites in HG002",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/pat.v1.1.hets.v1.0.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "HG002v1.1.Heterozygosity",
+          "type": "bigBed 9",
+          "longLabel": "Heterozygosity across the two HG002 haplotypes",
+          "bigDataUrl": "contrib/T2TPrimates/pat.v1.1.hets.v1.0.heatmap20k.9col.bb",
+          "itemRgb": "on",
+          "priority": "82",
+          "maxWindowToDraw": "20000000",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/hetsitesDescription.html\">contrib/T2TPrimates/hetsitesDescription.html</a>",
+          "group": "var",
+          "shortLabel": "Heterozygosity",
+          "visibility": "hide",
+          "maxItems": "200"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCA_018852605.3-HG002v1.1.Heterozygosity",
+      "description": "Heterozygosity across the two HG002 haplotypes",
+      "assemblyNames": ["GCA_018852605.3"],
+      "name": "Heterozygosity",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/pat.v1.1.hets.v1.0.heatmap20k.9col.bb"
+      },
+      "displayDefaults": {
+        "encoding": {
+          "color": {
+            "scale": {
+              "type": "identity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "HG002v1.1.PAT.repeatannots",
           "type": "bigRmsk 9 +",
           "longLabel": "HG002 RepeatMasker Elements from UConn",
@@ -1799,80 +1873,6 @@
           "tooltip": "jexl:`Window ${get(feature,'window')}<br>Window PC1,PC2: ${get(feature,'pca')}<br>Ancestry centroid: ${get(feature,'centroid')}<br>Confidence: ${get(feature,'score')}`"
         }
       ],
-      "displayDefaults": {
-        "encoding": {
-          "color": {
-            "scale": {
-              "type": "identity"
-            }
-          }
-        }
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "HG002v1.1.HetSites",
-          "type": "bigBed 4",
-          "longLabel": "HG002 Heterozygous Sites",
-          "bigDataUrl": "contrib/T2TPrimates/pat.v1.1.hets.v1.0.bb",
-          "itemRgb": "on",
-          "priority": "81",
-          "maxWindowToDraw": "1000000",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/hetsitesDescription.html\">contrib/T2TPrimates/hetsitesDescription.html</a>",
-          "group": "var",
-          "shortLabel": "Het Sites in HG002",
-          "visibility": "hide",
-          "maxItems": "100"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCA_018852605.3-HG002v1.1.HetSites",
-      "description": "HG002 Heterozygous Sites",
-      "assemblyNames": ["GCA_018852605.3"],
-      "name": "Het Sites in HG002",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/pat.v1.1.hets.v1.0.bb"
-      },
-      "displayDefaults": {
-        "encoding": {
-          "color": {
-            "scale": {
-              "type": "identity"
-            }
-          }
-        }
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "HG002v1.1.Heterozygosity",
-          "type": "bigBed 9",
-          "longLabel": "Heterozygosity across the two HG002 haplotypes",
-          "bigDataUrl": "contrib/T2TPrimates/pat.v1.1.hets.v1.0.heatmap20k.9col.bb",
-          "itemRgb": "on",
-          "priority": "82",
-          "maxWindowToDraw": "20000000",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/hetsitesDescription.html\">contrib/T2TPrimates/hetsitesDescription.html</a>",
-          "group": "var",
-          "shortLabel": "Heterozygosity",
-          "visibility": "hide",
-          "maxItems": "200"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCA_018852605.3-HG002v1.1.Heterozygosity",
-      "description": "Heterozygosity across the two HG002 haplotypes",
-      "assemblyNames": ["GCA_018852605.3"],
-      "name": "Heterozygosity",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/018/852/605/GCA_018852605.3/contrib/T2TPrimates/pat.v1.1.hets.v1.0.heatmap20k.9col.bb"
-      },
       "displayDefaults": {
         "encoding": {
           "color": {

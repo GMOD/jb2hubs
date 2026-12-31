@@ -2879,6 +2879,62 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "access",
+          "mouseOverField": "name",
+          "type": "bigBed 3",
+          "longLabel": "Short Read Accessibility Mask",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.accessibility_mask.bb",
+          "priority": "81",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/accessibilityMask.html\">contrib/T2TPrimates/accessibilityMask.html</a>",
+          "group": "var",
+          "shortLabel": "SR Accessibility",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-access",
+      "description": "Short Read Accessibility Mask",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "SR Accessibility",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.accessibility_mask.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028885655.2-access-LinearBasicDisplay",
+          "tooltip": "jexl:get(feature,'name')"
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varPonAbe",
+          "longLabel": "Sumatran Orangutan",
+          "parent": "variant",
+          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.pri.sumatran_orangutan.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
+          "group": "var",
+          "shortLabel": "Sumatran O.",
+          "visibility": "squish"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028885655.2-varPonAbe",
+      "description": "Sumatran Orangutan",
+      "assemblyNames": ["GCF_028885655.2"],
+      "name": "VariantCall - Sumatran O.",
+      "type": "VariantTrack",
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.pri.sumatran_orangutan.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "windowMasker",
           "shortLabel": "WM + SDust",
           "longLabel": "Genomic Intervals Masked by WindowMasker + SDust",
@@ -3188,62 +3244,6 @@
       "adapter": {
         "type": "BigWigAdapter",
         "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0_RepliSeq_v1.0.bw"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "access",
-          "mouseOverField": "name",
-          "type": "bigBed 3",
-          "longLabel": "Short Read Accessibility Mask",
-          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.accessibility_mask.bb",
-          "priority": "81",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/accessibilityMask.html\">contrib/T2TPrimates/accessibilityMask.html</a>",
-          "group": "var",
-          "shortLabel": "SR Accessibility",
-          "visibility": "hide"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028885655.2-access",
-      "description": "Short Read Accessibility Mask",
-      "assemblyNames": ["GCF_028885655.2"],
-      "name": "SR Accessibility",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.accessibility_mask.bb"
-      },
-      "displays": [
-        {
-          "type": "LinearBasicDisplay",
-          "displayId": "GCF_028885655.2-access-LinearBasicDisplay",
-          "tooltip": "jexl:get(feature,'name')"
-        }
-      ]
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "varPonAbe",
-          "longLabel": "Sumatran Orangutan",
-          "parent": "variant",
-          "bigDataUrl": "contrib/T2TPrimates/mPonAbe1_v2.0.pri.sumatran_orangutan.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
-          "group": "var",
-          "shortLabel": "Sumatran O.",
-          "visibility": "squish"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028885655.2-varPonAbe",
-      "description": "Sumatran Orangutan",
-      "assemblyNames": ["GCF_028885655.2"],
-      "name": "VariantCall - Sumatran O.",
-      "type": "VariantTrack",
-      "adapter": {
-        "type": "VcfTabixAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/885/655/GCF_028885655.2/contrib/T2TPrimates/mPonAbe1_v2.0.pri.sumatran_orangutan.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
       }
     }
   ],

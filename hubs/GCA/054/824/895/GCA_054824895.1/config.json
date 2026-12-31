@@ -17,6 +17,7 @@
             "chromSizes": "GCA_054824895.1.chrom.sizes.txt",
             "chromAliasBb": "GCA_054824895.1.chromAlias.bb",
             "chromAuthority": "ucsc",
+            "codonTable": "CM139544.1=2",
             "organism": "mLeoRos1.hap1 Jan. 2026",
             "defaultPos": "CM139520.1:71981734-71991734",
             "scientificName": "Leontopithecus rosalia",
@@ -152,38 +153,41 @@
     {
       "metadata": {
         "ucsc": {
-          "track": "gc5Base",
+          "track": "gcOnFly",
           "shortLabel": "GC Percent",
           "longLabel": "GC Percent in 5-Base Windows",
           "group": "map",
           "visibility": "dense",
+          "type": "bigWig 0 100",
+          "bigDataUrl": "bbi/GCA_054824895.1_mLeoRos1.hap1.gcOnFly.bw",
+          "gcOnFlyMaxDensity": "50000",
+          "syntheticTrack": "on",
+          "calcWinSize": "5",
           "autoScale": "Off",
+          "viewLimits": "30:70",
           "maxHeightPixels": "128:36:16",
           "graphTypeDefault": "Bar",
           "gridDefault": "OFF",
           "windowingFunction": "Mean",
           "color": "0,0,0",
           "altColor": "128,128,128",
-          "viewLimits": "30:70",
-          "type": "bigWig 0 100",
-          "bigDataUrl": "bbi/GCA_054824895.1_mLeoRos1.hap1.gc5Base.bw",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/054/824/895/GCA_054824895.1/html/GCA_054824895.1_mLeoRos1.hap1.gc5Base\">html/GCA_054824895.1_mLeoRos1.hap1.gc5Base</a>"
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/054/824/895/GCA_054824895.1/html/GCA_054824895.1_mLeoRos1.hap1.gcOnFly\">html/GCA_054824895.1_mLeoRos1.hap1.gcOnFly</a>"
         }
       },
       "category": ["Mapping and Sequencing"],
-      "trackId": "GCA_054824895.1-gc5Base",
+      "trackId": "GCA_054824895.1-gcOnFly",
       "description": "GC Percent in 5-Base Windows",
       "assemblyNames": ["GCA_054824895.1"],
       "name": "GC Percent",
       "type": "QuantitativeTrack",
       "adapter": {
         "type": "BigWigAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/054/824/895/GCA_054824895.1/bbi/GCA_054824895.1_mLeoRos1.hap1.gc5Base.bw"
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/054/824/895/GCA_054824895.1/bbi/GCA_054824895.1_mLeoRos1.hap1.gcOnFly.bw"
       },
       "displays": [
         {
           "type": "LinearWiggleDisplay",
-          "displayId": "GCA_054824895.1-gc5Base-LinearWiggleDisplay",
+          "displayId": "GCA_054824895.1-gcOnFly-LinearWiggleDisplay",
           "encoding": {
             "y": {
               "field": "score",
@@ -273,6 +277,32 @@
           "displayId": "GCA_054824895.1-repeatMasker-LinearBasicDisplay"
         }
       ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "repeatModeler",
+          "shortLabel": "RepeatModeler",
+          "longLabel": "RepeatModeler Repetitive Elements",
+          "type": "bigRmsk 9 +",
+          "visibility": "hide",
+          "group": "varRep",
+          "bigDataUrl": "bbi/GCA_054824895.1_mLeoRos1.hap1.rModel.bb",
+          "xrefDataUrl": "bbi/GCA_054824895.1_mLeoRos1.hap1.rModel.align.bb",
+          "maxWindowToDraw": "5000000",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCA/054/824/895/GCA_054824895.1/html/GCA_054824895.1_mLeoRos1.hap1.repeatModeler\">html/GCA_054824895.1_mLeoRos1.hap1.repeatModeler</a>"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCA_054824895.1-repeatModeler",
+      "description": "RepeatModeler Repetitive Elements",
+      "assemblyNames": ["GCA_054824895.1"],
+      "name": "RepeatModeler",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCA/054/824/895/GCA_054824895.1/bbi/GCA_054824895.1_mLeoRos1.hap1.rModel.bb"
+      }
     },
     {
       "metadata": {
