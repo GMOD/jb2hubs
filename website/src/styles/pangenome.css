@@ -299,9 +299,9 @@
   border: 1px solid #a08a2a;
   box-sizing: border-box;
 }
-/* A band too narrow to see: a tick, its fill or its edge 3:1 or more against
-   the track and gene shade, lighter than the insertion and deletion colours. */
-.ui-mark.replacement.point {
+/* A block too narrow to see: a tick, its edge 3:1 or more against the track and
+   gene shade. */
+.ui-mark.point {
   top: -2px;
   height: calc(100% + 4px);
   width: 3px;
@@ -311,8 +311,12 @@
   min-width: 6px;
   margin-left: -3px;
 }
+.ui-mark.deletion.point,
 .ui-mark.replacement.loss.point {
-  background: #9b51d0;
+  min-width: 6px;
+  margin-left: -3px;
+  border: 1px solid #9b51d0;
+  box-sizing: border-box;
 }
 .ui-mark.replacement.even {
   border: 2px solid rgb(70 70 70 / 80%);
@@ -363,17 +367,10 @@
   height: 10px;
   margin: 0;
 }
-.ui-legend .ui-mark.insertion,
-.ui-legend .ui-mark.replacement.point {
-  top: auto;
-  width: 3px;
-  min-width: 3px;
+.ui-legend .ui-mark.insertion {
+  width: 6px;
   height: 12px;
   margin: 0;
-}
-.ui-legend .ui-mark.insertion,
-.ui-legend .ui-mark.replacement.gain.point {
-  min-width: 6px;
 }
 /* Under the gene rows, which run the width of the page: from its left edge */
 .ui-lanes-fold .ui-legend .ui-mark.insertion {

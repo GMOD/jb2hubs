@@ -8,8 +8,8 @@ import { asMuchReplaced } from './pangenomePanels.ts'
 import type { FormMark } from './pangenomeMarks.ts'
 import type { ParsedRegion } from './pangenomeRegion.ts'
 
-// A pale band narrower than this many pixels draws as a solid tick in its own
-// colour: as a band, a gain at a 1 bp site was 3 px at 30% opacity.
+// A pale block narrower than this many pixels draws as a tick with an edge: a
+// gain at a 1 bp site was 3 px at 30% opacity.
 export const TICK_UNDER_PX = 4
 
 const banded = (m: FormMark) => m.kind === 'replacement' || m.kind === 'net'
@@ -18,7 +18,9 @@ export const drawsAsTick = (
   m: FormMark,
   region: ParsedRegion,
   trackPx: number,
-) => banded(m) && placement(m, region).width * trackPx < TICK_UNDER_PX
+) =>
+  (banded(m) || m.kind === 'deletion') &&
+  placement(m, region).width * trackPx < TICK_UNDER_PX
 
 export function markLook(m: FormMark, tick = false) {
   const band = `replacement ${gains(m) ? 'gain' : 'loss'}`
@@ -28,7 +30,9 @@ export function markLook(m: FormMark, tick = false) {
       ? tick
         ? `${band} point`
         : band
-      : m.kind
+      : m.kind === 'deletion' && tick
+        ? 'deletion point'
+        : m.kind
 }
 
 // `colour` is that of the look that stands for it in the key. A skip and a
@@ -37,6 +41,7 @@ export function markLook(m: FormMark, tick = false) {
 // a skip and an addition each coming to a point
 const LEGEND = [
   { look: 'deletion', colour: 'deletion', says: 'skips' },
+  { look: 'deletion point', colour: 'deletion', says: 'skips' },
   { look: 'replacement loss', colour: 'deletion', says: 'shorter here' },
   { look: 'replacement loss point', colour: 'deletion', says: 'shorter here' },
   { look: 'insertion', colour: 'insertion', says: 'adds' },

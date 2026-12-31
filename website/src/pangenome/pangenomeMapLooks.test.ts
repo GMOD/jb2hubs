@@ -22,7 +22,7 @@ test('a mark is drawn over its site, a skip its own length, added sequence at a 
 
 // KIT on an 800 px track: the long allele's +6.9 kb at a 1 bp site, and the
 // repeats' 20.6 kb site 17 kb longer or 21 kb shorter
-test('a band under 4 px draws as a tick in its own colour, whichever way it goes', () => {
+test('a block under 4 px draws as a tick, whichever way it goes', () => {
   const gain = net(70_052_678, 70_052_679, 6900)
   const loss = net(70_052_678, 70_052_679, -60)
   const wide = net(70_099_507, 70_120_129, 17_000)
@@ -33,6 +33,14 @@ test('a band under 4 px draws as a tick in its own colour, whichever way it goes
   assert.equal(markLook(gain, true), 'replacement gain point')
   assert.equal(markLook(loss, true), 'replacement loss point')
   assert.equal(markLook(wide), 'replacement gain')
+  const skip = sizedChange(
+    'deletion',
+    { site: 0, start: 70_060_000, end: 70_060_100 },
+    -100,
+  )
+  assert.ok(drawsAsTick(skip, region, 800))
+  assert.equal(markLook(skip, true), 'deletion point')
+  assert.equal(markLook(skip), 'deletion')
   assert.ok(
     !drawsAsTick(
       sizedChange(
