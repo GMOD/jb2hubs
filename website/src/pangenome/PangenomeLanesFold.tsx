@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { lanesMessageFrom } from '../../pangenome-lanes/src/lanesMessages.ts'
+import {
+  coloursEnvelope,
+  lanesMessageFrom,
+} from '../../pangenome-lanes/src/lanesMessages.ts'
 import PangenomeLegend from './PangenomeLegend.tsx'
 import {
   LANES_DEADLINE_MS,
@@ -17,6 +20,8 @@ interface LanesFrameProps {
   src: string
   launchUrl?: string
   expectedHeight: number
+  // the squares its rows' names have, which a click on the map changes
+  colours?: Readonly<Record<string, string>>
 }
 
 function ReadingLanes() {
@@ -62,6 +67,7 @@ function LanesFrame({
   src,
   launchUrl,
   expectedHeight,
+  colours,
   onState,
 }: LanesFrameProps & { onState: (state: LanesFrameState) => void }) {
   const [srcWhenOpened] = useState(src)
@@ -90,6 +96,16 @@ function LanesFrame({
   useEffect(() => {
     onState(state)
   }, [onState, state])
+  const { phase } = state
+  const painted = JSON.stringify(colours ?? {})
+  useEffect(() => {
+    if (phase === 'ready') {
+      frame.current?.contentWindow?.postMessage(
+        coloursEnvelope(painted),
+        window.location.origin,
+      )
+    }
+  }, [phase, painted])
   return state.phase === 'failed' ? (
     <p className="ui-note">
       {state.why}{' '}
@@ -124,6 +140,7 @@ export default function PangenomeLanesFold({
   title,
   about,
   reference,
+  aligned,
   startsOpen = false,
   graphPending = false,
   ...frame
@@ -132,6 +149,7 @@ export default function PangenomeLanesFold({
   about?: readonly string[]
   // the reference's name, for the key under rows that are read against it
   reference?: string
+  aligned?: string
   startsOpen?: boolean
   graphPending?: boolean
 }) {
@@ -171,10 +189,11 @@ export default function PangenomeLanesFold({
               {...frame}
               onState={setState}
             />
-            {captions && looks && (looks.length > 0 || reference) && (
+            {captions && looks && (looks.length > 0 || aligned) && (
               <PangenomeLegend
                 drawn={new Set(looks)}
                 reference={reference}
+                aligned={aligned}
               />
             )}
           </>

@@ -249,6 +249,8 @@ function Answer({
       expectedHeight={fold.expectedHeight}
       about={fold.about}
       reference={fold.reference}
+      aligned={fold.aligned}
+      colours={laneColours}
       startsOpen={fold.startsOpen}
       graphPending={!lanesLead && graphPending}
     />

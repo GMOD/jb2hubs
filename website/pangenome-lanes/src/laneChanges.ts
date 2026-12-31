@@ -47,6 +47,8 @@ export interface LaneChange {
   start: number
   end: number
   own?: number
+  // one that is unknown for a gap in the lane's assembly
+  gap?: boolean
 }
 
 const sizeOf = ({ start, end, own = 0 }: LaneChange) =>

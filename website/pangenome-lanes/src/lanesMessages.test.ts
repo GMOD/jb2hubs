@@ -1,7 +1,13 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { LANES_SOURCE, lanesEnvelope, lanesMessageOf } from './lanesMessages.ts'
+import {
+  LANES_SOURCE,
+  coloursEnvelope,
+  coloursFrom,
+  lanesEnvelope,
+  lanesMessageOf,
+} from './lanesMessages.ts'
 
 import type { LanesMessage } from './lanesMessages.ts'
 
@@ -31,4 +37,19 @@ test('a message from anything else, or of the wrong shape, reads as nothing', ()
   ]) {
     assert.equal(lanesMessageOf(data), undefined)
   }
+})
+
+test("the rows' colours are read from the page that frames them alone", () => {
+  const page = {}
+  const colours = { 'HG00099#1': 'rgb(221, 125, 50)' }
+  const data = coloursEnvelope(JSON.stringify(colours))
+  const from = (event: { origin: string; source: unknown; data: unknown }) =>
+    coloursFrom(event, 'https://x', page)
+  assert.deepEqual(from({ origin: 'https://x', source: page, data }), colours)
+  assert.equal(from({ origin: 'https://y', source: page, data }), undefined)
+  assert.equal(from({ origin: 'https://x', source: {}, data }), undefined)
+  assert.equal(
+    from({ origin: 'https://x', source: page, data: { colours } }),
+    undefined,
+  )
 })

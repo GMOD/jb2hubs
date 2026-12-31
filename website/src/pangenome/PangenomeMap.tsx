@@ -99,7 +99,7 @@ const markTitle = (m: FormMark, title: string | undefined) =>
 
 function FormRow({
   row,
-  group,
+  place,
   label,
   region,
   trackPx,
@@ -112,7 +112,7 @@ function FormRow({
   onFocus,
 }: {
   row: PanelRow
-  group: string
+  place: number
   // its changes in words
   label: string
   region: ParsedRegion
@@ -132,6 +132,7 @@ function FormRow({
       : `${label}: ${row.structure}`,
     `${row.haplotype} among them`,
   ].join(', ')
+  const spoken = `${groupName(place)}: ${about}`
   const body = (
     <>
       <span
@@ -145,7 +146,7 @@ function FormRow({
             data-haplotypes={swatch.haplotypes.join(' ')}
           />
         )}
-        {group}
+        {groupName(place, row.cited)}
       </span>
       <span className="ui-track">
         {shade.map(g => (
@@ -185,13 +186,19 @@ function FormRow({
       className="ui-lane ui-lane-btn ui-form-row"
       aria-pressed={focused}
       aria-disabled={unaligned}
-      aria-label={`${group}: ${about}`}
+      aria-label={spoken}
       onClick={unaligned ? undefined : onFocus}
     >
       {body}
     </button>
   ) : (
-    <div className="ui-lane ui-form-row">{body}</div>
+    <div
+      className="ui-lane ui-form-row"
+      role="group"
+      aria-label={spoken}
+    >
+      {body}
+    </div>
   )
 }
 
@@ -255,6 +262,7 @@ export default function PangenomeMap({
       <div
         ref={lanes}
         className={`ui-lanes${lit ? ' has-lit' : ''}`}
+        data-cites={rows.some(r => r.cited.length > 0) || undefined}
       >
         <Ruler
           region={region}
@@ -273,7 +281,7 @@ export default function PangenomeMap({
             <FormRow
               key={haplotype}
               row={row}
-              group={groupName(i)}
+              place={i}
               label={row.label || referenceRowLabel(panel, referenceLabel)}
               region={region}
               trackPx={trackPx}

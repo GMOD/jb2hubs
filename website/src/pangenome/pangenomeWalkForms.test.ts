@@ -1581,6 +1581,29 @@ test('what keeps a haplotype from a call over a place that others change is with
       ['uncalled', 8600, 8700],
     ],
   )
+  // whether the haplotype's walk stops there, where nobody knows that the two
+  // sides meet, or walks on past what is not to be trusted
+  const gappedOf = (h: Partial<HaplotypeDepartures>) =>
+    formsOfWalks(
+      [...others, ...many(3, 'OWN', [], WIDE).map(o => ({ ...o, ...h }))],
+      WINDOW,
+    )
+      .forms.find(f => f.members.includes('OWN0#1'))!
+      .marks.map(m => (m.kind === 'uncalled' ? m.gapped?.length : undefined))
+  assert.deepEqual(
+    gappedOf({ departures: [gap(8950, 9010)], gaps: [8950, 9010] }),
+    [3],
+  )
+  assert.deepEqual(gappedOf({ departures: [gap(8950, 9010)] }), [0])
+  assert.deepEqual(
+    gappedOf({
+      covered: [
+        [from, 8500],
+        [8500, to],
+      ],
+    }),
+    [3],
+  )
   // nor anything under the floor beside a place that has none
   assert.deepEqual(
     uncalledOf({

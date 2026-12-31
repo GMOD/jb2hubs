@@ -182,6 +182,7 @@ test("each lane's changes read back from after the #, and a bad one is left out"
       { look: 'deletion', start: 10, end: 6410, own: 0 },
       { look: 'replacement gain', start: 7000, end: 7031, own: 53_233 },
       { look: 'uncalled', start: 9000, end: 9400 },
+      { look: 'uncalled', start: 9600, end: 9900, gap: true },
     ],
   }
   const search = lanesQueryString({ ...query, changes })

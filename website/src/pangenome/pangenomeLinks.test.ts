@@ -761,13 +761,15 @@ test("a lane's hover is its row's changes and how many haplotypes are in the row
   const labels = {
     [first]: laneAbout({
       haplotype: first,
-      group: 'Group 2',
+      group: 'Group 2 · CFHR',
+      place: 'Group 2',
       alike: 217,
       name: 'skips 6.4 kb',
     }),
     [second]: laneAbout({
       haplotype: second,
       group: 'Group 3',
+      place: 'Group 3',
       alike: 1,
       name: 'adds 33 kb',
     }),

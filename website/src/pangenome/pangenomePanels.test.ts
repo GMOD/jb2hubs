@@ -688,6 +688,7 @@ test('the row lit before a click carries a cited allele, else is the commonest w
     shares: 1,
     structure: '',
     label: '',
+    cited: [],
     marks,
     titles: [],
   })
@@ -716,6 +717,7 @@ test('the graph lights the row with no change where there is one, and no other i
     shares: 1,
     structure: '',
     label: '',
+    cited: [],
     marks,
     titles: [],
   })
@@ -746,6 +748,7 @@ test('a lanes launch leads with the picked lane, else the first carrying a cited
     shares: 1,
     structure: '',
     label: '',
+    cited: [],
     marks,
     titles: [],
   })

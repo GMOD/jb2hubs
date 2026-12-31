@@ -40,5 +40,37 @@ export const lanesEnvelope = (message: LanesMessage) => ({
   ...message,
 })
 
+// What the page sends the frame: the colour of each lane's square, as JSON
+const COLOURS_SOURCE = 'pangenome-page'
+export const coloursEnvelope = (colours: string) => ({
+  source: COLOURS_SOURCE,
+  colours,
+})
+
+export function coloursFrom(
+  event: { origin: string; source: unknown; data: unknown },
+  origin: string,
+  page: unknown,
+): Record<string, string> | undefined {
+  const { data } = event
+  if (
+    event.origin !== origin ||
+    event.source !== page ||
+    !isRecord(data) ||
+    data.source !== COLOURS_SOURCE ||
+    !isString(data.colours)
+  ) {
+    return undefined
+  }
+  const sent: unknown = JSON.parse(data.colours)
+  return isRecord(sent)
+    ? Object.fromEntries(
+        Object.entries(sent).flatMap(([lane, colour]) =>
+          isString(colour) ? [[lane, colour] as const] : [],
+        ),
+      )
+    : undefined
+}
+
 export const messageOf = (e: unknown) =>
   e instanceof Error ? e.message : typeof e === 'string' ? e : JSON.stringify(e)

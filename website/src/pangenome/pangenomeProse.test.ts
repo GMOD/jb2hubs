@@ -73,7 +73,12 @@ test('the live region reads the title, and why a window could not be read', () =
 })
 
 test('rows are numbered from the top of the map', () => {
-  assert.deepEqual([0, 1, 9].map(groupName), ['Group 1', 'Group 2', 'Group 10'])
+  assert.deepEqual(
+    [0, 1, 9].map(i => groupName(i)),
+    ['Group 1', 'Group 2', 'Group 10'],
+  )
+  assert.equal(groupName(1, ['CYP2D6*5']), 'Group 2 · CYP2D6*5')
+  assert.equal(groupName(5, ['A, long', 'B']), 'Group 6 · A, long, B')
 })
 
 test('the reference row says no change of the floor or more, at 50 bp too', () => {

@@ -296,17 +296,18 @@ export const MAX_LANES = 10
 
 export interface LaneSpec {
   haplotype: string
-  // what the map calls its row
+  // what the map calls its row, and that without the alleles it cites
   group: string
+  place: string
   alike: number
   name: string
 }
 
 // What a row's hover says: its changes and how many haplotypes are in it, then
 // the one drawn. "1 of 29" after the haplotype read as a frequency
-export const laneAbout = ({ group, haplotype, alike, name }: LaneSpec) =>
+export const laneAbout = ({ place, haplotype, alike, name }: LaneSpec) =>
   [
-    `${group}: ${name}`,
+    `${place}: ${name}`,
     ...(alike > 1 ? [`${alike} haplotypes`] : []),
     haplotype,
   ].join(' · ')

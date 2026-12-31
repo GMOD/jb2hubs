@@ -401,6 +401,7 @@ test('a lane is sent the changes its own haplotype makes, and what is unknown on
             haplotype: 'B#1',
             members: ['A#1', 'B#1'],
             label: 'adds 14 kb',
+            cited: [],
             marks: [
               {
                 kind: 'insertion',
@@ -435,6 +436,21 @@ test('a lane is sent the changes its own haplotype makes, and what is unknown on
                 end: 6000,
                 own: { start: 4500, end: 5000 },
               },
+              // a gap in the assembly of the haplotype drawn, and in another's
+              {
+                kind: 'uncalled',
+                site: 1,
+                start: 5500,
+                end: 5600,
+                gapped: ['B#1'],
+              },
+              {
+                kind: 'uncalled',
+                site: 1,
+                start: 5700,
+                end: 5800,
+                gapped: ['A#1'],
+              },
               {
                 kind: 'inversion',
                 site: 2,
@@ -454,6 +470,8 @@ test('a lane is sent the changes its own haplotype makes, and what is unknown on
     'B#1': [
       { look: 'insertion', start: 502, end: 503, own: 13_721 },
       { look: 'uncalled', start: 4500, end: 5000 },
+      { look: 'uncalled', start: 5500, end: 5600, gap: true },
+      { look: 'uncalled', start: 5700, end: 5800 },
       { look: 'inversion', start: 7000, end: 8000, own: 1000 },
     ],
   })

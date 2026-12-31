@@ -44,8 +44,9 @@ export interface LanesQuery {
 }
 
 // `insertion:42126000-42126000:12200`, a change's look, the reference's bases it
-// is over and the lane's own bases there, where they are known
-const CHANGE = /^([a-z ]+):(\d+)-(\d+):(\d*)$/
+// is over and the lane's own bases there, where they are known, or `gap`, where its
+// assembly has one
+const CHANGE = /^([a-z ]+):(\d+)-(\d+):(\d*|gap)$/
 
 function changeOf(written: string): LaneChange | undefined {
   const [, look, start, end, own] = CHANGE.exec(written) ?? []
@@ -55,7 +56,7 @@ function changeOf(written: string): LaneChange | undefined {
         look,
         start: Number(start),
         end: Number(end),
-        ...(own ? { own: Number(own) } : {}),
+        ...(own === 'gap' ? { gap: true } : own ? { own: Number(own) } : {}),
       }
 }
 
@@ -73,8 +74,9 @@ export function lanesHash(
     }
   }
   for (const [lane, made] of Object.entries(changes)) {
-    for (const { look, start, end, own } of made) {
-      params.append('change', `${lane}=${look}:${start}-${end}:${own ?? ''}`)
+    for (const { look, start, end, own, gap } of made) {
+      const has = gap ? 'gap' : (own ?? '')
+      params.append('change', `${lane}=${look}:${start}-${end}:${has}`)
     }
   }
   return params.toString()

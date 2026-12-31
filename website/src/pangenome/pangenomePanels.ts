@@ -350,6 +350,8 @@ export interface PanelRow {
   shares: number
   structure: string
   label: string
+  // the names, each from a paper, of the alleles among its changes
+  cited: string[]
   marks: FormMark[]
   titles: string[]
 }
@@ -675,6 +677,7 @@ function panelRows(
             members: forms.flatMap(f => f.members),
             shares: forms.reduce((n, f) => n + f.members.length, 0),
             ...rowNames(marks, { name: rowName, cited, ofAll }),
+            cited: [...new Set(marks.filter(cited).map(name))],
             marks,
             titles: marks.map(m =>
               cited(m) ? `${name(m)} (${sizes(m)})` : sizes(m),
@@ -788,6 +791,7 @@ function bareInEither(m: FormMark, other: FormMark | undefined): FormMark {
       start: Math.min(m.own.start, other.own.start),
       end: Math.max(m.own.end, other.own.end),
     },
+    gapped: [...(m.gapped ?? []), ...(other.gapped ?? [])],
   }
 }
 
@@ -1019,6 +1023,7 @@ function writtenRows(
       shares: r.members.length,
       structure: label,
       label,
+      cited: [...new Set(r.marks.filter(cited(r)).map(wordOf(r)))],
       marks: r.marks,
       titles: r.marks.map((m, k) => {
         const over = r.over[k] ?? []
@@ -1041,6 +1046,7 @@ function writtenRows(
       shares: members.length,
       structure: 'ref',
       label: '',
+      cited: [],
       marks: [],
       titles: [],
     })),

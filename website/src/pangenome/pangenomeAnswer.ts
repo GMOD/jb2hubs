@@ -648,7 +648,11 @@ export function syntenyLanes(
     .filter(r => kept.has(r))
     .map(r => ({
       haplotype: r.haplotype,
-      group: groupName(mapped.findIndex(m => m.haplotype === r.haplotype)),
+      group: groupName(
+        mapped.findIndex(m => m.haplotype === r.haplotype),
+        r.cited,
+      ),
+      place: groupName(mapped.findIndex(m => m.haplotype === r.haplotype)),
       alike: r.members.length,
       name: r.label || referenceRowLabel({ floorBp }, referenceLabel),
     }))
@@ -662,7 +666,9 @@ export function syntenyLanes(
 
 // Each lane's changes as the map under the rows draws them, by the lane's own
 // haplotype: a row's haplotypes make a change at places a few bases apart, and
-// the lane is one of them. What is unknown says nothing of how much is there
+// the lane is one of them. What is unknown says nothing of how much is there,
+// and where it is a gap in the lane's own assembly, not even that its two sides
+// meet
 export function laneChanges(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
@@ -679,7 +685,12 @@ export function laneChanges(
         marks.map(m => {
           if (!isChange(m)) {
             const { start, end } = m.own ?? m
-            return { look: markLook(m), start, end }
+            return {
+              look: markLook(m),
+              start,
+              end,
+              ...(m.gapped?.includes(haplotype) ? { gap: true } : {}),
+            }
           }
           const own = m.owners?.find(o => o.haplotype === haplotype) ?? m
           return {
@@ -856,6 +867,7 @@ export function lanesFold(
         src,
         // whose line the display draws again above each row but the first
         reference: length > 1 ? dataset.reference.label : undefined,
+        aligned: dataset.reference.label,
         launchUrl: unplaced ? undefined : lanesLaunch(dataset, answer, picked),
         expectedHeight: lanePitch(true) * (length + 1),
         about: undefined,

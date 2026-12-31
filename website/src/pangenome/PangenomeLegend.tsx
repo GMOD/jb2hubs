@@ -5,11 +5,14 @@ import { legendItems } from './pangenomeMapLooks.ts'
 export default function PangenomeLegend({
   drawn,
   reference,
+  aligned,
   hint,
 }: {
   drawn: ReadonlySet<string>
   // the reference, where its line is drawn again above each row
   reference?: string
+  // the reference, where rows have bands aligned to it
+  aligned?: string
   hint?: string
 }) {
   return (
@@ -20,10 +23,10 @@ export default function PangenomeLegend({
           {reference}, above each row
         </li>
       )}
-      {reference && (
+      {aligned && (
         <li>
           <span className="ui-mark aligned" />
-          aligns to {reference}
+          aligns to {aligned}
         </li>
       )}
       {legendItems(drawn).map(({ says, looks }) => (

@@ -28,8 +28,8 @@ import {
   fetchConfig,
   lanesConfig,
 } from './lanesConfig.ts'
-import { lanesEnvelope, messageOf } from './lanesMessages.ts'
-import ReferenceRowsPlugin from './referenceRows.ts'
+import { coloursFrom, lanesEnvelope, messageOf } from './lanesMessages.ts'
+import { referenceRowsPlugin } from './referenceRows.ts'
 
 import type { LaneChange, Piece } from './laneChanges.ts'
 import type { LanesMessage } from './lanesMessages.ts'
@@ -106,12 +106,22 @@ async function buildLanes(query: LanesQuery) {
   )
   if (query.inlineFrom) {
     const style = document.createElement('style')
-    style.textContent = bareNamesCss(
-      config.assemblies,
-      config.labels,
-      query.colours,
-    )
+    const paint = (colours: LanesQuery['colours']) => {
+      style.textContent = bareNamesCss(
+        config.assemblies,
+        config.labels,
+        colours,
+      )
+    }
+    paint(query.colours)
     document.head.append(style)
+    // a click on the page's map lights another row in the graph
+    window.addEventListener('message', event => {
+      const colours = coloursFrom(event, window.location.origin, window.parent)
+      if (colours) {
+        paint(colours)
+      }
+    })
     markNamesAbove(above)
   }
   const plugins = await loadPlugins(config.plugins, {
@@ -124,7 +134,7 @@ async function buildLanes(query: LanesQuery) {
       ComparativeAdaptersPlugin,
       LinearComparativeViewPlugin,
       // a locus's own lanes, which have no reference named, are drawn as they were
-      ...(query.reference === undefined ? [] : [ReferenceRowsPlugin]),
+      ...(query.reference === undefined ? [] : [referenceRowsPlugin(query)]),
       ...plugins,
     ],
     assemblies: config.assemblies,
@@ -570,22 +580,36 @@ function ChangeShapes({
     : null
 }
 
-// A row's hover says its changes, which its name does not. The display writes one
-// of its own, what a pixel of the row is worth, whenever that changes
-function useRowHovers(query: LanesQuery) {
+// A row's hover says its changes, which its name does not, and then what the
+// display's own does, how many bases a pixel of it is: rows differ in that. The
+// display writes its own when it first draws a row and whenever that changes
+function useRowHovers(state: ViewModel | undefined, query: LanesQuery) {
   useEffect(() => {
-    for (const { haplotype, about } of query.lanes) {
-      const [name] = [haplotype, haplotype.replace('#', '.')].flatMap(
-        lane =>
-          document.querySelector(
-            `[data-testid="multiway-lane-label-${CSS.escape(lane)}"]`,
-          ) ?? [],
-      )
-      if (about !== undefined) {
-        name?.setAttribute('title', about)
+    const manager = state?.session.assemblyManager
+    const say = () => {
+      for (const { haplotype, about } of query.lanes) {
+        const name = manager?.get(haplotype)?.name ?? haplotype
+        const label = document.querySelector(
+          `[data-testid="multiway-lane-label-${CSS.escape(name)}"]`,
+        )
+        const own = label?.getAttribute('title') ?? ''
+        if (label && about !== undefined && !own.startsWith(about)) {
+          label.setAttribute('title', own ? `${about}\n${own}` : about)
+        }
       }
     }
-  })
+    const observer = new MutationObserver(say)
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['title'],
+    })
+    say()
+    return () => {
+      observer.disconnect()
+    }
+  }, [state, query])
 }
 
 const FAILED_PHASES = new Set(['error', 'renderError', 'tooLarge', 'canceled'])
@@ -684,7 +708,7 @@ function Lanes({ query }: { query: LanesQuery }) {
   useLanesMessages(state, spanned, query)
   const ends = useLaneEnds(state, spanned)
   const drawn = useDrawnChanges(state, query)
-  useRowHovers(query)
+  useRowHovers(state, query)
   return state ? (
     <EmbedProvider session={state.session}>
       <div className="lanes">
