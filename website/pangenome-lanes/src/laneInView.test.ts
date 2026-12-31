@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { matchPx, pxIntoView } from './laneInView.ts'
+import { matchPx, pxBalanced, pxIntoView } from './laneInView.ts'
 
 // PRSS1 / PRSS2, 40 kb on a page 960 px wide: a haplotype that adds 20 kb is
 // drawn at 1.5 times the reference's scale, and lined up 7 kb to the left
@@ -67,4 +67,53 @@ test('a hole that a lane opens takes room on the page', () => {
     ),
     0,
   )
+})
+
+const piece = (
+  [anchorStart, anchorEnd]: [number, number],
+  [laneStart, laneEnd]: [number, number],
+) => ({
+  anchorStart,
+  anchorEnd,
+  laneStart,
+  laneEnd,
+  reversed: false,
+  ops: [],
+})
+
+// CYP2D6*5 in a window of 28 kb: 12 kb skipped, so 16 kb of the haplotype, lined
+// up at its left end. Its pieces run on past the window
+const star5 = {
+  min: 50_000,
+  max: 78_000,
+  fitMin: 50_000,
+  fitMax: 66_000,
+  flipped: false,
+}
+const star5Pieces = [
+  piece([90_000, 109_000], [40_000, 59_000]),
+  piece([121_000, 140_000], [59_000, 78_000]),
+]
+const shown = { start: 100_000, end: 128_000 }
+
+test('a lane that skips is as far off the reference at one end as at the other', () => {
+  const px = pxBalanced(star5, 1000, star5Pieces, shown)
+  assert.ok(Math.abs(px - (6000 * 1000) / 28_000) < 1e-6, String(px))
+})
+
+test('a lane that reads leftward slides to the same place', () => {
+  const flipped = { ...star5, flipped: true }
+  const [from, to] = matchPx(flipped, 1000)
+  const px = pxBalanced(flipped, 1000, star5Pieces, shown)
+  assert.ok(Math.abs(from + px - (1000 - (to + px))) < 1e-6, String(px))
+})
+
+test('a lane that lacks an end of the window is not slid to its middle', () => {
+  const half = { ...star5, max: 78_000, fitMax: 59_000 }
+  const [from] = [star5Pieces[0]!]
+  assert.ok(Math.abs(pxBalanced(half, 1000, [from], shown)) < 1e-6)
+})
+
+test('a lane with no piece in the window only comes into view', () => {
+  assert.equal(pxBalanced(prss, 960, [], shown), pxIntoView(prss, 960))
 })

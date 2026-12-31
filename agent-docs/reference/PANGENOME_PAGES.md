@@ -1161,11 +1161,19 @@ cited allele (`topLane`).
   same for what a haplotype skips and what it adds. The page paints them, not
   JBrowse, which cannot know what a blank is. The lane must have exactly the
   bases the haplotype's walk has there, counted in the alignment and never in
-  px: the display opens a hole as wide as what a row skips, and a trial that
-  measured it said that the CYP2D6*5 haplotype had 12 kb of its own. Where a
-  row's largest change does not pass, the row is bare, since a reader takes a
-  smaller one for it (rice PSTOL1). `check-pangenome-graphs` prints what is not
-  drawn.
+  px: a trial that measured px said that the CYP2D6*5 haplotype had 12 kb of its
+  own. Where a row's largest change does not pass, the row is bare, since a
+  reader takes a smaller one for it (rice PSTOL1). `check-pangenome-graphs`
+  prints what is not drawn.
+- **What a lane skips comes to a point** (Colin, 2026-12-31, `noHoles.ts`). The
+  display opens a hole in a lane where it skips 10 kb or more, so that what
+  follows stays under its own place. A skip was then a block from 10 kb and a
+  triangle below. The point says that the lane's two sides meet there; the word
+  is still "skips", since the graph can't tell whether the haplotype lacks the
+  sequence. A locus's own lanes keep the holes.
+- **A lane is as far off the reference at one end as at the other**
+  (`pxBalanced` in `laneInView.ts`), then slid until it is in view. The display
+  lines a lane up at one end, and the triangle leaned to the other.
 - **A band between a lane and the reference is JBrowse's salmon, and its blue
   where the lane is turned round** (Colin, 2026-12-31, `lanesConfig.ts`), so
   that the blue stands out. The bands were grey from 2026-12-28, when pale red

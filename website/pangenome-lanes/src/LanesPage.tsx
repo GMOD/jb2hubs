@@ -20,7 +20,7 @@ import {
   laneSides,
   leftBare,
 } from './laneChanges.ts'
-import { isLaneFrame, matchPx, pxIntoView } from './laneInView.ts'
+import { isLaneFrame, matchPx, pxBalanced, pxIntoView } from './laneInView.ts'
 import {
   ConfigLacksLanes,
   bareNamesCss,
@@ -28,6 +28,7 @@ import {
   lanesConfig,
 } from './lanesConfig.ts'
 import { lanesEnvelope, messageOf } from './lanesMessages.ts'
+import NoHolesPlugin from './noHoles.ts'
 
 import type { LaneChange, Piece } from './laneChanges.ts'
 import type { LanesMessage } from './lanesMessages.ts'
@@ -121,6 +122,8 @@ async function buildLanes(query: LanesQuery) {
     plugins: [
       ComparativeAdaptersPlugin,
       LinearComparativeViewPlugin,
+      // a locus's own lanes, which have no reference named, are drawn as they were
+      ...(query.reference === undefined ? [] : [NoHolesPlugin]),
       ...plugins,
     ],
     assemblies: config.assemblies,
@@ -137,18 +140,34 @@ function fieldOf(display: unknown, key: string) {
   return value
 }
 
-// Slides each lane that has an end off the page back into view (laneInView.ts),
-// which the display allows once its lanes are frozen. Whether any moved
-function slideLanesIntoView(state: ViewModel) {
+// Slides each lane that is read against the reference to the middle of its place
+// there, and any other that has an end off the page back into view
+// (laneInView.ts), which the display allows once its lanes are frozen. Whether
+// any moved
+function slideLanes(state: ViewModel, query: LanesQuery) {
   const display: unknown = state.session.view.tracks[0]?.displays[0]
   const frames = fieldOf(display, 'rowFrames')
   const width = Number(fieldOf(display, 'canvasWidthPx'))
   const freeze = fieldOf(display, 'setLanesFrozen')
   const nudge = fieldOf(display, 'nudgeLane')
+  const window = windowOf(query.loc)
+  const pieces = new Map(
+    readAgainstReference(state) && query.reference !== undefined
+      ? listOf(fieldOf(fieldOf(display, 'laneStack'), 'lanes')).map(lane => [
+          fieldOf(lane, 'assemblyName'),
+          piecesOf(lane, undefined).pieces,
+        ])
+      : [],
+  )
   const moves =
     frames instanceof Map
       ? [...frames].flatMap(([lane, frame]: [unknown, unknown]) => {
-          const px = isLaneFrame(frame) ? pxIntoView(frame, width) : 0
+          const own = pieces.get(lane)
+          const px = !isLaneFrame(frame)
+            ? 0
+            : own
+              ? pxBalanced(frame, width, own, window)
+              : pxIntoView(frame, width)
           return Math.abs(px) >= 1 ? [{ lane, px }] : []
         })
       : []
@@ -540,7 +559,7 @@ function useLanesMessages(
       })
       const settle = () => {
         settling = setTimeout(() => {
-          if (!slid && slideLanesIntoView(state)) {
+          if (!slid && slideLanes(state, query)) {
             slid = true
             settle()
           } else {

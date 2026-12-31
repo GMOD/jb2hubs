@@ -11,6 +11,7 @@ import {
   isShape,
 } from 'hubtools/guards'
 
+import type { Piece } from './laneChanges.ts'
 import type { Guard } from 'hubtools/guards'
 
 // What the display's `rowFrames` holds of a lane: the stretch of its contig on
@@ -74,4 +75,40 @@ export function pxIntoView(
       : Math.min(Math.max(min, to - span), from)
   const px = ((min - wanted) * width) / span
   return flipped ? -px : px
+}
+
+/** px to slide a lane rightward for it to be as far from its place on the
+ * reference at one end as at the other, and then for all of it to be in view.
+ * The display lines a lane up at one end, so that the triangle of what it skips
+ * leaned to the other. `window` is what the page shows of the reference */
+export function pxBalanced(
+  frame: LaneFrame,
+  width: number,
+  pieces: readonly Piece[],
+  window: { start: number; end: number },
+) {
+  const matched = pieces.filter(
+    p =>
+      p.laneStart < frame.fitMax &&
+      p.laneEnd > frame.fitMin &&
+      p.anchorStart < window.end &&
+      p.anchorEnd > window.start,
+  )
+  if (matched.length === 0) {
+    return pxIntoView(frame, width)
+  }
+  const referencePx = (bp: number) =>
+    ((bp - window.start) * width) / (window.end - window.start)
+  const [from, to] = matchPx(frame, width)
+  const lowest = matched.reduce((n, p) => Math.min(n, p.anchorStart), Infinity)
+  const highest = matched.reduce((n, p) => Math.max(n, p.anchorEnd), -Infinity)
+  const px =
+    (referencePx(Math.max(window.start, lowest)) -
+      from +
+      referencePx(Math.min(window.end, highest)) -
+      to) /
+    2
+  const bp = ((frame.flipped ? -px : px) * (frame.max - frame.min)) / width
+  const slid = { ...frame, min: frame.min - bp, max: frame.max - bp }
+  return px + pxIntoView(slid, width)
 }
