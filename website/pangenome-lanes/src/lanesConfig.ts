@@ -21,13 +21,13 @@ const LANES_DISPLAY = 'MultiWaySyntenyDisplay'
 // In the page's rows red is what a haplotype skips, pale red a stretch that is
 // shorter there and orange an inversion. JBrowse's own band between two lanes
 // that run the same way is pale red too, and read as a loss; here it is grey,
-// and orange where one of the two is turned round
+// and the rows' own orange where one of the two is turned round
 const BANDS = {
   encoding: {
     opacity: 1,
     color: {
       field: 'strand',
-      scale: { domain: ['1', '-1'], range: ['#ebebeb', '#ffb870'] },
+      scale: { domain: ['1', '-1'], range: ['#ebebeb', '#ff7f00'] },
     },
   },
 }

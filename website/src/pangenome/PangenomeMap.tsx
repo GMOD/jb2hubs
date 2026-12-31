@@ -2,6 +2,7 @@ import '../styles/pangenome.css'
 
 import { useLayoutEffect, useRef, useState } from 'react'
 
+import PangenomeLegend from './PangenomeLegend.tsx'
 import {
   MIN_LABELLED,
   NAME_AFTER_UNTIL,
@@ -13,7 +14,7 @@ import {
   scale,
   spanStyle,
 } from './pangenomeMapLayout.ts'
-import { drawsAsTick, legendItems, markLook } from './pangenomeMapLooks.ts'
+import { drawsAsTick, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
 import { referenceRowLabel, unitsTied } from './pangenomeProse.ts'
 
@@ -91,31 +92,6 @@ function GeneLanes({
       </div>
     </div>
   ))
-}
-
-function Legend({
-  drawn,
-  hint,
-}: {
-  drawn: ReadonlySet<string>
-  hint?: string
-}) {
-  return (
-    <ul className="ui-legend">
-      {legendItems(drawn).map(({ says, looks }) => (
-        <li key={says}>
-          {looks.map(look => (
-            <span
-              key={look}
-              className={`ui-mark ${look}`}
-            />
-          ))}
-          {says}
-        </li>
-      ))}
-      {hint && <li className="ui-legend-hint">{hint}</li>}
-    </ul>
-  )
 }
 
 const markTitle = (m: FormMark, title: string | undefined) =>
@@ -314,7 +290,7 @@ export default function PangenomeMap({
           )
         })}
       </div>
-      <Legend
+      <PangenomeLegend
         drawn={
           new Set(
             rows.flatMap(r =>

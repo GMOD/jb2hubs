@@ -174,3 +174,19 @@ test('a lane colour goes through the query and comes back', () => {
     undefined,
   )
 })
+
+test("each lane's changes read back as written, and a bad one is left out", () => {
+  const changes = {
+    'HG00126#2': [
+      { look: 'deletion', start: 10, end: 6410, own: 0 },
+      { look: 'replacement gain', start: 7000, end: 7031, own: 53_233 },
+    ],
+  }
+  const written = lanesQueryString({ ...query, changes })
+  assert.deepEqual(parseLanesQuery(written).changes, changes)
+  assert.deepEqual(
+    parseLanesQuery(`${written}&change=HG00126%232%3Ddeletion`).changes,
+    changes,
+  )
+  assert.equal(parseLanesQuery(lanesQueryString(query)).changes, undefined)
+})

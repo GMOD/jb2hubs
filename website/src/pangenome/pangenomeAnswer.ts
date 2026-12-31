@@ -23,6 +23,7 @@ import {
   walkLanesWrongIn,
 } from './pangenomeLinks.ts'
 import { lanesAlone } from './pangenomeLocusLanes.ts'
+import { markLook } from './pangenomeMapLooks.ts'
 import { isChange } from './pangenomeMarks.ts'
 import { leadHaplotype, structuralPanel } from './pangenomePanels.ts'
 import { referenceRowLabel } from './pangenomeProse.ts'
@@ -623,6 +624,37 @@ export function syntenyLanes(answer: RegionAnswer, referenceLabel: string) {
   return lanes.slice(0, MAX_LANES)
 }
 
+// Each lane's changes as the map under the rows draws them, by the lane's own
+// haplotype: a row's haplotypes make a change at places a few bases apart, and
+// the lane is one of them. A stretch that is unknown is not among them, and
+// stays white
+function laneChanges(dataset: PangenomeDataset, answer: RegionAnswer) {
+  const drawn = new Set(
+    syntenyLanes(answer, dataset.reference.label).map(l => l.haplotype),
+  )
+  return lanedRows(answer)
+    .filter(r => drawn.has(r.haplotype))
+    .map(({ haplotype, marks }) => ({
+      haplotype,
+      changes: marks.flatMap(m => {
+        const own = isChange(m)
+          ? m.owners?.find(o => o.haplotype === haplotype)
+          : undefined
+        return own
+          ? [
+              {
+                look: markLook(m),
+                start: own.start,
+                end: own.end,
+                // with the reference's bases it keeps in among them
+                own: own.altLength + own.end - own.start - own.refLength,
+              },
+            ]
+          : []
+      }),
+    }))
+}
+
 // The display leaves out an end of a lane that stands past a gap of a quarter of
 // the window and is under a twentieth of what the lane matches: SIGLEC14, on the
 // haplotypes that add 16 kb beside it. With a tenth of the window more on each
@@ -707,6 +739,13 @@ export function lanesFrameUrl(
         labelledLanes(dataset, answer),
         topLane(answer, picked),
         colours,
+        // a lane's own band crosses where it is turned round
+        Object.fromEntries(
+          laneChanges(dataset, answer).map(({ haplotype, changes }) => [
+            haplotype,
+            changes.filter(c => c.look !== 'inversion'),
+          ]),
+        ),
       )
 }
 
@@ -751,6 +790,8 @@ export function lanesFold(
     return {
       title: own.title,
       src: locusLanesPageUrl(dataset, own),
+      reference: undefined,
+      looks: undefined,
       launchUrl: locusLanesUrl(dataset, own),
       expectedHeight: (own.rowHeight ?? lanePitch(true)) * own.rows.length,
       about: own.about,
@@ -773,6 +814,10 @@ export function lanesFold(
         // on 2 haplotypes" over two rows labelled 70 haplotypes and 305
         title: 'One haplotype of each row',
         src,
+        reference: dataset.reference.label,
+        looks: new Set(
+          laneChanges(dataset, answer).flatMap(l => l.changes.map(c => c.look)),
+        ),
         launchUrl: unplaced ? undefined : lanesLaunch(dataset, answer, picked),
         expectedHeight: lanePitch(true) * (length + 1),
         about: undefined,

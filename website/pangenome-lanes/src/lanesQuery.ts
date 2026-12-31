@@ -1,5 +1,7 @@
 import { isUnder } from './urlUnder.ts'
 
+import type { LaneChange } from './laneChanges.ts'
+
 export const LANES_PAGE_PATH = '/pangenome-lanes/'
 
 const CONFIG_ROOT = 'https://jbrowse.org/pangenome/'
@@ -35,6 +37,19 @@ export interface LanesQuery {
   // the same colour wherever it is read. Only the rows the graph lights have
   // one, which is four of them
   colours?: Readonly<Record<string, string>>
+  // each lane's changes from the reference, as the page's map draws them
+  changes?: Readonly<Record<string, readonly LaneChange[]>>
+}
+
+// `insertion:42126000-42126000:12200`, a change's look, the reference's bases it
+// is over and the lane's own bases there
+const CHANGE = /^([a-z ]+):(\d+)-(\d+):(\d+)$/
+
+function changeOf(written: string): LaneChange | undefined {
+  const [, look, start, end, own] = CHANGE.exec(written) ?? []
+  return look === undefined
+    ? undefined
+    : { look, start: Number(start), end: Number(end), own: Number(own) }
 }
 
 export function lanesQueryString({
@@ -49,6 +64,7 @@ export function lanesQueryString({
   inlineFrom,
   reference,
   colours,
+  changes,
 }: LanesQuery) {
   const params = new URLSearchParams({ config, track: trackId, loc })
   for (const { haplotype, label } of lanes) {
@@ -75,6 +91,11 @@ export function lanesQueryString({
   }
   for (const [lane, colour] of Object.entries(colours ?? {})) {
     params.append('colour', `${lane}=${colour}`)
+  }
+  for (const [lane, made] of Object.entries(changes ?? {})) {
+    for (const { look, start, end, own } of made) {
+      params.append('change', `${lane}=${look}:${start}-${end}:${own}`)
+    }
   }
   return params.toString()
 }
@@ -112,6 +133,17 @@ export function parseLanesQuery(search: string): LanesQuery {
     params.getAll('colour').flatMap((s): [string, string][] => {
       const at = s.indexOf('=')
       return at > 0 ? [[s.slice(0, at), s.slice(at + 1)]] : []
+    }),
+  )
+  const changes = Object.fromEntries(
+    haplotypes.flatMap((lane): [string, LaneChange[]][] => {
+      const made = params.getAll('change').flatMap(s => {
+        const change = s.startsWith(`${lane}=`)
+          ? changeOf(s.slice(lane.length + 1))
+          : undefined
+        return change ? [change] : []
+      })
+      return made.length > 0 ? [[lane, made]] : []
     }),
   )
   const problem = !isUnder(config, CONFIG_ROOT)
@@ -157,5 +189,6 @@ export function parseLanesQuery(search: string): LanesQuery {
     ...(inlineFrom !== undefined ? { inlineFrom } : {}),
     ...(reference ? { reference } : {}),
     ...(Object.keys(colours).length > 0 ? { colours } : {}),
+    ...(Object.keys(changes).length > 0 ? { changes } : {}),
   }
 }

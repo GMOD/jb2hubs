@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { lanesMessageFrom } from '../../pangenome-lanes/src/lanesMessages.ts'
+import PangenomeLegend from './PangenomeLegend.tsx'
 import {
   LANES_DEADLINE_MS,
   lanesCaptionsShown,
@@ -122,12 +123,17 @@ function LanesFrame({
 export default function PangenomeLanesFold({
   title,
   about,
+  looks,
+  reference,
   startsOpen = false,
   graphPending = false,
   ...frame
 }: LanesFrameProps & {
   title: string
   about?: readonly string[]
+  // the kinds of change the rows mark, for the key under them
+  looks?: ReadonlySet<string>
+  reference?: string
   startsOpen?: boolean
   graphPending?: boolean
 }) {
@@ -161,10 +167,18 @@ export default function PangenomeLanesFold({
         ))}
       {open &&
         (near && !waits ? (
-          <LanesFrame
-            {...frame}
-            onPhase={setPhase}
-          />
+          <>
+            <LanesFrame
+              {...frame}
+              onPhase={setPhase}
+            />
+            {captions && looks && (
+              <PangenomeLegend
+                drawn={looks}
+                reference={reference}
+              />
+            )}
+          </>
         ) : (
           <>
             {near && <ReadingLanes />}

@@ -9,7 +9,9 @@ import {
   useCreateViewState,
 } from '@jbrowse/react-linear-genome-view2'
 import { compareStructural, reaction } from 'mobx'
+import { createPortal } from 'react-dom'
 
+import { CHANGE_FILLS, laneSides } from './laneChanges.ts'
 import { isLaneFrame, matchPx, pxIntoView } from './laneInView.ts'
 import {
   ConfigLacksLanes,
@@ -19,6 +21,7 @@ import {
 } from './lanesConfig.ts'
 import { lanesEnvelope, messageOf } from './lanesMessages.ts'
 
+import type { LaneChange, Piece } from './laneChanges.ts'
 import type { LanesMessage } from './lanesMessages.ts'
 import type { LanesQuery } from './lanesQuery.ts'
 import type { ViewModel } from '@jbrowse/react-linear-genome-view2'
@@ -168,13 +171,17 @@ function laneEnds(state: ViewModel): LaneEnd[] {
   const stack = fieldOf(display, 'laneStack')
   const lanes = fieldOf(stack, 'lanes')
   const width = Number(fieldOf(display, 'canvasWidthPx'))
-  const height =
+  const drawn =
     Number(fieldOf(stack, 'glyphHeight')) +
     Number(fieldOf(display, 'geneLabelPx'))
+  const band = Number(fieldOf(stack, 'bandHeight'))
   return frames instanceof Map && Array.isArray(order) && Array.isArray(lanes)
     ? order.flatMap((lane: unknown, row) => {
         const frame: unknown = frames.get(lane)
         const top = Number(fieldOf(lanes[row], 'glyphTop'))
+        // short of the reference's line, which is drawn under every lane
+        const line = Number(fieldOf(lanes[row], 'bandTop')) + band
+        const height = Math.min(drawn, line - 1 - top)
         const [from, to] = isLaneFrame(frame)
           ? matchPx(frame, width)
           : [0, width]
@@ -183,7 +190,7 @@ function laneEnds(state: ViewModel): LaneEnd[] {
           { left: to, width: width - to },
         ]
           .filter(end => end.width >= 1 && top + height > 0)
-          .map(end => ({ ...end, top, height: height + 1 }))
+          .map(end => ({ ...end, top, height }))
       })
     : []
 }
@@ -202,6 +209,183 @@ function useLaneEnds(state: ViewModel | undefined, spanned: boolean) {
     [state, spanned],
   )
   return ends
+}
+
+interface ChangeShape {
+  key: string
+  fill: string
+  points: string
+}
+
+const isSpan = (v: unknown): v is [number, number] =>
+  Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n))
+
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+
+// The px a stretch of a lane takes, its start's first whichever way it reads
+function pxOf(lane: unknown, refName: string, start: number, end: number) {
+  const spanOf = fieldOf(lane, 'spanOf')
+  const px: unknown =
+    typeof spanOf === 'function'
+      ? Reflect.apply(spanOf, lane, [refName, start, end])
+      : undefined
+  return isSpan(px) ? px : undefined
+}
+
+// The px of the reference's bases a change is over, a point where it adds alone
+function pxOver(reference: unknown, chrom: string, { start, end }: LaneChange) {
+  if (end > start) {
+    return pxOf(reference, chrom, start, end)
+  }
+  const [at] = pxOf(reference, chrom, start, start + 1) ?? []
+  return at === undefined ? undefined : ([at, at] as const)
+}
+
+const NO_OPS = new Uint32Array()
+
+// What an alignment has inside it, which the display holds by its record's id
+function opsIn(opsOf: unknown, record: unknown) {
+  const id = fieldOf(record, 'id')
+  const ops: unknown =
+    opsOf instanceof Map && typeof id === 'function'
+      ? opsOf.get(Reflect.apply(id, record, []))
+      : undefined
+  return ops instanceof Uint32Array ? ops : NO_OPS
+}
+
+// The stretches of a lane aligned to the reference, on the contig it draws
+function piecesOf(
+  lane: unknown,
+  opsOf: unknown,
+): { refName: string; pieces: Piece[] } {
+  const drawn = fieldOf(fieldOf(lane, 'frame'), 'refName')
+  const refName = typeof drawn === 'string' ? drawn : ''
+  const placements = fieldOf(lane, 'placements')
+  const pieces =
+    placements instanceof Map
+      ? [...placements.values()].flatMap((placed: unknown) => {
+          const anchor = fieldOf(fieldOf(placed, 'group'), 'anchor')
+          const turns = listOf(fieldOf(placed, 'orientations'))
+          const records = listOf(fieldOf(placed, 'features'))
+          return listOf(fieldOf(placed, 'intervals')).map((at, i) => ({
+            anchorStart: Number(fieldOf(anchor, 'start')),
+            anchorEnd: Number(fieldOf(anchor, 'end')),
+            laneStart: Number(fieldOf(at, 'start')),
+            laneEnd: Number(fieldOf(at, 'end')),
+            reversed: turns[i] === -1,
+            ops: opsIn(opsOf, records[i]),
+          }))
+        })
+      : []
+  return { refName, pieces }
+}
+
+// Each change a lane's row has, from the reference's line above the lane to the
+// lane. A side with no bases is a point, or the whole hole the display opens
+// there: where a haplotype skips 10 kb or more, what follows stays under its
+// own place on the reference
+function changeShapes(state: ViewModel, query: LanesQuery): ChangeShape[] {
+  const display: unknown = state.session.view.tracks[0]?.displays[0]
+  const stack = fieldOf(display, 'laneStack')
+  const lanes = listOf(fieldOf(stack, 'lanes'))
+  const [reference] = lanes
+  const chrom = query.loc.slice(0, query.loc.lastIndexOf(':'))
+  // the display goes by an assembly's own name, the page by the graph's
+  const { assemblyManager } = state.session
+  const changes = new Map(
+    Object.entries(query.changes ?? {}).map(([lane, made]) => [
+      assemblyManager.get(lane)?.name ?? lane,
+      made,
+    ]),
+  )
+  return lanes.flatMap((lane, row) => {
+    const name = String(fieldOf(lane, 'assemblyName'))
+    const made = changes.get(name) ?? []
+    const above = lanes[row - 1]
+    if (made.length === 0 || above === undefined) {
+      return []
+    }
+    const top =
+      row === 1
+        ? Number(fieldOf(above, 'glyphTop')) +
+          Number(fieldOf(stack, 'glyphHeight'))
+        : Number(fieldOf(above, 'bandTop')) +
+          Number(fieldOf(stack, 'bandHeight'))
+    const foot = Number(fieldOf(lane, 'layerTop'))
+    const { refName, pieces } = piecesOf(lane, fieldOf(display, 'featureOps'))
+    return made.flatMap((change: LaneChange) => {
+      const fill = CHANGE_FILLS[change.look]
+      const sides = laneSides(pieces, change)
+      const over = pxOver(reference, chrom, change)
+      if (fill === undefined || sides === undefined || over === undefined) {
+        return []
+      }
+      // a lane base's px as the end of what is before it and as the start of
+      // what is after it are a hole apart
+      const [low, high] = [
+        Math.min(sides.from, sides.to),
+        Math.max(sides.from, sides.to),
+      ]
+      const left = pxOf(lane, refName, low - 1, low)?.[1]
+      const right = pxOf(lane, refName, high, high + 1)?.[0]
+      return left === undefined || right === undefined
+        ? []
+        : [
+            {
+              key: `${name}=${change.look}:${change.start}-${change.end}:${change.own}`,
+              fill,
+              points: [
+                [Math.min(...over), top],
+                [Math.max(...over), top],
+                [Math.max(left, right), foot],
+                [Math.min(left, right), foot],
+              ]
+                .map(([x, y]) => `${x},${y}`)
+                .join(' '),
+            },
+          ]
+    })
+  })
+}
+
+function useChangeShapes(state: ViewModel | undefined, query: LanesQuery) {
+  const [shapes, setShapes] = useState<ChangeShape[]>([])
+  useEffect(
+    () =>
+      state && query.changes
+        ? reaction(() => changeShapes(state, query), setShapes, {
+            equals: compareStructural,
+            fireImmediately: true,
+          })
+        : undefined,
+    [state, query],
+  )
+  return shapes
+}
+
+// Beside the display's own canvas, so its names can be over them
+function ChangeShapes({ shapes }: { shapes: ChangeShape[] }) {
+  const canvas = document.querySelector(
+    '[data-testid="multiway-synteny-display"] canvas',
+  )
+  return shapes.length > 0 && canvas?.parentElement
+    ? createPortal(
+        <svg
+          className="lane-changes"
+          aria-hidden="true"
+        >
+          {shapes.map(({ key, fill, points }) => (
+            <polygon
+              key={key}
+              data-change={key}
+              fill={fill}
+              points={points}
+            />
+          ))}
+        </svg>,
+        canvas.parentElement,
+      )
+    : null
 }
 
 const FAILED_PHASES = new Set(['error', 'renderError', 'tooLarge', 'canceled'])
@@ -289,10 +473,12 @@ function Lanes({ query }: { query: LanesQuery }) {
   useNamesWhereTheyFit(state, query)
   useLanesMessages(state, spanned)
   const ends = useLaneEnds(state, spanned)
+  const shapes = useChangeShapes(state, query)
   return state ? (
     <EmbedProvider session={state.session}>
       <div className="lanes">
         <TrackStack view={state.session.view} />
+        <ChangeShapes shapes={shapes} />
         {ends.map(end => (
           <div
             key={`${end.top} ${end.left}`}
