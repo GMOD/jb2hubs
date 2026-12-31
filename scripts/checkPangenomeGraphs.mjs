@@ -130,7 +130,7 @@ const {
   showsAlternativePath,
 } = await site('pangenomeComplex.ts')
 const { graphRow } = await site('pangenomePanels.ts')
-const { lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
+const { laneChanges, lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { matchPx, pxIntoView } = await site(
@@ -1355,6 +1355,42 @@ function leftOut({ frame, pieces }, { start, end }) {
     )
 }
 
+// A change as the frame names it: the display spells a lane by its assembly's
+// name, HG00097.1
+const onLane = ({ lane, at }) => `${lane.replace('#', '.')}=${at}`
+
+// The changes sent to the lanes that the frame neither draws nor says it left
+// out, where one the display no longer places as the page reads it would be. An
+// inversion is the display's own band, and what is unknown may lie off the lane.
+// One left out, as at PSTOL1, is printed and not failed on
+async function changesMissing(page, answer) {
+  const sent = Object.entries(laneChanges(DATASET, answer)).flatMap(
+    ([lane, made]) =>
+      made
+        .filter(c => c.look !== 'inversion' && c.look !== 'uncalled')
+        .map(c => ({ lane, at: `${c.look}:${c.start}-${c.end}:${c.own}` })),
+  )
+  const frame = await (await page.$('.ui-lanes-frame'))?.contentFrame()
+  const seen = await frame?.evaluate(() => ({
+    drawn: [...document.querySelectorAll('.lane-changes polygon')].map(
+      p => p.dataset.change,
+    ),
+    undrawn: document.querySelector('.lane-changes')?.dataset.undrawn ?? '',
+  }))
+  const missing = sent.filter(c => !seen?.drawn.includes(onLane(c)))
+  const told = missing.filter(c =>
+    seen?.undrawn.includes(`${c.lane.replace('#', '.')}=`),
+  )
+  if (told.length > 0) {
+    console.log(
+      `     ${told.length} of ${sent.length} changes not drawn on their rows: ${told.map(onLane).join(', ')}`,
+    )
+  }
+  return missing
+    .filter(c => !told.includes(c))
+    .map(c => `lanes: ${onLane(c)} was sent and is not drawn`)
+}
+
 // The fold of the walk lanes: open on load exactly where the page means it to be,
 // then every lane drawn whole, each under its row's name, count and haplotype
 // alone
@@ -1385,6 +1421,7 @@ async function checkLanes(page, example) {
       : [`lanes: the fold is ${open ? 'open' : 'shut'} on load`]),
     ...(outcome === 'ready' ? [] : [`lanes: ${outcome}`]),
     ...(height === 0 ? ['lanes: the frame has no height'] : []),
+    ...(outcome === 'ready' ? await changesMissing(page, answer) : []),
     ...(outcome === 'ready' && reference !== `Reference: ${REFERENCE}`
       ? [`lanes: the reference's reads "${reference}"`]
       : []),

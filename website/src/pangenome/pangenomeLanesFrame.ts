@@ -4,7 +4,9 @@ import type { LanesMessage } from '../../pangenome-lanes/src/lanesMessages.ts'
 
 export type LanesFrameState =
   | { phase: 'reading'; height?: number }
-  | { phase: 'ready'; height: number }
+  // `looks`: the kinds of change drawn, where the rows are read against the
+  // reference's line
+  | { phase: 'ready'; height: number; looks?: readonly string[] }
   | { phase: 'failed'; why: string }
 
 export const LANES_DEADLINE_MS = DRAWING_DEADLINE_MS
@@ -31,7 +33,11 @@ export const lanesFrameStep = (
               }
             : state
           : event.type === 'ready'
-            ? { phase: 'ready', height: event.height }
+            ? {
+                phase: 'ready',
+                height: event.height,
+                ...(event.looks ? { looks: event.looks } : {}),
+              }
             : { ...state, height: event.height }
 
 // The fold's captions describe the bands and genes the frame draws, so a

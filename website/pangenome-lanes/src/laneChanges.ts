@@ -1,10 +1,9 @@
-// A row's changes, each one shape between GRCh38's line and the row, in the
-// colour the map under the rows gives it. The bands leave white both where a
+// A row's changes, each one shape between the reference's line and the row, in
+// the colour the map under the rows gives it. The bands leave white both where a
 // haplotype skips some of the reference and where it adds to it, and the
 // display opens a hole in a row as wide as what the row skips, so the white
 // alone says neither which it is nor how much of it the haplotype has. What each
-// change is comes from the page's own rows, never from the white: a stretch
-// that is unknown is white too.
+// change is comes from the page's own rows, never from the white.
 
 // How a change draws, by the class the map marks it with. An inversion has none:
 // the display's own band crosses there, in the same orange (`BANDS`)
@@ -14,16 +13,40 @@ export const CHANGE_FILLS: Readonly<Record<string, string>> = {
   duplication: '#377eb8',
   'replacement loss': 'rgb(228 26 28 / 30%)',
   'replacement gain': 'rgb(128 0 128 / 30%)',
+  uncalled: '#d3d8dc',
 }
+
+// One drawn as an outline, as the map has it
+export const CHANGE_OUTLINES: Readonly<Record<string, string>> = {
+  'replacement even': 'rgb(70 70 70 / 80%)',
+}
+
+export const INVERSION = 'inversion'
+export const UNKNOWN = 'uncalled'
 
 // The reference bases a haplotype has something else over, none for one it adds
 // to, and how many bases the haplotype has from one side of the change to the
-// other
+// other; undefined where that is not known
 export interface LaneChange {
   look: string
   start: number
   end: number
-  own: number
+  own?: number
+}
+
+const sizeOf = ({ start, end, own = 0 }: LaneChange) =>
+  Math.abs(own - (end - start))
+
+// Whether a row is left bare: where the largest of its changes, the one that its
+// name tells of, is not `drawn`. With its smaller ones alone a reader takes one
+// of them for it, as at PSTOL1, where the row named for the 89 kb Pup1 had a
+// 37 kb one
+export function leftBare(
+  changes: readonly LaneChange[],
+  drawn: (change: LaneChange) => boolean,
+) {
+  const [largest] = changes.toSorted((a, b) => sizeOf(b) - sizeOf(a))
+  return largest !== undefined && !drawn(largest)
 }
 
 // A stretch of a lane aligned to one of the reference. `ops` is what the
@@ -68,10 +91,22 @@ function laneAlong({ anchorStart, ops }: Piece, at: number, before: boolean) {
   return lane
 }
 
+interface Side {
+  bp: number
+  // the piece's other end, where the change is at its edge: beside a stretch
+  // turned round, that is the end next to the change
+  far?: number
+  reversed: boolean
+}
+
 // The lane's base across from the reference's at `at`, on the piece that holds
 // the base before it (`before`) or the one after; at the end of a piece where
 // the reference runs on without the lane
-function across(pieces: readonly Piece[], at: number, before: boolean) {
+function across(
+  pieces: readonly Piece[],
+  at: number,
+  before: boolean,
+): Side | undefined {
   const [piece] = pieces
     .filter(p => (before ? p.anchorStart < at : p.anchorEnd > at))
     .toSorted((a, b) =>
@@ -80,20 +115,39 @@ function across(pieces: readonly Piece[], at: number, before: boolean) {
   if (piece === undefined) {
     return undefined
   }
+  const { laneStart, laneEnd, reversed } = piece
   const along = laneAlong(piece, at, before)
-  return piece.reversed ? piece.laneEnd - along : piece.laneStart + along
+  const bp = reversed ? laneEnd - along : laneStart + along
+  const atEdge = before ? at >= piece.anchorEnd : at <= piece.anchorStart
+  return atEdge
+    ? { bp, far: bp === laneStart ? laneEnd : laneStart, reversed }
+    : { bp, reversed }
 }
 
 // The lane's bases from one side of a change to the other, in the reference's
 // direction. Undefined where they are not as many as the haplotype's own path
-// has there: the alignment then says something else, and nothing is drawn
+// has there: the alignment then says something else. A change that runs past
+// the window read has one side, and its own bases give the other
 export function laneSides(
   pieces: readonly Piece[],
   { start, end, own }: LaneChange,
+  window: { start: number; end: number },
 ) {
-  const from = across(pieces, start, true)
-  const to = across(pieces, end, false)
-  return from !== undefined && to !== undefined && Math.abs(to - from) === own
-    ? { from, to }
-    : undefined
+  const before = across(pieces, start, true)
+  const after = across(pieces, end, false)
+  if (before && after) {
+    const turned = before.reversed !== after.reversed
+    const froms = turned && before.far !== undefined ? [before.far] : []
+    const tos = turned && after.far !== undefined ? [after.far] : []
+    return [before.bp, ...froms]
+      .flatMap(from => [after.bp, ...tos].map(to => ({ from, to })))
+      .find(({ from, to }) => own === undefined || Math.abs(to - from) === own)
+  }
+  if (own !== undefined && after && start < window.start) {
+    return { from: after.bp + (after.reversed ? own : -own), to: after.bp }
+  }
+  if (own !== undefined && before && end > window.end) {
+    return { from: before.bp, to: before.bp + (before.reversed ? -own : own) }
+  }
+  return undefined
 }

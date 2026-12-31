@@ -42,14 +42,32 @@ export interface LanesQuery {
 }
 
 // `insertion:42126000-42126000:12200`, a change's look, the reference's bases it
-// is over and the lane's own bases there
-const CHANGE = /^([a-z ]+):(\d+)-(\d+):(\d+)$/
+// is over and the lane's own bases there, where they are known
+const CHANGE = /^([a-z ]+):(\d+)-(\d+):(\d*)$/
 
 function changeOf(written: string): LaneChange | undefined {
   const [, look, start, end, own] = CHANGE.exec(written) ?? []
   return look === undefined
     ? undefined
-    : { look, start: Number(start), end: Number(end), own: Number(own) }
+    : {
+        look,
+        start: Number(start),
+        end: Number(end),
+        ...(own ? { own: Number(own) } : {}),
+      }
+}
+
+// The changes, after the `#` of the page's address: the host refuses an address
+// past 8 kB, which a window of HLA class II with 115 of them was, and a browser
+// sends it none of this part
+export function lanesHash(changes: LanesQuery['changes'] = {}) {
+  const params = new URLSearchParams()
+  for (const [lane, made] of Object.entries(changes)) {
+    for (const { look, start, end, own } of made) {
+      params.append('change', `${lane}=${look}:${start}-${end}:${own ?? ''}`)
+    }
+  }
+  return params.toString()
 }
 
 export function lanesQueryString({
@@ -64,7 +82,6 @@ export function lanesQueryString({
   inlineFrom,
   reference,
   colours,
-  changes,
 }: LanesQuery) {
   const params = new URLSearchParams({ config, track: trackId, loc })
   for (const { haplotype, label } of lanes) {
@@ -92,11 +109,6 @@ export function lanesQueryString({
   for (const [lane, colour] of Object.entries(colours ?? {})) {
     params.append('colour', `${lane}=${colour}`)
   }
-  for (const [lane, made] of Object.entries(changes ?? {})) {
-    for (const { look, start, end, own } of made) {
-      params.append('change', `${lane}=${look}:${start}-${end}:${own}`)
-    }
-  }
   return params.toString()
 }
 
@@ -107,8 +119,9 @@ export class BadLanesQuery extends Error {
   }
 }
 
-export function parseLanesQuery(search: string): LanesQuery {
+export function parseLanesQuery(search: string, hash = ''): LanesQuery {
   const params = new URLSearchParams(search)
+  const written = new URLSearchParams(hash.replace(/^#/, '')).getAll('change')
   const config = params.get('config') ?? ''
   const trackId = params.get('track') ?? ''
   const loc = params.get('loc') ?? ''
@@ -137,7 +150,7 @@ export function parseLanesQuery(search: string): LanesQuery {
   )
   const changes = Object.fromEntries(
     haplotypes.flatMap((lane): [string, LaneChange[]][] => {
-      const made = params.getAll('change').flatMap(s => {
+      const made = written.flatMap(s => {
         const change = s.startsWith(`${lane}=`)
           ? changeOf(s.slice(lane.length + 1))
           : undefined

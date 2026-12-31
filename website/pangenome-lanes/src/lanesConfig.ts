@@ -179,8 +179,7 @@ export function lanesConfig(
       : {}
   const ownLabels = isRecord(ownRows.labels) ? ownRows.labels : {}
   const rows = {
-    // One lane alone would be read against the reference, under a badge that
-    // says so, where two are each read against the one above
+    // The display would draw one haplotype alone as a row for each of its contigs
     field: 'assembly',
     ...ownRows,
     kept: haplotypes,

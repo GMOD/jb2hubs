@@ -248,7 +248,6 @@ function Answer({
       launchUrl={fold.launchUrl}
       expectedHeight={fold.expectedHeight}
       about={fold.about}
-      looks={fold.looks}
       reference={fold.reference}
       startsOpen={fold.startsOpen}
       graphPending={!lanesLead && graphPending}

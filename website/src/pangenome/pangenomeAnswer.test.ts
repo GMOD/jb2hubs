@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import {
   exampleFor,
   featuredExample,
+  laneChanges,
   lanesFold,
   regionAnswer,
   syntenyLanes,
@@ -347,6 +348,113 @@ test('the gene rows list a page\u2019s rows as the map under them does', () => {
   )
 })
 
+// chr6:32,440,001-32,590,000 has 11 rows, and its page draws ten lanes
+const manyRows = () => {
+  const row = (haplotype: string, members: number, delta = 0) => ({
+    haplotype,
+    members: Array.from({ length: members }, (_, i) => `${haplotype} ${i}`),
+    label: haplotype,
+    marks: delta
+      ? [{ kind: 'deletion', site: 0, start: 10, end: 20, delta }]
+      : [],
+  })
+  return {
+    region: { chrom: 'chr6', start: 32_440_000, end: 32_590_000 },
+    reading: {
+      panel: {
+        alleleNames: {},
+        rows: [
+          row('none', 5),
+          ...Array.from({ length: 9 }, (_, i) =>
+            row(`skips${i}`, 30 + i, -90 + i),
+          ),
+          row('rare', 7, 1),
+          row('most', 20, 90),
+        ],
+      },
+    },
+  } as unknown as RegionAnswer
+}
+
+test('past the most lanes a page draws, the rarest row has none, and the rest keep their order', () => {
+  const lanes = (picked?: string) =>
+    syntenyLanes(manyRows(), 'GRCh38', picked).map(l => l.haplotype)
+  const skips = Array.from({ length: 9 }, (_, i) => `skips${i}`)
+  // the row with no change is kept, however few have it
+  assert.deepEqual(lanes(), ['none', ...skips])
+  // and the picked one, for which the rarest of the others makes room
+  assert.deepEqual(lanes('rare'), ['none', ...skips.slice(1), 'rare'])
+})
+
+test('a lane is sent the changes its own haplotype makes, and what is unknown on it', () => {
+  const answer = {
+    region: { chrom: 'chr22', start: 0, end: 10_000 },
+    reading: {
+      panel: {
+        alleleNames: {},
+        rows: [
+          {
+            haplotype: 'B#1',
+            members: ['A#1', 'B#1'],
+            label: 'adds 14 kb',
+            marks: [
+              {
+                kind: 'insertion',
+                site: 0,
+                start: 500,
+                end: 500,
+                delta: 14_000,
+                refLength: 0,
+                altLength: 14_000,
+                owners: [
+                  {
+                    haplotype: 'A#1',
+                    start: 500,
+                    end: 500,
+                    refLength: 0,
+                    altLength: 14_000,
+                  },
+                  // two pieces of its own with a base of the reference between
+                  {
+                    haplotype: 'B#1',
+                    start: 502,
+                    end: 503,
+                    refLength: 0,
+                    altLength: 13_720,
+                  },
+                ],
+              },
+              {
+                kind: 'uncalled',
+                site: 1,
+                start: 4000,
+                end: 6000,
+                own: { start: 4500, end: 5000 },
+              },
+              {
+                kind: 'inversion',
+                site: 2,
+                start: 7000,
+                end: 8000,
+                delta: 0,
+                refLength: 1000,
+                altLength: 1000,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  } as unknown as RegionAnswer
+  assert.deepEqual(laneChanges(HPRC_DATASET, answer), {
+    'B#1': [
+      { look: 'insertion', start: 502, end: 503, own: 13_721 },
+      { look: 'uncalled', start: 4500, end: 5000 },
+      { look: 'inversion', start: 7000, end: 8000, own: 1000 },
+    ],
+  })
+})
+
 test('a gene whose own window is withheld opens the lanes that draw it', () => {
   const examples = pangenomeExamples(HPRC_DATASET)
   for (const gene of ['FCGR', 'FCGR3B', 'fcgr3a', 'FCGR2A', 'HSPA6']) {
@@ -405,6 +513,16 @@ test('the haplotypes misread at a locus are those of the windows touching it', (
   assert.ok(misreadIn(HPRC_DATASET, cfhr).has('HG04204#1'))
   assert.equal(misreadIn(HPRC_DATASET, { ...cfhr, start: 196_850_000 }).size, 0)
   assert.equal(misreadIn(withWrongCopies(HPRC_DATASET), cfhr).size, 0)
+})
+
+// The graph takes GYPE of twelve that lack GYPB for GYPB, and draws GYPE skipped
+test('the haplotypes with no GYPB are left out over GYPE too, where the graph draws the loss', () => {
+  const at = (start: number, end: number) =>
+    misreadIn(HPRC_DATASET, { chrom: 'chr4', start, end })
+  assert.equal(at(143_996_103, 144_019_380).size, 12)
+  assert.equal(at(143_870_863, 143_905_559).size, 12)
+  assert.ok(at(143_870_863, 143_905_559).has('HG01243#2'))
+  assert.equal(at(143_700_000, 143_856_871).size, 0)
 })
 
 test('a haplotype whose assembly is misjoined at a locus is among those left out there', () => {

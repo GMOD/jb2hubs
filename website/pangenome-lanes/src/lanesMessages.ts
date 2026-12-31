@@ -1,9 +1,11 @@
-import { isNumber, isRecord, isString } from 'hubtools/guards'
+import { isNumber, isRecord, isString, isStringArray } from 'hubtools/guards'
 
 export const LANES_SOURCE = 'pangenome-lanes'
 
 export type LanesMessage =
-  | { type: 'ready'; height: number }
+  // `looks`: the kinds of change drawn, for the key under the rows, where each
+  // row is read against the reference's line
+  | { type: 'ready'; height: number; looks?: string[] }
   | { type: 'height'; height: number }
   | { type: 'error'; message: string }
   | { type: 'lacks-lanes' }
@@ -13,7 +15,9 @@ const isHeight = (v: unknown) => isNumber(v) && Number.isFinite(v) && v >= 0
 export function lanesMessageOf(data: unknown): LanesMessage | undefined {
   return isRecord(data) && data.source === LANES_SOURCE
     ? (data.type === 'ready' || data.type === 'height') && isHeight(data.height)
-      ? { type: data.type, height: Number(data.height) }
+      ? data.type === 'ready' && isStringArray(data.looks)
+        ? { type: 'ready', height: Number(data.height), looks: data.looks }
+        : { type: data.type, height: Number(data.height) }
       : data.type === 'error' && isString(data.message)
         ? { type: 'error', message: data.message }
         : data.type === 'lacks-lanes'

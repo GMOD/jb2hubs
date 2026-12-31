@@ -208,7 +208,7 @@ const citesAllele = (
 ) => row.marks.some(m => panel.alleleNames[changeKey(m)] !== undefined)
 
 // The rows as most haplotypes have them, whatever order the page draws them in
-const commonestFirst = <T extends Pick<PanelRow, 'members'>>(
+export const commonestFirst = <T extends Pick<PanelRow, 'members'>>(
   rows: readonly T[],
 ) => rows.toSorted((a, b) => b.members.length - a.members.length)
 
@@ -234,7 +234,7 @@ export function graphRow(
   return drawable.find(r => citesAllele(panel, r)) ?? drawable[0]
 }
 
-const unchanged = (r: Pick<PanelRow, 'marks'>) => r.marks.length === 0
+export const unchanged = (r: Pick<PanelRow, 'marks'>) => r.marks.length === 0
 
 // How many rows the graph lights before a click, one per colour bandage-core
 // has
@@ -855,14 +855,6 @@ function setApart(all: string[], others: string[][]) {
   return all
 }
 
-// Walk rows: the haplotypes whose own changes read alike, a cited allele's
-// name read as its words, are one row, named by its largest change and how many
-// more it has. Where names of rows drawn would repeat, each adds the changes
-// that set it apart; rows of the same changes say where each lies, to the
-// ruler's precision with any place they have no call at, then to one figure
-// more, then to the bp, which two places never share. A row with no call and
-// no change says where, "unknown at 161.54 Mb", so it does not read as the
-// haplotypes with no call anywhere in the window
 const largestDelta = ({ marks }: Pick<PanelRow, 'marks'>) =>
   formDeltas(marks)[0] ?? 0
 
@@ -883,6 +875,14 @@ const skipsToAdds = (rows: readonly PanelRow[]) =>
       b.members.length - a.members.length,
   )
 
+// Walk rows: the haplotypes whose own changes read alike, a cited allele's
+// name read as its words, are one row, named by its largest change and how many
+// more it has. Where names of rows drawn would repeat, each adds the changes
+// that set it apart; rows of the same changes say where each lies, to the
+// ruler's precision with any place they have no call at, then to one figure
+// more, then to the bp, which two places never share. A row with no call and
+// no change says where, "unknown at 161.54 Mb", so it does not read as the
+// haplotypes with no call anywhere in the window
 function writtenRows(
   forms: StructuralForm[],
   {

@@ -1118,10 +1118,11 @@ Decided 2026-12-11, reversing the 2026-11-28 note that no page draws walk rows
 or opens the walk lanes. Under the graph, a fold titled "One haplotype of each
 row" draws the lanes JBrowse's `MultiWaySyntenyDisplay` draws over
 `hprc_v2_1_walk_lanes`: the reference and one haplotype per row, up to
-`MAX_LANES` (10). The picked row's lane stands first, or else that of the first
-row with a cited allele (`topLane`), and the display puts the others beside
-those most like them. The header's "Multiway synteny ↗" opens the same lanes in
-jbrowse-web, with the gene and annotation rows.
+`MAX_LANES` (10), past which the rarest rows have none (`syntenyLanes`). The
+lanes are in the order of the map's rows under them. The header's "Multiway
+synteny ↗" opens the same lanes in jbrowse-web, with the gene and annotation
+rows, and the picked row's lane first, or else that of the commonest row with a
+cited allele (`topLane`).
 
 - **The fold starts open where its lanes show genes** (`startsOpen`, 2026-12-28;
   Colin, 2026-12-25: "go for it"): on the human page, in a window with a coding
@@ -1140,14 +1141,31 @@ jbrowse-web, with the gene and annotation rows.
   names alone (`bareNamesCss`, as for SMN), so they fit a phone 390 px wide but
   for names of three changes; JBrowse shows the rest. The claims gate holds each
   heading to the walk file (`row-lane`).
-- **Nothing stands under the lanes.** What they draw of each gene is the Method
-  fold's "Lanes" line (`laneGenes.drawn`). It was a caption under them while the
-  fold was shut. Nor do they show the display's own key, or its ticks, which had
-  no numbers.
-- **A band between two lanes is grey, and orange where one is turned round**
-  (2026-12-28, `lanesConfig.ts`). JBrowse's own colour for the same way round is
-  a pale red, which in the rows above means "shorter sequence here". A track
-  with band colours of its own keeps them, as C4's, PGA's, SMN's and AMY1's do.
+- **Under the lanes stands the map's own key** (2026-12-31), of the kinds of
+  change the frame says it drew. What they draw of each gene is the Method
+  fold's "Lanes" line (`laneGenes.drawn`). They do not show the display's own
+  key. Its ticks on the reference's line, which have no numbers, it draws
+  whatever `axis.show` says.
+- **Each lane is read against the reference** (`laneRibbons: reference` in the
+  five configs; Colin, 2026-12-30). Joined to the lane above, as they were, a
+  blank was measured against another haplotype while the row's name and the map
+  say how it differs from the reference. A locus's own lanes still join each row
+  to the one above: they set gene copies side by side.
+- **Each change the map draws is a shape between the reference's line and the
+  lane, in the map's colours** (`laneChanges.ts`, 2026-12-31). A blank read the
+  same for what a haplotype skips and what it adds. The page paints them, not
+  JBrowse, which cannot know what a blank is. The lane must have exactly the
+  bases the haplotype's walk has there, counted in the alignment and never in
+  px: the display opens a hole as wide as what a row skips, and a trial that
+  measured it said that the CYP2D6*5 haplotype had 12 kb of its own. Where a
+  row's largest change does not pass, the row is bare, since a reader takes a
+  smaller one for it (rice PSTOL1). `check-pangenome-graphs` prints what is not
+  drawn.
+- **A band between a lane and the reference is grey, and orange where the lane
+  is turned round** (2026-12-28, `lanesConfig.ts`). JBrowse's own colour for the
+  same way round is a pale red, which in the rows above means "shorter sequence
+  here". A track with band colours of its own keeps them, as C4's, PGA's, SMN's
+  and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
   one that the haplotype lacks. The display does that in three ways:
   - It lines each lane up with the one above, which can push an end past the
@@ -1792,13 +1810,13 @@ with a change the graph can place. Clicking a row relights the same drawing.
 - **The walk file sends `Access-Control-Allow-Origin: *`** (checked 2026-10-19).
 
 **The matrix is ordered to match the map.** On HPRC, `regionAnswer` hands the
-launches every placed haplotype grouped by structural form, commonest first
-(`MatrixRows` in `pangenomeLinks.ts`), and the matrix takes it as `rows.sort`,
-so each form is one block of rows, commonest first, as the map draws them. A
-phased row is `<sample> HP<n>` from 1, and sidecar `#1` is `HP1`: at CFHR the
-sidecar's 138-member deletion form and the VCF's 138 carriers of the 84,685 bp
-deletion are the same set in `wave` and `pgbi`, and the other mapping matches
-nothing (checked 2026-10-09).
+launches every placed haplotype grouped by row, in the order of the map's rows
+(`inRowOrder` in `pangenomeAnswer.ts`), and the matrix takes it as `rows.sort`,
+so each row of the map is one block of the matrix, in the same place. A phased
+row is `<sample> HP<n>` from 1, and sidecar `#1` is `HP1`: at CFHR the sidecar's
+138-member deletion form and the VCF's 138 carriers of the 84,685 bp deletion
+are the same set in `wave` and `pgbi`, and the other mapping matches nothing
+(checked 2026-10-09).
 
 **A haplotype the sidecar calls nowhere in the window draws no row**
 (`rows.kept`, set only when there is such a haplotype). On chrX that is each

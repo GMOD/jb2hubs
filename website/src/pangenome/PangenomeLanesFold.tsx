@@ -62,8 +62,8 @@ function LanesFrame({
   src,
   launchUrl,
   expectedHeight,
-  onPhase,
-}: LanesFrameProps & { onPhase: (phase: LanesFrameState['phase']) => void }) {
+  onState,
+}: LanesFrameProps & { onState: (state: LanesFrameState) => void }) {
   const [srcWhenOpened] = useState(src)
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<LanesFrameState>({ phase: 'reading' })
@@ -88,8 +88,8 @@ function LanesFrame({
     }
   }, [])
   useEffect(() => {
-    onPhase(state.phase)
-  }, [onPhase, state.phase])
+    onState(state)
+  }, [onState, state])
   return state.phase === 'failed' ? (
     <p className="ui-note">
       {state.why}{' '}
@@ -123,7 +123,6 @@ function LanesFrame({
 export default function PangenomeLanesFold({
   title,
   about,
-  looks,
   reference,
   startsOpen = false,
   graphPending = false,
@@ -131,21 +130,21 @@ export default function PangenomeLanesFold({
 }: LanesFrameProps & {
   title: string
   about?: readonly string[]
-  // the kinds of change the rows mark, for the key under them
-  looks?: ReadonlySet<string>
+  // the reference's name, for the key under rows that are read against it
   reference?: string
   startsOpen?: boolean
   graphPending?: boolean
 }) {
   const [open, setOpen] = useState(startsOpen)
-  const [phase, setPhase] = useState<LanesFrameState['phase']>('reading')
+  const [state, setState] = useState<LanesFrameState>({ phase: 'reading' })
   const { ref, near } = useNearScreen()
   // a graph drawn again, as in the other layout, doesn't unload the lanes
   const [waits, setWaits] = useState(graphPending)
   if (waits && !graphPending) {
     setWaits(false)
   }
-  const captions = open && lanesCaptionsShown(phase)
+  const captions = open && lanesCaptionsShown(state.phase)
+  const looks = state.phase === 'ready' ? state.looks : undefined
   return (
     <details
       ref={ref}
@@ -170,11 +169,11 @@ export default function PangenomeLanesFold({
           <>
             <LanesFrame
               {...frame}
-              onPhase={setPhase}
+              onState={setState}
             />
-            {captions && looks && (
+            {captions && looks && (looks.length > 0 || reference) && (
               <PangenomeLegend
-                drawn={looks}
+                drawn={new Set(looks)}
                 reference={reference}
               />
             )}

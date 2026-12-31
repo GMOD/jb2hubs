@@ -2,15 +2,27 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { CHANGE_FILLS, laneSides } from './laneChanges.ts'
+import {
+  CHANGE_FILLS,
+  CHANGE_OUTLINES,
+  laneSides as sidesIn,
+  leftBare,
+} from './laneChanges.ts'
 
-import type { Piece } from './laneChanges.ts'
+import type { LaneChange, Piece } from './laneChanges.ts'
 
 const M = 0
 const I = 1
 const D = 2
 const ops = (...words: [length: number, code: number][]) =>
   Uint32Array.from(words, ([length, code]) => (length << 4) | code)
+
+const EVERYWHERE = { start: 0, end: 1e9 }
+const laneSides = (
+  pieces: readonly Piece[],
+  change: LaneChange,
+  window = EVERYWHERE,
+) => sidesIn(pieces, change, window)
 
 const piece = (
   [anchorStart, anchorEnd]: [number, number],
@@ -75,6 +87,72 @@ test('nothing is drawn where the lane has other than what the walk says', () => 
   assert.equal(laneSides([], STAR_5), undefined)
 })
 
+test('beside a stretch turned round, a change ends at the near end of it', () => {
+  // 40 bases added where the reference's 1000 to 2000 is turned round
+  const pieces = [
+    piece([0, 1000], [0, 1000]),
+    piece([1000, 2000], [1040, 2040], ops([1000, M]), true),
+    piece([2000, 3000], [2070, 3070]),
+  ]
+  assert.deepEqual(
+    laneSides(pieces, { look: 'insertion', start: 1000, end: 1000, own: 40 }),
+    { from: 1000, to: 1040 },
+  )
+  assert.deepEqual(
+    laneSides(pieces, { look: 'insertion', start: 2000, end: 2000, own: 30 }),
+    { from: 2040, to: 2070 },
+  )
+})
+
+test('a change that runs past the window read is drawn from the side that is in it', () => {
+  const window = { start: 5000, end: 9000 }
+  const after = [piece([6000, 9000], [100, 3100])]
+  const skip = { look: 'deletion', start: 1000, end: 6000, own: 0 }
+  assert.deepEqual(laneSides(after, skip, window), { from: 100, to: 100 })
+  assert.deepEqual(laneSides(after, { ...skip, own: 60 }, window), {
+    from: 40,
+    to: 100,
+  })
+  const before = [piece([5000, 8000], [100, 3100])]
+  const past = { look: 'deletion', start: 8000, end: 12_000, own: 60 }
+  assert.deepEqual(laneSides(before, past, window), { from: 3100, to: 3160 })
+  // one inside the window with a side missing is not such a change
+  assert.equal(laneSides(after, { ...skip, start: 5500 }, window), undefined)
+})
+
+test('what is unknown is as wide as the lane has it', () => {
+  assert.deepEqual(
+    laneSides([piece([0, 100], [0, 100]), piece([200, 300], [900, 1000])], {
+      look: 'uncalled',
+      start: 100,
+      end: 200,
+    }),
+    { from: 100, to: 900 },
+  )
+})
+
+test('a row is bare where its largest change is not drawn, and keeps the rest where a smaller one is not', () => {
+  const pup1 = { look: 'replacement gain', start: 0, end: 31, own: 88_917 }
+  const other = {
+    look: 'replacement gain',
+    start: 50,
+    end: 23_605,
+    own: 36_714,
+  }
+  assert.equal(
+    leftBare([other, pup1], c => c === other),
+    true,
+  )
+  assert.equal(
+    leftBare([other, pup1], c => c === pup1),
+    false,
+  )
+  assert.equal(
+    leftBare([], () => false),
+    false,
+  )
+})
+
 test('each change is the colour the map under the rows gives it', () => {
   const css = readFileSync(
     new URL('../../src/styles/pangenome.css', import.meta.url),
@@ -86,5 +164,13 @@ test('each change is the colour the map under the rows gives it', () => {
         `\\n\\.ui-mark\\.${look.replaceAll(' ', '\\.')} \\{([^}]*)\\}`,
       ).exec(css) ?? []
     assert.ok(rule?.includes(`background: ${fill};`), look)
+  }
+  for (const [look, stroke] of Object.entries(CHANGE_OUTLINES)) {
+    assert.ok(
+      css.includes(
+        `.ui-mark.${look.replaceAll(' ', '.')} {\n  border: 2px solid ${stroke};`,
+      ),
+      look,
+    )
   }
 })

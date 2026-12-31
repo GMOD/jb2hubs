@@ -2,7 +2,10 @@ import assert from 'node:assert'
 import { test } from 'node:test'
 
 import { LANES_SOURCE } from '../../pangenome-lanes/src/lanesMessages.ts'
-import { lanesMessageFrom } from '../../pangenome-lanes/src/lanesMessages.ts'
+import {
+  lanesMessageFrom,
+  lanesMessageOf,
+} from '../../pangenome-lanes/src/lanesMessages.ts'
 import {
   LANES_ABSENT,
   LANES_DEADLINE_MS,
@@ -85,6 +88,24 @@ test('the parent reads only its own frame, from its own origin', () => {
     lanesMessageFrom({ origin, source: null, data }, origin, null),
     undefined,
   )
+})
+
+test('the key under the rows is of what the frame says it drew, and an older frame says nothing', () => {
+  const said = (data: object) => {
+    const message = lanesMessageOf({ source: LANES_SOURCE, ...data })
+    return message && lanesFrameStep({ phase: 'reading' }, message)
+  }
+  const ready = said({ type: 'ready', height: 300, looks: ['deletion'] })
+  assert.deepEqual(ready, { phase: 'ready', height: 300, looks: ['deletion'] })
+  assert.deepEqual(lanesFrameStep(ready!, { type: 'height', height: 310 }), {
+    phase: 'ready',
+    height: 310,
+    looks: ['deletion'],
+  })
+  for (const looks of [undefined, 'deletion', [1]]) {
+    const old = said({ type: 'ready', height: 300, looks })
+    assert.equal(old?.phase === 'ready' && old.looks, undefined)
+  }
 })
 
 test('the fold drops its captions over a frame that failed', () => {

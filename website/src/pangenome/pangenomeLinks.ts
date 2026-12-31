@@ -5,6 +5,7 @@ import { KEY_ROW, lanePitch } from 'hubtools/lanePitch'
 
 import {
   LANES_PAGE_PATH,
+  lanesHash,
   lanesQueryString,
 } from '../../pangenome-lanes/src/lanesQuery.ts'
 import { specUrl } from '../components/jbrowseLinks.ts'
@@ -47,8 +48,8 @@ export interface GraphRegion {
 const SV_FILTER = ['jexl:alleleLength(feature)>=50']
 
 // The matrix rows a window's structural forms ask for, in PanSN: `order`
-// groups the haplotypes by form commonest first, so the matrix reads as one
-// block per form in the order the page's table lists them, and `omitted` are
+// groups the haplotypes by form, so the matrix reads as one block per form in
+// the order the page's rows have them (`inRowOrder`), and `omitted` are
 // those with no call at any site in the window, which have no lane either:
 // on chrX, each male's first haplotype. The release's pgbi.vcf.gz wrote a
 // male's one X as both alleles there, so his X drew twice until they went.
@@ -406,8 +407,7 @@ export function lanesPageUrl(
         inlineFrom: NAMES_ALONE_PX,
         // the four the graph lights, so a row is the same colour above and below
         ...(colours && Object.keys(colours).length > 0 ? { colours } : {}),
-        ...(changes ? { changes } : {}),
-      })}`
+      })}#${lanesHash(changes)}`
     : undefined
 }
 
@@ -494,11 +494,14 @@ export const onWrongGraph = onWithheld('wrongGraph')
 // The haplotypes the graph misreads at a locus the window touches
 export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
   new Set(
-    dataset.loci.flatMap(l =>
-      l.chrom === region.chrom && l.start < region.end && region.start < l.end
+    dataset.loci.flatMap(l => {
+      const { start, end } = l.misreadOver ?? l
+      return l.chrom === region.chrom &&
+        start < region.end &&
+        region.start < end
         ? (l.misread ?? [])
-        : [],
-    ),
+        : []
+    }),
   )
 
 // Whether lanes read off the walks would pair the wrong copies in a window

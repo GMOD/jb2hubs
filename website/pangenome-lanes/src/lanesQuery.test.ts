@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
   BadLanesQuery,
+  lanesHash,
   lanesQueryString,
   parseLanesQuery,
 } from './lanesQuery.ts'
@@ -175,18 +176,33 @@ test('a lane colour goes through the query and comes back', () => {
   )
 })
 
-test("each lane's changes read back as written, and a bad one is left out", () => {
+test("each lane's changes read back from after the #, and a bad one is left out", () => {
   const changes = {
     'HG00126#2': [
       { look: 'deletion', start: 10, end: 6410, own: 0 },
       { look: 'replacement gain', start: 7000, end: 7031, own: 53_233 },
+      { look: 'uncalled', start: 9000, end: 9400 },
     ],
   }
-  const written = lanesQueryString({ ...query, changes })
-  assert.deepEqual(parseLanesQuery(written).changes, changes)
+  const search = lanesQueryString({ ...query, changes })
+  const hash = `#${lanesHash(changes)}`
+  assert.deepEqual(parseLanesQuery(search, hash).changes, changes)
   assert.deepEqual(
-    parseLanesQuery(`${written}&change=HG00126%232%3Ddeletion`).changes,
+    parseLanesQuery(search, `${hash}&change=HG00126%232%3Ddeletion`).changes,
     changes,
   )
-  assert.equal(parseLanesQuery(lanesQueryString(query)).changes, undefined)
+  assert.equal(parseLanesQuery(search).changes, undefined)
+})
+
+// chr6:32,500,001-32,650,000 sent 115, and the host refused the address
+test('no number of changes makes the part of the address that is sent longer', () => {
+  const changes = {
+    'HG00126#2': Array.from({ length: 500 }, (_, i) => ({
+      look: 'replacement gain',
+      start: 32_500_000 + i,
+      end: 32_500_100 + i,
+      own: 5000,
+    })),
+  }
+  assert.equal(lanesQueryString({ ...query, changes }), lanesQueryString(query))
 })

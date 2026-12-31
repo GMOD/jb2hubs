@@ -58,13 +58,13 @@
         z-index: 1;
       }
       /* A row's name is black, and a change may be a dark red under it */
-      [data-testid^='multiway-lane-label-'] {
+      .reference-named [data-testid^='multiway-lane-label-'] {
         background: rgb(255 255 255 / 80%);
       }
       /* `vs hg38` before every row's name, where each row is read against the
          reference: the key under the rows says so once, by the name the page
-         gives it */
-      [data-testid^='multiway-lane-against-'] {
+         gives it. A locus's own lanes have no such key, and keep it */
+      .reference-named [data-testid^='multiway-lane-against-'] {
         display: none;
       }
       .lanes-error {
