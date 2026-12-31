@@ -390,7 +390,7 @@ const NAMES_ALONE_PX = 10_000
 
 // px a walk row takes. The band had 17 of the display's least pitch, 34, and
 // Colin asked for some 5 more (2026-12-31). From 42 the display draws genes on the
-// two strands apart, and at 48 the band has 22
+// two strands apart, and at 48 the band has 23
 export const WALK_LANE_PITCH = 48
 
 // The reference as each row's badge and the key under the rows name it

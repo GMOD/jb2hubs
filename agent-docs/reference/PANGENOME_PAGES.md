@@ -1193,7 +1193,7 @@ cited allele (`topLane`).
   alignment" where a row shows a blank 6 px wide or more (`longestBlank`), which
   is also what a haplotype adds or skips past the map's window. A row takes 48
   px: from 42 the display draws the genes on the two strands apart, and at 48 a
-  band is 22 px high. The reference's line above each row has no ticks
+  band is 23 px high. The reference's line above each row has no ticks
   (`anchorTickXsAt`), since they had no number and ran into the genes' names.
 - **A lane is as far off the reference at one end as at the other**
   (`pxBalanced` in `laneInView.ts`), then slid until it is in view. The display
