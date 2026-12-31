@@ -88,7 +88,11 @@ async function buildLanes(query: LanesQuery) {
   )
   if (query.inlineFrom) {
     const style = document.createElement('style')
-    style.textContent = bareNamesCss(config.assemblies, config.labels)
+    style.textContent = bareNamesCss(
+      config.assemblies,
+      config.labels,
+      query.colours,
+    )
     document.head.append(style)
     markNamesAbove(above)
   }

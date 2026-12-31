@@ -384,6 +384,7 @@ export function lanesPageUrl(
   region: GraphRegion,
   labelled: { haplotype: string; label: string }[],
   first?: string,
+  colours?: Readonly<Record<string, string>>,
 ) {
   const graph = dataset.graphBrowser
   const trackId = graph.haplotypeLanesTrackId
@@ -401,6 +402,8 @@ export function lanesPageUrl(
         sort: labelled.map(l => l.haplotype),
         reference: `Reference: ${dataset.reference.label}`,
         inlineFrom: NAMES_ALONE_PX,
+        // the four the graph lights, so a row is the same colour above and below
+        ...(colours && Object.keys(colours).length > 0 ? { colours } : {}),
       })}`
     : undefined
 }

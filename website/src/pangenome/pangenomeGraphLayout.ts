@@ -33,6 +33,20 @@ export const GRAPH_LAYOUTS = [
 
 export type GraphLayout = (typeof GRAPH_LAYOUTS)[number]['value']
 
+// The colours the graph lights its rows in, in the order it lights them: the
+// map shows each beside its row's name, and the gene rows above show the same
+// four, so a row is the same colour wherever it is read. Written out rather
+// than asked of bandage-core, so that the page and the gene rows need not load
+// the drawing engine to know them, and so that the gene rows need not wait for
+// a drawing at all; `pangenomeGraphLayout.test.ts` holds them to its swatches.
+export const LIT_SCHEMES = ['blue', 'red', 'purple', 'green'] as const
+export const LIT_SWATCHES = [
+  'rgb(52, 132, 182)',
+  'rgb(221, 125, 50)',
+  'rgb(166, 95, 163)',
+  'rgb(102, 158, 84)',
+] as const
+
 export const graphLayoutOf = (value: string): GraphLayout =>
   GRAPH_LAYOUTS.find(l => l.value === value)?.value ?? 'stress'
 

@@ -30,6 +30,11 @@ export interface LanesQuery {
   inlineFrom?: number
   // the reference's row's name, in place of the one the config gives it
   reference?: string
+  // the colour the graph lights a lane's row in, where it lights it: the map
+  // beside the graph shows the same swatch by the same row's name, so a row is
+  // the same colour wherever it is read. Only the rows the graph lights have
+  // one, which is four of them
+  colours?: Readonly<Record<string, string>>
 }
 
 export function lanesQueryString({
@@ -43,6 +48,7 @@ export function lanesQueryString({
   rowHeight,
   inlineFrom,
   reference,
+  colours,
 }: LanesQuery) {
   const params = new URLSearchParams({ config, track: trackId, loc })
   for (const { haplotype, label } of lanes) {
@@ -66,6 +72,9 @@ export function lanesQueryString({
   }
   if (reference) {
     params.set('reference', reference)
+  }
+  for (const [lane, colour] of Object.entries(colours ?? {})) {
+    params.append('colour', `${lane}=${colour}`)
   }
   return params.toString()
 }
@@ -98,6 +107,13 @@ export function parseLanesQuery(search: string): LanesQuery {
   const inlineFrom =
     inlineFromParam === null ? undefined : Number(inlineFromParam)
   const reference = params.get('reference')
+  // as `span`, a lane name holds no `=`, so the first one ends it
+  const colours = Object.fromEntries(
+    params.getAll('colour').flatMap((s): [string, string][] => {
+      const at = s.indexOf('=')
+      return at > 0 ? [[s.slice(0, at), s.slice(at + 1)]] : []
+    }),
+  )
   const problem = !isUnder(config, CONFIG_ROOT)
     ? `config must be a config under ${CONFIG_ROOT}`
     : !trackId
@@ -140,5 +156,6 @@ export function parseLanesQuery(search: string): LanesQuery {
     ...(rowHeight !== undefined ? { rowHeight } : {}),
     ...(inlineFrom !== undefined ? { inlineFrom } : {}),
     ...(reference ? { reference } : {}),
+    ...(Object.keys(colours).length > 0 ? { colours } : {}),
   }
 }

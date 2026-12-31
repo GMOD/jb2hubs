@@ -32,6 +32,7 @@ import { ANSWER_DEADLINE_MS, SLOW_READ_S } from './pangenomeDeadlines.ts'
 import { pangenomeExamples } from './pangenomeExamples.ts'
 import { indexSymbols } from './pangenomeGeneIndex.ts'
 import {
+  LIT_SWATCHES,
   graphHaplotypes,
   graphLayoutOf,
   readWhole,
@@ -147,18 +148,6 @@ function Answer({
   const focused = focus
     ? panel?.rows.find(r => r.haplotype === focus)
     : undefined
-  const fold = lanesFold(dataset, answer, {
-    unplaced,
-    picked: focused?.haplotype,
-  })
-  // A window whose changes are not listed links to no walk lanes (lanesFold),
-  // only to lanes of its locus's own
-  const lanesUrl =
-    unplaced && !own
-      ? undefined
-      : lanesLaunch(dataset, answer, focused?.haplotype)
-  // A locus whose lanes stand for it has no launch but them
-  const open = launches[0]?.url ?? (fold?.alone ? lanesUrl : undefined)
   // The window folded with the focused row lit, else the row a visit opens
   // on, so the page shows a graph before any click. A window with no such
   // row, whose changes are not listed or where no haplotype's differ from the
@@ -180,6 +169,36 @@ function Answer({
     reading !== undefined &&
     requested !== undefined &&
     graphLeavesOutMany(reading.aligned, requested.haplotypes)
+  // The four colours the graph lights its rows in, which the map shows beside
+  // each row's name. The gene rows take the same four, so a row is the same
+  // colour above and below. Read off the page's own choice of rows and not off
+  // the drawing, so the gene rows, which are read first, never wait for a
+  // graph; where no graph is asked for the map shows no swatch and neither do
+  // they. Four rows have one: bandage-core has four colour families
+  const laneColours =
+    panel && lit && launches[0]?.url && walksUrl && !asksTooFew
+      ? Object.fromEntries(
+          litRows(panel, lit, focused !== undefined).flatMap((row, i) => {
+            const swatch = LIT_SWATCHES[i]
+            return swatch === undefined
+              ? []
+              : [[row.haplotype, swatch] as const]
+          }),
+        )
+      : undefined
+  const fold = lanesFold(dataset, answer, {
+    unplaced,
+    picked: focused?.haplotype,
+    colours: laneColours,
+  })
+  // A window whose changes are not listed links to no walk lanes (lanesFold),
+  // only to lanes of its locus's own
+  const lanesUrl =
+    unplaced && !own
+      ? undefined
+      : lanesLaunch(dataset, answer, focused?.haplotype)
+  // A locus whose lanes stand for it has no launch but them
+  const open = launches[0]?.url ?? (fold?.alone ? lanesUrl : undefined)
   // A window with no launch draws no graph either
   const graphed: GraphRequest | undefined =
     reading && requested && openingHaplotype && walksUrl && open && !asksTooFew

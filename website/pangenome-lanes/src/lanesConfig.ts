@@ -106,14 +106,25 @@ const genomeOf = (lane: string) => /^\{([^}]+)\}/.exec(lane)?.[1] ?? lane
 // keys a row by any name its assembly goes by, so each has its rule. It clips a
 // name to a box as tall as its font size, which cuts the tails off g and p, so
 // only the sides are clipped here.
+// The square of colour a row carries before its name, the same one the map
+// beside the graph shows for that row, so a reader can see which row above is
+// which row below. Painted into the name's own box, so no element is added and
+// nothing moves but the 12 px it takes
+const swatched = (colour: string | undefined) =>
+  colour === undefined
+    ? ''
+    : `padding-left:12px;background:linear-gradient(${colour},${colour}) left center/8px 8px no-repeat`
+
 export function bareNamesCss(
   assemblies: readonly { name: string; aliases?: string[] }[],
   labels: Readonly<Record<string, unknown>>,
+  colours: Readonly<Record<string, string>> = {},
 ) {
   return assemblies
     .flatMap(({ name, aliases = [] }) => {
       const names = [name, ...aliases]
       const label = names.map(n => labels[n]).find(isString)
+      const paint = swatched(names.map(n => colours[n]).find(isString))
       return label === undefined
         ? []
         : names
@@ -124,7 +135,7 @@ export function bareNamesCss(
             ])
             .map(match => {
               const at = `.names-above [data-testid${match}]`
-              return `${at}{font-size:0;overflow:clip visible!important}${at}::before{font-size:10px;content:${JSON.stringify(label)}}`
+              return `${at}{font-size:0;overflow:clip visible!important}${at}::before{font-size:10px;content:${JSON.stringify(label)}${paint ? `;${paint}` : ''}}`
             })
     })
     .join('\n')

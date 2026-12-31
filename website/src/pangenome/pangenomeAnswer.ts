@@ -696,6 +696,7 @@ export function lanesFrameUrl(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
+  colours?: Readonly<Record<string, string>>,
 ) {
   const own = locusLanesOf(dataset, answer)
   return own
@@ -705,6 +706,7 @@ export function lanesFrameUrl(
         lanesRegion(dataset, answer),
         labelledLanes(dataset, answer),
         topLane(answer, picked),
+        colours,
       )
 }
 
@@ -729,7 +731,17 @@ export function syntenyLinkTitle(
 export function lanesFold(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
-  { unplaced, picked }: { unplaced: boolean; picked?: string },
+  {
+    unplaced,
+    picked,
+    colours,
+  }: {
+    unplaced: boolean
+    picked?: string
+    // the colour the graph lights each row it lights in, so the gene rows
+    // carry the same square the map does beside the same row
+    colours?: Readonly<Record<string, string>>
+  },
 ) {
   if (answer.wrongCopy) {
     return undefined
@@ -751,7 +763,7 @@ export function lanesFold(
   }
   const src =
     dataset.walksUrl && !walkLanesWrongIn(dataset, answer.region)
-      ? lanesFrameUrl(dataset, answer, picked)
+      ? lanesFrameUrl(dataset, answer, picked, colours)
       : undefined
   const { length } = syntenyLanes(answer, dataset.reference.label)
   return src

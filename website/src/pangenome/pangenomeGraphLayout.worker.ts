@@ -18,6 +18,7 @@ import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 import { showsAlternativePath } from './pangenomeComplex.ts'
 import {
   FOLD_BELOW_BP,
+  LIT_SCHEMES,
   drawEveryOrPlaced,
   threadsShareANode,
   windowKey,
@@ -101,16 +102,14 @@ export const SPEC = {
 // middle of a bandage-core family. Every lane of a row takes its row's colour
 // as a value, which a fifth lane lifted would otherwise shade; bandage-core
 // has four families, so a fifth row is seen by clicking it.
-const LIT_COLOURS = (['blue', 'red', 'purple', 'green'] as const).map(
-  scheme => {
-    const css = encodingSwatchCss({ field: 'walk', scheme })
-    const hex = `#${(css.match(/\d+/g) ?? [])
-      .slice(0, 3)
-      .map(n => Number(n).toString(16).padStart(2, '0'))
-      .join('')}`
-    return { css, hex }
-  },
-)
+const LIT_COLOURS = LIT_SCHEMES.map(scheme => {
+  const css = encodingSwatchCss({ field: 'walk', scheme })
+  const hex = `#${(css.match(/\d+/g) ?? [])
+    .slice(0, 3)
+    .map(n => Number(n).toString(16).padStart(2, '0'))
+    .join('')}`
+  return { css, hex }
+})
 
 // Where a lit row is inverted, its line lifts off the others under stress and
 // its arrow points back. FMMM bends an inverted stretch into a loop or squashes

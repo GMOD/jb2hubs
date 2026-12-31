@@ -149,3 +149,28 @@ test("the reference's row's name reads back as written, and none is sent where t
   )
   assert.ok(!('reference' in parseLanesQuery(lanesQueryString(query))))
 })
+
+test('a lane colour goes through the query and comes back', () => {
+  const colours = {
+    'HG00099#1': 'rgb(221, 125, 50)',
+    'HG00320#2': 'rgb(0, 0, 0)',
+  }
+  const withColours = {
+    ...query,
+    lanes: [
+      { haplotype: 'HG00099#1', label: 'CYP2D6*5' },
+      { haplotype: 'HG00320#2', label: 'adds 12 kb' },
+    ],
+    colours,
+  }
+  assert.deepEqual(
+    parseLanesQuery(lanesQueryString(withColours)).colours,
+    colours,
+  )
+  // a query that names no colour comes back with none, not with an empty one
+  assert.equal(
+    parseLanesQuery(lanesQueryString({ ...withColours, colours: undefined }))
+      .colours,
+    undefined,
+  )
+})

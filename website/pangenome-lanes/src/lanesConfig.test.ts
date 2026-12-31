@@ -390,3 +390,35 @@ test('a span may name one contig of a lane asked for, whose name prints alone to
     /neither a lane asked for nor hg38/,
   )
 })
+
+// The square of colour a row carries before its name is the one the map beside
+// the graph shows for the same row, so a reader can tell which row above is
+// which row below. Only the rows the graph lights have one.
+test('a lane with a colour carries its square before its name, and one without carries none', () => {
+  const assemblies = [{ name: 'HG00099#1' }, { name: 'HG00320#2' }]
+  const labels = { 'HG00099#1': 'CYP2D6*5', 'HG00320#2': 'adds 12 kb' }
+  const css = bareNamesCss(assemblies, labels, {
+    'HG00099#1': 'rgb(221, 125, 50)',
+  })
+  const lit = css
+    .split('\n')
+    .filter(line => line.includes('multiway-lane-label-HG00099#1'))
+  const unlit = css
+    .split('\n')
+    .filter(line => line.includes('multiway-lane-label-HG00320#2'))
+  assert.ok(lit.length > 0 && unlit.length > 0)
+  for (const line of lit) {
+    assert.ok(line.includes('"CYP2D6*5"'), line)
+    assert.ok(line.includes('padding-left:12px'), line)
+    assert.ok(
+      line.includes(
+        'background:linear-gradient(rgb(221, 125, 50),rgb(221, 125, 50)) left center/8px 8px no-repeat',
+      ),
+      line,
+    )
+  }
+  for (const line of unlit) {
+    assert.ok(line.includes('"adds 12 kb"'), line)
+    assert.ok(!line.includes('linear-gradient'), line)
+  }
+})
