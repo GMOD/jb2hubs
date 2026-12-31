@@ -45,9 +45,13 @@ diploid assemblies, a [mouse strain pangenome](/pangenomes/mouse/), the
 [bovine super-pangenome](/pangenomes/bovine/) and the
 [Arabidopsis 1001 Genomes Plus pangenome](/pangenomes/arabidopsis/).
 
-Each page is one box. Type a gene or a region and it lists the ways to open that
-window in JBrowse 2: drawn as a graph, as the structural variants each haplotype
-carries, or as the graph's bubbles on the reference where there is no callset.
+Each graph's page has one search box. Type a gene or a region and it lists the
+ways to open that window in JBrowse 2:
+
+- as a graph
+- as the structural variants in each haplotype
+- as the graph's bubbles on the reference, where there is no callset
+
 The examples under the box are loci where structure is known to vary, such as
 the MHC, AMY1 and the CFH cluster on the human graph, and the most variable
 bubbles on the others.
@@ -58,10 +62,9 @@ opens one lane per form, commonest first, each drawn in its own assembly's
 coordinates with its own gene models, and a **panbandage** link lays the same
 haplotypes out as a graph.
 
-A whole chromosome opens from its name, drawn from a coarse tier of the graph
-with one node per bubble. Each page ends with the files the graph is published
-as. The [HPRC tutorial](https://jbrowse.org/jb2/docs/tutorials/pangenome_hprc/)
-walks through the views.
+Each page ends with the files the graph is published as. The
+[HPRC tutorial](https://jbrowse.org/jb2/docs/tutorials/pangenome_hprc/) walks
+through the views.
 
 ## Opening these in JBrowse Desktop
 

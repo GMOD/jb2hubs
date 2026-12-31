@@ -10,8 +10,8 @@ image: /blog-img/2026-10-26-plots-and-rows/gwas-after.png
 
 UCSC tracks that store a number or a class in each feature (a motif score, an
 allele frequency, a p-value, a clinical significance) used to draw as identical
-stacked boxes. Seven tracks now plot that column or sort features into rows by
-it.
+stacked boxes. Five tracks can now plot that column or sort features into rows
+by it, and two more changes give new summary views.
 
 - **Before** is on the left, **after** on the right; click an image to enlarge
   it.
