@@ -39,37 +39,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "xenTro2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "xenTro2-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["xenTro2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/xenTro2/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/xenTro2/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -142,6 +140,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "xenTro2-index",
+      "ixFilePath": {
+        "uri": "trix/xenTro2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/xenTro2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["xenTro2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -189,7 +202,7 @@
         "init": {
           "loc": "scaffold_27:565,941-578,374",
           "assembly": "xenTro2",
-          "tracks": ["xenTro2-refGene"]
+          "tracks": ["xenTro2-ensGene"]
         }
       }
     ],

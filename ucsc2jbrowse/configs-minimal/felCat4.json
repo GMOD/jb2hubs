@@ -43,37 +43,36 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "felCat4-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "felCat4-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["felCat4"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "pack",
-          "html": "<a href=\"https://jbrowse.org/ucsc/felCat4/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/felCat4/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
     },
     {
       "type": "FeatureTrack",
@@ -146,6 +145,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "felCat4-index",
+      "ixFilePath": {
+        "uri": "trix/felCat4.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/felCat4.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["felCat4"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -193,7 +207,7 @@
         "init": {
           "loc": "chrA2:64650765-64656835",
           "assembly": "felCat4",
-          "tracks": ["felCat4-refGene"]
+          "tracks": ["felCat4-augustusGene"]
         }
       }
     ],

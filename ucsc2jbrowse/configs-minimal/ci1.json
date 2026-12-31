@@ -45,37 +45,34 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "ci1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "ci1-xenoRefGene",
+      "name": "Other RefSeq",
       "assemblyNames": ["ci1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "xenoRefGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "xenoRefGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
           "color": "12,12,120",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "35",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/ci1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Non-C. intestinalis RefSeq Genes",
+          "shortLabel": "Other RefSeq",
+          "track": "xenoRefGene",
+          "type": "genePred xenoRefPep xenoRefMrna",
+          "visibility": "dense",
+          "html": "<a href=\"https://jbrowse.org/ucsc/ci1/descriptions/xenoRefGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Non-C. intestinalis RefSeq Genes"
     },
     {
       "type": "FeatureTrack",
@@ -147,6 +144,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "ci1-index",
+      "ixFilePath": {
+        "uri": "trix/ci1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/ci1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["ci1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -194,7 +206,7 @@
         "init": {
           "loc": "Scaffold_490:1-51949",
           "assembly": "ci1",
-          "tracks": ["ci1-refGene"]
+          "tracks": ["ci1-xenoRefGene"]
         }
       }
     ],

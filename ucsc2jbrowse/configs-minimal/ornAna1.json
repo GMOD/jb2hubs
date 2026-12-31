@@ -55,37 +55,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "ornAna1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "ornAna1-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["ornAna1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/ornAna1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/ornAna1/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -158,6 +156,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "ornAna1-index",
+      "ixFilePath": {
+        "uri": "trix/ornAna1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/ornAna1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["ornAna1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -205,7 +218,7 @@
         "init": {
           "loc": "chrX5:26250001-26320000",
           "assembly": "ornAna1",
-          "tracks": ["ornAna1-refGene"]
+          "tracks": ["ornAna1-ensGene"]
         }
       }
     ],

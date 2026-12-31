@@ -250,7 +250,7 @@
     },
     {
       "trackId": "gasAcu1-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["gasAcu1"],
       "adapter": {
@@ -301,7 +301,7 @@
     },
     {
       "trackId": "gasAcu1-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["gasAcu1"],
       "adapter": {
@@ -349,7 +349,7 @@
     },
     {
       "trackId": "gasAcu1-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["gasAcu1"],
       "adapter": {
@@ -400,7 +400,7 @@
     },
     {
       "trackId": "gasAcu1-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["gasAcu1"],
       "adapter": {
@@ -1762,6 +1762,21 @@
       }
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "gasAcu1-index",
+      "ixFilePath": {
+        "uri": "trix/gasAcu1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/gasAcu1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["gasAcu1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -1809,7 +1824,7 @@
         "init": {
           "loc": "chrI:14092957-14102956",
           "assembly": "gasAcu1",
-          "tracks": ["gasAcu1-refGene"]
+          "tracks": ["gasAcu1-ensGene"]
         }
       }
     ],

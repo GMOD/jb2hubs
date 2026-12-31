@@ -275,7 +275,19 @@
         }
       },
       "description": "Ensembl Genes",
-      "category": ["Genes and Gene Predictions"]
+      "category": ["Genes and Gene Predictions"],
+      "textSearching": {
+        "indexingAttributes": ["ID"],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "start_codon",
+          "stop_codon",
+          "five_prime_UTR",
+          "three_prime_UTR",
+          "stop_codon_redefined_as_selenocysteine"
+        ]
+      }
     },
     {
       "type": "FeatureTrack",
@@ -2078,7 +2090,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "hg17-dukeDnaseCd4Sites",
-      "name": "Duke DNase Sites",
+      "name": "Duke DNaseI HS - Duke DNase Sites",
       "assemblyNames": ["hg17"],
       "adapter": {
         "type": "BedTabixAdapter",
@@ -4614,6 +4626,21 @@
           "indexType": "CSI"
         }
       }
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "hg17-index",
+      "ixFilePath": {
+        "uri": "trix/hg17.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/hg17.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["hg17"]
     }
   ],
   "plugins": [

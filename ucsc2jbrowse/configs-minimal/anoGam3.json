@@ -49,39 +49,6 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "anoGam3-ensGene",
-      "name": "Ensembl Genes",
-      "assemblyNames": ["anoGam3"],
-      "adapter": {
-        "type": "Gff3TabixAdapter",
-        "gffGzLocation": {
-          "uri": "ensGene.gff.gz"
-        },
-        "index": {
-          "indexType": "CSI",
-          "location": {
-            "uri": "ensGene.gff.gz.csi"
-          }
-        }
-      },
-      "metadata": {
-        "ucsc": {
-          "color": "150,0,0",
-          "ensemblIdUrl": "http://metazoa.ensembl.org",
-          "exonNumbers": "on",
-          "group": "genes",
-          "longLabel": "Ensembl Genes",
-          "shortLabel": "Ensembl Genes",
-          "track": "ensGene",
-          "type": "genePred ensPep",
-          "visibility": "pack",
-          "html": "<a href=\"https://jbrowse.org/ucsc/anoGam3/descriptions/ensGene.html\">Track description</a>"
-        }
-      },
-      "description": "Ensembl Genes"
-    },
-    {
-      "type": "FeatureTrack",
       "trackId": "anoGam3-ncbiRefSeqGff",
       "name": "NCBI RefSeq - RefSeq All (GFF)",
       "adapter": {
@@ -272,7 +239,7 @@
         "init": {
           "loc": "chr2R:6479796-6482329",
           "assembly": "anoGam3",
-          "tracks": ["anoGam3-ensGene"]
+          "tracks": ["anoGam3-ncbiRefSeqGff"]
         }
       }
     ],

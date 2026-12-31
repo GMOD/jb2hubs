@@ -45,39 +45,6 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "wuhCor1-augustusGene",
-      "name": "AUGUSTUS",
-      "assemblyNames": ["wuhCor1"],
-      "adapter": {
-        "type": "Gff3TabixAdapter",
-        "gffGzLocation": {
-          "uri": "augustusGene.gff.gz"
-        },
-        "index": {
-          "indexType": "CSI",
-          "location": {
-            "uri": "augustusGene.gff.gz.csi"
-          }
-        }
-      },
-      "metadata": {
-        "ucsc": {
-          "baseColorDefault": "genomicCodons",
-          "baseColorUseCds": "given",
-          "color": "12,105,0",
-          "group": "genes",
-          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
-          "shortLabel": "AUGUSTUS",
-          "track": "augustusGene",
-          "type": "genePred",
-          "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/wuhCor1/descriptions/augustusGene.html\">Track description</a>"
-        }
-      },
-      "description": "AUGUSTUS ab initio gene predictions v3.1"
-    },
-    {
-      "type": "FeatureTrack",
       "trackId": "wuhCor1-ncbiRefSeqGff",
       "name": "NCBI RefSeq - RefSeq All (GFF)",
       "adapter": {
@@ -225,7 +192,7 @@
         "init": {
           "loc": "NC_045512v2:1-29903",
           "assembly": "wuhCor1",
-          "tracks": ["wuhCor1-augustusGene"]
+          "tracks": ["wuhCor1-ncbiRefSeqGff"]
         }
       }
     ],

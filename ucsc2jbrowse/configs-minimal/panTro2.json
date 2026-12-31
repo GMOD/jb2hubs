@@ -43,37 +43,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "panTro2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "panTro2-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["panTro2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "3",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/panTro2/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/panTro2/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -105,6 +103,21 @@
         }
       },
       "description": "Gap Locations"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "panTro2-index",
+      "ixFilePath": {
+        "uri": "trix/panTro2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/panTro2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["panTro2"]
     }
   ],
   "plugins": [
@@ -154,7 +167,7 @@
         "init": {
           "loc": "chr6:12177375-12405661",
           "assembly": "panTro2",
-          "tracks": ["panTro2-refGene"]
+          "tracks": ["panTro2-ensGene"]
         }
       }
     ],

@@ -113,7 +113,19 @@
         }
       },
       "description": "Ensembl Genes",
-      "category": ["Genes and Gene Predictions"]
+      "category": ["Genes and Gene Predictions"],
+      "textSearching": {
+        "indexingAttributes": ["ID"],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "start_codon",
+          "stop_codon",
+          "five_prime_UTR",
+          "three_prime_UTR",
+          "stop_codon_redefined_as_selenocysteine"
+        ]
+      }
     },
     {
       "type": "FeatureTrack",
@@ -690,7 +702,7 @@
         }
       },
       "description": "Jackson Laboratory / Mouse Genome Informatics Allele",
-      "category": ["phenoAllele"],
+      "category": ["Phenotype and Allele"],
       "formatDetails": {
         "feature": "jexl:{'MGI Phenotypic Allele':feature.name?'<a href=\"'+'https://www.informatics.jax.org//javawi2/servlet/WIFetch?page=alleleDetail&id='+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
       }
@@ -728,7 +740,7 @@
         }
       },
       "description": "Jackson Laboratory / Mouse Genome Informatics Phenotype",
-      "category": ["phenoAllele"],
+      "category": ["Phenotype and Allele"],
       "formatDetails": {
         "feature": "jexl:{'MGI Phenotypic Allele(s)':feature.name?'<a href=\"'+'https://www.informatics.jax.org//searches/allele_report.cgi?markerID='+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
       }
@@ -766,12 +778,12 @@
         }
       },
       "description": "Jackson Laboratory / Mouse Genome Informatics Representative Transcript",
-      "category": ["phenoAllele"]
+      "category": ["Phenotype and Allele"]
     },
     {
       "type": "FeatureTrack",
       "trackId": "mm8-affyAllExonProbes",
-      "name": "Affy Exon Probes",
+      "name": "Affy Exon - Probes",
       "assemblyNames": ["mm8"],
       "adapter": {
         "type": "BedTabixAdapter",
@@ -2267,6 +2279,21 @@
           "indexType": "CSI"
         }
       }
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "mm8-index",
+      "ixFilePath": {
+        "uri": "trix/mm8.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/mm8.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["mm8"]
     }
   ],
   "plugins": [

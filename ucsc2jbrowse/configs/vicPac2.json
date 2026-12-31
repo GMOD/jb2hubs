@@ -231,7 +231,7 @@
     },
     {
       "trackId": "vicPac2-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["vicPac2"],
       "adapter": {
@@ -282,7 +282,7 @@
     },
     {
       "trackId": "vicPac2-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["vicPac2"],
       "adapter": {
@@ -330,7 +330,7 @@
     },
     {
       "trackId": "vicPac2-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["vicPac2"],
       "adapter": {
@@ -381,7 +381,7 @@
     },
     {
       "trackId": "vicPac2-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["vicPac2"],
       "adapter": {
@@ -1540,6 +1540,21 @@
       }
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "vicPac2-index",
+      "ixFilePath": {
+        "uri": "trix/vicPac2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/vicPac2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["vicPac2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -1587,7 +1602,7 @@
         "init": {
           "loc": "KB632466:7430155-7447383",
           "assembly": "vicPac2",
-          "tracks": ["vicPac2-refGene"]
+          "tracks": ["vicPac2-augustusGene"]
         }
       }
     ],

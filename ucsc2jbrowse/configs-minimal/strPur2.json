@@ -43,37 +43,34 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "strPur2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "strPur2-xenoRefGene",
+      "name": "Other RefSeq",
       "assemblyNames": ["strPur2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "xenoRefGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "xenoRefGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
           "color": "12,12,120",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
+          "longLabel": "Non-S. purpuratus RefSeq Genes",
+          "shortLabel": "Other RefSeq",
+          "track": "xenoRefGene",
+          "type": "genePred xenoRefPep xenoRefMrna",
           "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/strPur2/descriptions/refGene.html\">Track description</a>"
+          "html": "<a href=\"https://jbrowse.org/ucsc/strPur2/descriptions/xenoRefGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Non-S. purpuratus RefSeq Genes"
     },
     {
       "type": "FeatureTrack",
@@ -146,6 +143,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "strPur2-index",
+      "ixFilePath": {
+        "uri": "trix/strPur2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/strPur2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["strPur2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -193,7 +205,7 @@
         "init": {
           "loc": "Scaffold1",
           "assembly": "strPur2",
-          "tracks": ["strPur2-refGene"]
+          "tracks": ["strPur2-xenoRefGene"]
         }
       }
     ],

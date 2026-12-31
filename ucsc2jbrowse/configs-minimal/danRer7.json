@@ -36,8 +36,8 @@
       },
       "refNameAliases": {
         "adapter": {
-          "type": "RefNameAliasAdapter",
-          "uri": "danRer7.chromAlias.txt"
+          "type": "NcbiSequenceReportAliasAdapter",
+          "uri": "danRer7.sequence_report.tsv"
         }
       },
       "circularRefNames": ["chrM"],
@@ -49,37 +49,62 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "danRer7-refGene",
-      "name": "RefSeq Genes",
-      "assemblyNames": ["danRer7"],
+      "trackId": "danRer7-ncbiRefSeqGff",
+      "name": "NCBI RefSeq - RefSeq All (GFF)",
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "danRer7.gff.gz",
+          "locationType": "UriLocation"
         },
         "index": {
-          "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
-          }
+            "uri": "danRer7.gff.gz.csi",
+            "locationType": "UriLocation"
+          },
+          "indexType": "CSI"
         }
       },
+      "assemblyNames": ["danRer7"],
       "metadata": {
-        "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
-          "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/danRer7/descriptions/refGene.html\">Track description</a>"
-        }
+        "annotationSource": "NCBI Danio rerio Annotation Release 103"
       },
-      "description": "RefSeq Genes"
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "danRer7-ncbiRefSeqGff-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'standard_name')||get(feature,'name')||get(feature,'gene')||get(feature,'note')||get(feature,'function')||get(feature,'regulatory_class')||split(get(feature,'target')||'',' ')[0]"
+          },
+          "tooltip": "jexl:get(feature,'standard_name')||get(feature,'name')||get(feature,'gene')||get(feature,'note')||get(feature,'function')||get(feature,'regulatory_class')||split(get(feature,'target')||'',' ')[0]"
+        }
+      ],
+      "textSearching": {
+        "indexingAttributes": [
+          "Name",
+          "gene_synonym",
+          "locus_tag",
+          "old_locus_tag"
+        ],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "region",
+          "match",
+          "cDNA_match",
+          "biological_region",
+          "enhancer",
+          "silencer",
+          "promoter",
+          "protein_binding_site",
+          "transcriptional_cis_regulatory_region",
+          "nucleotide_motif"
+        ]
+      },
+      "formatDetails": {
+        "feature": "jexl:{dbxref:startsWith(''+feature.dbxref,'GeneID:')?replace(''+feature.dbxref,split(''+feature.dbxref,',')[0],'<a href=\"https://www.ncbi.nlm.nih.gov/gene/'+substring(split(''+feature.dbxref,',')[0],7)+'\">'+split(''+feature.dbxref,',')[0]+'</a>'):feature.dbxref}",
+        "subfeatures": "jexl:{transcript_id:feature.transcript_id?'<a href=\"https://www.ncbi.nlm.nih.gov/nuccore/'+feature.transcript_id+'\">'+feature.transcript_id+'</a>':undefined}"
+      }
     },
     {
       "type": "FeatureTrack",
@@ -152,6 +177,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "danRer7-index",
+      "ixFilePath": {
+        "uri": "trix/danRer7.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/danRer7.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["danRer7"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -199,7 +239,7 @@
         "init": {
           "loc": "chr13:25004825-25082273",
           "assembly": "danRer7",
-          "tracks": ["danRer7-refGene"]
+          "tracks": ["danRer7-ncbiRefSeqGff"]
         }
       }
     ],

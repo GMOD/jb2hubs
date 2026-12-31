@@ -49,37 +49,49 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "dm2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "dm2-augustus",
+      "name": "Augustus Genes",
       "assemblyNames": ["dm2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustus.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustus.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "180,0,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
+          "longLabel": "Augustus Gene Predictions",
+          "shortLabel": "Augustus Genes",
+          "track": "augustus",
+          "type": "genePred",
           "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/dm2/descriptions/refGene.html\">Track description</a>"
+          "html": "<a href=\"https://jbrowse.org/ucsc/dm2/descriptions/augustus.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Augustus Gene Predictions"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "dm2-index",
+      "ixFilePath": {
+        "uri": "trix/dm2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/dm2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["dm2"]
     }
   ],
   "plugins": [
@@ -129,7 +141,7 @@
         "init": {
           "loc": "chr2L:825964-851061",
           "assembly": "dm2",
-          "tracks": ["dm2-refGene"]
+          "tracks": ["dm2-augustus"]
         }
       }
     ],

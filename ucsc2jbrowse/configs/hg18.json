@@ -274,7 +274,19 @@
         }
       },
       "description": "Ensembl Genes",
-      "category": ["Genes and Gene Predictions"]
+      "category": ["Genes and Gene Predictions"],
+      "textSearching": {
+        "indexingAttributes": ["ID"],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "start_codon",
+          "stop_codon",
+          "five_prime_UTR",
+          "three_prime_UTR",
+          "stop_codon_redefined_as_selenocysteine"
+        ]
+      }
     },
     {
       "type": "FeatureTrack",
@@ -2193,7 +2205,7 @@
     {
       "type": "FeatureTrack",
       "trackId": "hg18-affyAllExonProbes",
-      "name": "Affy Exon Probes",
+      "name": "Affy Exon - Probes",
       "assemblyNames": ["hg18"],
       "adapter": {
         "type": "BedTabixAdapter",
@@ -2960,7 +2972,7 @@
     },
     {
       "trackId": "hg18-wgEncodeRegMarkEnhH3k27ac",
-      "name": "Enhanced H3K27Ac",
+      "name": "ENCODE Regulation - Enhanced H3K27Ac",
       "type": "MultiQuantitativeTrack",
       "assemblyNames": ["hg18"],
       "metadata": {
@@ -3066,78 +3078,8 @@
       "category": ["Regulation"]
     },
     {
-      "type": "FeatureTrack",
-      "trackId": "hg18-eponine",
-      "name": "Eponine TSS",
-      "assemblyNames": ["hg18"],
-      "adapter": {
-        "type": "BedTabixAdapter",
-        "bedGzLocation": {
-          "uri": "eponine.bed.gz"
-        },
-        "index": {
-          "indexType": "CSI",
-          "location": {
-            "uri": "eponine.bed.gz.csi"
-          }
-        }
-      },
-      "metadata": {
-        "ucsc": {
-          "color": "0,100,100",
-          "group": "regulation",
-          "longLabel": "Eponine Predicted Transcription Start Sites",
-          "shortLabel": "Eponine TSS",
-          "track": "eponine",
-          "type": "bed 4 +",
-          "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/hg18/descriptions/eponine.html\">Track description</a>"
-        }
-      },
-      "description": "Eponine Predicted Transcription Start Sites",
-      "category": ["Regulation"]
-    },
-    {
-      "type": "FeatureTrack",
-      "trackId": "hg18-firstEF",
-      "name": "FirstEF",
-      "assemblyNames": ["hg18"],
-      "adapter": {
-        "type": "BedTabixAdapter",
-        "bedGzLocation": {
-          "uri": "firstEF.bed.gz"
-        },
-        "index": {
-          "indexType": "CSI",
-          "location": {
-            "uri": "firstEF.bed.gz.csi"
-          }
-        }
-      },
-      "metadata": {
-        "ucsc": {
-          "group": "regulation",
-          "longLabel": "FirstEF: First-Exon and Promoter Prediction",
-          "scoreMax": "1000",
-          "scoreMin": "500",
-          "shortLabel": "FirstEF",
-          "spectrum": "on",
-          "track": "firstEF",
-          "type": "bed 6 .",
-          "url": "https://esefinder.ahc.umn.edu/cgi-bin/tools/ESE3/esefinder.cgiReadme/README.html",
-          "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/hg18/descriptions/firstEF.html\">Track description</a>"
-        }
-      },
-      "description": "FirstEF: First-Exon and Promoter Prediction",
-      "category": ["Regulation"],
-      "formatDetails": {
-        "feature": "jexl:{'Outside Link':'<a href=\"'+'https://esefinder.ahc.umn.edu/cgi-bin/tools/ESE3/esefinder.cgiReadme/README.html'+'\">'+'Outside Link'+'</a>'}"
-      }
-    },
-    {
       "trackId": "hg18-wgEncodeRegMarkEnhH3k4me1",
-      "name": "Layered H3K4Me1",
+      "name": "ENCODE Regulation - Layered H3K4Me1",
       "type": "MultiQuantitativeTrack",
       "assemblyNames": ["hg18"],
       "metadata": {
@@ -3244,7 +3186,7 @@
     },
     {
       "trackId": "hg18-wgEncodeRegMarkPromoter",
-      "name": "Layered H3K4Me3",
+      "name": "ENCODE Regulation - Layered H3K4Me3",
       "type": "MultiQuantitativeTrack",
       "assemblyNames": ["hg18"],
       "metadata": {
@@ -3358,9 +3300,171 @@
       "category": ["Regulation"]
     },
     {
+      "trackId": "hg18-wgEncodeRegTxn",
+      "name": "ENCODE Regulation - Transcription",
+      "type": "MultiQuantitativeTrack",
+      "assemblyNames": ["hg18"],
+      "metadata": {
+        "multiWigContainer": true,
+        "ucsc": {
+          "aggregate": "transparentOverlay",
+          "configurable": "on",
+          "container": "multiWig",
+          "dragAndDrop": "subTracks",
+          "longLabel": "ENCODE Transcription Levels Assayed by RNA-seq on 6 Cell Lines",
+          "maxHeightPixels": "100:30:11",
+          "noInherit": "on",
+          "priority": "1.1",
+          "shortLabel": "Transcription",
+          "showSubtrackColorOnUi": "on",
+          "superTrack": "wgEncodeReg hide",
+          "track": "wgEncodeRegTxn",
+          "transformFunc": "LOG",
+          "type": "wig 0.00 2716.04",
+          "viewLimits": "0:4",
+          "visibility": "full",
+          "html": "<a href=\"https://jbrowse.org/ucsc/hg18/descriptions/wgEncodeRegTxn.html\">Track description</a>"
+        }
+      },
+      "displays": [
+        {
+          "type": "LinearWiggleDisplay",
+          "displayId": "hg18-wgEncodeRegTxn-LinearWiggleDisplay",
+          "rows": {
+            "field": ""
+          }
+        }
+      ],
+      "adapter": {
+        "type": "MultiWiggleAdapter",
+        "subadapters": [
+          {
+            "type": "BigWigAdapter",
+            "name": "Gm12878",
+            "color": "rgb(255,128,128)",
+            "bigWigLocation": {
+              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1Gm12878CellLongpolyaBb12x75.wib"
+            }
+          },
+          {
+            "type": "BigWigAdapter",
+            "name": "H1 ES",
+            "color": "rgb(255,212,128)",
+            "bigWigLocation": {
+              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1H1hescCellPapBb2R2x75.wib"
+            }
+          },
+          {
+            "type": "BigWigAdapter",
+            "name": "HepG2",
+            "color": "rgb(212,255,128)",
+            "bigWigLocation": {
+              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep2Hepg2CellPapBb2R2x75.wib"
+            }
+          },
+          {
+            "type": "BigWigAdapter",
+            "name": "HUVEC",
+            "color": "rgb(128,212,255)",
+            "bigWigLocation": {
+              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1HuvecCellPapBb2R2x75.wib"
+            }
+          },
+          {
+            "type": "BigWigAdapter",
+            "name": "K562",
+            "color": "rgb(128,128,255)",
+            "bigWigLocation": {
+              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1K562CellLongpolyaBb12x75.wib"
+            }
+          },
+          {
+            "type": "BigWigAdapter",
+            "name": "NHEK",
+            "color": "rgb(212,128,255)",
+            "bigWigLocation": {
+              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1NhekCellPapBb2R2x75.wib"
+            }
+          }
+        ]
+      },
+      "description": "ENCODE Transcription Levels Assayed by RNA-seq on 6 Cell Lines",
+      "category": ["Regulation"]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg18-eponine",
+      "name": "Eponine TSS",
+      "assemblyNames": ["hg18"],
+      "adapter": {
+        "type": "BedTabixAdapter",
+        "bedGzLocation": {
+          "uri": "eponine.bed.gz"
+        },
+        "index": {
+          "indexType": "CSI",
+          "location": {
+            "uri": "eponine.bed.gz.csi"
+          }
+        }
+      },
+      "metadata": {
+        "ucsc": {
+          "color": "0,100,100",
+          "group": "regulation",
+          "longLabel": "Eponine Predicted Transcription Start Sites",
+          "shortLabel": "Eponine TSS",
+          "track": "eponine",
+          "type": "bed 4 +",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/hg18/descriptions/eponine.html\">Track description</a>"
+        }
+      },
+      "description": "Eponine Predicted Transcription Start Sites",
+      "category": ["Regulation"]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "hg18-firstEF",
+      "name": "FirstEF",
+      "assemblyNames": ["hg18"],
+      "adapter": {
+        "type": "BedTabixAdapter",
+        "bedGzLocation": {
+          "uri": "firstEF.bed.gz"
+        },
+        "index": {
+          "indexType": "CSI",
+          "location": {
+            "uri": "firstEF.bed.gz.csi"
+          }
+        }
+      },
+      "metadata": {
+        "ucsc": {
+          "group": "regulation",
+          "longLabel": "FirstEF: First-Exon and Promoter Prediction",
+          "scoreMax": "1000",
+          "scoreMin": "500",
+          "shortLabel": "FirstEF",
+          "spectrum": "on",
+          "track": "firstEF",
+          "type": "bed 6 .",
+          "url": "https://esefinder.ahc.umn.edu/cgi-bin/tools/ESE3/esefinder.cgiReadme/README.html",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/hg18/descriptions/firstEF.html\">Track description</a>"
+        }
+      },
+      "description": "FirstEF: First-Exon and Promoter Prediction",
+      "category": ["Regulation"],
+      "formatDetails": {
+        "feature": "jexl:{'Outside Link':'<a href=\"'+'https://esefinder.ahc.umn.edu/cgi-bin/tools/ESE3/esefinder.cgiReadme/README.html'+'\">'+'Outside Link'+'</a>'}"
+      }
+    },
+    {
       "type": "FeatureTrack",
       "trackId": "hg18-laminB1Lads",
-      "name": "NKI LADs (Tig3)",
+      "name": "NKI Nuc Lamina - NKI LADs (Tig3)",
       "assemblyNames": ["hg18"],
       "adapter": {
         "type": "BedTabixAdapter",
@@ -3700,98 +3804,6 @@
       "formatDetails": {
         "feature": "jexl:{'Transfac matrix link':feature.name?'<a href=\"'+'http://www.gene-regulation.com/cgi-bin/pub/databases/transfac/getTF.cgi?AC='+(''+feature.name)+'\">'+(''+feature.name)+'</a>':undefined}"
       }
-    },
-    {
-      "trackId": "hg18-wgEncodeRegTxn",
-      "name": "Transcription",
-      "type": "MultiQuantitativeTrack",
-      "assemblyNames": ["hg18"],
-      "metadata": {
-        "multiWigContainer": true,
-        "ucsc": {
-          "aggregate": "transparentOverlay",
-          "configurable": "on",
-          "container": "multiWig",
-          "dragAndDrop": "subTracks",
-          "longLabel": "ENCODE Transcription Levels Assayed by RNA-seq on 6 Cell Lines",
-          "maxHeightPixels": "100:30:11",
-          "noInherit": "on",
-          "priority": "1.1",
-          "shortLabel": "Transcription",
-          "showSubtrackColorOnUi": "on",
-          "superTrack": "wgEncodeReg hide",
-          "track": "wgEncodeRegTxn",
-          "transformFunc": "LOG",
-          "type": "wig 0.00 2716.04",
-          "viewLimits": "0:4",
-          "visibility": "full",
-          "html": "<a href=\"https://jbrowse.org/ucsc/hg18/descriptions/wgEncodeRegTxn.html\">Track description</a>"
-        }
-      },
-      "displays": [
-        {
-          "type": "LinearWiggleDisplay",
-          "displayId": "hg18-wgEncodeRegTxn-LinearWiggleDisplay",
-          "rows": {
-            "field": ""
-          }
-        }
-      ],
-      "adapter": {
-        "type": "MultiWiggleAdapter",
-        "subadapters": [
-          {
-            "type": "BigWigAdapter",
-            "name": "Gm12878",
-            "color": "rgb(255,128,128)",
-            "bigWigLocation": {
-              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1Gm12878CellLongpolyaBb12x75.wib"
-            }
-          },
-          {
-            "type": "BigWigAdapter",
-            "name": "H1 ES",
-            "color": "rgb(255,212,128)",
-            "bigWigLocation": {
-              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1H1hescCellPapBb2R2x75.wib"
-            }
-          },
-          {
-            "type": "BigWigAdapter",
-            "name": "HepG2",
-            "color": "rgb(212,255,128)",
-            "bigWigLocation": {
-              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep2Hepg2CellPapBb2R2x75.wib"
-            }
-          },
-          {
-            "type": "BigWigAdapter",
-            "name": "HUVEC",
-            "color": "rgb(128,212,255)",
-            "bigWigLocation": {
-              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1HuvecCellPapBb2R2x75.wib"
-            }
-          },
-          {
-            "type": "BigWigAdapter",
-            "name": "K562",
-            "color": "rgb(128,128,255)",
-            "bigWigLocation": {
-              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1K562CellLongpolyaBb12x75.wib"
-            }
-          },
-          {
-            "type": "BigWigAdapter",
-            "name": "NHEK",
-            "color": "rgb(212,128,255)",
-            "bigWigLocation": {
-              "uri": "https://genome-browser.s3.amazonaws.com/gbdb/hg18/wib/wgEncodeCaltechRnaSeqRawSignalRep1NhekCellPapBb2R2x75.wib"
-            }
-          }
-        ]
-      },
-      "description": "ENCODE Transcription Levels Assayed by RNA-seq on 6 Cell Lines",
-      "category": ["Regulation"]
     },
     {
       "type": "FeatureTrack",
@@ -8172,6 +8184,21 @@
           "indexType": "CSI"
         }
       }
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "hg18-index",
+      "ixFilePath": {
+        "uri": "trix/hg18.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/hg18.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["hg18"]
     }
   ],
   "plugins": [

@@ -36,8 +36,8 @@
       },
       "refNameAliases": {
         "adapter": {
-          "type": "RefNameAliasAdapter",
-          "uri": "equCab2.chromAlias.txt"
+          "type": "NcbiSequenceReportAliasAdapter",
+          "uri": "equCab2.sequence_report.tsv"
         }
       },
       "circularRefNames": ["chrM"],
@@ -49,37 +49,77 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "equCab2-refGene",
-      "name": "RefSeq Genes",
-      "assemblyNames": ["equCab2"],
+      "trackId": "equCab2-ncbiRefSeqGff",
+      "name": "NCBI RefSeq - RefSeq All (GFF)",
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "equCab2.gff.gz",
+          "locationType": "UriLocation"
         },
         "index": {
-          "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
-          }
+            "uri": "equCab2.gff.gz.csi",
+            "locationType": "UriLocation"
+          },
+          "indexType": "CSI"
         }
       },
+      "assemblyNames": ["equCab2"],
       "metadata": {
-        "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
-          "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "1",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "pack",
-          "html": "<a href=\"https://jbrowse.org/ucsc/equCab2/descriptions/refGene.html\">Track description</a>"
-        }
+        "annotationSource": "NCBI Equus caballus Annotation Release 102"
       },
-      "description": "RefSeq Genes"
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "equCab2-ncbiRefSeqGff-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'standard_name')||get(feature,'name')||get(feature,'gene')||get(feature,'note')||get(feature,'function')||get(feature,'regulatory_class')||split(get(feature,'target')||'',' ')[0]"
+          },
+          "tooltip": "jexl:get(feature,'standard_name')||get(feature,'name')||get(feature,'gene')||get(feature,'note')||get(feature,'function')||get(feature,'regulatory_class')||split(get(feature,'target')||'',' ')[0]"
+        }
+      ],
+      "textSearching": {
+        "indexingAttributes": [
+          "Name",
+          "gene_synonym",
+          "locus_tag",
+          "old_locus_tag"
+        ],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "region",
+          "match",
+          "cDNA_match",
+          "biological_region",
+          "enhancer",
+          "silencer",
+          "promoter",
+          "protein_binding_site",
+          "transcriptional_cis_regulatory_region",
+          "nucleotide_motif"
+        ]
+      },
+      "formatDetails": {
+        "feature": "jexl:{dbxref:startsWith(''+feature.dbxref,'GeneID:')?replace(''+feature.dbxref,split(''+feature.dbxref,',')[0],'<a href=\"https://www.ncbi.nlm.nih.gov/gene/'+substring(split(''+feature.dbxref,',')[0],7)+'\">'+split(''+feature.dbxref,',')[0]+'</a>'):feature.dbxref}",
+        "subfeatures": "jexl:{transcript_id:feature.transcript_id?'<a href=\"https://www.ncbi.nlm.nih.gov/nuccore/'+feature.transcript_id+'\">'+feature.transcript_id+'</a>':undefined}"
+      }
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "equCab2-index",
+      "ixFilePath": {
+        "uri": "trix/equCab2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/equCab2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["equCab2"]
     }
   ],
   "plugins": [
@@ -129,7 +169,7 @@
         "init": {
           "loc": "chr11:52,970,942-53,028,811",
           "assembly": "equCab2",
-          "tracks": ["equCab2-refGene"]
+          "tracks": ["equCab2-ncbiRefSeqGff"]
         }
       }
     ],

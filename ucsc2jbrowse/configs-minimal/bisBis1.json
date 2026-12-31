@@ -49,37 +49,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "bisBis1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "bisBis1-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["bisBis1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/bisBis1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/bisBis1/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -152,6 +150,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "bisBis1-index",
+      "ixFilePath": {
+        "uri": "trix/bisBis1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/bisBis1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["bisBis1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -199,7 +212,7 @@
         "init": {
           "loc": "KN265006v1:10821934-10865801",
           "assembly": "bisBis1",
-          "tracks": ["bisBis1-refGene"]
+          "tracks": ["bisBis1-ensGene"]
         }
       }
     ],

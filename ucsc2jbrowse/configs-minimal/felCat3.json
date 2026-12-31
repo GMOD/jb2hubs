@@ -39,37 +39,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "felCat3-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "felCat3-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["felCat3"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/felCat3/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/felCat3/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -142,6 +140,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "felCat3-index",
+      "ixFilePath": {
+        "uri": "trix/felCat3.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/felCat3.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["felCat3"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -189,7 +202,7 @@
         "init": {
           "loc": "scaffold_216010:162,840-178,893",
           "assembly": "felCat3",
-          "tracks": ["felCat3-refGene"]
+          "tracks": ["felCat3-ensGene"]
         }
       }
     ],

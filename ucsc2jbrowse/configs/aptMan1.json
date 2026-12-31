@@ -231,7 +231,7 @@
     },
     {
       "trackId": "aptMan1-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["aptMan1"],
       "adapter": {
@@ -282,7 +282,7 @@
     },
     {
       "trackId": "aptMan1-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["aptMan1"],
       "adapter": {
@@ -330,7 +330,7 @@
     },
     {
       "trackId": "aptMan1-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["aptMan1"],
       "adapter": {
@@ -381,7 +381,7 @@
     },
     {
       "trackId": "aptMan1-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["aptMan1"],
       "adapter": {
@@ -1464,6 +1464,21 @@
       }
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "aptMan1-index",
+      "ixFilePath": {
+        "uri": "trix/aptMan1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/aptMan1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["aptMan1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -1511,7 +1526,7 @@
         "init": {
           "loc": "NW_013995860v1:31591035-31601034",
           "assembly": "aptMan1",
-          "tracks": ["aptMan1-refGene"]
+          "tracks": ["aptMan1-augustusGene"]
         }
       }
     ],

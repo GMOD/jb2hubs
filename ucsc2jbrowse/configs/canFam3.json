@@ -112,7 +112,19 @@
         }
       },
       "description": "Ensembl Genes",
-      "category": ["Genes and Gene Predictions"]
+      "category": ["Genes and Gene Predictions"],
+      "textSearching": {
+        "indexingAttributes": ["ID"],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "start_codon",
+          "stop_codon",
+          "five_prime_UTR",
+          "three_prime_UTR",
+          "stop_codon_redefined_as_selenocysteine"
+        ]
+      }
     },
     {
       "type": "FeatureTrack",
@@ -513,7 +525,7 @@
     },
     {
       "trackId": "canFam3-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["canFam3"],
       "adapter": {
@@ -564,7 +576,7 @@
     },
     {
       "trackId": "canFam3-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["canFam3"],
       "adapter": {
@@ -612,7 +624,7 @@
     },
     {
       "trackId": "canFam3-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["canFam3"],
       "adapter": {
@@ -663,7 +675,7 @@
     },
     {
       "trackId": "canFam3-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["canFam3"],
       "adapter": {
@@ -986,7 +998,7 @@
     },
     {
       "trackId": "canFam3-Max_counts_multiwig",
-      "name": "Max counts",
+      "name": "FANTOM5 - Max counts",
       "type": "MultiQuantitativeTrack",
       "assemblyNames": ["canFam3"],
       "metadata": {
@@ -1046,40 +1058,8 @@
       "category": ["Regulation"]
     },
     {
-      "type": "FeatureTrack",
-      "trackId": "canFam3-oreganno",
-      "name": "ORegAnno",
-      "assemblyNames": ["canFam3"],
-      "adapter": {
-        "type": "BedTabixAdapter",
-        "bedGzLocation": {
-          "uri": "oreganno.bed.gz"
-        },
-        "index": {
-          "indexType": "CSI",
-          "location": {
-            "uri": "oreganno.bed.gz.csi"
-          }
-        }
-      },
-      "metadata": {
-        "ucsc": {
-          "color": "102,102,0",
-          "group": "regulation",
-          "longLabel": "Regulatory elements from ORegAnno",
-          "shortLabel": "ORegAnno",
-          "track": "oreganno",
-          "type": "bed 4 +",
-          "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/canFam3/descriptions/oreganno.html\">Track description</a>"
-        }
-      },
-      "description": "Regulatory elements from ORegAnno",
-      "category": ["Regulation"]
-    },
-    {
       "trackId": "canFam3-Total_counts_multiwig",
-      "name": "Total counts",
+      "name": "FANTOM5 - Total counts",
       "type": "MultiQuantitativeTrack",
       "assemblyNames": ["canFam3"],
       "metadata": {
@@ -1136,6 +1116,38 @@
         ]
       },
       "description": "Total counts of CAGE reads",
+      "category": ["Regulation"]
+    },
+    {
+      "type": "FeatureTrack",
+      "trackId": "canFam3-oreganno",
+      "name": "ORegAnno",
+      "assemblyNames": ["canFam3"],
+      "adapter": {
+        "type": "BedTabixAdapter",
+        "bedGzLocation": {
+          "uri": "oreganno.bed.gz"
+        },
+        "index": {
+          "indexType": "CSI",
+          "location": {
+            "uri": "oreganno.bed.gz.csi"
+          }
+        }
+      },
+      "metadata": {
+        "ucsc": {
+          "color": "102,102,0",
+          "group": "regulation",
+          "longLabel": "Regulatory elements from ORegAnno",
+          "shortLabel": "ORegAnno",
+          "track": "oreganno",
+          "type": "bed 4 +",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/canFam3/descriptions/oreganno.html\">Track description</a>"
+        }
+      },
+      "description": "Regulatory elements from ORegAnno",
       "category": ["Regulation"]
     },
     {

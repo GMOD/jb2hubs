@@ -43,37 +43,50 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "galGal3-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "galGal3-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["galGal3"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "1",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/galGal3/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/galGal3/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "galGal3-index",
+      "ixFilePath": {
+        "uri": "trix/galGal3.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/galGal3.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["galGal3"]
     }
   ],
   "plugins": [
@@ -123,7 +136,7 @@
         "init": {
           "loc": "chr5:57710001-57780000",
           "assembly": "galGal3",
-          "tracks": ["galGal3-refGene"]
+          "tracks": ["galGal3-ensGene"]
         }
       }
     ],

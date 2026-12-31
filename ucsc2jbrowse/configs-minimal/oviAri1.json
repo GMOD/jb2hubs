@@ -43,37 +43,36 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "oviAri1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "oviAri1-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["oviAri1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/oviAri1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/oviAri1/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
     },
     {
       "type": "FeatureTrack",
@@ -146,6 +145,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "oviAri1-index",
+      "ixFilePath": {
+        "uri": "trix/oviAri1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/oviAri1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["oviAri1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -193,7 +207,7 @@
         "init": {
           "loc": "chr19:53,315,047-53,326,013",
           "assembly": "oviAri1",
-          "tracks": ["oviAri1-refGene"]
+          "tracks": ["oviAri1-augustusGene"]
         }
       }
     ],

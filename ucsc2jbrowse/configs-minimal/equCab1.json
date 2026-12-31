@@ -43,37 +43,51 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "equCab1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "equCab1-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["equCab1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "1",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "pack",
-          "html": "<a href=\"https://jbrowse.org/ucsc/equCab1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/equCab1/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "equCab1-index",
+      "ixFilePath": {
+        "uri": "trix/equCab1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/equCab1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["equCab1"]
     }
   ],
   "plugins": [
@@ -123,7 +137,7 @@
         "init": {
           "loc": "chr11:51,777,319-51,834,862",
           "assembly": "equCab1",
-          "tracks": ["equCab1-refGene"]
+          "tracks": ["equCab1-augustusGene"]
         }
       }
     ],

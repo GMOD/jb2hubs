@@ -43,37 +43,50 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "canFam1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "canFam1-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["canFam1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/canFam1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/canFam1/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "canFam1-index",
+      "ixFilePath": {
+        "uri": "trix/canFam1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/canFam1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["canFam1"]
     }
   ],
   "plugins": [
@@ -123,7 +136,7 @@
         "init": {
           "loc": "chr14:10666612-10673232",
           "assembly": "canFam1",
-          "tracks": ["canFam1-refGene"]
+          "tracks": ["canFam1-ensGene"]
         }
       }
     ],

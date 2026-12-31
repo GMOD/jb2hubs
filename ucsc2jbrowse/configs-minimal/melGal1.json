@@ -36,8 +36,8 @@
       },
       "refNameAliases": {
         "adapter": {
-          "type": "RefNameAliasAdapter",
-          "uri": "melGal1.chromAlias.txt"
+          "type": "NcbiSequenceReportAliasAdapter",
+          "uri": "melGal1.sequence_report.tsv"
         }
       },
       "circularRefNames": ["chrM"],
@@ -49,35 +49,59 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "melGal1-ensGene",
-      "name": "Ensembl Genes",
-      "assemblyNames": ["melGal1"],
+      "trackId": "melGal1-ncbiRefSeqGff",
+      "name": "NCBI RefSeq - RefSeq All (GFF)",
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "ensGene.gff.gz"
+          "uri": "melGal1.gff.gz",
+          "locationType": "UriLocation"
         },
         "index": {
-          "indexType": "CSI",
           "location": {
-            "uri": "ensGene.gff.gz.csi"
-          }
+            "uri": "melGal1.gff.gz.csi",
+            "locationType": "UriLocation"
+          },
+          "indexType": "CSI"
         }
       },
-      "metadata": {
-        "ucsc": {
-          "color": "150,0,0",
-          "exonNumbers": "on",
-          "group": "genes",
-          "longLabel": "Ensembl Genes",
-          "shortLabel": "Ensembl Genes",
-          "track": "ensGene",
-          "type": "genePred ensPep",
-          "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/melGal1/descriptions/ensGene.html\">Track description</a>"
+      "assemblyNames": ["melGal1"],
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "melGal1-ncbiRefSeqGff-LinearBasicDisplay",
+          "labels": {
+            "name": "jexl:get(feature,'standard_name')||get(feature,'name')||get(feature,'gene')||get(feature,'note')||get(feature,'function')||get(feature,'regulatory_class')||split(get(feature,'target')||'',' ')[0]"
+          },
+          "tooltip": "jexl:get(feature,'standard_name')||get(feature,'name')||get(feature,'gene')||get(feature,'note')||get(feature,'function')||get(feature,'regulatory_class')||split(get(feature,'target')||'',' ')[0]"
         }
+      ],
+      "textSearching": {
+        "indexingAttributes": [
+          "Name",
+          "gene_synonym",
+          "locus_tag",
+          "old_locus_tag"
+        ],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "region",
+          "match",
+          "cDNA_match",
+          "biological_region",
+          "enhancer",
+          "silencer",
+          "promoter",
+          "protein_binding_site",
+          "transcriptional_cis_regulatory_region",
+          "nucleotide_motif"
+        ]
       },
-      "description": "Ensembl Genes"
+      "formatDetails": {
+        "feature": "jexl:{dbxref:startsWith(''+feature.dbxref,'GeneID:')?replace(''+feature.dbxref,split(''+feature.dbxref,',')[0],'<a href=\"https://www.ncbi.nlm.nih.gov/gene/'+substring(split(''+feature.dbxref,',')[0],7)+'\">'+split(''+feature.dbxref,',')[0]+'</a>'):feature.dbxref}",
+        "subfeatures": "jexl:{transcript_id:feature.transcript_id?'<a href=\"https://www.ncbi.nlm.nih.gov/nuccore/'+feature.transcript_id+'\">'+feature.transcript_id+'</a>':undefined}"
+      }
     },
     {
       "type": "FeatureTrack",
@@ -150,6 +174,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "melGal1-index",
+      "ixFilePath": {
+        "uri": "trix/melGal1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/melGal1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["melGal1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -197,7 +236,7 @@
         "init": {
           "loc": "chr5:57710001-57780000",
           "assembly": "melGal1",
-          "tracks": ["melGal1-ensGene"]
+          "tracks": ["melGal1-ncbiRefSeqGff"]
         }
       }
     ],

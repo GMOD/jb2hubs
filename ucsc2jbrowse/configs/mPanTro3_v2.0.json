@@ -2915,6 +2915,131 @@
     {
       "metadata": {
         "ucsc": {
+          "track": "access",
+          "mouseOverField": "name",
+          "type": "bigBed 3",
+          "longLabel": "Short Read Accessibility Mask",
+          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.accessibility_mask.bb",
+          "priority": "81",
+          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/accessibilityMask.html\">contrib/T2TPrimates/accessibilityMask.html</a>",
+          "group": "var",
+          "shortLabel": "SR Accessibility",
+          "visibility": "hide"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028858775.2-access",
+      "description": "Short Read Accessibility Mask",
+      "assemblyNames": ["GCF_028858775.2"],
+      "name": "SR Accessibility",
+      "type": "FeatureTrack",
+      "adapter": {
+        "type": "BigBedAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.accessibility_mask.bb"
+      },
+      "displays": [
+        {
+          "type": "LinearBasicDisplay",
+          "displayId": "GCF_028858775.2-access-LinearBasicDisplay",
+          "tooltip": "jexl:get(feature,'name')"
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varCT",
+          "longLabel": "Central Chimpanzee",
+          "parent": "variant",
+          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.central_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
+          "group": "var",
+          "shortLabel": "Central",
+          "visibility": "squish"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028858775.2-varCT",
+      "description": "Central Chimpanzee",
+      "assemblyNames": ["GCF_028858775.2"],
+      "name": "VariantCall - Central",
+      "type": "VariantTrack",
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.central_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varEA",
+          "longLabel": "Eastern Chimpanzee",
+          "parent": "variant",
+          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.eastern_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
+          "group": "var",
+          "shortLabel": "Eastern",
+          "visibility": "squish"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028858775.2-varEA",
+      "description": "Eastern Chimpanzee",
+      "assemblyNames": ["GCF_028858775.2"],
+      "name": "VariantCall - Eastern",
+      "type": "VariantTrack",
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.eastern_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varNG",
+          "longLabel": "Nigerian Chimpanzee",
+          "parent": "variant",
+          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.nigerian_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
+          "group": "var",
+          "shortLabel": "Nigerian",
+          "visibility": "squish"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028858775.2-varNG",
+      "description": "Nigerian Chimpanzee",
+      "assemblyNames": ["GCF_028858775.2"],
+      "name": "VariantCall - Nigerian",
+      "type": "VariantTrack",
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.nigerian_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
+          "track": "varWS",
+          "longLabel": "Western Chimpanzee",
+          "parent": "variant",
+          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.western_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
+          "group": "var",
+          "shortLabel": "Western",
+          "visibility": "squish"
+        }
+      },
+      "category": ["Variation and Repeats"],
+      "trackId": "GCF_028858775.2-varWS",
+      "description": "Western Chimpanzee",
+      "assemblyNames": ["GCF_028858775.2"],
+      "name": "VariantCall - Western",
+      "type": "VariantTrack",
+      "adapter": {
+        "type": "VcfTabixAdapter",
+        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.western_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
+      }
+    },
+    {
+      "metadata": {
+        "ucsc": {
           "track": "windowMasker",
           "shortLabel": "WM + SDust",
           "longLabel": "Genomic Intervals Masked by WindowMasker + SDust",
@@ -3224,131 +3349,6 @@
       "adapter": {
         "type": "BigWigAdapter",
         "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0_RepliSeq_v1.0.bw"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "access",
-          "mouseOverField": "name",
-          "type": "bigBed 3",
-          "longLabel": "Short Read Accessibility Mask",
-          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.accessibility_mask.bb",
-          "priority": "81",
-          "html": "<a href=\"https://hgdownload.soe.ucsc.edu/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/accessibilityMask.html\">contrib/T2TPrimates/accessibilityMask.html</a>",
-          "group": "var",
-          "shortLabel": "SR Accessibility",
-          "visibility": "hide"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028858775.2-access",
-      "description": "Short Read Accessibility Mask",
-      "assemblyNames": ["GCF_028858775.2"],
-      "name": "SR Accessibility",
-      "type": "FeatureTrack",
-      "adapter": {
-        "type": "BigBedAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.accessibility_mask.bb"
-      },
-      "displays": [
-        {
-          "type": "LinearBasicDisplay",
-          "displayId": "GCF_028858775.2-access-LinearBasicDisplay",
-          "tooltip": "jexl:get(feature,'name')"
-        }
-      ]
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "varCT",
-          "longLabel": "Central Chimpanzee",
-          "parent": "variant",
-          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.central_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
-          "group": "var",
-          "shortLabel": "Central",
-          "visibility": "squish"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028858775.2-varCT",
-      "description": "Central Chimpanzee",
-      "assemblyNames": ["GCF_028858775.2"],
-      "name": "VariantCall - Central",
-      "type": "VariantTrack",
-      "adapter": {
-        "type": "VcfTabixAdapter",
-        "uri": "https://hgdownload.soe.ucsc.edu/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.central_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "varEA",
-          "longLabel": "Eastern Chimpanzee",
-          "parent": "variant",
-          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.eastern_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
-          "group": "var",
-          "shortLabel": "Eastern",
-          "visibility": "squish"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028858775.2-varEA",
-      "description": "Eastern Chimpanzee",
-      "assemblyNames": ["GCF_028858775.2"],
-      "name": "VariantCall - Eastern",
-      "type": "VariantTrack",
-      "adapter": {
-        "type": "VcfTabixAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.eastern_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "varNG",
-          "longLabel": "Nigerian Chimpanzee",
-          "parent": "variant",
-          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.nigerian_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
-          "group": "var",
-          "shortLabel": "Nigerian",
-          "visibility": "squish"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028858775.2-varNG",
-      "description": "Nigerian Chimpanzee",
-      "assemblyNames": ["GCF_028858775.2"],
-      "name": "VariantCall - Nigerian",
-      "type": "VariantTrack",
-      "adapter": {
-        "type": "VcfTabixAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.nigerian_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
-      }
-    },
-    {
-      "metadata": {
-        "ucsc": {
-          "track": "varWS",
-          "longLabel": "Western Chimpanzee",
-          "parent": "variant",
-          "bigDataUrl": "contrib/T2TPrimates/mPanTro3_v2.0.pri.western_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz",
-          "group": "var",
-          "shortLabel": "Western",
-          "visibility": "squish"
-        }
-      },
-      "category": ["var"],
-      "trackId": "GCF_028858775.2-varWS",
-      "description": "Western Chimpanzee",
-      "assemblyNames": ["GCF_028858775.2"],
-      "name": "VariantCall - Western",
-      "type": "VariantTrack",
-      "adapter": {
-        "type": "VcfTabixAdapter",
-        "uri": "https://genome-browser.s3.amazonaws.com/hubs/GCF/028/858/775/GCF_028858775.2/contrib/T2TPrimates/mPanTro3_v2.0.pri.western_chimpanzee.t2t.beagle4.biallelic_snps.autosomes.vcf.gz"
       }
     },
     {

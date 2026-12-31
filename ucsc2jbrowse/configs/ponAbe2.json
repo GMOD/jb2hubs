@@ -283,7 +283,7 @@
     },
     {
       "trackId": "ponAbe2-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["ponAbe2"],
       "adapter": {
@@ -334,7 +334,7 @@
     },
     {
       "trackId": "ponAbe2-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["ponAbe2"],
       "adapter": {
@@ -382,7 +382,7 @@
     },
     {
       "trackId": "ponAbe2-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["ponAbe2"],
       "adapter": {
@@ -433,7 +433,7 @@
     },
     {
       "trackId": "ponAbe2-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["ponAbe2"],
       "adapter": {
@@ -1077,6 +1077,21 @@
       }
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "ponAbe2-index",
+      "ixFilePath": {
+        "uri": "trix/ponAbe2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/ponAbe2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["ponAbe2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -1124,7 +1139,7 @@
         "init": {
           "loc": "chrX:152299762-152501081",
           "assembly": "ponAbe2",
-          "tracks": ["ponAbe2-refGene"]
+          "tracks": ["ponAbe2-ensGene"]
         }
       }
     ],

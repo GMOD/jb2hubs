@@ -176,7 +176,7 @@
     },
     {
       "trackId": "gorGor5-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["gorGor5"],
       "adapter": {
@@ -227,7 +227,7 @@
     },
     {
       "trackId": "gorGor5-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["gorGor5"],
       "adapter": {
@@ -275,7 +275,7 @@
     },
     {
       "trackId": "gorGor5-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["gorGor5"],
       "adapter": {
@@ -326,7 +326,7 @@
     },
     {
       "trackId": "gorGor5-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["gorGor5"],
       "adapter": {
@@ -849,6 +849,21 @@
       }
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "gorGor5-index",
+      "ixFilePath": {
+        "uri": "trix/gorGor5.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/gorGor5.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["gorGor5"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -896,7 +911,7 @@
         "init": {
           "loc": "CYUI01014949v1:16861488-16905480",
           "assembly": "gorGor5",
-          "tracks": ["gorGor5-refGene"]
+          "tracks": ["gorGor5-augustusGene"]
         }
       }
     ],

@@ -49,37 +49,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "gasAcu1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "gasAcu1-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["gasAcu1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/gasAcu1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/gasAcu1/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -110,6 +108,21 @@
         }
       },
       "description": "Gap Locations"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "gasAcu1-index",
+      "ixFilePath": {
+        "uri": "trix/gasAcu1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/gasAcu1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["gasAcu1"]
     }
   ],
   "plugins": [
@@ -159,7 +172,7 @@
         "init": {
           "loc": "chrI:14092957-14102956",
           "assembly": "gasAcu1",
-          "tracks": ["gasAcu1-refGene"]
+          "tracks": ["gasAcu1-ensGene"]
         }
       }
     ],

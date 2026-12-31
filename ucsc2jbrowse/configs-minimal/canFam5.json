@@ -49,37 +49,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "canFam5-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "canFam5-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["canFam5"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/canFam5/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/canFam5/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -152,6 +150,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "canFam5-index",
+      "ixFilePath": {
+        "uri": "trix/canFam5.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/canFam5.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["canFam5"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -199,7 +212,7 @@
         "init": {
           "loc": "chr14:8085731-8092195",
           "assembly": "canFam5",
-          "tracks": ["canFam5-refGene"]
+          "tracks": ["canFam5-ensGene"]
         }
       }
     ],

@@ -43,37 +43,36 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "vicPac2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "vicPac2-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["vicPac2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/vicPac2/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/vicPac2/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
     },
     {
       "type": "FeatureTrack",
@@ -146,6 +145,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "vicPac2-index",
+      "ixFilePath": {
+        "uri": "trix/vicPac2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/vicPac2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["vicPac2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -193,7 +207,7 @@
         "init": {
           "loc": "KB632466:7430155-7447383",
           "assembly": "vicPac2",
-          "tracks": ["vicPac2-refGene"]
+          "tracks": ["vicPac2-augustusGene"]
         }
       }
     ],

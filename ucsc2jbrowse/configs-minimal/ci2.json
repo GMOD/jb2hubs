@@ -39,37 +39,35 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "ci2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "ci2-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["ci2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "35",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
           "visibility": "hide",
-          "html": "<a href=\"https://jbrowse.org/ucsc/ci2/descriptions/refGene.html\">Track description</a>"
+          "html": "<a href=\"https://jbrowse.org/ucsc/ci2/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -141,6 +139,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "ci2-index",
+      "ixFilePath": {
+        "uri": "trix/ci2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/ci2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["ci2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -188,7 +201,7 @@
         "init": {
           "loc": "chr01p:3,108,502-3,170,702",
           "assembly": "ci2",
-          "tracks": ["ci2-refGene"]
+          "tracks": ["ci2-ensGene"]
         }
       }
     ],

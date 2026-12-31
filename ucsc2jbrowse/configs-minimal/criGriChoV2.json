@@ -49,37 +49,36 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "criGriChoV2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "criGriChoV2-ensGene",
+      "name": "Ensembl Genes",
       "assemblyNames": ["criGriChoV2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "ensGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "ensGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
-          "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "150,0,0",
+          "ensemblIdUrl": "https://www.ensembl.org/Cricetulus_griseus_chok1gshd",
+          "exonNumbers": "on",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
+          "longLabel": "Ensembl Genes",
+          "shortLabel": "Ensembl Genes",
+          "track": "ensGene",
+          "type": "genePred ensPep",
           "visibility": "pack",
-          "html": "<a href=\"https://jbrowse.org/ucsc/criGriChoV2/descriptions/refGene.html\">Track description</a>"
+          "html": "<a href=\"https://jbrowse.org/ucsc/criGriChoV2/descriptions/ensGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "Ensembl Genes"
     },
     {
       "type": "FeatureTrack",
@@ -181,6 +180,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "criGriChoV2-index",
+      "ixFilePath": {
+        "uri": "trix/criGriChoV2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/criGriChoV2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["criGriChoV2"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -228,7 +242,7 @@
         "init": {
           "loc": "LT883664v1:74,691,929-74,715,718",
           "assembly": "criGriChoV2",
-          "tracks": ["criGriChoV2-refGene"]
+          "tracks": ["criGriChoV2-ensGene"]
         }
       }
     ],

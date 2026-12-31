@@ -43,37 +43,36 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "aptMan1-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "aptMan1-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["aptMan1"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/aptMan1/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/aptMan1/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
     },
     {
       "type": "FeatureTrack",
@@ -146,6 +145,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "aptMan1-index",
+      "ixFilePath": {
+        "uri": "trix/aptMan1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/aptMan1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["aptMan1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -193,7 +207,7 @@
         "init": {
           "loc": "NW_013995860v1:31591035-31601034",
           "assembly": "aptMan1",
-          "tracks": ["aptMan1-refGene"]
+          "tracks": ["aptMan1-augustusGene"]
         }
       }
     ],

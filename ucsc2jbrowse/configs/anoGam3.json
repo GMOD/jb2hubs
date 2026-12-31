@@ -211,7 +211,19 @@
         }
       },
       "description": "Ensembl Genes",
-      "category": ["Genes and Gene Predictions"]
+      "category": ["Genes and Gene Predictions"],
+      "textSearching": {
+        "indexingAttributes": ["ID"],
+        "indexingFeatureTypesToExclude": [
+          "CDS",
+          "exon",
+          "start_codon",
+          "stop_codon",
+          "five_prime_UTR",
+          "three_prime_UTR",
+          "stop_codon_redefined_as_selenocysteine"
+        ]
+      }
     },
     {
       "type": "FeatureTrack",
@@ -1907,7 +1919,7 @@
         "init": {
           "loc": "chr2R:6479796-6482329",
           "assembly": "anoGam3",
-          "tracks": ["anoGam3-ensGene"]
+          "tracks": ["anoGam3-ncbiRefSeqGff"]
         }
       }
     ],

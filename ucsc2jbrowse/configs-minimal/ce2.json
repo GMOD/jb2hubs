@@ -43,37 +43,51 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "ce2-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "ce2-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["ce2"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "35",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "pack",
-          "html": "<a href=\"https://jbrowse.org/ucsc/ce2/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/ce2/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
+    }
+  ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "ce2-index",
+      "ixFilePath": {
+        "uri": "trix/ce2.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/ce2.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["ce2"]
     }
   ],
   "plugins": [
@@ -123,7 +137,7 @@
         "init": {
           "loc": "chrII:14642289-14671631",
           "assembly": "ce2",
-          "tracks": ["ce2-refGene"]
+          "tracks": ["ce2-augustusGene"]
         }
       }
     ],

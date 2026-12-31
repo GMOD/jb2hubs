@@ -49,37 +49,36 @@
   "tracks": [
     {
       "type": "FeatureTrack",
-      "trackId": "panTro3-refGene",
-      "name": "RefSeq Genes",
+      "trackId": "panTro3-augustusGene",
+      "name": "AUGUSTUS",
       "assemblyNames": ["panTro3"],
       "adapter": {
         "type": "Gff3TabixAdapter",
         "gffGzLocation": {
-          "uri": "refGene.gff.gz"
+          "uri": "augustusGene.gff.gz"
         },
         "index": {
           "indexType": "CSI",
           "location": {
-            "uri": "refGene.gff.gz.csi"
+            "uri": "augustusGene.gff.gz.csi"
           }
         }
       },
       "metadata": {
         "ucsc": {
+          "baseColorDefault": "genomicCodons",
           "baseColorUseCds": "given",
-          "color": "12,12,120",
+          "color": "12,105,0",
           "group": "genes",
-          "idXref": "hgFixed.refLink mrnaAcc name",
-          "longLabel": "RefSeq Genes",
-          "priority": "2",
-          "shortLabel": "RefSeq Genes",
-          "track": "refGene",
-          "type": "genePred refPep refMrna",
-          "visibility": "dense",
-          "html": "<a href=\"https://jbrowse.org/ucsc/panTro3/descriptions/refGene.html\">Track description</a>"
+          "longLabel": "AUGUSTUS ab initio gene predictions v3.1",
+          "shortLabel": "AUGUSTUS",
+          "track": "augustusGene",
+          "type": "genePred",
+          "visibility": "hide",
+          "html": "<a href=\"https://jbrowse.org/ucsc/panTro3/descriptions/augustusGene.html\">Track description</a>"
         }
       },
-      "description": "RefSeq Genes"
+      "description": "AUGUSTUS ab initio gene predictions v3.1"
     },
     {
       "type": "FeatureTrack",
@@ -153,6 +152,21 @@
       ]
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "panTro3-index",
+      "ixFilePath": {
+        "uri": "trix/panTro3.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/panTro3.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["panTro3"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -200,7 +214,7 @@
         "init": {
           "loc": "chr7:115900699-116162358",
           "assembly": "panTro3",
-          "tracks": ["panTro3-refGene"]
+          "tracks": ["panTro3-augustusGene"]
         }
       }
     ],

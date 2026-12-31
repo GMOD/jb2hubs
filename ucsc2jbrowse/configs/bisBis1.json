@@ -270,7 +270,7 @@
     },
     {
       "trackId": "bisBis1-transMapEnsemblV5",
-      "name": "TransMap Ensembl",
+      "name": "TransMap V5 - TransMap Ensembl",
       "type": "FeatureTrack",
       "assemblyNames": ["bisBis1"],
       "adapter": {
@@ -321,7 +321,7 @@
     },
     {
       "trackId": "bisBis1-transMapEstV5",
-      "name": "TransMap ESTs",
+      "name": "TransMap V5 - TransMap ESTs",
       "type": "FeatureTrack",
       "assemblyNames": ["bisBis1"],
       "adapter": {
@@ -369,7 +369,7 @@
     },
     {
       "trackId": "bisBis1-transMapRefSeqV5",
-      "name": "TransMap RefGene",
+      "name": "TransMap V5 - TransMap RefGene",
       "type": "FeatureTrack",
       "assemblyNames": ["bisBis1"],
       "adapter": {
@@ -420,7 +420,7 @@
     },
     {
       "trackId": "bisBis1-transMapRnaV5",
-      "name": "TransMap RNA",
+      "name": "TransMap V5 - TransMap RNA",
       "type": "FeatureTrack",
       "assemblyNames": ["bisBis1"],
       "adapter": {
@@ -1838,6 +1838,21 @@
       }
     }
   ],
+  "aggregateTextSearchAdapters": [
+    {
+      "type": "TrixTextSearchAdapter",
+      "textSearchAdapterId": "bisBis1-index",
+      "ixFilePath": {
+        "uri": "trix/bisBis1.ix",
+        "locationType": "UriLocation"
+      },
+      "ixxFilePath": {
+        "uri": "trix/bisBis1.ixx",
+        "locationType": "UriLocation"
+      },
+      "assemblyNames": ["bisBis1"]
+    }
+  ],
   "plugins": [
     {
       "name": "Blat",
@@ -1885,7 +1900,7 @@
         "init": {
           "loc": "KN265006v1:10821934-10865801",
           "assembly": "bisBis1",
-          "tracks": ["bisBis1-refGene"]
+          "tracks": ["bisBis1-ensGene"]
         }
       }
     ],
