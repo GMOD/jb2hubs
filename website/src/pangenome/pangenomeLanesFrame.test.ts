@@ -26,6 +26,21 @@ test('the frame shows once the page says it is ready, at the height it posts', (
   })
 })
 
+test('the key follows what the rows draw once they are drawn', () => {
+  const looks = { type: 'looks', looks: ['deletion', 'blank'] } as const
+  assert.deepEqual(
+    lanesFrameStep(
+      { phase: 'ready', height: 300, looks: ['deletion'] },
+      { ...looks, looks: [...looks.looks] },
+    ),
+    { phase: 'ready', height: 300, looks: ['deletion', 'blank'] },
+  )
+  assert.equal(
+    lanesFrameStep(reading, { ...looks, looks: [...looks.looks] }),
+    reading,
+  )
+})
+
 test('a page still reading at the deadline gives way to the link, and a ready one stays', () => {
   assert.deepEqual(lanesFrameStep(reading, { type: 'deadline' }), {
     phase: 'failed',

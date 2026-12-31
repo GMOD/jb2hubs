@@ -75,23 +75,28 @@ export const referenceRowsPlugin = ({ changes = {}, against }: LanesQuery) =>
             // the page: at TPSAB1 a haplotype that matches 42 kb of the window
             // was drawn at a scale that holds 39, without TPSB2. Each lane is
             // drawn at the reference's scale, or where it is longer than that
-            // holds, at the one it just fits in
+            // holds, at the one it just fits in. A lane the page has placed keeps
+            // its scale (`placeLanes`): a zoom is to take it as far as the
+            // reference
             settledLaneDecisions(...asked: Parameters<typeof decided>) {
+              const [{ frozen }] = asked
               return new Map(
                 [...decided(...asked)].map(([lane, decision]) => [
                   lane,
-                  decision && {
-                    ...decision,
-                    rung: scaleToFit(
-                      decision,
-                      self.laneOpenings(
-                        lane,
-                        decision.refName,
-                        decision.flipped,
-                      ),
-                      self.visibleBpSpan,
-                    ),
-                  },
+                  decision && !frozen.has(lane)
+                    ? {
+                        ...decision,
+                        rung: scaleToFit(
+                          decision,
+                          self.laneOpenings(
+                            lane,
+                            decision.refName,
+                            decision.flipped,
+                          ),
+                          self.visibleBpSpan,
+                        ),
+                      }
+                    : decision,
                 ]),
               )
             },

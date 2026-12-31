@@ -38,7 +38,11 @@ export const lanesFrameStep = (
                 height: event.height,
                 ...(event.looks ? { looks: event.looks } : {}),
               }
-            : { ...state, height: event.height }
+            : event.type === 'looks'
+              ? state.phase === 'ready'
+                ? { ...state, looks: event.looks }
+                : state
+              : { ...state, height: event.height }
 
 // The fold's captions describe the bands and genes the frame draws, so a
 // frame that failed and drew nothing leaves them out.

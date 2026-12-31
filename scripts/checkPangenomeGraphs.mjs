@@ -114,7 +114,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
-const { misreadIn } = await site('pangenomeLinks.ts')
+const { misreadIn, referenceNames } = await site('pangenomeLinks.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
@@ -1429,7 +1429,8 @@ async function checkLanes(page, example) {
     ...(outcome === 'ready' ? [] : [`lanes: ${outcome}`]),
     ...(height === 0 ? ['lanes: the frame has no height'] : []),
     ...(outcome === 'ready' ? await changesMissing(page, answer) : []),
-    ...(outcome === 'ready' && reference !== `Reference: ${REFERENCE}`
+    ...(outcome === 'ready' &&
+    reference !== `Reference: ${referenceNames(DATASET)}`
       ? [`lanes: the reference's reads "${reference}"`]
       : []),
     ...(outcome === 'ready'

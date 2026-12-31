@@ -78,7 +78,7 @@ test('the key says what a path does, skips or adds, and never deletion or insert
       'inversion',
       'about the same length here, sequence not compared',
       'unknown',
-      'no alignment',
+      'no alignment shown',
     ],
   )
 })

@@ -27,7 +27,7 @@ export const INVERSION_FILL = '#d0dffa'
 export const INVERSION = 'inversion'
 
 // The key's look for what the bands leave blank, as the display's own do: a
-// stretch that nothing is aligned over and no change is drawn over
+// stretch with no band over it and no change
 export const BLANK = 'blank'
 
 // The reference bases a haplotype has something else over, none for one it adds
@@ -206,8 +206,8 @@ function longestLeft(within: Stretch, stretches: readonly Stretch[]) {
   return Math.max(longest, within.end - reached)
 }
 
-// The most bases, of the reference or of the lane, that a row leaves blank in
-// one place: `reference` and `lane` are what it shows of each, and `drawn` the
+// The most bases that a row leaves blank in one place, of the reference and of
+// the lane: `reference` and `lane` are what it shows of each, and `drawn` the
 // changes that have a shape there
 export function longestBlank(
   pieces: readonly Piece[],
@@ -227,14 +227,14 @@ export function longestBlank(
     ),
     ...drawn,
   ]
-  return Math.max(
-    longestLeft(
+  return {
+    reference: longestLeft(
       reference,
       over.map(o => o.reference),
     ),
-    longestLeft(
+    lane: longestLeft(
       lane,
       over.map(o => o.lane),
     ),
-  )
+  }
 }

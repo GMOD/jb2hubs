@@ -15,6 +15,7 @@ test('a posted message reads back as itself', () => {
   const messages: LanesMessage[] = [
     { type: 'ready', height: 280 },
     { type: 'height', height: 0 },
+    { type: 'looks', looks: ['deletion', 'blank'] },
     { type: 'error', message: 'no lanes' },
     { type: 'lacks-lanes' },
   ]
@@ -33,6 +34,7 @@ test('a message from anything else, or of the wrong shape, reads as nothing', ()
     { source: LANES_SOURCE, type: 'height', height: -1 },
     { source: LANES_SOURCE, type: 'height', height: Number.NaN },
     { source: LANES_SOURCE, type: 'error' },
+    { source: LANES_SOURCE, type: 'looks', looks: 'deletion' },
     { source: LANES_SOURCE, type: 'done', height: 1 },
   ]) {
     assert.equal(lanesMessageOf(data), undefined)

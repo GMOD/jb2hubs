@@ -55,8 +55,9 @@ const LEGEND = [
     says: 'about the same length here, sequence not compared',
   },
   { look: 'uncalled', colour: 'uncalled', says: 'unknown' },
-  // in the gene rows alone, whose bands leave both of the last two blank
-  { look: 'blank', colour: 'blank', says: 'no alignment' },
+  // In the gene rows alone. The graph has no alignment there, or the display
+  // leaves out a part of the row that stands far from the rest
+  { look: 'blank', colour: 'blank', says: 'no alignment shown' },
 ]
 
 // One entry a colour, with all that it means among the looks drawn

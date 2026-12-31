@@ -7,6 +7,8 @@ export type LanesMessage =
   // row is read against the reference's line
   | { type: 'ready'; height: number; looks?: string[] }
   | { type: 'height'; height: number }
+  // the same kinds, where a zoom or a new width has changed them
+  | { type: 'looks'; looks: string[] }
   | { type: 'error'; message: string }
   | { type: 'lacks-lanes' }
 
@@ -18,11 +20,13 @@ export function lanesMessageOf(data: unknown): LanesMessage | undefined {
       ? data.type === 'ready' && isStringArray(data.looks)
         ? { type: 'ready', height: Number(data.height), looks: data.looks }
         : { type: data.type, height: Number(data.height) }
-      : data.type === 'error' && isString(data.message)
-        ? { type: 'error', message: data.message }
-        : data.type === 'lacks-lanes'
-          ? { type: 'lacks-lanes' }
-          : undefined
+      : data.type === 'looks' && isStringArray(data.looks)
+        ? { type: 'looks', looks: data.looks }
+        : data.type === 'error' && isString(data.message)
+          ? { type: 'error', message: data.message }
+          : data.type === 'lacks-lanes'
+            ? { type: 'lacks-lanes' }
+            : undefined
     : undefined
 }
 

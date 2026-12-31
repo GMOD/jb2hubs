@@ -398,7 +398,7 @@ export const rowsReference = ({ reference }: PangenomeDataset) =>
   reference.rowsLabel ?? reference.label
 
 // Both its names, where the page's text has another than its rows
-const referenceNames = ({
+export const referenceNames = ({
   reference: { label, rowsLabel },
 }: PangenomeDataset) =>
   rowsLabel === undefined ? label : `${rowsLabel} (${label})`

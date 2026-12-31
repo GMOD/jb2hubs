@@ -152,9 +152,10 @@ function fieldOf(display: unknown, key: string) {
 
 // Slides each lane that is read against the reference to the middle of its place
 // there, and any other that has an end off the page back into view
-// (laneInView.ts), which the display allows once its lanes are frozen. Whether
-// any moved
-function slideLanes(state: ViewModel, query: LanesQuery) {
+// (laneInView.ts), which the display allows once its lanes are frozen. A lane
+// read against the reference is frozen where it is too, or a zoom or a new width
+// would scale it anew. Whether any moved
+function placeLanes(state: ViewModel, query: LanesQuery) {
   const display: unknown = state.session.view.tracks[0]?.displays[0]
   const frames = fieldOf(display, 'rowFrames')
   const width = Number(fieldOf(display, 'canvasWidthPx'))
@@ -182,7 +183,7 @@ function slideLanes(state: ViewModel, query: LanesQuery) {
         })
       : []
   if (
-    moves.length > 0 &&
+    (moves.length > 0 || pieces.size > 0) &&
     typeof freeze === 'function' &&
     typeof nudge === 'function'
   ) {
@@ -190,9 +191,8 @@ function slideLanes(state: ViewModel, query: LanesQuery) {
     for (const { lane, px } of moves) {
       Reflect.apply(nudge, display, [lane, px])
     }
-    return true
   }
-  return false
+  return moves.length > 0
 }
 
 interface LaneEnd {
@@ -386,6 +386,7 @@ function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
   const [reference] = lanes
   const window = windowOf(query.loc)
   const width = Number(fieldOf(display, 'canvasWidthPx'))
+  const shownBp = Number(fieldOf(display, 'visibleBpSpan'))
   // where a pan has moved all the rows, and a drag one of them, since the
   // display laid them out
   const view = fieldOf(display, 'viewMap')
@@ -472,11 +473,8 @@ function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
         ),
     )
     const frame = fieldOf(lane, 'frame')
-    const pxPerBp = isLaneFrame(frame) ? width / (frame.max - frame.min) : 0
-    const blank =
-      isLaneFrame(frame) &&
-      pxPerBp *
-        longestBlank(
+    const left = isLaneFrame(frame)
+      ? longestBlank(
           pieces,
           sided.flatMap(({ change, sides }) =>
             sides && !bare
@@ -495,8 +493,16 @@ function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
             reference: window,
             lane: { start: frame.fitMin, end: frame.fitMax },
           },
-        ) >=
-        BLANK_PX
+        )
+      : undefined
+    // each at its own scale
+    const blank =
+      left !== undefined &&
+      isLaneFrame(frame) &&
+      Math.max(
+        (left.reference * width) / shownBp,
+        (left.lane * width) / (frame.max - frame.min),
+      ) >= BLANK_PX
     return {
       shapes,
       looks: [
@@ -640,7 +646,7 @@ function useLanesMessages(
       })
       const settle = () => {
         settling = setTimeout(() => {
-          if (!slid && slideLanes(state, query)) {
+          if (!slid && placeLanes(state, query)) {
             slid = true
             settle()
           } else {
@@ -653,6 +659,16 @@ function useLanesMessages(
                 ? { looks: drawnChanges(state, query).looks }
                 : {}),
             })
+            // a zoom or a new width can bring out a blank
+            stops.push(
+              reaction(
+                () => drawnChanges(state, query).looks,
+                looks => {
+                  postToParent({ type: 'looks', looks })
+                },
+                { equals: compareStructural },
+              ),
+            )
           }
         }, SETTLE_MS)
       }

@@ -1190,11 +1190,13 @@ cited allele (`topLane`).
 - **The rows look as the display's own do** (Colin, 2026-12-31): no outline on a
   band, and a stretch that nothing is aligned over is blank. That was a grey
   shape, "unknown", which at TPSAB1 was most of two rows. The key says "no
-  alignment" where a row shows a blank 6 px wide or more (`longestBlank`), which
-  is also what a haplotype adds or skips past the map's window. A row takes 48
-  px: from 42 the display draws the genes on the two strands apart, and at 48 a
-  band is 23 px high. The reference's line above each row has no ticks
-  (`anchorTickXsAt`), since they had no number and ran into the genes' names.
+  alignment shown" where a row shows a blank 6 px wide or more (`longestBlank`).
+  That is also what a haplotype adds or skips past the map's window, and a part
+  of a row that aligns and that the display leaves out for standing far from the
+  rest (rice chr12:15,863,001-15,892,500, Kasalath). A row takes 48 px: from 42
+  the display draws the genes on the two strands apart, and at 48 a band is 23
+  px high. The reference's line above each row has no ticks (`anchorTickXsAt`),
+  since they had no number and ran into the genes' names.
 - **A lane is as far off the reference at one end as at the other**
   (`pxBalanced` in `laneInView.ts`), then slid until it is in view. The display
   lines a lane up at one end, and the triangle leaned to the other.
@@ -1214,7 +1216,9 @@ cited allele (`topLane`).
     one run a tenth past the page. At TPSAB1 a haplotype that matches 42 kb was
     drawn at a scale that holds 39, without most of TPSB2. The page gives each
     lane the scale that its match just fits in, and never one larger than the
-    reference's (`scaleToFit`, 2026-12-31).
+    reference's (`scaleToFit`, 2026-12-31). Then it freezes the lanes
+    (`placeLanes`), or a zoom would scale each anew and part it from the
+    reference.
   - It takes two stretches of a contig that lie a window apart for two places,
     and draws one. The 13 haplotypes that add 65 kb at HP, in a window of 50 kb,
     were drawn without HP. So the lanes open as wide as the most that a row adds
