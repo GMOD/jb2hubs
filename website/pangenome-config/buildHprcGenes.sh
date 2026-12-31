@@ -520,12 +520,12 @@ of these 464 haplotypes, by code apart from the build's: in these files, and whe
 a file does not draw the gene whole in its place, in the haplotype's own bases.
 The haplotype's walk crosses or skips the gene in 9,082,165 cases:
 
-  9,011,694  right
+  9,011,689  right
      56,493  right too: the haplotype does not have the gene whole
       4,838  a piece is drawn, and the haplotype has the whole gene
       3,223  not drawn, and the haplotype has it
       1,470  drawn under the name of a gene much like it
-      4,447  can't tell: two genes are too alike, or the assembly breaks there
+      4,452  can't tell: two genes are too alike, or the assembly breaks there
 
 TPSAB1 and TPSB2 were counted again on 31 December, by the type of tryptase. The
 first count did not see an alpha-tryptase, which is TPSAB1, under the name TPSB2
@@ -557,7 +557,7 @@ with the number of haplotypes:
 - Can't tell:
   DEFB107B 388, OR4F16 260, OR2T5 252, DEFB109B 235, DEFB130B 195, TP53TG3C
   193, CT47A3 186, CT47A2 177, CT47A4 174, SPDYE11 96, NXF2 88, TP53TG3E 81,
-  GOLGA8F 80, TPSB2 68, TPSAB1 68, SPDYE17 67, SPDYE8 67, PRAMEF25 64, SPDYE14
+  GOLGA8F 80, TPSB2 71, TPSAB1 70, SPDYE17 67, SPDYE8 67, PRAMEF25 64, SPDYE14
   63, DEFB106B 61, F8A2 60, PRR20D 59, DEFB104B 55, PRR20B 48, and 1,362 of 294
   other genes
 
