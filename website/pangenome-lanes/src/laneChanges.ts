@@ -5,18 +5,24 @@
 // alone says neither which it is nor how much of it the haplotype has. What each
 // change is comes from the page's own rows, never from the white.
 
-// How a change draws, by the class the map marks it with: yellow for what a
-// haplotype adds and blue for what is turned round, as in JBrowse's synteny
-// views. An inversion has no shape: the display's own band crosses there, in
-// the same blue (`BANDS`)
+// How a change draws, by the class the map marks it with. The colours are those
+// of JBrowse's synteny views, as they look on white at its ribbons' opacity of
+// 0.3: the yellow of what a haplotype adds, and for a stretch that is shorter
+// there the purple of a deletion in an alignment coloured by strand
 export const CHANGE_FILLS: Readonly<Record<string, string>> = {
   deletion: '#e41a1c',
-  insertion: '#ffff00',
+  insertion: '#ffffb2',
   duplication: '#ff7f00',
-  'replacement loss': 'rgb(228 26 28 / 30%)',
-  'replacement gain': 'rgb(255 255 0 / 30%)',
-  uncalled: '#d3d8dc',
+  'replacement loss': '#d49bf8',
+  'replacement gain': '#c5e08c',
+  uncalled: '#b9c0c6',
 }
+
+// The display's own bands (`BANDS`), in JBrowse's colours for the two strands:
+// its salmon where a lane runs as the reference does, and where it is turned
+// round its blue, at full strength since most inversions are narrow. An
+// inversion has no shape of its own
+export const ALIGNED_FILL = '#ffd0c8'
 export const INVERSION_FILL = 'cornflowerblue'
 
 // The edge of one, where its fill alone is too near the white under it, or
@@ -24,8 +30,8 @@ export const INVERSION_FILL = 'cornflowerblue'
 export const CHANGE_EDGES: Readonly<
   Record<string, { px: number; color: string }>
 > = {
-  insertion: { px: 1, color: '#9a7b00' },
-  'replacement gain': { px: 1, color: 'rgb(154 123 0 / 60%)' },
+  insertion: { px: 1, color: '#a08a2a' },
+  'replacement gain': { px: 1, color: '#7f9440' },
   'replacement even': { px: 2, color: 'rgb(70 70 70 / 80%)' },
 }
 

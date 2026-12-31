@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import {
+  ALIGNED_FILL,
   CHANGE_EDGES,
   CHANGE_FILLS,
   INVERSION,
@@ -164,7 +165,11 @@ test('each change is the colour the map under the rows gives it', () => {
     new RegExp(
       `\\n\\.ui-mark\\.${look.replaceAll(' ', '\\.')} \\{([^}]*)\\}`,
     ).exec(css)?.[1]
-  const fills = { ...CHANGE_FILLS, [INVERSION]: INVERSION_FILL }
+  const fills = {
+    ...CHANGE_FILLS,
+    [INVERSION]: INVERSION_FILL,
+    aligned: ALIGNED_FILL,
+  }
   for (const [look, fill] of Object.entries(fills)) {
     assert.ok(ruleOf(look)?.includes(`background: ${fill};`), look)
   }

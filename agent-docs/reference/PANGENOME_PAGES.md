@@ -438,10 +438,9 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   by 37.6 kb". A merged row is an insertion only where every record under it is.
   The map draws a net change as a pale band over its site, keyed "shorter
   sequence here" or "longer sequence here". A band that would draw under 4 px
-  wide, at the track's measured width, is a tick instead (`drawsAsTick`), pale
-  yellow with a dark edge longer and `#c86464` shorter, edge or fill 3:1 or more
-  against the track and the gene shade, and lighter than insertion's yellow and
-  deletion's `#e41a1c`; the key shows its tick beside the band under the same
+  wide, at the track's measured width, is a tick instead (`drawsAsTick`), green
+  with a dark edge longer and `#9b51d0` shorter, edge or fill 3:1 or more
+  against the track; the key shows its tick beside the band under the same
   words. As a band, a gain at a 1 bp site was 3 px at 30% opacity, too faint to
   see. Until then a state was an insertion at a REF under 50 bp, a deletion
   where it left under 50 bp, and otherwise a replacement, and a deletion and an
@@ -476,13 +475,15 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   (`structuralPanel`), so the map and the launches agree; its haplotypes are in
   the "other forms" row. At SMN that is the commonest form, 97 of 366.
 - **No share is a population frequency**: HPRC is a panel chosen for diversity.
-- **Colours are those of JBrowse's synteny views** (Colin, 2026-12-31):
-  insertion yellow `#ffff00`, with a dark edge since yellow alone is 1.1:1 on
-  white, and inversion `cornflowerblue`, a reversed band's colour there and on
-  AMY1's and SMN's rows. Deletion stays red, `#e41a1c`. A replacement or net
-  change is the pale red or yellow of its direction. JBrowse's variant tracks
-  keep their `svType` preset, purple and orange: the matrix in the map's colours
-  disagreed with the two callsets under it, and yellow was faint on its grey.
+- **Colours are those of JBrowse's synteny views** (Colin, 2026-12-31), as they
+  look on white at its ribbons' opacity of 0.3: insertion the pale yellow
+  `#ffffb2`, with a dark edge since it is 1:1 on white, and shorter sequence
+  purple, which is a deletion in an alignment coloured by strand. Longer
+  sequence is green. Inversion is `cornflowerblue` at full strength, since most
+  are narrow. Deletion stays red, `#e41a1c`. "Unknown" is `#b9c0c6`, darker than
+  it was, which beside the rows' salmon a red-blind reader could not tell from
+  it. JBrowse's variant tracks keep their `svType` preset, purple and orange:
+  the matrix in the map's colours disagreed with the two callsets under it.
 - **A window with no panel draws no map**: no sidecar, past `MAX_READ_BP`, or
   nothing informative ("A page without rows" below).
 
@@ -1165,10 +1166,11 @@ cited allele (`topLane`).
   row's largest change does not pass, the row is bare, since a reader takes a
   smaller one for it (rice PSTOL1). `check-pangenome-graphs` prints what is not
   drawn.
-- **A band between a lane and the reference is grey, and blue where the lane is
-  turned round** (2026-12-28, blue since 2026-12-31, `lanesConfig.ts`).
-  JBrowse's own colour for the same way round is a pale red, which in the rows
-  above means "shorter sequence here". A track with band colours of its own
+- **A band between a lane and the reference is JBrowse's salmon, and its blue
+  where the lane is turned round** (Colin, 2026-12-31, `lanesConfig.ts`), so
+  that the blue stands out. The bands were grey from 2026-12-28, when pale red
+  above meant "shorter sequence here"; that is purple now, and the key says
+  "aligns to GRCh38" beside the salmon. A track with band colours of its own
   keeps them, as C4's, PGA's, SMN's and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
   one that the haplotype lacks. The display does that in three ways:

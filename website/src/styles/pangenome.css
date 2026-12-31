@@ -245,9 +245,9 @@
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
-/* Yellow for what is added and blue for what is turned round, as in JBrowse's
-   synteny views and the gene rows (`laneChanges.ts`). JBrowse's variant tracks
-   have colours and a key of their own. */
+/* The colours of JBrowse's synteny views, as in the gene rows, which say why
+   (`laneChanges.ts`). JBrowse's variant tracks have colours and a key of their
+   own. */
 .ui-mark {
   position: absolute;
   top: 0;
@@ -263,8 +263,8 @@
   height: calc(100% + 4px);
   min-width: 6px;
   margin-left: -3px;
-  background: #ffff00;
-  border: 1px solid #9a7b00;
+  background: #ffffb2;
+  border: 1px solid #a08a2a;
   box-sizing: border-box;
 }
 /* The copied stretch, in the orange a copy has on the pages that count them. */
@@ -274,18 +274,22 @@
 .ui-mark.inversion {
   background: cornflowerblue;
 }
+/* In the gene rows' key alone: their bands. */
+.ui-mark.aligned {
+  background: #ffd0c8;
+}
 /* No call over this stretch: grey, so it reads neither as the reference nor as
    missing. */
 .ui-mark.uncalled {
-  background: #d3d8dc;
+  background: #b9c0c6;
 }
-/* A size change somewhere in a site much wider than itself: a pale band. */
+/* A size change somewhere in a site much wider than itself. */
 .ui-mark.replacement.loss {
-  background: rgb(228 26 28 / 30%);
+  background: #d49bf8;
 }
 .ui-mark.replacement.gain {
-  background: rgb(255 255 0 / 30%);
-  border: 1px solid rgb(154 123 0 / 60%);
+  background: #c5e08c;
+  border: 1px solid #7f9440;
   box-sizing: border-box;
 }
 /* A band too narrow to see: a tick, its fill or its edge 3:1 or more against
@@ -299,11 +303,9 @@
 .ui-mark.replacement.gain.point {
   min-width: 6px;
   margin-left: -3px;
-  background: #ffffc4;
-  border-color: #9a7b00;
 }
 .ui-mark.replacement.loss.point {
-  background: #c86464;
+  background: #9b51d0;
 }
 .ui-mark.replacement.even {
   border: 2px solid rgb(70 70 70 / 80%);

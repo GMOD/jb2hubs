@@ -20,6 +20,12 @@ export default function PangenomeLegend({
           {reference}, above each row
         </li>
       )}
+      {reference && (
+        <li>
+          <span className="ui-mark aligned" />
+          aligns to {reference}
+        </li>
+      )}
       {legendItems(drawn).map(({ says, looks }) => (
         <li key={says}>
           {looks.map(look => (
