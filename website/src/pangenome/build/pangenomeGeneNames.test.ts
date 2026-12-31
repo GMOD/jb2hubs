@@ -6,6 +6,7 @@ import {
   geneName,
   namedBySequence,
   spansToPlace,
+  withRemainingNames,
 } from './pangenomeGeneNames.ts'
 
 import type { GeneModel } from './pangenomeGeneModels.ts'
@@ -252,6 +253,96 @@ test('an FCGR2 is read at both ends, and a gene with the ends of two is named fo
   assert.equal(fcgr2(exon3, before(true), last('C')), 'FCGR2A')
   assert.equal(fcgr2(headBC), 'FCGR2')
   assert.equal(fcgr2(exon3, lastB), 'FCGR2')
+})
+
+// The coding exons of a tryptase copy, 61, 172, 266, 164 and 165 bases, by its
+// bases at c.83, c.158 and c.734
+const tryptase = (
+  sites: string,
+  { name = 'TPSAB1', strand = '-', second = 172 } = {},
+) => {
+  const [c83, c158, c734] = Array.from(sites)
+  const at = (length: number, bases: Record<number, string | undefined>) =>
+    Array.from({ length }, (_, i) => bases[i] ?? 'N').join('')
+  return gene(name, strand, [
+    at(61, {}),
+    at(second, { 21: c83, 96: c158 }),
+    at(266, {}),
+    at(164, {}),
+    at(165, { 70: c734 }),
+  ])
+}
+const ALPHA = 'AGA'
+const BETA_III = 'GGG'
+// beta I and beta II are alike at these three
+const BETA = 'GCG'
+// One haplotype's copies, each by its bases, all under the name CAT gives
+const tryptases = (...copies: string[]) =>
+  withRemainingNames(
+    copies.map(sites => {
+      const copy = tryptase(sites)
+      return { ...copy.model, name: named(copy) }
+    }),
+  ).map(m => m.name)
+
+test('an alpha-tryptase is TPSAB1 and a beta III is TPSB2, whichever CAT says and on either strand', () => {
+  for (const strand of ['+', '-']) {
+    // HG00126#2's, which CAT names TPSB2
+    assert.equal(named(tryptase(ALPHA, { name: 'TPSB2', strand })), 'TPSAB1')
+    // three alphas have beta I's and beta II's base at c.158
+    assert.equal(named(tryptase('ACA', { name: 'TPSB2', strand })), 'TPSAB1')
+    assert.equal(named(tryptase(BETA_III, { strand })), 'TPSB2')
+  }
+})
+
+test('one of the two bases of alpha names no gene', () => {
+  // NA18959#1's beta II
+  assert.equal(named(tryptase('GCA')), 'TPSAB1/TPSB2')
+  // HG00235#2's
+  assert.equal(named(tryptase('ACG')), 'TPSAB1/TPSB2')
+  // nor is a copy with one of them and c.158G a beta III
+  assert.equal(named(tryptase('GGA')), 'TPSAB1/TPSB2')
+  assert.equal(named(tryptase('AGG')), 'TPSAB1/TPSB2')
+})
+
+test('a beta I or beta II alone on its haplotype is named neither', () => {
+  assert.deepEqual(tryptases(BETA), ['TPSAB1/TPSB2'])
+})
+
+test('a tryptase whose exons are not of the lengths read is named neither', () => {
+  assert.equal(named(tryptase(ALPHA, { second: 171 })), 'TPSAB1/TPSB2')
+})
+
+test('the one tryptase the bases leave unnamed has the locus the others leave', () => {
+  assert.deepEqual(tryptases(BETA, ALPHA), ['TPSB2', 'TPSAB1'])
+  assert.deepEqual(tryptases(BETA_III, BETA), ['TPSB2', 'TPSAB1'])
+  assert.deepEqual(tryptases(BETA, ALPHA, ALPHA), ['TPSB2', 'TPSAB1', 'TPSAB1'])
+})
+
+test('two unnamed tryptases stay unnamed, whatever is beside them', () => {
+  const both = 'TPSAB1/TPSB2'
+  assert.deepEqual(tryptases(BETA, BETA), [both, both])
+  assert.deepEqual(tryptases(BETA, BETA, ALPHA), [both, both, 'TPSAB1'])
+})
+
+test('a tryptase stays unnamed where the others have both loci', () => {
+  assert.deepEqual(tryptases(BETA_III, BETA, ALPHA), [
+    'TPSB2',
+    'TPSAB1/TPSB2',
+    'TPSAB1',
+  ])
+})
+
+test('two beta III are both TPSB2, and neither takes the locus left', () => {
+  assert.deepEqual(tryptases(BETA_III, BETA_III), ['TPSB2', 'TPSB2'])
+})
+
+test('a gene of another family is not named by what is left', () => {
+  const smn2 = { ...gene('SMN', '+', ['ACGT']).model }
+  assert.deepEqual(
+    withRemainingNames([smn2, { ...smn2, name: 'SMN1' }]).map(m => m.name),
+    ['SMN', 'SMN1'],
+  )
 })
 
 test('a copy of AMY1 has no letter, and other genes keep their names', () => {

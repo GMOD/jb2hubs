@@ -53,6 +53,7 @@ import {
   geneName,
   namedBySequence,
   spansToPlace,
+  withRemainingNames,
 } from './pangenomeGeneNames.ts'
 import { isLocusModelRow, mergeLocusModels } from './pangenomeLocusGenes.ts'
 import { walksAt } from './pangenomeWalksAt.ts'
@@ -264,16 +265,17 @@ async function renamed(models: GeneModel[], haplotype: string, dir: string) {
     values.walks && spans.size
       ? await place(values.walks, haplotype, spans)
       : undefined
-  const changes: string[] = []
-  const named = models.map(m => {
-    const placed = [...spans.keys()].filter(gene =>
-      placedHere(m, gene, placements),
-    )
-    const name = geneName(m, bases.get(m), placed)
-    if (name !== m.name) {
-      changes.push(`${m.name} is ${name}`)
-    }
-    return { ...m, name }
+  const named = withRemainingNames(
+    models.map(m => {
+      const placed = [...spans.keys()].filter(gene =>
+        placedHere(m, gene, placements),
+      )
+      return { ...m, name: geneName(m, bases.get(m), placed) }
+    }),
+  )
+  const changes = models.flatMap((m, i) => {
+    const { name } = named[i]!
+    return name === m.name ? [] : [`${m.name} is ${name}`]
   })
   return { named, changes }
 }

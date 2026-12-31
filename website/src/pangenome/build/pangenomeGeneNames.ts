@@ -5,7 +5,7 @@
 // A family is here only where a published definition reads the name from stated
 // bases. A model those bases do not name takes the family's name, which is true
 // of every copy: `SMN`, `C4`, `RHD/RHCE`, `CYP2D6/CYP2D7`, `FCGR2`, `FCGR3`,
-// `UGT2B17/UGT2B15`, `CFHR3/CFHR4`.
+// `UGT2B17/UGT2B15`, `CFHR3/CFHR4`, `TPSAB1/TPSB2`.
 import type { GeneModel, Placement } from './pangenomeGeneModels.ts'
 
 interface Family {
@@ -17,6 +17,9 @@ interface Family {
   // where each gene lies on GRCh38, 0-based, for a family whose sequence alone
   // can mislead: the place has to agree with it
   places?: Record<string, Placement>
+  // the family's loci, one gene each, where some copies can be named by the
+  // others: `withRemainingNames`
+  loci?: string[]
 }
 
 const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
@@ -273,7 +276,44 @@ function readFcgr2(model: GeneModel, bases: string) {
       : head
 }
 
+// c.83, c.158 and c.734 of alpha- and beta-tryptase, by coding exon and offset:
+// the second exon is 172 bases, from c.62, and the last is 165, from c.664.
+//
+// Trivedi et al. 2009 (https://pmc.ncbi.nlm.nih.gov/articles/PMC2783561) have
+// the four types and their loci. Alpha is at TPSAB1 alone and has Gly215Asp;
+// they print it as c.733G>C, but their own GenBank records (FJ931116 beside
+// FJ931117) have c.734G>A, GGC to GAC, and no change at c.733. Beta III is at
+// TPSB2 alone and has c.158G, where beta I and beta II have C and alpha has
+// either. Beta I is at TPSAB1 and beta II at TPSB2 on most chromosomes, but on
+// 16% they are at the other, so their bases name no gene.
+//
+// Alpha has c.83G>A too, Arg to Gln in its propeptide, rs146223687
+// (https://pmc.ncbi.nlm.nih.gov/articles/PMC10857577). Both are asked for: on
+// NA18959#1 and NA18960#2 a beta II has c.734A alone
+function readTryptase(model: GeneModel, bases: string) {
+  const exons = codingExons(model, bases)
+  const second = exons[1]
+  const last = exons.at(-1)
+  if (second?.length !== 172 || last?.length !== 165) {
+    return undefined
+  }
+  const c83 = second[83 - 62]
+  const c158 = second[158 - 62]
+  const c734 = last[734 - 664]
+  return c83 === 'A' && c734 === 'A'
+    ? 'TPSAB1'
+    : c83 === 'G' && c734 === 'G' && c158 === 'G'
+      ? 'TPSB2'
+      : undefined
+}
+
 const FAMILIES: Family[] = [
+  {
+    names: /^TPS(AB1|B2)$/,
+    family: 'TPSAB1/TPSB2',
+    read: readTryptase,
+    loci: ['TPSAB1', 'TPSB2'],
+  },
   { names: /^CYP2D[67]$/, family: 'CYP2D6/CYP2D7', read: readCyp2d },
   { names: /^UGT2B1[57]$/, family: 'UGT2B17/UGT2B15', read: readUgt2b },
   {
@@ -352,4 +392,22 @@ export function geneName(
   }
   const read = family.read(model, bases.toUpperCase())
   return read && placed.every(gene => gene === read) ? read : family.family
+}
+
+// A haplotype's models, each named by `geneName`, with the one copy of a family
+// that its bases left unnamed given the locus that the others leave: a beta I or
+// beta II beside an alpha, which is TPSAB1, is TPSB2. Only where every other copy
+// has a name and exactly one locus is left. It sees the copies that have a model
+export function withRemainingNames(models: GeneModel[]) {
+  return FAMILIES.reduce((all, { family, loci }) => {
+    if (!loci) {
+      return all
+    }
+    const unnamed = all.filter(m => m.name === family)
+    const taken = new Set(all.map(m => m.name).filter(n => loci.includes(n)))
+    const name = only(loci.filter(locus => !taken.has(locus)))
+    return name && unnamed.length === 1
+      ? all.map(m => (m.name === family ? { ...m, name } : m))
+      : all
+  }, models)
 }

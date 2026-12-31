@@ -2486,6 +2486,11 @@ annotates, JHU's Liftoff for HG002's two. Two scripts keep it that way:
     coding base between the ends of FCGR2A and FCGR2C, is borne out by bases of
     the intron before it. All 2,326 FCGR2 and FCGR3 genes of the 459 haplotypes
     counted by other code read the same (2026-12-26).
+  - TPSAB1 and TPSB2 are named by the type of tryptase, since Trivedi et al.
+    2009 find alpha at TPSAB1 alone and beta III at TPSB2 alone. CAT had alpha
+    as TPSB2 on 203 haplotypes, and the beta II beside it as TPSAB1, which read
+    as the two genes swapped. Beta I and beta II are at either, so a lone one is
+    `TPSAB1/TPSB2`, and beside copies that are all one gene it is the other.
 - **The build box is not needed to change a name or add a gene** (2026-12-26).
   `FROM_PUBLISHED=1` starts `buildHprcGenes.sh` from the files hosted now, 1 GB,
   where a full build starts from 50 GB of annotation. On seven haplotypes,

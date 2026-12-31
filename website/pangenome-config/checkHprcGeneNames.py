@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reads the sequence of every C4, SMN, CYP2D6, CYP2D7, RHD, RHCE, UGT2B15, UGT2B17, CFHR3 and CFHR4 gene in the haplotype gene files, and fails on a wrong name.
+"""Reads the sequence of every C4, SMN, CYP2D6, CYP2D7, RHD, RHCE, UGT2B15, UGT2B17, CFHR3, CFHR4, TPSAB1 and TPSB2 gene in the haplotype gene files, and fails on a wrong name.
 
 usage: checkHprcGeneNames.py [genes dir]      needs samtools and tabix; about 5 min, all of it range requests
 
@@ -7,7 +7,10 @@ With no dir it reads the published files. It shares no code with pangenomeGeneNa
 held to c.840, C4 to the residues of exon 26, and RHD and RHCE to which of GRCh38's two coding sequences has fewer
 differences. The other pairs are held exon by exon to GRCh38's: UGT2B15 and UGT2B17 by the first and last, CFHR3 and
 CFHR4 by the last, and CYP2D6 and CYP2D7 by the first and by exons 2 to 8 together. A copy that has some of each has both
-names. CYP2D6*36 is a CYP2D6 whose last exon is nearer to CYP2D7's, with T at c.100 and G before exon 4. `SMN`, `C4` and
+names. CYP2D6*36 is a CYP2D6 whose last exon is nearer to CYP2D7's, with T at c.100 and G before exon 4. A tryptase is
+read by three residues: alpha has Gln for Arg in its propeptide and Asp for Gly in VSWGEGC, and is TPSAB1; beta III has
+neither, and Arg where beta I and II have Pro before YWMH, and is TPSB2. A haplotype's one copy that is neither, beside
+others all of one gene, is the other gene. Any more are `TPSAB1/TPSB2`, a name held to as the rest are. `SMN`, `C4` and
 `RHD/RHCE` say the copy was not told apart, so they are counted and never wrong.
 """
 import collections, concurrent.futures, csv, io, itertools, json, os, re, subprocess, sys, tempfile, time, urllib.request
@@ -15,7 +18,8 @@ import collections, concurrent.futures, csv, io, itertools, json, os, re, subpro
 DIR = sys.argv[1] if len(sys.argv) > 1 else 'https://jbrowse.org/pangenome/hprc-grch38/genes'
 INDEX = 'https://raw.githubusercontent.com/human-pangenomics/hprc_intermediate_assembly/main/data_tables/assemblies_release2_v1.0.index.csv'
 PAIRS = [('RHD', 'RHCE'), ('CYP2D6', 'CYP2D7'), ('UGT2B17', 'UGT2B15'), ('CFHR3', 'CFHR4')]
-GENES = {'SMN1', 'SMN2', 'SMN', 'C4A', 'C4B', 'C4', 'CYP2D6*36', *itertools.chain(*PAIRS), *map('/'.join, PAIRS)}
+TRYPTASES = {'TPSAB1', 'TPSB2', 'TPSAB1/TPSB2'}
+GENES = {*TRYPTASES, 'SMN1', 'SMN2', 'SMN', 'C4A', 'C4B', 'C4', 'CYP2D6*36', *itertools.chain(*PAIRS), *map('/'.join, PAIRS)}
 AMINO = dict(zip(map(''.join, itertools.product('TCAG', repeat=3)), 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG'))
 CACHE = tempfile.mkdtemp()
 
@@ -70,11 +74,29 @@ def exon_by_exon(f, bases, pair):
     star36 = start == 'CYP2D6' and nearer(exons, pair, -1) == 'CYP2D7' and exons[0][99] == 'T' and before_exon_4(f, bases) == 'G'
     return 'CYP2D6*36' if star36 else start
 
+def tryptase(own):
+    """TPSAB1 for an alpha and TPSB2 for a beta III, by three residues among ones that all types share"""
+    protein = '|'.join(''.join(AMINO.get(own[i:i + 3], 'X') for i in range(o, len(own) - 2, 3)) for o in range(3))
+    residues = [re.findall(p, protein) for p in ('ALQ(.).GIVGG', 'QVSLRV..(.)YWMH', 'VSW(.)EGC')]
+    three = ''.join(r[0] if len(r) == 1 else '?' for r in residues)
+    return 'TPSAB1' if re.fullmatch('Q.D', three) else 'TPSB2' if three == 'RRG' else 'TPSAB1/TPSB2'
+
+def rest_named(rows):
+    """A haplotype's rows, where one tryptase alone was not told and the others are all of one gene, with it the other gene"""
+    found = sorted(gene for _, f, gene in rows if f[3] in TRYPTASES)
+    told = set(found) - {'TPSAB1/TPSB2'}
+    if found.count('TPSAB1/TPSB2') != 1 or len(told) != 1:
+        return rows
+    other, = {'TPSAB1', 'TPSB2'} - told
+    return [(a, f, other if f[3] in TRYPTASES and gene == 'TPSAB1/TPSB2' else gene) for a, f, gene in rows]
+
 def read(f, bases):
     own = flip(bases) if f[5] == '-' else bases
     pair = next((p for p in PAIRS[1:] if re.split('[*/]', f[3])[0] in p), None)
     if pair:
         return exon_by_exon(f, bases, pair)
+    if f[3] in TRYPTASES:
+        return tryptase(own)
     if f[3].startswith('SMN'):
         found = ['SMN1' if b == 'C' else 'SMN2' for b in re.findall('GGTTT([CT])AGACAAAATCAAAAAGAA', own)]
     elif f[3].startswith('C4'):
@@ -106,7 +128,7 @@ def check(assembly):
         bases = ''.join(fasta.split('\n')[1:]).upper()
         assert len(bases) == int(f[2]) - int(f[1]), f'{assembly} {region}: {len(bases)} bases'
         out.append((assembly, f, read(f, bases)))
-    return out
+    return rest_named(out)
 
 FASTA = {f"{r['sample_id']}.{r['haplotype']}": r['assembly'] for r in csv.DictReader(io.StringIO(get(INDEX).decode()))}
 here = os.path.dirname(os.path.abspath(__file__))
@@ -122,4 +144,4 @@ for (name, found), n in sorted(counts.items()):
 for a, f, found in wrong:
     print(f'WRONG {a} {f[0]}:{f[1]}-{f[2]} is named {f[3]}, by sequence {found}')
 print(f'{len(rows)} genes of {len(assemblies)} haplotypes, {len(wrong)} wrong')
-sys.exit(bool(wrong) or len(assemblies) < 400 or not {'SMN1', 'C4A', 'RHD', 'CYP2D6', 'CYP2D6*36', 'UGT2B17', 'CFHR4'} <= {n for n, _ in counts})
+sys.exit(bool(wrong) or len(assemblies) < 400 or not {'SMN1', 'C4A', 'RHD', 'CYP2D6', 'CYP2D6*36', 'UGT2B17', 'CFHR4', 'TPSAB1', 'TPSB2'} <= {n for n, _ in counts})

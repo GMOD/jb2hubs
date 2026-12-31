@@ -45,8 +45,9 @@
 #
 # CAT can put one copy's name on another, as RHD on RHCE across the inversion
 # between them, so website/src/pangenome/build/pangenomeGeneNames.ts names SMN, C4,
-# CYP2D6, FCGR2, FCGR3, RHD, RHCE, UGT2B15, UGT2B17, CFHR3 and CFHR4 from each
-# haplotype's own sequence, read by range request and kept in the work dir.
+# CYP2D6, FCGR2, FCGR3, RHD, RHCE, UGT2B15, UGT2B17, CFHR3, CFHR4, TPSAB1 and
+# TPSB2 from each haplotype's own sequence, read by range request and kept in the
+# work dir.
 # checkHprcGeneNames.py holds the files to the sequence by code of its own, and
 # checkHprcKirNames.py the KIR genes to IPD-KIR's alleles, before they are
 # published.
@@ -391,6 +392,11 @@ website/src/pangenome/build/pangenomeGeneNames.ts, HG002's too:
 - FCGR3A or FCGR3B by four bases, and FCGR3 where they disagree. FCGR2A, FCGR2B
   or FCGR2C by both ends of the gene: one with FCGR2A's start and FCGR2C's end
   is FCGR2A/FCGR2C, and the other way round FCGR2C/FCGR2A.
+- TPSAB1 where the copy is an alpha-tryptase, with A at c.83 and c.734, and TPSB2
+  where it is a beta III, with G at both and at c.158. Beta I and beta II are
+  found at either gene, so no base names them. Where one such copy is a
+  haplotype's only one, beside others that are all TPSAB1 or all TPSB2, it is the
+  other gene. Else it is TPSAB1/TPSB2.
 
 The name says which gene the copy is at those bases.
 
