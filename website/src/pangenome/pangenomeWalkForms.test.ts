@@ -11,6 +11,8 @@ import {
 import {
   COMPLETE_PANEL_SIZE,
   asMuchReplaced,
+  graphRow,
+  litRows,
   structuralPanel,
 } from './pangenomePanels.ts'
 import { referenceRowLabel } from './pangenomeProse.ts'
@@ -229,8 +231,8 @@ test('a change running past the window and read whole is written as what it is, 
     [
       ['', 100],
       ['skips ~600 bp', 10],
-      ['adds 1.8 kb', 6],
       ['adds 1.8 kb, skips ~500 bp, starting before this window', 5],
+      ['adds 1.8 kb', 6],
       ['unknown at 0.004 Mb', 5],
     ],
   )
@@ -255,8 +257,8 @@ test('a place a walk passes twice, as in a tandem copy, is no call unless the pl
     ]),
     [
       ['', 100],
-      ['adds 1.8 kb', 10],
       ['skips ~600 bp', 10],
+      ['adds 1.8 kb', 10],
       ['unknown at 0.005 Mb', 6],
     ],
   )
@@ -399,8 +401,8 @@ test('a change past the edge not read whole is read again over its extent, and w
       0,
       [
         ['', 100],
-        ['skips 28 kb, starting before this window', 30],
         ['skips 29 kb, starting before this window', 5],
+        ['skips 28 kb, starting before this window', 30],
       ],
     ],
   )
@@ -576,8 +578,8 @@ test("a change at the window's end is in its list, and one ending where the wind
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 150],
-      ['adds 5 kb', 30],
       ['skips 5 kb', 10],
+      ['adds 5 kb', 30],
     ],
   )
   assert.deepEqual(
@@ -778,9 +780,9 @@ test('changes alike at one place more than 500 bp apart are two lists, every own
     panel.rows.map(r => [r.label, r.shares]),
     [
       ['', 100],
+      ['skips 10 kb', 10],
       ['adds 14 kb at 0.005 Mb', 20],
       ['adds 14 kb at 0.013 Mb', 15],
-      ['skips 10 kb', 10],
     ],
   )
   assert.ok(
@@ -820,8 +822,8 @@ test("rows that read alike once a cited allele is named are one row, named by it
     ),
     [
       ['', 100, []],
-      ['the gene', 11, ['the gene (adds 54.2–55.3 kb)']],
       ['adds 40 kb', 4, ['adds 40 kb']],
+      ['the gene', 11, ['the gene (adds 54.2–55.3 kb)']],
     ],
   )
 })
@@ -1008,14 +1010,14 @@ test('rows of one name keep their largest change and add the fewest that set the
       .slice(1)
       .map(([label]) => label)
   assert.deepEqual(labels([lost, a, b], [lost, a, c]), [
-    'skips 5 kb, adds ~700 bp, and 1 more change',
     'skips 5 kb, adds ~500 bp, and 1 more change',
+    'skips 5 kb, adds ~700 bp, and 1 more change',
   ])
-  // no one change is the first row's alone, nor the third's
+  // no one change is the first row's alone, nor the last's
   assert.deepEqual(labels([lost, a, b, d], [lost, a, c, d], [lost, b, c, d]), [
-    'skips 5 kb, adds ~900 bp, adds ~700 bp, and 1 more change',
-    'skips 5 kb, adds ~900 bp, adds ~500 bp, and 1 more change',
     'skips 5 kb, adds ~700 bp, adds ~500 bp, and 1 more change',
+    'skips 5 kb, adds ~900 bp, adds ~500 bp, and 1 more change',
+    'skips 5 kb, adds ~900 bp, adds ~700 bp, and 1 more change',
   ])
 })
 
@@ -1029,8 +1031,8 @@ test('a change a row makes twice sets it apart from one that makes it once', () 
     ]),
     [
       ['', 100],
-      ['adds 1.8 kb, adds 1.8 kb, adds 1.8 kb', 20],
       ['adds 1.8 kb, adds ~400 bp, and 1 more change', 10],
+      ['adds 1.8 kb, adds 1.8 kb, adds 1.8 kb', 20],
     ],
   )
 })
@@ -1267,8 +1269,8 @@ test('a deletion and an insertion written alike 50 bp or more apart stay two cha
     ).map(([label, shares, kinds]) => [label, shares, kinds]),
     [
       ['', 150, []],
-      ['adds 33 kb, skips 33 kb', 30, ['insertion', 'deletion']],
       ['33 kb replaced by 33 kb', 20, ['replacement alike']],
+      ['adds 33 kb, skips 33 kb', 30, ['insertion', 'deletion']],
     ],
   )
 })
@@ -1478,14 +1480,14 @@ test('a stretch without a call stands in the row of those with other changes, an
     ])
   assert.deepEqual(rows(gap(9000, 18_000)), [
     ['', 40, []],
-    ['unknown at 0.009 Mb', 60, [[9000, 18_000]]],
     ['skips 6 kb', 20, [[9000, 18_000]]],
+    ['unknown at 0.009 Mb', 60, [[9000, 18_000]]],
   ])
   // what is not known lies between two bases, and takes one
   assert.deepEqual(rows(gap(9000, 9000, 24_000)), [
     ['', 40, []],
-    ['unknown at 0.009 Mb', 60, [[9000, 9001]]],
     ['skips 6 kb', 20, [[9000, 9001]]],
+    ['unknown at 0.009 Mb', 60, [[9000, 9001]]],
   ])
   // one under the floor leaves no change of the floor or more unknown
   assert.deepEqual(rows(gap(9000, 9000, 40)), [
@@ -1874,4 +1876,45 @@ test('neither widens a window it runs past, where a deletion does', async () => 
   assert.deepEqual(atDeletion.widened, { start: 88_790_000, end: 88_818_606 })
   assert.deepEqual(atDeletion.unplaced, ['HG00128#2'])
   assert.equal((await saidIn(97_410_000, 97_450_000)).widened, undefined)
+})
+
+// CYP2D6: by how many haplotypes each has, the row with no copy of the gene stood
+// between two that add one
+const CYP2D6 = [
+  ...many(375, 'REF'),
+  ...many(38, 'STAR36', [change(9000, 9000, 13_720)]),
+  ...many(20, 'STAR5', [change(6000, 18_152, 0)]),
+  ...many(14, 'TWICE', [change(9000, 9000, 12_156)]),
+]
+
+test('rows run from the one that skips most to the one that adds most, under the row with no change', () => {
+  assert.deepEqual(named(CYP2D6), [
+    ['', 375],
+    ['skips 12 kb', 20],
+    ['adds 12 kb', 14],
+    ['adds 14 kb', 38],
+  ])
+})
+
+test('the order of the rows never picks which are drawn, nor which the graph lights', () => {
+  const panel = panelOf(CYP2D6, [], 2)!
+  assert.deepEqual(
+    panel.rows.map(r => [r.label, r.shares]),
+    [
+      ['', 375],
+      ['adds 14 kb', 38],
+    ],
+  )
+  // a rare row that skips the most is under the reference's, and has no colour
+  const whole = panelOf([
+    ...CYP2D6,
+    ...many(8, 'RARE', [change(4000, 18_152, 0)]),
+  ])!
+  assert.equal(whole.rows[1]?.shares, 8)
+  const opening = graphRow(whole, 'chr1')!
+  assert.equal(opening.label, 'adds 14 kb')
+  assert.deepEqual(
+    litRows(whole, opening, false).map(l => l.members.length),
+    [375, 38, 20, 14],
+  )
 })

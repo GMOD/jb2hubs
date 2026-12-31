@@ -6,7 +6,13 @@ import { sizeTag } from '@gmod/gfa-tabix'
 
 import { drawnChangeOf, ownAlleleOf } from './pangenomeKnownAlleles.ts'
 import { rulerDigits } from './pangenomeMapLayout.ts'
-import { diffuse, gains, isChange, sizeOf } from './pangenomeMarks.ts'
+import {
+  diffuse,
+  formDeltas,
+  gains,
+  isChange,
+  sizeOf,
+} from './pangenomeMarks.ts'
 
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { ChangeMark, FormMark, StateMark } from './pangenomeMarks.ts'
@@ -201,12 +207,19 @@ const citesAllele = (
   row: Pick<PanelRow, 'marks'>,
 ) => row.marks.some(m => panel.alleleNames[changeKey(m)] !== undefined)
 
-// The lane a lanes launch opens on: the picked one, else the first row's that
-// carries a cited allele, so the allele the page's card tells of is on top
+// The rows as most haplotypes have them, whatever order the page draws them in
+const commonestFirst = <T extends Pick<PanelRow, 'members'>>(
+  rows: readonly T[],
+) => rows.toSorted((a, b) => b.members.length - a.members.length)
+
+// The lane a lanes launch opens on: the picked one, else the commonest row's
+// that carries a cited allele, so the allele the page's card tells of is on top
 export const leadHaplotype = (
   panel: Pick<StructuralPanel, 'rows' | 'alleleNames'>,
   picked?: string,
-) => picked ?? panel.rows.find(r => citesAllele(panel, r))?.haplotype
+) =>
+  picked ??
+  commonestFirst(panel.rows).find(r => citesAllele(panel, r))?.haplotype
 
 // The row lit in the graph before any is clicked: the commonest that carries a
 // cited allele, else the commonest with a change the graph can place. CFH /
@@ -215,7 +228,9 @@ export function graphRow(
   panel: Pick<StructuralPanel, 'rows' | 'alleleNames'>,
   chrom: string,
 ) {
-  const drawable = panel.rows.filter(r => changeWindow(r.marks, chrom))
+  const drawable = commonestFirst(panel.rows).filter(r =>
+    changeWindow(r.marks, chrom),
+  )
   return drawable.find(r => citesAllele(panel, r)) ?? drawable[0]
 }
 
@@ -234,7 +249,13 @@ export const litRows = (
   picked: PanelRow,
   focused: boolean,
 ) =>
-  [...new Set([...rows.filter(unchanged), picked, ...(focused ? [] : rows)])]
+  [
+    ...new Set([
+      ...rows.filter(unchanged),
+      picked,
+      ...(focused ? [] : commonestFirst(rows)),
+    ]),
+  ]
     .slice(0, LIT_ROWS)
     .map(({ haplotype, members, marks }) => ({
       haplotype,
@@ -842,6 +863,26 @@ function setApart(all: string[], others: string[][]) {
 // more, then to the bp, which two places never share. A row with no call and
 // no change says where, "unknown at 161.54 Mb", so it does not read as the
 // haplotypes with no call anywhere in the window
+const largestDelta = ({ marks }: Pick<PanelRow, 'marks'>) =>
+  formDeltas(marks)[0] ?? 0
+
+const netDelta = ({ marks }: Pick<PanelRow, 'marks'>) =>
+  formDeltas(marks).reduce((sum, d) => sum + d, 0)
+
+// Rows from the one that skips most to the one that adds most, by their largest
+// change and then all of them, so rows alike in size are together: by how many
+// haplotypes each has, the CYP2D6*5 row with no copy of the gene stood between
+// two that add one. A row that is unknown has no size and is last. It orders the
+// rows drawn and never picks them
+const skipsToAdds = (rows: readonly PanelRow[]) =>
+  rows.toSorted(
+    (a, b) =>
+      Number(notAligned(a.marks)) - Number(notAligned(b.marks)) ||
+      largestDelta(a) - largestDelta(b) ||
+      netDelta(a) - netDelta(b) ||
+      b.members.length - a.members.length,
+  )
+
 function writtenRows(
   forms: StructuralForm[],
   {
@@ -1003,7 +1044,7 @@ function writtenRows(
       marks: [],
       titles: [],
     })),
-    ...shown,
+    ...skipsToAdds(shown),
   ]
 }
 

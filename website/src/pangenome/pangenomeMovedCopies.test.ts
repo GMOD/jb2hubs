@@ -119,8 +119,8 @@ test('a haplotype that the list names has no call at the skip and at the copy, a
     'FAR#1: unknown at 0.010 Mb',
   ])
   assert.deepEqual(await changesOf('c:1,001-11,500'), [
-    'FAR#1: skips 3 kb, adds 3 kb',
     ...gone,
+    'FAR#1: skips 3 kb, adds 3 kb',
     'TURN#1: 3 kb replaced by 2.9 kb',
   ])
 })
