@@ -53,6 +53,8 @@ export interface PangenomeLocus {
   // lost. The rest of the panel is drawn right. Every row's members were
   // aligned to the reference (2026-12-22, PANGENOME_PAGES.md).
   misread?: string[]
+  // Where they are left out, where that is wider than the example
+  misreadOver?: { start: number; end: number }
   // Those of `misread` that the graph draws as their assembly has them, where
   // the assembly is wrong: joined over genes that the person's reads have
   misjoined?: string[]
@@ -369,6 +371,27 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr4',
     start: 143_990_000,
     end: 144_140_000,
+    // None has GYPB, and all have GYPE: their own genes run GYPE, GYPA on one
+    // contig, 103 to 110 kb nearer each other than GRCh38's. The graph takes
+    // their GYPE for GYPB, and draws GYPE skipped on the first ten, GYPB present
+    // with 5.3 kb more. The last two it has no call for. All 461 placed here
+    // were counted by gene (2026-12-31).
+    misread: [
+      'HG01243#2',
+      'HG01891#1',
+      'HG02109#1',
+      'HG02841#2',
+      'HG02984#1',
+      'HG03139#1',
+      'HG03139#2',
+      'HG03270#2',
+      'HG03583#2',
+      'NA19443#1',
+      'HG01243#1',
+      'HG03209#2',
+    ],
+    // from the skip it draws at GYPE
+    misreadOver: { start: 143_856_871, end: 144_140_000 },
     // 22 records of 50 bp or more, none visible at 150 kb.
     callsetBlank: true,
     // Its whole window cuts too large to fold, and no walk-rows page was
