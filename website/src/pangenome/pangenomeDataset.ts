@@ -39,6 +39,8 @@ interface PangenomeReference {
   // A hosted JBrowse config that already defines `assembly` and its gene track.
   configUrl: string
   label: string
+  // What the gene rows call it, where that isn't `label`
+  rowsLabel?: string
   geneTrackId: string
   // The reference's own CSI-indexed gene GFF3 on jbrowse.org, which the map's
   // gene row reads: UCSC's `ncbiRefSeq.gff.gz` or a GenArk hub's NCBI GFF.
@@ -299,6 +301,7 @@ export const HPRC_DATASET: PangenomeDataset = {
     assembly: 'hg38',
     configUrl: ucscConfigPath('hg38'),
     label: 'GRCh38',
+    rowsLabel: 'hg38',
     geneTrackId: 'hg38-ncbiRefSeq',
     geneIndexUrl: 'https://jbrowse.org/ucsc/hg38/trix/hg38',
     geneGffUrl: 'https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz',

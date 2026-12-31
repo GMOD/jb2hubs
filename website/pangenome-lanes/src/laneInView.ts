@@ -60,6 +60,20 @@ export function matchPx(
   return flipped ? [to, from] : [from, to]
 }
 
+/** how many times the bases that the page shows of the reference a lane is given,
+ * for all of its match to be on the page. 1 or more, so that a lane is never
+ * drawn larger than the reference */
+export const scaleToFit = (
+  { fitMin, fitMax }: Pick<LaneFrame, 'fitMin' | 'fitMax'>,
+  openings: LaneFrame['openings'],
+  shownBp: number,
+) =>
+  Math.max(
+    1,
+    (withHoles(openings, fitMax, false) - withHoles(openings, fitMin, true)) /
+      shownBp,
+  )
+
 /** px to slide a lane rightward for all of its match to be on a page `width` px
  * wide, or the middle of it where the page is too narrow */
 export function pxIntoView(

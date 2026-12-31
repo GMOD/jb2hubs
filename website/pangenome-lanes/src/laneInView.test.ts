@@ -1,7 +1,13 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { matchPx, nameLeft, pxBalanced, pxIntoView } from './laneInView.ts'
+import {
+  matchPx,
+  nameLeft,
+  pxBalanced,
+  pxIntoView,
+  scaleToFit,
+} from './laneInView.ts'
 
 // PRSS1 / PRSS2, 40 kb on a page 960 px wide: a haplotype that adds 20 kb is
 // drawn at 1.5 times the reference's scale, and lined up 7 kb to the left
@@ -125,4 +131,32 @@ test("a gene's name starts where its lane does, if the lane starts inside it", (
   assert.equal(nameLeft(name, [150, 180], [186, 900]), undefined)
   assert.equal(nameLeft({ left: 880, width: 38 }, [880, 960], [186, 900]), 862)
   assert.equal(nameLeft({ left: 300, width: 38 }, [300, 400], [186, 900]), 300)
+})
+
+// TPSAB1: the haplotype matches 42 kb of the window's 26, and the display's own
+// scale, 1.5 times the reference's, held 39
+test('a lane is drawn at the scale that all of its match just fits in', () => {
+  const tpsab1 = { fitMin: 1_430_780, fitMax: 1_472_780 }
+  const windowBp = 26_165
+  const scale = scaleToFit(tpsab1, [], windowBp)
+  assert.equal(scale * windowBp, 42_000)
+  const [from, to] = matchPx(
+    {
+      ...tpsab1,
+      min: 1_430_780,
+      max: 1_430_780 + scale * windowBp,
+      flipped: false,
+    },
+    956,
+  )
+  assert.ok(Math.abs(from) < 1e-6 && Math.abs(to - 956) < 1e-6)
+  // with the hole of a gap in its assembly
+  assert.equal(
+    scaleToFit(tpsab1, [{ at: 1_450_000, bp: 10_330 }], windowBp),
+    52_330 / windowBp,
+  )
+})
+
+test('a lane shorter than the window is drawn at the scale of the reference', () => {
+  assert.equal(scaleToFit({ fitMin: 0, fitMax: 15_000 }, [], 26_165), 1)
 })

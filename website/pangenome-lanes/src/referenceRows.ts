@@ -4,12 +4,12 @@ import Plugin from '@jbrowse/core/Plugin'
 import { extendDisplayType } from '@jbrowse/core/pluggableElementTypes'
 import { getSession } from '@jbrowse/core/util'
 
-import { isLaneFrame, matchPx, nameLeft } from './laneInView.ts'
+import { isLaneFrame, matchPx, nameLeft, scaleToFit } from './laneInView.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
 import type PluginManager from '@jbrowse/core/PluginManager'
 
-export const referenceRowsPlugin = ({ changes = {} }: LanesQuery) =>
+export const referenceRowsPlugin = ({ changes = {}, against }: LanesQuery) =>
   class ReferenceRowsPlugin extends Plugin {
     name = 'ReferenceRowsPlugin'
 
@@ -18,7 +18,18 @@ export const referenceRowsPlugin = ({ changes = {} }: LanesQuery) =>
         stateModel.views(self => {
           // the display's own, held before the one below takes its place
           const named = self.laneGeneLabels.bind(self)
+          const decided = self.settledLaneDecisions.bind(self)
           return {
+            // The display's badge has the assembly's name in the config, which
+            // for a plant is an accession
+            get againstAnchor() {
+              return against
+            },
+            // The reference's line stands over every row. Its ticks have no
+            // number, and ran into the names of the genes above them
+            anchorTickXsAt() {
+              return []
+            },
             // Where a lane skips 10 kb or more of the reference the display opens
             // a hole in it, so that what follows stays under its own place there.
             // A skip then drew as a block, as wide at the lane as at the
@@ -59,6 +70,30 @@ export const referenceRowsPlugin = ({ changes = {} }: LanesQuery) =>
                           ),
                       )
               }
+            },
+            // The display scales a lane in steps, and lets one run a tenth past
+            // the page: at TPSAB1 a haplotype that matches 42 kb of the window
+            // was drawn at a scale that holds 39, without TPSB2. Each lane is
+            // drawn at the reference's scale, or where it is longer than that
+            // holds, at the one it just fits in
+            settledLaneDecisions(...asked: Parameters<typeof decided>) {
+              return new Map(
+                [...decided(...asked)].map(([lane, decision]) => [
+                  lane,
+                  decision && {
+                    ...decision,
+                    rung: scaleToFit(
+                      decision,
+                      self.laneOpenings(
+                        lane,
+                        decision.refName,
+                        decision.flipped,
+                      ),
+                      self.visibleBpSpan,
+                    ),
+                  },
+                ]),
+              )
             },
             // The page covers what a lane has past its match (`laneEnds`), and
             // with it the start of the name of a gene that the match starts in

@@ -25,6 +25,7 @@ import {
   haplotypeLanesForRegion,
   laneAbout,
   lanesPageUrl,
+  WALK_LANE_PITCH,
   regionLaunches,
 } from './pangenomeLinks.ts'
 import { PANGENOME_LOCI } from './pangenomeLoci.ts'
@@ -835,8 +836,10 @@ test('the lanes page url carries the config, the window and each lane with its l
     // rest itself
     sort: HAPLOTYPES,
     // the reference as the page names it, and every name alone above its genes
-    reference: 'Reference: GRCh38',
+    reference: 'Reference: hg38 (GRCh38)',
+    against: 'hg38',
     inlineFrom: 10_000,
+    rowHeight: WALK_LANE_PITCH,
   })
   assert.equal(lanesPageUrl(HPRC_DATASET, cfhr, []), undefined)
 })

@@ -31,27 +31,36 @@ export function markLook(m: FormMark, tick = false) {
       : m.kind
 }
 
+// `colour` is that of the look that stands for it in the key. A skip and a
+// stretch that is shorter have one, as in JBrowse's synteny views, and so have
+// what is added and what is longer: in the gene rows the shape tells them apart,
+// a skip and an addition each coming to a point
 const LEGEND = [
-  { look: 'deletion', says: 'skips' },
-  { look: 'insertion', says: 'adds' },
-  { look: 'duplication', says: 'duplicated stretch' },
-  { look: 'inversion', says: 'inversion' },
-  { look: 'replacement loss', says: 'shorter sequence here' },
-  { look: 'replacement loss point', says: 'shorter sequence here' },
-  { look: 'replacement gain', says: 'longer sequence here' },
-  { look: 'replacement gain point', says: 'longer sequence here' },
+  { look: 'deletion', colour: 'deletion', says: 'skips' },
+  { look: 'replacement loss', colour: 'deletion', says: 'shorter here' },
+  { look: 'replacement loss point', colour: 'deletion', says: 'shorter here' },
+  { look: 'insertion', colour: 'insertion', says: 'adds' },
+  { look: 'replacement gain', colour: 'insertion', says: 'longer here' },
+  { look: 'replacement gain point', colour: 'insertion', says: 'longer here' },
+  { look: 'duplication', colour: 'duplication', says: 'duplicated stretch' },
+  { look: 'inversion', colour: 'inversion', says: 'inversion' },
   {
     look: 'replacement even',
+    colour: 'replacement even',
     says: 'about the same length here, sequence not compared',
   },
-  { look: 'uncalled', says: 'unknown' },
+  { look: 'uncalled', colour: 'uncalled', says: 'unknown' },
+  // in the gene rows alone, whose bands leave both of the last two blank
+  { look: 'blank', colour: 'blank', says: 'no alignment' },
 ]
 
-// One entry per meaning, with a swatch for each look of it drawn
+// One entry a colour, with all that it means among the looks drawn
 export function legendItems(drawn: ReadonlySet<string>) {
   const shown = LEGEND.filter(l => drawn.has(l.look))
-  return [...new Set(shown.map(l => l.says))].map(says => ({
-    says,
-    looks: shown.filter(l => l.says === says).map(l => l.look),
+  return [...new Set(shown.map(l => l.colour))].map(colour => ({
+    says: [
+      ...new Set(shown.filter(l => l.colour === colour).map(l => l.says)),
+    ].join(', or '),
+    look: colour,
   }))
 }

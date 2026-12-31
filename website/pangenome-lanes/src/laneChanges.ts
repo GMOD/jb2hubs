@@ -10,12 +10,11 @@
 // 0.3: the yellow of what a haplotype adds, and for a stretch that is shorter
 // there the purple of a deletion in an alignment coloured by strand
 export const CHANGE_FILLS: Readonly<Record<string, string>> = {
-  deletion: '#e41a1c',
+  deletion: '#e3bcfb',
   insertion: '#ffffb2',
-  duplication: '#ff7f00',
-  'replacement loss': '#d49bf8',
-  'replacement gain': '#c5e08c',
-  uncalled: '#b9c0c6',
+  duplication: '#ffbf80',
+  'replacement loss': '#e3bcfb',
+  'replacement gain': '#ffffb2',
 }
 
 // The display's own bands (`BANDS`), in JBrowse's colours for the two strands:
@@ -24,20 +23,12 @@ export const CHANGE_FILLS: Readonly<Record<string, string>> = {
 // an edge, without which one of 2 kb was lost on the white it crosses in
 export const ALIGNED_FILL = '#ffd0c8'
 export const INVERSION_FILL = '#d0dffa'
-export const INVERSION_EDGE = 'cornflowerblue'
-
-// The edge of one, where its fill alone is too near the white under it, or
-// where it has no fill
-export const CHANGE_EDGES: Readonly<
-  Record<string, { px: number; color: string }>
-> = {
-  insertion: { px: 1, color: '#a08a2a' },
-  'replacement gain': { px: 1, color: '#7f9440' },
-  'replacement even': { px: 2, color: 'rgb(70 70 70 / 80%)' },
-}
 
 export const INVERSION = 'inversion'
-export const UNKNOWN = 'uncalled'
+
+// The key's look for what the bands leave blank, as the display's own do: a
+// stretch that nothing is aligned over and no change is drawn over
+export const BLANK = 'blank'
 
 // The reference bases a haplotype has something else over, none for one it adds
 // to, and how many bases the haplotype has from one side of the change to the
@@ -150,6 +141,9 @@ export function laneSides(
   { start, end, own }: LaneChange,
   window: { start: number; end: number },
 ) {
+  if (own === undefined) {
+    return undefined
+  }
   const before = across(pieces, start, true)
   const after = across(pieces, end, false)
   if (before && after) {
@@ -158,13 +152,89 @@ export function laneSides(
     const tos = turned && after.far !== undefined ? [after.far] : []
     return [before.bp, ...froms]
       .flatMap(from => [after.bp, ...tos].map(to => ({ from, to })))
-      .find(({ from, to }) => own === undefined || Math.abs(to - from) === own)
+      .find(({ from, to }) => Math.abs(to - from) === own)
   }
-  if (own !== undefined && after && start < window.start) {
+  if (after && start < window.start) {
     return { from: after.bp + (after.reversed ? own : -own), to: after.bp }
   }
-  if (own !== undefined && before && end > window.end) {
+  if (before && end > window.end) {
     return { from: before.bp, to: before.bp + (before.reversed ? -own : own) }
   }
   return undefined
+}
+
+interface Stretch {
+  start: number
+  end: number
+}
+
+// The stretches of a piece that hold no insertion and no deletion, on the
+// reference and on the lane
+function runsOf({ anchorStart, laneStart, laneEnd, reversed, ops }: Piece) {
+  const runs: { reference: Stretch; lane: Stretch }[] = []
+  let reference = anchorStart
+  let along = 0
+  for (const word of Array.from(ops)) {
+    const length = word >>> 4
+    const code = word & 15
+    const onReference = LANE_ALONE.has(code) ? 0 : length
+    const onLane = REFERENCE_ALONE.has(code) ? 0 : length
+    if (onReference > 0 && onLane > 0) {
+      runs.push({
+        reference: { start: reference, end: reference + length },
+        lane: reversed
+          ? { start: laneEnd - along - length, end: laneEnd - along }
+          : { start: laneStart + along, end: laneStart + along + length },
+      })
+    }
+    reference += onReference
+    along += onLane
+  }
+  return runs
+}
+
+// The longest stretch of `within` that none of `stretches` is over
+function longestLeft(within: Stretch, stretches: readonly Stretch[]) {
+  let longest = 0
+  let reached = within.start
+  for (const { start, end } of stretches.toSorted(
+    (a, b) => a.start - b.start,
+  )) {
+    longest = Math.max(longest, Math.min(start, within.end) - reached)
+    reached = Math.max(reached, end)
+  }
+  return Math.max(longest, within.end - reached)
+}
+
+// The most bases, of the reference or of the lane, that a row leaves blank in
+// one place: `reference` and `lane` are what it shows of each, and `drawn` the
+// changes that have a shape there
+export function longestBlank(
+  pieces: readonly Piece[],
+  drawn: readonly { reference: Stretch; lane: Stretch }[],
+  { reference, lane }: { reference: Stretch; lane: Stretch },
+) {
+  const over = [
+    ...pieces.flatMap(p =>
+      p.ops.length > 0
+        ? runsOf(p)
+        : [
+            {
+              reference: { start: p.anchorStart, end: p.anchorEnd },
+              lane: { start: p.laneStart, end: p.laneEnd },
+            },
+          ],
+    ),
+    ...drawn,
+  ]
+  return Math.max(
+    longestLeft(
+      reference,
+      over.map(o => o.reference),
+    ),
+    longestLeft(
+      lane,
+      over.map(o => o.lane),
+    ),
+  )
 }

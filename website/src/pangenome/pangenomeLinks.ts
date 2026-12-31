@@ -388,6 +388,21 @@ export function haplotypeLanesForRegion(
 // shows
 const NAMES_ALONE_PX = 10_000
 
+// px a walk row takes. The band had 17 of the display's least pitch, 34, and
+// Colin asked for some 5 more (2026-12-31). From 42 the display draws genes on the
+// two strands apart, and at 48 the band has 22
+export const WALK_LANE_PITCH = 48
+
+// The reference as each row's badge and the key under the rows name it
+export const rowsReference = ({ reference }: PangenomeDataset) =>
+  reference.rowsLabel ?? reference.label
+
+// Both its names, where the page's text has another than its rows
+const referenceNames = ({
+  reference: { label, rowsLabel },
+}: PangenomeDataset) =>
+  rowsLabel === undefined ? label : `${rowsLabel} (${label})`
+
 export function lanesPageUrl(
   dataset: PangenomeDataset,
   region: GraphRegion,
@@ -410,8 +425,10 @@ export function lanesPageUrl(
         // under them listed the same rows differently. At HLA-A the map read
         // "skips 5.7 kb, skips 1.8 kb" second and the lanes read it fourth
         sort: labelled.map(l => l.haplotype),
-        reference: `Reference: ${dataset.reference.label}`,
+        reference: `Reference: ${referenceNames(dataset)}`,
+        against: rowsReference(dataset),
         inlineFrom: NAMES_ALONE_PX,
+        rowHeight: WALK_LANE_PITCH,
         // the four the graph lights, so a row is the same colour above and below
         ...(colours && Object.keys(colours).length > 0 ? { colours } : {}),
       })}#${lanesHash(changes, labelled)}`

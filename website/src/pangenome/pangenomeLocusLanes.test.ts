@@ -2,7 +2,7 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { KEY_ROW, lanePitch } from 'hubtools/lanePitch'
+import { KEY_ROW } from 'hubtools/lanePitch'
 
 import { parseLanesQuery } from '../../pangenome-lanes/src/lanesQuery.ts'
 import { parseRowsTsv, rowsModule } from './build/pangenomeAmy1Page.ts'
@@ -25,6 +25,7 @@ import {
   PANGENOME_DATASETS,
 } from './pangenomeDataset.ts'
 import { pangenomeExamples, unlistedExamples } from './pangenomeExamples.ts'
+import { WALK_LANE_PITCH } from './pangenomeLinks.ts'
 import {
   locusLanesRows,
   locusLanesWindow,
@@ -398,7 +399,7 @@ test('a row that is unknown up to an edge of the window has no lane, in the fold
     assert.equal(fold?.launchUrl, launch)
     assert.equal(
       fold?.expectedHeight,
-      frame && lanePitch(true) * (frame.lanes.length + 1),
+      frame && WALK_LANE_PITCH * (frame.lanes.length + 1),
     )
     return {
       fold: frame?.lanes.map(l => l.haplotype),
@@ -532,7 +533,7 @@ test('AMY1 gets rows of 50 px: its frame query, its fold and its launch; no locu
       : undefined,
     50 * AMY1_ROWS.length + KEY_ROW,
   )
-  // the walk lanes' page url (lanesPageUrl) writes no row height; only a
+  // the walk lanes' page url (lanesPageUrl) writes its own row height; only a
   // locus's own lanes carry one, and no other locus sets it
   let others = 0
   for (const dataset of PANGENOME_DATASETS) {

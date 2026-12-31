@@ -257,7 +257,7 @@
   border-radius: 2px;
 }
 .ui-mark.deletion {
-  background: #e41a1c;
+  background: #e3bcfb;
 }
 .ui-mark.insertion {
   top: -2px;
@@ -270,29 +270,33 @@
 }
 /* The copied stretch, in the orange a copy has on the pages that count them. */
 .ui-mark.duplication {
-  background: #ff7f00;
+  background: #ffbf80;
 }
 .ui-mark.inversion {
   background: #d0dffa;
-  border: 1px solid cornflowerblue;
-  box-sizing: border-box;
 }
 /* In the gene rows' key alone: their bands. */
 .ui-mark.aligned {
   background: #ffd0c8;
 }
+/* and what they leave out */
+.ui-mark.blank {
+  border: 1px solid #ccc;
+  background: #fff;
+  box-sizing: border-box;
+}
 /* No call over this stretch: grey, so it reads neither as the reference nor as
    missing. */
 .ui-mark.uncalled {
-  background: #b9c0c6;
+  background: #d5dade;
 }
 /* A size change somewhere in a site much wider than itself. */
 .ui-mark.replacement.loss {
-  background: #d49bf8;
+  background: #e3bcfb;
 }
 .ui-mark.replacement.gain {
-  background: #c5e08c;
-  border: 1px solid #7f9440;
+  background: #ffffb2;
+  border: 1px solid #a08a2a;
   box-sizing: border-box;
 }
 /* A band too narrow to see: a tick, its fill or its edge 3:1 or more against
@@ -372,6 +376,11 @@
   min-width: 6px;
 }
 /* Under the gene rows, which run the width of the page: from its left edge */
+.ui-lanes-fold .ui-legend .ui-mark.insertion {
+  width: 16px;
+  height: 10px;
+  border: 0;
+}
 .ui-lanes-fold .ui-legend {
   margin: 0;
   padding: 0.4rem 0.75rem 0.6rem;

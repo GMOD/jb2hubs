@@ -29,14 +29,9 @@ export default function PangenomeLegend({
           aligns to {aligned}
         </li>
       )}
-      {legendItems(drawn).map(({ says, looks }) => (
+      {legendItems(drawn).map(({ says, look }) => (
         <li key={says}>
-          {looks.map(look => (
-            <span
-              key={look}
-              className={`ui-mark ${look}`}
-            />
-          ))}
+          <span className={`ui-mark ${look}`} />
           {says}
         </li>
       ))}

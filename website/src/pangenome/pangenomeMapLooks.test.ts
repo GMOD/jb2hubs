@@ -60,22 +60,22 @@ test('the key says what a path does, skips or adds, and never deletion or insert
         'replacement gain point',
         'replacement even',
         'uncalled',
+        'blank',
       ]),
     ).map(l => l.says),
     [
-      'skips',
-      'adds',
+      'skips, or shorter here',
+      'adds, or longer here',
       'duplicated stretch',
       'inversion',
-      'shorter sequence here',
-      'longer sequence here',
       'about the same length here, sequence not compared',
       'unknown',
+      'no alignment',
     ],
   )
 })
 
-test('the key gives each meaning once, with a swatch for each way it is drawn', () => {
+test('the key gives each colour once, with what it means among the marks drawn', () => {
   assert.deepEqual(
     legendItems(
       new Set([
@@ -86,12 +86,11 @@ test('the key gives each meaning once, with a swatch for each way it is drawn', 
       ]),
     ),
     [
-      { says: 'adds', looks: ['insertion'] },
-      { says: 'shorter sequence here', looks: ['replacement loss point'] },
-      {
-        says: 'longer sequence here',
-        looks: ['replacement gain', 'replacement gain point'],
-      },
+      { says: 'shorter here', look: 'deletion' },
+      { says: 'adds, or longer here', look: 'insertion' },
     ],
   )
+  assert.deepEqual(legendItems(new Set(['deletion'])), [
+    { says: 'skips', look: 'deletion' },
+  ])
 })

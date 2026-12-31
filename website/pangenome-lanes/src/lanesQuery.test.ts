@@ -94,6 +94,14 @@ test('a span with no stretch, or an order naming a lane not asked for, is refuse
   }
 })
 
+test('what the rows are compared with reads back as written', () => {
+  assert.equal(
+    parseLanesQuery(lanesQueryString({ ...query, against: 'hg38' })).against,
+    'hg38',
+  )
+  assert.equal(parseLanesQuery(lanesQueryString(query)).against, undefined)
+})
+
 test('a row height reads back as written; one off the page or not whole is refused', () => {
   assert.deepEqual(
     parseLanesQuery(lanesQueryString({ ...query, rowHeight: 50 })),
