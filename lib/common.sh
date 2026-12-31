@@ -322,6 +322,52 @@ assert_rclone_hasher() {
   fi
 }
 
+# One folder per run under s3://jbrowse.org/replaced/, whichever scripts it calls
+: "${REPLACED_STAMP:=$(date -u +%Y-%m-%dT%H%M%SZ)}"
+export REPLACED_STAMP
+
+# Copies the published objects an upload is about to replace or delete to
+# <bucket>/replaced/$REPLACED_STAMP/<path>, since the bucket keeps no versions. A
+# lifecycle rule on replaced/ deletes them after 60 days; DEVELOPERS.md has the
+# way back. The copy is made before the upload and the live object stays: rclone's
+# --backup-dir moves it away first, so it is missing until its successor lands.
+#
+# A failed copy returns 1, which stops the upload. KEEP_REPLACED=0 skips this.
+# Usage: keep_replaced <src> <dest> <signs> [rclone filter args...]
+#   <signs>: the marks of `rclone check --combined` to keep, * for an object that
+#   differs and - for one the source lacks
+keep_replaced() {
+  local src="$1" dest="$2" signs="$3"
+  shift 3
+  local bucket_path="${dest#*:}"
+  if [ "${KEEP_REPLACED:-1}" = 0 ] || [[ "$bucket_path" != */* ]]; then
+    return 0
+  fi
+  local combined list rc=0 kept="${dest%%:*}:${bucket_path%%/*}/replaced/$REPLACED_STAMP/${bucket_path#*/}"
+  combined=$(mktemp)
+  list=$(mktemp)
+  # exits 1 where anything differs, which is no failure; it marks an object it
+  # could not compare with !
+  rclone check "$src" "$dest" "$@" --combined "$combined" --fast-list --checkers 4 >/dev/null 2>&1 || true
+  if [ ! -s "$combined" ] || grep -q '^!' "$combined"; then
+    echo "keep_replaced: could not compare $src with $dest" >&2
+    rc=1
+  else
+    grep "^[$signs] " "$combined" | cut -c3- >"$list" || true
+    if [ -s "$list" ]; then
+      echo "Keeping the $(wc -l <"$list") published object(s) this replaces in $kept..." >&2
+      rclone copy --files-from-raw "$list" "$dest" "$kept" --s3-storage-class INTELLIGENT_TIERING \
+        --s3-no-check-bucket --checkers 16 --transfers 32 >&2 || rc=1
+    fi
+  fi
+  rm -f "$combined" "$list"
+  if [ "$rc" -ne 0 ]; then
+    echo "keep_replaced: nothing uploaded to $dest. KEEP_REPLACED=0 uploads without the copy." >&2
+  fi
+  return "$rc"
+}
+export -f keep_replaced
+
 # Two-phase rclone sync shared by the upload scripts. First syncs data objects
 # with normal caching (indexes excluded), then the .csi/.tbi indexes with
 # Cache-Control: no-cache. An index stores byte offsets into its .gz; pairing a
@@ -353,6 +399,7 @@ assert_rclone_hasher() {
 rclone_sync_with_indexes() {
   local src="$1" dest="$2"
   shift 2
+  keep_replaced "$src" "$dest" '*-' --exclude ".tmp.*" "$@" || return 1
   local data_log idx_log
   data_log=$(mktemp)
   idx_log=$(mktemp)
@@ -398,6 +445,8 @@ export -f rclone_sync_with_indexes
 rclone_copy_with_indexes() {
   local src="$1" dest="$2" glob="$3"
   local total=0 pass log_file
+  keep_replaced "$src" "$dest" '*' --one-way --filter "- *.part" \
+    --filter "+ $glob" --filter "+ $glob.csi" --filter "+ $glob.tbi" --filter "- *" || return 1
   for pass in data index; do
     log_file=$(mktemp)
     if [ "$pass" = data ]; then

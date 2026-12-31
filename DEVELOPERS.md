@@ -100,6 +100,19 @@ entirely by one release or entirely by the other.
 `KEEP_RELEASES=2` — the tree is 5.4GB, and old releases are pruned _before_ the
 next transfer so a deploy never needs three on disk at once.
 
+That covers the website. A data upload first copies every published object it
+will replace or delete to `s3://jbrowse.org/replaced/<time>/`, where a lifecycle
+rule deletes it after 60 days. To put an upload back, revert the code that built
+it, then, on ada:
+
+```bash
+aws s3 ls s3://jbrowse.org/replaced/
+rclone copy -c -v jbrowse-data:jbrowse.org/replaced/<time> jbrowse-data:jbrowse.org --dry-run
+```
+
+and again without `--dry-run`, and invalidate `/ucsc/*` or `/hubs/genark/*`.
+Files the upload added stay; the old configs do not name them.
+
 The webroots are symlinks and `/var/www` is owned by `ubuntu`; both were set up
 on 2026-08-26 and the script re-does the migration by itself against a webroot
 that is still a real directory. nginx sets no `disable_symlinks`, so it follows

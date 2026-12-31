@@ -399,6 +399,39 @@ check "a failed index sync fails the call" "1:" "$?:$out"
 out=$(PATH="$rc:$PATH" bash -c 'set -e; source "$1"; c=$(rclone_sync_with_indexes s: d:); echo "reached $c"' _ "$(dirname "$0")/common.sh" 2>/dev/null)
 check "a failed sync aborts a set -e caller" "" "$out"
 
+# --- keep_replaced ---
+# check marks one object that differs, one the source lacks, one new and one the same
+cat >"$rc/rclone" <<STUB
+#!/bin/bash
+echo "\$*" >>"$rc/calls"
+if [ "\$1" = check ]; then
+  while [ \$# -gt 0 ]; do [ "\$1" = --combined ] && printf '%b' "\${CHECK_LINES:-}" >"\$2"; shift; done
+  exit 1
+fi
+if [ "\$1" = copy ]; then cat "\$3" >"$rc/kept"; exit "\${COPY_RC:-0}"; fi
+STUB
+chmod +x "$rc/rclone"
+lines='* hg38/a b.gz\n- hg38/old.gz\n+ hg38/new.gz\n= hg38/same.gz\n'
+keep() { rm -f "$rc/calls" "$rc/kept"; CHECK_LINES="$lines" PATH="$rc:$PATH" REPLACED_STAMP=T keep_replaced "$@" 2>/dev/null; }
+
+keep src: r:bucket/ucsc '*-' --exclude '*.hash'
+check "keep_replaced keeps what differs and what the source lacks" "0:hg38/a b.gz hg38/old.gz" "$?:$(paste -sd' ' "$rc/kept")"
+check "keep_replaced copies to a folder for the run" 1 "$(grep -c -- 'copy .* r:bucket/ucsc r:bucket/replaced/T/ucsc ' "$rc/calls")"
+check "keep_replaced passes the filters on" 1 "$(grep -c -- 'check .*--exclude \*.hash' "$rc/calls")"
+keep src: r:bucket/ucsc '*' --one-way
+check "keep_replaced for a copy leaves what the source lacks" "hg38/a b.gz" "$(cat "$rc/kept")"
+KEEP_REPLACED=0 keep src: r:bucket/ucsc '*-'
+check "KEEP_REPLACED=0 asks for nothing" "0:no" "$?:$([ -e "$rc/calls" ] && echo yes || echo no)"
+COPY_RC=1 keep src: r:bucket/ucsc '*-'
+check "a failed copy fails keep_replaced" 1 "$?"
+lines='! hg38/a.gz\n* hg38/b.gz\n' keep src: r:bucket/ucsc '*-'
+check "an object that could not be compared fails keep_replaced" "1:no" "$?:$([ -e "$rc/kept" ] && echo yes || echo no)"
+lines='' keep src: r:bucket/ucsc '*-'
+check "a check that said nothing fails keep_replaced" 1 "$?"
+rm -f "$rc/calls"
+CHECK_LINES='' PATH="$rc:$PATH" rclone_sync_with_indexes src: r:bucket/ucsc >/dev/null 2>&1
+check "a failed keep_replaced stops the sync" "1:0" "$?:$(grep -c '^sync' "$rc/calls")"
+
 # --- rclone_copy_with_indexes ---
 cat >"$rc/rclone" <<'STUB'
 #!/bin/bash
