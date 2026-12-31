@@ -23,7 +23,7 @@ import {
   graphLanesUrl,
   graphRegionUrl,
   haplotypeLanesForRegion,
-  laneLabel,
+  laneAbout,
   lanesPageUrl,
   regionLaunches,
 } from './pangenomeLinks.ts'
@@ -756,22 +756,27 @@ test('the lanes launch narrows the lane track to the haplotypes given', () => {
   assert.deepEqual(lanes.rows.kept, HAPLOTYPES)
 })
 
-test("a lane leads with its row's name and how many haplotypes are in the row, then the one drawn, and a picked one sorts first", () => {
+test("a lane's hover is its row's changes and how many haplotypes are in the row, then the one drawn, and a picked lane sorts first", () => {
   const [first = '', second = ''] = HAPLOTYPES
   const labels = {
-    [first]: laneLabel({
+    [first]: laneAbout({
       haplotype: first,
+      group: 'Group 2',
       alike: 217,
       name: 'skips 6.4 kb',
     }),
-    [second]: laneLabel({
+    [second]: laneAbout({
       haplotype: second,
+      group: 'Group 3',
       alike: 1,
       name: 'adds 33 kb',
     }),
   }
-  assert.equal(labels[first], `skips 6.4 kb · 217 haplotypes · ${first}`)
-  assert.equal(labels[second], `adds 33 kb · ${second}`)
+  assert.equal(
+    labels[first],
+    `Group 2: skips 6.4 kb · 217 haplotypes · ${first}`,
+  )
+  assert.equal(labels[second], `Group 3: adds 33 kb · ${second}`)
   const { lanes } = lanesOf(
     haplotypeLanesForRegion(HPRC_DATASET, cfhr, HAPLOTYPES, second, labels),
   )
@@ -810,12 +815,14 @@ test('the lanes launch is undefined without the lane track or haplotypes', () =>
 test('the lanes page url carries the config, the window and each lane with its label, in order', () => {
   const lanes = HAPLOTYPES.map((haplotype, i) => ({
     haplotype,
-    label: `skips ${i + 1} kb · ${i + 2} haplotypes · ${haplotype}`,
+    label: `Group ${i + 1}`,
+    about: `Group ${i + 1}: skips ${i + 1} kb · ${i + 2} haplotypes · ${haplotype}`,
   }))
   const url = lanesPageUrl(HPRC_DATASET, cfhr, lanes, HAPLOTYPES[2])
   assert.ok(url?.startsWith(`${LANES_PAGE_PATH}index.html?`))
   assert.ok(url)
-  assert.deepEqual(parseLanesQuery(new URL(url, 'https://x').search), {
+  const { search, hash } = new URL(url, 'https://x')
+  assert.deepEqual(parseLanesQuery(search, hash), {
     config: HPRC_GRAPH_BROWSER.configUrl,
     trackId: HPRC_GRAPH_BROWSER.haplotypeLanesTrackId,
     loc: `${cfhr.chrom}:${cfhr.start + 1}-${cfhr.end}`,

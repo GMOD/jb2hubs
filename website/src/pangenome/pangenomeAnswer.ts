@@ -12,7 +12,7 @@ import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import {
   MAX_LANES,
   haplotypeLanesForRegion,
-  laneLabel,
+  laneAbout,
   lanesPageUrl,
   locusLanesPageUrl,
   locusLanesUrl,
@@ -31,7 +31,7 @@ import {
   structuralPanel,
   unchanged,
 } from './pangenomePanels.ts'
-import { referenceRowLabel } from './pangenomeProse.ts'
+import { groupName, referenceRowLabel } from './pangenomeProse.ts'
 import {
   formatRegion,
   placeRegion,
@@ -631,7 +631,7 @@ export function syntenyLanes(
   referenceLabel: string,
   picked?: string,
 ) {
-  const { floorBp } = answer.reading?.panel ?? {}
+  const { floorBp, rows: mapped = [] } = answer.reading?.panel ?? {}
   const rows = lanedRows(answer)
   // past the most lanes drawn it is the rarest rows that have none, never the
   // one with no change nor the one a launch opens on
@@ -648,6 +648,7 @@ export function syntenyLanes(
     .filter(r => kept.has(r))
     .map(r => ({
       haplotype: r.haplotype,
+      group: groupName(mapped.findIndex(m => m.haplotype === r.haplotype)),
       alike: r.members.length,
       name: r.label || referenceRowLabel({ floorBp }, referenceLabel),
     }))
@@ -732,7 +733,8 @@ const labelledLanes = (
 ) =>
   syntenyLanes(answer, dataset.reference.label, picked).map(l => ({
     haplotype: l.haplotype,
-    label: laneLabel(l),
+    label: l.group,
+    about: laneAbout(l),
   }))
 
 // The lanes of the locus the answer is the example of, where it has its own
@@ -762,7 +764,10 @@ export function lanesLaunch(
     },
     lanes.map(l => l.haplotype),
     topLane(answer, picked),
-    Object.fromEntries(lanes.map(l => [l.haplotype, l.label])),
+    // JBrowse has no hover to say which haplotype is drawn
+    Object.fromEntries(
+      lanes.map(l => [l.haplotype, `${l.label} · ${l.haplotype}`]),
+    ),
   )
 }
 
@@ -847,7 +852,7 @@ export function lanesFold(
         // One heading everywhere. "Genes on N haplotypes" counted the rows
         // drawn, not the haplotypes they stand for, so at GSTM1 it read "Genes
         // on 2 haplotypes" over two rows labelled 70 haplotypes and 305
-        title: 'One haplotype of each row',
+        title: 'One haplotype of each group',
         src,
         // whose line the display draws again above each row but the first
         reference: length > 1 ? dataset.reference.label : undefined,

@@ -10,10 +10,10 @@ import {
   graphCaption,
   readGroupsText,
   readingStage,
+  groupName,
   referenceRowLabel,
   rowsOnlyCaption,
   spoken,
-  unitsTied,
 } from './pangenomeProse.ts'
 
 import type { RegionAnswer } from './pangenomeAnswer.ts'
@@ -72,26 +72,8 @@ test('the live region reads the title, and why a window could not be read', () =
   )
 })
 
-// AMY1's rows, whose last "Mb" stood alone on a line
-test("a row's name is drawn with each number and its unit on one line", () => {
-  const drawn = (name: string) => unitsTied(name).replaceAll('\u00A0', '~')
-  assert.equal(
-    drawn('unknown at 103.621, 103.684 and 103.715 Mb'),
-    'unknown at 103.621, 103.684 and 103.715~Mb',
-  )
-  assert.equal(
-    drawn('4 bp replaced by 5.4 kb, skips 2 kb'),
-    '4~bp replaced by 5.4~kb, skips 2~kb',
-  )
-  assert.equal(
-    drawn('adds 14 kb at 42.126–42.134 Mb, and 3 more changes'),
-    'adds 14~kb at 42.126–42.134~Mb, and 3 more changes',
-  )
-  assert.equal(
-    drawn('Same length as GRCm39 (within 50 bp)'),
-    'Same length as GRCm39 (within 50~bp)',
-  )
-  assert.equal(drawn('qSW5, no deletion'), 'qSW5, no deletion')
+test('rows are numbered from the top of the map', () => {
+  assert.deepEqual([0, 1, 9].map(groupName), ['Group 1', 'Group 2', 'Group 10'])
 })
 
 test('the reference row says no change of the floor or more, at 50 bp too', () => {

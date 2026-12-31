@@ -395,6 +395,12 @@ either. The other graphs have no walk file and keep the sidecar.
   without. "Deletion" and "insertion" are left to an outside source: they stand
   in the names of alleles that a cited paper describes, and could stand on a
   call from an outside caller's VCF.
+- **A row is called "Group 3", by its place in the map, in the map and in the
+  gene rows alike** (Colin, 2026-12-31, `groupName`). Its changes, "79 bp
+  replaced by ~230 bp, and 2 more changes", were tiring to read down and drew
+  the eye from the picture. They are its hover and what a screen reader says, a
+  cited allele's name with them. JBrowse has no hover of ours, so a row there
+  reads "Group 3 · HG00099#1". What follows of a row's name is of its hover.
 - **A row is its largest change plus a count of the others.** A cited allele
   names its lane ahead of any larger change (2026-11-15): rice qSW5's 950 bp
   allele sat in a lane named by a change of 370 bp, so the map named two of the
@@ -479,11 +485,12 @@ Where the map reads the sidecar, it draws only what the sidecar supports:
   look on white at its ribbons' opacity of 0.3: insertion the pale yellow
   `#ffffb2`, with a dark edge since it is 1:1 on white, and shorter sequence
   purple, which is a deletion in an alignment coloured by strand. Longer
-  sequence is green. Inversion is `cornflowerblue` at full strength, since most
-  are narrow. Deletion stays red, `#e41a1c`. "Unknown" is `#b9c0c6`, darker than
-  it was, which beside the rows' salmon a red-blind reader could not tell from
-  it. JBrowse's variant tracks keep their `svType` preset, purple and orange:
-  the matrix in the map's colours disagreed with the two callsets under it.
+  sequence is green. Inversion is `cornflowerblue` at that opacity too,
+  `#d0dffa`, with an edge at full strength, since most are narrow. Deletion
+  stays red, `#e41a1c`. "Unknown" is `#b9c0c6`, darker than it was, which beside
+  the rows' salmon a red-blind reader could not tell from it. JBrowse's variant
+  tracks keep their `svType` preset, purple and orange: the matrix in the map's
+  colours disagreed with the two callsets under it.
 - **A window with no panel draws no map**: no sidecar, past `MAX_READ_BP`, or
   nothing informative ("A page without rows" below).
 
@@ -1137,15 +1144,15 @@ cited allele (`topLane`).
   as one that lacks it. Theirs stay shut until each haplotype has a gene file
   (`haplotypeGenesUrl`, which a test holds to the configs). The lanes that a
   locus names for itself have genes, and start open on every page.
-- **A lane's heading is its row's name, how many haplotypes are in the row, and
-  the one it draws**: "−α3.7 · 29 haplotypes · HG00642#2" (`laneLabel`). It said
-  "−α3.7 · HG00642#2 · 1 of 29" until 2026-12-28, which reads as a frequency. A
-  row of one haplotype gives no number. The reference's is "Reference: GRCh38",
+- **A lane is headed by its group, "Group 3", and its hover says the rest**: the
+  row's changes, how many haplotypes are in it and the one drawn, "Group 3:
+  −α3.7 · 29 haplotypes · HG00642#2" (`laneAbout`, sent after the address's
+  `#`). It read "1 of 29" until 2026-12-28, which reads as a frequency. A row of
+  one haplotype gives no number. The reference's heading is "Reference: GRCh38",
   the page's name for it, where the display says hg38. The display writes the
   contig and its coordinates after each name, and the lanes page prints the
-  names alone (`bareNamesCss`, as for SMN), so they fit a phone 390 px wide but
-  for names of three changes; JBrowse shows the rest. The claims gate holds each
-  heading to the walk file (`row-lane`).
+  names alone (`bareNamesCss`, as for SMN). The claims gate holds each heading
+  and hover to the walk file (`row-lane`).
 - **Under the lanes stands the map's own key** (2026-12-31), of the kinds of
   change the frame says it drew. What they draw of each gene is the Method
   fold's "Lanes" line (`laneGenes.drawn`). They do not show the display's own
@@ -1165,12 +1172,16 @@ cited allele (`topLane`).
   own. Where a row's largest change does not pass, the row is bare, since a
   reader takes a smaller one for it (rice PSTOL1). `check-pangenome-graphs`
   prints what is not drawn.
-- **What a lane skips comes to a point** (Colin, 2026-12-31, `noHoles.ts`). The
-  display opens a hole in a lane where it skips 10 kb or more, so that what
-  follows stays under its own place. A skip was then a block from 10 kb and a
-  triangle below. The point says that the lane's two sides meet there; the word
-  is still "skips", since the graph can't tell whether the haplotype lacks the
-  sequence. A locus's own lanes keep the holes.
+- **What a lane skips comes to a point** (Colin, 2026-12-31,
+  `referenceRows.ts`). The display opens a hole in a lane where it skips 10 kb
+  or more, so that what follows stays under its own place. A skip was then a
+  block from 10 kb and a triangle below. The point says that the lane's two
+  sides meet there; the word is still "skips", since the graph can't tell
+  whether the haplotype lacks the sequence. A locus's own lanes keep the holes.
+- **Each row says what it is compared with**, "vs GRCh38" at its right end
+  (Colin, 2026-12-31). The key alone said it, and at TPSAB1, where three rows
+  one under the other are inverted and draw the gene the same way round, it was
+  unclear whether each was compared with the reference or with the row above.
 - **A lane is as far off the reference at one end as at the other**
   (`pxBalanced` in `laneInView.ts`), then slid until it is in view. The display
   lines a lane up at one end, and the triangle leaned to the other.

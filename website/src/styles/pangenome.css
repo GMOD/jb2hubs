@@ -66,7 +66,7 @@
 
 /* --- Answer ---------------------------------------------------------------- */
 .ui-answer {
-  --lane-name: min(230px, 40%);
+  --lane-name: 80px;
   --lane-gap: 10px;
   margin-top: 1.5rem;
   font-size: var(--text-md);
@@ -121,8 +121,6 @@
   align-items: center;
   gap: var(--lane-gap);
 }
-/* A long name wraps at its spaces onto further lines and its row grows with
-   it, the track centred beside it: no name is cut. */
 .ui-lane-name {
   flex: 0 0 var(--lane-name);
   font-size: var(--text-xs);
@@ -272,7 +270,9 @@
   background: #ff7f00;
 }
 .ui-mark.inversion {
-  background: cornflowerblue;
+  background: #d0dffa;
+  border: 1px solid cornflowerblue;
+  box-sizing: border-box;
 }
 /* In the gene rows' key alone: their bands. */
 .ui-mark.aligned {

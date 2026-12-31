@@ -112,3 +112,16 @@ export function pxBalanced(
   const slid = { ...frame, min: frame.min - bp, max: frame.max - bp }
   return px + pxIntoView(slid, width)
 }
+
+/** Where the name of a gene goes that is `width` px wide and stands at `left`,
+ * over a lane that is drawn from `from` to `to`: in from an end that it would be
+ * cut at, and none for a gene that is all past an end. `gene` is the gene's px */
+export function nameLeft(
+  { left, width }: { left: number; width: number },
+  gene: readonly [number, number],
+  [from, to]: readonly [number, number],
+) {
+  return Math.max(...gene) <= from || Math.min(...gene) >= to
+    ? undefined
+    : Math.max(from, Math.min(left, to - width))
+}

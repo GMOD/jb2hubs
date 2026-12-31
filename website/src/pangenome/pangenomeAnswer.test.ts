@@ -296,13 +296,13 @@ test('a window where only the graph is wrong opens no graph and no JBrowse, and 
     lanesFold(HPRC_DATASET, { ...answer, wrongGraph }, { unplaced })
   // one heading on every page: "Genes on 2 haplotypes" counted the rows drawn,
   // and stood over two rows of 70 and 305 haplotypes
-  assert.equal(fold(true)?.title, 'One haplotype of each row')
+  assert.equal(fold(true)?.title, 'One haplotype of each group')
   assert.equal(fold(true)?.withoutRows, true)
   assert.equal(fold(true)?.startsOpen, true)
   assert.equal(fold(true)?.launchUrl, undefined)
   // beside rows, as GSTM2's page has them, the lanes are one of each
-  assert.equal(fold(true, false)?.title, 'One haplotype of each row')
-  assert.equal(fold(false)?.title, 'One haplotype of each row')
+  assert.equal(fold(true, false)?.title, 'One haplotype of each group')
+  assert.equal(fold(false)?.title, 'One haplotype of each group')
   assert.equal(fold(false)?.withoutRows, false)
 })
 
@@ -345,6 +345,10 @@ test('the gene rows list a page\u2019s rows as the map under them does', () => {
   assert.deepEqual(
     syntenyLanes(answer, 'GRCh38').map(l => l.name),
     ['No change of 50 bp or more', 'adds 14 kb', 'CYP2D6*5', 'adds 12 kb'],
+  )
+  assert.deepEqual(
+    syntenyLanes(answer, 'GRCh38').map(l => l.group),
+    ['Group 1', 'Group 2', 'Group 3', 'Group 4'],
   )
 })
 

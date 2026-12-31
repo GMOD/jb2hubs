@@ -19,11 +19,12 @@ export const CHANGE_FILLS: Readonly<Record<string, string>> = {
 }
 
 // The display's own bands (`BANDS`), in JBrowse's colours for the two strands:
-// its salmon where a lane runs as the reference does, and where it is turned
-// round its blue, at full strength since most inversions are narrow. An
-// inversion has no shape of its own
+// its salmon where a lane runs as the reference does and its blue where it is
+// turned round, both at that opacity. An inversion has no shape of its own but
+// an edge, without which one of 2 kb was lost on the white it crosses in
 export const ALIGNED_FILL = '#ffd0c8'
-export const INVERSION_FILL = 'cornflowerblue'
+export const INVERSION_FILL = '#d0dffa'
+export const INVERSION_EDGE = 'cornflowerblue'
 
 // The edge of one, where its fill alone is too near the white under it, or
 // where it has no fill

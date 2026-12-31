@@ -296,14 +296,20 @@ export const MAX_LANES = 10
 
 export interface LaneSpec {
   haplotype: string
+  // what the map calls its row
+  group: string
   alike: number
   name: string
 }
 
-// The row's name and how many haplotypes are in it, then the one drawn. "1 of
-// 29" after the haplotype read as a frequency
-export const laneLabel = ({ haplotype, alike, name }: LaneSpec) =>
-  [name, ...(alike > 1 ? [`${alike} haplotypes`] : []), haplotype].join(' · ')
+// What a row's hover says: its changes and how many haplotypes are in it, then
+// the one drawn. "1 of 29" after the haplotype read as a frequency
+export const laneAbout = ({ group, haplotype, alike, name }: LaneSpec) =>
+  [
+    `${group}: ${name}`,
+    ...(alike > 1 ? [`${alike} haplotypes`] : []),
+    haplotype,
+  ].join(' · ')
 
 // A lanes display's rows as a launch sends them
 export interface LanesRows {
@@ -384,7 +390,7 @@ const NAMES_ALONE_PX = 10_000
 export function lanesPageUrl(
   dataset: PangenomeDataset,
   region: GraphRegion,
-  labelled: { haplotype: string; label: string }[],
+  labelled: { haplotype: string; label: string; about: string }[],
   first?: string,
   colours?: Readonly<Record<string, string>>,
   changes?: LanesQuery['changes'],
@@ -407,7 +413,7 @@ export function lanesPageUrl(
         inlineFrom: NAMES_ALONE_PX,
         // the four the graph lights, so a row is the same colour above and below
         ...(colours && Object.keys(colours).length > 0 ? { colours } : {}),
-      })}#${lanesHash(changes)}`
+      })}#${lanesHash(changes, labelled)}`
     : undefined
 }
 

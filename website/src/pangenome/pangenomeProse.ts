@@ -94,11 +94,11 @@ export const referenceRowLabel = (
     ? `Same length as ${referenceLabel} (within ${bp(STRUCTURAL_BP)})`
     : `No change of ${bp(panel.floorBp)} or more`
 
-// A row's name as it is drawn, which never breaks between a number and its
-// unit: AMY1's "unknown at 103.621, 103.684 and 103.715 Mb" had "Mb" alone on
-// a line
-export const unitsTied = (name: string) =>
-  name.replaceAll(/(?<=\d) (?=(?:bp|kb|Mb)\b)/g, '\u00A0')
+// What a row is called wherever it is drawn, by its place in the map: its
+// changes, "79 bp replaced by ~230 bp, and 2 more changes", were tiring to read
+// down and drew the eye from the picture. They are the hover and what a screen
+// reader says
+export const groupName = (place: number) => `Group ${place + 1}`
 
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`

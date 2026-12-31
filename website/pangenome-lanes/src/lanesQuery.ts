@@ -11,6 +11,8 @@ const MAX_ROW_HEIGHT = 200
 export interface Lane {
   haplotype: string
   label: string
+  // what the row's hover says
+  about?: string
 }
 
 export interface LanesQuery {
@@ -59,9 +61,17 @@ function changeOf(written: string): LaneChange | undefined {
 
 // The changes, after the `#` of the page's address: the host refuses an address
 // past 8 kB, which a window of HLA class II with 115 of them was, and a browser
-// sends it none of this part
-export function lanesHash(changes: LanesQuery['changes'] = {}) {
+// sends it none of this part. So go the rows' hovers
+export function lanesHash(
+  changes: LanesQuery['changes'] = {},
+  lanes: readonly Lane[] = [],
+) {
   const params = new URLSearchParams()
+  for (const { haplotype, about } of lanes) {
+    if (about !== undefined) {
+      params.append('about', `${haplotype}=${about}`)
+    }
+  }
   for (const [lane, made] of Object.entries(changes)) {
     for (const { look, start, end, own } of made) {
       params.append('change', `${lane}=${look}:${start}-${end}:${own ?? ''}`)
@@ -121,7 +131,9 @@ export class BadLanesQuery extends Error {
 
 export function parseLanesQuery(search: string, hash = ''): LanesQuery {
   const params = new URLSearchParams(search)
-  const written = new URLSearchParams(hash.replace(/^#/, '')).getAll('change')
+  const past = new URLSearchParams(hash.replace(/^#/, ''))
+  const written = past.getAll('change')
+  const abouts = past.getAll('about')
   const config = params.get('config') ?? ''
   const trackId = params.get('track') ?? ''
   const loc = params.get('loc') ?? ''
@@ -191,10 +203,14 @@ export function parseLanesQuery(search: string, hash = ''): LanesQuery {
     config,
     trackId,
     loc,
-    lanes: haplotypes.map((haplotype, i) => ({
-      haplotype,
-      label: labels[i] ?? haplotype,
-    })),
+    lanes: haplotypes.map((haplotype, i) => {
+      const about = abouts.find(a => a.startsWith(`${haplotype}=`))
+      return {
+        haplotype,
+        label: labels[i] ?? haplotype,
+        ...(about ? { about: about.slice(haplotype.length + 1) } : {}),
+      }
+    }),
     first,
     ...(sort.length > 0 ? { sort } : {}),
     ...(spanned.length > 0 ? { spans: Object.fromEntries(spanned) } : {}),

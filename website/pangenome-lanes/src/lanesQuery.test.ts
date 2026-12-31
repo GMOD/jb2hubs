@@ -194,6 +194,17 @@ test("each lane's changes read back from after the #, and a bad one is left out"
   assert.equal(parseLanesQuery(search).changes, undefined)
 })
 
+test("each lane's hover reads back from after the #, whatever it holds", () => {
+  const about = 'Group 2: qSW5, 950 bp deletion, 1 bp = 2 & more · HG00126#2'
+  const lanes = [{ haplotype: 'HG00126#2', label: 'Group 2', about }]
+  const search = lanesQueryString({ ...query, lanes })
+  assert.ok(!search.includes('qSW5'))
+  assert.deepEqual(
+    parseLanesQuery(search, `#${lanesHash({}, lanes)}`).lanes,
+    lanes,
+  )
+})
+
 // chr6:32,500,001-32,650,000 sent 115, and the host refused the address
 test('no number of changes makes the part of the address that is sent longer', () => {
   const changes = {

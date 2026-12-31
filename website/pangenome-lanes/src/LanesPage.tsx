@@ -16,6 +16,7 @@ import {
   CHANGE_EDGES,
   CHANGE_FILLS,
   INVERSION,
+  INVERSION_EDGE,
   UNKNOWN,
   laneSides,
   leftBare,
@@ -28,7 +29,7 @@ import {
   lanesConfig,
 } from './lanesConfig.ts'
 import { lanesEnvelope, messageOf } from './lanesMessages.ts'
-import NoHolesPlugin from './noHoles.ts'
+import ReferenceRowsPlugin from './referenceRows.ts'
 
 import type { LaneChange, Piece } from './laneChanges.ts'
 import type { LanesMessage } from './lanesMessages.ts'
@@ -123,7 +124,7 @@ async function buildLanes(query: LanesQuery) {
       ComparativeAdaptersPlugin,
       LinearComparativeViewPlugin,
       // a locus's own lanes, which have no reference named, are drawn as they were
-      ...(query.reference === undefined ? [] : [NoHolesPlugin]),
+      ...(query.reference === undefined ? [] : [ReferenceRowsPlugin]),
       ...plugins,
     ],
     assemblies: config.assemblies,
@@ -345,13 +346,23 @@ const readAgainstReference = (state: ViewModel) =>
 
 interface DrawnChanges {
   shapes: ChangeShape[]
+  // the outline of each band that crosses, by its corners
+  crossings: string[]
   // the kinds of change drawn, for the key
   looks: string[]
   // the changes that the row's alignment does not have as the page has them
   undrawn: string[]
+  // the px down of each row's foot, where the page says what it is compared with
+  feet: number[]
 }
 
-const NOTHING_DRAWN: DrawnChanges = { shapes: [], looks: [], undrawn: [] }
+const NOTHING_DRAWN: DrawnChanges = {
+  shapes: [],
+  crossings: [],
+  looks: [],
+  undrawn: [],
+  feet: [],
+}
 
 // Each change a lane's row has, from the reference's line above the lane to the
 // lane. A side with no bases is a point, or the whole hole the display opens
@@ -384,7 +395,7 @@ function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
     const name = String(fieldOf(lane, 'assemblyName'))
     const made = changes.get(name) ?? []
     const above = lanes[row - 1]
-    if (made.length === 0 || above === undefined) {
+    if (above === undefined) {
       return NOTHING_DRAWN
     }
     const top =
@@ -394,6 +405,9 @@ function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
         : Number(fieldOf(above, 'bandTop')) +
           Number(fieldOf(stack, 'bandHeight'))
     const foot = Number(fieldOf(lane, 'layerTop'))
+    if (made.length === 0) {
+      return { ...NOTHING_DRAWN, feet: [foot] }
+    }
     const { refName, pieces } = piecesOf(lane, fieldOf(display, 'featureOps'))
     const slide: unknown = slides instanceof Map ? slides.get(row) : undefined
     const slid = isPlacement(slide) ? slide : asLaidOut
@@ -442,23 +456,43 @@ function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
         },
       ]
     })
-    const turned = made.some(
-      c =>
-        c.look === INVERSION &&
-        pieces.some(
-          p => p.reversed && p.anchorStart < c.end && c.start < p.anchorEnd,
+    const turned = pieces.filter(
+      p =>
+        p.reversed &&
+        made.some(
+          c =>
+            c.look === INVERSION &&
+            p.anchorStart < c.end &&
+            c.start < p.anchorEnd,
         ),
     )
+    const crossings = turned.flatMap(p => {
+      const over = pxOf(reference, window.chrom, p.anchorStart, p.anchorEnd)
+      const own = pxOf(lane, refName, p.laneStart, p.laneEnd)
+      if (!over || !own) {
+        return []
+      }
+      const [a, b] = over.map(x => placed(panned, x))
+      const [c, d] = own.map(x => placed(panned, placed(slid, x)))
+      return [`${a},${top} ${b},${top} ${c},${foot} ${d},${foot}`]
+    })
     return {
       shapes,
-      looks: [...shapes.map(s => s.look), ...(turned ? [INVERSION] : [])],
+      crossings,
+      looks: [
+        ...shapes.map(s => s.look),
+        ...(turned.length > 0 ? [INVERSION] : []),
+      ],
       undrawn,
+      feet: [foot],
     }
   })
   return {
     shapes: rows.flatMap(r => r.shapes),
+    crossings: rows.flatMap(r => r.crossings),
     looks: [...new Set(rows.flatMap(r => r.looks))],
     undrawn: rows.flatMap(r => r.undrawn),
+    feet: rows.flatMap(r => r.feet),
   }
 }
 
@@ -478,12 +512,21 @@ function useDrawnChanges(state: ViewModel | undefined, query: LanesQuery) {
 }
 
 // Beside the display's own canvas, so its names can be over them. What is left
-// out is on the element for `check-pangenome-graphs`
-function ChangeShapes({ shapes, undrawn }: DrawnChanges) {
+// out is on the element for `check-pangenome-graphs`. Each row says what it is
+// compared with: from the key alone a reader could not tell whether that was the
+// reference or the row above
+function ChangeShapes({
+  shapes,
+  crossings,
+  undrawn,
+  feet,
+  reference = '',
+}: DrawnChanges & { reference?: string }) {
   const canvas = document.querySelector(
     '[data-testid="multiway-synteny-display"] canvas',
   )
-  return shapes.length + undrawn.length > 0 && canvas?.parentElement
+  return shapes.length + undrawn.length + feet.length > 0 &&
+    canvas?.parentElement
     ? createPortal(
         <svg
           className="lane-changes"
@@ -503,10 +546,46 @@ function ChangeShapes({ shapes, undrawn }: DrawnChanges) {
               points={points}
             />
           ))}
+          {crossings.map(points => (
+            <polygon
+              key={points}
+              fill="none"
+              stroke={INVERSION_EDGE}
+              points={points}
+            />
+          ))}
+          {feet.map(foot => (
+            <text
+              key={foot}
+              x="100%"
+              dx={-4}
+              y={foot - 5}
+            >
+              vs {reference.replace(/^Reference: /, '')}
+            </text>
+          ))}
         </svg>,
         canvas.parentElement,
       )
     : null
+}
+
+// A row's hover says its changes, which its name does not. The display writes one
+// of its own, what a pixel of the row is worth, whenever that changes
+function useRowHovers(query: LanesQuery) {
+  useEffect(() => {
+    for (const { haplotype, about } of query.lanes) {
+      const [name] = [haplotype, haplotype.replace('#', '.')].flatMap(
+        lane =>
+          document.querySelector(
+            `[data-testid="multiway-lane-label-${CSS.escape(lane)}"]`,
+          ) ?? [],
+      )
+      if (about !== undefined) {
+        name?.setAttribute('title', about)
+      }
+    }
+  })
 }
 
 const FAILED_PHASES = new Set(['error', 'renderError', 'tooLarge', 'canceled'])
@@ -605,11 +684,15 @@ function Lanes({ query }: { query: LanesQuery }) {
   useLanesMessages(state, spanned, query)
   const ends = useLaneEnds(state, spanned)
   const drawn = useDrawnChanges(state, query)
+  useRowHovers(query)
   return state ? (
     <EmbedProvider session={state.session}>
       <div className="lanes">
         <TrackStack view={state.session.view} />
-        <ChangeShapes {...drawn} />
+        <ChangeShapes
+          {...drawn}
+          reference={query.reference}
+        />
         {ends.map(end => (
           <div
             key={`${end.top} ${end.left}`}

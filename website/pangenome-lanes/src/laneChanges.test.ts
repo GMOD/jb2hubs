@@ -7,6 +7,7 @@ import {
   CHANGE_EDGES,
   CHANGE_FILLS,
   INVERSION,
+  INVERSION_EDGE,
   INVERSION_FILL,
   laneSides as sidesIn,
   leftBare,
@@ -173,7 +174,11 @@ test('each change is the colour the map under the rows gives it', () => {
   for (const [look, fill] of Object.entries(fills)) {
     assert.ok(ruleOf(look)?.includes(`background: ${fill};`), look)
   }
-  for (const [look, { px, color }] of Object.entries(CHANGE_EDGES)) {
+  const edges = {
+    ...CHANGE_EDGES,
+    [INVERSION]: { px: 1, color: INVERSION_EDGE },
+  }
+  for (const [look, { px, color }] of Object.entries(edges)) {
     assert.ok(ruleOf(look)?.includes(`border: ${px}px solid ${color};`), look)
   }
 })

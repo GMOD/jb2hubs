@@ -16,7 +16,7 @@ import {
 } from './pangenomeMapLayout.ts'
 import { drawsAsTick, markLook } from './pangenomeMapLooks.ts'
 import { changeKey, notAligned } from './pangenomePanels.ts'
-import { referenceRowLabel, unitsTied } from './pangenomeProse.ts'
+import { groupName, referenceRowLabel } from './pangenomeProse.ts'
 
 import type { Drawn } from './pangenomeGraphLayout.ts'
 import type { FormMark } from './pangenomeMarks.ts'
@@ -99,6 +99,7 @@ const markTitle = (m: FormMark, title: string | undefined) =>
 
 function FormRow({
   row,
+  group,
   label,
   region,
   trackPx,
@@ -111,6 +112,8 @@ function FormRow({
   onFocus,
 }: {
   row: PanelRow
+  group: string
+  // its changes in words
   label: string
   region: ParsedRegion
   trackPx: number
@@ -142,7 +145,7 @@ function FormRow({
             data-haplotypes={swatch.haplotypes.join(' ')}
           />
         )}
-        {unitsTied(label)}
+        {group}
       </span>
       <span className="ui-track">
         {shade.map(g => (
@@ -182,7 +185,7 @@ function FormRow({
       className="ui-lane ui-lane-btn ui-form-row"
       aria-pressed={focused}
       aria-disabled={unaligned}
-      aria-label={about}
+      aria-label={`${group}: ${about}`}
       onClick={unaligned ? undefined : onFocus}
     >
       {body}
@@ -264,12 +267,13 @@ export default function PangenomeMap({
             named={namedSet}
           />
         )}
-        {rows.map(row => {
+        {rows.map((row, i) => {
           const { haplotype } = row
           return (
             <FormRow
               key={haplotype}
               row={row}
+              group={groupName(i)}
               label={row.label || referenceRowLabel(panel, referenceLabel)}
               region={region}
               trackPx={trackPx}

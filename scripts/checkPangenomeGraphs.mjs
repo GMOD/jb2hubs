@@ -114,7 +114,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const site = (file, of = '../website/src/pangenome') =>
   import(new URL(`${of}/${file}`, import.meta.url).href)
 const { PANGENOME_DATASETS } = await site('pangenomeDataset.ts')
-const { laneLabel, misreadIn } = await site('pangenomeLinks.ts')
+const { misreadIn } = await site('pangenomeLinks.ts')
 const { EXCLUDED_SAMPLES } = await site('pangenomeSvStates.ts')
 const {
   GRAPH_SHOWN_NOTE,
@@ -605,12 +605,16 @@ const readMap = page =>
       rows: [...document.querySelectorAll('.ui-lanes .ui-form-row')].map(b => {
         const square = b.querySelector('.ui-swatch')
         return {
-          // drawn with a no-break space before each unit (unitsTied)
-          name: (b.querySelector('.ui-lane-name')?.textContent ?? '').replace(
-            /\s/g,
-            ' ',
+          group: b.querySelector('.ui-lane-name')?.textContent ?? '',
+          // its changes, which the hover leads with: "adds 14 kb: adds 14 kb at
+          // 42.126 Mb, HG00408#2 among them"
+          name: (b.querySelector('.ui-lane-name')?.getAttribute('title') ?? '')
+            .replace(/, \S+ among them$/, '')
+            .replace(/: .*$/, ''),
+          about: (b.getAttribute('aria-label') ?? '').replace(
+            /^Group \d+: /,
+            '',
           ),
-          about: b.getAttribute('aria-label') ?? '',
           button: b.matches('button'),
           disabled: b.getAttribute('aria-disabled') === 'true',
           lit: square
@@ -673,6 +677,11 @@ function viewProblems(map, state, facts, window) {
       : [
           `the map's rows are not those the walks give: ${map.rows.map(r => r.name).join('; ')} against ${rows.map(r => r.name).join('; ')}`,
         ]),
+    ...map.rows.flatMap((r, i) =>
+      r.group === `Group ${i + 1}`
+        ? []
+        : [`row ${i + 1} is called "${r.group}"`],
+    ),
     ...counted,
     ...lighting,
   ]
@@ -1302,9 +1311,7 @@ async function checkGraph(page, example, opened, facts) {
   const count = (await page.$$('.ui-lanes .ui-lane-btn')).length
   for (let i = 0; i < count; i++) {
     const button = (await page.$$('.ui-lanes .ui-lane-btn'))[i]
-    const name = await button.evaluate(b =>
-      (b.querySelector('.ui-lane-name')?.textContent ?? '').replace(/\s/g, ' '),
-    )
+    const { name } = (await readMap(page)).rows.filter(r => r.button)[i]
     const before = await graphState(page)
     await button.click()
     await sleep(400)
@@ -1372,9 +1379,9 @@ async function changesMissing(page, answer) {
   )
   const frame = await (await page.$('.ui-lanes-frame'))?.contentFrame()
   const seen = await frame?.evaluate(() => ({
-    drawn: [...document.querySelectorAll('.lane-changes polygon')].map(
-      p => p.dataset.change,
-    ),
+    drawn: [
+      ...document.querySelectorAll('.lane-changes polygon[data-change]'),
+    ].map(p => p.dataset.change),
     undrawn: document.querySelector('.lane-changes')?.dataset.undrawn ?? '',
   }))
   const missing = sent.filter(c => !seen?.drawn.includes(onLane(c)))
@@ -1410,7 +1417,7 @@ async function checkLanes(page, example) {
   const outcome = await lanesOutcome(page)
   const drawn = outcome === 'ready' ? ((await lanesDrawn(page)) ?? []) : []
   const [reference, ...lanes] = drawn.map(l => l.heading)
-  const headings = syntenyLanes(answer, REFERENCE).map(laneLabel)
+  const headings = syntenyLanes(answer, REFERENCE).map(l => l.group)
   const height =
     outcome === 'ready'
       ? await page.$eval('.ui-lanes-frame', frame => frame.clientHeight)

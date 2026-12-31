@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { test } from 'node:test'
 
-import { matchPx, pxBalanced, pxIntoView } from './laneInView.ts'
+import { matchPx, nameLeft, pxBalanced, pxIntoView } from './laneInView.ts'
 
 // PRSS1 / PRSS2, 40 kb on a page 960 px wide: a haplotype that adds 20 kb is
 // drawn at 1.5 times the reference's scale, and lined up 7 kb to the left
@@ -116,4 +116,13 @@ test('a lane that lacks an end of the window is not slid to its middle', () => {
 
 test('a lane with no piece in the window only comes into view', () => {
   assert.equal(pxBalanced(prss, 960, [], shown), pxIntoView(prss, 960))
+})
+
+// KIR2DL2, which the start of its lane is in the middle of, read "L2"
+test("a gene's name starts where its lane does, if the lane starts inside it", () => {
+  const name = { left: 170, width: 38 }
+  assert.equal(nameLeft(name, [150, 260], [186, 900]), 186)
+  assert.equal(nameLeft(name, [150, 180], [186, 900]), undefined)
+  assert.equal(nameLeft({ left: 880, width: 38 }, [880, 960], [186, 900]), 862)
+  assert.equal(nameLeft({ left: 300, width: 38 }, [300, 400], [186, 900]), 300)
 })
