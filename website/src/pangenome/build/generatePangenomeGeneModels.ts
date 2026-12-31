@@ -53,7 +53,7 @@ import {
   geneName,
   namedBySequence,
   spansToPlace,
-  withRemainingNames,
+  withHaplotypeNames,
 } from './pangenomeGeneNames.ts'
 import { isLocusModelRow, mergeLocusModels } from './pangenomeLocusGenes.ts'
 import { walksAt } from './pangenomeWalksAt.ts'
@@ -265,7 +265,7 @@ async function renamed(models: GeneModel[], haplotype: string, dir: string) {
     values.walks && spans.size
       ? await place(values.walks, haplotype, spans)
       : undefined
-  const named = withRemainingNames(
+  const named = withHaplotypeNames(
     models.map(m => {
       const placed = [...spans.keys()].filter(gene =>
         placedHere(m, gene, placements),

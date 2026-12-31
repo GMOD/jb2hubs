@@ -17,9 +17,9 @@ interface Family {
   // where each gene lies on GRCh38, 0-based, for a family whose sequence alone
   // can mislead: the place has to agree with it
   places?: Record<string, Placement>
-  // the family's loci, one gene each, where some copies can be named by the
-  // others: `withRemainingNames`
-  loci?: string[]
+  // the family's loci, where a copy's name depends on the haplotype's others:
+  // `withHaplotypeNames`. `once` is one that a chromosome has one copy at
+  loci?: { names: string[]; once: string }
 }
 
 const COMPLEMENT: Record<string, string> = { A: 'T', C: 'G', G: 'C', T: 'A' }
@@ -287,6 +287,11 @@ function readFcgr2(model: GeneModel, bases: string) {
 // either. Beta I is at TPSAB1 and beta II at TPSB2 on most chromosomes, but on
 // 16% they are at the other, so their bases name no gene.
 //
+// They found no chromosome with two beta III. HG02109#2 and HG03516#2 have two,
+// and nothing says which is TPSB2, so neither is named. Two alphas are both
+// TPSAB1, which some chromosomes have two or more copies of: hereditary
+// alpha-tryptasemia (Lyons et al. 2016, https://doi.org/10.1038/ng.3696)
+//
 // Alpha has c.83G>A too, Arg to Gln in its propeptide, rs146223687
 // (https://pmc.ncbi.nlm.nih.gov/articles/PMC10857577). Both are asked for: on
 // NA18959#1 and NA18960#2 a beta II has c.734A alone
@@ -312,7 +317,7 @@ const FAMILIES: Family[] = [
     names: /^TPS(AB1|B2)$/,
     family: 'TPSAB1/TPSB2',
     read: readTryptase,
-    loci: ['TPSAB1', 'TPSB2'],
+    loci: { names: ['TPSAB1', 'TPSB2'], once: 'TPSB2' },
   },
   { names: /^CYP2D[67]$/, family: 'CYP2D6/CYP2D7', read: readCyp2d },
   { names: /^UGT2B1[57]$/, family: 'UGT2B17/UGT2B15', read: readUgt2b },
@@ -394,20 +399,31 @@ export function geneName(
   return read && placed.every(gene => gene === read) ? read : family.family
 }
 
-// A haplotype's models, each named by `geneName`, with the one copy of a family
-// that its bases left unnamed given the locus that the others leave: a beta I or
-// beta II beside an alpha, which is TPSAB1, is TPSB2. Only where every other copy
-// has a name and exactly one locus is left. It sees the copies that have a model
-export function withRemainingNames(models: GeneModel[]) {
-  return FAMILIES.reduce((all, { family, loci }) => {
+// A haplotype's models, each named by `geneName`, with the names that depend on
+// its other copies. It sees the copies that have a model, on any contig of the
+// haplotype's file, and:
+//
+// 1. Where the bases of two or more copies name the locus that a chromosome has
+//    one copy at, none of them is named: two beta III
+// 2. The one copy that is then unnamed has the locus that the others leave,
+//    where all of them have a name and exactly one locus is left: a beta I or
+//    beta II beside an alpha, which is TPSAB1, is TPSB2. Two that the first rule
+//    left unnamed are two, so nothing beside them is named by it
+export function withHaplotypeNames(models: GeneModel[]) {
+  return FAMILIES.reduce((named, { family, loci }) => {
     if (!loci) {
-      return all
+      return named
     }
+    const { names, once } = loci
+    const twice = named.filter(m => m.name === once).length > 1
+    const all = named.map(m =>
+      twice && m.name === once ? { ...m, name: family } : m,
+    )
     const unnamed = all.filter(m => m.name === family)
-    const taken = new Set(all.map(m => m.name).filter(n => loci.includes(n)))
-    const name = only(loci.filter(locus => !taken.has(locus)))
-    return name && unnamed.length === 1
-      ? all.map(m => (m.name === family ? { ...m, name } : m))
+    const taken = new Set(all.map(m => m.name))
+    const left = only(names.filter(locus => !taken.has(locus)))
+    return left && unnamed.length === 1
+      ? all.map(m => (m.name === family ? { ...m, name: left } : m))
       : all
   }, models)
 }

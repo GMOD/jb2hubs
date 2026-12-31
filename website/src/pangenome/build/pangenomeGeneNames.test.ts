@@ -6,7 +6,7 @@ import {
   geneName,
   namedBySequence,
   spansToPlace,
-  withRemainingNames,
+  withHaplotypeNames,
 } from './pangenomeGeneNames.ts'
 
 import type { GeneModel } from './pangenomeGeneModels.ts'
@@ -278,7 +278,7 @@ const BETA_III = 'GGG'
 const BETA = 'GCG'
 // One haplotype's copies, each by its bases, all under the name CAT gives
 const tryptases = (...copies: string[]) =>
-  withRemainingNames(
+  withHaplotypeNames(
     copies.map(sites => {
       const copy = tryptase(sites)
       return { ...copy.model, name: named(copy) }
@@ -333,14 +333,24 @@ test('a tryptase stays unnamed where the others have both loci', () => {
   ])
 })
 
-test('two beta III are both TPSB2, and neither takes the locus left', () => {
-  assert.deepEqual(tryptases(BETA_III, BETA_III), ['TPSB2', 'TPSB2'])
+test('of two beta III on a haplotype neither is named, nor a copy beside them by what is left', () => {
+  const both = 'TPSAB1/TPSB2'
+  // HG02109#2's
+  assert.deepEqual(tryptases(BETA_III, BETA_III), [both, both])
+  assert.deepEqual(tryptases(BETA_III, BETA_III, BETA), [both, both, both])
+  assert.deepEqual(tryptases(BETA_III, BETA_III, ALPHA), [both, both, 'TPSAB1'])
+})
+
+test('two alphas are both TPSAB1, and the one copy beside them is TPSB2', () => {
+  assert.deepEqual(tryptases(ALPHA, ALPHA), ['TPSAB1', 'TPSAB1'])
+  // HG00280#2's
+  assert.deepEqual(tryptases(BETA, ALPHA, ALPHA), ['TPSB2', 'TPSAB1', 'TPSAB1'])
 })
 
 test('a gene of another family is not named by what is left', () => {
   const smn2 = { ...gene('SMN', '+', ['ACGT']).model }
   assert.deepEqual(
-    withRemainingNames([smn2, { ...smn2, name: 'SMN1' }]).map(m => m.name),
+    withHaplotypeNames([smn2, { ...smn2, name: 'SMN1' }]).map(m => m.name),
     ['SMN', 'SMN1'],
   )
 })

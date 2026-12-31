@@ -9,8 +9,9 @@ differences. The other pairs are held exon by exon to GRCh38's: UGT2B15 and UGT2
 CFHR4 by the last, and CYP2D6 and CYP2D7 by the first and by exons 2 to 8 together. A copy that has some of each has both
 names. CYP2D6*36 is a CYP2D6 whose last exon is nearer to CYP2D7's, with T at c.100 and G before exon 4. A tryptase is
 read by three residues: alpha has Gln for Arg in its propeptide and Asp for Gly in VSWGEGC, and is TPSAB1; beta III has
-neither, and Arg where beta I and II have Pro before YWMH, and is TPSB2. A haplotype's one copy that is neither, beside
-others all of one gene, is the other gene. Any more are `TPSAB1/TPSB2`, a name held to as the rest are. `SMN`, `C4` and
+neither, and Arg where beta I and II have Pro before YWMH, and is TPSB2 where the haplotype has no other. A haplotype's one
+copy that is not told, beside others all of one gene, is the other gene. Any more are `TPSAB1/TPSB2`, a name held to as
+the rest are. `SMN`, `C4` and
 `RHD/RHCE` say the copy was not told apart, so they are counted and never wrong.
 """
 import collections, concurrent.futures, csv, io, itertools, json, os, re, subprocess, sys, tempfile, time, urllib.request
@@ -81,14 +82,17 @@ def tryptase(own):
     three = ''.join(r[0] if len(r) == 1 else '?' for r in residues)
     return 'TPSAB1' if re.fullmatch('Q.D', three) else 'TPSB2' if three == 'RRG' else 'TPSAB1/TPSB2'
 
-def rest_named(rows):
-    """A haplotype's rows, where one tryptase alone was not told and the others are all of one gene, with it the other gene"""
-    found = sorted(gene for _, f, gene in rows if f[3] in TRYPTASES)
-    told = set(found) - {'TPSAB1/TPSB2'}
-    if found.count('TPSAB1/TPSB2') != 1 or len(told) != 1:
-        return rows
-    other, = {'TPSAB1', 'TPSB2'} - told
-    return [(a, f, other if f[3] in TRYPTASES and gene == 'TPSAB1/TPSB2' else gene) for a, f, gene in rows]
+def by_the_others(rows):
+    """A haplotype's rows, with its tryptases as the others leave them. Several beta III are none of them told, and one
+    copy alone that was not told, beside others all of one gene, is the other gene"""
+    found = collections.Counter(gene for _, f, gene in rows if f[3] in TRYPTASES)
+    if found['TPSB2'] > 1:
+        stands = {'TPSB2': 'TPSAB1/TPSB2'}
+    elif found['TPSAB1/TPSB2'] == 1 and len(found) == 2:
+        stands = {'TPSAB1/TPSB2': 'TPSB2' if found['TPSAB1'] else 'TPSAB1'}
+    else:
+        stands = {}
+    return [(a, f, stands.get(gene, gene) if f[3] in TRYPTASES else gene) for a, f, gene in rows]
 
 def read(f, bases):
     own = flip(bases) if f[5] == '-' else bases
@@ -128,7 +132,7 @@ def check(assembly):
         bases = ''.join(fasta.split('\n')[1:]).upper()
         assert len(bases) == int(f[2]) - int(f[1]), f'{assembly} {region}: {len(bases)} bases'
         out.append((assembly, f, read(f, bases)))
-    return rest_named(out)
+    return by_the_others(out)
 
 FASTA = {f"{r['sample_id']}.{r['haplotype']}": r['assembly'] for r in csv.DictReader(io.StringIO(get(INDEX).decode()))}
 here = os.path.dirname(os.path.abspath(__file__))

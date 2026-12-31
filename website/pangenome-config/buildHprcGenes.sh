@@ -392,11 +392,11 @@ website/src/pangenome/build/pangenomeGeneNames.ts, HG002's too:
 - FCGR3A or FCGR3B by four bases, and FCGR3 where they disagree. FCGR2A, FCGR2B
   or FCGR2C by both ends of the gene: one with FCGR2A's start and FCGR2C's end
   is FCGR2A/FCGR2C, and the other way round FCGR2C/FCGR2A.
-- TPSAB1 where the copy is an alpha-tryptase, with A at c.83 and c.734, and TPSB2
-  where it is a beta III, with G at both and at c.158. Beta I and beta II are
-  found at either gene, so no base names them. Where one such copy is a
-  haplotype's only one, beside others that are all TPSAB1 or all TPSB2, it is the
-  other gene. Else it is TPSAB1/TPSB2.
+- TPSAB1 where the copy is an alpha-tryptase, with A at c.83 and c.734, however
+  many the haplotype has. TPSB2 where it is the haplotype's only beta III, with G
+  at both and at c.158. Beta I and beta II are found at either gene, so no base
+  names them. Where one copy alone has no name so, beside others that are all
+  TPSAB1 or all TPSB2, it is the other gene. Else it is TPSAB1/TPSB2.
 
 The name says which gene the copy is at those bases.
 
