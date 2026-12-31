@@ -520,12 +520,16 @@ of these 464 haplotypes, by code apart from the build's: in these files, and whe
 a file does not draw the gene whole in its place, in the haplotype's own bases.
 The haplotype's walk crosses or skips the gene in 9,082,165 cases:
 
-  9,011,801  right
-     56,519  right too: the haplotype does not have the gene whole
+  9,011,694  right
+     56,493  right too: the haplotype does not have the gene whole
       4,838  a piece is drawn, and the haplotype has the whole gene
       3,223  not drawn, and the haplotype has it
-      1,473  drawn under the name of a gene much like it
-      4,311  can't tell: two genes are too alike, or the assembly breaks there
+      1,470  drawn under the name of a gene much like it
+      4,447  can't tell: two genes are too alike, or the assembly breaks there
+
+TPSAB1 and TPSB2 were counted again on 31 December, by the type of tryptase. The
+first count did not see an alpha-tryptase, which is TPSAB1, under the name TPSB2
+on 203 haplotypes.
 
 known-issues.tsv, beside this file, has each case of the last four. By gene,
 with the number of haplotypes:
@@ -549,17 +553,21 @@ with the number of haplotypes:
   OR51A2), EIF3C 23 (as EIF3CL), GOLGA8M 22 (as GOLGA8J), OR2T3 21 (as OR2T34),
   NBPF14 21 (as NBPF10), GOLGA8Q 17 (as GOLGA8O), NPIPA1 16 (as NPIPA8), CKMT1A
   15 (as CKMT1B), GTF2H2C 13 (as GTF2H2), NPIPB5 13 (as NPIPB13), UPK3BL2 11
-  (as UPK3BL1), LGALS9B 11 (as LGALS9C), and 252 of 110 other genes
+  (as UPK3BL1), LGALS9B 11 (as LGALS9C), and 249 of 109 other genes
 - Can't tell:
   DEFB107B 388, OR4F16 260, OR2T5 252, DEFB109B 235, DEFB130B 195, TP53TG3C
   193, CT47A3 186, CT47A2 177, CT47A4 174, SPDYE11 96, NXF2 88, TP53TG3E 81,
-  GOLGA8F 80, SPDYE17 67, SPDYE8 67, PRAMEF25 64, SPDYE14 63, DEFB106B 61, F8A2
-  60, PRR20D 59, DEFB104B 55, PRR20B 48, CT47A7 48, CSNK1E 42, and 1,272 of 292
+  GOLGA8F 80, TPSB2 68, TPSAB1 68, SPDYE17 67, SPDYE8 67, PRAMEF25 64, SPDYE14
+  63, DEFB106B 61, F8A2 60, PRR20D 59, DEFB104B 55, PRR20B 48, and 1,362 of 294
   other genes
 
 The count does not see two genes much alike that are both drawn whole, each under
 the other's name; a further copy of a gene; chrY; or a gene that the haplotype's
 walk does not reach, as where its contig ends.
+
+For the tryptases alone further copies were looked for too. 15 haplotypes have one
+that no file draws, and known-issues.tsv has each: 3 are TPSAB1, and 12 can be
+either gene.
 
 HG002
 -----
