@@ -90,7 +90,9 @@ tracks = [bed(k, w, r) for r in rows for k, w in (('genes', 'GL7, placed by alig
 tracks.append(dict(type='SyntenyTrack', trackId='rice_gl7_copies', name='GL7 copies in each of four rice genomes', assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri='gl7.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn for r in rows}, attributeColumns=['rp']),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId='rice_gl7_copies-MultiWaySyntenyDisplay',
-        rows=dict(labels={rows[0].assembly: label(rows[0])}),
+        rows=dict(labels={rows[0].assembly: label(rows[0])},
+            # a row is aligned to the row above alone, so the display cannot place those under the second by itself
+            spans={r.assembly: f"{r.seq}:{r.place(*r.span)[0] + 1}-{r.place(*r.span)[1]}" for r in rows}),
         laneGeneTracks=['{assembly}_gl7_genes'], laneTracks=[dict(name='', tracks=['{assembly}_gl7_units'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(value='#e08a1e')))])],
         encoding=dict(color=dict(value='#222')), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),
         ribbons=dict(encoding=dict(opacity=1, color=dict(field='rp', scale=dict(type='ordinal', domain=['repeat', 'flank'], range=['#fbdfb4', '#ebebeb'], names=['Matches the row above: the GL7 repeat', 'Matches the row above: either side of it']))), mark=dict(interpolate='linear')))]))

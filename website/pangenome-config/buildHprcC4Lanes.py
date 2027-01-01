@@ -129,7 +129,9 @@ tracks = [bed(k, w, r) for r in rows for k, w in (('genes', 'C4A and C4B, placed
 tracks.append(dict(type='SyntenyTrack', trackId='hprc_c4_copies', name='C4 copies on one chromosome of each of five genomes', assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri='c4.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn for r in rows}, attributeColumns=['rp']),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId='hprc_c4_copies-MultiWaySyntenyDisplay',
-        rows=dict(labels={rows[0].assembly: label(rows[0])}),
+        rows=dict(labels={rows[0].assembly: label(rows[0])},
+            # a row is aligned to the row above alone, so the display cannot place those under the second by itself
+            spans={r.assembly: f"{r.seq}:{r.place(*r.span)[0] + 1}-{r.place(*r.span)[1]}" for r in rows}),
         laneGeneTracks=['{assembly}_c4_genes'],
         laneTracks=[dict(name='', tracks=['{assembly}_c4_units'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(field='name', scale=dict(type='ordinal', domain=['copy', 'insertion'], range=['#e08a1e', '#7a3e06']))))])],
         encoding=dict(color=dict(field='name', scale=dict(type='ordinal', domain=['C4A', 'C4B'], range=['#1f5fa8', '#c0143c']))), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),

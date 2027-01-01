@@ -79,7 +79,9 @@ tracks = [bed(k, w, r) for r in rows for k, w in (('genes', "AMY2B, from its pro
 tracks.append(dict(type='SyntenyTrack', trackId='dog_amy2b_copies', name='AMY2B copies on one chromosome of each animal', assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri='amy2b.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn for r in rows}, attributeColumns=['rp']),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId='dog_amy2b_copies-MultiWaySyntenyDisplay',
-        rows=dict(labels={rows[0].assembly: label(rows[0])}),
+        rows=dict(labels={rows[0].assembly: label(rows[0])},
+            # a row is aligned to the row above alone, so the display cannot place those under the second by itself
+            spans={r.assembly: f"{r.seq}:{r.place(*r.span)[0] + 1}-{r.place(*r.span)[1]}{'[rev]' if r.reversed else ''}" for r in rows}),
         laneGeneTracks=['{assembly}_amy2b_genes'], laneTracks=[dict(name='', tracks=['{assembly}_amy2b_units'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(value='#e08a1e')))])],
         encoding=dict(color=dict(field='name', scale=dict(type='ordinal', domain=['AMY2B', 'AMY2B (broken)'], range=['#222222', '#c0143c']))), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),
         ribbons=dict(encoding=dict(opacity=1, color=dict(field='rp', scale=dict(type='ordinal', domain=['repeat', 'flank'], range=['#fbdfb4', '#ebebeb'], names=['Matches the row above: the AMY2B repeat', 'Matches the row above: either side of it']))), mark=dict(interpolate='linear')))]))

@@ -182,7 +182,9 @@ tracks = [bed('genes', 'SMN1 and SMN2, named by exon 7', r) for r in rows] + [be
 tracks.append(dict(type='SyntenyTrack', trackId='hprc_smn_copies', name='SMN1 and SMN2: GRCh38 and one haplotype of each common arrangement', assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri='smn.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn.rsplit('#', 1)[0] for r in rows}),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId='hprc_smn_copies-MultiWaySyntenyDisplay',
-        rows=dict(labels={rows[0].assembly: label(rows[0])}),
+        rows=dict(labels={rows[0].assembly: label(rows[0])},
+            # a row is aligned to the row above alone, so the display cannot place those under the second by itself
+            spans={r.assembly: f"{r.seq}:{r.start + 1}-{r.end}" for r in rows}),
         laneGeneTracks=['{assembly}_smn_genes'],
         laneTracks=[dict(name='', tracks=['{assembly}_smn_check'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(field='name', legend=dict(title='Do reads support the assembly?'),
             scale=dict(type='ordinal', domain=['reads agree', 'reads cannot be placed', 'possible error'], range=['#8fc79a', '#cfd3d7', '#f08c00']))))])],

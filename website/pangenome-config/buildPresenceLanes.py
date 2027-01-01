@@ -113,7 +113,9 @@ TRACK = f'{L["out"].split("-")[0]}_{LOCUS}_rows'
 tracks.append(dict(type='SyntenyTrack', trackId=TRACK, name=L['track'], assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri=f'{LOCUS}.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn for r in rows}, attributeColumns=['rp']),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId=f'{TRACK}-MultiWaySyntenyDisplay',
-        rows=dict(labels={rows[0].assembly: label(rows[0])}),
+        rows=dict(labels={rows[0].assembly: label(rows[0])},
+            # a row is aligned to the row above alone, so the display cannot place those under the second by itself
+            spans={r.assembly: f"{r.seq}:{r.start + 1}-{r.start + len(r.bases)}" for r in rows}),
         laneGeneTracks=['{assembly}_' + f'{LOCUS}_genes'], laneTracks=[dict(name='', tracks=['{assembly}_' + f'{LOCUS}_units'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(value='#e08a1e')))])],
         encoding=dict(color=dict(field='name', scale=dict(type='ordinal', domain=[GENE, f'{GENE} (broken)', *beside], range=['#1f5fa8', '#c0143c', *['#888888'] * len(beside)]))), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),
         ribbons=dict(encoding=dict(opacity=1, color=dict(field='rp', scale=dict(type='ordinal', domain=['stretch', 'flank'], range=['#fbdfb4', '#ebebeb'], names=[f'Matches the row above: the stretch with {GENE}', 'Matches the row above: either side of it']))), mark=dict(interpolate='linear')))]))

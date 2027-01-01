@@ -95,7 +95,9 @@ tracks = [bed(k, w, r) for r in rows for k, w in (('genes', "PGA, from its prote
 tracks.append(dict(type='SyntenyTrack', trackId='hprc_pga_copies_NA19043', name='PGA copies on one chromosome of each of five genomes', assemblyNames=names,
     adapter=dict(type='PAFAdapter', uri='pga-NA19043.paf', assemblyNames=names, assemblyNameToPanSN={r.assembly: r.pansn for r in rows}, attributeColumns=['rp']),
     displays=[dict(type='MultiWaySyntenyDisplay', displayId='hprc_pga_copies_NA19043-MultiWaySyntenyDisplay',
-        rows=dict(labels={rows[0].assembly: label(rows[0])}),
+        rows=dict(labels={rows[0].assembly: label(rows[0])},
+            # a row is aligned to the row above alone, so the display cannot place those under the second by itself
+            spans={r.assembly: f"{r.seq}:{r.place(*r.span)[0] + 1}-{r.place(*r.span)[1]}" for r in rows}),
         laneGeneTracks=['{assembly}_pga_genes'], laneTracks=[dict(name='', tracks=['{assembly}_pga_units'], height=8, marks=[dict(mark='rect', encoding=dict(color=dict(value='#e08a1e')))])],
         encoding=dict(color=dict(value='#1f5fa8')), axis=dict(show=False), labels=dict(lanes=dict(placement='overlay')),
         ribbons=dict(encoding=dict(opacity=1, color=dict(field='rp', scale=dict(type='ordinal', domain=['repeat', 'flank'], range=['#fbdfb4', '#ebebeb'], names=['Matches the row above: the PGA repeat', 'Matches the row above: either side of it']))), mark=dict(interpolate='linear')))]))
