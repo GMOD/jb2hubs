@@ -18,15 +18,14 @@ export const FOLD_BELOW_BP = 1000
 // force layout
 export const GRAPH_LAYOUTS = [
   {
-    // Named for what the picture does, not for the algorithm: "Stress" and
-    // "FMMM" said nothing to a reader
+    // Named as JBrowse's graph track and BandageJS name them
     value: 'stress',
-    label: 'Reference straight',
+    label: 'Stress layout',
     about: 'Force-directed, the reference held straight',
   },
   {
     value: 'fmmm',
-    label: 'Settled freely',
+    label: 'FMMM (Bandage-style)',
     about: "Force-directed, Bandage's own layout, settled freely",
   },
 ] as const

@@ -24,7 +24,7 @@ import type { ParsedRegion } from './pangenomeRegion.ts'
 import type { GraphTables } from '@gmod/gfa-tabix'
 import type { Graph } from '@jbrowse/bandage-core/types'
 
-// bp of the reference's path kept past each end, the context panbandage cuts
+// bp of the reference's path kept past each end, the context BandageJS cuts
 // and the graph draws
 export const CONTEXT_BP = 1000
 
