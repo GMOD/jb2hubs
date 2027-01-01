@@ -78,14 +78,6 @@ receives a hover. Plugin feature: a per-transcript sub-model inside Structure
 (feature, sequence, mapper, alignment, selection, variant effects). Build only
 as the paper's demo; the single-transcript complex already works.
 
-## Two species, each on its own genome (waits on a plugin release)
-
-The overlay maps every species to the query's transcript, so a mouse residue
-lights the human codon. Each model on its own gene, with a genome view each,
-lights both: booted by hand on 2026-12-31 for TP53 on hg38 and mm39 through the
-merge API, R248 and R245 marked on both genomes. It waits for protein3d to pair
-residues of two transcripts by alignment ("Superposition" in the reference).
-
 ## Foldseek neighbours
 
 p2s_mapper has the Foldseek client and the plugin's launch dialog uses it, and

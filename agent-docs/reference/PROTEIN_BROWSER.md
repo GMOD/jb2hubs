@@ -150,48 +150,20 @@ residues the two align to the same positions. It needed no plugin change.
   one for a change or a gap. The plugin's `structure` field, a color per
   species, names each by its accession in the key, which says nothing to a
   reader.
-- TP53's mouse core lies 0.66 Å from the human one over 235 residues and the
+- TP53's mouse core lies 0.41 Å from the human one over 235 residues and the
   zebrafish one 1.01 Å over 222; R248, R245 and R216 light together.
 - Each species on its own genome was booted by hand too (the merge API's hg38
-  and mm39, a genome view each, each structure's `connectedViewId` its own). It
-  maps, but protein3d 5.12.0 pairs residues of different transcripts by position
-  number, so a protein of several domains overlays badly until that is fixed.
+  and mm39, a genome view each, each structure's `connectedViewId` its own) and
+  maps and overlays as well. It was not built: a second genome view takes the
+  room of the alignment, and the overlay already shows what differs.
 
-**Two isoforms open superposed** (2026-11-11, ADR 0005). Where the launched
-isoform is not UniProt's canonical, AlphaFold folded both, and a RefSeq isoform
-spells the canonical (`GeneStructure.canonicalIsoform`), the ProteinView holds
-two `structures[]` entries: the isoform's model on the launched transcript, then
-the canonical's on the transcript that spells it (`superposedCanonical`). Each
-entry carries its own `feature`, `userProvidedTranscriptSequence` and
-`initialTranscriptResidues`, and the plugin superposes the second on the first
-with TM-align. It needed no plugin change. The card says nothing about it.
-
-- With nothing focused, each model lights the residues the other isoform lacks
-  (`privateResidues`), so the session opens on what differs. Superposition alone
-  would not show it, since both models are entity 1 of separate files.
-- A focus lights its residue on each isoform that has it: the canonical's by the
-  focus's own number, the launched one's through the codon map below. An edit's
-  lost residues go back to the canonical the same way.
-- The genome view collapses to the exons of both transcripts, or the exon
-  private to the canonical falls outside it.
-- PAX6 is the launch that reaches this today (MANE isoform b, 436 residues,
-  beside the canonical a, 422), and `check-protein-launches` reads both of its
-  structures back. PKM and FGFR2, the genes with paralogous mutually exclusive
-  exons, launch their canonical, and the page has no isoform picker to reach
-  PKM1 or IIIb. PKM1 was booted by hand on 2026-11-11 (protein3d 1.33.0 on
-  `main`): both models mapped exactly, TM-score 1.00, and each lit its 56
-  residues, 381–436, on its own exon (exon 9 at chr15:72,203,024–72,203,188,
-  exon 10 at chr15:72,202,456–72,202,620).
-
-**PAX6's two isoforms overlay badly up to protein3d 5.12.0** (found 2026-12-31).
-It pairs them by position although isoform b has 14 residues more, falls back to
-TM-align (TM-score 0.52, 15 Å), and leaves the two paired domains apart; with
-right pairs its core fit still preferred a loose placement between the two
-domains (52 residues within 3 Å) to the paired domain's own (155).
-`check-protein-launches` passed it, since it reads the mapping and not the fit.
-The plugin's `core-fit-domains` branch fixes both: served into the hosted app it
-lays 155 residues at 0.71 Å, and human and mouse p53, each on its own genome,
-235 at 0.41 Å.
+**PAX6's two isoforms overlay from protein3d 5.12.1** (2026-12-31). Before it
+the plugin paired them by position although isoform b has 14 residues more, fell
+back to TM-align (TM-score 0.52, 15 Å), and left the two paired domains apart;
+with right pairs its core fit still preferred a loose placement between the two
+domains (52 residues within 3 Å) to the paired domain's own (155). It now lays
+those 155 at 0.71 Å. `check-protein-launches` passed the bad overlay, since it
+reads the mapping and not the fit.
 
 ## Other launch options, and where each is decided
 
