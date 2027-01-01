@@ -128,6 +128,7 @@ const {
   graphLeavesOutMany,
   refusedPicks,
   showsAlternativePath,
+  tangle,
 } = await site('pangenomeComplex.ts')
 const { graphRow } = await site('pangenomePanels.ts')
 const { groupName } = await site('pangenomeProse.ts')
@@ -1043,9 +1044,8 @@ const heldOf = graph => [
 
 // The window folded as the page's worker folds it: cut, or read as runs where
 // the cut refuses, with the opening haplotype read in full where the cut
-// abridged it, past FOLDED_NODE_LIMIT refused, and on a refusal folded again
+// abridged it, refused where it is a tangle, and on a refusal folded again
 // from the haplotypes with a call alone. Undefined where both are refused
-const FOLDED_NODE_LIMIT = 100
 async function pageFold(region, { haplotypes, placed }, opening) {
   const name = `${region.chrom}:${region.start}-${region.end}`
   const file = walkFile(DATASET.walksUrl)
@@ -1063,7 +1063,7 @@ async function pageFold(region, { haplotypes, placed }, opening) {
       : runs?.folded
         ? runs.graph
         : undefined
-    return graph && graph.nodes.length <= FOLDED_NODE_LIMIT ? graph : undefined
+    return graph && tangle(graph) === undefined ? graph : undefined
   }
   const all = await fold(haplotypes).catch(refusedAs(undefined))
   return (

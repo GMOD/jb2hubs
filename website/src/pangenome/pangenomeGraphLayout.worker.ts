@@ -15,7 +15,7 @@ import { foldThreads } from '@jbrowse/bandage-core/threadFold'
 import { foldThreadRuns } from '@jbrowse/bandage-core/threadFoldRuns'
 import { encodingSwatchCss } from '@jbrowse/bandage-core/walkEncoding'
 
-import { showsAlternativePath } from './pangenomeComplex.ts'
+import { showsAlternativePath, tangle } from './pangenomeComplex.ts'
 import {
   FOLD_BELOW_BP,
   LIT_SCHEMES,
@@ -263,17 +263,10 @@ const read = (source: Source, expand: string[], haplotypes: string[]) =>
 const abridgedIn = (window: Awaited<ReturnType<typeof readOf>>) =>
   'tables' in window && window.tables ? abridgedWalks(window.tables) : []
 
-// The most nodes a folded window may hold. HLA class II's folds to 66 and
-// KIR's to 43, and both read; AMY1's folds to 130 in 158 threads, from 122 to
-// 143 at any threshold from 1 to 50 kb, and draws a tangle.
-const FOLDED_NODE_LIMIT = 100
-
 class TooTangled extends Error {
   readonly regionTooLarge = true
-  constructor(nodes: number) {
-    super(
-      `Even with differences under 1 kb left out, this window's graph has ${nodes} nodes, too tangled to read; the page draws at most ${FOLDED_NODE_LIMIT}.`,
-    )
+  constructor(reason: string) {
+    super(reason)
     this.name = 'TooTangled'
   }
 }
@@ -295,8 +288,9 @@ async function layOut(
 ) {
   const window = await read(source, expand, haplotypes)
   const { graph, folded } = foldOf(window, nameOf(source.region))
-  if (graph.nodes.length > FOLDED_NODE_LIMIT) {
-    throw new TooTangled(graph.nodes.length)
+  const tangled = tangle(graph)
+  if (tangled !== undefined) {
+    throw new TooTangled(tangled)
   }
   return {
     graph,

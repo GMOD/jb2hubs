@@ -18,6 +18,7 @@ import {
   refusedPicks,
   showsAlternativePath,
   straightLine,
+  tangle,
   tooManyUnplaced,
 } from './pangenomeComplex.ts'
 import { MAX_LANES } from './pangenomeLinks.ts'
@@ -40,6 +41,21 @@ const covering = (
 
 const members = (n: number, tag: string) =>
   Array.from({ length: n }, (_, i) => `${tag}${i}#1`)
+
+test('a folded graph of too many nodes, or of too many routes through few, is a tangle', () => {
+  const folded = (nodes: number, paths: number) =>
+    tangle({
+      nodes: Array.from({ length: nodes }),
+      paths: Array.from({ length: paths }),
+    })
+  // HLA class II and LPA, which read
+  assert.strictEqual(folded(82, 33), undefined)
+  assert.strictEqual(folded(36, 38), undefined)
+  // AMY1, whose 45 nodes drew as a knot of 103 threads
+  assert.match(folded(45, 103) ?? '', /has 103 routes, too tangled to read/)
+  assert.match(folded(304, 20) ?? '', /has 304 nodes, too tangled to read/)
+  assert.strictEqual(tangle({ nodes: [] }), undefined)
+})
 
 test('a tenth of the haplotypes aligned here in no row is too many', () => {
   const aligned = members(100, 'A')

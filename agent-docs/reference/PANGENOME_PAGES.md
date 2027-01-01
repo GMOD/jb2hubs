@@ -1723,14 +1723,19 @@ with a change the graph can place. Clicking a row relights the same drawing.
   window folded from runs lists no abridged haplotypes, since its runs are read
   whole. The 12 listed examples draw byte for byte as before (measured
   2026-12-06).
-- **`FOLDED_NODE_LIMIT` (100) refuses a tangle.** It was 60 from 2026-11-25, set
-  between FCGR's 21, the largest that read then, and AMY1's 158, with nothing
-  measured between. Measured 2026-12-06: the 12 listed examples fold to 3-18
-  nodes, KIR to 43 and HLA class II to 66, which read; AMY1 to 130 in 158
-  threads, 122-143 at any threshold from 1 to 50 kb, which draws a tangle in
-  half a second. Past the limit the figure says how many nodes the window folds
-  to and points to the map. A window inside AMY1 reads on to the whole change,
-  so zooming in draws the same 130 nodes and the page does not suggest it.
+- **`tangle` refuses a graph of over 100 nodes or 70 threads.** The threads were
+  added 2027-01-01: bandage-core 45 joins loops of like lengths, which took AMY1
+  to 45-69 nodes, under the limit, and the page drew its 103 threads as a knot
+  with exon boxes across it. Nodes no longer tell the two apart, as HLA class II
+  has 82 and reads. Windows that read have up to 38 threads (LPA), and NBPF
+  has 275. The node limit was 60 from 2026-11-25, set between FCGR's 21, the
+  largest that read then, and AMY1's 158, with nothing measured between.
+  Measured 2026-12-06: the 12 listed examples fold to 3-18 nodes, KIR to 43 and
+  HLA class II to 66, which read; AMY1 to 130 in 158 threads, 122-143 at any
+  threshold from 1 to 50 kb, which draws a tangle in half a second. Past the
+  limit the figure says how many nodes the window folds to and points to the
+  map. A window inside AMY1 reads on to the whole change, so zooming in draws
+  the same 130 nodes and the page does not suggest it.
 - **The page kept readings graph-walks 9 gave up** (9.2.0 since 2026-11-25, for
   its `placeholderLimit`), in `pangenomeWalkForms.ts` and `pangenomePanels.ts`:
   - A walk shift (`pairWalkShifts`), the map's "realigned" rows, went in

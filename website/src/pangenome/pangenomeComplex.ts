@@ -19,6 +19,31 @@ export const UNPLACED_SHARE = 0.1
 // lighting its route
 export const READABLE_NODES = 25
 
+// The most nodes a folded window may hold
+const FOLDED_NODE_LIMIT = 100
+// The most threads one may draw, each a route some haplotype takes. Nodes do not
+// tell a tangle: HLA class II's 82 read, and AMY1's 45 to 69 are a knot of 103
+// threads. Of 16 HPRC windows with copies or haplotypes of their own, those that
+// read have 38 or fewer (LPA), and the next after AMY1 is NBPF with 275
+// (bandage-core 45, 2027-01-01)
+const FOLDED_THREAD_LIMIT = 70
+
+// Why a folded graph is too tangled to read, if it is
+export function tangle({
+  nodes,
+  paths = [],
+}: {
+  nodes: readonly unknown[]
+  paths?: readonly unknown[]
+}) {
+  const left = "Even with differences under 1 kb left out, this window's graph"
+  return nodes.length > FOLDED_NODE_LIMIT
+    ? `${left} has ${nodes.length} nodes, too tangled to read; the page draws at most ${FOLDED_NODE_LIMIT}.`
+    : paths.length > FOLDED_THREAD_LIMIT
+      ? `${left} has ${paths.length} routes, too tangled to read; the page draws at most ${FOLDED_THREAD_LIMIT}.`
+      : undefined
+}
+
 export const SYNTENY_LINK = 'Multiway synteny'
 export const NOT_LISTED = 'Changes here are not listed.'
 export const GRAPH_SHOWN_NOTE = `${NOT_LISTED} The graph shows the paths haplotypes take here.`
