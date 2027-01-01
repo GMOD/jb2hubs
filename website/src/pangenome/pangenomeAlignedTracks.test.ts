@@ -16,6 +16,13 @@ interface SyntenyTrack {
   displays?: { type: string; rows?: { spans?: Record<string, string> } }[]
 }
 
+// Where an alignment lies on one of its two sequences, from 0
+interface Placement {
+  sequence?: string
+  from: number
+  to: number
+}
+
 // A track's alignments, where git keeps its file. The cattle files and AMY1's are
 // hosted only, and align every row to the reference.
 function alignments(config: string, uri: string) {
@@ -68,7 +75,7 @@ test('a row that is not aligned to the reference has its stretch stated by its t
       for (const [name, span] of Object.entries(spans ?? {})) {
         const [, contig, start, end] =
           /^(.+):(\d+)-(\d+)(?:\[rev\])?$/.exec(span) ?? []
-        const own = lines
+        const own: Placement[] = lines
           .flatMap(l => [
             { sequence: l[0], from: Number(l[2]), to: Number(l[3]) },
             { sequence: l[5], from: Number(l[7]), to: Number(l[8]) },
