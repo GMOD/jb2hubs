@@ -13,8 +13,10 @@ import {
 } from './orthologLaunches.ts'
 import {
   buildOrthologResults,
+  geneSpanRatio,
   matchesQuery,
   orthologsToTsv,
+  typicalSpan,
 } from './orthologResults.ts'
 import { knownTaxon, refLabel } from './referenceSpecies.ts'
 import { buildPairIndex } from './syntenyPairIndex.ts'
@@ -746,6 +748,8 @@ test('matchesQuery ANDs terms across species, symbol and accession', () => {
   assert.equal(matchesQuery(row, 'brca'), true)
   assert.equal(matchesQuery(row, 'GCF_000001635'), true)
   assert.equal(matchesQuery(row, 'mus brca'), true)
+  assert.equal(matchesQuery(row, 'rodent'), false)
+  assert.equal(matchesQuery(row, 'rodent mus', 'Rodents'), true)
   assert.equal(matchesQuery(row, 'mus rattus'), false)
 })
 
@@ -830,4 +834,11 @@ test('sideBySideUrl opens one view per row on the merged configs, each at its ge
       ],
     },
   ])
+})
+
+test('a clade of five or more has a typical span, its median', () => {
+  const rows = [100, 110, 120, 900, 90].map(span => res('A', 1, 1, span))
+  assert.equal(typicalSpan(rows), 110)
+  assert.equal(typicalSpan(rows.slice(0, 4)), undefined)
+  assert.equal(geneSpanRatio(res('B', 1, 1, 550), 110), 5)
 })

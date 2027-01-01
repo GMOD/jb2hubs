@@ -76,11 +76,14 @@ export interface NeighborhoodOptions {
 // The only values a request may carry, shared by the form that offers them and
 // the Lambda that refuses anything else: each extra anchor is one more NCBI
 // call, so the vocabulary is the request budget. maxAnchors counts the query
-// gene; flankBp is the search window each side of it.
+// gene; flankBp is the search window each side of it. The page asks for the
+// widest: only the nearest genes are kept, so a gene with enough of them nearby
+// gets the same answer, and ±150 kb held one neighbor of SHH and of PAX6 and two
+// of CFTR (2026-12-31). The narrower ones are for pages and links from before.
 export const ANCHOR_CHOICES = [7, 11, 15, 21]
 export const FLANK_CHOICES_BP = [100_000, 150_000, 300_000, 500_000]
 export const DEFAULT_MAX_ANCHORS = 11
-export const DEFAULT_FLANK_BP = 150_000
+export const DEFAULT_FLANK_BP = 500_000
 
 // A reference-genome gene as Datasets reports it, before the neighbours are
 // picked from the candidates.

@@ -10,6 +10,7 @@
 // module is what lets a reader pick instead, and orders the offer by how close
 // each species actually is to the reference.
 
+import { sharedAncestors } from './orthologClades.ts'
 import { orthologSyntenyLink, planMultiSynteny } from './orthologLaunches.ts'
 import { accessionBase, pairPartners } from './syntenyPairIndex.ts'
 
@@ -26,29 +27,6 @@ export const MAX_PICKED_GENOMES = 12
 // once its row arrived, twelve ticks made before then launched thirteen.
 export function canTickAnother(ticked: number) {
   return ticked < MAX_PICKED_GENOMES - 1
-}
-
-// How close two species are, as the number of ancestors their NCBI lineages
-// share. Bigger is closer: human and chimp share everything up to Homininae,
-// human and chicken stop at Vertebrata. An unknown lineage scores 0 and sorts
-// last, which is what an unplaced taxon should do.
-export function sharedAncestors(
-  lineages: Map<number, Set<number>> | undefined,
-  a: number,
-  b: number,
-) {
-  const la = lineages?.get(a)
-  const lb = lineages?.get(b)
-  if (!la || !lb) {
-    return 0
-  }
-  let n = 0
-  for (const id of la) {
-    if (lb.has(id)) {
-      n += 1
-    }
-  }
-  return n
 }
 
 // The rows worth offering: everything that has a synteny track to at least one

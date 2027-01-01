@@ -1,47 +1,10 @@
-import { useState } from 'react'
-
 import ExternalLink from './ExternalLink.tsx'
-import HelpButton from './HelpButton.tsx'
-import Modal from './Modal.tsx'
+import PageHelp from './PageHelp.tsx'
 
-type Page = 'gene' | 'orthologs'
-
-// The help button for /gene's preview or /orthologs' full table, and the dialog
-// it opens
-export default function OrthologHelp({ page }: { page: Page }) {
-  const [open, setOpen] = useState(false)
+// The help for /gene's preview or /orthologs' full table
+export default function OrthologHelp({ page }: { page: 'gene' | 'orthologs' }) {
   return (
-    <>
-      <HelpButton
-        label="How this page works"
-        onClick={() => {
-          setOpen(true)
-        }}
-      />
-      {open && (
-        <OrthologHelpDialog
-          page={page}
-          onClose={() => {
-            setOpen(false)
-          }}
-        />
-      )}
-    </>
-  )
-}
-
-function OrthologHelpDialog({
-  page,
-  onClose,
-}: {
-  page: Page
-  onClose: () => void
-}) {
-  return (
-    <Modal
-      title="How this page works"
-      onClose={onClose}
-    >
+    <PageHelp>
       <p>
         The reference species picks which gene a symbol means. We resolve it
         there to an NCBI GeneID, ask{' '}
@@ -82,8 +45,8 @@ function OrthologHelpDialog({
             <dt>Span</dt>
             <dd>
               The gene&rsquo;s length on its genome. A &times; badge marks one
-              more than three times longer or shorter than the
-              reference&rsquo;s.
+              more than three times longer or shorter than is usual in its
+              clade.
             </dd>
           </>
         )}
@@ -99,6 +62,6 @@ function OrthologHelpDialog({
         <dt>Coverage</dt>
         <dd>NCBI computes orthologs for eukaryotes only.</dd>
       </dl>
-    </Modal>
+    </PageHelp>
   )
 }

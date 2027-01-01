@@ -67,10 +67,19 @@ draws it with the "Limit to" control, and `OrthologPreview.tsx` draws `/gene`'s
 preview; each fetches for itself (`useOrthologs`, `useLineages`) and shares the
 loading, error and no-result lines (`OrthologStatus.tsx`).
 
+- **The reference's own clade runs from its nearest relatives outward**
+  (`groupByClade`), the others by name: by name, human TP53's chimp was row 22
+  of 34 primates.
+- **A × badge compares a gene's span with its clade's median** (`typicalSpan`),
+  in clades of five species or more. Against the reference's span, BRCA1 marked
+  195 of 559 rows, 179 of them birds; against the clade's it marks 4.
+- **The filter takes a clade's name** (`cladeNames`), broad ones too: "birds",
+  "mammals", "fish".
+
 ## The gene-order page
 
 `/conserved-gene-order` (`GeneOrderPage.tsx`) takes the same `?gene=&ref=`, plus
-`anchors=`/`flank=`/`layout=` for the figure, with those options in view.
+`anchors=`/`layout=` for the figure, with those options in view.
 
 - **The figure** (`GeneOrderSection.tsx`) starts at 15 species
   (`INITIAL_SPECIES`), up to 80 (`species=80`). It opens evenly spaced
@@ -97,9 +106,16 @@ loading, error and no-result lines (`OrthologStatus.tsx`).
   than asked when the window holds fewer), on which sequence, how many species
   of how many. It gives no count of species keeping the order: a row of two
   genes always passed and a gene on another sequence did not count against a row
-  (removed 2026-11-25). A note under the figure says what a crossing, a blank
-  and a dashed box mean, and what else a gap can be: an unannotated gene, an
-  assembly gap, an unpaired duplicate, an unplaced scaffold.
+  (removed 2026-11-25). One note under the figure says what a crossing, a blank
+  and a dashed box mean in the spacing drawn, since to scale has no boxes. The
+  `?` beside the form (`GeneOrderHelp.tsx`) says what else a gap can be: an
+  unannotated gene, an assembly gap, an unpaired duplicate, an unplaced
+  scaffold. All of it sat on the page until 2026-12-31, twice over.
+- **Neighbors come from ±500 kb** (`DEFAULT_FLANK_BP`), the widest the assembler
+  takes, with no control. Only the nearest are kept, so TP53, BRCA1, HBB and
+  HOXA13 got the same answer as at ±150 kb, while SHH went from one neighbor to
+  four, PAX6 from one to five and CFTR from two to four; a build took as long
+  (2026-12-31).
 - **Nested genes have no order of their own.** OMG, EVI2A and EVI2B sit in an
   intron of NF1, HOXA4 to A6 inside HOXA3. A mirrored row is drawn by end,
   descending, and a nested pair keeps the reference's order (`drawingOrder`); a

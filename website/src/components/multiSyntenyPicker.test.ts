@@ -5,7 +5,6 @@ import {
   MAX_PICKED_GENOMES,
   canTickAnother,
   planFromSelection,
-  sharedAncestors,
   syntenyCandidates,
 } from './multiSyntenyPicker.ts'
 import { buildPairIndex } from './syntenyPairIndex.ts'
@@ -59,14 +58,6 @@ const LINEAGES = new Map<number, Set<number>>([
   [10090, new Set([1, 7742, 40674, 9989, 10090])],
   [9031, new Set([1, 7742, 8782, 9031])],
 ])
-
-test('sharedAncestors counts the overlap, and an unknown lineage scores 0', () => {
-  assert.equal(sharedAncestors(LINEAGES, 9606, 9598), 4)
-  assert.equal(sharedAncestors(LINEAGES, 9606, 10090), 3)
-  assert.equal(sharedAncestors(LINEAGES, 9606, 9031), 2)
-  assert.equal(sharedAncestors(LINEAGES, 9606, 99999), 0)
-  assert.equal(sharedAncestors(undefined, 9606, 9598), 0)
-})
 
 // The whole point of the ordering: chicken used to come first because it sits at
 // index 4 of the hand-written COMMON_SPECIES list, ahead of every ape.

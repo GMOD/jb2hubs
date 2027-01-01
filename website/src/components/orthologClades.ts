@@ -67,8 +67,33 @@ interface CladeGroup<T> {
   rows: T[]
 }
 
+// How close two species are, as the number of ancestors their NCBI lineages
+// share. Bigger is closer: human and chimp share everything up to Homininae,
+// human and chicken stop at Vertebrata. An unknown lineage scores 0 and sorts
+// last, which is what an unplaced taxon should do.
+export function sharedAncestors(
+  lineages: Map<number, Set<number>> | undefined,
+  a: number,
+  b: number,
+) {
+  const la = lineages?.get(a)
+  const lb = lineages?.get(b)
+  if (!la || !lb) {
+    return 0
+  }
+  let n = 0
+  for (const id of la) {
+    if (lb.has(id)) {
+      n += 1
+    }
+  }
+  return n
+}
+
 // Cut rows into ladder-ordered, non-empty clade groups. Rows keep their incoming
-// order within a group, so whatever the caller sorted by still shows through.
+// order within a group, so whatever the caller sorted by still shows through,
+// but for the reference's own clade, which runs from its nearest relatives
+// outward: in name order human TP53's chimp was row 22 of 34 primates.
 //
 // `pinned` is the reference species' taxon, and its clade leads regardless of
 // where the ladder puts it. The ladder starts at Primates, so without this a
@@ -100,7 +125,14 @@ export function groupByClade<T>(
     .toSorted(([a], [b]) => (a === lead ? -1 : b === lead ? 1 : a - b))
     .map(([i, groupRows]) => ({
       label: CLADE_LADDER[i]?.label ?? 'Unclassified',
-      rows: groupRows,
+      rows:
+        pinned !== undefined && i === lead
+          ? groupRows.toSorted(
+              (a, b) =>
+                sharedAncestors(lineages, pinned, taxonIdOf(b)) -
+                sharedAncestors(lineages, pinned, taxonIdOf(a)),
+            )
+          : groupRows,
     }))
 }
 
@@ -140,4 +172,16 @@ export const ORTHOLOG_SCOPES: OrthologScope[] = [
 // stale bookmark still searches rather than erroring.
 export function scopeById(id: string | null | undefined) {
   return ORTHOLOG_SCOPES.find(s => s.id === id) ?? DEFAULT_SCOPE
+}
+
+// Every name this module has for a clade the lineage is in, broad ones too, so
+// that a filter for "birds", "mammals" or "fish" finds them: a mouse is in
+// Rodents, placental mammals, mammals and vertebrates.
+export function cladeNames(lineage: Set<number> | undefined) {
+  return [
+    ...CLADE_LADDER.filter(c => lineage?.has(c.id)),
+    ...ORTHOLOG_SCOPES.filter(s => s.taxa.some(t => lineage?.has(t))),
+  ]
+    .map(c => c.label.replace(/^Other /, ''))
+    .join(' ')
 }

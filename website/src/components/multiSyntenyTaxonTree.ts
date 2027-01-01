@@ -58,16 +58,7 @@ const FILTERED_SUBTREE = `${TAXONOMY}/filtered_subtree`
 
 // Each taxon id asked for, and the record NCBI answers it with: none for an id
 // it does not know, another id's for one it has merged
-interface TaxonomyResponse {
-  taxonomy_nodes?:
-    | {
-        query?: string[] | null
-        taxonomy?: { tax_id?: number | null } | null
-      }[]
-    | null
-}
-
-export const isTaxonomyResponse: Guard<TaxonomyResponse> = isShape({
+export const isTaxonomyResponse = isShape({
   taxonomy_nodes: isAbsentOr(
     isArrayOf(
       isShape({

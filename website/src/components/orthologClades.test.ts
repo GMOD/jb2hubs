@@ -6,8 +6,10 @@ import {
   DEFAULT_SCOPE,
   ORTHOLOG_SCOPES,
   cladeIndex,
+  cladeNames,
   groupByClade,
   scopeById,
+  sharedAncestors,
 } from './orthologClades.ts'
 
 const PRIMATES = 9443
@@ -146,4 +148,42 @@ test('a pinned taxon with a lineage and no row still leads with its clade', () =
     10116,
   )
   assert.equal(groups[0]?.label, 'Rodents')
+})
+
+const HOMININAE = 207598
+const apes = new Map([
+  [9606, new Set([...humanLineage, HOMININAE])],
+  [9598, new Set([9598, HOMININAE, PRIMATES, MAMMALIA, CHORDATA, EUKARYOTA])],
+  [37293, new Set([37293, PRIMATES, MAMMALIA, CHORDATA, EUKARYOTA])],
+  [10090, mouseLineage],
+])
+
+test('sharedAncestors counts the overlap, and an unknown lineage scores 0', () => {
+  assert.equal(sharedAncestors(apes, 9606, 9598), 5)
+  assert.equal(sharedAncestors(apes, 9606, 37293), 4)
+  assert.equal(sharedAncestors(apes, 9606, 99999), 0)
+  assert.equal(sharedAncestors(undefined, 9606, 9598), 0)
+})
+
+test("the reference's own clade runs from its nearest relatives outward", () => {
+  // a night monkey sorts before chimp by name
+  const groups = groupByClade([37293, 9598, 9606, 10090], t => t, apes, 9606)
+  assert.deepEqual(
+    groups.map(g => g.rows),
+    [[9606, 9598, 37293], [10090]],
+  )
+})
+
+test('a lineage is found by every clade it is in, broad ones too', () => {
+  const names = cladeNames(new Set([...mouseLineage, EUTHERIA, 7742]))
+  for (const name of [
+    'Rodents',
+    'placental mammals',
+    'Mammals',
+    'Vertebrates',
+  ]) {
+    assert.ok(names.includes(name), name)
+  }
+  assert.ok(!names.includes('Primates'))
+  assert.equal(cladeNames(undefined), '')
 })

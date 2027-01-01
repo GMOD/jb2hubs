@@ -7,17 +7,16 @@ induced taxonomy tree) and caches the result JSON to S3, so NCBI is hit only on
 a cache miss and every later request is fast.
 
 The assembler logic is **imported verbatim** from
-`website/src/components/neighborhood.ts` (esbuild bundles it), and so is the
-vocabulary of `flank` / `maxAnchors` values the form offers, so the Lambda
-refuses exactly what the form cannot ask for. There is no browser-side assembler
-any more: `website/src/components/neighborhoodClient.ts` names this API as a
-constant and never assembles locally, because that was 15 serialized NCBI calls
-per visitor.
+`website/src/components/neighborhood.ts` (esbuild bundles it), and so are the
+`flank` and `maxAnchors` values a request may carry, so the Lambda refuses what
+the page never asks for. There is no browser-side assembler any more:
+`website/src/components/neighborhoodClient.ts` names this API as a constant and
+never assembles locally, because that was 15 serialized NCBI calls per visitor.
 
 ## Endpoint
 
 ```
-GET /ortholog-set?gene=672&ref=9606[&flank=150000&maxAnchors=11]    (a GeneID, or a symbol: gene=BRCA1)
+GET /ortholog-set?gene=672&ref=9606[&flank=500000&maxAnchors=11]    (a GeneID, or a symbol: gene=BRCA1)
 -> { query, anchors[], species[]  (tree-ordered, coords+strand), tree }
 ```
 

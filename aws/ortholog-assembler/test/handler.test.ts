@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 
-import { GeneNotFoundError } from '../../../website/src/components/neighborhood.ts'
+import {
+  DEFAULT_FLANK_BP,
+  DEFAULT_MAX_ANCHORS,
+  GeneNotFoundError,
+} from '../../../website/src/components/neighborhood.ts'
 import { respond } from '../src/index.ts'
 
 const request = { queryStringParameters: { gene: 'BRCA1', ref: '9606' } }
@@ -91,8 +95,8 @@ describe('respond', () => {
     const rebuild = {
       gene: 'BRCA1',
       ref: 9606,
-      flankBp: 150_000,
-      maxAnchors: 11,
+      flankBp: DEFAULT_FLANK_BP,
+      maxAnchors: DEFAULT_MAX_ANCHORS,
     }
     assert.equal(await respond({ rebuild }, io()), undefined)
     assert.deepEqual(calls, ['assemble', 'write'])
@@ -108,8 +112,8 @@ describe('respond', () => {
     const rebuild = {
       gene: 'BRCA1',
       ref: 9606,
-      flankBp: 150_000,
-      maxAnchors: 11,
+      flankBp: DEFAULT_FLANK_BP,
+      maxAnchors: DEFAULT_MAX_ANCHORS,
     }
     await assert.rejects(respond({ rebuild }, down), /NCBI is down/)
     assert.equal((await get(request)).body, 'old BRCA1')

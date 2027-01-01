@@ -30,8 +30,8 @@ interface ApiEvent {
 }
 
 // The assembler logic is imported verbatim from the website package (esbuild
-// bundles it in), and so is the vocabulary of options the form offers, so the
-// Lambda refuses exactly what the form cannot ask for. This Lambda adds only
+// bundles it in), and so are the values a request may carry, so the Lambda
+// refuses what the page never asks for. This Lambda adds only
 // the durable S3 cache around it.
 
 const s3 = new S3Client({})

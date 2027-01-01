@@ -2,9 +2,8 @@
 name: gene-order-page-open-changes
 description:
   What the 2026-11-21 review of /conserved-gene-order left open after its picks
-  shipped - a self-widening window, rows oriented against their neighbours, and
-  smaller fixes. Each changes what the page shows, so each waits on Colin's pick
-  from renders.
+  shipped - rows oriented against their neighbours, which changes what the page
+  shows and so waits on Colin's pick from renders, and smaller fixes.
 ---
 
 # /conserved-gene-order: changes the review left open
@@ -19,7 +18,6 @@ measurements are in
 
 ## Waiting on a pick
 
-- **A window that widens by itself,** replacing the "Search window" control.
 - **Rows oriented against their neighbours,** not the reference, so two rows
   with one arrangement do not draw as mirror images. `isInverted` ignores
   strand: 223 NF1 species draw mirrored. Picking the orientation with fewer

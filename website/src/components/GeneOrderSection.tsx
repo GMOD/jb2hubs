@@ -12,7 +12,6 @@ import {
   ANCHOR_CHOICES,
   DEFAULT_FLANK_BP,
   DEFAULT_MAX_ANCHORS,
-  FLANK_CHOICES_BP,
 } from './neighborhood.ts'
 import { getNeighborhood } from './neighborhoodClient.ts'
 import {
@@ -39,14 +38,9 @@ export default function GeneOrderSection({
     'anchors',
     String(DEFAULT_MAX_ANCHORS),
   )
-  const [flankParam, setFlankParam] = useUrlState(
-    'flank',
-    String(DEFAULT_FLANK_BP),
-  )
   const [modeParam, setMode] = useUrlState('layout', 'ordinal')
   const mode = modeParam === 'bp' ? 'bp' : 'ordinal'
   const maxAnchors = choice(ANCHOR_CHOICES, anchorsParam, DEFAULT_MAX_ANCHORS)
-  const flankBp = choice(FLANK_CHOICES_BP, flankParam, DEFAULT_FLANK_BP)
   const { symbol, geneId, refTaxId } = identity
   const [rowsParam, setRowsParam] = useUrlState(
     'species',
@@ -60,12 +54,13 @@ export default function GeneOrderSection({
   // the Lambda resolve it a second time, where a Datasets failure once cached
   // the wrong gene under the right name.
   //
-  // keepPreviousData holds the figure on screen while an anchors or flank
-  // change rebuilds it. The page keys this section by gene, so a figure of the
+  // keepPreviousData holds the figure on screen while an anchors change
+  // rebuilds it. The page keys this section by gene, so a figure of the
   // previous gene is never held.
   const { data, error, isValidating, mutate } = useSWRImmutable(
-    ['neighborhood', geneId, refTaxId, maxAnchors, flankBp],
-    ([, g, r, a, f]) => getNeighborhood(g, r, { maxAnchors: a, flankBp: f }),
+    ['neighborhood', geneId, refTaxId, maxAnchors],
+    ([, g, r, a]) =>
+      getNeighborhood(g, r, { maxAnchors: a, flankBp: DEFAULT_FLANK_BP }),
     { ...LIVE_QUERY, keepPreviousData: true },
   )
   // A retry keeps the last error until its answer lands, 10-20 s for a gene not
@@ -109,7 +104,7 @@ export default function GeneOrderSection({
           {nb && nb.species.length > 0 && (
             <>
               {windowHoldsFewer
-                ? `${symbol} and the ${neighbors} protein-coding gene${neighbors === 1 ? '' : 's'} within ±${flankBp / 1000} kb of it`
+                ? `${symbol} and the ${neighbors} protein-coding gene${neighbors === 1 ? '' : 's'} within ±${DEFAULT_FLANK_BP / 1000} kb of it`
                 : `${symbol} and its ${neighbors} nearest neighbors`}
               {place} · {nb.species.length} of {eligible} species
             </>
@@ -132,26 +127,6 @@ export default function GeneOrderSection({
                   value={n}
                 >
                   {n - 1}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="msv-option">
-            Window
-            <select
-              className="ui-select"
-              value={flankBp}
-              onChange={e => {
-                setFlankParam(e.target.value)
-              }}
-              title="How far each side of the query gene to look for neighbors"
-            >
-              {FLANK_CHOICES_BP.map(bp => (
-                <option
-                  key={bp}
-                  value={bp}
-                >
-                  ±{bp / 1000} kb
                 </option>
               ))}
             </select>
@@ -198,8 +173,8 @@ export default function GeneOrderSection({
         !isValidating &&
         (nb.anchors.length === 1 ? (
           <p className="ui-hint">
-            No protein-coding gene lies within ±{flankBp / 1000} kb of {symbol}{' '}
-            in the reference. A wider window may reach its neighbors.
+            No protein-coding gene lies within ±{DEFAULT_FLANK_BP / 1000} kb of{' '}
+            {symbol} in the reference.
           </p>
         ) : (
           <p className="ui-hint">
@@ -235,20 +210,11 @@ export default function GeneOrderSection({
             )}
           </MultiSyntenyView>
           <p className="msv-note">
-            A crossing ribbon is a change of gene order. A row whose genes run
-            the other way is mirrored to read in the reference’s order. Hover a
-            gene to trace it, click it to open it in JBrowse.
-          </p>
-          <p className="msv-note">
-            Each row is NCBI’s ortholog calls for one species, one gene per
-            species, so a gap is not proof of a difference. A blank means NCBI
-            pairs no gene there with the reference’s: the gene may be lost, or
-            it may be unannotated, in an assembly gap, or a duplicate NCBI left
-            unpaired. NCBI weighs a gene’s neighbors when it pairs orthologs, so
-            a gene that has moved is more likely to go unpaired. A dashed box is
-            a gene placed elsewhere in that genome: on another chromosome, far
-            along this one, or on a scaffold the assembly has not placed, which
-            need not be a rearrangement.
+            A crossing ribbon is a change of gene order.{' '}
+            {mode === 'ordinal'
+              ? 'A dashed box is a gene found elsewhere in that genome, and a blank is one NCBI has not paired, which may still be there.'
+              : 'A gene missing from a row is elsewhere in that genome, or one NCBI has not paired.'}{' '}
+            Hover a gene to trace it, click it to open it in JBrowse.
           </p>
         </>
       )}

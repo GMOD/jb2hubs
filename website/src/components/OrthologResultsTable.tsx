@@ -7,7 +7,7 @@ import ExternalLink from './ExternalLink.tsx'
 import OrthologLaunchBar from './OrthologLaunchBar.tsx'
 import { formatSpan } from './multiSyntenyLayout.ts'
 import { MAX_PICKED_GENOMES, canTickAnother } from './multiSyntenyPicker.ts'
-import { groupByClade } from './orthologClades.ts'
+import { cladeNames, groupByClade } from './orthologClades.ts'
 import { orthoSyntenyUrl, syntenyLinks } from './orthologLaunches.ts'
 import {
   geneSpanRatio,
@@ -15,6 +15,7 @@ import {
   orthologsToTsv,
   spanText,
   strandText,
+  typicalSpan,
 } from './orthologResults.ts'
 import { COMMON_TAX_RANK, geneUrl } from './referenceSpecies.ts'
 
@@ -95,6 +96,9 @@ interface ResultRowProps {
   result: OrthologResult
   symbol: string
   isRef: boolean
+  clade: string
+  // the median span of the gene in that clade
+  typical: number | undefined
   link: SyntenyLink | undefined
   refResult: OrthologResult | undefined
   drilldown: DrilldownData | undefined
@@ -110,6 +114,8 @@ function ResultRow({
   result: r,
   symbol,
   isRef,
+  clade,
+  typical,
   link,
   refResult,
   drilldown,
@@ -172,7 +178,8 @@ function ResultRow({
       <td className="orthologs-loc">
         <SpanCell
           result={r}
-          refResult={isRef ? undefined : refResult}
+          clade={clade}
+          typical={typical}
         />
       </td>
       <td className="orthologs-actions">
@@ -187,19 +194,23 @@ function ResultRow({
   )
 }
 
-// A gene several times longer or shorter than the reference's is worth a
+// A gene several times longer or shorter than is usual in its clade is worth a
 // second look: an expanded intron, a fragmented annotation, or a different
-// gene model. 92 of 641 TP53 rows are past 3x either way.
+// gene model. Against the reference's span instead, human BRCA1 marked 179 of
+// 181 birds: the gene is 21 kb in chicken and six times that in human
+// (2026-12-31).
 const SPAN_OUTLIER = 3
 
 function SpanCell({
   result,
-  refResult,
+  clade,
+  typical,
 }: {
   result: OrthologResult
-  refResult: OrthologResult | undefined
+  clade: string
+  typical: number | undefined
 }) {
-  const ratio = refResult && geneSpanRatio(result, refResult)
+  const ratio = typical && geneSpanRatio(result, typical)
   const outlier =
     ratio !== undefined && (ratio > SPAN_OUTLIER || ratio < 1 / SPAN_OUTLIER)
   return (
@@ -208,13 +219,23 @@ function SpanCell({
       {outlier && (
         <span
           className="orthologs-model-label"
-          title={`${ratio.toFixed(1)}× the reference gene's span: an expanded intron, a fragmented annotation, or a different gene model`}
+          title={`${ratio.toFixed(1)}× the median span in ${clade}: an expanded intron, a fragmented annotation, or a different gene model`}
         >
           ×{ratio < 1 ? ratio.toFixed(2) : ratio.toFixed(1)}
         </span>
       )}
     </>
   )
+}
+
+function clades(
+  rows: OrthologResult[],
+  lineages: Map<number, Set<number>> | undefined,
+  refTaxId: number,
+) {
+  return lineages
+    ? groupByClade(rows, r => r.assembly.taxonId, lineages, refTaxId)
+    : [{ label: 'All species', rows }]
 }
 
 interface OrthologResultsTableProps {
@@ -260,21 +281,33 @@ export default function OrthologResultsTable({
     () =>
       results.filter(
         r =>
-          matchesQuery(r, query) &&
+          matchesQuery(
+            r,
+            query,
+            cladeNames(lineages?.get(r.assembly.taxonId)),
+          ) &&
           (!syntenyOnly || links.has(r.assembly.accession)),
       ),
-    [results, query, syntenyOnly, links],
+    [results, query, syntenyOnly, links, lineages],
   )
 
   // Cutting several hundred alphabetised binomials into Primates / Rodents /
   // Birds makes the answer readable. The section withholds the table until the
   // lineages land, so one flat group means they timed out or failed.
   const groups = useMemo(
-    () =>
-      lineages
-        ? groupByClade(filtered, r => r.assembly.taxonId, lineages, refTaxId)
-        : [{ label: 'All species', rows: filtered }],
+    () => clades(filtered, lineages, refTaxId),
     [filtered, lineages, refTaxId],
+  )
+  // Of every row in the clade, whatever the filter leaves of it
+  const typical = useMemo(
+    () =>
+      new Map(
+        clades(results, lineages, refTaxId).map(g => [
+          g.label,
+          typicalSpan(g.rows),
+        ]),
+      ),
+    [results, lineages, refTaxId],
   )
 
   // The first group is the reference's own, which groupByClade leads with.
@@ -309,7 +342,7 @@ export default function OrthologResultsTable({
             setQuery(e.target.value)
             setSifted({})
           }}
-          placeholder="Filter species, symbol or accession"
+          placeholder="Species, clade or accession"
           aria-label="Filter the ortholog rows"
         />
         <label
@@ -336,7 +369,7 @@ export default function OrthologResultsTable({
         </span>
         {groups.length > 1 && (
           <button
-            className="ui-btn-secondary"
+            className="ui-linkbtn"
             onClick={() => {
               setToggled(
                 Object.fromEntries(groups.map(g => [g.label, !allOpen])),
@@ -347,7 +380,7 @@ export default function OrthologResultsTable({
           </button>
         )}
         <button
-          className="ui-btn-secondary"
+          className="ui-linkbtn"
           onClick={() => {
             downloadText(`${symbol}_orthologs.tsv`, orthologsToTsv(filtered))
           }}
@@ -403,6 +436,8 @@ export default function OrthologResultsTable({
                           result={r}
                           symbol={symbol}
                           isRef={r.assembly.accession === refAccession}
+                          clade={group.label}
+                          typical={typical.get(group.label)}
                           link={links.get(r.assembly.accession)}
                           refResult={refResult}
                           drilldown={drilldown}

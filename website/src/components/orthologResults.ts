@@ -72,9 +72,21 @@ export interface OrthologResult {
   strand: 1 | -1
 }
 
-// How many times the reference gene's span this row's gene covers.
-export function geneSpanRatio(r: OrthologResult, ref: OrthologResult) {
-  return (r.end - r.begin + 1) / Math.max(1, ref.end - ref.begin + 1)
+const geneSpan = (r: OrthologResult) => r.end - r.begin + 1
+
+// The median span of the gene in a clade, where it has enough species for one
+const TYPICAL_OF = 5
+
+export function typicalSpan(clade: OrthologResult[]) {
+  const spans = clade.map(geneSpan).toSorted((a, b) => a - b)
+  return spans.length < TYPICAL_OF
+    ? undefined
+    : spans[Math.floor(spans.length / 2)]
+}
+
+// How many times its clade's typical span this row's gene covers.
+export function geneSpanRatio(r: OrthologResult, typical: number) {
+  return geneSpan(r) / Math.max(1, typical)
 }
 
 const formatNumber = (n: number) => n.toLocaleString('en-US')
@@ -139,14 +151,16 @@ export function orthologsToTsv(results: OrthologResult[]) {
 }
 
 // Free-text row filter over species names, the ortholog's symbol (LOC… when
-// uncharacterised) and the accession. Whitespace-separated terms are ANDed.
-export function matchesQuery(r: OrthologResult, query: string) {
+// uncharacterised), the accession and the names of its clades.
+// Whitespace-separated terms are ANDed.
+export function matchesQuery(r: OrthologResult, query: string, clades = '') {
   return matchesAllTerms(
     [
       r.assembly.scientificName,
       r.assembly.commonName ?? '',
       r.geneSymbol,
       r.assembly.accession,
+      clades,
     ].join(' '),
     searchTerms(query),
   )
