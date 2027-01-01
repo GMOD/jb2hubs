@@ -6,7 +6,10 @@ import { isAbsentOr, isString } from 'hubtools/guards'
 import { codingExtents, isProductReports } from './codingExtent.ts'
 import { isDatasetsGeneReports, taxonIdOf } from './genePlacements.ts'
 import { dedupeHits, isMyGeneQuery } from './geneSearch.ts'
-import { isSubtreeResponse } from './multiSyntenyTaxonTree.ts'
+import {
+  isSubtreeResponse,
+  isTaxonomyResponse,
+} from './multiSyntenyTaxonTree.ts'
 import { isOrthologCount } from './ncbiFetch.ts'
 import { isNcbiOrthologResponse } from './orthologResults.ts'
 import {
@@ -190,6 +193,19 @@ const guards = [
     wrongType: [
       { edges: { 1: { visible_children: ['9606'] } } },
       { edges: { 1: null } },
+    ],
+  },
+  {
+    name: 'NCBI taxonomy',
+    guard: isTaxonomyResponse,
+    withNulls: [
+      { taxonomy_nodes: null },
+      { taxonomy_nodes: [{ query: null, taxonomy: null }] },
+      { taxonomy_nodes: [{ taxonomy: { tax_id: null } }] },
+    ],
+    wrongType: [
+      { taxonomy_nodes: [{ query: '8795' }] },
+      { taxonomy_nodes: [{ taxonomy: { tax_id: '301542' } }] },
     ],
   },
   {

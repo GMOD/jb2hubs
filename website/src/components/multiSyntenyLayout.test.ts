@@ -5,11 +5,9 @@ import {
   drawingOrder,
   formatSpan,
   geneArrowPath,
-  mayAdjoin,
   layoutNeighborhood,
   localCluster,
   referenceColumns,
-  scaffoldPlacement,
   referenceOrder,
 } from './multiSyntenyLayout.ts'
 
@@ -87,19 +85,24 @@ test('ribbons link the same anchor across adjacent rows', () => {
   assert.deepEqual(new Set(l.ribbons.map(r => r.anchorId)), new Set(['A', 'B']))
 })
 
-test('a reversed row crosses when not oriented to the reference', () => {
-  // orientToRef off: mouse keeps its genomic order (B then A), so the shared
-  // anchors' ribbons cross — A is left on top but right on the bottom.
-  const l = layoutNeighborhood(nb, { orientToRef: false })
-  const a = l.ribbons.find(r => r.anchorId === 'A')!
+// Two neighbors trade places while the rest of the row keeps the reference's
+// order, so the row is not mirrored and their ribbons cross.
+const swapped = neighborhoodOf(
+  [span('Q', 0, 100), span('B', 200, 300), span('C', 400, 500)],
+  [[span('Q', 0, 100), span('C', 200, 300), span('B', 400, 500)]],
+)
+
+test('the ribbons of two genes that traded places cross', () => {
+  const l = layoutNeighborhood(swapped)
+  assert.equal(l.rows[1]?.inverted, false)
   const b = l.ribbons.find(r => r.anchorId === 'B')!
-  assert.ok(a.topLeft < b.topLeft)
-  assert.ok(a.bottomLeft > b.bottomLeft)
+  const c = l.ribbons.find(r => r.anchorId === 'C')!
+  assert.ok(b.topLeft < c.topLeft)
+  assert.ok(b.bottomLeft > c.bottomLeft)
 })
 
 test('a two-gene order reversal is treated as an inversion and mirrored', () => {
-  // With orient-to-reference on (default), the smallest possible inversion — a
-  // reversed pair — is flipped back so the ribbons run straight, not crossed.
+  // The smallest possible inversion, a reversed pair, is flipped back so the ribbons run straight, not crossed.
   const l = layoutNeighborhood(nb)
   assert.equal(l.rows[1]?.inverted, true)
   const a = l.ribbons.find(r => r.anchorId === 'A')!
@@ -211,13 +214,13 @@ test('formatSpan reads in kb under a megabase', () => {
 })
 
 test('ordinal mode lays genes in equal slots sorted by position', () => {
-  // orientToRef off so the row keeps its genomic order for the slot check.
-  const l = layoutNeighborhood(nb, { mode: 'ordinal', orientToRef: false })
-  const mouse = l.rows[1]!
-  const sorted = mouse.genes.toSorted((g1, g2) => g1.x - g2.x)
-  // mouse: B at 0, A at 200 -> B is the leftmost slot.
-  assert.equal(sorted[0]?.anchorId, 'B')
-  assert.equal(sorted[1]?.anchorId, 'A')
+  const l = layoutNeighborhood(swapped, { mode: 'ordinal' })
+  const genes = l.rows[1]!.genes.toSorted((g1, g2) => g1.x - g2.x)
+  assert.deepEqual(
+    genes.map(g => g.anchorId),
+    ['Q', 'C', 'B'],
+  )
+  assert.equal(new Set(genes.map(g => g.width)).size, 1)
 })
 
 test('geneArrowPath points right for + drawStrand and left for -', () => {
@@ -308,17 +311,6 @@ test('a single opposite-strand ortholog falls back to strand for inversion', () 
     ],
   }
   assert.equal(layoutNeighborhood(lone).rows[1]?.inverted, true)
-})
-
-test('orientToRef:false leaves an inverted locus in genomic order', () => {
-  const l = layoutNeighborhood(inverted, { orientToRef: false })
-  assert.equal(l.rows[1]?.inverted, false)
-  const mouse = l.rows[1]!
-  const a = mouse.genes.find(g => g.anchorId === 'A')!
-  const b = mouse.genes.find(g => g.anchorId === 'B')!
-  // Genomic order B(0) then A(200) is preserved unmirrored.
-  assert.ok(b.x < a.x)
-  assert.equal(a.drawStrand, -1)
 })
 
 test('layout exposes per-row span and geneHeight for launch + rendering', () => {
@@ -460,7 +452,7 @@ test('a partial inverted operon lines its query gene up with the reference', () 
 test('a row with more genes past the query than slots allow shifts to fit', () => {
   const lopsided: Neighborhood = {
     query: { geneId: 'A', symbol: 'A', refTaxonId: 9606 },
-    anchors: ['A', 'B', 'C'].map((geneId, i) => ({
+    anchors: ['A', 'B', 'C', 'D', 'E'].map((geneId, i) => ({
       geneId,
       symbol: geneId,
       isQuery: geneId === 'A',
@@ -470,19 +462,17 @@ test('a row with more genes past the query than slots allow shifts to fit', () =
     species: [
       {
         taxonId: 9606,
-        genes: [gene('A', 0), gene('B', 200), gene('C', 400)],
+        genes: ['A', 'B', 'C', 'D', 'E'].map((id, i) => gene(id, i * 200)),
       },
-      // A last here, so aligning it to slot 0 would push B and C off the left
+      // A last here, so aligning it to slot 0 would push the rest off the left
       {
         taxonId: 10090,
-        genes: [gene('B', 0), gene('C', 200), gene('A', 400)],
+        genes: ['B', 'C', 'D', 'E', 'A'].map((id, i) => gene(id, i * 200)),
       },
     ],
   }
-  const l = layoutNeighborhood(lopsided, {
-    mode: 'ordinal',
-    orientToRef: false,
-  })
+  const l = layoutNeighborhood(lopsided, { mode: 'ordinal' })
+  assert.equal(l.rows[1]?.inverted, false)
   const left = Math.min(...l.rows[1]!.genes.map(g => g.x))
   assert.ok(left >= l.trackLeft)
 })
@@ -713,12 +703,7 @@ test('the query holds its column when the row cannot keep every gene in its own'
 })
 
 test('a gene drawn outside its column is marked displaced', () => {
-  const genes = [span('Q', 0, 100), span('B', 200, 300), span('C', 400, 500)]
-  const swapped = [span('Q', 0, 100), span('C', 200, 300), span('B', 400, 500)]
-  const l = layoutNeighborhood(neighborhoodOf(genes, [swapped]), {
-    mode: 'ordinal',
-    orientToRef: false,
-  })
+  const l = layoutNeighborhood(swapped, { mode: 'ordinal' })
   assert.deepEqual(
     l.rows[1]?.genes
       .filter(g => g.displaced)
@@ -764,27 +749,4 @@ test('headers sit over the reference row and push the rows down', () => {
     const g = ref.genes.find(x => x.anchorId === c.anchorId)!
     assert.ok(Math.abs(g.x + g.width / 2 - c.center) < 1e-9)
   }
-})
-
-test('a scaffold may lie beside a row unless both are on known, different chromosomes', () => {
-  const unplaced = {
-    refName: 'NW_003613643.1',
-    chromosome: 'Unplaced Scaffold',
-  }
-  const unnamed = { refName: 'NW_028112884.1', chromosome: 'NW_028112884.1' }
-  const piece5 = { refName: 'NW_1.1', chromosome: '5 Unlocalized Scaffold' }
-  const piece27 = { refName: 'NW_2.1', chromosome: '27 Unlocalized Scaffold' }
-  const chr5 = { refName: 'NC_5.1', chromosome: '5' }
-  const chr27 = { refName: 'NC_27.1', chromosome: '27' }
-  const arm = { refName: 'NT_033777.3', chromosome: '3R' }
-  assert.equal(scaffoldPlacement(arm).loose, false)
-  assert.equal(scaffoldPlacement(unnamed).loose, true)
-  assert.equal(scaffoldPlacement(piece5).chromosome, '5')
-  assert.equal(mayAdjoin(unplaced, chr5), true)
-  assert.equal(mayAdjoin(chr5, unnamed), true)
-  assert.equal(mayAdjoin(piece5, chr5), true)
-  assert.equal(mayAdjoin(piece5, piece27), false)
-  assert.equal(mayAdjoin(piece5, chr27), false)
-  assert.equal(mayAdjoin(chr5, chr27), false)
-  assert.equal(mayAdjoin(arm, chr5), false)
 })

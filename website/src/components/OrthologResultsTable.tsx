@@ -239,11 +239,12 @@ export default function OrthologResultsTable({
   const pairIndex = drilldown?.index
   const [query, setQuery] = useState('')
   const [syntenyOnly, setSyntenyOnly] = useState(false)
-  // Which clade sections are open, as an override on top of the default (the
-  // first group only). Holding overrides rather than the whole open set is what
-  // lets the default follow the data — a new search re-groups without leaving a
-  // stale label expanded.
-  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+  // Which clade sections the reader opened or closed, over the default: the
+  // first group while browsing, every group with a hit while filtering. Each
+  // has its own, and a changed filter starts afresh, or "Collapse all" hid the
+  // rows the next filter found.
+  const [browsed, setBrowsed] = useState<Record<string, boolean>>({})
+  const [sifted, setSifted] = useState<Record<string, boolean>>({})
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
   const refAccession = refResult?.assembly.accession
@@ -276,10 +277,11 @@ export default function OrthologResultsTable({
     [filtered, lineages, refTaxId],
   )
 
-  // A filter is a request to see what matched, so every group with a hit opens;
-  // otherwise only the first — the reference's own, which groupByClade leads
-  // with — is open and the rest are one click away.
+  // The first group is the reference's own, which groupByClade leads with.
   const filtering = query.trim() !== '' || syntenyOnly
+  const [toggled, setToggled] = filtering
+    ? [sifted, setSifted]
+    : [browsed, setBrowsed]
   const isOpen = (label: string, i: number) =>
     toggled[label] ?? (filtering || i === 0)
 
@@ -305,6 +307,7 @@ export default function OrthologResultsTable({
           value={query}
           onChange={e => {
             setQuery(e.target.value)
+            setSifted({})
           }}
           placeholder="Filter species, symbol or accession"
           aria-label="Filter the ortholog rows"
@@ -319,6 +322,7 @@ export default function OrthologResultsTable({
             disabled={syntenyCount === 0}
             onChange={e => {
               setSyntenyOnly(e.target.checked)
+              setSifted({})
             }}
           />
           With synteny

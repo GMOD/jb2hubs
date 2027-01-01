@@ -17,9 +17,6 @@ interface LayoutOptions {
   geneHeight: number
   // room above the first row for the column headers
   headerHeight: number
-  // Mirror each row whose query ortholog sits on the opposite strand from the
-  // reference
-  orientToRef: boolean
 }
 
 const DEFAULT_LAYOUT: LayoutOptions = {
@@ -31,7 +28,6 @@ const DEFAULT_LAYOUT: LayoutOptions = {
   rowHeight: 22,
   geneHeight: 12,
   headerHeight: 0,
-  orientToRef: true,
 }
 
 export interface GeneBox extends PlacedGene {
@@ -230,38 +226,6 @@ export function referenceOrder(nb: Neighborhood) {
     (a, b) =>
       (drawn.get(a.geneId)?.start ?? a.refStart) -
       (drawn.get(b.geneId)?.start ?? b.refStart),
-  )
-}
-
-interface Sequence {
-  refName: string
-  chromosome: string
-}
-
-// Datasets names a scaffold "Unplaced Scaffold", or "27 Unlocalized Scaffold"
-// when only its place within chromosome 27 is unknown. The accession does not
-// say: fly's chromosome arms are NT_ records.
-export function scaffoldPlacement(g: Sequence) {
-  const unplaced =
-    /unplaced/i.test(g.chromosome) ||
-    (g.chromosome === g.refName && !g.refName.startsWith('NC_'))
-  const unlocalized = /unlocalized/i.test(g.chromosome)
-  return {
-    loose: unplaced || unlocalized,
-    chromosome: unplaced
-      ? undefined
-      : g.chromosome.replace(/\s*unlocalized scaffold$/i, ''),
-  }
-}
-
-export function mayAdjoin(a: Sequence, b: Sequence) {
-  const pa = scaffoldPlacement(a)
-  const pb = scaffoldPlacement(b)
-  return (
-    (pa.loose || pb.loose) &&
-    (pa.chromosome === undefined ||
-      pb.chromosome === undefined ||
-      pa.chromosome === pb.chromosome)
   )
 }
 
@@ -619,9 +583,12 @@ export function layoutNeighborhood(
     const sameScaffold = s.genes.filter(g => g.refName === ref)
     const onScaffold = localCluster(sameScaffold, nb.query.geneId)
     const queryGene = onScaffold.find(g => g.anchorId === nb.query.geneId)
-    const inverted =
-      opt.orientToRef &&
-      isInverted(onScaffold, refRank, nb.query.geneId, canonicalStrand)
+    const inverted = isInverted(
+      onScaffold,
+      refRank,
+      nb.query.geneId,
+      canonicalStrand,
+    )
     const placed =
       onScaffold.length === 0
         ? []

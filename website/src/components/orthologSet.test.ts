@@ -218,6 +218,8 @@ test('buildRows emits one row per placement, not just the first', () => {
         gene_id: '7157',
         symbol: 'TP53',
         tax_id: '9606',
+        taxname: 'Homo sapiens',
+        common_name: 'human',
         annotations: [
           {
             assembly_accession: 'GCF_000001405.40',
@@ -253,6 +255,13 @@ test('buildRows emits one row per placement, not just the first', () => {
     [
       ['GCF_000001405.40', 'NC_000017.11', 7668421, -1],
       ['GCF_009914755.1', 'NC_060941.1', 7, -1],
+    ],
+  )
+  assert.deepEqual(
+    rows.map(r => [r.scientificName, r.commonName]),
+    [
+      ['Homo sapiens', 'human'],
+      ['Homo sapiens', 'human'],
     ],
   )
 })

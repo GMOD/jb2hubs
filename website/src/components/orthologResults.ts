@@ -1,13 +1,7 @@
 // NCBI's ortholog report as the table's rows: who each ortholog is, where it
 // sits, and the TSV the table downloads.
 
-import {
-  isAbsentOr,
-  isArrayOf,
-  isNumber,
-  isShape,
-  isString,
-} from 'hubtools/guards'
+import { isAbsentOr, isArrayOf, isNumber, isShape } from 'hubtools/guards'
 
 import { matchesAllTerms, searchTerms } from '../lib/searchTerms.ts'
 import {
@@ -17,6 +11,7 @@ import {
 } from './genePlacements.ts'
 import { accessionToJbrowseUrl } from './orthologLaunches.ts'
 import { COMMON_TAX_RANK } from './referenceSpecies.ts'
+import { sequenceLabel } from './sequenceNames.ts'
 
 import type { DatasetsGene } from './genePlacements.ts'
 import type { AssemblyStore } from './orthologDb.ts'
@@ -37,13 +32,8 @@ export interface Assembly {
   geneTrack?: string
 }
 
-interface NcbiGene extends DatasetsGene {
-  taxname?: string | null
-  common_name?: string | null
-}
-
 export interface NcbiOrthologReport {
-  gene: NcbiGene
+  gene: DatasetsGene
 }
 
 interface NcbiOrthologResponse {
@@ -55,11 +45,7 @@ export const isNcbiOrthologResponse: Guard<NcbiOrthologResponse> = isShape({
   reports: isAbsentOr(
     isArrayOf(
       isShape({
-        gene: isShape({
-          ...datasetsGeneShape,
-          taxname: isAbsentOr(isString),
-          common_name: isAbsentOr(isString),
-        }),
+        gene: isShape(datasetsGeneShape),
       }),
     ),
   ),
@@ -89,13 +75,6 @@ export interface OrthologResult {
 // How many times the reference gene's span this row's gene covers.
 export function geneSpanRatio(r: OrthologResult, ref: OrthologResult) {
   return (r.end - r.begin + 1) / Math.max(1, ref.end - ref.begin + 1)
-}
-
-// NCBI names a scaffold "Unplaced Scaffold" or "25 Unlocalized Scaffold",
-// which says nothing about which one, and leaves a few sequences unnamed; the
-// accession names it.
-export function sequenceLabel(name: string | undefined, accession: string) {
-  return name && !/scaffold/i.test(name) ? name : accession
 }
 
 const formatNumber = (n: number) => n.toLocaleString('en-US')

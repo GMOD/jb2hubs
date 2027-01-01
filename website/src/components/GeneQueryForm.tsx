@@ -94,6 +94,9 @@ export default function GeneQueryForm({
   const [typedRef, setTypedRef] = useState<{ taxId: string; text: string }>()
   const species = useSpeciesResolution()
   const formRef = useRef<HTMLFormElement>(null)
+  // Counts the chips picked: one for the gene already shown changes nothing in
+  // the url, and still has to clear what was typed over it in either box.
+  const [picks, setPicks] = useState(0)
 
   // A numeric GeneID names its own organism, which may not be the one in the
   // box: the box follows the gene, and so does the next search from it.
@@ -106,6 +109,7 @@ export default function GeneQueryForm({
   // A chip replaces any species lookup still in flight.
   function pick(symbol: string, taxId: number) {
     species.drop()
+    setPicks(n => n + 1)
     show(symbol, taxId)
   }
 
@@ -148,7 +152,7 @@ export default function GeneQueryForm({
               Gene symbol
             </label>
             <GeneField
-              key={gene}
+              key={`${gene}|${picks}`}
               initial={gene}
               taxId={/^\d+$/.test(boxRef) ? Number(boxRef) : HUMAN_TAXON}
               onPick={symbol => {
@@ -169,7 +173,7 @@ export default function GeneQueryForm({
             </label>
             <input
               id="species-input"
-              key={refText}
+              key={`${refText}|${picks}`}
               name="ref"
               className="ui-select"
               list="gene-ref-species"

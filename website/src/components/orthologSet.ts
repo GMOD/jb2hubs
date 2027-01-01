@@ -42,6 +42,7 @@ export interface OrthologRow {
   start: number // 1-based
   end: number
   strand: 1 | -1
+  // NCBI's gene report's names for the species, for a taxon its tree lacks
   scientificName?: string
   commonName?: string
 }
@@ -67,6 +68,8 @@ export function buildRows(
           start: p.start,
           end: p.end,
           strand: p.strand,
+          scientificName: gene.taxname ?? undefined,
+          commonName: gene.common_name ?? undefined,
         })
       }
     }
@@ -164,8 +167,6 @@ interface SymbolCandidate {
 // reads: the symbol lookup returns it whole, so naming the gene costs no
 // request past the one that found it.
 export interface GeneReport extends DatasetsGene, SymbolCandidate {
-  description?: string | null
-  common_name?: string | null
   map_locations?:
     | { map_type?: string | null; map_value?: string | null }[]
     | null
@@ -177,9 +178,6 @@ const isGeneReport: Guard<GeneReport> = isShape({
   ...datasetsGeneShape,
   synonyms: isAbsentOr(isStringArray),
   type: isAbsentOr(isString),
-  description: isAbsentOr(isString),
-  taxname: isAbsentOr(isString),
-  common_name: isAbsentOr(isString),
   map_locations: isAbsentOr(
     isArrayOf(
       isShape({

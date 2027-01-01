@@ -27,6 +27,8 @@ export interface DatasetsGene {
   description?: string | null
   type?: string | null
   tax_id?: string | number | null
+  taxname?: string | null
+  common_name?: string | null
   annotations?:
     | {
         assembly_accession?: string | null
@@ -57,6 +59,8 @@ export const datasetsGeneShape = {
   description: isAbsentOr(isString),
   type: isAbsentOr(isString),
   tax_id: isAbsentOr(isEither(isString, isNumber)),
+  taxname: isAbsentOr(isString),
+  common_name: isAbsentOr(isString),
   annotations: isAbsentOr(
     isArrayOf(
       isShape({

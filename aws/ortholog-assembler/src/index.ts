@@ -48,12 +48,14 @@ const BUCKET = process.env.CACHE_BUCKET
 // query's merged GeneIDs, readthrough loci and genes off the query's own
 // sequence are left out. v7: outside fly a symbol in any case goes before
 // another gene's alias (mouse `FAS` resolved to Fasn), and a pseudogene's alias
-// goes last.
-const PREFIX = 'neighborhood/v7'
+// goes last. v8: a species NCBI has merged into another taxon keeps its name and
+// its place in the tree.
+const PREFIX = 'neighborhood/v8'
 
 // NCBI moves species to new assemblies and adds ortholog calls, so the first
-// request for a month-old answer gets it as it is and has it rebuilt: TP53's differed from live NCBI in 12 of about
-// 666 species after 37 days, 6 of them on superseded assemblies.
+// request for a month-old answer gets it as it is and has it rebuilt: TP53's
+// differed from live NCBI in 12 of about 666 species after 37 days, 6 of them on
+// superseded assemblies.
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
 // How long a browser keeps an answer. An old one is asked for again soon, when

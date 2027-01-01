@@ -13,13 +13,12 @@ import {
   type LayoutMode,
   formatSpan,
   geneArrowPath,
-  mayAdjoin,
   layoutNeighborhood,
   referenceOrder,
   ribbonPath,
-  scaffoldPlacement,
 } from './multiSyntenyLayout.ts'
 import { locusText } from './orthologResults.ts'
+import { mayAdjoin, scaffoldPlacement } from './sequenceNames.ts'
 
 import type {
   Anchor,

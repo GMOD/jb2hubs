@@ -1,22 +1,70 @@
+import '../styles/gene.css'
+
 import { useMemo } from 'react'
 
 import { genomeAssemblyName } from '../config/jbrowse.ts'
+import { useLineages } from '../hooks/useLineages.ts'
+import { useOrthologs } from '../hooks/useOrthologs.ts'
+import { DesktopLaunchSwitch } from './DesktopLaunch.tsx'
 import { OrthologLinks, OtherVersionNote } from './OrthologResultsTable.tsx'
-import { previewOrthologs } from './geneHub.ts'
-import { groupByClade } from './orthologClades.ts'
+import OrthologStatus, { GroupingHint } from './OrthologStatus.tsx'
+import { previewNeedsLineages, previewOrthologs } from './geneHub.ts'
+import { DEFAULT_SCOPE, groupByClade } from './orthologClades.ts'
 import { syntenyLinks } from './orthologLaunches.ts'
 import { spanText, strandText } from './orthologResults.ts'
+import { geneUrl } from './referenceSpecies.ts'
 
+import type { GeneIdentity } from './geneHub.ts'
 import type { DrilldownData } from './multiSyntenyDrilldown.ts'
 import type { OrthologResult } from './orthologResults.ts'
 
-// The ortholog section as it first opens: the reference's own row, shaded, then
-// a handful of orthologs, model organisms first, and a link to the full table
-// on /orthologs. The reference row carries the gene's place on the genome we
+// /gene's ortholog section: the reference's own row, shaded, then a handful of
+// orthologs, model organisms first, and a link to the full table on
+// /orthologs. The reference row carries the gene's place on the genome we
 // host and its JBrowse launch, in the same columns as every ortholog's. Several
 // hundred rows grouped by clade is the answer a reader asks for, not the one
 // they land on.
 export default function OrthologPreview({
+  identity,
+}: {
+  identity: GeneIdentity
+}) {
+  const { symbol, refTaxId } = identity
+  const answer = useOrthologs(identity, DEFAULT_SCOPE)
+  const results = answer.orthologs.data?.results
+  // The lineages only fill rows the model organisms leave empty
+  const { lineages, waiting } = useLineages(
+    identity,
+    DEFAULT_SCOPE,
+    results && previewNeedsLineages(results, refTaxId) ? results : undefined,
+  )
+  return (
+    <section className="gene-section">
+      <div className="gene-section-head">
+        <h2>Orthologs</h2>
+        <DesktopLaunchSwitch className="orthologs-toggle" />
+      </div>
+      <OrthologStatus
+        symbol={symbol}
+        scope={DEFAULT_SCOPE}
+        answer={answer}
+      />
+      {results && waiting && <GroupingHint species={results.length} />}
+      {results && results.length > 0 && !waiting && (
+        <PreviewTable
+          results={results}
+          refTaxId={refTaxId}
+          refResult={answer.refRow}
+          drilldown={answer.drilldown}
+          lineages={lineages}
+          allHref={geneUrl('/orthologs/', symbol, refTaxId)}
+        />
+      )}
+    </section>
+  )
+}
+
+function PreviewTable({
   results,
   refTaxId,
   refResult,

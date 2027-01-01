@@ -12,9 +12,10 @@ import {
   isRecordOf,
   isShape,
   isString,
+  isStringArray,
 } from 'hubtools/guards'
 
-import { ncbiFetch } from './ncbiFetch.ts'
+import { DATASETS, ncbiFetch } from './ncbiFetch.ts'
 
 import type { Guard } from 'hubtools/guards'
 
@@ -52,8 +53,30 @@ export const isSubtreeResponse: Guard<SubtreeResponse> = isShape({
   ),
 })
 
-const FILTERED_SUBTREE =
-  'https://api.ncbi.nlm.nih.gov/datasets/v2/taxonomy/filtered_subtree'
+const TAXONOMY = `${DATASETS}/taxonomy`
+const FILTERED_SUBTREE = `${TAXONOMY}/filtered_subtree`
+
+// Each taxon id asked for, and the record NCBI answers it with: none for an id
+// it does not know, another id's for one it has merged
+interface TaxonomyResponse {
+  taxonomy_nodes?:
+    | {
+        query?: string[] | null
+        taxonomy?: { tax_id?: number | null } | null
+      }[]
+    | null
+}
+
+export const isTaxonomyResponse: Guard<TaxonomyResponse> = isShape({
+  taxonomy_nodes: isAbsentOr(
+    isArrayOf(
+      isShape({
+        query: isAbsentOr(isStringArray),
+        taxonomy: isAbsentOr(isShape({ tax_id: isAbsentOr(isNumber) })),
+      }),
+    ),
+  ),
+})
 
 const ROOT_TAXON = 1
 
@@ -108,19 +131,67 @@ export function leafOrder(node: TaxonNode): number[] {
     : node.children.flatMap(leafOrder)
 }
 
+async function postTaxa<T>(url: string, taxonIds: number[], guard: Guard<T>) {
+  const res = await ncbiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ taxons: taxonIds.map(String) }),
+  })
+  if (!res.ok) {
+    throw new Error(`NCBI Taxonomy request failed (${res.status})`)
+  }
+  return checked(await res.json(), guard, url)
+}
+
+// The edges with each merged taxon under the id it was asked for by. `merged`
+// maps the id asked for to NCBI's current one, which keeps its own place where
+// it was asked for too.
+export function underAskedIds(
+  edges: Record<string, SubtreeEdge>,
+  merged: Map<number, number>,
+) {
+  const out = { ...edges }
+  for (const [asked, current] of merged) {
+    for (const [id, edge] of Object.entries(out)) {
+      if (edge.visible_children?.includes(current)) {
+        out[id] = {
+          ...edge,
+          visible_children: [...edge.visible_children, asked],
+        }
+      }
+    }
+    out[String(asked)] = { ...out[String(current)], visible_children: [] }
+  }
+  return out
+}
+
 // The induced subtree's raw edges for a taxon set, or undefined when the API
 // returns none. Both consumers below start here: the drawn tree, and the
 // root-to-taxon lineages the ortholog table groups its rows by.
+//
+// NCBI's gene reports keep a taxon id after its taxonomy has merged it into
+// another, and the subtree answers under the new id alone: Rhea pennata, 8795
+// in the reports and 301542 in the tree, drew as a species named "8795" below
+// the sharks (2026-12-31). So the ids the subtree lacks are asked for by name.
 async function fetchSubtreeEdges(unique: number[]) {
-  const res = await ncbiFetch(FILTERED_SUBTREE, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ taxons: unique.map(String) }),
-  })
-  if (!res.ok) {
-    throw new Error(`taxonomy subtree request failed (${res.status})`)
+  const { edges } = await postTaxa(FILTERED_SUBTREE, unique, isSubtreeResponse)
+  const missing = edges ? unique.filter(id => !edges[String(id)]) : []
+  if (!edges || missing.length === 0) {
+    return edges
   }
-  return checked(await res.json(), isSubtreeResponse, FILTERED_SUBTREE).edges
+  const { taxonomy_nodes } = await postTaxa(
+    TAXONOMY,
+    missing,
+    isTaxonomyResponse,
+  )
+  const merged = new Map(
+    (taxonomy_nodes ?? []).flatMap(({ query, taxonomy }) => {
+      const asked = Number(query?.[0])
+      const current = taxonomy?.tax_id
+      return current && current !== asked ? [[asked, current] as const] : []
+    }),
+  )
+  return merged.size > 0 ? underAskedIds(edges, merged) : edges
 }
 
 // Fetch + build the induced, pruned, chain-collapsed tree for a taxon set. A

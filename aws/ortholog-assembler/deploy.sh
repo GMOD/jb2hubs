@@ -21,3 +21,7 @@ sam deploy \
   "$@"
 
 echo "Deployment complete!"
+
+echo "Filling the cache with the page's example genes..."
+node --experimental-strip-types --no-warnings=ExperimentalWarning warmExamples.ts ||
+  echo "The deploy stands, but the examples are not all cached; rerun warmExamples.ts" >&2

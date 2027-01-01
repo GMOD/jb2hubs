@@ -3,15 +3,13 @@ import '../styles/gene.css'
 
 import { Fragment } from 'react'
 
-import { useOrthologs } from '../hooks/useOrthologs.ts'
 import { useTitlePrefix } from '../hooks/useTitlePrefix.ts'
 import { ncbiGeneUrl } from '../lib/externalLinks.ts'
 import ExternalLink from './ExternalLink.tsx'
 import GeneQueryForm, { useGeneQuery } from './GeneQueryForm.tsx'
 import OrthologHelp from './OrthologHelp.tsx'
-import OrthologSection from './OrthologSection.tsx'
+import OrthologPreview from './OrthologPreview.tsx'
 import { ensemblUrl, uniprotUrl } from './geneHub.ts'
-import { DEFAULT_SCOPE } from './orthologClades.ts'
 import { geneUrl } from './referenceSpecies.ts'
 
 import type { GeneIdentity } from './geneHub.ts'
@@ -22,8 +20,6 @@ import type { GeneIdentity } from './geneHub.ts'
 export default function GenePage() {
   const query = useGeneQuery()
   const { gene, identity } = query
-  const { orthologs, refRow, refRowError, retryRefRow, drilldown } =
-    useOrthologs(identity, DEFAULT_SCOPE)
   useTitlePrefix(identity?.symbol)
 
   return (
@@ -46,21 +42,7 @@ export default function GenePage() {
             identity={identity}
             typed={gene}
           />
-          <OrthologSection
-            identity={identity}
-            scope={DEFAULT_SCOPE}
-            mode={{ view: 'preview' }}
-            orthologs={orthologs.data}
-            error={orthologs.error}
-            loading={orthologs.isLoading}
-            onRetry={() => {
-              void orthologs.mutate()
-            }}
-            refResult={refRow}
-            refError={refRowError}
-            onRetryRef={retryRefRow}
-            drilldown={drilldown}
-          />
+          <OrthologPreview identity={identity} />
         </>
       )}
     </div>

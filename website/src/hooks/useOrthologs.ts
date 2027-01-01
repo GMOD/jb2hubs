@@ -11,21 +11,18 @@ import type { OrthologScope } from '../components/orthologClades.ts'
 // A gene's orthologs in the genomes we host, within one clade scope, plus the
 // reference species' own row, which a scope that leaves the reference out
 // leaves out of the answer too, and the pair catalog behind the synteny links.
-export function useOrthologs(
-  identity: GeneIdentity | undefined,
-  scope: OrthologScope,
-) {
-  const drilldown = useDrilldown(identity !== undefined)
+export function useOrthologs(identity: GeneIdentity, scope: OrthologScope) {
+  const drilldown = useDrilldown()
   const orthologs = useSWRImmutable(
-    identity ? ['orthologs', identity.geneId, scope.id] : null,
+    ['orthologs', identity.geneId, scope.id],
     ([, geneId]) => fetchOrthologSet(geneId, scope.taxa),
     LIVE_QUERY,
   )
   const inScope = orthologs.data?.results.find(
-    r => r.assembly.taxonId === identity?.refTaxId,
+    r => r.assembly.taxonId === identity.refTaxId,
   )
   const outOfScope = useSWRImmutable(
-    identity && orthologs.data && !inScope && scope.taxa.length > 0
+    orthologs.data && !inScope && scope.taxa.length > 0
       ? ['reference-row', identity.geneId, identity.refTaxId]
       : null,
     ([, geneId, refTaxId]) => fetchReferenceResult(geneId, refTaxId),

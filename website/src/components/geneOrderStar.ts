@@ -8,6 +8,7 @@ import {
 import { specUrl } from './jbrowseLinks.ts'
 import { kinshipRings, spreadOverRings } from './neighborhoodTrim.ts'
 import { COMMON_TAX_RANK } from './referenceSpecies.ts'
+import { ucscSequenceName } from './sequenceNames.ts'
 
 import type { StarIndex, StarLanes } from '../lib/syntenyStars.ts'
 import type { DrilldownData, HostedGenome } from './multiSyntenyDrilldown.ts'
@@ -135,23 +136,13 @@ export interface OrthologLane {
   paf: string
 }
 
-// The reference's sequence as its chain files name it. JBrowse asks every lane
-// of one track for the name it finds first, so a PAF on NC_000017.11 beside
-// chains on chr17 left each chain's lane reading "no alignment in this window"
-// (2026-12-25). NCBI's name for a chromosome (17, 2L, LGa, X1) is UCSC's without
-// the chr; a scaffold's is longer or has a _, and keeps its accession.
-function chainRefName({ chromosome, refName }: PlacedGene) {
-  return chromosome === 'MT'
-    ? 'chrM'
-    : chromosome !== 'Un' && /^[A-Za-z0-9]{1,5}$/.test(chromosome)
-      ? `chr${chromosome}`
-      : refName
-}
-
 // One PAF record per ortholog pair NCBI places on the searched gene's own
 // sequence: zebrafish's tp53 sits on another chromosome from its neighbors,
 // which would stretch the lane over both. NCBI ranges are 1-based, PAF's
-// 0-based half-open.
+// 0-based half-open. The reference's sequence goes by its chain files' name:
+// JBrowse asks every lane of one track for the name it finds first, so a PAF on
+// NC_000017.11 beside chains on chr17 left each chain's lane reading "no
+// alignment in this window" (2026-12-25).
 export function orthologPaf(
   genes: PlacedGene[],
   refGenes: PlacedGene[],
@@ -173,7 +164,7 @@ export function orthologPaf(
         g.start - 1,
         g.end,
         g.strand === r.strand ? '+' : '-',
-        chainRefName(r),
+        ucscSequenceName(r),
         tLen,
         r.start - 1,
         r.end,

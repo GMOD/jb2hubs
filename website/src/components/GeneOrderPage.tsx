@@ -1,6 +1,5 @@
 import '../styles/ui.css'
 
-import { useDrilldown } from '../hooks/useDrilldown.ts'
 import { useTitlePrefix } from '../hooks/useTitlePrefix.ts'
 import GeneIdentityLine from './GeneIdentityLine.tsx'
 import GeneOrderSection from './GeneOrderSection.tsx'
@@ -12,7 +11,6 @@ import GeneQueryForm, { useGeneQuery } from './GeneQueryForm.tsx'
 export default function GeneOrderPage() {
   const query = useGeneQuery()
   const { identity } = query
-  const drilldown = useDrilldown(identity !== undefined)
   useTitlePrefix(identity?.symbol)
 
   return (
@@ -30,7 +28,6 @@ export default function GeneOrderPage() {
           <GeneOrderSection
             key={`${identity.geneId}|${identity.refTaxId}`}
             identity={identity}
-            drilldown={drilldown}
           />
         </>
       )}

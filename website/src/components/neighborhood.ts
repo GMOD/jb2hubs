@@ -31,6 +31,7 @@ import {
   oneAssemblyPerSpecies,
   resolveGeneId,
 } from './orthologSet.ts'
+import { searchPlace } from './sequenceNames.ts'
 
 // Reference-genome neighbor gene used as a synteny anchor.
 export interface Anchor {
@@ -96,18 +97,6 @@ interface Neighbour {
   symbol: string
   start: number
   end: number
-}
-
-// Where Gene's position search looks: the chromosome by name, or the sequence
-// by accession, since Gene can name a chromosome from a newer assembly than
-// the one it gives positions on. Chinese hamster Tp53 is "7" there but placed
-// on scaffold NW_003613643.1 of CHO-K1. Datasets calls such a scaffold
-// "Unplaced Scaffold", a name the search does not know, and searching it drew a
-// quarter of the species in TP53's set as the query alone.
-export function searchPlace(sequenceName: string, refName: string) {
-  return /^unplaced/i.test(sequenceName)
-    ? `${refName}[All+Fields]`
-    : `(${sequenceName}[chromosome]+OR+${refName}[All+Fields])`
 }
 
 // GeneIDs whose reference position falls in the window, via NCBI Gene's position
@@ -239,7 +228,7 @@ export async function assembleNeighborhood(
 
   const neighborIds = await searchNeighborIds(
     refTaxonId,
-    searchPlace(queryRef.chromosome, queryRef.refName),
+    searchPlace(queryRef),
     // Clamped to 1 (coordinates are 1-based): a gene within flankBp of the
     // chromosome start would otherwise ask NCBI for a negative Base Position,
     // which matches nothing and leaves the view with the query gene alone.
@@ -333,7 +322,9 @@ export async function assembleNeighborhood(
   }
 
   // Order rows by the tree (O(1) rank lookup, not indexOf-in-comparator); taxa
-  // absent from the tree sort to the end. Names are attached in the same pass.
+  // absent from the tree sort to the end. Names are attached in the same pass,
+  // the gene report's own where the tree has none.
+  const reported = new Map(allRows.flat().map(r => [r.taxonId, r]))
   const names = collectNames(tree)
   const order = tree ? leafOrder(tree) : taxa
   const rank = new Map(order.map((t, i) => [t, i]))
@@ -344,7 +335,7 @@ export async function assembleNeighborhood(
         (rank.get(b.taxonId) ?? order.length),
     )
     .map(row => {
-      const name = names.get(row.taxonId)
+      const name = names.get(row.taxonId) ?? reported.get(row.taxonId)
       row.scientificName = name?.scientificName
       row.commonName = name?.commonName
       return row

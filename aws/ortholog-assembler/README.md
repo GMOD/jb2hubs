@@ -88,6 +88,9 @@ neighbour read, merged GeneIDs and readthrough loci dropped, unplaced scaffolds
 searched by accession, and cached answers rebuilt after 30 days
 (`agent-docs/reference/GENE_PAGE.md`).
 
+`deploy.sh` ends by asking for the page's example genes (`warmExamples.ts`),
+since a new cache prefix starts empty.
+
 ## Optional: fully static repeat hits
 
 The cache bucket (`jbrowse-ortholog-cache-<account>`) can be fronted by

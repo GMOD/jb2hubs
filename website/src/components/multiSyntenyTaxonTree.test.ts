@@ -5,10 +5,13 @@ import {
   buildAncestors,
   buildInducedTree,
   collapseChains,
+  fetchInducedTree,
+  fetchTaxonAncestors,
   leafOrder,
 } from './multiSyntenyTaxonTree.ts'
 
 import type { TaxonNode } from './multiSyntenyTaxonTree.ts'
+import type { TestContext } from 'node:test'
 
 // root(1) -> Euarchontoglires(2) -> { Primates(3) -> {human 9606, mouse-lemur 30608}, rodent 10090 }
 const edges = {
@@ -95,4 +98,66 @@ test('buildAncestors terminates on a cyclic edge', () => {
     '2': { visible_children: [1] },
   }
   assert.deepEqual([...(buildAncestors(cyclic, [2]).get(2) ?? [])], [2, 1])
+})
+
+// NCBI's subtree of 8795, which its taxonomy has merged into 301542: the new
+// id alone. Its gene reports still say 8795.
+const rhea = {
+  '1': { scientific_name: 'Aves', visible_children: [8794, 9031] },
+  '8794': { scientific_name: 'Pterocnemia', visible_children: [301542] },
+  '301542': {
+    scientific_name: 'Pterocnemia pennata',
+    curator_common_name: "Darwin's rhea",
+  },
+  '9031': { scientific_name: 'Gallus gallus', curator_common_name: 'chicken' },
+}
+
+// Answers the two taxonomy endpoints, and records the taxa each was asked for
+function mockTaxonomy(t: TestContext) {
+  const asked: string[] = []
+  t.mock.method(globalThis, 'fetch', (url: string, init: { body: string }) => {
+    const subtree = url.endsWith('/filtered_subtree')
+    asked.push(`${subtree ? 'subtree' : 'taxa'} ${init.body}`)
+    return Promise.resolve(
+      Response.json(
+        subtree
+          ? { edges: rhea }
+          : {
+              taxonomy_nodes: [
+                { query: ['404'], errors: [{ reason: 'not recognized' }] },
+                { query: ['8795'], taxonomy: { tax_id: 301542 } },
+              ],
+            },
+      ),
+    )
+  })
+  return asked
+}
+
+test('a taxon NCBI has merged into another keeps its name and its place', async t => {
+  const asked = mockTaxonomy(t)
+  const tree = await fetchInducedTree([9031, 8795, 404])
+  assert.ok(tree)
+  assert.deepEqual(leafOrder(tree), [8795, 9031])
+  assert.equal(tree.children[0]?.commonName, "Darwin's rhea")
+  assert.equal(asked[1], 'taxa {"taxons":["8795","404"]}')
+})
+
+test('a merged taxon asked for beside its new id keeps both', async t => {
+  mockTaxonomy(t)
+  const tree = await fetchInducedTree([8795, 301542, 9031])
+  assert.ok(tree)
+  assert.deepEqual(leafOrder(tree), [301542, 8795, 9031])
+})
+
+test('a merged taxon has the lineage of its new id', async t => {
+  mockTaxonomy(t)
+  const lineages = await fetchTaxonAncestors([8795])
+  assert.deepEqual([...(lineages.get(8795) ?? [])], [8795, 8794, 1])
+})
+
+test('a subtree that holds every taxon is the only request', async t => {
+  const asked = mockTaxonomy(t)
+  await fetchInducedTree([9031])
+  assert.equal(asked.length, 1)
 })

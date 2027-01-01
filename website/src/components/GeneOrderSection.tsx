@@ -2,6 +2,7 @@ import '../styles/geneOrder.css'
 
 import { useMemo } from 'react'
 
+import { useDrilldown } from '../hooks/useDrilldown.ts'
 import { useUrlState } from '../hooks/useUrlState.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
 import ErrorWithRetry from './ErrorWithRetry.tsx'
@@ -19,32 +20,21 @@ import {
   referenceFirst,
   trimNeighborhood,
 } from './neighborhoodTrim.ts'
+import { ucscSequenceName } from './sequenceNames.ts'
 
 import type { GeneIdentity } from './geneHub.ts'
-import type { DrilldownData } from './multiSyntenyDrilldown.ts'
 
 const INITIAL_SPECIES = 15
-
-// The chromosome as a reader names it: "chr17", or the accession of a sequence
-// NCBI has not placed
-function sequenceName(chromosome: string, refName: string) {
-  return /^unplaced|^unlocalized/i.test(chromosome)
-    ? refName
-    : /^[0-9A-Z]{1,3}$/.test(chromosome)
-      ? `chr${chromosome}`
-      : chromosome
-}
 
 const BUILD_NOTE =
   'A gene someone has looked at before lands in about a second; the first build of a gene takes 10–20 s of NCBI lookups and is then cached for everyone.'
 
 export default function GeneOrderSection({
   identity,
-  drilldown,
 }: {
   identity: GeneIdentity
-  drilldown: DrilldownData | undefined
 }) {
+  const drilldown = useDrilldown()
   const [anchorsParam, setAnchorsParam] = useUrlState(
     'anchors',
     String(DEFAULT_MAX_ANCHORS),
@@ -54,6 +44,7 @@ export default function GeneOrderSection({
     String(DEFAULT_FLANK_BP),
   )
   const [modeParam, setMode] = useUrlState('layout', 'ordinal')
+  const mode = modeParam === 'bp' ? 'bp' : 'ordinal'
   const maxAnchors = choice(ANCHOR_CHOICES, anchorsParam, DEFAULT_MAX_ANCHORS)
   const flankBp = choice(FLANK_CHOICES_BP, flankParam, DEFAULT_FLANK_BP)
   const { symbol, geneId, refTaxId } = identity
@@ -77,6 +68,9 @@ export default function GeneOrderSection({
     ([, g, r, a, f]) => getNeighborhood(g, r, { maxAnchors: a, flankBp: f }),
     { ...LIVE_QUERY, keepPreviousData: true },
   )
+  // A retry keeps the last error until its answer lands, 10-20 s for a gene not
+  // seen before, so while one runs the page says it is building instead.
+  const failure = isValidating ? undefined : error
   const current = error ? undefined : data
   const trimmed = useMemo(
     () => (current ? trimNeighborhood(current, maxRows) : undefined),
@@ -87,10 +81,8 @@ export default function GeneOrderSection({
     [trimmed],
   )
   const eligible = trimmed?.eligible ?? 0
-  const refGene = nb?.species
-    .find(sp => sp.taxonId === refTaxId)
-    ?.genes.find(g => g.anchorId === geneId)
   const refSpecies = nb?.species.find(sp => sp.taxonId === refTaxId)
+  const refGene = refSpecies?.genes.find(g => g.anchorId === geneId)
 
   const building = isValidating && (
     <p
@@ -104,7 +96,7 @@ export default function GeneOrderSection({
   const neighbors = (nb?.anchors.length ?? 1) - 1
   const windowHoldsFewer = !isValidating && neighbors < maxAnchors - 1
   const place = refGene
-    ? ` on ${refSpecies?.commonName ?? refSpecies?.scientificName ?? 'the reference'} ${sequenceName(refGene.chromosome, refGene.refName)}`
+    ? ` on ${refSpecies?.commonName ?? refSpecies?.scientificName ?? 'the reference'} ${ucscSequenceName(refGene)}`
     : ''
   const referenceAlone =
     current !== undefined &&
@@ -168,8 +160,8 @@ export default function GeneOrderSection({
             Spacing
             <span className="msv-modes">
               <button
-                className={modeParam !== 'bp' ? 'active' : ''}
-                aria-pressed={modeParam !== 'bp'}
+                className={mode === 'ordinal' ? 'active' : ''}
+                aria-pressed={mode === 'ordinal'}
                 onClick={() => {
                   setMode('ordinal')
                 }}
@@ -178,8 +170,8 @@ export default function GeneOrderSection({
                 even
               </button>
               <button
-                className={modeParam === 'bp' ? 'active' : ''}
-                aria-pressed={modeParam === 'bp'}
+                className={mode === 'bp' ? 'active' : ''}
+                aria-pressed={mode === 'bp'}
                 onClick={() => {
                   setMode('bp')
                 }}
@@ -192,13 +184,15 @@ export default function GeneOrderSection({
         </span>
       </div>
       <ErrorWithRetry
-        error={error}
+        error={failure}
         onRetry={() => {
           void mutate()
         }}
         className="ui-error"
       />
-      {!current && !error && <div className="msv-placeholder">{building}</div>}
+      {!current && !failure && (
+        <div className="msv-placeholder">{building}</div>
+      )}
       {current && building}
       {nb?.species.length === 0 &&
         !isValidating &&
@@ -224,7 +218,7 @@ export default function GeneOrderSection({
             neighborhood={nb}
             allSpecies={current.species}
             drilldown={drilldown}
-            mode={modeParam === 'bp' ? 'bp' : 'ordinal'}
+            mode={mode}
           >
             {eligible > INITIAL_SPECIES && (
               <button

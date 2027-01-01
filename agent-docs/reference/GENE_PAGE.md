@@ -27,12 +27,12 @@ Open work is in `agent-docs/ideas/ready/gene-page-served-by-the-lambda.md`.
   every section is keyed on its answer.
 - **A summary card**, a labelled facts grid in the shape of NCBI's summary box
   (Organism, Location as NCBI's map location, Also known as, See also), with
-  NCBI Gene, Ensembl (a symbol search, since the identity has no Ensembl id) and
-  taxonomy links. The gene's coordinates on the genome we host, and its JBrowse
-  launch, are not in the card: since 2026-11-20 they are the preview's first
-  row, shaded and tagged "reference · hg38", in the orthologs' own columns. The
-  card's Location line had mixed the band, monospace coordinates, a strand sign
-  and "on hg38" in one run of text.
+  NCBI Gene, Ensembl (the gene's own page where NCBI gives an `ENS…` id, else a
+  symbol search) and UniProt links. The gene's coordinates on the genome we
+  host, and its JBrowse launch, are not in the card: since 2026-11-20 they are
+  the preview's first row, shaded and tagged "reference · hg38", in the
+  orthologs' own columns. The card's Location line had mixed the band, monospace
+  coordinates, a strand sign and "on hg38" in one run of text.
 - **The ortholog section opens on the reference's row and a preview of eight
   orthologs**, model organisms first (`previewOrthologs`: `COMMON_TAX_RANK`
   members, filled from the reference's own clade and then the rest), with
@@ -63,8 +63,9 @@ All four flags are on in production.
 `/orthologs` (`OrthologsPage.tsx`) takes `?gene=&ref=` plus `scope=`, the clade
 NCBI is asked about, and draws the grouped table (`OrthologResultsTable.tsx`)
 with its filter, download, tick boxes and launch bar. `OrthologSection.tsx`
-draws both this table and `/gene`'s preview; passing `onScope` is what selects
-the table and the "Limit to" control.
+draws it with the "Limit to" control, and `OrthologPreview.tsx` draws `/gene`'s
+preview; each fetches for itself (`useOrthologs`, `useLineages`) and shares the
+loading, error and no-result lines (`OrthologStatus.tsx`).
 
 ## The gene-order page
 
@@ -124,6 +125,12 @@ the table and the "Limit to" control.
   TP53's 6,121) and `codingExtent.ts` maps their CDS onto the genome from one
   Datasets `product_report` POST per 1,000 genes. Asking for every ortholog
   would add about ten calls to TP53's build.
+- **A species keeps its place when NCBI merges its taxon.** Gene reports keep
+  the old id and the taxonomy subtree answers under the new one alone, so Rhea
+  pennata (8795, now 301542) drew as a species named "8795" below the sharks, in
+  four of seven genes' default rows, and stood alone under "Unclassified" on
+  `/orthologs`. `fetchSubtreeEdges` asks Taxonomy for the ids the subtree lacks,
+  and a row the tree still cannot name takes the gene report's name.
 - **The 447-way Cactus button went on 2026-10-15.** It opened a human-only
   base-level alignment unrelated to the genes drawn.
 - **The star launch is a link under the figure**, "Open <gene> in JBrowse across
@@ -166,7 +173,7 @@ and the page share one assembler. `neighborhoodClient.ts` names the endpoint
 (`ORTHOLOG_API`, the `/ortholog-set` route) and has no in-browser fallback: on a
 cache hit the figure's 15 calls are one request.
 
-The cache key is versioned on assembler behaviour (`PREFIX = 'neighborhood/v6'`
+The cache key is versioned on assembler behaviour (`PREFIX = 'neighborhood/v8'`
 in `src/index.ts`), so a resolver fix invalidates old entries instead of leaving
 wrong answers cached. v3 existed because human `TTN` had resolved to TTR; v4
 keeps the symbol's case, so fly `Dl` (Delta) and `dl` (dorsal) no longer share
@@ -174,10 +181,13 @@ an entry; v5 draws outlier glyphs over their coding exons; v6 reads every
 candidate neighbour (Datasets pages at 20 by default, which drew 6 of HBB's 11),
 drops readthrough loci and GeneIDs merged into the query, and searches a
 sequence by accession as well as by chromosome name, so a reference on an
-unplaced scaffold (Chinese hamster Tp53) gets its neighbours. An answer older
-than 30 days is served as it stands while a call of its own rebuilds it: TP53's
-differed from live NCBI in 12 of about 666 species after 37 days. A search that
-misses the query itself is an error, not a cached one-gene answer.
+unplaced scaffold (Chinese hamster Tp53) gets its neighbours; v7 ranks a symbol
+in any case before another gene's alias outside fly, and a pseudogene's alias
+last; v8 keeps the name and the tree place of a species NCBI has merged into
+another taxon. An answer older than 30 days is served as it stands while a call
+of its own rebuilds it: TP53's differed from live NCBI in 12 of about 666
+species after 37 days. A search that misses the query itself is an error, not a
+cached one-gene answer.
 
 The Lambda's 120 s timeout sits behind API Gateway's 29 s limit, so a slow cold
 miss would be a 504 the client retries once. It has not happened: over the 30

@@ -28,9 +28,9 @@ gene's ids; the rows' ids are still unused.
 
 **The figure ignores the table's clade scope.** "Limit to Birds" narrows the
 table, while the gene-order figure keeps sampling the whole tree around the
-reference (`trimNeighborhood`, `GeneOrderSection.tsx:73`). Filtering the figure
-needs the lineages of its species, because its tree is chain-collapsed and can
-lack the taxon id of the clade itself.
+reference (`trimNeighborhood`). Filtering the figure needs the lineages of its
+species, because its tree is chain-collapsed and can lack the taxon id of the
+clade itself.
 
 **The table and the figure do not share their results.** The neighborhood the
 figure draws has a row for nearly every table species, so the table could show a
@@ -38,5 +38,5 @@ per-row "k of N neighbours conserved" column (and sort by it), a link that
 scrolls to the figure row, or a small gene-order strip.
 
 **Ribbons stop at a gap.** A ribbon joins an anchor only between consecutive
-rows (`multiSyntenyLayout.ts:500`), so one row missing a gene breaks that gene's
-trace down the figure.
+rows (`layoutNeighborhood`), so one row missing a gene breaks that gene's trace
+down the figure.

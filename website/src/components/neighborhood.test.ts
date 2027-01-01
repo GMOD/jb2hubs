@@ -5,7 +5,6 @@ import {
   GeneNotFoundError,
   assembleNeighborhood,
   nearestNeighbours,
-  searchPlace,
 } from './neighborhood.ts'
 
 function report(
@@ -58,17 +57,6 @@ test('nearestNeighbours keeps protein-coding genes on the query sequence, neares
     ],
   )
   assert.equal(nearestNeighbours(reports, query, 1).length, 1)
-})
-
-test('an unplaced scaffold is searched by accession alone', () => {
-  assert.equal(
-    searchPlace('Unplaced Scaffold', 'NW_003613643.1'),
-    'NW_003613643.1[All+Fields]',
-  )
-  assert.equal(
-    searchPlace('17', 'NC_000017.11'),
-    '(17[chromosome]+OR+NC_000017.11[All+Fields])',
-  )
 })
 
 // the assembler Lambda answers this one with a 404 and any other failure a 502

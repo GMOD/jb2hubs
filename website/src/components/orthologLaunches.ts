@@ -159,7 +159,7 @@ export function pairwiseOrthologUrl(
 // Which synteny stack rows open flipped, so the ortholog points the same way in
 // every panel (BRCA1 is minus on hg38 chr17 and plus on chimp). The top row is
 // the frame, because the chain grows outward from a mid-stack reference and
-// anchoring there would flip more rows. fewer rows.
+// anchoring there would flip more rows.
 export function strandFlips(rows: OrthologResult[]) {
   const anchor = rows[0]?.strand ?? 1
   return rows.map(r => r.strand !== anchor)
@@ -321,18 +321,13 @@ export function sideBySideUrl(rows: OrthologResult[]) {
   const names = rows.map(r => genomeAssemblyName(r.assembly))
   return specUrl(
     mergeConfig(names),
-    rows.map((r, i) => {
-      const track = r.assembly.ucscDb
-        ? r.assembly.geneTrack
-        : `${r.assembly.accession}-ncbiGff`
-      return {
-        type: 'LinearGenomeView',
-        assembly: names[i],
-        loc: geneWindow(locusOf(r)),
-        highlight: geneHighlight(locusOf(r)),
-        ...panelTracks(track ?? ''),
-      }
-    }),
+    rows.map((r, i) => ({
+      type: 'LinearGenomeView',
+      assembly: names[i],
+      loc: geneWindow(locusOf(r)),
+      highlight: geneHighlight(locusOf(r)),
+      ...panelTracks(genomeGeneTrack(r.assembly) ?? ''),
+    })),
   )
 }
 

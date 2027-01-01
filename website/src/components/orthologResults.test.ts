@@ -15,7 +15,6 @@ import {
   buildOrthologResults,
   matchesQuery,
   orthologsToTsv,
-  sequenceLabel,
 } from './orthologResults.ts'
 import { knownTaxon, refLabel } from './referenceSpecies.ts'
 import { buildPairIndex } from './syntenyPairIndex.ts'
@@ -831,14 +830,4 @@ test('sideBySideUrl opens one view per row on the merged configs, each at its ge
       ],
     },
   ])
-})
-
-test('a scaffold or an unnamed sequence is labelled by its accession', () => {
-  assert.equal(sequenceLabel('17', 'NC_000017.11'), '17')
-  assert.equal(
-    sequenceLabel('Unplaced Scaffold', 'NW_026942049.1'),
-    'NW_026942049.1',
-  )
-  assert.equal(sequenceLabel('25 Unlocalized Scaffold', 'NW_1.1'), 'NW_1.1')
-  assert.equal(sequenceLabel(undefined, 'NW_2.1'), 'NW_2.1')
 })
