@@ -88,7 +88,7 @@ export const SPEC = {
   labels: {
     lengths: { show: false },
     loops: { show: false },
-    shares: { show: false },
+    haplotypes: { show: false },
     carriers: { show: false },
   },
   legend: { compact: true, counts: false },
