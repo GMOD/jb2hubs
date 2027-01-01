@@ -68,16 +68,17 @@ test('a row that is not aligned to the reference has its stretch stated by its t
       for (const [name, span] of Object.entries(spans ?? {})) {
         const [, contig, start, end] =
           /^(.+):(\d+)-(\d+)(?:\[rev\])?$/.exec(span) ?? []
-        const own = lines.flatMap(l =>
-          [l.slice(0, 4), l.slice(5, 9)].flatMap(([sequence, size, a, b]) =>
-            sequence === `${pansn(name)}#${contig}`
-              ? [[size, a, b].map(Number)]
-              : [],
-          ),
-        )
+        const own = lines
+          .flatMap(l => [
+            { sequence: l[0], from: Number(l[2]), to: Number(l[3]) },
+            { sequence: l[5], from: Number(l[7]), to: Number(l[8]) },
+          ])
+          .filter(({ sequence }) => sequence === `${pansn(name)}#${contig}`)
         assert.ok(own.length > 0, `${track.trackId}: ${name} on ${contig}`)
         assert.ok(
-          own.every(([, a, b]) => a! >= Number(start) - 1 && b! <= Number(end)),
+          own.every(
+            ({ from, to }) => from >= Number(start) - 1 && to <= Number(end),
+          ),
           `${track.trackId}: ${name}'s alignments run past ${span}`,
         )
       }
