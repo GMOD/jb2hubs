@@ -526,12 +526,13 @@ export const misreadIn = (dataset: PangenomeDataset, region: GraphRegion) =>
     }),
   )
 
-// Whether lanes read off the walks would pair the wrong copies in a window
+// The locus where lanes read off the walks would pair the wrong copies, if the
+// window touches one
 export const walkLanesWrongIn = (
   dataset: PangenomeDataset,
   region: GraphRegion,
 ) =>
-  dataset.loci.some(
+  dataset.loci.find(
     l =>
       l.walkLanesWrong &&
       l.chrom === region.chrom &&

@@ -123,7 +123,10 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
   {
     id: 'amy1',
     gene: 'AMY1',
-    fullName: 'Salivary amylase cluster',
+    // and the genes its lanes draw. AMY2B's own window has no change to plot,
+    // since its extra copies lie past the window's end
+    names: ['AMY1A', 'AMY1B', 'AMY1C', 'AMY2A', 'AMY2B', 'AMYP1'],
+    fullName: 'Amylase genes AMY1, AMY2A and AMY2B',
     // Holds the whole copy-number bubble (chr1:103,620,901-103,732,636 in the
     // v2.1 bubble index) and AMY1C, with no bubble crossing either edge. A cut
     // that starts inside a bubble draws its allele as a short arm.
@@ -133,16 +136,15 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // 64 records of 50 bp or more, the longest 1,456 bp: the copy-number
     // bubble's parent has no record.
     callsetBlank: true,
-    // Off the example list: the window fails a graph page's rule
-    // (PANGENOME_PAGES.md, "A graph page"). Its walks pair gene copies by
-    // graph node, wrongly, so the page opens the ribbon build's rows instead
+    // Its graph is a knot of 98 routes and its walks pair gene copies by graph
+    // node, wrongly, so the ribbon build's rows stand for it
     // (generatePangenomeAmy1Ribbons.ts, generatePangenomeAmy1Page.ts).
-    unlisted: true,
     walkLanesWrong: true,
     lanes: {
       trackId: 'hprc_amy1_ribbons',
       rows: AMY1_ROWS,
       title: 'One haplotype of each common arrangement',
+      alone: true,
       // rows about 50 px: at the display's 34 px the ribbons between rows
       // are too thin to follow
       rowHeight: 50,

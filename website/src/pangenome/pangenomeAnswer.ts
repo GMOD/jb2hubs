@@ -754,12 +754,19 @@ export const locusLanesOf = (
   { example }: Pick<RegionAnswer, 'example'>,
 ) => (example ? dataset.loci.find(l => l.id === example.id)?.lanes : undefined)
 
+// Those, or in a window typed over a locus whose walk lanes are wrong, that
+// locus's: its gene copies drawn rightly, beside the window's own rows. A
+// window too wide to list its rows gets none
+export const ownLanesIn = (dataset: PangenomeDataset, answer: RegionAnswer) =>
+  locusLanesOf(dataset, answer) ??
+  (answer.reading && walkLanesWrongIn(dataset, answer.region)?.lanes)
+
 export function lanesLaunch(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
   picked?: string,
 ) {
-  const own = locusLanesOf(dataset, answer)
+  const own = ownLanesIn(dataset, answer)
   if (own) {
     return locusLanesUrl(dataset, own)
   }
@@ -788,7 +795,7 @@ export function lanesFrameUrl(
   picked?: string,
   colours?: Readonly<Record<string, string>>,
 ) {
-  const own = locusLanesOf(dataset, answer)
+  const own = ownLanesIn(dataset, answer)
   return own
     ? locusLanesPageUrl(dataset, own)
     : lanesPageUrl(
@@ -810,14 +817,15 @@ export function syntenyLinkTitle(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
 ) {
-  return locusLanesOf(dataset, answer) ? OWN_SYNTENY_TITLE : ROWS_SYNTENY_TITLE
+  return ownLanesIn(dataset, answer) ? OWN_SYNTENY_TITLE : ROWS_SYNTENY_TITLE
 }
 
 // The lanes fold under an answer, and its header link. A locus with lanes of
 // its own shows them even where its rows are withheld (`withoutRows`); any
 // other window shows the walk lanes beside its rows, and where its changes
 // are not listed links to none. Their ribbons join haplotypes by graph node,
-// which pairs AMY1's gene copies wrongly, so a window over AMY1 shows none.
+// which pairs AMY1's gene copies wrongly, so a window over AMY1 shows that
+// locus's own lanes.
 export function lanesFold(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
@@ -836,7 +844,7 @@ export function lanesFold(
   if (answer.wrongCopy) {
     return undefined
   }
-  const own = locusLanesOf(dataset, answer)
+  const own = ownLanesIn(dataset, answer)
   if (own) {
     return {
       title: own.title,
@@ -846,9 +854,10 @@ export function lanesFold(
       expectedHeight: (own.rowHeight ?? lanePitch(true)) * own.rows.length,
       about: own.about,
       figure: own.figure,
-      alone: lanesAlone(own),
+      // they stand for their locus, not for a window typed over it
+      alone: lanesAlone(locusLanesOf(dataset, answer)),
       withoutRows: true,
-      // nothing else on the page to see, so it starts open
+      // what a visitor came to see, whether or not the window has rows below
       startsOpen: true,
     }
   }

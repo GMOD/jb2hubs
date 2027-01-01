@@ -42,7 +42,7 @@
 //       --site http://localhost:8701 --bucket http://localhost:8701/pangenome
 //       # AMY1's own lanes against a local stand-in for the bucket (below)
 //   node scripts/checkPangenomeLaunches.mjs --loci amy1-multiway
-//       # only AMY1's "Multiway synteny" link, as the config canary runs it
+//       # only AMY1's "Open in JBrowse" link, as the config canary runs it
 //
 // Some genes that no example names are opened too, as a reader types them (GENES):
 // one of 213 kb with rows and lanes, one of 493 kb, the widest that a page reads
@@ -70,14 +70,14 @@
 // page's config url to it, as a local server standing in for the bucket
 // needs.
 //
-// AMY1's "Multiway synteny" link (`--loci amy1-multiway`, and every run without
-// --loci) is read off AMY1's page on `--site`, as a reader would follow it, not
-// rebuilt here, and opened as it is. Its rows carry `rows.spans`, so the
-// reference lane's header reads the 250 kb the page frames (Kbp as the display
-// prints it), every row is drawn at the reference's scale, its width in px its
-// span over the reference's bp per px, and each row is labelled by its
-// haplotype alone: no change label. A site whose AMY1 page has no lanes fold,
-// or whose fold offers no link, fails.
+// AMY1's "Open in JBrowse" link (`--loci amy1-multiway`, and every run without
+// --loci), which opens its multiway plot, is read off AMY1's page on `--site`, as
+// a reader would follow it, not rebuilt here, and opened as it is. Its rows carry
+// `rows.spans`, so the reference lane's header reads the 250 kb the page frames
+// (Kbp as the display prints it), every row is drawn at the reference's scale, its
+// width in px its span over the reference's bp per px, and each row is labelled by
+// its haplotype alone: no change label. A site whose AMY1 page has no lanes fold,
+// or offers no link, fails.
 //
 import fs from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -801,6 +801,14 @@ const sameRows = (a, b) =>
   JSON.stringify(a.map(String).toSorted()) ===
   JSON.stringify(b.map(String).toSorted())
 
+const amy1Example = () => {
+  const example = pangenomeExamples(HPRC_DATASET).find(e => e.id === 'amy1')
+  if (!example) {
+    throw new Error("AMY1 is not on the human page's example list")
+  }
+  return example
+}
+
 async function checkAmy1() {
   const expected = amy1Expected(
     committed('ribbons-snapshot.tsv'),
@@ -808,10 +816,10 @@ async function checkAmy1() {
   )
   const anchor = hprcConfig.assemblies[0].name
   const lanes = expected.rows.map(r => assemblyOfRow(r, anchor))
-  const example = unlistedExamples(HPRC_DATASET).find(e => e.id === 'amy1')
+  const example = amy1Example()
   const answer = await regionAnswer(
     HPRC_DATASET,
-    [...pangenomeExamples(HPRC_DATASET), ...unlistedExamples(HPRC_DATASET)],
+    pangenomeExamples(HPRC_DATASET),
     example.region,
   )
   // the fold the page frames, as PangenomeRegionBox asks for it
@@ -922,7 +930,7 @@ async function checkAmy1() {
     problems.push(String(e).split('\n')[0])
   }
   await page.close()
-  // by its name: a locus off the list opens by name, not by its window
+  // by its name, as the menu opens it
   const opened = await checkAmy1Fold(example.label, fold.expectedHeight)
   problems.push(...opened.problems)
   notes.push(...opened.notes)
@@ -990,10 +998,10 @@ async function checkAmy1Fold(region, expectedHeight) {
   return { problems, notes }
 }
 
-// ------------------------------------------------- AMY1's Multiway link
+// ------------------------------------------------- AMY1's JBrowse link
 
-const { SYNTENY_LINK } =
-  await import('../website/src/pangenome/pangenomeComplex.ts')
+// What the page calls the link to lanes that stand for their locus
+const OPEN_LINK = 'Open in JBrowse'
 const AMY1_REFERENCE_HEADER = '250Kbp'
 // the words a change label is made of ("skips 6.4 kb · 217 haplotypes ·
 // HG00126#2", "No change of 1 kb"); a row labelled by its haplotype holds none
@@ -1006,7 +1014,7 @@ const SCALE_SLACK = 0.01
 async function checkAmy1Multiway() {
   const problems = []
   const notes = []
-  const example = unlistedExamples(HPRC_DATASET).find(e => e.id === 'amy1')
+  const example = amy1Example()
   const pageUrl = new URL(
     `/pangenomes/${HPRC_DATASET.id}/?region=${encodeURIComponent(example.label)}`,
     values.site,
@@ -1027,7 +1035,7 @@ async function checkAmy1Multiway() {
           a.textContent.trim().startsWith(label),
         )?.href,
       }),
-      SYNTENY_LINK,
+      OPEN_LINK,
     )
     if (!read.fold) {
       await page.close()
@@ -1040,7 +1048,7 @@ async function checkAmy1Multiway() {
     }
     href = read.href
     if (!href) {
-      problems.push(`${pageUrl.href}: no "${SYNTENY_LINK}" link`)
+      problems.push(`${pageUrl.href}: no "${OPEN_LINK}" link`)
     }
   } catch (e) {
     problems.push(`page ${pageUrl.href}: ${String(e).split('\n')[0]}`)
@@ -1376,7 +1384,7 @@ if (runAmy1) {
 }
 if (runAmy1Multiway) {
   const { problems, notes } = await checkAmy1Multiway()
-  const name = `hprc/amy1: the "${SYNTENY_LINK}" link`
+  const name = `hprc/amy1: the "${OPEN_LINK}" link`
   checked += 1
   console.log(`${problems.length ? 'FAIL' : 'ok  '} ${name}`)
   for (const p of problems) {

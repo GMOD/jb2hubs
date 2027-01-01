@@ -47,7 +47,9 @@
 // It opens some genes by name as well, as a reader types them (TYPED), each held
 // to what is said there that its page shows: nothing to plot (APOE), a graph alone
 // (GBA1), windows over 150 kb (EGFR, HTT, ESR1), GSTM1, whose graph alone is wrong and which has only lanes,
-// and pages that list no changes (ADAM6, NTAN1) or are too wide to read (DMD).
+// and pages that list no changes (ADAM6, NTAN1) or are too wide to read (DMD). AMY2B
+// opens AMY1's example, whose lanes draw it, and a window inside AMY1 has its own rows
+// under those lanes.
 //
 // On CFHR, RHD, HP, PRSS1, GSTT1 and CYP2D6, and on the typed genes that have lanes, it
 // also fails where the fold of haplotype lanes is not open on load, gives way to
@@ -134,8 +136,14 @@ const {
 const { graphRow } = await site('pangenomePanels.ts')
 const { groupName } = await site('pangenomeProse.ts')
 const { rowMembers } = await site('pangenomeMemberNames.ts')
-const { laneChanges, lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
-  await site('pangenomeAnswer.ts')
+const {
+  laneChanges,
+  lanesFold,
+  locusLanesOf,
+  ownLanesIn,
+  regionAnswer,
+  syntenyLanes,
+} = await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
 const { matchPx, pxIntoView } = await site(
   'laneInView.ts',
@@ -785,8 +793,9 @@ const WITHOUT_ROWS = {
   'hprc/srgap2': 'quiet',
 }
 
-// Genes that no example names, opened by name, each with what its page must show:
-// `rows` or one of the cases of WITHOUT_ROWS; a `graph`; `lanes`, open and drawn;
+// Genes that no example is labelled by, opened by name, and windows, which take an
+// `id`, each with what its page must show: `rows`, one of the cases of WITHOUT_ROWS, or
+// `own lanes`, those of the example that it opens; a `graph`; `lanes`, open and drawn;
 // and whether it `opens` JBrowse. Said here for the same reason
 const TYPED = {
   hprc: [
@@ -808,6 +817,15 @@ const TYPED = {
     // which 110 haplotypes skip and have on a stretch turned round
     { gene: 'NTAN1', shows: 'unlisted' },
     { gene: 'DMD', shows: 'wide' },
+    { gene: 'AMY1A', shows: 'own lanes', lanes: true },
+    { gene: 'AMY2B', shows: 'own lanes', lanes: true },
+    // whose walks pair the wrong gene copies, so its lanes are AMY1's own
+    {
+      id: 'amy1-window',
+      gene: 'chr1:103,640,000-103,700,000',
+      shows: 'rows',
+      lanes: true,
+    },
   ],
 }
 
@@ -815,7 +833,7 @@ const examples = [
   ...allExamples,
   ...unlistedExamples(DATASET).map(e => ({ ...e, unlisted: true })),
   ...(TYPED[DATASET.id] ?? []).map(typed => ({
-    id: typed.gene,
+    id: typed.id ?? typed.gene,
     region: typed.gene,
     unlisted: true,
     typed,
@@ -951,8 +969,10 @@ function checkTyped(
   seen,
   want,
 ) {
-  const { rows, quiet, nothing } = want
-  const is = nothing ?? (rows ? 'rows' : quiet ? 'quiet' : 'unlisted')
+  const { rows, quiet, nothing, own } = want
+  const is = own
+    ? 'own lanes'
+    : (nothing ?? (rows ? 'rows' : quiet ? 'quiet' : 'unlisted'))
   return [
     ...(is === shows
       ? []
@@ -1043,6 +1063,7 @@ async function expectedCase(example) {
   return {
     rows,
     quiet,
+    beside: ownLanesIn(DATASET, answer),
     graph: shown,
     line,
     // the page says of a graph beside rows, or alone, that it is not drawn
@@ -1192,14 +1213,9 @@ async function lanesOutcome(page) {
     )
 }
 
-async function checkOwn(page, own) {
+// A locus's own lanes, drawn with every row it names and no notice
+async function ownLanesDrawn(page, own) {
   const lanes = await lanesOutcome(page)
-  const seen = await answerState(page)
-  const figure = await page.evaluate(async src => {
-    const img = document.querySelector('figure.ui-locus-figure img')
-    await img?.decode().catch(() => undefined)
-    return img ? { src: img.src === src, width: img.naturalWidth } : undefined
-  }, own.figure?.src)
   const labels = own.rows.map(r => r.label ?? r.name)
   const drawn = await (
     await page.$('.ui-lanes-frame')
@@ -1216,14 +1232,38 @@ async function checkOwn(page, own) {
       }),
     )
   return [
-    ...(!own.figure || (figure?.src && figure.width > 0)
-      ? []
-      : [`its figure ${own.figure.src} is not drawn`]),
     ...(lanes === 'ready' ? [] : [`its lanes: ${lanes}`]),
     ...labels
       .filter(label => !drawn?.text.some(line => namesRow(line, label)))
       .map(label => `its lanes have no row "${label}"`),
     ...(drawn?.notices ?? []).map(n => `its lanes say "${n}"`),
+  ]
+}
+
+// The same over a window's own rows: open on load, and linked to
+async function checkBeside(page, own) {
+  const open = await page.$eval('.ui-lanes-fold', d => d.open)
+  const { synteny } = await answerState(page)
+  return [
+    ...(open ? [] : ['lanes: the fold is shut on load']),
+    ...(synteny ? [] : ['no link to Multiway synteny']),
+    ...(await ownLanesDrawn(page, own)),
+  ]
+}
+
+async function checkOwn(page, own) {
+  const lanes = await ownLanesDrawn(page, own)
+  const seen = await answerState(page)
+  const figure = await page.evaluate(async src => {
+    const img = document.querySelector('figure.ui-locus-figure img')
+    await img?.decode().catch(() => undefined)
+    return img ? { src: img.src === src, width: img.naturalWidth } : undefined
+  }, own.figure?.src)
+  return [
+    ...(!own.figure || (figure?.src && figure.width > 0)
+      ? []
+      : [`its figure ${own.figure.src} is not drawn`]),
+    ...lanes,
     ...(seen.opens ? [] : ['no "Open in JBrowse"']),
     ...(seen.rows > 0 || seen.graph
       ? ['draws rows or a graph of its walks beside its own lanes']
@@ -1742,7 +1782,10 @@ async function checkExample(example) {
       : []),
     ...(opened?.error ? [`opens with an error: ${opened.error}`] : []),
     ...(facts ? await checkGraph(page, example, opened, facts) : []),
-    ...((rows && LANES_FOLDS.includes(example.id)) || example.typed?.lanes
+    ...(want.beside && seen?.lanes ? await checkBeside(page, want.beside) : []),
+    ...(!want.own &&
+    !want.beside &&
+    ((rows && LANES_FOLDS.includes(example.id)) || example.typed?.lanes)
       ? await checkLanes(page, example)
       : []),
     ...(example.unlisted || listed.includes(example.id)

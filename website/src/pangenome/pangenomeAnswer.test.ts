@@ -515,13 +515,11 @@ test('the change check reads the walks at a locus whose own lanes stand for it',
     loci.find(l => l.id === 'amy2b')!.lanes
   assert.ok(lanes(DOG_DATASET.loci)?.figure)
   assert.equal(lanes(withWrongCopies(DOG_DATASET).loci), undefined)
-  // AMY1's lanes do not stand for it, so it keeps them, and SMN's do
   const { loci } = withWrongCopies(HPRC_DATASET)
-  assert.ok(HPRC_DATASET.loci.find(l => l.id === 'smn')!.lanes)
-  assert.deepEqual(
-    loci.filter(l => l.lanes).map(l => l.id),
-    ['amy1'],
-  )
+  for (const id of ['amy1', 'smn']) {
+    assert.ok(HPRC_DATASET.loci.find(l => l.id === id)!.lanes, id)
+  }
+  assert.ok(!loci.some(l => l.lanes))
 })
 
 test('the haplotypes misread at a locus are those of the windows touching it', () => {
@@ -608,17 +606,25 @@ test('a sequence name opens the sequence, not an example', async () => {
   }
 })
 
-test('AMY1, a locus off the list with lanes of its own, answers to its name before the gene lookup; AMY1A and HLA do not', () => {
+test('AMY1 and each gene its lanes draw answer with the AMY1 example before the gene lookup; HLA and a window do not', () => {
   const examples = pangenomeExamples(HPRC_DATASET)
-  assert.equal(exampleFor(examples, 'AMY1'), undefined)
-  assert.equal(featuredExample(HPRC_DATASET, examples, 'AMY1')?.id, 'amy1')
-  assert.equal(featuredExample(HPRC_DATASET, examples, 'amy1')?.id, 'amy1')
   for (const text of [
+    'AMY1',
+    'amy1',
     'AMY1A',
+    'AMY1B',
     'AMY1C',
-    'HLA',
-    'chr1:103,610,001-103,760,000',
+    'AMY2A',
+    'AMY2B',
+    'AMYP1',
   ]) {
+    assert.equal(
+      featuredExample(HPRC_DATASET, examples, text)?.id,
+      'amy1',
+      text,
+    )
+  }
+  for (const text of ['HLA', 'chr1:103,640,000-103,700,000']) {
     assert.equal(featuredExample(HPRC_DATASET, examples, text), undefined, text)
   }
   assert.equal(featuredExample(HPRC_DATASET, examples, 'CFHR')?.id, 'cfhr')

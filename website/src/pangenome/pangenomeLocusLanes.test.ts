@@ -340,7 +340,7 @@ test('a dataset names a folder of genes exactly where its config gives each hapl
   }
 })
 
-test('a window typed over AMY1 opens no lanes, since its walks pair the wrong copies, and one beside it opens the walk lanes', () => {
+test("a window typed over AMY1 opens that locus's own lanes, since its walks pair the wrong copies, and one beside it opens the walk lanes", () => {
   const over = withOneRow({
     ...answerFor(HPRC_DATASET, 'amy1'),
     example: undefined,
@@ -348,13 +348,22 @@ test('a window typed over AMY1 opens no lanes, since its walks pair the wrong co
   assert.equal(formatRegion(over.region), formatRegion(amy1))
   const { chrom, end } = over.region
   const inside = { ...over, region: { chrom, start: end - 1, end: end + 9000 } }
+  const ownLaunch = lanesLaunch(HPRC_DATASET, answerFor(HPRC_DATASET, 'amy1'))
   for (const answer of [over, inside]) {
-    assert.equal(
-      lanesFold(HPRC_DATASET, answer, { unplaced: false }),
-      undefined,
-    )
-    assert.equal(lanesLaunch(HPRC_DATASET, answer), undefined)
+    const fold = lanesFold(HPRC_DATASET, answer, { unplaced: false })
+    assert.ok(fold)
+    assert.equal(fold.title, own.title)
+    assert.equal(fold.launchUrl, ownLaunch)
+    // beside the window's own rows, not in their place
+    assert.equal(fold.alone, false)
+    assert.ok(fold.startsOpen)
+    assert.equal(lanesLaunch(HPRC_DATASET, answer), ownLaunch)
+    assert.equal(syntenyLinkTitle(HPRC_DATASET, answer), OWN_SYNTENY_TITLE)
   }
+  // a chromosome that holds AMY1 is too wide for its rows, and for these
+  const unread = { ...over, reading: undefined }
+  assert.equal(lanesFold(HPRC_DATASET, unread, { unplaced: false }), undefined)
+  assert.equal(lanesLaunch(HPRC_DATASET, unread), undefined)
   const beside = { ...over, region: { chrom, start: end, end: end + 9000 } }
   assert.ok(lanesFold(HPRC_DATASET, beside, { unplaced: false })?.launchUrl)
   assert.ok(lanesLaunch(HPRC_DATASET, beside))

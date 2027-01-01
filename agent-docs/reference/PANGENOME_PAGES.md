@@ -1089,17 +1089,17 @@ that joins strains drops a change they do not share to the base (`panelRows`).
 
 ### Off the example list
 
-AMY1, LPA, KIR, HLA / MHC and GYPA / GYPB fail a graph page's rule (LPA puts a
-quarter or more in no row, AMY1's graph folds to more nodes than the page draws,
-and HLA, KIR and GYPA / GYPB were cut too large to fold whole until they folded
-from runs on 2026-12-06), so they are `unlisted` for now. FLNA / EMD and FCGR
-were too, until Colin put them on the menu (2027-01-01): FLNA over a window of
-65 kb that its inversion fills, and FCGR with the lanes of its own that stand
-for it. A walk-rows page of a fixed panel was built for them on 2026-11-28 and
-dropped the same day; since 2026-12-11 every window with a map opens its walk
-lanes in a fold of their own (see "The haplotype lanes fold" below), and a row
-click still only lights the graph. A typed window over one of these loci still
-gets a map, but at LPA, and, where it folds, a graph.
+LPA, KIR, HLA / MHC and GYPA / GYPB fail a graph page's rule (LPA puts a quarter
+or more in no row, and HLA, KIR and GYPA / GYPB were cut too large to fold whole
+until they folded from runs on 2026-12-06), so they are `unlisted` for now. FLNA
+/ EMD and FCGR were too, until Colin put them on the menu (2027-01-01): FLNA
+over a window of 65 kb that its inversion fills, and FCGR with the lanes of its
+own that stand for it. AMY1, whose graph is a knot of 98 routes, is on the menu
+by the same rule as FCGR. A walk-rows page of a fixed panel was built for them
+on 2026-11-28 and dropped the same day; since 2026-12-11 every window with a map
+opens its walk lanes in a fold of their own (see "The haplotype lanes fold"
+below), and a row click still only lights the graph. A typed window over one of
+these loci still gets a map, but at LPA, and, where it folds, a graph.
 
 **An example has to show something significant (2026-12-30)**, by the rule in "A
 page without rows": cattle's BoLA class I and CATHL, mouse's H2-D, Nlrp1 and Mx1
@@ -1306,31 +1306,34 @@ cited allele (`topLane`).
 
 **A locus may name lanes of its own (`PangenomeLocus.lanes`,
 `pangenomeLocusLanes.ts`), and AMY1, C4, SMN and dog AMY2B do, among others.**
-At AMY1 its walks pair gene copies by graph node, wrongly, and its rows are
-withheld, so its example's fold and header link open `hprc_amy1_ribbons`
-instead: GRCh38 and the ribbon build's rows (`pangenomeAmy1Rows.ts`, generated
-from that build's `rows.tsv` by `generatePangenomeAmy1Page.ts`, which also
-writes the config's tracks and the files to host), each fixed to its stretch by
-`rows.spans` over a window as wide as the longest row. The 13 haplotypes are
-`rows.kept` and `rows.sort`; GRCh38 is the view's own row, named only in
-`rows.spans`, under the page's assembly name (`hg38`). The fold shows under the
-refused graph; the lanes page keeps every rows setting the page sends
+At AMY1 its walks pair gene copies by graph node, wrongly, and its graph is a
+knot, so its lanes stand for it (`alone`): its example shows `hprc_amy1_ribbons`
+and no graph, and "Open in JBrowse" opens the same rows: GRCh38 and the ribbon
+build's rows (`pangenomeAmy1Rows.ts`, generated from that build's `rows.tsv` by
+`generatePangenomeAmy1Page.ts`, which also writes the config's tracks and the
+files to host), each fixed to its stretch by `rows.spans` over a window as wide
+as the longest row. The 13 haplotypes are `rows.kept` and `rows.sort`; GRCh38 is
+the view's own row, named only in `rows.spans`, under the page's assembly name
+(`hg38`). The lanes page keeps every rows setting the page sends
 (`lanesConfig.ts`), and refuses a span naming neither a lane nor the reference.
 "AMY1" typed opens the example before the gene lookup (`featuredExample`), since
-NCBI files it as a synonym of AMY1A; AMY1A, or any other window typed over AMY1,
-gets its rows and no lanes (`walkLanesWrong`). It sets `rowHeight` to 50 rather
-than the display's 34 (`lanePitch`), so a reader can follow a band between rows:
-the lanes page reads it from its query's `rowheight`, the launch from the locus.
-The display shares the height as (H − 17)/(rows − ½), so the rows sit about 50.6
-px apart, not exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the
-lanes page to the committed data (`pangenomeAmy1Expected.ts`): the rows in
-rows.tsv's order, every span, each row's genes, the ribbons on each adjacent
-pair, no notice, and the served BEDs (rebuilt and compared byte for byte) and
-PAF (its lines against the snapshot; its sha256 against
+NCBI files it as a synonym of AMY1A, and so does each gene that its rows draw
+(`names`): AMY2B's own window has nothing to plot, as its extra copies lie past
+the window's end. A window typed over AMY1 shows these lanes too, over the
+window's own rows (`ownLanesIn`), in place of the walk lanes that would be wrong
+there (`walkLanesWrong`). It sets `rowHeight` to 50 rather than the display's 34
+(`lanePitch`), so a reader can follow a band between rows: the lanes page reads
+it from its query's `rowheight`, the launch from the locus. The display shares
+the height as (H − 17)/(rows − ½), so the rows sit about 50.6 px apart, not
+exactly 50. `pnpm check-pangenome-launches --loci amy1` holds the lanes page to
+the committed data (`pangenomeAmy1Expected.ts`): the rows in rows.tsv's order,
+every span, each row's genes, the ribbons on each adjacent pair, no notice, and
+the served BEDs (rebuilt and compared byte for byte) and PAF (its lines against
+the snapshot; its sha256 against
 `pangenome-config/amy1/amy1-ribbons.paf.sha256`, which the ribbon build writes
 and fails on, as it does the snapshot, so the CIGARs the snapshot leaves out are
 held too). It reads the hosted urls unless `--site` and `--bucket` name a local
-stand-in. `--loci amy1-multiway` opens the "Multiway synteny" link AMY1's page
+stand-in. `--loci amy1-multiway` opens the "Open in JBrowse" link AMY1's page
 offers, read off the page, on hosted main: the reference lane's header must read
 250Kbp, every row be drawn at the reference's scale (its px against its span),
 and no row show a change label. Without `rows.spans` in the link the header
