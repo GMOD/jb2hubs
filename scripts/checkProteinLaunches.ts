@@ -44,7 +44,10 @@ import { parseArgs } from 'node:util'
 import { fetchExperimentalStructures } from 'p2s_mapper'
 import { TimeoutError, launch } from 'puppeteer-core'
 
-import { examplesFor } from '../website/src/components/geneExamples.ts'
+import {
+  examplesFor,
+  shapeWords,
+} from '../website/src/components/geneExamples.ts'
 import {
   canonicalSequence,
   fetchGeneStructure,
@@ -69,7 +72,11 @@ import {
   residueConsequences,
 } from '../website/src/components/proteinLaunch.ts'
 import { PDB_ID } from '../website/src/components/proteinSession.ts'
-import { fetchOverlayModels } from '../website/src/components/speciesOverlay.ts'
+import {
+  fetchShapeChange,
+  shapeLine,
+} from '../website/src/components/shapeChange.ts'
+import { HttpError } from '../website/src/lib/fetchJson.ts'
 import { findChrome } from './findChrome.mjs'
 
 import type { ExampleFocus } from '../website/src/components/geneExamples.ts'
@@ -147,12 +154,11 @@ type Launch =
       expectStructure: boolean
       expectGeneTrack: boolean
       expectExact: boolean
-      // two where the canonical's model opens superposed on the isoform's, and
-      // one more for each species overlaid
+      // two where the canonical's model opens superposed on the isoform's, or
+      // where two entries are compared
       expectStructures: number
-      // the structures after the first are other species', so they map to the
-      // transcript without matching it
-      overlaid?: boolean
+      // PDB entries, which map to the transcript without matching all of it
+      crystals?: boolean
       // an inline alignment the session carries: the MsaView must come up
       // with this many rows, linked to the genome view
       expectMsaRows?: number
@@ -162,6 +168,8 @@ type Launch =
       // a focus the session opens on: the structure must hold a selection,
       // and when given, exactly these residues (letter and author number)
       expectSelection?: boolean
+      // those residues, on the translation
+      marked?: readonly { start: number; end: number }[]
       expectSelected?: string[]
       // an edit lights the residues it removes: at least this many
       expectSelectedAtLeast?: number
@@ -187,11 +195,16 @@ interface FocusCase {
 // say so.
 // What a chip's own PDB entry lights, by author number: 3KMD counts TP53 as
 // UniProt does, 1UWH counts BRAF on the old reference where V600E was V599E,
-// and 2HBS is sickle haemoglobin, Val6 counted from the mature chain.
+// 2HBS is sickle haemoglobin, Val6 counted from the mature chain, and 1QLP counts
+// antitrypsin from its mature chain too.
 const CHIP_SELECTS: Record<string, string[]> = {
   '3kmd': ['R248'],
   '1uwh': ['V599'],
   '2hbs': ['V6'],
+  '1qlp': ['E342'],
+  '6m0j': ['N501'],
+  '5uh6': ['S456'],
+  '4our': ['C357'],
 }
 
 const NUMBERING_CASES: Record<string, FocusCase[]> =
@@ -226,6 +239,26 @@ const NUMBERING_CASES: Record<string, FocusCase[]> =
       }
     : {}
 
+// InterPro refusing or stalling keeps no residue from opening on the page
+// (ProteinResults.tsx), so it fails none here: the launch's name says which
+// alignment it got. A domain is InterPro's to place, and does wait for it.
+function withoutInterPro<T>(
+  { residue }: ExampleFocus,
+  read: Promise<T>,
+  instead: () => T | Promise<T>,
+) {
+  return read.catch((e: unknown) => {
+    if (
+      residue &&
+      (e instanceof HttpError ||
+        (e instanceof Error && e.name === 'TimeoutError'))
+    ) {
+      return instead()
+    }
+    throw e
+  })
+}
+
 // A focused launch built the way the card builds it: the focus resolved
 // against InterPro (and PDBe, for a partner), the domain's Pfam seed as the
 // alignment when there is one, the complex as the structure when the focus is
@@ -239,7 +272,9 @@ async function focusedLaunch(
   { focus: preset, pdbId, selects, numberedAsUniProt }: FocusCase,
 ): Promise<Launch> {
   const { uniprotId } = structure
-  const regions = uniprotId ? await fetchInterProRegions(uniprotId) : []
+  const regions = uniprotId
+    ? await withoutInterPro(preset, fetchInterProRegions(uniprotId), () => [])
+    : []
   // the page's own rules for what a focus reads and opens (launchReads.ts)
   const reads = contactReads(
     preset,
@@ -274,7 +309,11 @@ async function focusedLaunch(
       resolveError: `the focus ${JSON.stringify(preset)} matched nothing`,
     }
   }
-  const alignment = await loadLaunchAlignment(structure, family)
+  const alignment = await withoutInterPro(
+    preset,
+    loadLaunchAlignment(structure, family),
+    () => loadLaunchAlignment(structure, undefined),
+  )
   const inputs = {
     structure,
     alignment,
@@ -306,6 +345,7 @@ async function focusedLaunch(
     expectMsaRows: alignment.rowCount,
     expectBuiltMsa: alignment.source.kind === 'built',
     expectSelection: !!plan.primary && !!plan.selection,
+    marked: plan.selection,
     expectSelected: consequence ? undefined : selects,
     expectSelectedAtLeast: consequence ? 10 : undefined,
     expectLettersOf: (
@@ -330,32 +370,34 @@ async function planWithBestEntry(inputs: Omit<LaunchInputs, 'choice'>) {
   return launchPlan({ ...inputs, choice, bestEntry })
 }
 
-// Mouse and zebrafish over the human model, as the page's `3 species` chip opens
-// them. TP53's three cores lie within 1.1 Å of each other.
-const OVERLAY_GENE = 'TP53'
-const OVERLAY_TAXA = [10090, 7955]
-
-async function overlaidLaunch(
+// A chip that compares two entries of the protein: both have to load and map, and
+// every site the page colors has to be one the plugin finds (it says in a notice
+// when none is).
+async function comparedLaunch(
   gene: string,
   structure: GeneStructure,
+  pair: readonly [string, string],
+  residue?: number,
 ): Promise<Launch> {
-  const overlay = (await fetchOverlayModels(structure)).filter(m =>
-    OVERLAY_TAXA.includes(m.taxId),
-  )
+  const change = await fetchShapeChange(structure.proteinSequence, pair)
   const plan = await planWithBestEntry({
     structure,
     alignment: undefined,
-    focus: undefined,
-    overlay,
+    focus: residue ? { kind: 'residue', position: residue } : undefined,
+    structureChoice: pair[0],
+    compared: { change, names: shapeWords(REF, gene, pair).names },
   })
   return {
-    name: `${gene} overlaid with ${overlay.map(m => `${m.species} ${m.uniprotId}`).join(' and ')}`,
+    name: `${gene}, ${pair.join(' against ')}: ${shapeLine(change)}`,
     url: retarget(plan.url),
     expectStructure: true,
     expectGeneTrack: !!structure.target.geneTrackId,
-    expectExact: plan.identical,
-    expectStructures: 1 + OVERLAY_TAXA.length,
-    overlaid: true,
+    expectExact: false,
+    expectStructures: 2,
+    crystals: true,
+    expectSelection: !!residue,
+    marked: plan.selection,
+    expectSelected: residue ? CHIP_SELECTS[pair[0]] : undefined,
   }
 }
 
@@ -415,9 +457,17 @@ for (const gene of genes) {
         ),
       )
     }
-    if (REF === 9606 && gene === OVERLAY_GENE) {
+    if (chip?.structure && chip.compare) {
       launches.push(
-        await orFailed(`${gene} overlaid`, overlaidLaunch(gene, structure)),
+        await orFailed(
+          `${gene} compared`,
+          comparedLaunch(
+            gene,
+            structure,
+            [chip.structure, chip.compare],
+            chip.focus?.residue,
+          ),
+        ),
       )
     }
   } catch (e) {
@@ -451,12 +501,11 @@ interface MsaReport extends ViewReport {
   rows: number
   connection?: { mapped: boolean; unmappedBecause?: string }
 }
-// The current selection has no report field, so it is still read off the
-// structure and located through `locateResidues`.
+// What the page marks is resolved through the structure's own mapping, as the
+// plugin resolves the marks and colors that name residues by transcript position.
 interface StructureState {
-  clickedStructureRanges?: { start: number; end: number }[]
   locateResidues?: (target: {
-    positions: { start: number; end: number }[]
+    transcriptResidues: readonly { start: number; end: number }[]
   }) => { structureLetter?: string; residue?: number }[] | undefined
 }
 interface ProteinViewState {
@@ -554,7 +603,7 @@ for (const launchSpec of launches) {
           throw e
         })
 
-      const state = await page.evaluate(() => {
+      const state = await page.evaluate(marked => {
         const { JBrowseRootModel: root }: JBrowseWindow = window
         const views = root?.session?.views ?? []
         const protein = views.find(v => v.type === 'ProteinView')
@@ -574,18 +623,18 @@ for (const launchSpec of launches) {
           protein: protein
             ? {
                 report: protein.report,
-                // every selected residue as its letter and author number
+                // every marked residue as its letter and author number
                 selected: (protein.structures ?? []).map(s =>
                   (
                     s.locateResidues?.({
-                      positions: s.clickedStructureRanges ?? [],
+                      transcriptResidues: marked,
                     }) ?? []
                   ).map(r => `${r.structureLetter ?? '?'}${r.residue ?? '?'}`),
                 ),
               }
             : undefined,
         }
-      })
+      }, launchSpec.marked ?? [])
 
       if (!settled) {
         const pending = [
@@ -682,7 +731,7 @@ for (const launchSpec of launches) {
             problems.push(
               `${other.label} never aligned onto its transcript (no mapping)`,
             )
-          } else if (!launchSpec.overlaid && !other.mapping.exactMatch) {
+          } else if (!launchSpec.crystals && !other.mapping.exactMatch) {
             problems.push(
               `${other.label} is the canonical's own model, but the plugin did not see an exact match`,
             )

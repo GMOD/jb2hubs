@@ -226,7 +226,7 @@ export function focusLabel(focus: Focus) {
       : `${region.name} ${span}`
 }
 
-const THREE_LETTER: Record<string, string> = {
+export const THREE_LETTER: Record<string, string> = {
   ALA: 'A',
   ARG: 'R',
   ASN: 'N',

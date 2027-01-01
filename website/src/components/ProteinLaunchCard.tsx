@@ -16,10 +16,12 @@ import {
   COLOR_LABELS,
   HUMAN,
   PDB_ID,
+  namesInPhrase,
 } from './proteinSession.ts'
 import { geneUrl } from './referenceSpecies.ts'
+import { NoShape } from './shapeChange.ts'
 
-import type { OverlayModel } from './speciesOverlay.ts'
+import type { ShapeChange } from './shapeChange.ts'
 import type { ExperimentalStructure } from 'p2s_mapper'
 
 // TP53 has 322 entries; past the first few the coverage is a peptide.
@@ -29,15 +31,18 @@ function entryText({ pdbId, start, end, resolution }: ExperimentalStructure) {
   return `PDB ${pdbId.toUpperCase()} · ${start}–${end}${resolution ? ` · ${resolution.toFixed(1)} Å` : ''}`
 }
 
-// Other species' models to lay over the structure. `models` is every species
-// that has one, once looked up; `taxa` is those asked for.
-export interface OverlayChoice {
-  models: OverlayModel[] | undefined
-  taxa: number[]
+// A second entry laid on the structure, to show what changes shape.
+export interface Comparison {
+  // the entry it is laid on, where the structure was named as one
+  base: string | undefined
+  // what the two are called, once a second is asked for
+  names: readonly [string, string] | undefined
+  ligands: readonly string[] | undefined
+  change: ShapeChange | undefined
   loading: boolean
   error: unknown
   onRetry: () => void
-  onChange: (taxa: number[]) => void
+  onChange: (pdbId: string | undefined) => void
 }
 
 // The launch, and what the page is for. Unless the reader picks one in
@@ -63,7 +68,7 @@ export default function ProteinLaunchCard({
   listing,
   listError,
   onRetryList,
-  overlay,
+  comparison,
   problem,
 }: {
   structure: GeneStructure
@@ -92,7 +97,7 @@ export default function ProteinLaunchCard({
   listing: boolean
   listError: unknown
   onRetryList: () => void
-  overlay: OverlayChoice
+  comparison: Comparison
   // why the residue a link or the gene box named is not in focus
   problem?: string
 }) {
@@ -106,9 +111,8 @@ export default function ProteinLaunchCard({
     residueEntry,
   })
   const { needsList } = choice
-  const overlaid =
-    overlay.models?.filter(m => overlay.taxa.includes(m.taxId)) ?? []
-  const overlayPending = overlay.taxa.length > 0 && overlay.loading
+  const { change, names, ligands } = comparison
+  const compared = change && names ? { change, names, ligands } : undefined
   const {
     model,
     complexIds,
@@ -128,14 +132,14 @@ export default function ProteinLaunchCard({
     bestEntry: experimental?.[0]?.pdbId,
     consequence,
     colorChoice,
-    overlay: overlaid,
+    compared,
   })
   const unplaced = !!focus && !residueSelection
   const absent = !!focus && residueSelection?.length === 0
   const { transcript } = structure
   const listFailed = needsList && !!listError
   const pending =
-    focusPending || (needsList && listing) || aligning || overlayPending
+    focusPending || (needsList && listing) || aligning || comparison.loading
 
   const listed = experimental?.slice(0, MAX_EXPERIMENTAL) ?? []
   const extra = [...complexIds, residueEntry ?? '', chosen]
@@ -220,7 +224,7 @@ export default function ProteinLaunchCard({
               </select>
             </label>
           )}
-          {primary && (
+          {primary && !compared && (
             <label className="pb-control">
               <span className="pb-control-label">Color</span>
               <select
@@ -241,40 +245,8 @@ export default function ProteinLaunchCard({
               </select>
             </label>
           )}
-          {primary && overlay.models?.length ? (
-            <div
-              className="pb-control"
-              role="group"
-              aria-labelledby="overlay-label"
-            >
-              <span
-                id="overlay-label"
-                className="pb-control-label"
-                title="AlphaFold models of NCBI's orthologs, laid over this structure"
-              >
-                Overlay
-              </span>
-              {overlay.models.map(m => (
-                <label
-                  key={m.taxId}
-                  className="pb-overlay-choice"
-                  title={`${m.symbol} · ${m.uniprotId} · ${Math.round((100 * m.same.size) / structure.proteinSequence.length)}% of residues the same`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={overlay.taxa.includes(m.taxId)}
-                    onChange={e => {
-                      overlay.onChange(
-                        e.target.checked
-                          ? [...overlay.taxa, m.taxId]
-                          : overlay.taxa.filter(t => t !== m.taxId),
-                      )
-                    }}
-                  />
-                  {m.species}
-                </label>
-              ))}
-            </div>
+          {comparison.base && (!names || comparison.error) ? (
+            <CompareForm onCompare={comparison.onChange} />
           ) : null}
           {!focus && proteinLength && !focusPending ? (
             <ResidueForm
@@ -308,7 +280,7 @@ export default function ProteinLaunchCard({
             Open in JBrowse ↗
           </a>
         )}
-        {focus && (
+        {focus && !compared && (
           <span
             className="pb-focus"
             title={
@@ -337,15 +309,14 @@ export default function ProteinLaunchCard({
             </button>
           </span>
         )}
-        {overlaid.length > 0 && primary && (
+        {compared && (
           <span className="pb-focus">
-            With {overlaid.map(m => m.species.toLowerCase()).join(' and ')}{' '}
-            overlaid ·{' '}
+            Compares {namesInPhrase(compared.names)} ·{' '}
             <button
               type="button"
               className="ui-linkbtn"
               onClick={() => {
-                overlay.onChange([])
+                comparison.onChange(undefined)
               }}
             >
               Clear
@@ -357,17 +328,16 @@ export default function ProteinLaunchCard({
       {problem ? (
         <p className="ui-note">{problem} Opens on the whole protein.</p>
       ) : null}
-      <ErrorWithRetry
-        error={overlay.error}
-        onRetry={overlay.onRetry}
-        className="ui-note"
-        context="The other species did not load"
-      />
-      {overlay.taxa.length > 0 && overlay.models && overlaid.length === 0 ? (
-        <p className="ui-note">
-          No other species asked for has an ortholog with a model to overlay.
-        </p>
-      ) : null}
+      {comparison.error instanceof NoShape ? (
+        <p className="ui-note">{comparison.error.message}</p>
+      ) : (
+        <ErrorWithRetry
+          error={comparison.error}
+          onRetry={comparison.onRetry}
+          className="ui-note"
+          context="The second structure did not load"
+        />
+      )}
       {(advanced || needsList) && (
         <ErrorWithRetry
           error={listError}
@@ -453,6 +423,42 @@ function ResidueForm({
           {error}
         </span>
       )}
+    </form>
+  )
+}
+
+// A PDB entry to lay on the one shown. Typed, because the entries worth
+// comparing are known from a paper: the page's list ranks entries by coverage,
+// and PDBe-KB's grouping of entries by shape files the estrogen receptor's
+// hormone-bound and tamoxifen-bound forms together.
+function CompareForm({ onCompare }: { onCompare: (pdbId: string) => void }) {
+  return (
+    <form
+      className="pb-control"
+      onSubmit={e => {
+        e.preventDefault()
+        const entry = new FormData(e.currentTarget).get('compare')
+        if (typeof entry === 'string') {
+          onCompare(entry.trim().toLowerCase())
+        }
+      }}
+    >
+      <span className="pb-control-label">Compare with</span>
+      <input
+        name="compare"
+        className="ui-input"
+        aria-label="PDB entry to compare with"
+        placeholder="PDB id, e.g. 3ERT"
+        pattern="\s*[0-9][A-Za-z0-9]{3}\s*"
+        title="A PDB id: a digit and three letters or digits"
+        required
+      />
+      <button
+        type="submit"
+        className="ui-btn-secondary"
+      >
+        Compare
+      </button>
     </form>
   )
 }

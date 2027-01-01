@@ -132,43 +132,37 @@ the page's busiest and slowest part, and superposition went with them, since the
 cartoon was where an ortholog was picked. The InterPro map shows the query's
 domains, and the NCBI or UniRef alignment shows conservation.
 
-**Other species open overlaid** (`speciesOverlay.ts`, 2026-12-31). Advanced's
-**Overlay** row, the `TP53 · 3 species` chip and `overlay=10090,7955` in the url
-each add a species' AlphaFold model to the ProteinView's `structures[]`, mapped
-to the query's own transcript, so the plugin lays it on the query by the
-residues the two align to the same positions. It needed no plugin change.
+**Two shapes of one protein** (`shapeChange.ts`, 2026-12-31). Advanced's
+**Compare with** box, the ESR1, ABL1 and SERPINA1 chips and `compare=3ert` in
+the url lay a second PDB entry on the first and color what sits elsewhere in it.
 
-- The species are human, mouse, chicken, frog and zebrafish, from one NCBI
-  ortholog request scoped to their taxa (about 20 KB a species), then UniProt
-  where NCBI names no Swiss-Prot entry, then AlphaFold. It is asked only with
-  Advanced open or a species asked for.
-- Only a species with a model is offered. Of 12 well-known human genes, 10 have
-  a mouse one; HBB has no one-to-one ortholog in NCBI's set, and BRCA2 is past
-  AlphaFold's length cap.
-- Each residue is colored by whether every species shown has the same amino acid
-  there (`speciesValues`, by end-to-end alignment), one color for the same and
-  one for a change or a gap. The plugin's `structure` field, a color per
-  species, names each by its accession in the key, which says nothing to a
-  reader.
-- TP53's mouse core lies 0.41 Å from the human one over 235 residues and the
-  zebrafish one 1.01 Å over 222; R248, R245 and R216 light together.
-- Each species on its own genome was booted by hand too (the merge API's hg38
-  and mm39, a genome view each, each structure's `connectedViewId` its own) and
-  maps and overlays as well. It was not built: a second genome view takes the
-  room of the alignment, and the overlay already shows what differs.
+- Other species did this for a day. They show nothing: p53's core is 0.4 Å apart
+  in human and mouse. A protein changes shape when something binds or cuts it.
+- The page reads both entries' Cα atoms from RCSB's ModelServer (60 KB each) and
+  fits them itself, since which residues moved has to be in the session before
+  the plugin has loaded anything. A residue has moved past 3 Å.
+- What stays put is drawn once. Only stretches going at least half as far as the
+  furthest are colored; the rest are loops that settled differently.
+- The pairs are picked by hand. PDBe-KB's grouping of entries by shape files the
+  estrogen receptor's hormone-bound and tamoxifen-bound forms together.
+- A residue in focus is marked on the first entry, and on both where it is part
+  of what moves. SERPINA1's Z variant shows why to ask: it sits where the cut
+  loop goes in. A mark on ABL1's T315 or H396 explained nothing and was left
+  out.
 
 **Two isoforms open superposed** (2026-11-11, ADR 0005). Where the launched
 isoform is not UniProt's canonical, AlphaFold folded both, and a RefSeq isoform
 spells the canonical (`GeneStructure.canonicalIsoform`), the ProteinView holds
 two `structures[]` entries: the isoform's model on the launched transcript, then
 the canonical's on the transcript that spells it (`superposedCanonical`). Each
-entry carries its own `feature`, `userProvidedTranscriptSequence` and
-`initialTranscriptResidues`, and the plugin superposes the second on the first.
-It needed no plugin change. The card says nothing about it.
+entry carries its own `feature`, `userProvidedTranscriptSequence` and marked
+residues, and the plugin superposes the second on the first. It needed no plugin
+change. The card says nothing about it.
 
 - With nothing focused, each model lights the residues the other isoform lacks
-  (`privateResidues`), so the session opens on what differs. Superposition alone
-  would not show it, since both models are entity 1 of separate files.
+  (`privateResidues`) in pink, so the session opens on what differs.
+  Superposition alone would not show it, since both models are entity 1 of
+  separate files.
 - A focus lights its residue on each isoform that has it: the canonical's by the
   focus's own number, the launched one's through the codon map below. An edit's
   lost residues go back to the canonical the same way.
@@ -193,10 +187,11 @@ reads the mapping and not the fit.
 
 ## Other launch options, and where each is decided
 
-- **Variant tracks.** `pickVariantTracks` in `genomeTarget.ts` opens
+- **Variant tracks.** `pickVariantTracks` in `genomeTarget.ts` finds
   `<db>-clinvarMain` and `<db>-alphaMissense` where the config has them (hg38
-  and hg19 today), the pairing the paper's BRAF V600 case study uses. They are
-  always on, and the reader can close them in JBrowse.
+  and hg19 today), and one opens only with the structure colored by it
+  (`COLOR_TRACKS`). Until 2026-12-31 both opened on every human gene, and Colin
+  found it "completely unclear if they are loaded for a reason".
 - **Isoform.** The session opens the representative transcript, and the seed's
   query row is cut from that transcript's translation. The msaview plugin maps
   the row's residues to codons by position. The page has no isoform picker;
@@ -237,6 +232,29 @@ The ClinVar and AlphaMissense tracks depend on a file this repo generates.
 the full config lists. A launch that opens ClinVar alone means `alphamissense`
 dropped out of that list.
 
+### One thing in pink
+
+Colin said on 2026-12-31 that every example looked messy. What the launch is
+about is now in one pink in the genome, the alignment and the structure
+(`MARK_COLOR`), and everything else is pale.
+
+- One residue is a `sphere` mark and a genome highlight; a stretch is a color on
+  the cartoon and a track of its exons. Both are named by transcript position,
+  so they fall on every copy whatever an entry counts from. The plugin's own
+  selection zooms in until the structure is its side chains.
+- A PDB entry opens with this protein in one pale blue, ligands gold and the
+  rest grey (`mappedChain`), where the plugin gives every chain a bright color.
+- AlphaFold's colors are its own but for "very low", grey instead of orange: on
+  FOXP2 or MYC the long unplaced loops were all one saw. Hiding those residues
+  was tried and leaves scraps floating in space.
+- `EntryView` is for an entry the plugin's defaults would show badly: a camera,
+  some of its chains, or `deposited` for the whole file. **2HBS needs the whole
+  file**: its first biological assembly is one hemoglobin, and the sickle
+  contact (chain H's Val6, 4 Å from Phe85 and Leu88 of chain B) is between two.
+  The cameras were found by trying directions over a sphere for the one with
+  least in front of the site.
+- The session is named for what it opens on (`HBB · Sickle variant E6V`).
+
 ## A slow or refusing service holds up only what needs it
 
 On 2026-12-31 InterPro answered most human proteins with a 408 or not at all for
@@ -249,7 +267,9 @@ its Domains lane is InterPro's.
 - A residue's launch waits `INTERPRO_WAIT_MS` (5 s) for InterPro, then opens
   beside the orthologs, which are asked for meanwhile. A late answer still draws
   the domains and brings the seed. The same limit holds for the seed, which is
-  InterPro's too.
+  InterPro's too, and for either one failing: on 2026-12-31 InterPro answered
+  404 for seeds it has (PF00870, then 200 on a retry), and a residue opened with
+  no alignment at all.
 - A domain a chip or link names is the focus itself, so it is waited for to the
   end.
 
@@ -318,17 +338,16 @@ when a chip's preset names a partner. Both services number their coordinates on
 the UniProt canonical sequence.
 
 **A focus** (`Focus` in `proteinFeatures.ts`) is a region of the map, or a
-residue typed into the box. The card sends it as the plugin's
-`initialTranscriptResidues`, 1-based residues of the launched translation, and
-the plugin maps those onto whichever structure opens through its pairwise
-alignment. One numbering therefore serves an AlphaFold model, a PDB fragment and
-haemoglobin's crystals, whose chains count from the mature protein (Glu7 of the
-translation is residue 6 in 2HHB and 1A00). An interface focus sends the contact
-runs the map draws (`residueRuns`, which bridges gaps of up to two residues),
-instead of one span from its first contact to its last. TP53's 165 homo-oligomer
-contacts make 15 runs totalling 201 residues between 17 and 356 (PDBe,
-2026-09-25), where the span would be 340. 3TS8, the entry it opens, lights those
-it resolves.
+residue typed into the box. The session marks it by 1-based residues of the
+launched translation ("One thing in pink"), and the plugin maps those onto
+whichever structure opens through its pairwise alignment. One numbering
+therefore serves an AlphaFold model, a PDB fragment and haemoglobin's crystals,
+whose chains count from the mature protein (Glu7 of the translation is residue 6
+in 2HHB and 1A00). An interface focus sends the contact runs the map draws
+(`residueRuns`, which bridges gaps of up to two residues), instead of one span
+from its first contact to its last. TP53's 165 homo-oligomer contacts make 15
+runs totalling 201 residues between 17 and 356 (PDBe, 2026-09-25), where the
+span would be 340. 3TS8, the entry it opens, lights those it resolves.
 
 The map's regions and a typed residue are numbered on the UniProt canonical.
 `GeneStructure.canonical` holds the canonical as UniProt serves it, because a
@@ -510,13 +529,10 @@ re-read the seed and its tree.
 
 ### Quieter sessions
 
-The genome view opens without its overview bar and gridlines
-(`hideHeaderOverview`, `showGridlines: false`) and reads a minus-strand gene
-5′→3′. The card hides the protein view's pairwise panel (`showAlignment: false`)
-when the structure is the translation's own fold, because an identity alignment
-is a row of matches with nothing to read; the same panel on a crystal or another
-isoform shows which residues are missing. The reader cannot turn either setting
-off, and each only removes things from the screen.
+The genome view opens without its overview bar (`hideHeaderOverview`), with
+plain exons, and reads a minus-strand gene 5′→3′. The protein view's pairwise
+panel, the alignment's domain colors and its second conservation bar are off;
+JBrowse's menus have all three.
 
 ### What the card shows by default
 
@@ -571,6 +587,10 @@ monomer cannot show what the residue does:
   is 49.
 - 2HBS has sickle haemoglobin's Val6 in the fibre contact between tetramers.
 
+Three chips of other species name one for the same reason: 6M0J has Spike's N501
+on ACE2, 5UH6 has rifampicin beside rpoB's Ser450, and 4OUR has the pigment
+PHYB's Cys357 holds.
+
 A human chip's residue preset would light the wrong residue in another species,
 so `geneExamples.ts` defines separate chips per species.
 
@@ -590,11 +610,12 @@ offers the search in human.
 
 The page opens on a showcase row across species (`showcaseExamples`): TP53, HBB
 and NOTCH1, then rpoB · M. tuberculosis, S · SARS-CoV-2, let-60 · C. elegans,
-CSN2 · cattle and PHYB · Arabidopsis, each one of its species' chips. A chip
-switches the species and stays in the row. A second row, "More in <species>:",
-holds the other chips of the species on screen. Advanced changes neither row.
-Colin said on 2026-10-12 that choosing a species before seeing a showcase
-example was odd, and that "TB" did not read as tuberculosis.
+MSTN · cattle and PHYB · Arabidopsis, each one of its species' chips. CSN2 gave
+its place to MSTN on 2026-12-31: casein has no fold, so it opened on a string. A
+chip switches the species and stays in the row. A second row, "More in
+<species>:", holds the other chips of the species on screen. Advanced changes
+neither row. Colin said on 2026-10-12 that choosing a species before seeing a
+showcase example was odd, and that "TB" did not read as tuberculosis.
 
 On 2026-10-11 three research passes brought the non-human chips with a residue
 focus to 56 of 97, each checked against the canonical sequence and against what
@@ -646,8 +667,14 @@ longer on offer, and a new submission, a chip included, starts the url over.
 
 A focused residue gets one line under the map, and the rest of what is known
 sits behind "More about residue 7", a closed `<details>`. Colin called the facts
-written out in full "a wall of text" on 2026-10-11. `residueHeadline` picks the
-line from the first of these that applies:
+written out in full "a wall of text" on 2026-10-11.
+
+A chip whose picture was set up by hand has its own line (`shows` in
+`geneExamples.ts`), which says what each color is, for a reader who does not
+read structures; HBB's database line, "Hb S; at heterozygosity confers
+resistance to malaria", does not say what is on screen. It shows for the chip's
+own launch alone (`exampleShows`). Otherwise `residueHeadline` picks the line
+from the first of these that applies:
 
 - UniProt's note on the substitution the chip names, in the chip's numbering:
   HBB's "E6V — Sickle cell disease; Hb S; at heterozygosity confers resistance
@@ -778,18 +805,16 @@ link:
   first and last coding exons are not offered.
 
 The link sets `edit=stop|skip` on the residue focus (`Focus`, `ExampleFocus`,
-the url). The session opens on the residues **lost** as
-`initialTranscriptResidues`, the Open button says so ("Opens on the 181 residues
-a stop at R213 removes"), and the map shades them on its ruler. Lost residues
-count on the launched translation and go to the session unmapped. The page maps
-them onto the canonical with `translationRanges` for the sentence, the domain
-names and the shade, and leaves the range out where none of them maps.
+the url). The session marks the residues **lost**, the Open button says so
+("Opens on the 181 residues a stop at R213 removes"), and the map shades them on
+its ruler. Lost residues count on the launched translation and go to the session
+unmapped. The page maps them onto the canonical with `translationRanges` for the
+sentence, the domain names and the shade, and leaves the range out where none of
+them maps.
 
-The page lights what is lost instead of what survives because the plugin frames
-the selection: the camera lands on the removed domain, where the surviving fold
-would fill the frame and single out nothing. No chip presets an edit yet. DMD
-exon 51 was rejected because no structure the page would open covers residues
-near 2,400.
+The page marks what is lost instead of what survives, which would color most of
+the fold and single out nothing. No chip presets an edit yet. DMD exon 51 was
+rejected because no structure the page would open covers residues near 2,400.
 
 ## Any residue opens the entry that shows it
 

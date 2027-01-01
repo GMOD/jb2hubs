@@ -2,6 +2,7 @@ import assert from 'node:assert'
 import { test } from 'node:test'
 
 import {
+  exampleShows,
   examplesFor,
   focusFromParams,
   focusToParams,
@@ -76,13 +77,34 @@ test("showcaseExamples: every showcase chip is one of its species' own", () => {
   }
 })
 
-test("furtherExamples: the species' other chips, and the one that overlays species", () => {
+test("furtherExamples: the species' other chips, and the ones that compare two shapes", () => {
   assert.deepEqual(
     furtherExamples(9606).map(e => [e.symbol, e.tag]),
     [
       ['BRAF', undefined],
-      ['TP53', '3 species'],
+      ['ESR1', 'tamoxifen'],
+      ['ABL1', 'imatinib'],
+      ['SERPINA1', 'sprung trap'],
     ],
   )
   assert.ok(!furtherExamples(83332).some(e => e.symbol === 'rpoB'))
+})
+
+test('exampleShows: a chip’s sentence, for its own launch alone', () => {
+  const sickle = { residue: 7 }
+  assert.match(
+    exampleShows(9606, 'HBB', { focus: sickle, structure: '2hbs' }) ?? '',
+    /pink/,
+  )
+  // another entry, another residue, a stop there: another picture
+  for (const opens of [
+    { focus: sickle },
+    { focus: { residue: 8 }, structure: '2hbs' },
+    { focus: { residue: 7, edit: 'stop' as const }, structure: '2hbs' },
+  ]) {
+    assert.equal(exampleShows(9606, 'HBB', opens), undefined)
+  }
+  // a comparison is its two entries
+  assert.equal(exampleShows(9606, 'ESR1', { structure: '1gwr' }), undefined)
+  assert.ok(exampleShows(9606, 'ESR1', { structure: '1gwr', compare: '3ert' }))
 })

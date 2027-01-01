@@ -8,6 +8,9 @@
 // sees the tool do something recognisable.
 
 import { type Edit, EDITS } from './editConsequence.ts'
+import { PDB_ID } from './proteinSession.ts'
+
+import type { EntryView } from './proteinSession.ts'
 
 // A curated gene chip: the symbol, and why someone might want to look at it.
 export interface Example {
@@ -80,20 +83,10 @@ export function focusToParams(
   }
 }
 
-// The overlaid species as a search param, `overlay=10090,7955`.
-export function overlayToParams(taxa: number[], params: URLSearchParams) {
-  if (taxa.length > 0) {
-    params.set('overlay', taxa.join(','))
-  } else {
-    params.delete('overlay')
-  }
-}
-
-export function overlayFromParams(params: URLSearchParams) {
-  return (params.get('overlay') ?? '')
-    .split(',')
-    .map(Number)
-    .filter(t => Number.isInteger(t) && t > 0)
+// The second PDB entry of a comparison, `compare=3ert`.
+export function compareFromParams(params: URLSearchParams) {
+  const pdbId = params.get('compare')?.toLowerCase()
+  return pdbId && PDB_ID.test(pdbId) ? pdbId : undefined
 }
 
 const MAX_LABEL = 60
@@ -134,10 +127,21 @@ export interface ProteinExample extends Example {
   // the PDB entry that shows what the focus does, where the AlphaFold monomer
   // cannot: the DNA a residue reaches into, the crystal contact it makes
   structure?: string
-  // taxa whose models open over the structure
-  overlay?: number[]
+  // how `structure` is drawn, where the plugin's own view would hide the point:
+  // 2VJ3's rod of three repeats is end on, and 2HBS's first assembly is one
+  // hemoglobin, where the sickle residue's place is in the next
+  view?: EntryView
+  // a second PDB entry, with the protein in another shape than in `structure`,
+  // and what the two are called
+  compare?: string
+  shapes?: readonly [string, string]
+  // what is bound in each, at its site in the entry
+  ligands?: readonly string[]
   // what the chip says beside the symbol
   tag?: string
+  // what there is to see once it opens, by color, for a reader who does not read
+  // structures. The page says it in place of the databases' line.
+  shows?: string
 }
 
 const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
@@ -148,6 +152,8 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     {
       symbol: 'TP53',
       note: 'Tumour suppressor — R248, a cancer hotspot that reaches into the DNA',
+      shows:
+        'Four copies of p53 grip the DNA. R248, the cancer hotspot in pink, is where each one touches it.',
       focus: { residue: 248, residueLabel: 'Cancer hotspot R248' },
       structure: '3kmd',
     },
@@ -159,23 +165,79 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     },
     {
       symbol: 'HBB',
-      note: 'β-globin — E6V, sickle cell, and the α/β interface it does not touch',
+      note: 'β-globin — sickle cell’s E6V, which sticks one hemoglobin to the next',
+      shows:
+        'Two hemoglobins side by side. The sickle variant, in pink, sits in a pocket of the next one, which is how they chain into fibers.',
       focus: { residue: 7, residueLabel: 'Sickle variant E6V (residue 7)' },
+      // chain H's Val6 lies 4 Å from Phe85 and Leu88 of chain B, in the other
+      // tetramer (Harrington et al. 1997, J Mol Biol 272:398)
       structure: '2hbs',
+      view: {
+        assembly: 'deposited',
+        camera: {
+          position: [21.5, 107.5, -124],
+          target: [21.5, 47, 40],
+          up: [0.82, -0.53, -0.2],
+        },
+      },
     },
     {
       symbol: 'NOTCH1',
       note: 'EGF-repeat array — EGF12, where Delta and Jagged bind',
+      shows:
+        'Three of Notch’s 36 EGF repeats. The pink one is where its partners Delta and Jagged bind.',
       // EGF12's O-fucosylated T466 contacts the ligand (Luca et al. 2015,
       // Science 347:847, doi:10.1126/science.1261093; Taylor et al. 2014,
       // PNAS 111:7290, doi:10.1073/pnas.1319683111)
       focus: { pfam: 'PF00008', start: 452 },
+      // repeats 11-13 alone; the model is 2,555 residues, most of them loose
+      structure: '2vj3',
+      view: {
+        camera: {
+          position: [53, -108.7, 0.4],
+          target: [-11.2, 6.6, -21.2],
+          up: [-0.87, -0.49, 0.11],
+        },
+      },
     },
+    // Shiau et al. 1998, Cell 95:927: helix 12 covers the hormone, and with
+    // tamoxifen lies in the groove the coactivator would take
     {
-      symbol: 'TP53',
-      tag: '3 species',
-      note: 'Human, mouse and zebrafish p53 overlaid — blue where all three have the same amino acid, orange where one differs',
-      overlay: [10090, 7955],
+      symbol: 'ESR1',
+      tag: 'tamoxifen',
+      note: 'Estrogen receptor — what tamoxifen does to its shape',
+      shows:
+        'With estrogen, the last helix closes over the hormone (blue). With tamoxifen it swings into the groove the receptor’s helpers bind (orange), which switches it off.',
+      structure: '1gwr',
+      compare: '3ert',
+      shapes: ['With estrogen', 'With tamoxifen'],
+      ligands: ['A:600', 'A:600'],
+    },
+    // dasatinib binds the active kinase (Tokarski et al. 2006, Cancer Res
+    // 66:5790), imatinib the inactive one
+    {
+      symbol: 'ABL1',
+      tag: 'imatinib',
+      note: 'Leukemia kinase — two drugs that bind it in two shapes',
+      shows:
+        'Dasatinib binds the kinase switched on (blue). Imatinib holds it switched off, with its activation loop folded in (orange).',
+      structure: '2gqg',
+      compare: '2hyy',
+      shapes: ['With dasatinib', 'With imatinib'],
+      ligands: ['A:501', 'A:600'],
+    },
+    // the Z variant is E366K of the precursor, E342K in the literature (Lomas et
+    // al. 1992, Nature 357:605)
+    {
+      symbol: 'SERPINA1',
+      tag: 'sprung trap',
+      note: 'α1-antitrypsin — a trap that springs when it is cut',
+      shows:
+        'Intact, the loop sticks up (blue). Once a protease cuts it, it snaps into the sheet (orange). The Z variant, in pink, sits where it goes in, and makes molecules link up and clog the liver.',
+      focus: { residue: 366, residueLabel: 'Z variant E342K (residue 366)' },
+      structure: '1qlp',
+      compare: '7api',
+      shapes: ['Intact', 'Cut'],
     },
   ],
   10090: [
@@ -300,7 +362,9 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     },
     {
       symbol: 'MSTN',
-      note: 'Myostatin — double-muscling in Belgian Blue',
+      note: 'Myostatin — C313Y, which gives Piedmontese cattle double muscles',
+      shows:
+        'Myostatin tells muscle to stop growing. The variant in pink breaks it, and Piedmontese cattle grow double muscles.',
       focus: {
         residue: 313,
         residueLabel: 'Piedmontese double-muscling variant C313Y',
@@ -399,6 +463,8 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     {
       symbol: 'let-60',
       note: 'Ras orthologue — vulval induction',
+      shows:
+        'The worm’s Ras, an on-off switch in growth signals. The variant in pink jams it on, and the worm grows extra vulvae.',
       focus: { residue: 13, residueLabel: 'Multivulva allele G13E (n1046)' },
     },
     { symbol: 'unc-54', note: 'Muscle myosin heavy chain' },
@@ -448,8 +514,19 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     {
       symbol: 'PHYB',
       note: 'Phytochrome B — red-light photoreceptor',
+      shows:
+        'A plant’s red-light sensor. The cysteine in pink holds the pigment, in gold, that catches the light.',
       focus: { residue: 357, residueLabel: 'Bilin-attachment cysteine C357' },
+      // one copy of the dimer, turned so that the pigment is in front
       structure: '4our',
+      view: {
+        chains: ['A'],
+        camera: {
+          position: [-54.5, 29.7, 205.6],
+          target: [17.5, 60.2, 312.6],
+          up: [-0.39, 0.92, 0],
+        },
+      },
     },
   ],
   // Bacteria, fungi and viruses. A bacterial or viral gene has no transcript
@@ -527,11 +604,24 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     {
       symbol: 'rpoB',
       note: 'RNA polymerase β — S450L, rifampicin resistance',
+      shows:
+        'The antibiotic rifampicin, in gold, in its pocket. S450, in pink, touches it, and tuberculosis that changes it resists the drug.',
       // UniProt's P9WGY9 starts six codons before the RefSeq protein the
       // literature counts from, so the map's Ser456 is the papers' S450
       focus: {
         residue: 456,
         residueLabel: 'Rifampicin-resistance variant S450L (residue 456)',
+      },
+      // with rifampicin, 2.6 Å from Ser456 (Lin et al. 2017, Mol Cell 66:169),
+      // and the polymerase's other five chains and the DNA left out
+      structure: '5uh6',
+      view: {
+        chains: ['C'],
+        camera: {
+          position: [124.5, 3.2, 101.1],
+          target: [-16, 2.1, 20.6],
+          up: [0.01, -1, 0],
+        },
       },
     },
     {
@@ -602,11 +692,22 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
     {
       symbol: 'S',
       note: 'Spike — N501Y, in the ACE2-binding motif of Alpha and Omicron',
+      shows:
+        'The tip of the spike, in blue, on ACE2, its receptor on human cells, in grey. N501, in pink, is where the two touch.',
       // N501Y raises the receptor-binding domain's affinity for ACE2 (Starr
       // et al. 2020, Cell 182:1295, doi:10.1016/j.cell.2020.08.012). D614G,
       // the chip before, says nothing on the page: its story is a contact
       // between protomers, in a 22 MB partner list the page does not read.
       focus: { residue: 501, residueLabel: 'ACE2-binding variant N501Y' },
+      // the domain on ACE2 (Lan et al. 2020, Nature 581:215)
+      structure: '6m0j',
+      view: {
+        camera: {
+          position: [-34.6, -135.1, 19.6],
+          target: [-26.8, 18.2, -13.6],
+          up: [0.99, -0.02, 0.16],
+        },
+      },
     },
     {
       symbol: 'N',
@@ -660,9 +761,7 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
 export function furtherExamples(taxId: number): ShowcaseExample[] {
   return examplesFor(taxId)
     .filter(
-      e =>
-        !!e.overlay?.length ||
-        !SHOWCASE.some(s => s.taxId === taxId && s.symbol === e.symbol),
+      e => !SHOWCASE.some(s => s.taxId === taxId && s.symbol === e.symbol),
     )
     .map(e => ({ ...e, taxId }))
 }
@@ -671,6 +770,54 @@ export function furtherExamples(taxId: number): ShowcaseExample[] {
 // mean nothing there, and a chip's residue preset would light the wrong one.
 export function examplesFor(taxId: number): ProteinExample[] {
   return EXAMPLES_BY_TAXON[taxId] ?? []
+}
+
+// A chip's view of its entry, for whatever launch opens that entry of the gene.
+export function chipView(taxId: number, symbol: string, pdbId: string) {
+  return examplesFor(taxId).find(
+    e => e.symbol === symbol && e.structure === pdbId,
+  )?.view
+}
+
+// What a chip's launch shows, for a page or a link that opens just that launch.
+export function exampleShows(
+  taxId: number,
+  symbol: string,
+  {
+    focus,
+    structure,
+    compare,
+  }: Pick<ProteinExample, 'focus' | 'structure' | 'compare'>,
+) {
+  return examplesFor(taxId).find(
+    e =>
+      e.symbol === symbol &&
+      e.structure === structure &&
+      e.compare === compare &&
+      e.focus?.residue === focus?.residue &&
+      e.focus?.pfam === focus?.pfam &&
+      e.focus?.start === focus?.start &&
+      focus?.edit === undefined,
+  )?.shows
+}
+
+// What a comparison calls its two entries: the chip's words, which a link to it
+// does not carry, else the entries' ids.
+export function shapeWords(
+  taxId: number,
+  symbol: string,
+  [a, b]: readonly [string, string],
+): {
+  names: readonly [string, string]
+  ligands?: readonly string[]
+} {
+  const chip = examplesFor(taxId).find(
+    e => e.symbol === symbol && e.structure === a && e.compare === b,
+  )
+  return {
+    names: chip?.shapes ?? [`PDB ${a.toUpperCase()}`, `PDB ${b.toUpperCase()}`],
+    ligands: chip?.ligands,
+  }
 }
 
 // The chips the page opens with, across species: a showcase a reader should
@@ -683,7 +830,7 @@ const SHOWCASE: { taxId: number; symbol: string; species?: string }[] = [
   { taxId: 83332, symbol: 'rpoB', species: 'M. tuberculosis' },
   { taxId: 2697049, symbol: 'S', species: 'SARS-CoV-2' },
   { taxId: 6239, symbol: 'let-60', species: 'C. elegans' },
-  { taxId: 9913, symbol: 'CSN2', species: 'cattle' },
+  { taxId: 9913, symbol: 'MSTN', species: 'cattle' },
   { taxId: 3702, symbol: 'PHYB', species: 'Arabidopsis' },
 ]
 

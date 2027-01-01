@@ -11,6 +11,9 @@ import {
   blockBounds,
   collapsedLoc,
 } from './geneStructure.ts'
+import { residueSpans } from './isoformCodons.ts'
+
+import type { Camera, ShapeChange } from './shapeChange.ts'
 
 // Mirrors @jbrowse/core's toUrlSafeB64 (deflate + url-safe unpadded base64) so
 // jbrowse-web's `encoded-` loader inflates it back.
@@ -90,15 +93,36 @@ export interface SuperposedIsoform {
   source: StructureSource
   transcript: Transcript
   proteinSequence: string
-  initialTranscriptResidues?: readonly ResidueRange[]
+  // what of it is marked, on its own translation
+  marked?: readonly ResidueRange[]
 }
 
-// Names given to residues of the translation by the page, 1-based, and the color
-// of each name, in the order the key lists them.
-export interface ResidueNames {
-  title: string
-  values: Record<string, string>
-  colors: readonly (readonly [name: string, color: string])[]
+// Two entries of the protein in place of one structure, as shapeChange.ts lays
+// them: the name of each, and where the residues both resolve are in it.
+export interface ComparedShapes {
+  change: ShapeChange
+  names: readonly [string, string]
+  // what is bound in each, at its site (`A:600`): named by component, every copy in
+  // the crystal would draw
+  ligands?: readonly string[]
+}
+
+// Where an entry is seen from, in its own coordinates, and what of it is drawn:
+// the plugin opens the first biological assembly, `deposited` is the whole file,
+// where the point is how two assemblies touch, and `chains` is some of it, by
+// author id, where the rest would stand in front.
+export interface EntryView {
+  camera?: Camera
+  assembly?: 'deposited'
+  chains?: string[]
+}
+
+// The two names inside a phrase: `with estrogen / with tamoxifen`, an entry's id
+// as it is.
+export function namesInPhrase(names: readonly [string, string]) {
+  return names
+    .map(n => (n.startsWith('PDB ') ? n : n.toLowerCase()))
+    .join(' / ')
 }
 
 interface SessionOptions {
@@ -106,26 +130,25 @@ interface SessionOptions {
   // calls the gene's sequence, and which gene track to draw under the exons
   structure: GeneStructure
   primary?: StructureSource
-  initialTranscriptResidues?: readonly ResidueRange[]
+  // what the launch is about, on the launched translation: in one color in every
+  // view, where the plugin's own selection would zoom in until the structure was
+  // its side chains
+  marked?: readonly ResidueRange[]
+  markName?: string
   superposed?: SuperposedIsoform
-  // other species' models, mapped to the same transcript as `primary` and laid
-  // on it
-  overlay?: readonly StructureSource[]
+  // opens instead of `primary`, without the alignment, which says nothing about
+  // a change of shape
+  compared?: ComparedShapes
+  // how the entry is drawn, where the plugin's own view would not do
+  view?: EntryView
   msa?: MsaSource
-  // The structure view's pairwise alignment panel. Off when the structure was
-  // folded from the translation, since an identity alignment has nothing to read
-  showAlignment?: boolean
-  // The field the structure is colored by, unset for the plugin's own chain
-  // and element colors. See `STRUCTURE_COLORS`.
-  colorField?: StructureColor
-  // names the page gives the residues, which color every structure in place of
-  // `colorField`
-  residueNames?: ResidueNames
+  color?: ColorChoice
 }
 
 // The protein3d fields a session colors a structure by, as its
 // `encoding.color.field` names them, a spelling protein3d 2.0 introduced.
 const STRUCTURE_COLORS = [
+  'mappedChain',
   'plddt',
   'alphaMissense',
   'clinvarPathogenicCount',
@@ -133,13 +156,21 @@ const STRUCTURE_COLORS = [
 
 export type StructureColor = (typeof STRUCTURE_COLORS)[number]
 
+// The track of what each color reads, by the end of its id. One opens only
+// beside a structure in its color, where a reader can see why it is there.
+const COLOR_TRACKS: Partial<Record<ColorChoice, string>> = {
+  alphaMissense: '-alphaMissense',
+  clinvarPathogenicCount: '-clinvarMain',
+}
+
 export const HUMAN = 9606
 
-export type ColorChoice = StructureColor | 'default' | 'species'
+export type ColorChoice = StructureColor | 'default' | 'marked'
 
 export const COLOR_LABELS: Record<ColorChoice, string> = {
+  marked: 'What this opens on',
   default: 'Chain and element',
-  species: 'What differs between species',
+  mappedChain: 'This protein, the rest grey',
   plddt: 'AlphaFold confidence (pLDDT)',
   alphaMissense: 'AlphaMissense pathogenicity',
   clinvarPathogenicCount: 'ClinVar pathogenic variants',
@@ -152,24 +183,26 @@ export const COLOR_LABELS: Record<ColorChoice, string> = {
 export function colorsFor({
   predicted,
   isoformModel,
-  overlaid,
+  stretch,
   taxId,
 }: {
   predicted: boolean
   isoformModel: boolean
-  // whether other species' models are laid over the structure
-  overlaid: boolean
+  // whether it opens on more than one residue, which a color can show
+  stretch: boolean
   taxId: number
 }): ColorChoice[] {
   return [
-    ...(overlaid ? (['species'] as const) : []),
+    ...(stretch ? (['marked'] as const) : []),
     'default',
     ...STRUCTURE_COLORS.filter(c =>
       c === 'plddt'
         ? predicted
-        : c === 'alphaMissense'
-          ? taxId === HUMAN && !(predicted && isoformModel)
-          : taxId === HUMAN,
+        : c === 'mappedChain'
+          ? !predicted
+          : c === 'alphaMissense'
+            ? taxId === HUMAN && !(predicted && isoformModel)
+            : taxId === HUMAN,
     ),
   ]
 }
@@ -199,13 +232,25 @@ function connectedFeature(transcript: Transcript) {
 
 type Feature = ReturnType<typeof connectedFeature>
 
-// The coding exons back to back, a minus-strand gene read 5'->3', and less
-// on screen than a default genome view: no overview bar, no gridlines.
+// Plain exons: coloring each by reading frame put red, green and blue on a page
+// whose colors otherwise say something.
+const GENE_COLOR = { encoding: { color: { value: '#8b94a3' } } }
+
+// RefSeq Select holds one transcript a gene, which needs a row and its name;
+// other gene tracks stack every isoform and keep the height they come with.
+function geneTrack(trackId: string) {
+  return trackId.endsWith('ncbiRefSeqSelect')
+    ? { trackId, height: 60, ...GENE_COLOR }
+    : { trackId, ...GENE_COLOR }
+}
+
+// The coding exons back to back, a minus-strand gene read 5'->3', without the
+// overview bar, which would show a dozen slivers of a chromosome.
 function linearGenomeView(
   transcript: Transcript,
   cds: Transcript['cds'],
   assembly: string,
-  tracks: string[],
+  tracks: (string | { trackId: string; height?: number })[],
 ) {
   const loc = collapsedLoc(
     { refName: transcript.refName, cds },
@@ -214,9 +259,7 @@ function linearGenomeView(
   return {
     id: `lgv-${transcript.geneName}`,
     type: 'LinearGenomeView',
-    colorByCDS: true,
     hideHeaderOverview: true,
-    showGridlines: false,
     assembly,
     loc,
     tracks,
@@ -248,6 +291,11 @@ function msaView(
       encoding: { fill: { scale: { scheme: 'percent_identity_dynamic' } } },
     },
     labels: { align: 'right' },
+    // NCBI's domains fill the rows with colors that hide which columns agree;
+    // the page's map and the view's own menu have them
+    showDomains: false,
+    // the same bars again, over residue properties rather than letters
+    tracks: { 'property-conservation': { show: false } },
     treeAreaWidth: 200,
   }
   switch (source.kind) {
@@ -319,28 +367,232 @@ function structureKey(source: StructureSource) {
   return 'pdbId' in source ? source.pdbId.toLowerCase() : source.uniprotId
 }
 
-interface MappedStructure {
-  source: StructureSource
-  feature: Feature
-  proteinSequence: string
-  initialTranscriptResidues?: readonly ResidueRange[]
+const MARK_COLOR = '#d6006c'
+const PROTEIN_COLOR = '#9db7d5'
+const OTHER_COLOR = '#dcdcd8'
+
+export const isOneResidue = (ranges: readonly ResidueRange[]) =>
+  ranges.length === 1 && ranges[0]!.start === ranges[0]!.end
+
+// A residue as solid atoms, which show at any zoom and over any color, by its
+// position on the transcript: on every copy of the protein, whatever the entry
+// counts from.
+function residueMark(structure: number, position: number, name: string) {
+  return {
+    mark: 'sphere',
+    structure,
+    filter: [{ field: 'position', equal: position }],
+    encoding: { color: { value: MARK_COLOR, name } },
+  }
 }
 
-// The plugin's `lookup` step makes a column of the names, and the color reads
-// it. A residue of an overlaid species that the query lacks has no name.
-function namedColoring({ title, values, colors }: ResidueNames) {
+// What the launch is about: one residue as a mark, a stretch in the cartoon's
+// own color, where no other color was picked.
+function markDrawing(
+  structures: readonly MappedStructure[],
+  name: string,
+  geneName: string,
+  color: ColorChoice,
+) {
+  const marked = structures.flatMap(({ marked: ranges = [] }, structure) =>
+    ranges.length > 0 ? [{ ranges, structure }] : [],
+  )
+  return marked.length === 0
+    ? {}
+    : marked.every(m => isOneResidue(m.ranges))
+      ? {
+          marks: marked.map(({ ranges, structure }) =>
+            residueMark(structure, ranges[0]!.start, name),
+          ),
+        }
+      : color !== 'marked'
+        ? {}
+        : {
+            transform: [
+              {
+                type: 'lookup',
+                from: {
+                  values: marked.flatMap(({ ranges, structure }) =>
+                    ranges.flatMap(({ start, end }) =>
+                      Array.from({ length: end - start + 1 }, (_, i) => ({
+                        position: start + i,
+                        structure,
+                        part: name,
+                      })),
+                    ),
+                  ),
+                },
+                fields: ['part'],
+                default: geneName,
+              },
+            ],
+            encoding: {
+              color: {
+                field: 'part',
+                scale: {
+                  domain: [name, geneName],
+                  range: [MARK_COLOR, PROTEIN_COLOR],
+                  invalid: OTHER_COLOR,
+                },
+                legend: { title: 'Structure', invalid: 'Other' },
+              },
+            },
+          }
+}
+
+function fieldColor(field: StructureColor, geneName: string) {
+  switch (field) {
+    // this protein in one quiet color and everything with it in grey, where the
+    // plugin gives every chain a bright color of its own
+    case 'mappedChain':
+      return {
+        field,
+        scale: {
+          domain: ['mapped', 'ligand', 'other'],
+          range: [PROTEIN_COLOR, '#d9c27a', OTHER_COLOR],
+          names: [geneName, 'Ligand', 'Other'],
+        },
+        legend: { title: 'Structure' },
+      }
+    // AlphaFold's own colors, but its orange for what it could not place: those
+    // are the long loops around a fold, and in orange they are all one sees of
+    // FOXP2 or MYC
+    case 'plddt':
+      return {
+        field,
+        scale: {
+          type: 'threshold',
+          domain: [50, 70, 90],
+          range: [OTHER_COLOR, '#ffdb13', '#65cbf3', '#0053d6'],
+          names: [
+            'Very low (< 50)',
+            'Low (50–70)',
+            'Confident (70–90)',
+            'Very high (≥ 90)',
+          ],
+        },
+      }
+    default:
+      return { field }
+  }
+}
+
+interface MappedStructure {
+  source: StructureSource
+  // author ids of the chains drawn, all of them when unset
+  chains?: string[]
+  // and which of their residues
+  filter?: { field: string; equal: string }[]
+  // `deposited` for the file's own chains, where the first biological assembly
+  // can repeat one (3ERT's makes a dimer of its one chain)
+  assembly?: 'deposited'
+  feature: Feature
+  proteinSequence: string
+  marked?: readonly ResidueRange[]
+}
+
+const SAME_PLACE = 'Same in both'
+const SHAPE_COLORS = ['#1f6fc4', '#e8740c', '#e4e4e0']
+
+// The first structure whole, and of the second only what sits elsewhere in it,
+// so that what is the same is drawn once. Each has its color where they part,
+// keyed by site, since the two share every position. A residue only one of them
+// resolves is given no name. A marked residue is on the first, and on the second
+// too where it is part of what moves.
+function shapeDrawing(
+  { change, names, ligands = [] }: ComparedShapes,
+  residue: number | undefined,
+  markName: string,
+) {
+  const moves = (p: number) => change.main.some(r => r.start <= p && p <= r.end)
   return {
-    transform: [{ type: 'lookup', from: { values }, as: 'named' }],
+    transform: [
+      {
+        type: 'lookup',
+        from: {
+          key: 'site',
+          values: change.shapes.flatMap(({ sites }, structure) =>
+            [...sites].map(([position, site]) => ({
+              site,
+              structure,
+              shape: moves(position) ? names[structure] : SAME_PLACE,
+            })),
+          ),
+        },
+        fields: ['shape'],
+      },
+    ],
     encoding: {
       color: {
-        field: 'named',
-        scale: {
-          domain: colors.map(([name]) => name),
-          range: colors.map(([, color]) => color),
-        },
-        legend: { title },
+        field: 'shape',
+        scale: { domain: [...names, SAME_PLACE], range: SHAPE_COLORS },
+        legend: { title: 'Changes shape', invalid: 'Seen in one only' },
       },
     },
+    marks: [
+      ...ligands.map((site, structure) => ({
+        site,
+        structure,
+        mark: 'stick',
+        encoding: { color: { value: SHAPE_COLORS[structure] } },
+      })),
+      ...(residue === undefined
+        ? []
+        : change.shapes.flatMap(({ sites }, structure) =>
+            sites.has(residue) && (structure === 0 || moves(residue))
+              ? [residueMark(structure, residue, markName)]
+              : [],
+          )),
+    ],
+    camera: change.camera,
+    silhouettes: { show: true },
+  }
+}
+
+// The exons that code for some residues, as a track of the session's own. The
+// genome view's highlights are for one residue: the plugin also draws each as
+// sticks on the structure.
+function residueTrack(
+  name: string,
+  color: string,
+  assembly: string,
+  parts: { transcript: Transcript; ranges: readonly ResidueRange[] }[],
+) {
+  const spans = new Map(
+    parts.flatMap(({ transcript, ranges }) =>
+      ranges.flatMap(range =>
+        residueSpans(transcript, range).map(
+          span =>
+            [
+              `${span.start}-${span.end}`,
+              {
+                ...span,
+                uniqueId: `part-${span.start}-${span.end}`,
+                refName: transcript.refName,
+                name:
+                  range.start === range.end
+                    ? String(range.start)
+                    : `${range.start}–${range.end}`,
+              },
+            ] as const,
+        ),
+      ),
+    ),
+  )
+  return {
+    type: 'FeatureTrack',
+    trackId: 'marked-residues',
+    name,
+    assemblyNames: [assembly],
+    adapter: { type: 'FromConfigAdapter', features: [...spans.values()] },
+    displays: [
+      {
+        type: 'LinearBasicDisplay',
+        displayId: 'marked-residues-display',
+        height: 50,
+        encoding: { color: { value: color } },
+      },
+    ],
   }
 }
 
@@ -351,30 +603,49 @@ function proteinView(
   geneName: string,
   structures: MappedStructure[],
   {
-    showAlignment,
-    colorField,
-    residueNames,
-  }: Pick<SessionOptions, 'showAlignment' | 'colorField' | 'residueNames'>,
+    color,
+    compared,
+    camera,
+    markName,
+  }: {
+    color: ColorChoice
+    compared: ComparedShapes | undefined
+    camera: Camera | undefined
+    markName: string
+  },
 ) {
+  const field = STRUCTURE_COLORS.find(c => c === color)
+  const marked = structures[0]?.marked
   return {
     id: `protein-${geneName}-${structures.map(s => structureKey(s.source)).join('-')}`,
     type: 'ProteinView',
-    height: 500,
+    // what a laptop's window has under JBrowse's own bars
+    height: 560,
     zoomToBaseLevel: false,
-    ...(showAlignment === false ? { showAlignment: false } : {}),
-    ...(residueNames
-      ? namedColoring(residueNames)
-      : colorField
-        ? { encoding: { color: { field: colorField } } }
-        : {}),
+    // the sequence panel repeats the alignment beside it, over UniProt's rows
+    showAlignment: false,
+    ...(compared
+      ? shapeDrawing(
+          compared,
+          marked && isOneResidue(marked) ? marked[0]?.start : undefined,
+          markName,
+        )
+      : {
+          ...(field
+            ? { encoding: { color: fieldColor(field, geneName) } }
+            : {}),
+          ...markDrawing(structures, markName, geneName, color),
+          ...(camera ? { camera } : {}),
+        }),
+    occlusion: { show: true },
     structures: structures.map(s => ({
       ...s.source,
+      ...(s.chains ? { chains: s.chains } : {}),
+      ...(s.filter ? { filter: s.filter } : {}),
+      ...(s.assembly ? { assembly: s.assembly } : {}),
       feature: s.feature,
       userProvidedTranscriptSequence: s.proteinSequence,
       connectedViewId: `lgv-${geneName}`,
-      ...(s.initialTranscriptResidues?.length
-        ? { initialTranscriptResidues: s.initialTranscriptResidues }
-        : {}),
     })),
   }
 }
@@ -383,8 +654,12 @@ function proteinView(
 // left, the structure on the right (app-core's WorkspaceLayoutMixin).
 // jbrowse ignores a session-level `init: {direction, children}` and stacks the
 // views in one column. The fixed ids cannot collide with the random ones
-// jbrowse mints.
-export function sideBySideLayout(leftIds: string[], rightId: string) {
+// jbrowse mints. `left` is the left side's share, in percent.
+export function sideBySideLayout(
+  leftIds: string[],
+  rightId: string,
+  left: number,
+) {
   return {
     useWorkspaces: true,
     activePanelId: 'panel-left',
@@ -395,13 +670,13 @@ export function sideBySideLayout(leftIds: string[], rightId: string) {
       children: [
         {
           id: 'panel-left',
-          size: 58,
+          size: left,
           tabs: [{ id: 'tab-left', viewIds: leftIds }],
           activeTabId: 'tab-left',
         },
         {
           id: 'panel-right',
-          size: 42,
+          size: 100 - left,
           tabs: [{ id: 'tab-right', viewIds: [rightId] }],
           activeTabId: 'tab-right',
         },
@@ -413,13 +688,13 @@ export function sideBySideLayout(leftIds: string[], rightId: string) {
 export function buildSessionUrl({
   structure,
   primary,
-  initialTranscriptResidues,
+  marked,
+  markName = 'Marked',
   superposed,
-  overlay = [],
+  compared,
+  view,
   msa,
-  showAlignment = true,
-  colorField,
-  residueNames,
+  color = 'marked',
 }: SessionOptions) {
   const { target, uniprotId, proteinSequence } = structure
   // The config's own name for the sequence, not NCBI's. Displayed-region
@@ -435,6 +710,27 @@ export function buildSessionUrl({
     primary && superposed
       ? { ...superposed, transcript: named(superposed.transcript) }
       : undefined
+  const colorTrack = compared ? undefined : COLOR_TRACKS[color]
+  const oneResidue = marked && isOneResidue(marked) ? marked[0] : undefined
+  const stretches = [
+    { transcript, ranges: marked ?? [] },
+    ...(beside?.marked
+      ? [{ transcript: beside.transcript, ranges: beside.marked }]
+      : []),
+  ].filter(p => p.ranges.length > 0 && !isOneResidue(p.ranges))
+  const residueTracks = compared?.change.main.length
+    ? [
+        residueTrack(
+          `Changes shape: ${namesInPhrase(compared.names)}`,
+          // neither structure's color, since it marks both
+          '#555',
+          target.assemblyName,
+          [{ transcript, ranges: compared.change.main }],
+        ),
+      ]
+    : !compared && stretches.length > 0
+      ? [residueTrack(markName, MARK_COLOR, target.assemblyName, stretches)]
+      : []
   // both isoforms' exons, or the one private to the superposed isoform falls
   // outside the collapsed view
   const lgv = linearGenomeView(
@@ -442,22 +738,45 @@ export function buildSessionUrl({
     [...transcript.cds, ...(beside?.transcript.cds ?? [])],
     target.assemblyName,
     [
-      ...(target.geneTrackId ? [target.geneTrackId] : []),
-      ...target.variantTrackIds,
+      ...(target.geneTrackId ? [geneTrack(target.geneTrackId)] : []),
+      ...residueTracks.map(t => t.trackId),
+      ...target.variantTrackIds.filter(
+        id => colorTrack && id.endsWith(colorTrack),
+      ),
     ],
   )
-  const alignment = msa
-    ? msaView(transcript, feature, msa, uniprotId, proteinSequence)
-    : undefined
-  const protein = primary
+  const alignment =
+    msa && !compared
+      ? msaView(transcript, feature, msa, uniprotId, proteinSequence)
+      : undefined
+  const opened: Omit<MappedStructure, 'feature' | 'proteinSequence'>[] =
+    compared
+      ? compared.change.shapes.map(({ pdbId, chain }, i) => ({
+          source: { pdbId },
+          chains: [chain],
+          assembly: 'deposited',
+          ...(i === 1
+            ? { filter: [{ field: 'shape', equal: compared.names[1] }] }
+            : {}),
+        }))
+      : primary
+        ? [
+            {
+              source: primary,
+              assembly: view?.assembly,
+              chains: view?.chains,
+            },
+          ]
+        : []
+  const protein = opened.length
     ? proteinView(
         transcript.geneName,
         [
-          ...[primary, ...overlay].map(source => ({
-            source,
+          ...opened.map(s => ({
+            ...s,
             feature,
             proteinSequence,
-            initialTranscriptResidues,
+            marked,
           })),
           ...(beside
             ? [
@@ -465,21 +784,47 @@ export function buildSessionUrl({
                   source: beside.source,
                   feature: connectedFeature(beside.transcript),
                   proteinSequence: beside.proteinSequence,
-                  initialTranscriptResidues: beside.initialTranscriptResidues,
+                  marked: beside.marked,
                 },
               ]
             : []),
         ],
-        { showAlignment, colorField, residueNames },
+        { color, compared, camera: view?.camera, markName },
       )
     : undefined
 
   const carried = alignment ? [alignment] : []
   const session = {
-    name: `Gene explorer: ${transcript.geneName}`,
-    views: [lgv, ...carried, ...(protein ? [protein] : [])],
+    name: [
+      transcript.geneName,
+      compared && namesInPhrase(compared.names),
+      marked?.length ? markName : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    views: [
+      oneResidue
+        ? {
+            ...lgv,
+            highlight: residueSpans(transcript, oneResidue).map(span => ({
+              ...span,
+              refName: transcript.refName,
+              assemblyName: target.assemblyName,
+              color: `${MARK_COLOR}73`,
+            })),
+          }
+        : lgv,
+      ...carried,
+      ...(protein ? [protein] : []),
+    ],
+    ...(residueTracks.length ? { sessionTracks: residueTracks } : {}),
     ...(protein
-      ? sideBySideLayout([lgv.id, ...carried.map(v => v.id)], protein.id)
+      ? sideBySideLayout(
+          [lgv.id, ...carried.map(v => v.id)],
+          protein.id,
+          // with no alignment to read, the room is the structure's
+          carried.length ? 58 : 42,
+        )
       : {}),
   }
   const url = `${JBROWSE_BASE}/#config=${encodeURIComponent(target.configUrl)}&session=encoded-${toUrlSafeB64(JSON.stringify(session))}`

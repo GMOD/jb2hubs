@@ -14,6 +14,6 @@ with every unit test green, is `agent-docs/reference/PROTEIN_BROWSER.md`.
   BRCA2, TTN) and on every version bump.
 - **Run `pnpm check-protein-launches` by hand before changing
   `geneStructure.ts`, `geneTranscripts.ts`, `uniprotEntries.ts`,
-  `proteinSession.ts`, `proteinLaunch.ts`, `speciesOverlay.ts` or
-  `pfamSeed.ts`.** It is the only check that reads the launched views back, and
-  it needs a browser and six live services.
+  `proteinSession.ts`, `proteinLaunch.ts`, `shapeChange.ts` or `pfamSeed.ts`.**
+  It is the only check that reads the launched views back, and it needs a
+  browser and six live services.

@@ -22,8 +22,8 @@ which gene.
 
 **Rules for every item**
 
-- Nothing per-gene is hand-written. A chip names a gene, a focus and at most an
-  edit; every sentence is computed.
+- Nothing per-gene is hand-written but the chips: which entry one opens, from
+  where it is seen, and the sentence saying what it shows.
 - No new control on the default page. New facts go in the "More about residue N"
   fold or on a tooltip; new state goes in the url.
 - The arithmetic runs on the launched transcript (`launched` in
@@ -32,18 +32,18 @@ which gene.
 
 ## Entries side by side (page small, waits on a small plugin change)
 
-Overlay cannot show several PDB entries of one protein with different ligands or
-conformations (BRAF 1UWH against an active-state entry). Tile ProteinViews
-through the workspace tree, which already nests branches: same `feature`, same
-`connectedViewId`, same `encoding`, `showAlignment` and `showProteinTracks` off
-per cell, two cells beside the genome column at 1400 px. Each cell draws the
-same legend; hide the key when `showAlignment` is off, or ask the plugin to.
-Genome and MSA hovers already reach every tiled view; structure → other
-ProteinView does not, as of protein3d 5.7.0. Plugin change:
-`connectedHoverTranscriptPos` (`src/ProteinView/connectedHover.ts`) reads the
-genome view's hover and MsaViews' `connectedHoverHighlights` by
-`connectedViewId`; add ProteinViews' `hoverGenomeHighlights` as a second source,
-about 20 lines and a test.
+Two entries in two shapes open overlaid ("Two shapes of one protein" in the
+reference). Overlay cannot show more than two, or two that differ only in what
+is bound. Tile ProteinViews through the workspace tree, which already nests
+branches: same `feature`, same `connectedViewId`, same `encoding`,
+`showAlignment` and `showProteinTracks` off per cell, two cells beside the
+genome column at 1400 px. Each cell draws the same legend; hide the key when
+`showAlignment` is off, or ask the plugin to. Genome and MSA hovers already
+reach every tiled view; structure → other ProteinView does not, as of protein3d
+5.7.0. Plugin change: `connectedHoverTranscriptPos`
+(`src/ProteinView/connectedHover.ts`) reads the genome view's hover and
+MsaViews' `connectedHoverHighlights` by `connectedViewId`; add ProteinViews'
+`hoverGenomeHighlights` as a second source, about 20 lines and a test.
 
 ## One colour scale across map, 3D and legend (page only)
 

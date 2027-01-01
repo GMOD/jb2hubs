@@ -327,8 +327,9 @@ export default function ProteinMap({
   offerContacts: boolean
   focus: Focus | undefined
   onFocus: (focus: Focus | undefined) => void
-  // residues an edit at the focus removes, shaded on the ruler
-  shade?: readonly ResidueRange[]
+  // residues shaded on the ruler, and why: an edit at the focus removes them,
+  // or they change shape between two structures
+  shade?: { ranges: readonly ResidueRange[]; why: string }
 }) {
   const regions = domains.status === 'loaded' ? domains.regions : []
   const colors = colorsByAccession(regions)
@@ -394,12 +395,12 @@ export default function ProteinMap({
               </span>
             ))}
             <span className="pm-tick pm-tick-end">{length} aa</span>
-            {shade?.map(r => (
+            {shade?.ranges.map(r => (
               <span
                 key={r.start}
                 className="pm-shade"
                 style={{ left: pct(r.start), width: width(r.start, r.end) }}
-                title={`residues ${r.start}–${r.end}, removed by the edit`}
+                title={`residues ${r.start}–${r.end}, ${shade.why}`}
               />
             ))}
             {focus?.kind === 'residue' && (

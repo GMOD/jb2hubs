@@ -11,11 +11,10 @@ import GeneCombobox from './GeneCombobox.tsx'
 import ProteinResults, { type Opens } from './ProteinResults.tsx'
 import { parseGeneQuery } from './focus.ts'
 import {
+  compareFromParams,
   focusFromParams,
   focusToParams,
   furtherExamples,
-  overlayFromParams,
-  overlayToParams,
   showcaseExamples,
 } from './geneExamples.ts'
 import { taxonSymbols } from './geneSearch.ts'
@@ -33,7 +32,7 @@ function paramsFromUrl() {
     ref: knownTaxon(p.get('ref') ?? '') ?? 9606,
     focus: focusFromParams(p),
     structure: p.get('structure')?.toLowerCase(),
-    overlay: overlayFromParams(p),
+    compare: compareFromParams(p),
   }
 }
 
@@ -43,9 +42,11 @@ function paramsFromUrl() {
 function pushProteinUrl(symbol: string, taxId: number, opens: Opens) {
   const p = new URLSearchParams({ gene: symbol, ref: String(taxId) })
   focusToParams(opens.focus, p)
-  overlayToParams(opens.overlay ?? [], p)
   if (opens.structure) {
     p.set('structure', opens.structure)
+  }
+  if (opens.compare) {
+    p.set('compare', opens.compare)
   }
   if (`?${p}` !== window.location.search) {
     window.history.pushState(null, '', `?${p}`)
@@ -66,8 +67,8 @@ export default function ProteinBrowser() {
   // Taxonomy unless it names a suggested species.
   const [typedSpecies, setTypedSpecies] = useState<string>()
   const species = useSpeciesResolution()
-  // What the results open on: the link's focus, structure and other species on
-  // arrival, a chip's after a click, the variant typed after a gene, or nothing.
+  // What the results open on: the link's focus and structures on arrival, a
+  // chip's after a click, the variant typed after a gene, or nothing.
   const [opens, setOpens] = useState<Opens>(arrival)
   // Keys the results, so resubmitting the gene on screen (its chip again, say)
   // starts them over.

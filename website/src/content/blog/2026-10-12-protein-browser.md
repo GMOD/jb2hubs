@@ -28,8 +28,7 @@ The Color menu, under Advanced, paints the structure by:
 - **AlphaFold confidence (pLDDT)**, on AlphaFold models
 
 Colored by AlphaMissense, TP53's DNA-binding domain turns red and its disordered
-ends stay blue, beside ClinVar's variants and the AlphaMissense scores on the
-gene's exons.
+ends stay blue, beside the AlphaMissense scores on the gene's exons.
 
 The page also maps domains, binding partners and ligands along the protein, and
 each can start the session focused on it. Its examples run from human TP53 to

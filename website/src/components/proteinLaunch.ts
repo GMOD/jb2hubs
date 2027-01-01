@@ -4,17 +4,17 @@
 
 import { pickAlphaFoldModel } from 'p2s_mapper'
 
-import { EDITS, editConsequence } from './editConsequence.ts'
+import { EDITS, editConsequence, editOpens } from './editConsequence.ts'
 import { privateResidues, toCanonical, toTranslation } from './focus.ts'
+import { chipView } from './geneExamples.ts'
 import { markFocus } from './proteinAlignments.ts'
-import { focusRanges } from './proteinFeatures.ts'
+import { focusLabel, focusRanges } from './proteinFeatures.ts'
 import {
   buildSessionUrl,
   chooseStructure,
   colorsFor,
+  isOneResidue,
 } from './proteinSession.ts'
-import { PROTEIN_SPECIES } from './referenceSpecies.ts'
-import { DIFFERS, SAME, speciesList, speciesValues } from './speciesOverlay.ts'
 
 import type { EditConsequence } from './editConsequence.ts'
 import type { GeneStructure } from './geneStructure.ts'
@@ -22,11 +22,10 @@ import type { LoadedAlignment } from './proteinAlignments.ts'
 import type { Focus } from './proteinFeatures.ts'
 import type {
   ColorChoice,
-  ResidueNames,
+  ComparedShapes,
   StructureSource,
   SuperposedIsoform,
 } from './proteinSession.ts'
-import type { OverlayModel } from './speciesOverlay.ts'
 
 // What each edit at a focused residue does to the translation, with the
 // residues it removes carried back onto the canonical the map counts on as
@@ -136,7 +135,7 @@ function superposedCanonical(
         source: { uniprotId },
         transcript: canonicalIsoform.transcript,
         proteinSequence: canonical,
-        initialTranscriptResidues: consequence
+        marked: consequence
           ? toCanonical(structure, consequence.lost)
           : focus
             ? focusRanges(focus)
@@ -160,28 +159,8 @@ export interface LaunchInputs {
   bestEntry?: string
   consequence?: EditConsequence
   colorChoice?: ColorChoice
-  // other species' models to lay over the structure
-  overlay?: OverlayModel[]
-}
-
-// A residue every species shares, and one some species changed or lacks. Blue
-// and orange hold apart for a reader who cannot tell red from green.
-const SPECIES_COLORS = [
-  [SAME, '#3f6fae'],
-  [DIFFERS, '#e3a857'],
-] as const
-
-function speciesNames(
-  { taxId, organism, symbol, proteinSequence }: GeneStructure,
-  overlay: OverlayModel[],
-): ResidueNames {
-  const own =
-    PROTEIN_SPECIES.find(s => s.taxId === taxId)?.label ?? organism ?? symbol
-  return {
-    title: speciesList(own, overlay),
-    values: speciesValues(proteinSequence.length, overlay),
-    colors: SPECIES_COLORS,
-  }
+  // a second entry laid on the structure, and what changes shape between them
+  compared?: ComparedShapes
 }
 
 export function launchPlan(inputs: LaunchInputs) {
@@ -196,23 +175,11 @@ export function launchPlan(inputs: LaunchInputs) {
         ? modelSource(uniprotId, model)
         : { pdbId: chosen }
   const predicted = chosen === 'alphafold'
-  const overlay = primary ? (inputs.overlay ?? []) : []
-  // the canonical isoform gives its place to other species
-  const superposed =
-    predicted && overlay.length === 0
-      ? superposedCanonical(structure, model, focus, consequence)
-      : undefined
+  const superposed = predicted
+    ? superposedCanonical(structure, model, focus, consequence)
+    : undefined
   // the plugin's pairwise alignment is then an identity
   const identical = predicted && model?.sequence === structure.proteinSequence
-  const colors = colorsFor({
-    predicted,
-    isoformModel: !!model?.accession.includes('-'),
-    overlaid: overlay.length > 0,
-    taxId,
-  })
-  const color =
-    colors.find(c => c === colorChoice) ??
-    (overlay.length > 0 ? 'species' : predicted ? 'plddt' : 'default')
 
   const residueSelection = focus
     ? toTranslation(structure, focusRanges(focus))
@@ -222,17 +189,34 @@ export function launchPlan(inputs: LaunchInputs) {
     ? consequence.lost
     : (residueSelection ??
       (superposed ? privateResidues(structure)?.launched : undefined))
+  const colors = colorsFor({
+    predicted,
+    isoformModel: !!model?.accession.includes('-'),
+    stretch: [selection, superposed?.marked].some(
+      ranges => !!ranges?.length && !isOneResidue(ranges),
+    ),
+    taxId,
+  })
+  // a stretch the launch is about is shown by color, which a single residue's
+  // solid atoms do not need
+  const color =
+    colors.find(c => c === colorChoice) ??
+    colors.find(c => c === 'marked') ??
+    (predicted ? 'plddt' : 'mappedChain')
   const { url } = buildSessionUrl({
     structure,
     primary,
-    initialTranscriptResidues: selection,
+    marked: selection,
+    markName: !focus
+      ? 'Only in one isoform'
+      : consequence
+        ? editOpens(consequence, focusLabel(focus)).replace(/^the /, '')
+        : focusLabel(focus),
     superposed,
-    overlay: overlay.map(m => ({ uniprotId: m.uniprotId })),
+    compared: inputs.compared,
+    view: chipView(taxId, structure.symbol, chosen),
     msa: markFocus(alignment?.source, focus, residueSelection),
-    showAlignment: !identical && overlay.length === 0,
-    colorField: color === 'default' || color === 'species' ? undefined : color,
-    residueNames:
-      color === 'species' ? speciesNames(structure, overlay) : undefined,
+    color,
   })
   return {
     model,
@@ -241,7 +225,6 @@ export function launchPlan(inputs: LaunchInputs) {
     chosen,
     primary,
     superposed,
-    overlay,
     predicted,
     identical,
     colors,

@@ -8,7 +8,7 @@ import {
   translationRanges,
 } from './focus.ts'
 import { parseGeneTableBlocks } from './geneTranscripts.ts'
-import { sharedCodons } from './isoformCodons.ts'
+import { residueSpans, sharedCodons } from './isoformCodons.ts'
 import {
   FGFR2_IIIB,
   FGFR2_IIIC,
@@ -210,21 +210,17 @@ test('launchPlan: an isoform with its own model opens beside the canonical, each
     source: { uniprotId: 'P14618' },
     transcript: pkm1.canonicalIsoform?.transcript,
     proteinSequence: PKM2,
-    initialTranscriptResidues: [{ start: 381, end: 436 }],
+    marked: [{ start: 381, end: 436 }],
   })
 })
 
 test('launchPlan: a focus lights its residue on each isoform that has it', () => {
   const shared = planFor(pkm1Folded, { kind: 'residue', position: 440 })
   assert.deepEqual(shared.selection, [{ start: 440, end: 440 }])
-  assert.deepEqual(shared.superposed?.initialTranscriptResidues, [
-    { start: 440, end: 440 },
-  ])
+  assert.deepEqual(shared.superposed?.marked, [{ start: 440, end: 440 }])
   const inExon10 = planFor(pkm1Folded, { kind: 'residue', position: 400 })
   assert.deepEqual(inExon10.selection, [])
-  assert.deepEqual(inExon10.superposed?.initialTranscriptResidues, [
-    { start: 400, end: 400 },
-  ])
+  assert.deepEqual(inExon10.superposed?.marked, [{ start: 400, end: 400 }])
 })
 
 test('launchPlan: the canonical launched, or an isoform with no model of its own, opens alone', () => {
@@ -246,35 +242,17 @@ test('launchPlan: the canonical launched, or an isoform with no model of its own
   assert.equal(unfolded.selection, undefined)
 })
 
-test('launchPlan: overlaid species take the canonical isoform’s place and open colored by what differs', () => {
-  const overlay = [
-    {
-      taxId: 10090,
-      species: 'Mouse',
-      symbol: 'Pkm',
-      uniprotId: 'P52480',
-      same: new Set([1, 2]),
-    },
+test('residueSpans: a residue split by an intron is a span in each exon, on either strand', () => {
+  const cds = [
+    { start: 100, end: 104, phase: 0 },
+    { start: 200, end: 211, phase: 2 },
   ]
-  const inputs = {
-    structure: pkm1Folded,
-    alignment: undefined,
-    focus: undefined,
-  }
-  const choice = launchStructure(inputs)
-  const plan = launchPlan({ ...inputs, choice, overlay })
-  assert.equal(plan.superposed, undefined)
-  assert.equal(plan.color, 'species')
-  assert.equal(plan.colors[0], 'species')
-  // another color the reader picks still holds
-  assert.equal(
-    launchPlan({ ...inputs, choice, overlay, colorChoice: 'plddt' }).color,
-    'plddt',
-  )
-  // and with no structure there is nothing to lay them over
-  const none = { ...inputs, structureChoice: 'none' }
-  assert.deepEqual(
-    launchPlan({ ...none, choice: launchStructure(none), overlay }).overlay,
-    [],
-  )
+  assert.deepEqual(residueSpans({ cds, strand: 1 }, { start: 2, end: 3 }), [
+    { start: 103, end: 104 },
+    { start: 200, end: 205 },
+  ])
+  assert.deepEqual(residueSpans({ cds, strand: -1 }, { start: 4, end: 5 }), [
+    { start: 200, end: 202 },
+    { start: 100, end: 104 },
+  ])
 })

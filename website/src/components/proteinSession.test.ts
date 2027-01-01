@@ -5,11 +5,16 @@ import {
   buildSessionUrl,
   chooseStructure,
   colorsFor,
+  namesInPhrase,
   sideBySideLayout,
 } from './proteinSession.ts'
 
 import type { GeneStructure } from './geneStructure.ts'
-import type { StructureColor } from './proteinSession.ts'
+import type {
+  ColorChoice,
+  ComparedShapes,
+  EntryView,
+} from './proteinSession.ts'
 
 const transcript = {
   refName: 'NC_000077.7',
@@ -52,7 +57,7 @@ interface SessionView {
   type: string
   assembly?: string
   loc?: string
-  tracks?: string[]
+  tracks?: (string | { trackId: string; height: number })[]
   connectedFeature?: { refName: string }
   encoding?: {
     color?: {
@@ -62,10 +67,16 @@ interface SessionView {
     }
   }
   transform?: { type: string; from: { values: object }; as: string }[]
+  marks?: { structure?: number; filter?: { equal: number }[]; site?: string }[]
+  camera?: object
+  highlight?: { start: number; end: number }[]
   structures?: {
     url?: string
     uniprotId?: string
     pdbId?: string
+    chains?: string[]
+    assembly?: string
+    filter?: object[]
     connectedViewId?: string
     userProvidedTranscriptSequence?: string
     feature?: {
@@ -73,7 +84,6 @@ interface SessionView {
       uniqueId?: string
       subfeatures?: { refName?: string }[]
     }
-    initialTranscriptResidues?: { start: number; end: number }[]
   }[]
 }
 
@@ -81,7 +91,7 @@ function viewsOf(session: object) {
   return (session as unknown as { views: SessionView[] }).views
 }
 
-test('buildSessionUrl: opens the target config with its gene and variant tracks', () => {
+test('buildSessionUrl: opens the target config with its gene track, and a variant track only beside the color it explains', () => {
   const { session, url } = buildSessionUrl({ structure, primary: alphafold })
   assert.match(
     url,
@@ -95,8 +105,19 @@ test('buildSessionUrl: opens the target config with its gene and variant tracks'
   assert.equal('init' in lgv, false)
   assert.equal(lgv.assembly, 'GCF_000001635.27')
   // without the gene track the collapsed exons render over an empty view
-  assert.deepEqual(lgv.tracks, [
-    'GCF_000001635.27-ncbiRefSeqSelect',
+  const gene = {
+    trackId: 'GCF_000001635.27-ncbiRefSeqSelect',
+    height: 60,
+    encoding: { color: { value: '#8b94a3' } },
+  }
+  assert.deepEqual(lgv.tracks, [gene])
+  const tracksColoredBy = (color: ColorChoice) =>
+    viewsOf(
+      buildSessionUrl({ structure, primary: alphafold, color }).session,
+    )[0]?.tracks
+  assert.deepEqual(tracksColoredBy('plddt'), [gene])
+  assert.deepEqual(tracksColoredBy('clinvarPathogenicCount'), [
+    gene,
     'GCF_000001635.27-clinvarMain',
   ])
   // structure links back to the genome view, with the transcript's translation
@@ -136,22 +157,70 @@ test('buildSessionUrl: a PDB entry is named by id, a domain by residues', () => 
   const { session } = buildSessionUrl({
     structure,
     primary: { pdbId: '1tup' },
-    initialTranscriptResidues: [{ start: 94, end: 292 }],
+    marked: [{ start: 94, end: 95 }],
+    markName: 'P53 domain',
   })
   const protein = viewsOf(session).find(v => v.type === 'ProteinView')!
   assert.equal(protein.structures?.length, 1)
   assert.equal(protein.structures?.[0]?.pdbId, '1tup')
   assert.equal(protein.structures?.[0]?.url, undefined)
-  assert.deepEqual(protein.structures?.[0]?.initialTranscriptResidues, [
-    { start: 94, end: 292 },
+  // a stretch is a color, by position on the transcript
+  assert.deepEqual(protein.transform?.[0]?.from.values, [
+    { position: 94, structure: 0, part: 'P53 domain' },
+    { position: 95, structure: 0, part: 'P53 domain' },
   ])
+  assert.equal(protein.encoding?.color?.field, 'part')
+  assert.equal(protein.marks, undefined)
+  // the plugin's own colors, where the reader asks for them
+  const plain = viewsOf(
+    buildSessionUrl({
+      structure,
+      primary: { pdbId: '1tup' },
+      marked: [{ start: 94, end: 95 }],
+      color: 'default',
+    }).session,
+  ).find(v => v.type === 'ProteinView')!
+  assert.equal(plain.transform, undefined)
+  assert.equal(plain.encoding, undefined)
+})
+
+test('buildSessionUrl: an entry opens the copies and the view asked for', () => {
+  const camera = { position: [0, 0, 9], target: [0, 0, 0], up: [0, 1, 0] }
+  const opened = (view?: EntryView) =>
+    viewsOf(
+      buildSessionUrl({ structure, primary: { pdbId: '2hbs' }, view }).session,
+    ).find(v => v.type === 'ProteinView')!
+  const both = opened({ assembly: 'deposited', camera })
+  assert.equal(both.structures?.[0]?.assembly, 'deposited')
+  assert.deepEqual(opened({ chains: ['C'] }).structures?.[0]?.chains, ['C'])
+  assert.deepEqual(both.camera, camera)
+  assert.equal('assembly' in opened().structures![0]!, false)
+  assert.equal('camera' in opened(), false)
+})
+
+test('buildSessionUrl: a session is named for what it opens on', () => {
+  const name = (marked?: { start: number; end: number }[]) =>
+    buildSessionUrl({
+      structure,
+      primary: alphafold,
+      marked,
+      markName: 'Cancer hotspot R248',
+    }).session.name
+  assert.equal(name([{ start: 2, end: 2 }]), 'Test · Cancer hotspot R248')
+  assert.equal(name(), 'Test')
+  assert.equal(name([]), 'Test')
+  assert.equal(
+    namesInPhrase(['With estrogen', 'With tamoxifen']),
+    'with estrogen / with tamoxifen',
+  )
+  assert.equal(namesInPhrase(['PDB 4MNE', 'PDB 1UWH']), 'PDB 4MNE / PDB 1UWH')
 })
 
 // The session-level `init: {direction, children}` layout stopped being read when
 // the workspace became an MST tree; a session still emitting it stacks its views
 // in one column instead of tiling them.
 test('sideBySideLayout: the workspace layout tree, not the dropped init', () => {
-  const layout = sideBySideLayout(['lgv-Test', 'msa-Test'], 'protein-Test')
+  const layout = sideBySideLayout(['lgv-Test', 'msa-Test'], 'protein-Test', 58)
   assert.equal('init' in layout, false)
   assert.equal(layout.useWorkspaces, true)
   assert.equal(layout.layout.direction, 'row')
@@ -194,7 +263,8 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
   const { session } = buildSessionUrl({
     structure,
     primary: { uniprotId: 'P02340-2' },
-    initialTranscriptResidues: [{ start: 2, end: 3 }],
+    marked: [{ start: 2, end: 2 }],
+    markName: 'E2',
     superposed: {
       source: { uniprotId: 'P02340' },
       transcript: {
@@ -206,7 +276,7 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
         ],
       },
       proteinSequence: 'MEEPQ',
-      initialTranscriptResidues: [{ start: 4, end: 5 }],
+      marked: [{ start: 4, end: 4 }],
     },
   })
   const view = viewsOf(session).find(v => v.type === 'ProteinView')
@@ -217,7 +287,6 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
       transcript: s.feature?.uniqueId,
       refName: s.feature?.refName,
       translation: s.userProvidedTranscriptSequence,
-      residues: s.initialTranscriptResidues,
       connectedViewId: s.connectedViewId,
     })),
     [
@@ -226,7 +295,6 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
         transcript: 'NM_000001.1',
         refName: 'chr11',
         translation: 'MEEP',
-        residues: [{ start: 2, end: 3 }],
         connectedViewId: 'lgv-Test',
       },
       {
@@ -234,7 +302,6 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
         transcript: 'NM_000002.1',
         refName: 'chr11',
         translation: 'MEEPQ',
-        residues: [{ start: 4, end: 5 }],
         connectedViewId: 'lgv-Test',
       },
     ],
@@ -242,6 +309,14 @@ test('buildSessionUrl: a superposed isoform maps to its own transcript, and the 
   assert.equal(
     viewsOf(session)[0]?.loc,
     'chr11:61-240 chr11:461-600 chr11:961-1120',
+  )
+  // one residue is solid atoms, on each by its own transcript's number
+  assert.deepEqual(
+    view?.marks?.map(m => [m.structure, m.filter?.[0]?.equal]),
+    [
+      [0, 2],
+      [1, 4],
+    ],
   )
 })
 
@@ -308,7 +383,7 @@ test('colorsFor: the fields a structure can be colored by', () => {
     colorsFor({
       predicted: true,
       isoformModel: false,
-      overlaid: false,
+      stretch: false,
       ...human,
     }),
     ['default', 'plddt', 'alphaMissense', 'clinvarPathogenicCount'],
@@ -317,7 +392,7 @@ test('colorsFor: the fields a structure can be colored by', () => {
     colorsFor({
       predicted: true,
       isoformModel: true,
-      overlaid: false,
+      stretch: false,
       ...human,
     }),
     ['default', 'plddt', 'clinvarPathogenicCount'],
@@ -326,16 +401,16 @@ test('colorsFor: the fields a structure can be colored by', () => {
     colorsFor({
       predicted: false,
       isoformModel: false,
-      overlaid: false,
+      stretch: false,
       ...human,
     }),
-    ['default', 'alphaMissense', 'clinvarPathogenicCount'],
+    ['default', 'mappedChain', 'alphaMissense', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
     colorsFor({
       predicted: true,
       isoformModel: false,
-      overlaid: false,
+      stretch: false,
       taxId: 10090,
     }),
     ['default', 'plddt'],
@@ -430,16 +505,14 @@ test('buildSessionUrl: a segment alignment is linked through the whole transcrip
   assert.equal(msa.data?.tree, undefined)
 })
 
-test('buildSessionUrl: the genome view drops its overview bar and gridlines, and reads a minus-strand gene 5′→3′', () => {
+test('buildSessionUrl: the genome view drops its overview bar and reads a minus-strand gene 5′→3′', () => {
   const lgv = viewsOf(
     buildSessionUrl({ structure }).session,
   )[0]! as unknown as {
     hideHeaderOverview?: boolean
-    showGridlines?: boolean
     loc?: string
   }
   assert.equal(lgv.hideHeaderOverview, true)
-  assert.equal(lgv.showGridlines, false)
   const strand = structure.transcript.strand
   assert.equal(lgv.loc?.includes('[rev]'), strand === -1)
   const flipped = viewsOf(
@@ -453,70 +526,153 @@ test('buildSessionUrl: the genome view drops its overview bar and gridlines, and
   assert.equal(flipped.loc?.includes('[rev]'), strand === 1)
 })
 
-test('buildSessionUrl: the pairwise panel is hidden only when asked, and a focus with no residues is left out', () => {
-  const shown = viewsOf(
-    buildSessionUrl({ structure, primary: alphafold }).session,
-  ).find(v => v.type === 'ProteinView') as unknown as {
-    showAlignment?: boolean
+test('buildSessionUrl: one residue is marked on the genome as a line, a stretch as a track, in the color the structure has it in', () => {
+  const opened = (marked: { start: number; end: number }[]) => {
+    const { session } = buildSessionUrl({
+      structure,
+      primary: { pdbId: '1ycr' },
+      marked,
+      markName: 'site',
+    })
+    const { sessionTracks } = session as { sessionTracks?: object[] }
+    const [lgv, protein] = viewsOf(session)
+    return { lgv, protein, sessionTracks }
   }
-  assert.equal(shown.showAlignment, undefined)
-  const { session } = buildSessionUrl({
-    structure,
-    primary: { pdbId: '1ycr' },
-    initialTranscriptResidues: [],
-    showAlignment: false,
-  })
-  const protein = viewsOf(session).find(v => v.type === 'ProteinView')!
-  assert.equal(
-    (protein as unknown as { showAlignment?: boolean }).showAlignment,
-    false,
+  const one = opened([{ start: 2, end: 2 }])
+  assert.deepEqual(
+    one.lgv?.highlight?.map(h => [h.start, h.end]),
+    [[103, 106]],
   )
-  assert.equal('initialTranscriptResidues' in protein.structures![0]!, false)
+  assert.equal(one.sessionTracks, undefined)
+  const stretch = opened([{ start: 2, end: 3 }])
+  assert.equal(stretch.lgv?.highlight, undefined)
+  assert.equal(stretch.sessionTracks?.length, 1)
+  assert.ok(stretch.lgv?.tracks?.includes('marked-residues'))
+  // nothing to mark, as where an isoform lacks the residue
+  const none = opened([])
+  assert.equal(none.protein?.marks, undefined)
+  assert.equal(none.protein?.transform, undefined)
+  assert.equal(none.sessionTracks, undefined)
 })
 
 test('buildSessionUrl: the structure takes the color field asked for, and none by default', () => {
-  const fieldOf = (colorField?: StructureColor) =>
+  const fieldOf = (color?: ColorChoice) =>
     viewsOf(
-      buildSessionUrl({ structure, primary: alphafold, colorField }).session,
+      buildSessionUrl({ structure, primary: alphafold, color }).session,
     ).find(v => v.type === 'ProteinView')?.encoding?.color?.field
   assert.equal(fieldOf('plddt'), 'plddt')
   assert.equal(fieldOf('clinvarPathogenicCount'), 'clinvarPathogenicCount')
   assert.equal(fieldOf(), undefined)
 })
 
-test('buildSessionUrl: overlaid species map to the query’s transcript, and named residues color them all', () => {
-  const values = { 1: 'Same', 2: 'Differs' }
+// Residue 1 stays put and 34 moves
+const compared: ComparedShapes = {
+  names: ['With estrogen', 'With tamoxifen'],
+  change: {
+    shapes: [
+      {
+        pdbId: '1gwr',
+        chain: 'A',
+        sites: new Map([
+          [1, 'A:5'],
+          [34, 'A:38'],
+        ]),
+      },
+      {
+        pdbId: '3ert',
+        chain: 'B',
+        sites: new Map([
+          [1, 'B:5'],
+          [34, 'B:38'],
+        ]),
+      },
+    ],
+    moved: [
+      { start: 33, end: 35, by: 32 },
+      { start: 1, end: 3, by: 5 },
+    ],
+    main: [{ start: 33, end: 35 }],
+    camera: { position: [0, 0, 9], target: [0, 0, 0], up: [0, 1, 0] },
+    rest: 0.3,
+  },
+}
+
+test('buildSessionUrl: two entries compared open one chain each, colored where they part, with the coding exons as a track and no alignment', () => {
   const { session } = buildSessionUrl({
     structure,
     primary: alphafold,
-    initialTranscriptResidues: [{ start: 2, end: 2 }],
-    overlay: [{ uniprotId: 'P04637' }, { uniprotId: 'P79734' }],
-    residueNames: {
-      title: 'Mouse, human and zebrafish',
-      values,
-      colors: [
-        ['Same', '#00f'],
-        ['Differs', '#f80'],
-      ],
+    msa: {
+      kind: 'inline',
+      msa: { fasta: '>Test\nMEEP', querySeqName: 'Test' },
     },
+    compared,
   })
-  const protein = viewsOf(session).find(v => v.type === 'ProteinView')
-  const structures = protein?.structures ?? []
+  const views = viewsOf(session)
   assert.deepEqual(
-    structures.map(s => s.uniprotId),
-    ['P02340', 'P04637', 'P79734'],
+    views.map(v => v.type),
+    ['LinearGenomeView', 'ProteinView'],
   )
-  for (const s of structures) {
-    assert.equal(s.feature?.uniqueId, 'NM_000001.1')
-    assert.equal(s.userProvidedTranscriptSequence, 'MEEP')
-    assert.equal(s.connectedViewId, 'lgv-Test')
-    assert.deepEqual(s.initialTranscriptResidues, [{ start: 2, end: 2 }])
+  const protein = views[1]
+  assert.deepEqual(
+    protein?.structures?.map(s => [s.pdbId, s.chains, s.filter]),
+    [
+      ['1gwr', ['A'], undefined],
+      ['3ert', ['B'], [{ field: 'shape', equal: 'With tamoxifen' }]],
+    ],
+  )
+  assert.deepEqual(protein?.transform?.[0]?.from.values, [
+    { site: 'A:5', structure: 0, shape: 'Same in both' },
+    { site: 'A:38', structure: 0, shape: 'With estrogen' },
+    { site: 'B:5', structure: 1, shape: 'Same in both' },
+    { site: 'B:38', structure: 1, shape: 'With tamoxifen' },
+  ])
+  assert.deepEqual(protein?.encoding?.color?.scale?.domain, [
+    'With estrogen',
+    'With tamoxifen',
+    'Same in both',
+  ])
+  // residues 33-35 are bases 96-105 of the CDS, across the intron at 200
+  const { sessionTracks } = session as unknown as {
+    sessionTracks: { trackId: string; adapter: { features: object[] } }[]
   }
-  assert.equal(protein?.transform?.[0]?.from.values, values)
-  assert.equal(protein?.encoding?.color?.field, protein?.transform?.[0]?.as)
-  assert.deepEqual(protein?.encoding?.color?.scale, {
-    domain: ['Same', 'Differs'],
-    range: ['#00f', '#f80'],
-  })
-  assert.match(protein?.id ?? '', /P02340-P04637-P79734/)
+  assert.deepEqual(views[0]?.tracks?.[1], sessionTracks[0]?.trackId)
+  assert.deepEqual(sessionTracks[0]?.adapter.features, [
+    {
+      start: 196,
+      end: 200,
+      uniqueId: 'part-196-200',
+      refName: 'chr11',
+      name: '33–35',
+    },
+    {
+      start: 1000,
+      end: 1005,
+      uniqueId: 'part-1000-1005',
+      refName: 'chr11',
+      name: '33–35',
+    },
+  ])
+})
+
+test('buildSessionUrl: a residue marked in a comparison is drawn once where the two agree, and in both places where it moves', () => {
+  const marksAt = (residue: number) => {
+    const { session } = buildSessionUrl({
+      structure,
+      primary: { pdbId: '1gwr' },
+      marked: [{ start: residue, end: residue }],
+      markName: 'site',
+      compared,
+    })
+    const [lgv, protein] = viewsOf(session)
+    // 34's codon is split by the intron
+    assert.equal(lgv?.highlight?.length, residue === 34 ? 2 : 1)
+    return protein?.marks?.map(m => [m.structure, m.filter?.[0]?.equal])
+  }
+  assert.deepEqual(marksAt(1), [[0, 1]])
+  assert.deepEqual(marksAt(34), [
+    [0, 34],
+    [1, 34],
+  ])
+  // one neither entry resolves
+  assert.deepEqual(marksAt(20), [])
 })

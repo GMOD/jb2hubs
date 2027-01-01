@@ -30,3 +30,26 @@ export function sharedCodons(from: Coding, to: Coding) {
     }),
   )
 }
+
+// Where residues of a transcript's protein, 1-based, are coded: a span in each
+// exon they reach into, 0-based interbase.
+export function residueSpans(
+  { cds, strand }: Coding,
+  { start, end }: { start: number; end: number },
+) {
+  const coding = cds.toSorted((a, b) => strand * (a.start - b.start))
+  let read = 0
+  return coding.flatMap(exon => {
+    const length = exon.end - exon.start
+    const from = Math.max(3 * (start - 1) - read, 0)
+    const to = Math.min(3 * end - read, length)
+    read += length
+    return from >= to
+      ? []
+      : [
+          strand === 1
+            ? { start: exon.start + from, end: exon.start + to }
+            : { start: exon.end - to, end: exon.end - from },
+        ]
+  })
+}
