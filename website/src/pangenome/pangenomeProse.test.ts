@@ -79,6 +79,7 @@ test('rows are numbered from the top of the map', () => {
   )
   assert.equal(groupName(1, ['CYP2D6*5']), 'Group 2 · CYP2D6*5')
   assert.equal(groupName(5, ['A, long', 'B']), 'Group 6 · A, long, B')
+  assert.equal(groupName(1, ['FGF4'], 'Cairn terrier'), 'Cairn terrier · FGF4')
 })
 
 test('the reference row says no change of the floor or more, at 50 bp too', () => {

@@ -307,7 +307,6 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // FCGR3A: HG03050#2, HG03471#2, HG04187#2 and NA20503#1 have both and lack
     // the copy that holds FCGR3B.
     wrongCopy: true,
-    unlisted: true,
     // Read from each assembly's own sequence, not from the walks
     // (buildHprcFcgrLanes.py), so its name shows these where a typed window
     // over it stays withheld
@@ -521,12 +520,8 @@ export const PANGENOME_LOCI: PangenomeLocus[] = [
     // The block between the inverted repeats flanking FLNA and EMD, which the
     // graph walks reversed on about half the haplotypes.
     chrom: 'chrX',
-    start: 154_340_000,
-    end: 154_440_000,
-    // Off the example list: the window fails a graph page's rule
-    // (PANGENOME_PAGES.md, "A graph page"), and individual walks are for a
-    // multiway synteny view, not this page (2026-11-28).
-    unlisted: true,
+    start: 154_335_000,
+    end: 154_400_000,
   },
   {
     id: 'srgap2',

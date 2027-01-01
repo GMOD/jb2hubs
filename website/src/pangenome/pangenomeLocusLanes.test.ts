@@ -267,7 +267,8 @@ test('the synteny link says "The same rows in JBrowse" only where a locus has it
         at,
       )
       if (fold) {
-        assert.equal(fold.startsOpen, withoutRows, at)
+        // human's wait for a coding gene, which this answer has none of
+        assert.equal(fold.startsOpen, withoutRows || dataset.id !== 'hprc', at)
         if (withoutRows) {
           owned++
         } else {
@@ -284,9 +285,9 @@ test('the synteny link says "The same rows in JBrowse" only where a locus has it
   assert.equal(syntenyLinkTitle(HPRC_DATASET, typed), ROWS_SYNTENY_TITLE)
 })
 
-// A lane of a haplotype without genes of its own is a bare line, and at fly's
-// Cyp28d1 would read as a strain that lacks the gene it has twice
-test('the fold of the walk lanes starts open where they show genes: human alone, in a window with a coding gene', () => {
+// Colin, 2027-01-01: first and open on fly and dog too, where only the
+// reference's lane has genes
+test('the fold of the walk lanes starts open, on human only in a window with a coding gene', () => {
   const opens = (dataset: PangenomeDataset, id: string, codes = true) =>
     lanesFold(
       dataset,
@@ -301,10 +302,11 @@ test('the fold of the walk lanes starts open where they show genes: human alone,
   assert.equal(opens(HPRC_DATASET, 'rhd'), true)
   // HLA-H, typed: a gene, and none that its lanes would draw
   assert.equal(opens(HPRC_DATASET, 'rhd', false), false)
-  assert.equal(opens(FLY_DATASET, 'cyp28d1'), false)
-  assert.equal(opens(ARABIDOPSIS_DATASET, 'rps5'), false)
-  assert.equal(opens(RICE_DATASET, 'qsw5'), false)
-  assert.equal(opens(DOG_DATASET, 'smad2'), false)
+  assert.equal(opens(FLY_DATASET, 'cyp28d1'), true)
+  assert.equal(opens(ARABIDOPSIS_DATASET, 'rps5'), true)
+  assert.equal(opens(RICE_DATASET, 'qsw5'), true)
+  // SMAD2's deletion has no gene in its window
+  assert.equal(opens(DOG_DATASET, 'smad2', false), true)
 })
 
 test('a dataset names a folder of genes exactly where its config gives each haplotype a gene file from it', () => {
@@ -1055,13 +1057,13 @@ test('a wrong gene, a gene left out, FCGR3A and FCGR3B swapped, a gene moved, a 
   }
 })
 
-test('FCGR typed opens its rows, the reference second and every row joined to it, and its window or a gene of it still shows nothing', async t => {
+test('FCGR opens its rows by name or from the menu, the reference second and every row joined to it, and a window over part of it still shows nothing', async t => {
   t.mock.method(globalThis, 'fetch', () =>
     Promise.reject(new TypeError('no network')),
   )
   const examples = pangenomeExamples(HPRC_DATASET)
-  assert.ok(!examples.some(e => e.id === 'fcgr'))
-  for (const typed of ['FCGR', 'fcgr']) {
+  assert.ok(examples.some(e => e.id === 'fcgr'))
+  for (const typed of ['FCGR', 'fcgr', 'chr1:161,495,001-161,640,000']) {
     const read = await regionAnswer(HPRC_DATASET, examples, typed)
     assert.equal(read.example?.id, 'fcgr', typed)
     assert.ok(!read.wrongCopy)
@@ -1093,10 +1095,10 @@ test('FCGR typed opens its rows, the reference second and every row joined to it
   const { region, wrongCopy } = await regionAnswer(
     HPRC_DATASET,
     examples,
-    'chr1:161,495,001-161,640,000',
+    'chr1:161,495,001-161,639,000',
   )
   assert.ok(wrongCopy)
-  assert.equal(formatRegion(region), 'chr1:161,495,001-161,640,000')
+  assert.equal(formatRegion(region), 'chr1:161,495,001-161,639,000')
 })
 
 test('a row says a gene is there, broken or missing as its own files draw it', () => {

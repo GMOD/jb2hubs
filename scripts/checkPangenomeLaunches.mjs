@@ -258,7 +258,7 @@ for (const dataset of datasets) {
       ? Object.keys(
           locusLanesRows(own, dataset.reference.assembly).spans,
         ).slice(1)
-      : syntenyLanes(answer, dataset.reference.label).map(l => l.haplotype)
+      : syntenyLanes(dataset, answer).map(l => l.haplotype)
     const lanesDisplays = [
       {
         trackId: own?.trackId ?? graph.haplotypeLanesTrackId,

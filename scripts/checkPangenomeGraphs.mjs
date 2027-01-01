@@ -12,8 +12,9 @@
 // - holds in the rows it shows all but under a tenth of the haplotypes
 //   aligned in its window
 // - has a row besides the reference's whose haplotypes take a node or link of
-//   the fold the reference row's do not, and no reference-row haplotype takes
-//   one off the reference's route
+//   the fold the reference row's do not, or have an inversion none of those
+//   has (FLNA), which the fold keeps on the reference's nodes, and no
+//   reference-row haplotype takes one off the reference's route
 // - holds in each row the haplotypes whose own departures in the walk file
 //   make exactly the row's changes, at the sizes its name states to two
 //   figures where it states them all, and no others; and says "skips" or
@@ -132,6 +133,7 @@ const {
 } = await site('pangenomeComplex.ts')
 const { graphRow } = await site('pangenomePanels.ts')
 const { groupName } = await site('pangenomeProse.ts')
+const { rowMembers } = await site('pangenomeMemberNames.ts')
 const { laneChanges, lanesFold, locusLanesOf, regionAnswer, syntenyLanes } =
   await site('pangenomeAnswer.ts')
 const { LANES_DEADLINE_MS } = await site('pangenomeLanesFrame.ts')
@@ -247,13 +249,26 @@ function routes(graph) {
       (p.members ?? []).includes(graph.referencePath),
   )
   const of = new Map()
+  // the inversions each makes, whose thread the fold runs along the reference's
+  // own nodes and tells of among its events alone
+  const inverts = new Map()
   for (const p of graph.paths) {
     for (const walk of p.members ?? [p.name]) {
       const h = haplotypeOf(walk)
       of.set(h, new Set([...(of.get(h) ?? []), ...marksOf(p)]))
+      inverts.set(h, [
+        ...(inverts.get(h) ?? []),
+        ...(graph.threadEvents ?? [])
+          .filter(e => e.kind === 'inversion' && e.paths.includes(p.name))
+          .map(e => `inversion ${e.refStart}-${e.refEnd}`),
+      ])
     }
   }
-  return { reference: new Set(reference ? marksOf(reference) : []), of }
+  return {
+    reference: new Set(reference ? marksOf(reference) : []),
+    of,
+    inverts,
+  }
 }
 
 // Where a haplotype's walk covers some of the window past its gaps: a run of N
@@ -289,8 +304,11 @@ function graphRule({ rows, graph, departures, region }) {
   const inRows = new Set(rows.flatMap(r => r.members))
   const aligned = [...departures.values()].filter(h => alignedHere(h, region))
   const other = aligned.filter(h => !inRows.has(h.haplotype)).length
-  const { reference, of } = routes(graph)
-  const taken = members => new Set(members.flatMap(h => [...(of.get(h) ?? [])]))
+  const { reference, of, inverts } = routes(graph)
+  const taken = members =>
+    new Set(
+      members.flatMap(h => [...(of.get(h) ?? []), ...(inverts.get(h) ?? [])]),
+    )
   // the row with no change, which a window where every haplotype has one lacks
   const referenceRow = rows.find(r => r.marks.length === 0)
   const referenceTakes = taken(referenceRow?.members ?? [])
@@ -308,7 +326,7 @@ function graphRule({ rows, graph, departures, region }) {
       : []),
     ...(beyond.length === 0
       ? [
-          'no row besides the reference row lights a node or link the reference row does not',
+          'no row besides the reference row lights a node or link the reference row does not, or has an inversion it does not',
         ]
       : []),
     ...(offRoute.length > 0
@@ -680,9 +698,13 @@ function viewProblems(map, state, facts, window) {
       : [
           `the map's rows are not those the walks give: ${map.rows.map(r => r.name).join('; ')} against ${rows.map(r => r.name).join('; ')}`,
         ]),
-    // by its place, with the alleles a paper names in it: "Group 2 · CYP2D6*5"
+    // by its place, with the alleles a paper names in it: "Group 2 · CYP2D6*5", or its animals
     ...map.rows.flatMap((r, i) => {
-      const group = groupName(i, sameRows ? rows[i].cited : [])
+      const group = groupName(
+        i,
+        sameRows ? rows[i].cited : [],
+        sameRows ? rowMembers(DATASET, rows[i].members) : undefined,
+      )
       return r.group === group
         ? []
         : [`row ${i + 1} is called "${r.group}", not "${group}"`]
@@ -1515,7 +1537,7 @@ async function checkLanes(page, example) {
   const outcome = await lanesOutcome(page)
   const drawn = outcome === 'ready' ? ((await lanesDrawn(page)) ?? []) : []
   const [reference, ...lanes] = drawn.map(l => l.heading)
-  const headings = syntenyLanes(answer, REFERENCE).map(l => l.group)
+  const headings = syntenyLanes(DATASET, answer).map(l => l.group)
   const height =
     outcome === 'ready'
       ? await page.$eval('.ui-lanes-frame', frame => frame.clientHeight)

@@ -8,6 +8,7 @@ import { lanePitch } from 'hubtools/lanePitch'
 
 import { compared, tooManyUnplaced } from './pangenomeComplex.ts'
 import { unlistedExamples } from './pangenomeExamples.ts'
+import { graphSourceOf } from './pangenomeGraphSource.ts'
 import { overlapsAllele } from './pangenomeKnownAlleles.ts'
 import {
   MAX_LANES,
@@ -27,6 +28,7 @@ import {
 import { lanesAlone } from './pangenomeLocusLanes.ts'
 import { markLook } from './pangenomeMapLooks.ts'
 import { isChange } from './pangenomeMarks.ts'
+import { rowMembers } from './pangenomeMemberNames.ts'
 import {
   commonestFirst,
   leadHaplotype,
@@ -597,7 +599,7 @@ function inRowOrder({ panel, matrixRows }: Reading): MatrixRows {
 // A dataset with no walks has no graph a row could light, so its rows are not
 // buttons.
 export const rowsFocusable = (dataset: PangenomeDataset) =>
-  Boolean(dataset.walksUrl)
+  graphSourceOf(dataset) !== undefined
 
 const reachesEdge = (
   { start, end }: { start: number; end: number },
@@ -629,10 +631,11 @@ function topLane(answer: RegionAnswer, picked?: string) {
 
 // The lanes a page's gene rows draw, in the order the map under them uses
 export function syntenyLanes(
+  dataset: PangenomeDataset,
   answer: RegionAnswer,
-  referenceLabel: string,
   picked?: string,
 ) {
+  const referenceLabel = dataset.reference.label
   const { floorBp, rows: mapped = [] } = answer.reading?.panel ?? {}
   const rows = lanedRows(answer)
   // past the most lanes drawn it is the rarest rows that have none, never the
@@ -648,16 +651,17 @@ export function syntenyLanes(
   )
   const lanes = rows
     .filter(r => kept.has(r))
-    .map(r => ({
-      haplotype: r.haplotype,
-      group: groupName(
-        mapped.findIndex(m => m.haplotype === r.haplotype),
-        r.cited,
-      ),
-      place: groupName(mapped.findIndex(m => m.haplotype === r.haplotype)),
-      alike: r.members.length,
-      name: r.label || referenceRowLabel({ floorBp }, referenceLabel),
-    }))
+    .map(r => {
+      const place = mapped.findIndex(m => m.haplotype === r.haplotype)
+      const members = rowMembers(dataset, r.members)
+      return {
+        haplotype: r.haplotype,
+        group: groupName(place, r.cited, members),
+        place: groupName(place, [], members),
+        alike: r.members.length,
+        name: r.label || referenceRowLabel({ floorBp }, referenceLabel),
+      }
+    })
   // The map draws the row with no change first and the rest as the panel
   // built them, and the gene rows read the same way, so a row is in the same
   // place in both: at CYP2D6 the CYP2D6*5 row was second here and third in the
@@ -676,7 +680,7 @@ export function laneChanges(
   picked?: string,
 ) {
   const drawn = new Set(
-    syntenyLanes(answer, dataset.reference.label, picked).map(l => l.haplotype),
+    syntenyLanes(dataset, answer, picked).map(l => l.haplotype),
   )
   return Object.fromEntries(
     lanedRows(answer)
@@ -738,7 +742,7 @@ const labelledLanes = (
   answer: RegionAnswer,
   picked?: string,
 ) =>
-  syntenyLanes(answer, dataset.reference.label, picked).map(l => ({
+  syntenyLanes(dataset, answer, picked).map(l => ({
     haplotype: l.haplotype,
     label: l.group,
     about: laneAbout(l),
@@ -852,7 +856,7 @@ export function lanesFold(
     dataset.walksUrl && !walkLanesWrongIn(dataset, answer.region)
       ? lanesFrameUrl(dataset, answer, picked, colours)
       : undefined
-  const { length } = syntenyLanes(answer, dataset.reference.label)
+  const { length } = syntenyLanes(dataset, answer)
   return src
     ? {
         // One heading everywhere. "Genes on N haplotypes" counted the rows
@@ -871,11 +875,11 @@ export function lanesFold(
         // its rows are withheld for the haplotypes unknown there, and each lane
         // is right
         withoutRows: answer.wrongGraph === true,
-        // Open where the lanes show genes: the window has a coding one, and the
-        // haplotypes have genes of their own. A fly's or a rice's lane is a bare
-        // line, which would read as a haplotype without the gene
+        // First on the page and open (Colin, 2027-01-01), but on human only where
+        // the window has a coding gene for its lanes to show. No other species'
+        // haplotypes have genes of their own, so their genes are the reference's
         startsOpen:
-          dataset.graphBrowser.haplotypeGenesUrl !== undefined && answer.codes,
+          dataset.graphBrowser.haplotypeGenesUrl === undefined || answer.codes,
       }
     : undefined
 }

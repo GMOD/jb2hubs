@@ -100,6 +100,7 @@ const markTitle = (m: FormMark, title: string | undefined) =>
 function FormRow({
   row,
   place,
+  members,
   label,
   region,
   trackPx,
@@ -113,6 +114,8 @@ function FormRow({
 }: {
   row: PanelRow
   place: number
+  // the animals it stands for, where they have names
+  members?: string
   // its changes in words
   label: string
   region: ParsedRegion
@@ -132,7 +135,7 @@ function FormRow({
       : `${label}: ${row.structure}`,
     `${row.haplotype} among them`,
   ].join(', ')
-  const spoken = `${groupName(place)}: ${about}`
+  const spoken = `${groupName(place, [], members)}: ${about}`
   const body = (
     <>
       <span
@@ -146,7 +149,7 @@ function FormRow({
             data-haplotypes={swatch.haplotypes.join(' ')}
           />
         )}
-        {groupName(place, row.cited)}
+        {groupName(place, row.cited, members)}
       </span>
       <span className="ui-track">
         {shade.map(g => (
@@ -221,6 +224,7 @@ export default function PangenomeMap({
   swatches,
   hint,
   focusable,
+  membersOf,
   onFocus,
 }: {
   region: ParsedRegion
@@ -232,6 +236,8 @@ export default function PangenomeMap({
   swatches: Drawn['lit']
   hint?: string
   focusable: (row: PanelRow) => boolean
+  // what a row's animals are called, where they have names
+  membersOf: (row: PanelRow) => string | undefined
   onFocus?: (haplotype?: string) => void
 }) {
   const [lit, setLit] = useState<string>()
@@ -262,7 +268,10 @@ export default function PangenomeMap({
       <div
         ref={lanes}
         className={`ui-lanes${lit ? ' has-lit' : ''}`}
-        data-cites={rows.some(r => r.cited.length > 0) || undefined}
+        data-wide-names={
+          rows.some(r => r.cited.length > 0 || membersOf(r) !== undefined) ||
+          undefined
+        }
       >
         <Ruler
           region={region}
@@ -282,6 +291,7 @@ export default function PangenomeMap({
               key={haplotype}
               row={row}
               place={i}
+              members={membersOf(row)}
               label={row.label || referenceRowLabel(panel, referenceLabel)}
               region={region}
               trackPx={trackPx}

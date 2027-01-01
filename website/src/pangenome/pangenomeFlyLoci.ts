@@ -74,6 +74,9 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chrX',
     start: 17_230_000,
     end: 17_284_000,
+    // Ten rows, and the cited insertion is one tick among them (Colin,
+    // 2027-01-01)
+    unlisted: true,
   },
   {
     id: 'raspberry',
@@ -83,6 +86,8 @@ export const FLY_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chrX',
     start: 10_738_000,
     end: 10_752_000,
+    // No row names the cited insertion (Colin, 2027-01-01)
+    unlisted: true,
   },
   {
     id: 'white',

@@ -40,6 +40,9 @@ export const BOVINE_PANGENOME_LOCI: PangenomeLocus[] = [
     chrom: 'chr1',
     start: 2_428_400,
     end: 2_430_300,
+    // Off the example list: the page's graph leaves out a change under 1 kb, so
+    // the page is one tick. JBrowse draws it, and the link still opens.
+    unlisted: true,
   },
   {
     id: 'kit',

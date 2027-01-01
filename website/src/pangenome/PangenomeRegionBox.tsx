@@ -37,7 +37,13 @@ import {
   graphLayoutOf,
   readWhole,
 } from './pangenomeGraphLayout.ts'
+import {
+  graphSourceOf,
+  inRowNames,
+  inWalkNames,
+} from './pangenomeGraphSource.ts'
 import { referenceStretch } from './pangenomeLocusLanes.ts'
+import { rowMembers } from './pangenomeMemberNames.ts'
 import { graphRow, litRows } from './pangenomePanels.ts'
 import {
   formsErrorNote,
@@ -134,7 +140,7 @@ function Answer({
   const [layoutParam, setLayout] = useUrlState('layout', 'stress')
   const layout = graphLayoutOf(layoutParam)
   const { region, reading, launches } = answer
-  const { walksUrl, eventsUrl } = dataset
+  const source = graphSourceOf(dataset)
   // A locus with lanes of its own is answered without a walk read, and its
   // changes are not listed
   const unplaced = reading
@@ -153,7 +159,7 @@ function Answer({
   // row, whose changes are not listed or where no haplotype's differ from the
   // reference's, lights none and opens on its first pick
   const picks = reading ? refusedPicks(reading, referenceLabel) : []
-  const opening = walksUrl && panel ? graphRow(panel, region.chrom) : undefined
+  const opening = source && panel ? graphRow(panel, region.chrom) : undefined
   const lit = focused?.haplotype ? focused : opening
   const openingHaplotype = lit?.haplotype ?? picks[0]
   const genes = graphGenes(answer)
@@ -176,7 +182,7 @@ function Answer({
   // graph; where no graph is asked for the map shows no swatch and neither do
   // they. Four rows have one: bandage-core has four colour families
   const laneColours =
-    panel && lit && launches[0]?.url && walksUrl && !asksTooFew
+    panel && lit && launches[0]?.url && source && !asksTooFew
       ? Object.fromEntries(
           litRows(panel, lit, focused !== undefined).flatMap((row, i) => {
             const swatch = LIT_SWATCHES[i]
@@ -201,10 +207,10 @@ function Answer({
   const open = launches[0]?.url ?? (fold?.alone ? lanesUrl : undefined)
   // A window with no launch draws no graph either
   const graphed: GraphRequest | undefined =
-    reading && requested && openingHaplotype && walksUrl && open && !asksTooFew
-      ? {
-          walksUrl,
-          eventsUrl,
+    reading && requested && openingHaplotype && source && open && !asksTooFew
+      ? inWalkNames(source, {
+          walksUrl: source.walksUrl,
+          eventsUrl: source.eventsUrl,
           region,
           layout,
           haplotype: openingHaplotype,
@@ -213,9 +219,13 @@ function Answer({
           expand,
           genes,
           haplotypeGenesUrl: dataset.graphBrowser.haplotypeGenesUrl,
-        }
+        })
       : undefined
-  const drawing = useGraphDrawing(graphed)
+  const drawn = useGraphDrawing(graphed)
+  const drawing = {
+    ...drawn,
+    data: drawn.data && source && inRowNames(source, drawn.data),
+  }
   const graphPending = graphed !== undefined && !drawing.data && !drawing.failed
   const shows = answerParts({
     unplaced,
@@ -270,7 +280,12 @@ function Answer({
   // NPHP1 just 122 of 462 are, and the other 340 are unknown, not unchanged
   const compared = dataset.haplotypeCounts.haplotypes
   const unknown = reading ? compared - reading.aligned.length : 0
-  const graph = line ? (
+  // A sidecar's rows list changes from 50 bp and the graph folds those under
+  // 1 kb, so beside them a graph with no fork shows nothing: POLLED's one change
+  // is 202 bp
+  const addsNothing =
+    dataset.walksUrl === undefined && drawing.data?.branches === false
+  const graph = addsNothing ? undefined : line ? (
     <p className="ui-note ui-nothing">
       {[
         unknown > 0 ? SOME_UNKNOWN : NOTHING_TO_PLOT,
@@ -433,12 +448,15 @@ function Answer({
                 referenceLabel={referenceLabel}
                 panel={panel}
                 focus={focus}
-                swatches={graphShown ? (drawing.data?.lit ?? []) : []}
-                focusable={row =>
-                  !walksUrl ||
-                  (graphShown &&
-                    row.members.some(h => drawing.data?.held.includes(h)))
+                swatches={
+                  graphShown && !addsNothing ? (drawing.data?.lit ?? []) : []
                 }
+                focusable={row =>
+                  graphShown &&
+                  !addsNothing &&
+                  row.members.some(h => drawing.data?.held.includes(h))
+                }
+                membersOf={row => rowMembers(dataset, row.members)}
                 hint={
                   focusable && graphShown
                     ? 'Click a row to light it in the graph'

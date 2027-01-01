@@ -242,7 +242,7 @@ test('a window on a locus the graph lines up with the wrong copy shows nothing o
     'chr6:31,980,001-32,040,000',
     'chr6:31,972,058-32,012,681',
     'chr1:161,400,001-161,495,010',
-    'chr1:161,495,001-161,640,000',
+    'chr1:161,495,001-161,639,000',
     'chr6:31,500,001-32,500,000',
   ]) {
     const answer = await regionAnswer(
@@ -343,11 +343,11 @@ test('the gene rows list a page\u2019s rows as the map under them does', () => {
   } as unknown as RegionAnswer
   // the panel's own order, with the row that cites an allele left where it is
   assert.deepEqual(
-    syntenyLanes(answer, 'GRCh38').map(l => l.name),
+    syntenyLanes(HPRC_DATASET, answer).map(l => l.name),
     ['No change of 50 bp or more', 'adds 14 kb', 'CYP2D6*5', 'adds 12 kb'],
   )
   assert.deepEqual(
-    syntenyLanes(answer, 'GRCh38').map(l => l.group),
+    syntenyLanes(HPRC_DATASET, answer).map(l => l.group),
     ['Group 1', 'Group 2', 'Group 3', 'Group 4'],
   )
 })
@@ -380,9 +380,23 @@ const manyRows = () => {
   } as unknown as RegionAnswer
 }
 
+test('a lane is called by the animals its row is, on its hover too', () => {
+  const named = syntenyLanes(DOG_DATASET, manyRows())
+  assert.ok(named.length > 0)
+  for (const lane of named) {
+    assert.doesNotMatch(`${lane.group} ${lane.place}`, /Group/)
+    assert.ok(lane.group.startsWith(lane.place))
+  }
+  assert.ok(
+    syntenyLanes(HPRC_DATASET, manyRows()).every(l =>
+      l.place.startsWith('Group '),
+    ),
+  )
+})
+
 test('past the most lanes a page draws, the rarest row has none, and the rest keep their order', () => {
   const lanes = (picked?: string) =>
-    syntenyLanes(manyRows(), 'GRCh38', picked).map(l => l.haplotype)
+    syntenyLanes(HPRC_DATASET, manyRows(), picked).map(l => l.haplotype)
   const skips = Array.from({ length: 9 }, (_, i) => `skips${i}`)
   // the row with no change is kept, however few have it
   assert.deepEqual(lanes(), ['none', ...skips])
@@ -487,10 +501,11 @@ test('only the windows on a wrong copy are withheld', () => {
   const { loci } = withWrongCopies(HPRC_DATASET)
   assert.ok(!loci.some(l => l.wrongCopy))
   assert.ok(HPRC_DATASET.loci.some(l => l.wrongCopy))
-  // offered as an example only where a figure stands in for the walks (C4)
+  // offered as an example only where lanes of its own stand in for the walks
+  // (C4, FCGR)
   assert.ok(
     HPRC_DATASET.loci.every(
-      l => !l.wrongCopy || !!(l.unlisted ?? l.lanes?.figure),
+      l => !l.wrongCopy || !!(l.unlisted ?? l.lanes?.figure ?? l.lanes?.alone),
     ),
   )
 })

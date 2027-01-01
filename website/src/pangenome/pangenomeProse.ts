@@ -97,9 +97,14 @@ export const referenceRowLabel = (
 // What a row is called wherever it is drawn, by its place in the map: its
 // changes, "79 bp replaced by ~230 bp, and 2 more changes", were tiring to read
 // down and drew the eye from the picture. They are the hover and what a screen
-// reader says. An allele that a paper names is short, and what a reader came for
-export const groupName = (place: number, cited: readonly string[] = []) =>
-  [`Group ${place + 1}`, cited.join(', ')].filter(Boolean).join(' · ')
+// reader says. An allele that a paper names is short, and what a reader came for.
+// `members` are the animals it stands for, where they have names
+// (pangenomeMemberNames.ts)
+export const groupName = (
+  place: number,
+  cited: readonly string[] = [],
+  members = `Group ${place + 1}`,
+) => [members, cited.join(', ')].filter(Boolean).join(' · ')
 
 const count = (n: number, noun: string) =>
   `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`

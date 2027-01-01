@@ -402,6 +402,15 @@ either. The other graphs have no walk file and keep the sidecar.
   down and drew the eye from the picture. They are its hover and what a screen
   reader says. JBrowse has no hover of ours, so a row there reads "Group 3 ·
   HG00099#1". What follows of a row's name is of its hover.
+- **Off the human page a row is called by its animals or lines**, in place of
+  "Group 3": "Cairn terrier", "Basenji, Beagle and 11 more"
+  (`pangenomeMemberNames.ts`; Colin, 2027-01-01). On dog the breed is the story.
+  The first two are named, each once though several haplotypes have the name.
+  The map, the gene rows, their hovers and JBrowse's rows all say it. A human
+  row can stand for hundreds of people, so it keeps its group. A dataset gives
+  its names as `memberNames`, a list or the spelling its files use, and the
+  claims gate works each row's name out again from the walk file (`row-group`,
+  `animals.mjs` in gfa-to-tabix).
 - **A row is its largest change plus a count of the others.** A cited allele
   names its lane ahead of any larger change (2026-11-15): rice qSW5's 950 bp
   allele sat in a lane named by a change of 370 bp, so the map named two of the
@@ -797,7 +806,9 @@ A window is a graph page where all three hold, else a walk-rows page:
   (no per-row cut, no narrower fallback);
 - under a tenth of the haplotypes aligned in the window are in no row it shows;
 - a row besides the reference's lights a node or link of the fold the reference
-  row does not.
+  row does not, or has an inversion that row does not. The fold keeps an
+  inverted thread on the reference's own nodes, so FLNA's row lit none of its
+  own (2027-01-01).
 
 The page applies two tests apart (`pangenomeComplex.ts`). Rows: where a tenth or
 more of the compared haplotypes aligned in the window (no GRCh38 or CHM13) would
@@ -1078,22 +1089,28 @@ that joins strains drops a change they do not share to the base (`panelRows`).
 
 ### Off the example list
 
-AMY1, LPA, KIR, HLA / MHC, FLNA / EMD and GYPA / GYPB fail a graph page's rule
-(LPA puts a quarter or more in no row, AMY1's graph folds to more nodes than the
-page draws, HLA, KIR and GYPA / GYPB were cut too large to fold whole until they
-folded from runs on 2026-12-06, and FLNA's inversion lights no node the
-reference row does not), so they are `unlisted` for now. A walk-rows page of a
-fixed panel was built for them on 2026-11-28 and dropped the same day; since
-2026-12-11 every window with a map opens its walk lanes in a fold of their own
-(see "The haplotype lanes fold" below), and a row click still only lights the
-graph. A typed window over one of these loci still gets a map, but at LPA, and,
-where it folds, a graph.
+AMY1, LPA, KIR, HLA / MHC and GYPA / GYPB fail a graph page's rule (LPA puts a
+quarter or more in no row, AMY1's graph folds to more nodes than the page draws,
+and HLA, KIR and GYPA / GYPB were cut too large to fold whole until they folded
+from runs on 2026-12-06), so they are `unlisted` for now. FLNA / EMD and FCGR
+were too, until Colin put them on the menu (2027-01-01): FLNA over a window of
+65 kb that its inversion fills, and FCGR with the lanes of its own that stand
+for it. A walk-rows page of a fixed panel was built for them on 2026-11-28 and
+dropped the same day; since 2026-12-11 every window with a map opens its walk
+lanes in a fold of their own (see "The haplotype lanes fold" below), and a row
+click still only lights the graph. A typed window over one of these loci still
+gets a map, but at LPA, and, where it folds, a graph.
 
 **An example has to show something significant (2026-12-30)**, by the rule in "A
 page without rows": cattle's BoLA class I and CATHL, mouse's H2-D, Nlrp1 and Mx1
 and tomato's ENO are `unlisted`. Each still opens by name or window, but the
 gene lookup comes before an unlisted example, so Mx1 and ENO open their gene's
 own window, Nlrp1 that of Nlrp1a and H2-D that of H2-D1.
+
+Cattle's POLLED is `unlisted` (Colin, 2027-01-01). JBrowse draws its 202 bp
+change as a loop, but the page's graph leaves out changes under 1 kb, so the
+page was one tick. Fly's forked and raspberry are too: forked's cited insertion
+is one tick among ten rows, and no row of raspberry's names its own.
 
 Dog's RSPO2 is `unlisted` too: its furnishings insertion is 156–165 bp in the
 walks, so the fold merges it into canFam4 and no row lights a node of its own.
@@ -1135,14 +1152,14 @@ synteny ↗" opens the same lanes in jbrowse-web, with the gene and annotation
 rows, and the picked row's lane first, or else that of the commonest row with a
 cited allele (`topLane`).
 
-- **The fold starts open where its lanes show genes** (`startsOpen`, 2026-12-28;
-  Colin, 2026-12-25: "go for it"): on the human page, in a window with a coding
-  gene. Shut, almost nobody saw the lanes. Fly's, Arabidopsis's, rice's and
-  dog's haplotypes have no genes of their own in their configs, so their lanes
-  are bare lines: at fly's Cyp28d1, a strain that has the gene twice would read
-  as one that lacks it. Theirs stay shut until each haplotype has a gene file
-  (`haplotypeGenesUrl`, which a test holds to the configs). The lanes that a
-  locus names for itself have genes, and start open on every page.
+- **The fold starts open** (`startsOpen`): on fly, Arabidopsis, rice and dog
+  everywhere (Colin, 2027-01-01), and on the human page in a window with a
+  coding gene (2026-12-28). Shut, almost nobody saw the lanes. Those four
+  datasets' haplotypes have no genes of their own in their configs
+  (`haplotypeGenesUrl`, which a test holds to the configs), so the genes over
+  their lanes are the reference's, and theirs were shut until then: at fly's
+  Cyp28d1 a strain that has the gene twice reads as a bare line. The lanes that
+  a locus names for itself have genes, and start open on every page.
 - **A lane is headed by its group, "Group 3", and its hover says the rest**: the
   row's changes, how many haplotypes are in it and the one drawn, "Group 3:
   −α3.7 · 29 haplotypes · HG00642#2" (`laneAbout`, sent after the address's
@@ -2046,15 +2063,15 @@ lanes. The graph comes first because lanes above it put the graph 732 px down a
 
 ### Every dataset's examples are curated
 
-Fly offers eight named loci, dog six, mouse four, cattle, Arabidopsis and rice
-three each, and tomato one, in `pangenomeFlyLoci.ts`, `pangenomeRiceLoci.ts`,
-`pangenomeMouseLoci.ts`, `pangenomeBovineLoci.ts`, `pangenomeDogLoci.ts`,
-`pangenomeTomatoLoci.ts` and `pangenomeArabidopsisLoci.ts`, beside HPRC's 11 in
-`pangenomeLoci.ts`. A catalogue derived by ranking each graph's coarse tier by
-segments per bubble (9f4a5aa removed it) found real places and labelled them
-"Gm10439 +10", "LOC790886" and "AT4G05215 +19". It never found a single-event
-locus (Nnt, Mx1, POLLED, RPM1), each one allele in a quiet window with a segment
-count of 3 to 9.
+Fly and dog offer six named loci each, mouse four, Arabidopsis and rice three
+each, cattle two and tomato one, in `pangenomeFlyLoci.ts`,
+`pangenomeRiceLoci.ts`, `pangenomeMouseLoci.ts`, `pangenomeBovineLoci.ts`,
+`pangenomeDogLoci.ts`, `pangenomeTomatoLoci.ts` and
+`pangenomeArabidopsisLoci.ts`, beside HPRC's 13 in `pangenomeLoci.ts`. A
+catalogue derived by ranking each graph's coarse tier by segments per bubble
+(9f4a5aa removed it) found real places and labelled them "Gm10439 +10",
+"LOC790886" and "AT4G05215 +19". It never found a single-event locus (Nnt, Mx1,
+POLLED, RPM1), each one allele in a quiet window with a segment count of 3 to 9.
 
 Each curated window was measured on 2026-10-08 with ranged `tabix` reads of the
 dataset's published `.bubbles.bed.gz`, `.alleles.bed.gz` and
@@ -2341,6 +2358,14 @@ same answer, because both go through the same two functions. HPRC, dog, rice,
 Arabidopsis and fly have a walk file and no `svStatesUrl`.
 `agent-docs/reference/PANGENOME_PORTAL.md` records why the panel uses 10 and 8
 and the measurements behind each sidecar rule.
+
+Mouse, cattle and tomato draw a graph beside their sidecar's rows from a walk
+file named apart, `graphWalks` (`pangenomeGraphSource.ts`, 2027-01-01). The rows
+are held to each assembly's own sequence and those walks are not, so at some
+typed windows the two can disagree; the examples were looked at one by one and
+agree. The walks put `#1` or `#0` after the sidecar's names. A graph with no
+fork is left out there, since the sidecar counts changes from 50 bp and the
+graph from 1 kb.
 
 The sidecar's rows:
 

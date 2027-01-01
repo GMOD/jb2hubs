@@ -26,16 +26,14 @@ test('a locus is an example under its own name, on its launch window', () => {
       'amy1',
       'lpa',
       'kir',
-      'fcgr',
       'mns',
       'nphp1',
       'gstm1',
-      'flna',
       'srgap2',
       'defb',
     ],
   )
-  assert.equal(examples.length, 11)
+  assert.equal(examples.length, 13)
   assert.deepEqual(
     examples.find(e => e.id === 'pga'),
     {
@@ -63,7 +61,7 @@ test('mouse, cattle and tomato suggest only the examples that show something', (
     'Agouti (a)',
     'Pde6b (rd1)',
   ])
-  assert.deepEqual(labels(BOVINE_DATASET), ['ASIP', 'POLLED', 'KIT'])
+  assert.deepEqual(labels(BOVINE_DATASET), ['ASIP', 'KIT'])
   assert.deepEqual(labels(TOMATO_DATASET), ['CSR / FW11.3'])
 })
 
@@ -85,7 +83,7 @@ test('a bare visit opens a clear map, not the noisiest', () => {
   )
 })
 
-// FLNA / EMD is off the example list and keeps its allele for a typed window
+// so that a typed window over one keeps it, whether or not its locus is listed
 test('every known allele sits whole inside a locus', () => {
   for (const d of PANGENOME_DATASETS) {
     for (const a of d.knownAlleles) {

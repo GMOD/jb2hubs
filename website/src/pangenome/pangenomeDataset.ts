@@ -29,9 +29,11 @@ import {
 
 import type { InBucket } from './pangenomeBucket.ts'
 import type { CatalogTrack } from './pangenomeCatalogs.ts'
+import type { GraphSource } from './pangenomeGraphSource.ts'
 import type { HaplotypeCounts } from './pangenomeHaplotypeCounts.ts'
 import type { KnownAllele } from './pangenomeKnownAlleles.ts'
 import type { PangenomeLocus } from './pangenomeLoci.ts'
+import type { MemberNames } from './pangenomeMemberNames.ts'
 import type { GraphSequence } from './pangenomeRegion.ts'
 
 interface PangenomeReference {
@@ -225,8 +227,14 @@ interface PangenomeDatasetFields {
   loci: PangenomeLocus[]
   knownAlleles: KnownAllele[]
   catalogs?: CatalogTrack[]
-  // The sidecar spells each strain's `/` as `_` (C57BL_6J).
-  underscoreIsSlash?: boolean
+  // Where a sidecar gives the rows: the walks the page's graph alone is drawn
+  // from, as JBrowse's is. The rows are held to each assembly's own sequence,
+  // and these walks are not, so at a few places the two can differ
+  graphWalks?: GraphSource
+  // What a reader calls each sample, by its name in the files, or how those
+  // names are spelled: the page's rows are called by these. None for human, whose rows
+  // stand for hundreds of people
+  memberNames?: MemberNames
   // Haplotypes the lane track draws without gene models
   // (`generatePangenomeHaplotypes.ts` prints HPRC's), so a form is not
   // represented by one.
@@ -473,7 +481,7 @@ export const ARABIDOPSIS_GRAPH_BROWSER: PangenomeGraphBrowser = {
 // `graphVcf`: that VCF is not published.
 export const MOUSE_DATASET: PangenomeDataset = {
   id: 'mouse',
-  underscoreIsSlash: true,
+  memberNames: 'strain',
   reference: {
     assembly: 'mm39',
     configUrl: ucscConfigPath('mm39'),
@@ -495,6 +503,13 @@ export const MOUSE_DATASET: PangenomeDataset = {
   graphBrowser: MOUSE_GRAPH_BROWSER,
   loci: MOUSE_PANGENOME_LOCI,
   knownAlleles: MOUSE_KNOWN_ALLELES,
+  graphWalks: {
+    walksUrl:
+      'https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.parted.mm39.walks.gz',
+    eventsUrl:
+      'https://jbrowse.org/demos/mouse_pangenome/mouse-mm39-minigraph.parted.mm39.walks.gz.paths.events.gz',
+    haplotype: '#1',
+  },
   svStatesUrl: bucketUrl(
     MOUSE_GRAPH_BROWSER,
     'sv-states/mouse-mm39-minigraph.sv-states.v3.tsv.gz',
@@ -577,12 +592,20 @@ export const BOVINE_DATASET: PangenomeDataset = {
     builtBy: 'Leonard et al. 2023',
     readmeUrl: 'https://jbrowse.org/demos/bovine_pangenome/README.txt',
   },
+  memberNames: BOVINE_ROWS.labels,
   haplotypeCounts: HAPLOTYPE_COUNTS.bovine,
   svStatesCalls: 'vg deconstruct',
   graphBrowser: BOVINE_GRAPH_BROWSER,
   loci: BOVINE_PANGENOME_LOCI,
   knownAlleles: BOVINE_KNOWN_ALLELES,
   catalogs: [omiaCattle(BOVINE_GRAPH_BROWSER)],
+  graphWalks: {
+    walksUrl:
+      'https://jbrowse.org/demos/bovine_pangenome/bovine-arsucd12-minigraph.bosTau9.walks.gz',
+    eventsUrl:
+      'https://jbrowse.org/demos/bovine_pangenome/bovine-arsucd12-minigraph.bosTau9.walks.gz.paths.events.gz',
+    haplotype: '#0',
+  },
   svStatesUrl: bucketUrl(
     BOVINE_GRAPH_BROWSER,
     'sv-states/bovine-arsucd12-minigraph.sv-states.v2.tsv.gz',
@@ -633,6 +656,7 @@ export const ARABIDOPSIS_DATASET: PangenomeDataset = {
     readmeUrl:
       'https://jbrowse.org/demos/arabidopsis_pangenome/arabidopsis-tair10-mc.README.txt',
   },
+  memberNames: 'line',
   haplotypeCounts: HAPLOTYPE_COUNTS.arabidopsis,
   graphBrowser: ARABIDOPSIS_GRAPH_BROWSER,
   walksUrl:
@@ -703,6 +727,7 @@ export const FLY_DATASET: PangenomeDataset = {
     referenceAccession: 'GCF_000001215.4',
     readmeUrl: 'https://jbrowse.org/demos/fly_pangenome/fly-dm6-mc3.README.txt',
   },
+  memberNames: 'line',
   haplotypeCounts: HAPLOTYPE_COUNTS.fly,
   graphBrowser: FLY_GRAPH_BROWSER,
   walksUrl:
@@ -790,6 +815,7 @@ export const RICE_DATASET: PangenomeDataset = {
     readmeUrl:
       'https://jbrowse.org/demos/rice_pangenome/rice-agis1-mc.README.txt',
   },
+  memberNames: 'line',
   haplotypeCounts: HAPLOTYPE_COUNTS.rice,
   graphBrowser: RICE_GRAPH_BROWSER,
   walksUrl:
@@ -859,11 +885,19 @@ export const TOMATO_DATASET: PangenomeDataset = {
     builtBy: 'the JBrowse team',
     readmeUrl: 'https://jbrowse.org/demos/tomato_pangenome/README.txt',
   },
+  memberNames: 'line',
   haplotypeCounts: HAPLOTYPE_COUNTS.tomato,
   svStatesCalls: 'minigraph --call',
   graphBrowser: TOMATO_GRAPH_BROWSER,
   loci: TOMATO_PANGENOME_LOCI,
   knownAlleles: TOMATO_KNOWN_ALLELES,
+  graphWalks: {
+    walksUrl:
+      'https://jbrowse.org/demos/tomato_pangenome/tomato-microtom-minigraph.parted.MicroTom.walks.gz',
+    eventsUrl:
+      'https://jbrowse.org/demos/tomato_pangenome/tomato-microtom-minigraph.parted.MicroTom.walks.gz.paths.events.gz',
+    haplotype: '#1',
+  },
   svStatesUrl: bucketUrl(
     TOMATO_GRAPH_BROWSER,
     'sv-states/tomato-microtom-minigraph.sv-states.v3.tsv.gz',
@@ -879,6 +913,30 @@ export const TOMATO_DATASET: PangenomeDataset = {
     '.joined.fold10000.graph.bed.gz': 4_436_647,
   },
   tutorialUrl: 'https://jbrowse.org/jb2/docs/tutorials/pangenome_tomato/',
+}
+
+// The breeds of the hosted samples.tsv, as people say them
+const DOG_NAMES = {
+  Alfie: 'Labrador',
+  Basenji_China: 'Basenji',
+  'Beagle_D2023-6-2': 'Beagle',
+  Bernese_BD: 'Bernese mountain dog',
+  Bernese_OD: 'Bernese mountain dog',
+  Boxer_Tasha_canFam6: 'Boxer',
+  Cairn_CA611: 'Cairn terrier',
+  Dingo_Cooinda: 'Dingo',
+  Dingo_Sandy: 'Dingo',
+  GreatDane_Zoey: 'Great Dane',
+  Husky_Sorin: 'Siberian husky',
+  Labrador_ROS1: 'Labrador',
+  Labrador_UMich: 'Labrador',
+  Melody: 'New Guinea singing dog',
+  MexicanWolf: 'Mexican wolf',
+  'MixedBreed_N25-0066': 'Mixed breed',
+  ShibaInu_2026: 'Shiba Inu',
+  Sonar: 'Australian cattle dog',
+  Whippet_Lino: 'Whippet',
+  Wolf_GW: 'Greenland wolf',
 }
 
 // canFam4's chromosomes 1 to 38 and X, under UCSC's names. Three haplotypes
@@ -971,6 +1029,7 @@ export const DOG_DATASET: PangenomeDataset = {
     readmeUrl:
       'https://jbrowse.org/demos/dog_pangenome/dog-canfam4-mc.README.txt',
   },
+  memberNames: DOG_NAMES,
   haplotypeCounts: HAPLOTYPE_COUNTS.dog,
   graphBrowser: DOG_GRAPH_BROWSER,
   walksUrl:
