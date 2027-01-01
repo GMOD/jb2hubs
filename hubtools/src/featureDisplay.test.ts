@@ -246,6 +246,26 @@ describe('bigGenePredAggregateField', () => {
     )
   })
 
+  // hs1, mm39 and the GenArk RefSeq Select tracks: `name` is the transcript's
+  // accession, so grouping on it drew each transcript as a gene
+  it('groups a track labeled by transcript on its gene', () => {
+    const byTranscript = {
+      type: 'bigGenePred',
+      labelFields: 'name,geneName,geneName2',
+    }
+    const field = (track: string) =>
+      bigGenePredAggregateField({ ...byTranscript, track })
+    assert.equal(field('ncbiRefSeqCurated'), 'name2')
+    assert.equal(field('catLiftOffGenesV1'), 'name2')
+    assert.equal(field('xenoRefGene'), 'geneName')
+    assert.equal(field('xenoMRnas'), 'geneName')
+    assert.equal(
+      getUcscFeatureDisplay('t', { ...byTranscript, track: 'ncbiRefSeq' })
+        .displays?.[0]?.labels?.name,
+      "jexl:get(feature,'name')",
+    )
+  })
+
   it('is unset for any other type, or with no label field', () => {
     assert.equal(
       bigGenePredAggregateField({ ...knownGene, type: 'bigBed 12 +' }),

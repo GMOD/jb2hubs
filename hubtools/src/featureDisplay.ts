@@ -86,10 +86,21 @@ export function ucscLabelField(ucsc: Record<string, unknown>) {
 // unset, BigBedAdapter groups on its own default, geneName2, which knownGene
 // fills with each isoform's UniProt accession, so TP53 drew as ten genes named
 // P04637, E7EQX7 and so on.
+//
+// A label of `name` is the transcript's own accession, and grouping on that made
+// every transcript a gene of its own: the 26 that hs1's RefSeq Curated has over
+// TNNT3 and its three neighbours drew as 26 genes. There the field is the one
+// GenArk's trackDbs label the same tracks by: name2, except on the RefSeq mRNAs
+// of other species (xenoRefGene, mm39's xenoMRnas), whose name2 is empty.
 export function bigGenePredAggregateField(ucsc: Record<string, unknown>) {
-  return baseType(ucsc.type) === 'bigGenePred'
-    ? ucscLabelField(ucsc)
-    : undefined
+  if (baseType(ucsc.type) !== 'bigGenePred') {
+    return undefined
+  }
+  const label = ucscLabelField(ucsc)
+  if (label !== 'name') {
+    return label
+  }
+  return String(ucsc.track).startsWith('xeno') ? 'geneName' : 'name2'
 }
 
 // Converts a UCSC trackDb `mouseOver` template (e.g. "<b>AF</b>: ${AF} ($ref)")
