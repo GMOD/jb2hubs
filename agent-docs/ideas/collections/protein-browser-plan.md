@@ -13,7 +13,7 @@ verdicts these items rest on are
 `agent-docs/architecture-decision-records/0005-protein-view-facets-and-molstar.md`.
 Isoforms in one view, the first step, landed on 2026-11-11 ("Superposition" in
 the reference). What the plugin can color a residue by is in
-`~/src/jb2plugins/jbrowse-plugin-protein3d/docs/per-residue-values.md`.
+`~/src/jbrowse-plugin-protein3d/docs/per-residue-values.md`.
 
 **Goal.** The page's distinctive feature is that each residue maps to a codon,
 so the test for every item below is whether it uses that mapping: what an edit
@@ -77,6 +77,14 @@ different features fails: a pointer picks one Mol\* model, the second copy never
 receives a hover. Plugin feature: a per-transcript sub-model inside Structure
 (feature, sequence, mapper, alignment, selection, variant effects). Build only
 as the paper's demo; the single-transcript complex already works.
+
+## Two species, each on its own genome (waits on a plugin release)
+
+The overlay maps every species to the query's transcript, so a mouse residue
+lights the human codon. Each model on its own gene, with a genome view each,
+lights both: booted by hand on 2026-12-31 for TP53 on hg38 and mm39 through the
+merge API, R248 and R245 marked on both genomes. It waits for protein3d to pair
+residues of two transcripts by alignment ("Superposition" in the reference).
 
 ## Foldseek neighbours
 

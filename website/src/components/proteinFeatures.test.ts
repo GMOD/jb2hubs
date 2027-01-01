@@ -34,6 +34,8 @@ import {
   residueVariantLines,
   translationRanges,
   unnamedLigands,
+  parseGeneQuery,
+  presetProblem,
 } from './proteinFeatures.ts'
 
 // The shape InterPro's entry/all/protein/uniprot answers with, pared down to
@@ -1856,4 +1858,54 @@ test('presetOf: a domain with no Pfam family round-trips by its InterPro entry a
     }),
     undefined,
   )
+})
+
+test('parseGeneQuery: a variant after the gene is its focus, in any spelling', () => {
+  const focus = { residue: 248, residueLabel: 'R248Q' }
+  for (const text of [
+    'TP53 R248Q',
+    ' TP53  p.Arg248Gln ',
+    'TP53:p.R248Q',
+    'TP53 p.(Arg248Gln)',
+    'TP53 (R248Q)',
+  ]) {
+    assert.deepEqual(parseGeneQuery(text), { gene: 'TP53', focus }, text)
+  }
+  assert.deepEqual(parseGeneQuery('let-60 G13'), {
+    gene: 'let-60',
+    focus: { residue: 13, residueLabel: 'G13' },
+  })
+  assert.deepEqual(parseGeneQuery('BRCA1 R1443*').focus, {
+    residue: 1443,
+    residueLabel: 'R1443*',
+  })
+})
+
+test('parseGeneQuery: a name whose second word is no residue is all gene', () => {
+  for (const text of [
+    'TP53',
+    'cyclin D1',
+    'connexin 43',
+    'histone H2A',
+    'sonic hedgehog',
+    'E(spl)m8-HLH',
+    'si:dkey-11f4.7',
+    'HLA DQA1',
+    '672',
+  ]) {
+    assert.deepEqual(parseGeneQuery(text), { gene: text }, text)
+  }
+})
+
+test('presetProblem: a residue past the end, or another letter there, is said', () => {
+  const sequence = 'MVHLTPEEKS'
+  const at = (residue: number, residueLabel?: string) =>
+    presetProblem({ residue, residueLabel }, sequence, sequence.length)
+  assert.match(at(900) ?? '', /900 is not on this protein, which runs 1–10/)
+  assert.match(at(6, 'E6V') ?? '', /Residue 6 is P, not E\. Residue 7 is E/)
+  assert.equal(at(7, 'E7V'), undefined)
+  // a label in the literature's numbering says nothing about the letter
+  assert.equal(at(7, 'Sickle variant E6V (residue 7)'), undefined)
+  assert.equal(presetProblem({ pfam: 'PF00042' }, sequence, 10), undefined)
+  assert.equal(presetProblem({ residue: 900 }, undefined, undefined), undefined)
 })

@@ -54,7 +54,14 @@ interface SessionView {
   loc?: string
   tracks?: string[]
   connectedFeature?: { refName: string }
-  encoding?: { color?: { field?: string } }
+  encoding?: {
+    color?: {
+      field?: string
+      scale?: { domain?: string[]; range?: string[] }
+      legend?: { title?: string }
+    }
+  }
+  transform?: { type: string; from: { values: object }; as: string }[]
   structures?: {
     url?: string
     uniprotId?: string
@@ -298,19 +305,39 @@ test('chooseStructure: the precedence of what a launch opens', () => {
 test('colorsFor: the fields a structure can be colored by', () => {
   const human = { taxId: 9606 }
   assert.deepEqual(
-    colorsFor({ predicted: true, isoformModel: false, ...human }),
+    colorsFor({
+      predicted: true,
+      isoformModel: false,
+      overlaid: false,
+      ...human,
+    }),
     ['default', 'plddt', 'alphaMissense', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
-    colorsFor({ predicted: true, isoformModel: true, ...human }),
+    colorsFor({
+      predicted: true,
+      isoformModel: true,
+      overlaid: false,
+      ...human,
+    }),
     ['default', 'plddt', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
-    colorsFor({ predicted: false, isoformModel: false, ...human }),
+    colorsFor({
+      predicted: false,
+      isoformModel: false,
+      overlaid: false,
+      ...human,
+    }),
     ['default', 'alphaMissense', 'clinvarPathogenicCount'],
   )
   assert.deepEqual(
-    colorsFor({ predicted: true, isoformModel: false, taxId: 10090 }),
+    colorsFor({
+      predicted: true,
+      isoformModel: false,
+      overlaid: false,
+      taxId: 10090,
+    }),
     ['default', 'plddt'],
   )
 })
@@ -455,4 +482,41 @@ test('buildSessionUrl: the structure takes the color field asked for, and none b
   assert.equal(fieldOf('plddt'), 'plddt')
   assert.equal(fieldOf('clinvarPathogenicCount'), 'clinvarPathogenicCount')
   assert.equal(fieldOf(), undefined)
+})
+
+test('buildSessionUrl: overlaid species map to the query’s transcript, and named residues color them all', () => {
+  const values = { 1: 'Same', 2: 'Differs' }
+  const { session } = buildSessionUrl({
+    structure,
+    primary: alphafold,
+    initialTranscriptResidues: [{ start: 2, end: 2 }],
+    overlay: [{ uniprotId: 'P04637' }, { uniprotId: 'P79734' }],
+    residueNames: {
+      title: 'Mouse, human and zebrafish',
+      values,
+      colors: [
+        ['Same', '#00f'],
+        ['Differs', '#f80'],
+      ],
+    },
+  })
+  const protein = viewsOf(session).find(v => v.type === 'ProteinView')
+  const structures = protein?.structures ?? []
+  assert.deepEqual(
+    structures.map(s => s.uniprotId),
+    ['P02340', 'P04637', 'P79734'],
+  )
+  for (const s of structures) {
+    assert.equal(s.feature?.uniqueId, 'NM_000001.1')
+    assert.equal(s.userProvidedTranscriptSequence, 'MEEP')
+    assert.equal(s.connectedViewId, 'lgv-Test')
+    assert.deepEqual(s.initialTranscriptResidues, [{ start: 2, end: 2 }])
+  }
+  assert.equal(protein?.transform?.[0]?.from.values, values)
+  assert.equal(protein?.encoding?.color?.field, protein?.transform?.[0]?.as)
+  assert.deepEqual(protein?.encoding?.color?.scale, {
+    domain: ['Same', 'Differs'],
+    range: ['#00f', '#f80'],
+  })
+  assert.match(protein?.id ?? '', /P02340-P04637-P79734/)
 })

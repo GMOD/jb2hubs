@@ -245,3 +245,36 @@ test('launchPlan: the canonical launched, or an isoform with no model of its own
   assert.equal(unfolded.superposed, undefined)
   assert.equal(unfolded.selection, undefined)
 })
+
+test('launchPlan: overlaid species take the canonical isoform’s place and open colored by what differs', () => {
+  const overlay = [
+    {
+      taxId: 10090,
+      species: 'Mouse',
+      symbol: 'Pkm',
+      uniprotId: 'P52480',
+      same: new Set([1, 2]),
+    },
+  ]
+  const inputs = {
+    structure: pkm1Folded,
+    alignment: undefined,
+    focus: undefined,
+  }
+  const choice = launchStructure(inputs)
+  const plan = launchPlan({ ...inputs, choice, overlay })
+  assert.equal(plan.superposed, undefined)
+  assert.equal(plan.color, 'species')
+  assert.equal(plan.colors[0], 'species')
+  // another color the reader picks still holds
+  assert.equal(
+    launchPlan({ ...inputs, choice, overlay, colorChoice: 'plddt' }).color,
+    'plddt',
+  )
+  // and with no structure there is nothing to lay them over
+  const none = { ...inputs, structureChoice: 'none' }
+  assert.deepEqual(
+    launchPlan({ ...none, choice: launchStructure(none), overlay }).overlay,
+    [],
+  )
+})

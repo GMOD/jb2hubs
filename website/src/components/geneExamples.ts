@@ -80,6 +80,22 @@ export function focusToParams(
   }
 }
 
+// The overlaid species as a search param, `overlay=10090,7955`.
+export function overlayToParams(taxa: number[], params: URLSearchParams) {
+  if (taxa.length > 0) {
+    params.set('overlay', taxa.join(','))
+  } else {
+    params.delete('overlay')
+  }
+}
+
+export function overlayFromParams(params: URLSearchParams) {
+  return (params.get('overlay') ?? '')
+    .split(',')
+    .map(Number)
+    .filter(t => Number.isInteger(t) && t > 0)
+}
+
 const MAX_LABEL = 60
 
 export function focusFromParams(
@@ -118,6 +134,10 @@ export interface ProteinExample extends Example {
   // the PDB entry that shows what the focus does, where the AlphaFold monomer
   // cannot: the DNA a residue reaches into, the crystal contact it makes
   structure?: string
+  // taxa whose models open over the structure
+  overlay?: number[]
+  // what the chip says beside the symbol
+  tag?: string
 }
 
 const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
@@ -150,6 +170,12 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
       // Science 347:847, doi:10.1126/science.1261093; Taylor et al. 2014,
       // PNAS 111:7290, doi:10.1073/pnas.1319683111)
       focus: { pfam: 'PF00008', start: 452 },
+    },
+    {
+      symbol: 'TP53',
+      tag: '3 species',
+      note: 'Human, mouse and zebrafish p53 overlaid — blue where all three have the same amino acid, orange where one differs',
+      overlay: [10090, 7955],
     },
   ],
   10090: [
@@ -630,6 +656,17 @@ const EXAMPLES_BY_TAXON: Record<number, ProteinExample[]> = {
   ],
 }
 
+// The chips a species has besides those the showcase row holds.
+export function furtherExamples(taxId: number): ShowcaseExample[] {
+  return examplesFor(taxId)
+    .filter(
+      e =>
+        !!e.overlay?.length ||
+        !SHOWCASE.some(s => s.taxId === taxId && s.symbol === e.symbol),
+    )
+    .map(e => ({ ...e, taxId }))
+}
+
 // A species with no curated list gets none: another species' symbols would
 // mean nothing there, and a chip's residue preset would light the wrong one.
 export function examplesFor(taxId: number): ProteinExample[] {
@@ -652,12 +689,11 @@ const SHOWCASE: { taxId: number; symbol: string; species?: string }[] = [
 
 export interface ShowcaseExample extends ProteinExample {
   taxId: number
-  species?: string
 }
 
 export function showcaseExamples(): ShowcaseExample[] {
   return SHOWCASE.flatMap(({ taxId, symbol, species }) => {
     const example = examplesFor(taxId).find(e => e.symbol === symbol)
-    return example ? [{ ...example, taxId, species }] : []
+    return example ? [{ ...example, taxId, tag: species }] : []
   })
 }

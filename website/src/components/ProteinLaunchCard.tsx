@@ -19,10 +19,26 @@ import {
 } from './proteinSession.ts'
 import { geneUrl } from './referenceSpecies.ts'
 
+import type { OverlayModel } from './speciesOverlay.ts'
 import type { ExperimentalStructure } from 'p2s_mapper'
 
 // TP53 has 322 entries; past the first few the coverage is a peptide.
 const MAX_EXPERIMENTAL = 6
+
+function entryText({ pdbId, start, end, resolution }: ExperimentalStructure) {
+  return `PDB ${pdbId.toUpperCase()} · ${start}–${end}${resolution ? ` · ${resolution.toFixed(1)} Å` : ''}`
+}
+
+// Other species' models to lay over the structure. `models` is every species
+// that has one, once looked up; `taxa` is those asked for.
+export interface OverlayChoice {
+  models: OverlayModel[] | undefined
+  taxa: number[]
+  loading: boolean
+  error: unknown
+  onRetry: () => void
+  onChange: (taxa: number[]) => void
+}
 
 // The launch, and what the page is for. Unless the reader picks one in
 // Advanced, the structure is the entry a chip or link names, else the complex a
@@ -47,6 +63,8 @@ export default function ProteinLaunchCard({
   listing,
   listError,
   onRetryList,
+  overlay,
+  problem,
 }: {
   structure: GeneStructure
   advanced: boolean
@@ -74,6 +92,9 @@ export default function ProteinLaunchCard({
   listing: boolean
   listError: unknown
   onRetryList: () => void
+  overlay: OverlayChoice
+  // why the residue a link or the gene box named is not in focus
+  problem?: string
 }) {
   const { uniprotId, taxId } = structure
   const [colorChoice, setColorChoice] = useState<ColorChoice>()
@@ -85,6 +106,9 @@ export default function ProteinLaunchCard({
     residueEntry,
   })
   const { needsList } = choice
+  const overlaid =
+    overlay.models?.filter(m => overlay.taxa.includes(m.taxId)) ?? []
+  const overlayPending = overlay.taxa.length > 0 && overlay.loading
   const {
     model,
     complexIds,
@@ -104,20 +128,24 @@ export default function ProteinLaunchCard({
     bestEntry: experimental?.[0]?.pdbId,
     consequence,
     colorChoice,
+    overlay: overlaid,
   })
   const unplaced = !!focus && !residueSelection
   const absent = !!focus && residueSelection?.length === 0
   const { transcript } = structure
   const listFailed = needsList && !!listError
-  const pending = focusPending || (needsList && listing) || aligning
+  const pending =
+    focusPending || (needsList && listing) || aligning || overlayPending
 
   const listed = experimental?.slice(0, MAX_EXPERIMENTAL) ?? []
-  const extra = [...complexIds, residueEntry ?? '', chosen].filter(
-    (id, i, all) =>
-      PDB_ID.test(id) &&
-      all.indexOf(id) === i &&
-      !listed.some(e => e.pdbId === id),
-  )
+  const extra = [...complexIds, residueEntry ?? '', chosen]
+    .filter(
+      (id, i, all) =>
+        PDB_ID.test(id) &&
+        all.indexOf(id) === i &&
+        !listed.some(e => e.pdbId === id),
+    )
+    .map(id => ({ id, entry: experimental?.find(e => e.pdbId === id) }))
   const sub = [
     taxId === HUMAN ? undefined : structure.organism,
     advanced ? transcript.name : undefined,
@@ -174,16 +202,15 @@ export default function ProteinLaunchCard({
                     key={e.pdbId}
                     value={e.pdbId}
                   >
-                    PDB {e.pdbId.toUpperCase()} · {e.start}–{e.end}
-                    {e.resolution ? ` · ${e.resolution.toFixed(1)} Å` : ''}
+                    {entryText(e)}
                   </option>
                 ))}
-                {extra.map(id => (
+                {extra.map(({ id, entry }) => (
                   <option
                     key={id}
                     value={id}
                   >
-                    PDB {id.toUpperCase()}
+                    {entry ? entryText(entry) : `PDB ${id.toUpperCase()}`}
                     {complexIds.includes(id) && focus?.kind === 'region'
                       ? ` · with ${focus.region.name}`
                       : ''}
@@ -214,6 +241,41 @@ export default function ProteinLaunchCard({
               </select>
             </label>
           )}
+          {primary && overlay.models?.length ? (
+            <div
+              className="pb-control"
+              role="group"
+              aria-labelledby="overlay-label"
+            >
+              <span
+                id="overlay-label"
+                className="pb-control-label"
+                title="AlphaFold models of NCBI's orthologs, laid over this structure"
+              >
+                Overlay
+              </span>
+              {overlay.models.map(m => (
+                <label
+                  key={m.taxId}
+                  className="pb-overlay-choice"
+                  title={`${m.symbol} · ${m.uniprotId} · ${Math.round((100 * m.same.size) / structure.proteinSequence.length)}% of residues the same`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={overlay.taxa.includes(m.taxId)}
+                    onChange={e => {
+                      overlay.onChange(
+                        e.target.checked
+                          ? [...overlay.taxa, m.taxId]
+                          : overlay.taxa.filter(t => t !== m.taxId),
+                      )
+                    }}
+                  />
+                  {m.species}
+                </label>
+              ))}
+            </div>
+          ) : null}
           {!focus && proteinLength && !focusPending ? (
             <ResidueForm
               sequence={canonical}
@@ -275,8 +337,37 @@ export default function ProteinLaunchCard({
             </button>
           </span>
         )}
+        {overlaid.length > 0 && primary && (
+          <span className="pb-focus">
+            With {overlaid.map(m => m.species.toLowerCase()).join(' and ')}{' '}
+            overlaid ·{' '}
+            <button
+              type="button"
+              className="ui-linkbtn"
+              onClick={() => {
+                overlay.onChange([])
+              }}
+            >
+              Clear
+            </button>
+          </span>
+        )}
         {advanced && !pending && !listFailed && <OpenInDesktop webUrl={url} />}
       </div>
+      {problem ? (
+        <p className="ui-note">{problem} Opens on the whole protein.</p>
+      ) : null}
+      <ErrorWithRetry
+        error={overlay.error}
+        onRetry={overlay.onRetry}
+        className="ui-note"
+        context="The other species did not load"
+      />
+      {overlay.taxa.length > 0 && overlay.models && overlaid.length === 0 ? (
+        <p className="ui-note">
+          No other species asked for has an ortholog with a model to overlay.
+        </p>
+      ) : null}
       {(advanced || needsList) && (
         <ErrorWithRetry
           error={listError}

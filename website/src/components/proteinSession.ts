@@ -93,6 +93,14 @@ export interface SuperposedIsoform {
   initialTranscriptResidues?: readonly ResidueRange[]
 }
 
+// Names given to residues of the translation by the page, 1-based, and the color
+// of each name, in the order the key lists them.
+export interface ResidueNames {
+  title: string
+  values: Record<string, string>
+  colors: readonly (readonly [name: string, color: string])[]
+}
+
 interface SessionOptions {
   // carries its own target: which config the session opens on, what that config
   // calls the gene's sequence, and which gene track to draw under the exons
@@ -100,6 +108,9 @@ interface SessionOptions {
   primary?: StructureSource
   initialTranscriptResidues?: readonly ResidueRange[]
   superposed?: SuperposedIsoform
+  // other species' models, mapped to the same transcript as `primary` and laid
+  // on it
+  overlay?: readonly StructureSource[]
   msa?: MsaSource
   // The structure view's pairwise alignment panel. Off when the structure was
   // folded from the translation, since an identity alignment has nothing to read
@@ -107,6 +118,9 @@ interface SessionOptions {
   // The field the structure is colored by, unset for the plugin's own chain
   // and element colors. See `STRUCTURE_COLORS`.
   colorField?: StructureColor
+  // names the page gives the residues, which color every structure in place of
+  // `colorField`
+  residueNames?: ResidueNames
 }
 
 // The protein3d fields a session colors a structure by, as its
@@ -121,10 +135,11 @@ export type StructureColor = (typeof STRUCTURE_COLORS)[number]
 
 export const HUMAN = 9606
 
-export type ColorChoice = StructureColor | 'default'
+export type ColorChoice = StructureColor | 'default' | 'species'
 
 export const COLOR_LABELS: Record<ColorChoice, string> = {
   default: 'Chain and element',
+  species: 'What differs between species',
   plddt: 'AlphaFold confidence (pLDDT)',
   alphaMissense: 'AlphaMissense pathogenicity',
   clinvarPathogenicCount: 'ClinVar pathogenic variants',
@@ -137,13 +152,17 @@ export const COLOR_LABELS: Record<ColorChoice, string> = {
 export function colorsFor({
   predicted,
   isoformModel,
+  overlaid,
   taxId,
 }: {
   predicted: boolean
   isoformModel: boolean
+  // whether other species' models are laid over the structure
+  overlaid: boolean
   taxId: number
 }): ColorChoice[] {
   return [
+    ...(overlaid ? (['species'] as const) : []),
     'default',
     ...STRUCTURE_COLORS.filter(c =>
       c === 'plddt'
@@ -307,6 +326,24 @@ interface MappedStructure {
   initialTranscriptResidues?: readonly ResidueRange[]
 }
 
+// The plugin's `lookup` step makes a column of the names, and the color reads
+// it. A residue of an overlaid species that the query lacks has no name.
+function namedColoring({ title, values, colors }: ResidueNames) {
+  return {
+    transform: [{ type: 'lookup', from: { values }, as: 'named' }],
+    encoding: {
+      color: {
+        field: 'named',
+        scale: {
+          domain: colors.map(([name]) => name),
+          range: colors.map(([, color]) => color),
+        },
+        legend: { title },
+      },
+    },
+  }
+}
+
 // Every field maps onto a Structure model property in the protein3d plugin;
 // there is no `init` channel. The plugin superposes each structure after the
 // first on it.
@@ -316,7 +353,8 @@ function proteinView(
   {
     showAlignment,
     colorField,
-  }: Pick<SessionOptions, 'showAlignment' | 'colorField'>,
+    residueNames,
+  }: Pick<SessionOptions, 'showAlignment' | 'colorField' | 'residueNames'>,
 ) {
   return {
     id: `protein-${geneName}-${structures.map(s => structureKey(s.source)).join('-')}`,
@@ -324,7 +362,11 @@ function proteinView(
     height: 500,
     zoomToBaseLevel: false,
     ...(showAlignment === false ? { showAlignment: false } : {}),
-    ...(colorField ? { encoding: { color: { field: colorField } } } : {}),
+    ...(residueNames
+      ? namedColoring(residueNames)
+      : colorField
+        ? { encoding: { color: { field: colorField } } }
+        : {}),
     structures: structures.map(s => ({
       ...s.source,
       feature: s.feature,
@@ -373,9 +415,11 @@ export function buildSessionUrl({
   primary,
   initialTranscriptResidues,
   superposed,
+  overlay = [],
   msa,
   showAlignment = true,
   colorField,
+  residueNames,
 }: SessionOptions) {
   const { target, uniprotId, proteinSequence } = structure
   // The config's own name for the sequence, not NCBI's. Displayed-region
@@ -409,12 +453,12 @@ export function buildSessionUrl({
     ? proteinView(
         transcript.geneName,
         [
-          {
-            source: primary,
+          ...[primary, ...overlay].map(source => ({
+            source,
             feature,
             proteinSequence,
             initialTranscriptResidues,
-          },
+          })),
           ...(beside
             ? [
                 {
@@ -426,7 +470,7 @@ export function buildSessionUrl({
               ]
             : []),
         ],
-        { showAlignment, colorField },
+        { showAlignment, colorField, residueNames },
       )
     : undefined
 

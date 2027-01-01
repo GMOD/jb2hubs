@@ -265,10 +265,49 @@ function aminoAcid(code: string | undefined) {
       : undefined
 }
 
+// Why a residue is not on the protein as named: past its end, or another amino
+// acid there, which is almost always another numbering: the sickle mutation is
+// E6V in the literature and Glu7 here.
+function residueProblem(
+  position: number,
+  wildType: string | undefined,
+  sequence: string | undefined,
+  length: number,
+) {
+  if (position < 1 || position > length) {
+    return `Residue ${position} is not on this protein, which runs 1–${length}.`
+  }
+  const actual = sequence?.[position - 1]
+  if (!sequence || !wildType || !actual || wildType === actual) {
+    return undefined
+  }
+  const next = sequence[position] === wildType
+  return `Residue ${position} is ${actual}, not ${wildType}.${next ? ` Residue ${position + 1} is ${wildType}, which a numbering without the initiator methionine calls ${position}.` : ''}`
+}
+
+// Why a link's, a chip's or a typed variant's residue cannot be opened. A label
+// in another numbering than the residue's (HBB's `E6V (residue 7)`) says nothing
+// about the letter at the residue.
+export function presetProblem(
+  preset: ExampleFocus | undefined,
+  sequence: string | undefined,
+  length: number | undefined,
+) {
+  if (!preset?.residue || length === undefined) {
+    return undefined
+  }
+  const named = namedResidue(preset.residueLabel)
+  return residueProblem(
+    preset.residue,
+    named?.[2] === String(preset.residue) ? named[1] : undefined,
+    sequence,
+    length,
+  )
+}
+
 // What the residue box reads: a position, or a variant the way a paper writes
 // one — `248`, `R248`, `V600E`, `p.R175H`, `p.Arg248Gln`. A wild-type letter
-// is checked against the sequence, because a mismatch is almost always another
-// numbering: the sickle mutation is E6V in the literature and Glu7 here.
+// is checked against the sequence (residueProblem).
 export function parseResidue(
   text: string,
   sequence: string | undefined,
@@ -289,22 +328,40 @@ export function parseResidue(
     }
   }
   const position = Number(m[2])
-  if (position < 1 || position > length) {
-    return {
-      error: `Residue ${position} is not on this protein, which runs 1–${length}.`,
-    }
+  const problem = residueProblem(position, wildType, sequence, length)
+  if (problem) {
+    return { error: problem }
   }
   const actual = sequence?.[position - 1]
-  if (wildType && actual && wildType !== actual) {
-    const next = sequence[position] === wildType
-    return {
-      error: `Residue ${position} is ${actual}, not ${wildType}.${next ? ` Residue ${position + 1} is ${wildType}, which a numbering without the initiator methionine calls ${position}.` : ''}`,
-    }
-  }
   const letter = wildType ?? actual
   return letter
     ? { position, label: `${letter}${position}${variant ?? ''}` }
     : { position }
+}
+
+// A residue as a gene box takes one: a variant, or a letter and two digits or
+// more, so that `cyclin D1` stays the name of a gene.
+const BOX_RESIDUE =
+  /^\(?(?:p\.\(?)?[A-Za-z]{1,3}(?:\d+(?:[A-Za-z]{1,3}|\*)|\d{2,})\)?\)?$/
+
+// A gene box's text as a gene and the residue named after it (`TP53 R248Q`,
+// `TP53:p.Arg248Gln`). Text whose second word is no residue is all gene, and so
+// is one that starts with an ordinary word (`histone H2A`).
+export function parseGeneQuery(text: string): {
+  gene: string
+  focus?: ExampleFocus
+} {
+  const typed = text.trim()
+  const m = /^(\S+?)(?:\s+|:)(\S+)$/.exec(typed)
+  const gene = m?.[1] ?? typed
+  const residue = m?.[2] ?? ''
+  if (!BOX_RESIDUE.test(residue) || /^[a-z]{5,}$/.test(gene)) {
+    return { gene: typed }
+  }
+  const parsed = parseResidue(residue, undefined, Number.MAX_SAFE_INTEGER)
+  return 'error' in parsed
+    ? { gene: typed }
+    : { gene, focus: { residue: parsed.position, residueLabel: parsed.label } }
 }
 
 export function sameFocus(a: Focus | undefined, b: Focus | undefined) {

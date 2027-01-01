@@ -5,6 +5,7 @@ import {
   examplesFor,
   focusFromParams,
   focusToParams,
+  furtherExamples,
   showcaseExamples,
 } from './geneExamples.ts'
 
@@ -73,4 +74,15 @@ test("showcaseExamples: every showcase chip is one of its species' own", () => {
       `${ex.symbol} in ${ex.taxId}`,
     )
   }
+})
+
+test("furtherExamples: the species' other chips, and the one that overlays species", () => {
+  assert.deepEqual(
+    furtherExamples(9606).map(e => [e.symbol, e.tag]),
+    [
+      ['BRAF', undefined],
+      ['TP53', '3 species'],
+    ],
+  )
+  assert.ok(!furtherExamples(83332).some(e => e.symbol === 'rpoB'))
 })

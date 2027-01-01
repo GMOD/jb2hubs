@@ -5,6 +5,7 @@ import {
   isNumber,
   isShape,
   isString,
+  isStringArray,
 } from 'hubtools/guards'
 
 import type { AssemblyStore } from './orthologDb.ts'
@@ -29,6 +30,7 @@ export interface DatasetsGene {
   tax_id?: string | number | null
   taxname?: string | null
   common_name?: string | null
+  swiss_prot_accessions?: string[] | null
   annotations?:
     | {
         assembly_accession?: string | null
@@ -61,6 +63,7 @@ export const datasetsGeneShape = {
   tax_id: isAbsentOr(isEither(isString, isNumber)),
   taxname: isAbsentOr(isString),
   common_name: isAbsentOr(isString),
+  swiss_prot_accessions: isAbsentOr(isStringArray),
   annotations: isAbsentOr(
     isArrayOf(
       isShape({

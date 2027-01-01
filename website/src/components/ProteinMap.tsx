@@ -17,22 +17,27 @@ import type { CSSProperties, ReactNode } from 'react'
 // PDBe has seen touching each partner and ligand. Every block focuses the
 // session on its range; a Pfam domain opens with its family's seed alignment.
 
+// Each fill with the ink its label reads best in: white on the blue alone, whose
+// contrast is 4.5; on the yellow white is 1.6.
+const DARK_INK = '#16191d'
 const PALETTE = [
-  '#4e79a7',
-  '#f28e2b',
-  '#59a14f',
-  '#e15759',
-  '#76b7b2',
-  '#edc948',
-  '#b07aa1',
-  '#ff9da7',
-  '#9c755f',
-  '#bab0ac',
+  { background: '#4e79a7', color: '#fff' },
+  ...[
+    '#f28e2b',
+    '#59a14f',
+    '#e15759',
+    '#76b7b2',
+    '#edc948',
+    '#b07aa1',
+    '#ff9da7',
+    '#9c755f',
+    '#bab0ac',
+  ].map(background => ({ background, color: DARK_INK })),
 ]
 
 // Same accession, same color, in order of first appearance along the protein.
 function colorsByAccession(regions: ProteinRegion[]) {
-  const colors = new Map<string, string>()
+  const colors = new Map<string, (typeof PALETTE)[number]>()
   for (const r of regions) {
     const key = r.accession ?? r.name
     if (!colors.has(key)) {
@@ -67,8 +72,9 @@ function tickStep(length: number) {
   return length > 2000 ? 500 : length > 800 ? 200 : length > 300 ? 100 : 50
 }
 
-// Regions read when the reader asks for them: PDBe's partners and ligands.
-export type OnRequest =
+// Regions a service lists: InterPro's domains, and PDBe's partners and ligands,
+// which are idle until the reader asks for them.
+export type LaneState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -165,7 +171,7 @@ function ContactLanes({
   width,
 }: {
   kind: ContactKind
-  state: OnRequest
+  state: LaneState
   onRequest: () => void
   // Advanced: the lane offers its rows and shows them all. Otherwise only the
   // row a chip or link focuses is drawn.
@@ -270,9 +276,36 @@ function ContactLanes({
   )
 }
 
+// What the Domains lane says while it has none to draw. The rest of the map
+// needs nothing from InterPro, so it is drawn beside this.
+function domainsNote(state: LaneState, onRetry: () => void) {
+  switch (state.status) {
+    case 'loaded':
+      return state.regions.length === 0
+        ? 'InterPro annotates no domains on this protein'
+        : undefined
+    case 'error':
+      return (
+        <span title={state.message}>
+          InterPro is not answering ·{' '}
+          <button
+            type="button"
+            className="ui-linkbtn"
+            onClick={onRetry}
+          >
+            Retry
+          </button>
+        </span>
+      )
+    default:
+      return 'Reading InterPro…'
+  }
+}
+
 export default function ProteinMap({
   length,
-  regions,
+  domains,
+  onRetryDomains,
   partners,
   onLoadPartners,
   ligands,
@@ -284,11 +317,12 @@ export default function ProteinMap({
 }: {
   // residues in the canonical sequence
   length: number
-  // InterPro domains and repeats
-  regions: ProteinRegion[]
-  partners: OnRequest
+  // InterPro's domains and repeats
+  domains: LaneState
+  onRetryDomains: () => void
+  partners: LaneState
   onLoadPartners: () => void
-  ligands: OnRequest
+  ligands: LaneState
   onLoadLigands: () => void
   offerContacts: boolean
   focus: Focus | undefined
@@ -296,10 +330,9 @@ export default function ProteinMap({
   // residues an edit at the focus removes, shaded on the ruler
   shade?: readonly ResidueRange[]
 }) {
-  const domains = regions.filter(
-    r => r.kind === 'domain' || r.kind === 'repeat',
-  )
-  const colors = colorsByAccession(domains)
+  const regions = domains.status === 'loaded' ? domains.regions : []
+  const colors = colorsByAccession(regions)
+  const note = domainsNote(domains, onRetryDomains)
   const pct = (residue: number) => `${((residue - 1) / length) * 100}%`
   const width = (start: number, end: number) =>
     `${((end - start + 1) / length) * 100}%`
@@ -387,13 +420,21 @@ export default function ProteinMap({
           </div>
         </div>
 
-        {domains.length === 0 ? (
-          <p className="ui-note">
-            InterPro annotates no domains on this protein.
-          </p>
+        {note ? (
+          <div className="pm-lane">
+            <span className="pm-lane-name">Domains</span>
+            <div className="pm-track">
+              <span
+                className="pm-track-note"
+                role="status"
+              >
+                {note}
+              </span>
+            </div>
+          </div>
         ) : null}
 
-        {packLanes(domains).map((lane, i) => (
+        {packLanes(regions).map((lane, i) => (
           <div
             className="pm-lane"
             key={`domains-${i}`}
@@ -404,7 +445,7 @@ export default function ProteinMap({
                 block(r, {
                   left: pct(r.start),
                   width: width(r.start, r.end),
-                  background: colors.get(r.accession ?? r.name),
+                  ...colors.get(r.accession ?? r.name),
                 }),
               )}
             </div>

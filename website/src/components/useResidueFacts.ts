@@ -31,6 +31,7 @@ export function useResidueFacts({
 }: {
   uniprotId: string | undefined
   canonical: string | undefined
+  // InterPro's domains, empty once the page has stopped waiting for them
   regions: ProteinRegion[] | undefined
   focus: Focus | undefined
   // PDBe's lists, once read
@@ -104,6 +105,7 @@ export function useResidueFacts({
     !variantsLoading &&
     !conservationLoading &&
     !curatedLoading &&
+    !!regions &&
     !contactsPending &&
     contactsReady &&
     ligandsReady

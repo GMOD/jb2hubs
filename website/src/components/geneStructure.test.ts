@@ -867,10 +867,10 @@ test('fetchGeneStructure: a gene NCBI does not have is an error naming it', asyn
     Promise.resolve(Response.json({})),
   )
   try {
-    await assert.rejects(
-      fetchGeneStructure('NOTAGENE', 9606),
-      /No placed locus for "NOTAGENE" in taxon 9606/,
-    )
+    await assert.rejects(fetchGeneStructure('NOTAGENE', 9606), {
+      name: 'NoSuchGene',
+      message: 'No gene "NOTAGENE" in taxon 9606',
+    })
   } finally {
     fetching.mock.restore()
   }

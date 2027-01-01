@@ -118,6 +118,17 @@ interface ResolvedGene {
   swissProt: string[]
 }
 
+// NCBI knows no such gene in the species, which the page words for a reader and
+// answers with another species to try.
+export class NoSuchGene extends Error {
+  query: string
+  constructor(query: string, taxId: number) {
+    super(`No gene "${query}" in taxon ${taxId}`)
+    this.name = 'NoSuchGene'
+    this.query = query
+  }
+}
+
 // Gene symbol or GeneID -> the gene, its placements and Swiss-Prot, by the
 // lookup /gene uses (resolveGeneReport), so the two pages open the same gene.
 // Coordinates are in the reported annotation's space, which the matching
@@ -128,9 +139,14 @@ async function resolveGene(
   signal?: AbortSignal,
 ): Promise<ResolvedGene> {
   const { gene } = await resolveGeneReport(query, taxId, signal)
+  if (!gene?.gene_id) {
+    throw new NoSuchGene(query, taxId)
+  }
   const placed = placements(gene)
-  if (!gene?.gene_id || placed.length === 0) {
-    throw new Error(`No placed locus for "${query}" in taxon ${taxId}`)
+  if (placed.length === 0) {
+    throw new Error(
+      `NCBI places ${gene.symbol ?? query} on no assembly, so there is no genome to open`,
+    )
   }
   return {
     symbol: gene.symbol ?? query,

@@ -128,9 +128,34 @@ isoform mismatch.
 ## Superposition
 
 The ortholog cartoon and its EBI Clustal Omega job were removed on 2026-10-09 as
-the page's busiest and slowest part, and the page offers no cross-species
-superposition. The InterPro map shows the query's domains, and the NCBI or
-UniRef alignment shows conservation.
+the page's busiest and slowest part, and superposition went with them, since the
+cartoon was where an ortholog was picked. The InterPro map shows the query's
+domains, and the NCBI or UniRef alignment shows conservation.
+
+**Other species open overlaid** (`speciesOverlay.ts`, 2026-12-31). Advanced's
+**Overlay** row, the `TP53 · 3 species` chip and `overlay=10090,7955` in the url
+each add a species' AlphaFold model to the ProteinView's `structures[]`, mapped
+to the query's own transcript, so the plugin lays it on the query by the
+residues the two align to the same positions. It needed no plugin change.
+
+- The species are human, mouse, chicken, frog and zebrafish, from one NCBI
+  ortholog request scoped to their taxa (about 20 KB a species), then UniProt
+  where NCBI names no Swiss-Prot entry, then AlphaFold. It is asked only with
+  Advanced open or a species asked for.
+- Only a species with a model is offered. Of 12 well-known human genes, 10 have
+  a mouse one; HBB has no one-to-one ortholog in NCBI's set, and BRCA2 is past
+  AlphaFold's length cap.
+- Each residue is colored by whether every species shown has the same amino acid
+  there (`speciesValues`, by end-to-end alignment), one color for the same and
+  one for a change or a gap. The plugin's `structure` field, a color per
+  species, names each by its accession in the key, which says nothing to a
+  reader.
+- TP53's mouse core lies 0.66 Å from the human one over 235 residues and the
+  zebrafish one 1.01 Å over 222; R248, R245 and R216 light together.
+- Each species on its own genome was booted by hand too (the merge API's hg38
+  and mm39, a genome view each, each structure's `connectedViewId` its own). It
+  maps, but protein3d 5.12.0 pairs residues of different transcripts by position
+  number, so a protein of several domains overlays badly until that is fixed.
 
 **Two isoforms open superposed** (2026-11-11, ADR 0005). Where the launched
 isoform is not UniProt's canonical, AlphaFold folded both, and a RefSeq isoform
@@ -157,6 +182,16 @@ with TM-align. It needed no plugin change. The card says nothing about it.
   `main`): both models mapped exactly, TM-score 1.00, and each lit its 56
   residues, 381–436, on its own exon (exon 9 at chr15:72,203,024–72,203,188,
   exon 10 at chr15:72,202,456–72,202,620).
+
+**PAX6's two isoforms overlay badly up to protein3d 5.12.0** (found 2026-12-31).
+It pairs them by position although isoform b has 14 residues more, falls back to
+TM-align (TM-score 0.52, 15 Å), and leaves the two paired domains apart; with
+right pairs its core fit still preferred a loose placement between the two
+domains (52 residues within 3 Å) to the paired domain's own (155).
+`check-protein-launches` passed it, since it reads the mapping and not the fit.
+The plugin's `core-fit-domains` branch fixes both: served into the hosted app it
+lays 155 residues at 0.71 Å, and human and mouse p53, each on its own genome,
+235 at 0.41 Å.
 
 ## Other launch options, and where each is decided
 
@@ -203,6 +238,32 @@ The ClinVar and AlphaMissense tracks depend on a file this repo generates.
 `ucsc2jbrowse/src/createMinimalConfig.ts`'s `MINIMAL_TRACK_PATTERNS`, whatever
 the full config lists. A launch that opens ClinVar alone means `alphamissense`
 dropped out of that list.
+
+## A slow or refusing service holds up only what needs it
+
+On 2026-12-31 InterPro answered most human proteins with a 408 or not at all for
+over half an hour. A focused residue waited for it, to learn which family's seed
+to open, so TP53's Open was off for 30 s, and the map was not drawn, though only
+its Domains lane is InterPro's.
+
+- The map is drawn once the protein's length is known, and the Domains lane says
+  what InterPro is doing, with a Retry after a failure.
+- A residue's launch waits `INTERPRO_WAIT_MS` (5 s) for InterPro, then opens
+  beside the orthologs, which are asked for meanwhile. A late answer still draws
+  the domains and brings the seed. The same limit holds for the seed, which is
+  InterPro's too.
+- A domain a chip or link names is the focus itself, so it is waited for to the
+  end.
+
+What is read and what Open waits for is `launchReads.ts`, pure functions that
+the page and `check-protein-launches` both call; the page used to hold them as
+six flags in a component, where no test reached them.
+
+NCBI's E-utilities refuse a burst with a 429 that has no CORS header, so a
+browser rejects the fetch with a `TypeError` and the status is never seen.
+`ncbiFetch` retried a 429 but not that, so its retry never ran on the site, and
+a third tab on one address failed the page with "Failed to fetch". It now
+retries both. Datasets' 429 has the header.
 
 ## The page chooses what a session opens on
 
@@ -515,6 +576,20 @@ monomer cannot show what the residue does:
 A human chip's residue preset would light the wrong residue in another species,
 so `geneExamples.ts` defines separate chips per species.
 
+The gene box takes a variant after the gene (`TP53 R248Q`, `TP53:p.Arg248Gln`;
+`parseGeneQuery`), which becomes the residue focus. A second word that is no
+residue leaves the text a gene's name (`cyclin D1`, `histone H2A`). A residue
+past the protein's end, or a letter the canonical does not have there, is said
+under the Open button and the session opens on the whole protein
+(`presetProblem`): `HBB E6V` answers that residue 6 is P and residue 7 is E. A
+label in another numbering than its residue's, as HBB's chip has, is not
+checked.
+
+A search or a chip is a history entry, so Back returns to the gene before; a
+focus, a structure or a species edits the entry in place. A gene NCBI does not
+know in the species names the species, which outside Advanced no box shows, and
+offers the search in human.
+
 The page opens on a showcase row across species (`showcaseExamples`): TP53, HBB
 and NOTCH1, then rpoB · M. tuberculosis, S · SARS-CoV-2, let-60 · C. elegans,
 CSN2 · cattle and PHYB · Arabidopsis, each one of its species' chips. A chip
@@ -559,8 +634,8 @@ and `interpro=IPR006212&at=228` for a domain with no Pfam family, written on
 every change), so a focused page is a link. A residue keeps its label as
 `label=`, since a chip's label is the only place some numberings appear (HBB's
 `Sickle variant E6V (residue 7)`, rpoB's
-`Rifampicin-resistance variant S450L (residue 456)`). The page drops a linked
-residue past the protein's end instead of launching it.
+`Rifampicin-resistance variant S450L (residue 456)`). The page says why it drops
+a linked residue past the protein's end.
 
 The page url also holds `structure=` (`alphafold`, `none` or a PDB id), so the
 address bar reopens the same launch. The url leaves out the colour scheme,
@@ -600,8 +675,8 @@ line from the first of these that applies:
 
 `useResidueFacts` holds back a residue's line until every source it draws on has
 answered (the variants, the conservation profile, PDBe's entry count and lists,
-the partners' species), and `GeneResults` holds back a domain's line until its
-seed loads, so neither line changes a second after the page draws. The fold
+the partners' species), and `ProteinResults` holds back a domain's line until
+its seed loads, so neither line changes a second after the page draws. The fold
 lists `residueContextClauses` one per line, the conservation line and UniProt's
 variants. Beside the Open button `ProteinLaunchCard` writes what the session
 opens at ("Opens at Sickle variant E6V (residue 7) · Clear"), and `residueFlag`
@@ -639,7 +714,7 @@ names the residue on the ruler. We read every focused chip back on 2026-10-11.
     methylene quinuclidinone, APR-246's active form, bound to a cysteine
     (Degtjarik et al. 2021, Nat Commun 12:7057; Zhang et al. 2018, Cell Death
     Dis 9:439).
-  - `GeneResults` reads the partner and ligand lists as soon as a residue is
+  - `ProteinResults` reads the partner and ligand lists as soon as a residue is
     focused, about half a megabyte each on TP53 or HBB, but only for a protein
     in at most 1,000 PDB entries (`EAGER_PDB_ENTRIES`, from PDBe's 100-byte
     `summary_stats`). Spike's 2,268 entries make its partner list 22 MB and 51
@@ -732,13 +807,21 @@ a protein past `EAGER_PDB_ENTRIES` never reads the lists unasked, so Spike opens
 the model too. The Open button waits for the entry count, the two contact lists
 and RCSB's entry list unless a chip or link named the structure.
 
-## The feature modules
+## The modules
 
-`proteinFeatures.ts` is a barrel over `proteinRegions.ts` (the shared type),
-`interpro.ts`, `pdbeContacts.ts`, `residueVariants.ts`, `residueFacts.ts` and
-`focus.ts`. `fetchJsonOr404` in `lib/fetchJson.ts` is the one fetch for a
-service whose 404 means "nothing here". `useResidueFacts.ts` holds the residue
-line's seven reads, so `GeneResults` reads as a map, a card and a fold.
+`ProteinBrowser.tsx` is the form, the chips and the url; `ProteinResults.tsx`
+reads what a resolved gene needs and draws the card, the map and the fold.
+`geneStructure.ts` resolves the gene, from `geneTranscripts.ts` (what NCBI
+lists) and `uniprotEntries.ts` (which entry it is). `proteinFeatures.ts` is a
+barrel over one module per service or question: `proteinRegions.ts` (the shared
+type), `interpro.ts`, `pdbeContacts.ts`, `residueVariants.ts`,
+`curatedSpans.ts`, `conservation.ts`, `ligandNames.ts`, `partnerOrigins.ts`,
+`kinaseLandmarks.ts`, `residueFacts.ts` (the sentences) and `focus.ts`.
+`useResidueFacts.ts` holds the residue line's seven reads.
+
+A service's response is typed by its guard (`Guarded<typeof isX>`), so its shape
+is written once. `fetchJsonOr404` in `lib/fetchJson.ts` is the one fetch for a
+service whose 404 means "nothing here".
 
 ## Verification
 

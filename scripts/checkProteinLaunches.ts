@@ -49,16 +49,17 @@ import {
   canonicalSequence,
   fetchGeneStructure,
 } from '../website/src/components/geneStructure.ts'
+import {
+  contactReads,
+  focusedResidue,
+  launchFocus,
+} from '../website/src/components/launchReads.ts'
 import { loadLaunchAlignment } from '../website/src/components/proteinAlignments.ts'
 import {
-  EAGER_PDB_ENTRIES,
-  entryShowing,
   fetchInterProRegions,
   fetchInterfaceRegions,
   fetchLigandSites,
   fetchPdbEntryCount,
-  focusFamily,
-  focusFromPreset,
   focusLabel,
   rankedByResolution,
 } from '../website/src/components/proteinFeatures.ts'
@@ -68,6 +69,7 @@ import {
   residueConsequences,
 } from '../website/src/components/proteinLaunch.ts'
 import { PDB_ID } from '../website/src/components/proteinSession.ts'
+import { fetchOverlayModels } from '../website/src/components/speciesOverlay.ts'
 import { findChrome } from './findChrome.mjs'
 
 import type { ExampleFocus } from '../website/src/components/geneExamples.ts'
@@ -128,7 +130,7 @@ globalThis.fetch = (input, init) => {
 // translation's differ, which no chip reaches; the seed's residue mark was 14
 // off on PAX6 until 2026-10-10.
 const genes = values.genes?.split(',') ?? [
-  ...examplesFor(REF).map(e => e.symbol),
+  ...new Set(examplesFor(REF).map(e => e.symbol)),
   ...(REF === 9606 ? ['BRCA2', 'KMT2A', 'PAX6'] : []),
 ]
 
@@ -145,8 +147,12 @@ type Launch =
       expectStructure: boolean
       expectGeneTrack: boolean
       expectExact: boolean
-      // two where the canonical's model opens superposed on the isoform's
+      // two where the canonical's model opens superposed on the isoform's, and
+      // one more for each species overlaid
       expectStructures: number
+      // the structures after the first are other species', so they map to the
+      // transcript without matching it
+      overlaid?: boolean
       // an inline alignment the session carries: the MsaView must come up
       // with this many rows, linked to the genome view
       expectMsaRows?: number
@@ -232,52 +238,49 @@ async function focusedLaunch(
   structure: GeneStructure,
   { focus: preset, pdbId, selects, numberedAsUniProt }: FocusCase,
 ): Promise<Launch> {
-  const regions = structure.uniprotId
-    ? await fetchInterProRegions(structure.uniprotId)
-    : []
-  // the page reads a list its preset names, and both for a residue on a
-  // protein under EAGER_PDB_ENTRIES
   const { uniprotId } = structure
-  const forSentence =
-    !!uniprotId &&
-    !!preset.residue &&
-    (await fetchPdbEntryCount(uniprotId)) <= EAGER_PDB_ENTRIES
-  const readPartners = !!preset.partner || forSentence
-  const readLigands = !!preset.ligand || forSentence
+  const regions = uniprotId ? await fetchInterProRegions(uniprotId) : []
+  // the page's own rules for what a focus reads and opens (launchReads.ts)
+  const reads = contactReads(
+    preset,
+    focusedResidue({ preset }),
+    uniprotId && preset.residue
+      ? await fetchPdbEntryCount(uniprotId)
+      : undefined,
+  )
   const experimental =
-    uniprotId && (readPartners || readLigands)
+    uniprotId && (reads.partners || reads.ligands)
       ? await fetchExperimentalStructures(uniprotId)
       : undefined
-  const partners = rankedByResolution(
-    uniprotId && readPartners
-      ? await fetchInterfaceRegions(uniprotId)
-      : undefined,
-    experimental,
-  )
-  const ligands = rankedByResolution(
-    uniprotId && readLigands ? await fetchLigandSites(uniprotId) : undefined,
-    experimental,
-  )
-  const focus = focusFromPreset(preset, regions, partners, ligands)
+  const { focus, family, residueEntry } = launchFocus({
+    preset,
+    regions,
+    partners: rankedByResolution(
+      uniprotId && reads.partners
+        ? await fetchInterfaceRegions(uniprotId)
+        : undefined,
+      experimental,
+    ),
+    ligands: rankedByResolution(
+      uniprotId && reads.ligands
+        ? await fetchLigandSites(uniprotId)
+        : undefined,
+      experimental,
+    ),
+  })
   if (!focus) {
     return {
       name: `${gene} focused`,
       resolveError: `the focus ${JSON.stringify(preset)} matched nothing`,
     }
   }
-  const alignment = await loadLaunchAlignment(
-    structure,
-    focusFamily(focus, regions),
-  )
+  const alignment = await loadLaunchAlignment(structure, family)
   const inputs = {
     structure,
     alignment,
     focus,
     structureChoice: pdbId,
-    residueEntry:
-      focus.kind === 'residue'
-        ? entryShowing(focus.position, partners, ligands)
-        : undefined,
+    residueEntry,
   }
   const edit = focus.kind === 'residue' ? focus.edit : undefined
   const consequence = residueConsequences(structure, focus).find(
@@ -327,6 +330,44 @@ async function planWithBestEntry(inputs: Omit<LaunchInputs, 'choice'>) {
   return launchPlan({ ...inputs, choice, bestEntry })
 }
 
+// Mouse and zebrafish over the human model, as the page's `3 species` chip opens
+// them. TP53's three cores lie within 1.1 Å of each other.
+const OVERLAY_GENE = 'TP53'
+const OVERLAY_TAXA = [10090, 7955]
+
+async function overlaidLaunch(
+  gene: string,
+  structure: GeneStructure,
+): Promise<Launch> {
+  const overlay = (await fetchOverlayModels(structure)).filter(m =>
+    OVERLAY_TAXA.includes(m.taxId),
+  )
+  const plan = await planWithBestEntry({
+    structure,
+    alignment: undefined,
+    focus: undefined,
+    overlay,
+  })
+  return {
+    name: `${gene} overlaid with ${overlay.map(m => `${m.species} ${m.uniprotId}`).join(' and ')}`,
+    url: retarget(plan.url),
+    expectStructure: true,
+    expectGeneTrack: !!structure.target.geneTrackId,
+    expectExact: plan.identical,
+    expectStructures: 1 + OVERLAY_TAXA.length,
+    overlaid: true,
+  }
+}
+
+// A launch whose reads failed, named, so that InterPro refusing one focus does
+// not keep the gene's other launches from being checked.
+function orFailed(name: string, launching: Promise<Launch>) {
+  return launching.catch((e: unknown): Launch => ({
+    name,
+    resolveError: String(e).split('\n')[0] ?? '',
+  }))
+}
+
 const launches: Launch[] = []
 for (const gene of genes) {
   try {
@@ -367,7 +408,17 @@ for (const gene of genes) {
         : []),
       ...(NUMBERING_CASES[gene] ?? []),
     ]) {
-      launches.push(await focusedLaunch(gene, structure, focusCase))
+      launches.push(
+        await orFailed(
+          `${gene} on ${JSON.stringify(focusCase.focus)}`,
+          focusedLaunch(gene, structure, focusCase),
+        ),
+      )
+    }
+    if (REF === 9606 && gene === OVERLAY_GENE) {
+      launches.push(
+        await orFailed(`${gene} overlaid`, overlaidLaunch(gene, structure)),
+      )
     }
   } catch (e) {
     launches.push({
@@ -631,7 +682,7 @@ for (const launchSpec of launches) {
             problems.push(
               `${other.label} never aligned onto its transcript (no mapping)`,
             )
-          } else if (!other.mapping.exactMatch) {
+          } else if (!launchSpec.overlaid && !other.mapping.exactMatch) {
             problems.push(
               `${other.label} is the canonical's own model, but the plugin did not see an exact match`,
             )
