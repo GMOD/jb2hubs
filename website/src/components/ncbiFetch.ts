@@ -1,7 +1,7 @@
 // Every NCBI E-utilities / Datasets call goes through here, so the page keeps
 // to NCBI's rate limit (~3 req/s without a key, ~10 with one): requests run one
-// at a time with a minimum gap, each attempt has a deadline, and a 429, a 5xx
-// or a timed-out attempt is retried with backoff. An NCBI_API_KEY (env,
+// at a time with a minimum gap, each attempt has a deadline, and a 429, a 5xx,
+// a timed-out attempt or one the browser could not read is retried with backoff. An NCBI_API_KEY (env,
 // server-side) raises the limit and goes on the query string.
 
 import { checked, isAbsentOr, isNumber, isShape } from 'hubtools/guards'
@@ -31,6 +31,13 @@ function withKey(url: string) {
     : url
 }
 
+// E-utilities refuses a burst with a 429 that has no CORS header, so the browser
+// withholds the status and rejects with the TypeError it gives for no
+// connection. Datasets' 429 carries the header and arrives as a response.
+function isUnreadable(e: unknown): e is TypeError {
+  return e instanceof TypeError
+}
+
 async function fetchOnce(url: string, init?: RequestInit) {
   const gap = MIN_GAP_MS - (Date.now() - lastStart)
   if (gap > 0) {
@@ -40,10 +47,10 @@ async function fetchOnce(url: string, init?: RequestInit) {
   return fetch(withKey(url), { ...init, signal: withDeadline(init?.signal) })
     .then((res): Response | Error => res)
     .catch((e: unknown) => {
-      if (!isTimeout(e)) {
-        throw e
+      if (isTimeout(e) || isUnreadable(e)) {
+        return e
       }
-      return e
+      throw e
     })
 }
 
@@ -65,7 +72,9 @@ export async function ncbiFetch(
       if (attempt === MAX_RETRIES) {
         if (res instanceof Error) {
           throw new Error(
-            `NCBI did not answer within ${FETCH_TIMEOUT_MS / 1000} s`,
+            isUnreadable(res)
+              ? 'NCBI is refusing requests from this network for now, or cannot be reached'
+              : `NCBI did not answer within ${FETCH_TIMEOUT_MS / 1000} s`,
             { cause: res },
           )
         }

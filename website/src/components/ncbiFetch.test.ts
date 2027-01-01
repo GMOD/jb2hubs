@@ -81,6 +81,25 @@ test('an attempt past its deadline is asked again', async () => {
   assert.equal(calls, 2)
 })
 
+// E-utilities' 429 has no CORS header, so a browser rejects with a TypeError
+// and the status is never seen. Until 2026-12-31 that failed the page at once.
+test('a refusal the browser cannot read is asked again', async () => {
+  let calls = 0
+  const original = globalThis.fetch
+  mock.method(globalThis, 'fetch', () => {
+    calls += 1
+    return calls === 1
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve(new Response('{}', { status: 200 }))
+  })
+  try {
+    await fetchOrthologReports('6')
+  } finally {
+    globalThis.fetch = original
+  }
+  assert.equal(calls, 2)
+})
+
 test("the caller's own abort is not retried", async () => {
   let calls = 0
   const original = globalThis.fetch
