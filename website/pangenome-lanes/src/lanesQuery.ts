@@ -1,7 +1,5 @@
 import { isUnder } from './urlUnder.ts'
 
-import type { LaneChange } from './laneChanges.ts'
-
 export const LANES_PAGE_PATH = '/pangenome-lanes/'
 
 const CONFIG_ROOT = 'https://jbrowse.org/pangenome/'
@@ -41,44 +39,15 @@ export interface LanesQuery {
   // the same colour wherever it is read. Only the rows the graph lights have
   // one, which is four of them
   colours?: Readonly<Record<string, string>>
-  // each lane's changes from the reference, as the page's map draws them
-  changes?: Readonly<Record<string, readonly LaneChange[]>>
 }
 
-// `insertion:42126000-42126000:12200`, a change's look, the reference's bases it
-// is over and the lane's own bases there, where they are known, or `gap`, where its
-// assembly has one
-const CHANGE = /^([a-z ]+):(\d+)-(\d+):(\d*|gap)$/
-
-function changeOf(written: string): LaneChange | undefined {
-  const [, look, start, end, own] = CHANGE.exec(written) ?? []
-  return look === undefined
-    ? undefined
-    : {
-        look,
-        start: Number(start),
-        end: Number(end),
-        ...(own === 'gap' ? { gap: true } : own ? { own: Number(own) } : {}),
-      }
-}
-
-// The changes, after the `#` of the page's address: the host refuses an address
-// past 8 kB, which a window of HLA class II with 115 of them was, and a browser
-// sends it none of this part. So go the rows' hovers
-export function lanesHash(
-  changes: LanesQuery['changes'] = {},
-  lanes: readonly Lane[] = [],
-) {
+// The rows' hovers, after the `#` of the page's address: the host refuses an
+// address past 8 kB, and a browser sends it none of this part
+export function lanesHash(lanes: readonly Lane[]) {
   const params = new URLSearchParams()
   for (const { haplotype, about } of lanes) {
     if (about !== undefined) {
       params.append('about', `${haplotype}=${about}`)
-    }
-  }
-  for (const [lane, made] of Object.entries(changes)) {
-    for (const { look, start, end, own, gap } of made) {
-      const has = gap ? 'gap' : (own ?? '')
-      params.append('change', `${lane}=${look}:${start}-${end}:${has}`)
     }
   }
   return params.toString()
@@ -139,9 +108,7 @@ export class BadLanesQuery extends Error {
 
 export function parseLanesQuery(search: string, hash = ''): LanesQuery {
   const params = new URLSearchParams(search)
-  const past = new URLSearchParams(hash.replace(/^#/, ''))
-  const written = past.getAll('change')
-  const abouts = past.getAll('about')
+  const abouts = new URLSearchParams(hash.replace(/^#/, '')).getAll('about')
   const config = params.get('config') ?? ''
   const trackId = params.get('track') ?? ''
   const loc = params.get('loc') ?? ''
@@ -167,17 +134,6 @@ export function parseLanesQuery(search: string, hash = ''): LanesQuery {
     params.getAll('colour').flatMap((s): [string, string][] => {
       const at = s.indexOf('=')
       return at > 0 ? [[s.slice(0, at), s.slice(at + 1)]] : []
-    }),
-  )
-  const changes = Object.fromEntries(
-    haplotypes.flatMap((lane): [string, LaneChange[]][] => {
-      const made = written.flatMap(s => {
-        const change = s.startsWith(`${lane}=`)
-          ? changeOf(s.slice(lane.length + 1))
-          : undefined
-        return change ? [change] : []
-      })
-      return made.length > 0 ? [[lane, made]] : []
     }),
   )
   const problem = !isUnder(config, CONFIG_ROOT)
@@ -228,6 +184,5 @@ export function parseLanesQuery(search: string, hash = ''): LanesQuery {
     ...(reference ? { reference } : {}),
     ...(against ? { against } : {}),
     ...(Object.keys(colours).length > 0 ? { colours } : {}),
-    ...(Object.keys(changes).length > 0 ? { changes } : {}),
   }
 }

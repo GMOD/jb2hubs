@@ -75,6 +75,23 @@ test('a hole that a lane opens takes room on the page', () => {
   )
 })
 
+// A gap in the assembly at 120-130 kb of the contig, where the reference runs on
+// for 4 kb: those 10 kb take no room, and the hole is 4 kb wide
+test('the bases at a gap in the assembly take no room', () => {
+  const gapped = {
+    min: 100_000,
+    max: 200_000,
+    fitMin: 110_000,
+    fitMax: 160_000,
+    flipped: false,
+    openings: [{ at: 120_000, bp: 4000, to: 130_000 }],
+  }
+  assert.deepEqual(matchPx(gapped, 1000), [100, 540])
+  assert.equal(scaleToFit(gapped, gapped.openings, 44_000), 1)
+  // an end within those bases is at the far side of the hole
+  assert.deepEqual(matchPx({ ...gapped, fitMax: 125_000 }, 1000), [100, 240])
+})
+
 const piece = (
   [anchorStart, anchorEnd]: [number, number],
   [laneStart, laneEnd]: [number, number],

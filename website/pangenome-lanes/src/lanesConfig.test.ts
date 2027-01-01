@@ -92,8 +92,8 @@ test('the lanes show no key of their own and no ticks', () => {
   }
 })
 
-test('a band is salmon, and blue where a lane is turned round, unless the track has colours of its own', () => {
-  const color = (trackId: string, haplotype: string) => {
+test("the bands are in the display's own colours, unless the track has its own", () => {
+  const ribbons = (trackId: string, haplotype: string) => {
     const [display] =
       lanesConfig(served(), {
         ...query,
@@ -101,19 +101,11 @@ test('a band is salmon, and blue where a lane is turned round, unless the track 
         lanes: [{ haplotype, label: haplotype }],
         first: undefined,
       }).tracks.at(-1)?.displays ?? []
-    const json: unknown = JSON.parse(JSON.stringify(display))
-    return json
+    assert.ok(display)
+    return 'ribbons' in display ? display.ribbons : undefined
   }
-  const range = (json: unknown) =>
-    /"range":(\[[^\]]*\])/.exec(JSON.stringify(json))?.[1]
-  assert.equal(
-    range(color('hprc_v2_1_walk_lanes', 'HG00126#2')),
-    '["#ffd0c8","#d0dffa"]',
-  )
-  assert.notEqual(
-    range(color('hprc_c4_copies', 'HG00438#1')),
-    '["#ffd0c8","#d0dffa"]',
-  )
+  assert.equal(ribbons('hprc_v2_1_walk_lanes', 'HG00126#2'), undefined)
+  assert.ok(ribbons('hprc_c4_copies', 'HG00438#1'))
 })
 
 test('a gene file named relative to the config reads from beside it', () => {

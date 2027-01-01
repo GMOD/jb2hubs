@@ -184,45 +184,10 @@ test('a lane colour goes through the query and comes back', () => {
   )
 })
 
-test("each lane's changes read back from after the #, and a bad one is left out", () => {
-  const changes = {
-    'HG00126#2': [
-      { look: 'deletion', start: 10, end: 6410, own: 0 },
-      { look: 'replacement gain', start: 7000, end: 7031, own: 53_233 },
-      { look: 'uncalled', start: 9000, end: 9400 },
-      { look: 'uncalled', start: 9600, end: 9900, gap: true },
-    ],
-  }
-  const search = lanesQueryString({ ...query, changes })
-  const hash = `#${lanesHash(changes)}`
-  assert.deepEqual(parseLanesQuery(search, hash).changes, changes)
-  assert.deepEqual(
-    parseLanesQuery(search, `${hash}&change=HG00126%232%3Ddeletion`).changes,
-    changes,
-  )
-  assert.equal(parseLanesQuery(search).changes, undefined)
-})
-
 test("each lane's hover reads back from after the #, whatever it holds", () => {
   const about = 'Group 2: qSW5, 950 bp deletion, 1 bp = 2 & more · HG00126#2'
   const lanes = [{ haplotype: 'HG00126#2', label: 'Group 2', about }]
   const search = lanesQueryString({ ...query, lanes })
   assert.ok(!search.includes('qSW5'))
-  assert.deepEqual(
-    parseLanesQuery(search, `#${lanesHash({}, lanes)}`).lanes,
-    lanes,
-  )
-})
-
-// chr6:32,500,001-32,650,000 sent 115, and the host refused the address
-test('no number of changes makes the part of the address that is sent longer', () => {
-  const changes = {
-    'HG00126#2': Array.from({ length: 500 }, (_, i) => ({
-      look: 'replacement gain',
-      start: 32_500_000 + i,
-      end: 32_500_100 + i,
-      own: 5000,
-    })),
-  }
-  assert.equal(lanesQueryString({ ...query, changes }), lanesQueryString(query))
+  assert.deepEqual(parseLanesQuery(search, `#${lanesHash(lanes)}`).lanes, lanes)
 })

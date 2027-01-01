@@ -48,17 +48,13 @@ interface OwnPart {
 
 // A site where the form says nothing about structure: no call. `start`/`end` are
 // where it is drawn, over every such stretch alike to it, and `own`, for a walk
-// row, is what its own haplotypes have no call over. `gapped` are those of them
-// whose walk stops there, at a gap in the assembly or where it doesn't cover the
-// reference: what lies between its two sides nobody knows. The rest walk on, past
-// what the list of moved copies says not to trust
+// row, is what its own haplotypes have no call over
 export interface StateMark {
   kind: 'uncalled'
   site: number
   start: number
   end: number
   own?: { start: number; end: number }
-  gapped?: readonly string[]
 }
 
 export type FormMark = ChangeMark | StateMark

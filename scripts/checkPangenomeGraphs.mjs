@@ -48,7 +48,7 @@
 // (GBA1), windows over 150 kb (EGFR, HTT, ESR1), GSTM1, whose graph alone is wrong and which has only lanes,
 // and pages that list no changes (ADAM6, NTAN1) or are too wide to read (DMD).
 //
-// On CFHR, RHD, HP, PRSS1 and GSTT1, and on the typed genes that have lanes, it
+// On CFHR, RHD, HP, PRSS1, GSTT1 and CYP2D6, and on the typed genes that have lanes, it
 // also fails where the fold of haplotype lanes is not open on load, gives way to
 // its link, draws a lane in part, shows a gene past what a lane matches, or lacks
 // a lane whose heading is its row's name, how many haplotypes are in the row, and
@@ -1350,8 +1350,9 @@ async function checkGraph(page, example, opened, facts) {
 }
 
 // HP's lanes and PRSS1's each have one that the display alone draws in part, and
-// some of GSTT1's have room at their ends for a gene that the others don't show
-const LANES_FOLDS = ['cfhr', 'rhd', 'hp', 'prss', 'gstt1']
+// some of GSTT1's have room at their ends for a gene that the others don't show.
+// CYP2D6*5's skip of 12 kb was blank with a graph plugin that did not state it
+const LANES_FOLDS = ['cfhr', 'rhd', 'hp', 'prss', 'gstt1', 'cyp2d6']
 
 // Bases of the window that a lane matches on its contig and doesn't draw
 function leftOut({ frame, pieces }, { start, end }) {
@@ -1368,43 +1369,131 @@ function leftOut({ frame, pieces }, { start, end }) {
     )
 }
 
-// A change as the frame names it: the display spells a lane by its assembly's
-// name, HG00097.1
-const onLane = ({ lane, at }) => `${lane.replace('#', '.')}=${at}`
+// How many bases more or fewer than the reference each lane has from `start` to
+// `end` of it: all that the display paints, and what its alignment has that is
+// under a pixel, which it leaves out. Where a lane has bases of its own in the
+// place of what it skips, either is only the difference
+const lanesIndels = frame =>
+  frame.evaluate(() => {
+    const [track] = window.JBrowseRootModel.session.view.tracks
+    const [display] = track.displays
+    const painted = display.paintedIndels.map(({ op, lane, anchor, mate }) => ({
+      lane,
+      start: anchor.start,
+      end: anchor.end,
+      more: op === 'I' ? mate.end - mate.start : -(anchor.end - anchor.start),
+      painted: true,
+    }))
+    const lanes = display.laneStack.lanes
+    const basesPerPx = new Map(lanes.map(l => [l.assemblyName, l.bpPerPx]))
+    const unpainted = display.features.flatMap(f => {
+      const lane = f.get('mate').assemblyName
+      const ops = display.featureOps.get(f.id()) ?? []
+      const found = []
+      // the ops with no aligned base between them, which start at `start`
+      const change = (start, those) => {
+        const sum = adds =>
+          those.reduce(
+            (n, op) => n + (((op & 15) === 1) === adds ? op >>> 4 : 0),
+            0,
+          )
+        const more = sum(true) - sum(false)
+        const px = more > 0 ? basesPerPx.get(lane) : lanes[0].bpPerPx
+        if (more !== 0 && Math.abs(more) < px) {
+          found.push({ lane, start, end: start + sum(false), more })
+        }
+      }
+      let at = f.get('start')
+      let those = []
+      for (let i = 0; i < ops.length; i++) {
+        const code = ops[i] & 15
+        if (code >= 1 && code <= 3) {
+          those.push(ops[i])
+        } else {
+          change(at, those)
+          at += those.reduce(
+            (n, op) => n + ((op & 15) === 1 ? 0 : op >>> 4),
+            ops[i] >>> 4,
+          )
+          those = []
+          // a folded run is two words, the reference's length and the lane's
+          i += code === 9 ? 1 : 0
+        }
+      }
+      change(at, those)
+      // the display cuts an alignment at a gap of 10 kb, which its two sides
+      // hold beside them
+      const { before, after } =
+        display.currentFetch.gapsBeside.get(f.id()) ?? {}
+      for (const beside of [before, after].filter(Boolean)) {
+        change(beside.own, beside.ops)
+      }
+      return found
+    })
+    // two reads of the file that overlap list what both hold twice, and the two
+    // sides of a gap both hold it
+    return [
+      ...new Map(
+        [...painted, ...unpainted].map(indel => [JSON.stringify(indel), indel]),
+      ).values(),
+    ]
+  })
 
-// The changes sent to the lanes that the frame neither draws nor says it left
-// out, where one the display no longer places as the page reads it would be. An
-// inversion is the display's own band, what is unknown may lie off the lane, and a
-// stretch as long as the reference's is blank there, since nothing is aligned over
-// it and it is neither shorter nor longer (SIGLEC14).
-// One left out, as at PSTOL1, is printed and not failed on
-const NO_SHAPE = new Set(['inversion', 'uncalled', 'replacement even'])
-async function changesMissing(page, answer) {
-  const sent = Object.entries(laneChanges(DATASET, answer)).flatMap(
-    ([lane, made]) =>
-      made
-        .filter(c => !NO_SHAPE.has(c.look))
-        .map(c => ({ lane, at: `${c.look}:${c.start}-${c.end}:${c.own}` })),
-  )
-  const frame = await (await page.$('.ui-lanes-frame'))?.contentFrame()
-  const seen = await frame?.evaluate(() => ({
-    drawn: [
-      ...document.querySelectorAll('.lane-changes polygon[data-change]'),
-    ].map(p => p.dataset.change),
-    undrawn: document.querySelector('.lane-changes')?.dataset.undrawn ?? '',
-  }))
-  const missing = sent.filter(c => !seen?.drawn.includes(onLane(c)))
-  const told = missing.filter(c =>
-    seen?.undrawn.includes(`${c.lane.replace('#', '.')}=`),
-  )
-  if (told.length > 0) {
-    console.log(
-      `     ${told.length} of ${sent.length} changes not drawn on their rows: ${told.map(onLane).join(', ')}`,
-    )
+// Changes with those they overlap or touch, since the map can list an insertion
+// that lies in a stretch it has as replaced
+function changeGroups(marks) {
+  const groups = []
+  for (const c of marks.toSorted((a, b) => a.start - b.start)) {
+    const last = groups.at(-1)
+    const more = c.own - (c.end - c.start)
+    if (last && c.start <= last.end) {
+      last.end = Math.max(last.end, c.end)
+      last.more += more
+    } else {
+      groups.push({ start: c.start, end: c.end, more })
+    }
   }
-  return missing
-    .filter(c => !told.includes(c))
-    .map(c => `lanes: ${onLane(c)} was sent and is not drawn`)
+  return groups
+}
+
+// Where a lane's row and the map's do not say the same: between the two ends of a
+// change each must have as many bases more or fewer than the reference, and where
+// the map says that nothing is known the row paints nothing. An inversion is a
+// band of the lane's
+async function changesMissing(page, answer) {
+  const frame = await (await page.$('.ui-lanes-frame'))?.contentFrame()
+  const indels = frame ? await lanesIndels(frame) : []
+  return Object.entries(laneChanges(DATASET, answer)).flatMap(
+    ([lane, made]) => {
+      // the display spells a lane by its assembly's name, HG00097.1
+      const own = indels.filter(i => i.lane === lane.replace('#', '.'))
+      const counted = made.filter(
+        c => c.look !== 'inversion' && c.look !== 'uncalled',
+      )
+      return [
+        ...changeGroups(counted).flatMap(({ start, end, more }) => {
+          const onRow = own
+            .filter(i => i.start >= start && i.end <= end)
+            .reduce((n, i) => n + i.more, 0)
+          return onRow === more
+            ? []
+            : [
+                `lanes: ${lane} has ${more} bases more than the reference at ${start}-${end} on the map, and ${onRow} on its row`,
+              ]
+        }),
+        ...made
+          .filter(c => c.look === 'uncalled')
+          .flatMap(({ start, end }) =>
+            own
+              .filter(i => i.painted && i.start < end && i.end > start)
+              .map(
+                i =>
+                  `lanes: ${lane} is unknown at ${start}-${end} on the map, and its row paints ${i.more} bases at ${i.start}-${i.end}`,
+              ),
+          ),
+      ]
+    },
+  )
 }
 
 // The fold of the walk lanes: open on load exactly where the page means it to be,

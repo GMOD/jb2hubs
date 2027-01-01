@@ -1155,32 +1155,35 @@ cited allele (`topLane`).
 - **Under the lanes stands the map's own key** (2026-12-31), of the kinds of
   change the frame says it drew. What they draw of each gene is the Method
   fold's "Lanes" line (`laneGenes.drawn`). They do not show the display's own
-  key. Its ticks on the reference's line, which have no numbers, it draws
-  whatever `axis.show` says.
+  key, and read from it which colours are on screen (`looksDrawn`).
 - **Each lane is read against the reference** (`laneRibbons: reference` in the
   five configs; Colin, 2026-12-30). Joined to the lane above, as they were, a
   blank was measured against another haplotype while the row's name and the map
   say how it differs from the reference. A locus's own lanes still join each row
   to the one above: they set gene copies side by side.
-- **Each change the map draws is a shape between the reference's line and the
-  lane, in the map's colours** (`laneChanges.ts`, 2026-12-31). A blank read the
-  same for what a haplotype skips and what it adds. The page paints them, not
-  JBrowse, which cannot know what a blank is. The lane must have exactly the
-  bases the haplotype's walk has there, counted in the alignment and never in
-  px: a trial that measured px said that the CYP2D6*5 haplotype had 12 kb of its
-  own. Where a row's largest change does not pass, the row is bare, since a
-  reader takes a smaller one for it (rice PSTOL1). `check-pangenome-graphs`
-  prints what is not drawn.
+- **What a lane skips is purple and what it adds is yellow, and JBrowse paints
+  them** (5.0.0-rc.5). A blank read the same for both. The graph plugin states
+  each in the lane's own alignment, and the display paints only what is stated:
+  nothing across 10 N of the reference or more, as near to a gap in the lane's
+  assembly as the gap has N, at a listed moved copy, or where another record of
+  the lane has the stretch. Where a haplotype has bases of its own in the place
+  of what it skips, only the difference in length has a colour, and the rest is
+  blank: the graph does not say whether those bases are other sequence.
+  SIGLEC14's third group has 16,412 in the place of 16,409, 99.8% alike. The
+  map's orange for a copied stretch is yellow on the lane. Before rc.5 the page
+  drew these itself from a list in the address. `check-pangenome-graphs` holds
+  what is painted (`paintedIndels`) to the map's changes, to the base, and fails
+  on paint where the map says "unknown".
 - **What a lane skips comes to a point** (Colin, 2026-12-31,
   `referenceRows.ts`). The display opens a hole in a lane where it skips 10 kb
   or more, so that what follows stays under its own place. A skip was then a
   block from 10 kb and a triangle below. The point says that the lane's two
   sides meet there; the word is still "skips", since the graph can't tell
   whether the haplotype lacks the sequence. A stretch that is unknown for a gap
-  in the lane's own assembly keeps its hole (`gapped`, dog
-  chr18:26,095,001-26,130,000), since its two sides were never seen to meet. One
-  that is unknown for the list of moved copies does not: the haplotype walks on
-  past it. A locus's own lanes keep the holes.
+  in the lane's own assembly keeps its hole (the display's opening has a `to`
+  there; dog chr18:26,095,001-26,130,000), since its two sides were never seen
+  to meet. One that is unknown for the list of moved copies does not: the
+  haplotype walks on past it. A locus's own lanes keep the holes.
 - **Each row says what it is compared with**: the display's own badge, "vs
   hg38", after the row's name (Colin, 2026-12-31). The key alone said it, and at
   TPSAB1, where three rows one under the other are inverted and draw the gene
@@ -1193,20 +1196,19 @@ cited allele (`topLane`).
   alignment shown" where a row shows a blank 6 px wide or more (`longestBlank`).
   That is also what a haplotype adds or skips past the map's window, and a part
   of a row that aligns and that the display leaves out for standing far from the
-  rest (rice chr12:15,863,001-15,892,500, Kasalath), and a stretch replaced by
-  one about as long, which the map outlines (SIGLEC14's third group). A row
-  takes 48 px: from 42 the display draws the genes on the two strands apart, and
-  at 48 a band is 23 px high. The reference's line above each row has no ticks
-  (`anchorTickXsAt`), since they had no number and ran into the genes' names.
+  rest (rice chr12:15,863,001-15,892,500, Kasalath). A row takes 48 px: from 42
+  the display draws the genes on the two strands apart, and at 48 a band is 23
+  px high. The reference's line above each row has no ticks (`axis.show`), since
+  they had no number and ran into the genes' names.
 - **A lane is as far off the reference at one end as at the other**
   (`pxBalanced` in `laneInView.ts`), then slid until it is in view. The display
   lines a lane up at one end, and the triangle leaned to the other.
 - **A band between a lane and the reference is JBrowse's salmon, and its blue
-  where the lane is turned round** (Colin, 2026-12-31, `lanesConfig.ts`), so
-  that the blue stands out. The bands were grey from 2026-12-28, when pale red
-  above meant "shorter sequence here"; that is purple now, and the key says
-  "aligns to hg38" beside the salmon. A track with band colours of its own keeps
-  them, as C4's, PGA's, SMN's and AMY1's do.
+  where the lane is turned round** (Colin, 2026-12-31), the display's own
+  colours, so that the blue stands out. The bands were grey from 2026-12-28,
+  when pale red above meant "shorter sequence here"; that is purple now, and the
+  key says "aligns to hg38" beside the salmon. A track with band colours of its
+  own keeps them, as C4's, PGA's, SMN's and AMY1's do.
 - **No lane is drawn in part.** A reader takes a gene that is off the page for
   one that the haplotype lacks. The display does that in four ways:
   - It lines each lane up with the one above, which can push an end past the
@@ -1253,7 +1255,7 @@ cited allele (`topLane`).
   `@jbrowse/display-ui`'s `TrackStack`,
   `@jbrowse/plugin-linear-comparative-view` and
   `@jbrowse/plugin-comparative-adapters` (the AMY1 ribbons' `SyntenyTrack` and
-  `PAFAdapter`) at 5.0.0-rc.2, pinned exactly, written to
+  `PAFAdapter`) at 5.0.0-rc.5, pinned exactly, written to
   `website/public/pangenome-lanes/` by website's `generate`. The site's pages
   stay free of `@jbrowse` components (`website/CLAUDE.md`); the frame is the
   same origin, so neither side needs CORS. Its eager bundle is ~510 KB gzipped,

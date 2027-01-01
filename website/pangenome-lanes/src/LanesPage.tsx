@@ -8,18 +8,10 @@ import {
   loadPlugins,
   useCreateViewState,
 } from '@jbrowse/react-linear-genome-view2'
-import { isNumber, isShape } from 'hubtools/guards'
+import { isNumber, isShape, isString } from 'hubtools/guards'
 import { compareStructural, reaction } from 'mobx'
-import { createPortal } from 'react-dom'
 
-import {
-  CHANGE_FILLS,
-  BLANK,
-  INVERSION,
-  laneSides,
-  leftBare,
-  longestBlank,
-} from './laneChanges.ts'
+import { longestBlank } from './laneBlanks.ts'
 import { isLaneFrame, matchPx, pxBalanced, pxIntoView } from './laneInView.ts'
 import {
   ConfigLacksLanes,
@@ -30,11 +22,10 @@ import {
 import { coloursFrom, lanesEnvelope, messageOf } from './lanesMessages.ts'
 import { referenceRowsPlugin } from './referenceRows.ts'
 
-import type { LaneChange, Piece } from './laneChanges.ts'
+import type { Piece } from './laneBlanks.ts'
 import type { LanesMessage } from './lanesMessages.ts'
 import type { LanesQuery } from './lanesQuery.ts'
 import type { ViewModel } from '@jbrowse/react-linear-genome-view2'
-import type { Guard } from 'hubtools/guards'
 import type { ReactNode } from 'react'
 
 export const postToParent = (message: LanesMessage) => {
@@ -166,7 +157,7 @@ function placeLanes(state: ViewModel, query: LanesQuery) {
     readAgainstReference(state) && query.reference !== undefined
       ? listOf(fieldOf(fieldOf(display, 'laneStack'), 'lanes')).map(lane => [
           fieldOf(lane, 'assemblyName'),
-          piecesOf(lane, undefined).pieces,
+          piecesOf(lane, undefined),
         ])
       : [],
   )
@@ -254,35 +245,7 @@ function useLaneEnds(state: ViewModel | undefined, spanned: boolean) {
   return ends
 }
 
-interface ChangeShape {
-  key: string
-  look: string
-  points: string
-}
-
-const isSpan = (v: unknown): v is [number, number] =>
-  Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n))
-
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
-
-// The px a stretch of a lane takes, its start's first whichever way it reads
-function pxOf(lane: unknown, refName: string, start: number, end: number) {
-  const spanOf = fieldOf(lane, 'spanOf')
-  const px: unknown =
-    typeof spanOf === 'function'
-      ? Reflect.apply(spanOf, lane, [refName, start, end])
-      : undefined
-  return isSpan(px) ? px : undefined
-}
-
-// The px of the reference's bases a change is over, a point where it adds alone
-function pxOver(reference: unknown, chrom: string, { start, end }: LaneChange) {
-  if (end > start) {
-    return pxOf(reference, chrom, start, end)
-  }
-  const [at] = pxOf(reference, chrom, start, start + 1) ?? []
-  return at === undefined ? undefined : ([at, at] as const)
-}
 
 const NO_OPS = new Uint32Array()
 
@@ -297,45 +260,24 @@ function opsIn(opsOf: unknown, record: unknown) {
 }
 
 // The stretches of a lane aligned to the reference, on the contig it draws
-function piecesOf(
-  lane: unknown,
-  opsOf: unknown,
-): { refName: string; pieces: Piece[] } {
-  const drawn = fieldOf(fieldOf(lane, 'frame'), 'refName')
-  const refName = typeof drawn === 'string' ? drawn : ''
+function piecesOf(lane: unknown, opsOf: unknown): Piece[] {
   const placements = fieldOf(lane, 'placements')
-  const pieces =
-    placements instanceof Map
-      ? [...placements.values()].flatMap((placed: unknown) => {
-          const anchor = fieldOf(fieldOf(placed, 'group'), 'anchor')
-          const turns = listOf(fieldOf(placed, 'orientations'))
-          const records = listOf(fieldOf(placed, 'features'))
-          return listOf(fieldOf(placed, 'intervals')).map((at, i) => ({
-            anchorStart: Number(fieldOf(anchor, 'start')),
-            anchorEnd: Number(fieldOf(anchor, 'end')),
-            laneStart: Number(fieldOf(at, 'start')),
-            laneEnd: Number(fieldOf(at, 'end')),
-            reversed: turns[i] === -1,
-            ops: opsIn(opsOf, records[i]),
-          }))
-        })
-      : []
-  return { refName, pieces }
+  return placements instanceof Map
+    ? [...placements.values()].flatMap((placed: unknown) => {
+        const anchor = fieldOf(fieldOf(placed, 'group'), 'anchor')
+        const turns = listOf(fieldOf(placed, 'orientations'))
+        const records = listOf(fieldOf(placed, 'features'))
+        return listOf(fieldOf(placed, 'intervals')).map((at, i) => ({
+          anchorStart: Number(fieldOf(anchor, 'start')),
+          anchorEnd: Number(fieldOf(anchor, 'end')),
+          laneStart: Number(fieldOf(at, 'start')),
+          laneEnd: Number(fieldOf(at, 'end')),
+          reversed: turns[i] === -1,
+          ops: opsIn(opsOf, records[i]),
+        }))
+      })
+    : []
 }
-
-interface Placement {
-  scale: number
-  offset: number
-}
-
-const isPlacement: Guard<Placement> = isShape({
-  scale: isNumber,
-  offset: isNumber,
-})
-
-const asLaidOut = { scale: 1, offset: 0 }
-
-const placed = ({ scale, offset }: Placement, x: number) => scale * x + offset
 
 // The bases a window holds, 0-based, of a location written from 1
 function windowOf(loc: string) {
@@ -344,224 +286,101 @@ function windowOf(loc: string) {
     .slice(at + 1)
     .split('-')
     .map(Number)
-  return {
-    chrom: loc.slice(0, at),
-    start: (from ?? 1) - 1,
-    end: to ?? Infinity,
-  }
+  return { start: (from ?? 1) - 1, end: to ?? Infinity }
 }
 
 const readAgainstReference = (state: ViewModel) =>
   fieldOf(state.session.view.tracks[0]?.displays[0], 'rowsVsAnchor') === true
 
-interface DrawnChanges {
-  shapes: ChangeShape[]
-  // the kinds of change drawn, for the key
-  looks: string[]
-  // the changes that the row's alignment does not have as the page has them
-  undrawn: string[]
-}
-
 // A blank in a row's band that a reader sees and looks for in the key
 const BLANK_PX = 6
 
-const NOTHING_DRAWN: DrawnChanges = {
-  shapes: [],
-  looks: [],
-  undrawn: [],
+// The key's look for what the bands leave blank: a stretch with no band over it
+// and no change
+const BLANK = 'blank'
+const INVERSION = 'inversion'
+
+// The key's look for each entry of the display's own key
+const LOOKS: Readonly<Record<string, string>> = {
+  'indel:D': 'deletion',
+  'indel:N': 'deletion',
+  'indel:I': 'insertion',
+  inverted: INVERSION,
 }
 
-// Each change a lane's row has, from the reference's line above the lane to the
-// lane. A side with no bases is a point, or the whole hole the display opens
-// there: where a haplotype skips 10 kb or more, what follows stays under its
-// own place on the reference. Nothing where the display joins each row to the
-// one above, which has no such line
-function drawnChanges(state: ViewModel, query: LanesQuery): DrawnChanges {
+// Whether a row runs both ways along the reference. One whose contig was
+// assembled on the other strand is blue from end to end and has no inversion:
+// the display's badge says that it is reversed
+function hasInversion(state: ViewModel) {
   const display: unknown = state.session.view.tracks[0]?.displays[0]
-  if (!readAgainstReference(state)) {
-    return NOTHING_DRAWN
-  }
-  const stack = fieldOf(display, 'laneStack')
-  const lanes = listOf(fieldOf(stack, 'lanes'))
-  const [reference] = lanes
-  const window = windowOf(query.loc)
+  return listOf(fieldOf(fieldOf(display, 'laneStack'), 'lanes')).some(
+    lane =>
+      new Set(piecesOf(lane, undefined).map(piece => piece.reversed)).size > 1,
+  )
+}
+
+const NOWHERE = { start: 0, end: 0 }
+
+const isIndel = isShape({
+  lane: isString,
+  anchor: isShape({ start: isNumber, end: isNumber }),
+  mate: isShape({ start: isNumber, end: isNumber }),
+})
+
+// Whether a row shows a blank that is wide enough to ask about
+function hasBlank(state: ViewModel, query: LanesQuery) {
+  const display: unknown = state.session.view.tracks[0]?.displays[0]
   const width = Number(fieldOf(display, 'canvasWidthPx'))
   const shownBp = Number(fieldOf(display, 'visibleBpSpan'))
-  // where a pan has moved all the rows, and a drag one of them, since the
-  // display laid them out
-  const view = fieldOf(display, 'viewMap')
-  const panned = isPlacement(view) ? view : asLaidOut
-  const slides = fieldOf(display, 'laneMaps')
-  // the display goes by an assembly's own name, the page by the graph's
-  const { assemblyManager } = state.session
-  const changes = new Map(
-    Object.entries(query.changes ?? {}).map(([lane, made]) => [
-      assemblyManager.get(lane)?.name ?? lane,
-      made,
-    ]),
-  )
-  const rows = lanes.map((lane, row): DrawnChanges => {
-    const name = String(fieldOf(lane, 'assemblyName'))
-    const made = changes.get(name) ?? []
-    const above = lanes[row - 1]
-    if (above === undefined) {
-      return NOTHING_DRAWN
-    }
-    const top =
-      row === 1
-        ? Number(fieldOf(above, 'glyphTop')) +
-          Number(fieldOf(stack, 'glyphHeight'))
-        : Number(fieldOf(above, 'bandTop')) +
-          Number(fieldOf(stack, 'bandHeight'))
-    const foot = Number(fieldOf(lane, 'layerTop'))
-    const { refName, pieces } = piecesOf(lane, fieldOf(display, 'featureOps'))
-    const slide: unknown = slides instanceof Map ? slides.get(row) : undefined
-    const slid = isPlacement(slide) ? slide : asLaidOut
-    const keyOf = ({ look, start, end, own }: LaneChange) =>
-      `${name}=${look}:${start}-${end}:${own ?? ''}`
-    const sided = made
-      .filter(c => CHANGE_FILLS[c.look] !== undefined)
-      .map(change => ({ change, sides: laneSides(pieces, change, window) }))
-    const undrawn = sided
-      .filter(({ sides }) => !sides)
-      .map(({ change }) => keyOf(change))
-    const bare = leftBare(
-      sided.map(s => s.change),
-      change => sided.some(s => s.change === change && s.sides !== undefined),
-    )
-    const shapes = sided.flatMap(({ change, sides }) => {
-      const over = pxOver(reference, window.chrom, change)
-      if (!sides || !over || bare) {
-        return []
-      }
-      // a lane base's px as the end of what is before it and as the start of
-      // what is after it are a hole apart
-      const low = Math.min(sides.from, sides.to)
-      const high = Math.max(sides.from, sides.to)
-      const before = pxOf(lane, refName, low - 1, low)?.[1]
-      const after = pxOf(lane, refName, high, high + 1)?.[0]
-      const left = before ?? after
-      const right = after ?? before
-      if (left === undefined || right === undefined) {
-        return []
-      }
-      const heads = over.map(x => placed(panned, x))
-      const feet = [left, right].map(x => placed(panned, placed(slid, x)))
-      return [
-        {
-          key: keyOf(change),
-          look: change.look,
-          points: [
-            [Math.min(...heads), top],
-            [Math.max(...heads), top],
-            [Math.max(...feet), foot],
-            [Math.min(...feet), foot],
-          ]
-            .map(([x, y]) => `${x},${y}`)
-            .join(' '),
-        },
-      ]
-    })
-    const turned = pieces.filter(
-      p =>
-        p.reversed &&
-        made.some(
-          c =>
-            c.look === INVERSION &&
-            p.anchorStart < c.end &&
-            c.start < p.anchorEnd,
-        ),
-    )
+  const painted = listOf(fieldOf(display, 'paintedIndels')).filter(isIndel)
+  const [, ...lanes] = listOf(fieldOf(fieldOf(display, 'laneStack'), 'lanes'))
+  return lanes.some(lane => {
+    const name = fieldOf(lane, 'assemblyName')
     const frame = fieldOf(lane, 'frame')
-    const left = isLaneFrame(frame)
-      ? longestBlank(
-          pieces,
-          sided.flatMap(({ change, sides }) =>
-            sides && !bare
-              ? [
-                  {
-                    reference: change,
-                    lane: {
-                      start: Math.min(sides.from, sides.to),
-                      end: Math.max(sides.from, sides.to),
-                    },
-                  },
-                ]
-              : [],
-          ),
-          {
-            reference: window,
-            lane: { start: frame.fitMin, end: frame.fitMax },
-          },
-        )
-      : undefined
+    if (!isLaneFrame(frame)) {
+      return false
+    }
+    const left = longestBlank(
+      piecesOf(lane, fieldOf(display, 'featureOps')),
+      [
+        ...painted
+          .filter(indel => indel.lane === name)
+          .map(({ anchor, mate }) => ({ reference: anchor, lane: mate })),
+        // the bases at a gap in the lane's assembly take no room
+        ...(frame.openings ?? []).map(({ at, to = at }) => ({
+          reference: NOWHERE,
+          lane: { start: at, end: to },
+        })),
+      ],
+      {
+        reference: windowOf(query.loc),
+        lane: { start: frame.fitMin, end: frame.fitMax },
+      },
+    )
     // each at its own scale
-    const blank =
-      left !== undefined &&
-      isLaneFrame(frame) &&
+    return (
       Math.max(
         (left.reference * width) / shownBp,
         (left.lane * width) / (frame.max - frame.min),
       ) >= BLANK_PX
-    return {
-      shapes,
-      looks: [
-        ...shapes.map(s => s.look),
-        ...(turned.length > 0 ? [INVERSION] : []),
-        ...(blank ? [BLANK] : []),
-      ],
-      undrawn,
-    }
+    )
   })
-  return {
-    shapes: rows.flatMap(r => r.shapes),
-    looks: [...new Set(rows.flatMap(r => r.looks))],
-    undrawn: rows.flatMap(r => r.undrawn),
+}
+
+// What the rows show, as the page's key calls it. Nothing where the display
+// joins each row to the one above
+function looksDrawn(state: ViewModel, query: LanesQuery): string[] {
+  const display: unknown = state.session.view.tracks[0]?.displays[0]
+  if (!readAgainstReference(state)) {
+    return []
   }
-}
-
-function useDrawnChanges(state: ViewModel | undefined, query: LanesQuery) {
-  const [drawn, setDrawn] = useState(NOTHING_DRAWN)
-  useEffect(
-    () =>
-      state && query.changes
-        ? reaction(() => drawnChanges(state, query), setDrawn, {
-            equals: compareStructural,
-            fireImmediately: true,
-          })
-        : undefined,
-    [state, query],
-  )
-  return drawn
-}
-
-// Beside the display's own canvas, so its names can be over them. What is left
-// out is on the element for `check-pangenome-graphs`. Each row says what it is
-// compared with: from the key alone a reader could not tell whether that was the
-// reference or the row above
-function ChangeShapes({ shapes, undrawn }: DrawnChanges) {
-  const canvas = document.querySelector(
-    '[data-testid="multiway-synteny-display"] canvas',
-  )
-  return shapes.length + undrawn.length > 0 && canvas?.parentElement
-    ? createPortal(
-        <svg
-          className="lane-changes"
-          data-undrawn={undrawn.join(' ')}
-          aria-hidden="true"
-        >
-          {shapes.map(({ key, look, points }) => (
-            <polygon
-              key={key}
-              data-change={key}
-              fill={CHANGE_FILLS[look] ?? 'none'}
-              points={points}
-            />
-          ))}
-        </svg>,
-        canvas.parentElement,
-      )
-    : null
+  const entries = listOf(fieldOf(display, 'colorScales'))
+    .filter(scale => fieldOf(scale, 'id') === 'ribbons')
+    .flatMap(scale => listOf(fieldOf(scale, 'entries')))
+  const looks = entries
+    .flatMap(entry => LOOKS[String(fieldOf(entry, 'value'))] ?? [])
+    .filter(look => look !== INVERSION || hasInversion(state))
+  return [...new Set([...looks, ...(hasBlank(state, query) ? [BLANK] : [])])]
 }
 
 // A row's hover says its changes, which its name does not, and then what the
@@ -656,13 +475,13 @@ function useLanesMessages(
               type: 'ready',
               height,
               ...(readAgainstReference(state)
-                ? { looks: drawnChanges(state, query).looks }
+                ? { looks: looksDrawn(state, query) }
                 : {}),
             })
             // a zoom or a new width can bring out a blank
             stops.push(
               reaction(
-                () => drawnChanges(state, query).looks,
+                () => looksDrawn(state, query),
                 looks => {
                   postToParent({ type: 'looks', looks })
                 },
@@ -701,13 +520,11 @@ function Lanes({ query }: { query: LanesQuery }) {
   useNamesWhereTheyFit(state, query)
   useLanesMessages(state, spanned, query)
   const ends = useLaneEnds(state, spanned)
-  const drawn = useDrawnChanges(state, query)
   useRowHovers(state, query)
   return state ? (
     <EmbedProvider session={state.session}>
       <div className="lanes">
         <TrackStack view={state.session.view} />
-        <ChangeShapes {...drawn} />
         {ends.map(end => (
           <div
             key={`${end.top} ${end.left}`}

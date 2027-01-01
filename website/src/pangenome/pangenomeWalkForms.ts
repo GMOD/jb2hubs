@@ -749,26 +749,6 @@ export function writtenForms(
         .join('|'),
     }
   })
-  const gapsOf = new Map(
-    read.map(h => [
-      h.haplotype,
-      (h.gaps ?? [])
-        .map(at => ({ start: at, end: at + 1 }))
-        .concat(
-          holes(h.covered, window),
-          // one contig ends, and the next starts
-          h.covered
-            .filter(([, end]) => h.covered.some(([start]) => start === end))
-            .map(([, end]) => ({ start: end, end: end + 1 })),
-        ),
-    ]),
-  )
-  const stopsIn = (haplotype: string, noCalls: Span[] = []) =>
-    noCalls.some(u =>
-      gapsOf
-        .get(haplotype)
-        ?.some(gap => gap.start <= u.end && gap.end >= u.start),
-    )
   const byKey = new Map<string, typeof lists>()
   for (const l of lists) {
     byKey.set(l.key, (byKey.get(l.key) ?? []).concat(l))
@@ -819,9 +799,6 @@ export function writtenForms(
             site: item.site,
             ...item.spot,
             own: spanOver(members.flatMap(m => m.items[k]?.noCalls ?? []))[0],
-            gapped: members
-              .filter(m => stopsIn(m.haplotype, m.items[k]?.noCalls))
-              .map(m => m.haplotype),
           }
     })
     return {

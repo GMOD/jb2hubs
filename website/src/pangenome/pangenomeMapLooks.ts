@@ -37,8 +37,7 @@ export function markLook(m: FormMark, tick = false) {
 
 // `colour` is that of the look that stands for it in the key. A skip and a
 // stretch that is shorter have one, as in JBrowse's synteny views, and so have
-// what is added and what is longer: in the gene rows the shape tells them apart,
-// a skip and an addition each coming to a point
+// what is added and what is longer
 const LEGEND = [
   { look: 'deletion', colour: 'deletion', says: 'skips' },
   { look: 'deletion point', colour: 'deletion', says: 'skips' },

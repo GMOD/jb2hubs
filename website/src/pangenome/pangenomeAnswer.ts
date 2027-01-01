@@ -666,11 +666,10 @@ export function syntenyLanes(
   return lanes
 }
 
-// Each lane's changes as the map under the rows draws them, by the lane's own
-// haplotype: a row's haplotypes make a change at places a few bases apart, and
-// the lane is one of them. What is unknown says nothing of how much is there,
-// and where it is a gap in the lane's own assembly, not even that its two sides
-// meet
+// Each lane's changes as the map under the rows draws them, which
+// `check-pangenome-graphs` holds the lanes to, by the lane's own haplotype: a
+// row's haplotypes make a change at places a few bases apart, and the lane is one
+// of them
 export function laneChanges(
   dataset: PangenomeDataset,
   answer: RegionAnswer,
@@ -687,12 +686,7 @@ export function laneChanges(
         marks.map(m => {
           if (!isChange(m)) {
             const { start, end } = m.own ?? m
-            return {
-              look: markLook(m),
-              start,
-              end,
-              ...(m.gapped?.includes(haplotype) ? { gap: true } : {}),
-            }
+            return { look: markLook(m), start, end }
           }
           const own = m.owners?.find(o => o.haplotype === haplotype) ?? m
           return {
@@ -799,7 +793,6 @@ export function lanesFrameUrl(
         labelledLanes(dataset, answer, picked),
         topLane(answer, picked),
         colours,
-        laneChanges(dataset, answer, picked),
       )
 }
 

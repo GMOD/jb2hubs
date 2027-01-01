@@ -11,20 +11,21 @@ import {
   isShape,
 } from 'hubtools/guards'
 
-import type { Piece } from './laneChanges.ts'
+import type { Piece } from './laneBlanks.ts'
 import type { Guard } from 'hubtools/guards'
 
 // What the display's `rowFrames` holds of a lane: the stretch of its contig on
 // screen (`min` to `max`), the one it matches the window over (`fitMin` to
 // `fitMax`), whether it reads leftward, and the holes it opens where it skips
-// some of the reference, which `min` and `max` count and the match does not
+// some of the reference, which `min` and `max` count and the match does not. With
+// `to` its assembly has a gap in `at` to `to`, and those bases take no room
 export interface LaneFrame {
   min: number
   max: number
   fitMin: number
   fitMax: number
   flipped: boolean
-  openings?: readonly { at: number; bp: number }[]
+  openings?: readonly { at: number; bp: number; to?: number }[]
 }
 
 export const isLaneFrame: Guard<LaneFrame> = isShape({
@@ -33,7 +34,11 @@ export const isLaneFrame: Guard<LaneFrame> = isShape({
   fitMin: isNumber,
   fitMax: isNumber,
   flipped: isBoolean,
-  openings: isOptional(isArrayOf(isShape({ at: isNumber, bp: isNumber }))),
+  openings: isOptional(
+    isArrayOf(
+      isShape({ at: isNumber, bp: isNumber, to: isOptional(isNumber) }),
+    ),
+  ),
 })
 
 const withHoles = (
@@ -43,7 +48,10 @@ const withHoles = (
 ) =>
   openings
     .filter(o => o.at < bp || (from && o.at === bp))
-    .reduce((n, o) => n + o.bp, bp)
+    .reduce(
+      (n, { at, bp: hole, to = at }) => n + hole - (Math.min(bp, to) - at),
+      bp,
+    )
 
 /** px from the left of a page `width` px wide at which a lane's match starts and
  * ends, off the page where it does */

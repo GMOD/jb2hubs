@@ -10,7 +10,6 @@ import {
 } from 'hubtools/guards'
 import { lanePitch } from 'hubtools/lanePitch'
 
-import { ALIGNED_FILL, INVERSION_FILL } from './laneChanges.ts'
 import { isUnder } from './urlUnder.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
@@ -18,18 +17,6 @@ import type { LanesQuery } from './lanesQuery.ts'
 const CONFIG_DEADLINE_MS = 15_000
 const PLUGIN_ROOT = 'https://jbrowse.org/plugins/'
 const LANES_DISPLAY = 'MultiWaySyntenyDisplay'
-
-// JBrowse's own colours for the two strands. The key under the rows says what
-// the salmon is, since a reader without one took it for a loss
-const BANDS = {
-  encoding: {
-    opacity: 1,
-    color: {
-      field: 'strand',
-      scale: { domain: ['1', '-1'], range: [ALIGNED_FILL, INVERSION_FILL] },
-    },
-  },
-}
 
 const isConfig = isShape({
   plugins: isOptional(
@@ -213,8 +200,6 @@ export function lanesConfig(
         assemblyNames: [...kept],
         displays: [
           {
-            // a track with band colours of its own keeps them
-            ribbons: BANDS,
             ...lanesDisplay,
             rows,
             ...(namesAbove ? { labels: labelsAbove(lanesDisplay) } : {}),

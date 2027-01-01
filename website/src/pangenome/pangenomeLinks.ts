@@ -18,7 +18,6 @@ import {
 } from './pangenomeLocusLanes.ts'
 import { MAX_FULL_GRAPH_BP, isWide } from './pangenomeWindow.ts'
 
-import type { LanesQuery } from '../../pangenome-lanes/src/lanesQuery.ts'
 import type {
   PangenomeDataset,
   PangenomeGraphBrowser,
@@ -409,7 +408,6 @@ export function lanesPageUrl(
   labelled: { haplotype: string; label: string; about: string }[],
   first?: string,
   colours?: Readonly<Record<string, string>>,
-  changes?: LanesQuery['changes'],
 ) {
   const graph = dataset.graphBrowser
   const trackId = graph.haplotypeLanesTrackId
@@ -431,7 +429,7 @@ export function lanesPageUrl(
         rowHeight: WALK_LANE_PITCH,
         // the four the graph lights, so a row is the same colour above and below
         ...(colours && Object.keys(colours).length > 0 ? { colours } : {}),
-      })}#${lanesHash(changes, labelled)}`
+      })}#${lanesHash(labelled)}`
     : undefined
 }
 

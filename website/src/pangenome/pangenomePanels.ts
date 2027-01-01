@@ -791,7 +791,6 @@ function bareInEither(m: FormMark, other: FormMark | undefined): FormMark {
       start: Math.min(m.own.start, other.own.start),
       end: Math.max(m.own.end, other.own.end),
     },
-    gapped: [...(m.gapped ?? []), ...(other.gapped ?? [])],
   }
 }
 

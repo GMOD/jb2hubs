@@ -2,14 +2,13 @@
 
 import Plugin from '@jbrowse/core/Plugin'
 import { extendDisplayType } from '@jbrowse/core/pluggableElementTypes'
-import { getSession } from '@jbrowse/core/util'
 
 import { isLaneFrame, matchPx, nameLeft, scaleToFit } from './laneInView.ts'
 
 import type { LanesQuery } from './lanesQuery.ts'
 import type PluginManager from '@jbrowse/core/PluginManager'
 
-export const referenceRowsPlugin = ({ changes = {}, against }: LanesQuery) =>
+export const referenceRowsPlugin = ({ against }: LanesQuery) =>
   class ReferenceRowsPlugin extends Plugin {
     name = 'ReferenceRowsPlugin'
 
@@ -25,11 +24,6 @@ export const referenceRowsPlugin = ({ changes = {}, against }: LanesQuery) =>
             get againstAnchor() {
               return against
             },
-            // The reference's line stands over every row. Its ticks have no
-            // number, and ran into the names of the genes above them
-            anchorTickXsAt() {
-              return []
-            },
             // Where a lane skips 10 kb or more of the reference the display opens
             // a hole in it, so that what follows stays under its own place there.
             // A skip then drew as a block, as wide at the lane as at the
@@ -40,35 +34,28 @@ export const referenceRowsPlugin = ({ changes = {}, against }: LanesQuery) =>
             // whether it lacks the sequence the graph cannot tell.
             //
             // A gap in the lane's assembly keeps its hole: its two sides were
-            // never seen to meet
+            // never seen to meet. So does a skip that is as near to the gap
+            // along the reference as the gap has N, which the display leaves blank
             get laneOpenings() {
-              const { assemblyManager } = getSession(self)
-              const gaps = new Map(
-                Object.entries(changes).map(([lane, made]) => [
-                  assemblyManager.get(lane)?.name ?? lane,
-                  made.filter(c => c.gap),
-                ]),
-              )
-              const indels = self.laneIndels
-              return (...lane: Parameters<typeof indels.openings>) => {
-                const unknown = gaps.get(lane[0]) ?? []
+              const { openings, changes } = self.laneIndels
+              const gaps = self.assemblyGaps
+              return (...lane: Parameters<typeof openings>) => {
+                const unknown = gaps.filter(gap => gap.assemblyName === lane[0])
                 return unknown.length === 0
                   ? []
-                  : indels
-                      .openings(...lane)
-                      .filter(opening =>
-                        indels
-                          .changes(...lane)
-                          .some(
-                            ({ at, anchor }) =>
-                              at === opening.at &&
-                              unknown.some(
-                                gap =>
-                                  gap.start < anchor.end &&
-                                  anchor.start < gap.end,
-                              ),
-                          ),
-                      )
+                  : openings(...lane).filter(
+                      ({ at, to }) =>
+                        to !== undefined ||
+                        changes(...lane).some(
+                          ({ at: from, anchor }) =>
+                            from === at &&
+                            unknown.some(
+                              gap =>
+                                gap.anchor.start - gap.n <= anchor.end &&
+                                gap.anchor.end + gap.n >= anchor.start,
+                            ),
+                        ),
+                    )
               }
             },
             // The display scales a lane in steps, and lets one run a tenth past
@@ -103,8 +90,8 @@ export const referenceRowsPlugin = ({ changes = {}, against }: LanesQuery) =>
             // The page covers what a lane has past its match (`laneEnds`), and
             // with it the start of the name of a gene that the match starts in
             laneGeneLabels(...asked: Parameters<typeof named>) {
-              const { lanes } = asked[2]?.stack ?? self.laneStack
-              const width = asked[2]?.width ?? self.canvasWidthPx
+              const { lanes } = self.laneStack
+              const width = self.canvasWidthPx
               const placed = named(...asked).flatMap(label => {
                 const lane = lanes[label.row]
                 const frame = lane && self.rowFrames.get(lane.assemblyName)
