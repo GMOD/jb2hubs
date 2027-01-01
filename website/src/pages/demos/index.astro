@@ -1,14 +1,14 @@
 ---
 import Layout from '../../layouts/Layout.astro'
 import Container from '../../components/Container.astro'
-import { hostedUrl, jbrowseUrl } from '../../config/jbrowse.ts'
+import { hg38T2tSession, tomatoSession } from '../../lib/demoSessions.ts'
 
-const hg38T2tSession = `${jbrowseUrl(hostedUrl('/ucsc/hg38/config.json'))}&session=share-01OPaHI22f&password=qU31H`
+const tutorial = 'https://jbrowse.org/jb2/docs/tutorials/pangenome_tomato/'
 ---
 
 <Layout
   title="Demos"
-  description="Example JBrowse 2 sessions built from these hubs, including a whole-genome alignment between human hg38 and the T2T hs1 assembly."
+  description="Example JBrowse 2 sessions built from these hubs, an inversion between human hg38 and the T2T hs1 assembly, and the extra gene copies behind big tomatoes."
 >
   <Container>
     <h1>Demos</h1>
@@ -16,8 +16,8 @@ const hg38T2tSession = `${jbrowseUrl(hostedUrl('/ucsc/hg38/config.json'))}&sessi
       <figure class="demo-figure">
         <img
           class="demo-image"
-          width={1526}
-          height={625}
+          width={1600}
+          height={945}
           src="/1.png"
           alt="Alignment between Human hg38 and T2T hs1 genomes"
         />
@@ -32,13 +32,35 @@ const hg38T2tSession = `${jbrowseUrl(hostedUrl('/ucsc/hg38/config.json'))}&sessi
           (<a href={hg38T2tSession}>link to jbrowse session</a>)
         </figcaption>
       </figure>
+      <figure class="demo-figure">
+        <img
+          class="demo-image"
+          width={1600}
+          height={1180}
+          src="/tomato_fw32.png"
+          loading="lazy"
+          alt="The gene SlKLUH in four tomato genomes: one copy in two with small fruit, two and three copies in two with big fruit"
+        />
+        <figcaption>
+          This figure shows the gene SlKLUH, in red, in four tomato genomes. The
+          two with small fruit have one copy, and the two with big fruit have
+          two and three. The duplication is the one in Fig 5 of the paper that
+          found it:{' '}
+          <a href="https://doi.org/10.1016/j.cell.2020.05.021">
+            "Major Impacts of Widespread Structural Variation on Gene Expression
+            and Crop Improvement in Tomato"
+          </a>
+          (<a href={tomatoSession}>link to jbrowse session</a>,{' '}
+          <a href={tutorial}>tutorial</a>)
+        </figcaption>
+      </figure>
     </div>
   </Container>
 </Layout>
 
 <style>
   .demo-figure {
-    margin: 0;
+    margin: 0 0 3rem;
   }
 
   .demo-image {
