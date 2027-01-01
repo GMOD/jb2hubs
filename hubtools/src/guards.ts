@@ -1,6 +1,14 @@
 export type Guard<T> = (v: unknown) => v is T
 
-type Guarded<G> = G extends Guard<infer T> ? T : never
+// The type a guard proves, so a response's shape is written once, as its guard.
+export type Guarded<G> = G extends Guard<infer T> ? T : never
+
+// A key whose guard accepts undefined may be left out.
+type Shape<S> = {
+  [K in keyof S as undefined extends Guarded<S[K]> ? never : K]: Guarded<S[K]>
+} & {
+  [K in keyof S as undefined extends Guarded<S[K]> ? K : never]?: Guarded<S[K]>
+}
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
@@ -52,7 +60,7 @@ export function isEither<A, B>(a: Guard<A>, b: Guard<B>) {
 }
 
 export function isShape<S extends Record<string, Guard<unknown>>>(shape: S) {
-  return (v: unknown): v is { [K in keyof S]: Guarded<S[K]> } =>
+  return (v: unknown): v is Shape<S> =>
     isRecord(v) && Object.entries(shape).every(([k, guard]) => guard(v[k]))
 }
 

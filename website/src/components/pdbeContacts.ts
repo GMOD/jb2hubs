@@ -7,6 +7,8 @@
 // are read when asked for, or unasked only under EAGER_PDB_ENTRIES.
 
 import {
+  type Guard,
+  type Guarded,
   checked,
   isAbsentOr,
   isArrayOf,
@@ -20,21 +22,16 @@ import {
 import { fetchJsonOr404 } from '../lib/fetchJson.ts'
 
 import type { ProteinRegion, SiteLigand } from './proteinRegions.ts'
-import type { Guard } from 'hubtools/guards'
 
 const PDBE_GRAPH = 'https://www.ebi.ac.uk/pdbe/graph-api'
 
-interface ContactRows {
-  startIndex?: number | null
-  endIndex?: number | null
-  interactingPDBEntries?: { pdbId: string }[] | null
-}
-
-const isContactRows: Guard<ContactRows> = isShape({
+const isContactRows = isShape({
   startIndex: isAbsentOr(isNumber),
   endIndex: isAbsentOr(isNumber),
   interactingPDBEntries: isAbsentOr(isArrayOf(isShape({ pdbId: isString }))),
 })
+
+type ContactRows = Guarded<typeof isContactRows>
 
 function proteinEntry<T>(json: unknown, uniprotId: string, guard: Guard<T>) {
   return checked(
@@ -134,18 +131,7 @@ export function rankedByResolution(
   )
 }
 
-interface InterfacePartner {
-  name?: string | null
-  accession?: string | null
-  residues?: ContactRows[] | null
-}
-
-interface InterfaceSummary {
-  length?: number | null
-  data?: InterfacePartner[] | null
-}
-
-const isInterfaceSummary: Guard<InterfaceSummary> = isShape({
+const isInterfaceSummary = isShape({
   length: isAbsentOr(isNumber),
   data: isAbsentOr(
     isArrayOf(
@@ -233,14 +219,7 @@ export async function fetchInterfaceRegions(
 
 // --- PDBe-KB ligand sites ------------------------------------------------------
 
-interface LigandEntry {
-  name?: string | null
-  accession?: string | null
-  residues?: ContactRows[] | null
-  additionalData?: { isSolvent?: boolean | null } | null
-}
-
-const isLigandSummary: Guard<{ data?: LigandEntry[] | null }> = isShape({
+const isLigandSummary = isShape({
   data: isAbsentOr(
     isArrayOf(
       isShape({

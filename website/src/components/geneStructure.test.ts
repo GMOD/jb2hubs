@@ -2,22 +2,23 @@ import assert from 'node:assert'
 import { mock, test } from 'node:test'
 
 import { delay } from '../lib/delay.ts'
+import { collapsedLoc, fetchGeneStructure } from './geneStructure.ts'
 import {
-  canonicalCandidate,
-  collapsedLoc,
-  fetchGeneStructure,
-  fetchUniProtCandidates,
   geneTableReference,
-  leadWithEntry,
   orderIsoforms,
   parseGeneTableBlocks,
   parseProductTranscripts,
+  tablePlacement,
+} from './geneTranscripts.ts'
+import { fetchOrthologCount } from './ncbiFetch.ts'
+import {
+  canonicalCandidate,
+  fetchUniProtCandidates,
+  leadWithEntry,
   parseUniProtCandidates,
   pickEntry,
   pickUniProt,
-  tablePlacement,
-} from './geneStructure.ts'
-import { fetchOrthologCount } from './ncbiFetch.ts'
+} from './uniprotEntries.ts'
 
 // + strand: one UTR-only exon then three coding exons (last partial). Columns are
 // tab-separated with empty "coding" columns collapsed to double tabs.

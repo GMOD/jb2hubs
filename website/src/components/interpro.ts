@@ -5,6 +5,7 @@
 // in 13 KB, NOTCH1's 56 entries in two pages (2026-09-11).
 
 import {
+  type Guarded,
   checked,
   isAbsentOr,
   isArrayOf,
@@ -16,41 +17,13 @@ import {
 import { HttpError, isGone, withDeadline } from '../lib/fetchJson.ts'
 
 import type { ProteinRegion, RegionKind } from './proteinRegions.ts'
-import type { Guard } from 'hubtools/guards'
 
 const INTERPRO = 'https://www.ebi.ac.uk/interpro/api'
-
-interface InterProResult {
-  metadata?: {
-    accession?: string | null
-    name?: string | null
-    source_database?: string | null
-    type?: string | null
-    integrated?: string | null
-  } | null
-  proteins?:
-    | {
-        entry_protein_locations?:
-          | {
-              fragments?:
-                | { start?: number | null; end?: number | null }[]
-                | null
-            }[]
-          | null
-      }[]
-    | null
-}
-
-interface InterProPage {
-  count?: number | null
-  next?: string | null
-  results?: InterProResult[] | null
-}
 
 const absentOrString = isAbsentOr(isString)
 const absentOrNumber = isAbsentOr(isNumber)
 
-export const isInterProPage: Guard<InterProPage> = isShape({
+export const isInterProPage = isShape({
   count: absentOrNumber,
   next: absentOrString,
   results: isAbsentOr(
@@ -89,6 +62,9 @@ export const isInterProPage: Guard<InterProPage> = isShape({
     ),
   ),
 })
+
+type InterProPage = Guarded<typeof isInterProPage>
+type InterProResult = NonNullable<InterProPage['results']>[number]
 
 // The InterPro entry types the map draws. A family or homologous superfamily
 // spans the protein and says nothing about where to look, and a site is a few

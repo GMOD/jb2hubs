@@ -7,7 +7,7 @@ import {
   toTranslation,
   translationRanges,
 } from './focus.ts'
-import { parseGeneTableBlocks } from './geneStructure.ts'
+import { parseGeneTableBlocks } from './geneTranscripts.ts'
 import { sharedCodons } from './isoformCodons.ts'
 import {
   FGFR2_IIIB,

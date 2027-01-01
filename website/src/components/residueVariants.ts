@@ -4,6 +4,7 @@
 // malaria"); the rest are ClinVar classes.
 
 import {
+  type Guarded,
   checked,
   isAbsentOr,
   isArrayOf,
@@ -13,8 +14,6 @@ import {
 } from 'hubtools/guards'
 
 import { fetchJsonOr404 } from '../lib/fetchJson.ts'
-
-import type { Guard } from 'hubtools/guards'
 
 const PROTEINS_API = 'https://www.ebi.ac.uk/proteins/api'
 type VariantClass = 'pathogenic' | 'uncertain' | 'benign' | 'unclassified'
@@ -66,23 +65,7 @@ function variantClass(significances: string[]): VariantClass {
           : 'unclassified'
 }
 
-interface ProteinsApiVariant {
-  begin?: string | null
-  end?: string | null
-  wildType?: string | null
-  alternativeSequence?: string | null
-  consequenceType?: string | null
-  clinicalSignificances?: { type: string }[] | null
-  descriptions?: { value: string; sources?: string[] | null }[] | null
-  evidences?: unknown[] | null
-  association?: { name?: string | null }[] | null
-}
-
-interface VariationAnswer {
-  features?: ProteinsApiVariant[] | null
-}
-
-export const isVariationAnswer: Guard<VariationAnswer> = isShape({
+export const isVariationAnswer = isShape({
   features: isAbsentOr(
     isArrayOf(
       isShape({
@@ -107,6 +90,9 @@ export const isVariationAnswer: Guard<VariationAnswer> = isShape({
     ),
   ),
 })
+
+type VariationAnswer = Guarded<typeof isVariationAnswer>
+type ProteinsApiVariant = NonNullable<VariationAnswer['features']>[number]
 
 const SUBSTITUTIONS = new Set(['missense', 'stop gained'])
 

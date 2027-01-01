@@ -4,8 +4,11 @@ import { test } from 'node:test'
 import { isAbsentOr, isString } from 'hubtools/guards'
 
 import { codingExtents, isProductReports } from './codingExtent.ts'
+import { isConservationAnswer } from './conservation.ts'
+import { isUniProtFeatures } from './curatedSpans.ts'
 import { isDatasetsGeneReports, taxonIdOf } from './genePlacements.ts'
 import { dedupeHits, isMyGeneQuery } from './geneSearch.ts'
+import { isRcsbChemComps } from './ligandNames.ts'
 import {
   isSubtreeResponse,
   isTaxonomyResponse,
@@ -19,13 +22,8 @@ import {
   isTaxonSummary,
   pickBySymbol,
 } from './orthologSet.ts'
+import { isUniProtOrigins } from './partnerOrigins.ts'
 import { parseInterfaceRegions, parseLigandSites } from './pdbeContacts.ts'
-import {
-  isConservationAnswer,
-  isRcsbChemComps,
-  isUniProtFeatures,
-  isUniProtOrigins,
-} from './residueFacts.ts'
 import { isVariationAnswer } from './residueVariants.ts'
 
 const datasetsGene = {
