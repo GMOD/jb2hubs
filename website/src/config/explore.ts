@@ -34,7 +34,7 @@ export const exploreItems = [
   {
     name: 'Conserved gene order',
     href: '/conserved-gene-order/',
-    blurb: "a gene's neighbouring genes drawn across the species tree",
+    blurb: "a gene's neighboring genes drawn across the species tree",
   },
   ...(features.pangenome
     ? [

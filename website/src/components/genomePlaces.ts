@@ -10,6 +10,7 @@ import {
   checked,
   isArrayOf,
   isOptional,
+  isRecord,
   isShape,
   isString,
   isStringArray,
@@ -19,7 +20,8 @@ import { genomeConfigPath, hostedUrl, jbrowseUrl } from '../config/jbrowse.ts'
 import { fetchJson, isGone } from '../lib/fetchJson.ts'
 import { parseRecord } from '../pangenome/pangenomeGeneIndex.ts'
 import { PageFile } from '../pangenome/pangenomeTabix.ts'
-import { genomeLabel } from './placeQuery.ts'
+import { EUTILS, ncbiJson } from './ncbiFetch.ts'
+import { RS_ID, genomeLabel, hasVariantPlaces } from './placeQuery.ts'
 import { hostedGenome } from './searchScoring.ts'
 
 import type { HostedGenomeRef } from '../config/jbrowse.ts'
@@ -119,6 +121,8 @@ interface GeneHit {
   name: string
   loc: string
   trackId: string
+  // a variant's own base, one of hundreds dbSNP has in the window
+  highlight?: string
 }
 
 const TRANSCRIPT = /^[NX][MR]_/
@@ -175,6 +179,52 @@ export async function findGene(
     : undefined
 }
 
+const isSnpSummary = isShape({ result: isOptional(isRecord) })
+const isSnp = isShape({
+  chrpos: isOptional(isString),
+  chrpos_prev_assm: isOptional(isString),
+  genes: isOptional(isArrayOf(isShape({ name: isOptional(isString) }))),
+})
+
+const variants = new Map<string, Promise<unknown>>()
+
+// A dbSNP id's place
+export async function findVariant(
+  rs: string,
+  db: string | undefined,
+): Promise<GeneHit | undefined> {
+  if (!hasVariantPlaces(db)) {
+    return undefined
+  }
+  const id = rs.slice(2)
+  const url = `${EUTILS}/esummary.fcgi?db=snp&id=${id}&retmode=json`
+  const asking =
+    variants.get(id) ??
+    ncbiJson(url).catch((e: unknown) => {
+      variants.delete(id)
+      throw e
+    })
+  variants.set(id, asking)
+  const snp = checked(await asking, isSnpSummary, url).result?.[id]
+  if (snp === undefined) {
+    return undefined
+  }
+  const { chrpos, chrpos_prev_assm, genes } = checked(snp, isSnp, url)
+  const [, chrom, position] =
+    /^(\w+):(\d+)$/.exec((db === 'hg38' ? chrpos : chrpos_prev_assm) ?? '') ??
+    []
+  const at = Number(position)
+  const refName = `chr${chrom === 'MT' ? 'M' : chrom}`
+  return chrom
+    ? {
+        name: genes?.[0]?.name ?? rs,
+        loc: `${refName}:${Math.max(1, at - 50)}-${at + 50}`,
+        trackId: `${db}-dbSnp155`,
+        highlight: `${refName}:${at}-${at}`,
+      }
+    : undefined
+}
+
 export interface PlaceLink {
   label: string
   title: string
@@ -203,9 +253,13 @@ export async function answerPlace(target: PlaceTarget): Promise<PlaceAnswer> {
       const ref = hostedGenome(entry)
       const genome = await loadGenome(ref)
       const hit =
-        target.kind === 'gene' && genome?.search
-          ? await findGene(genome.search, target.symbol, genome.tracks)
-          : undefined
+        target.kind !== 'gene'
+          ? undefined
+          : RS_ID.test(target.symbol)
+            ? await findVariant(target.symbol, ref.ucscDb)
+            : genome?.search
+              ? await findGene(genome.search, target.symbol, genome.tracks)
+              : undefined
       return { entry, ref, genome, hit }
     }),
   )
@@ -214,9 +268,10 @@ export async function answerPlace(target: PlaceTarget): Promise<PlaceAnswer> {
     const loc = target.kind === 'region' ? target.loc : hit?.loc
     if (genome && loc) {
       // A GenArk hub with no NCBI annotation has the index UCSC built of
-      // xenoRefGene, so the match is on that track and not the default one.
-      const tracks = hit?.trackId.endsWith('-xenoRefGene')
-        ? [...new Set([...genome.tracks, hit.trackId])]
+      // xenoRefGene, so the match is on that track and not the default one. A
+      // variant is on dbSNP's.
+      const tracks = /-(xenoRefGene|dbSnp155)$/.test(hit?.trackId ?? '')
+        ? [...new Set([...genome.tracks, ...(hit ? [hit.trackId] : [])])]
         : genome.tracks
       answer.links.push({
         label,
@@ -225,6 +280,7 @@ export async function answerPlace(target: PlaceTarget): Promise<PlaceAnswer> {
           assembly: genome.assembly,
           loc,
           tracks,
+          highlight: hit?.highlight,
         }),
       })
       if (hit && hit.name.toLowerCase() !== answer.place.toLowerCase()) {

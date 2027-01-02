@@ -25,6 +25,7 @@ import {
 } from './geneTranscripts.ts'
 import { NotHosted, resolveGenomeTarget } from './genomeTarget.ts'
 import { EUTILS, ncbiText } from './ncbiFetch.ts'
+import { NoSuchGene } from './noSuchGene.ts'
 import { resolveGeneReport } from './orthologSet.ts'
 import {
   canonicalCandidate,
@@ -116,17 +117,6 @@ interface ResolvedGene {
   placements: Placement[]
   // Every Swiss-Prot entry NCBI lists, in accession order, which ranks nothing
   swissProt: string[]
-}
-
-// NCBI knows no such gene in the species, which the page words for a reader and
-// answers with another species to try.
-export class NoSuchGene extends Error {
-  query: string
-  constructor(query: string, taxId: number) {
-    super(`No gene "${query}" in taxon ${taxId}`)
-    this.name = 'NoSuchGene'
-    this.query = query
-  }
 }
 
 // Gene symbol or GeneID -> the gene, its placements and Swiss-Prot, by the

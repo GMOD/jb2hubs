@@ -20,6 +20,14 @@ export type PlaceQuery =
   // either end may be the gene ("human BRCA1", "BRCA1 in human")
   | { kind: 'gene'; readings: GeneReading[] }
 
+// A dbSNP id, which is of human
+export const RS_ID = /^rs\d+$/i
+
+// NCBI places a variant on GRCh38 and GRCh37 and on no other genome
+export function hasVariantPlaces(db: string | undefined) {
+  return db === 'hg38' || db === 'hg19'
+}
+
 const ACCESSION = /GC[AF]_\d{9}\.\d+/i
 
 // Words between a gene and a genome that name neither
@@ -112,6 +120,9 @@ export function parsePlaceQuery(text: string): PlaceQuery | undefined {
       loc: region.loc,
     }
   }
+  if (RS_ID.test(trimmed)) {
+    return { kind: 'gene', readings: [{ genome: 'human', symbol: trimmed }] }
+  }
   const words = withoutJoining(trimmed.split(/\s+/))
   const [first = ''] = words
   const last = words.at(-1) ?? ''
@@ -158,13 +169,19 @@ export function genomeLabel(entry: IndexEntry) {
 
 export type PlaceTarget = { genomes: IndexEntry[] } & (
   | { kind: 'region'; loc: string }
-  | { kind: 'gene'; symbol: string }
+  // `named` where the rest of the words are the whole of a genome's name
+  | { kind: 'gene'; symbol: string; named: boolean }
 )
+
+// "BRCA1" and "rs334" are no word of an animal's name, as "cobra" is
+export function shapedLikeSymbol(word: string) {
+  return /\d|[A-Z]{2}/.test(word)
+}
 
 // "human herpesvirus" is a genome search whose first word is a genome's name, so
 // where a search has results, only a word shaped like a symbol is looked up.
 function looksLikeSymbol(word: string) {
-  return word.length <= 6 || /\d|[A-Z]{2}/.test(word)
+  return word.length <= 6 || shapedLikeSymbol(word)
 }
 
 // The place a query asks for and the genomes to look in. A region with no genome
@@ -196,9 +213,18 @@ export function placeTarget(
     for (const { genome, symbol } of named.length > 0 || found
       ? named
       : query.readings) {
-      const genomes = namedGenomes(index, genome)
+      const builds = namedGenomes(index, genome)
+      const placed = RS_ID.test(symbol)
+        ? builds.filter(build => hasVariantPlaces(build[0]))
+        : []
+      const genomes = placed.length > 0 ? placed : builds
       if (genomes.length > 0) {
-        return { kind: 'gene', symbol, genomes }
+        return {
+          kind: 'gene',
+          symbol,
+          genomes,
+          named: named.length > 0,
+        }
       }
     }
   }

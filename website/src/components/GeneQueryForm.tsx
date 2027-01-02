@@ -13,6 +13,7 @@ import {
   resolveGeneIdentity,
 } from './geneHub.ts'
 import { taxonSymbols } from './geneSearch.ts'
+import { NoSuchGene } from './noSuchGene.ts'
 import { COMMON_SPECIES, refLabel } from './referenceSpecies.ts'
 
 import type { GeneIdentity } from './geneHub.ts'
@@ -222,11 +223,19 @@ export default function GeneQueryForm({
         error={species.error}
         className="ui-error"
       />
-      <ErrorWithRetry
-        error={error}
-        onRetry={retry}
-        className="ui-error"
-      />
+      {error instanceof NoSuchGene ? (
+        <p className="ui-error">
+          {/^\d+$/.test(error.query)
+            ? `NCBI Gene has no record ${error.query}.`
+            : `No gene named “${error.query}” in ${/^\d+$/.test(refText) ? `taxon ${refText}` : refText}.`}
+        </p>
+      ) : (
+        <ErrorWithRetry
+          error={error}
+          onRetry={retry}
+          className="ui-error"
+        />
+      )}
       {isLoading && (
         <p className="ui-hint">
           Looking up {gene} in {refText}…

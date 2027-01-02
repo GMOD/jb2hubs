@@ -475,10 +475,28 @@ function searchTaxon(
       ]
 }
 
+// More than any sum of a query's term scores
+const WHOLE_NAME = 1000
+
+// The taxa a binomial names in full, which goes before any row that matches its
+// words apart: "Panthera leo" listed leopards first, and "Rattus rattus" the
+// Norway rat. By taxon, since a UCSC db may have the species' older name.
+function taxaNamed(rows: Searchable[], terms: string[]) {
+  const name = terms.join(' ')
+  return new Set(
+    terms.length > 1
+      ? rows
+          .filter(s => `${s.scientificName} `.startsWith(`${name} `))
+          .map(s => s.entry[6])
+      : [],
+  )
+}
+
 function searchText(rows: Searchable[], terms: string[], include?: Include) {
   const query = prepareTerms(terms)
   // "hg 38"
   const joined = terms.length > 1 ? terms.join('') : undefined
+  const named = taxaNamed(rows, terms)
   const pass = (loosely: boolean) => {
     const scored: { entry: IndexEntry; score: number }[] = []
     if (query.length > 0) {
@@ -486,7 +504,10 @@ function searchText(rows: Searchable[], terms: string[], include?: Include) {
         if (!include || include(s.entry)) {
           const value = joined === s.id ? 100 : score(s, query, loosely)
           if (value >= 0) {
-            scored.push({ entry: s.entry, score: value })
+            scored.push({
+              entry: s.entry,
+              score: named.has(s.entry[6]) ? value + WHOLE_NAME : value,
+            })
           }
         }
       }

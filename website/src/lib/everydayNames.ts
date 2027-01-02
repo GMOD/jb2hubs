@@ -36,6 +36,8 @@ export const EVERYDAY_NAMES: Record<number, string[]> = {
   7091: ['silkworm'],
   79782: ['bedbug'],
   6613: ['squid'],
+  9664: ['honey badger'],
+  9275: ['tasmanian tiger', 'thylacine'],
   232323: ['water bear'],
   2072580: ['water bear'],
   947160: ['water bear'],

@@ -49,6 +49,25 @@ describe('organismName', () => {
     )
   })
 
+  it('leaves out a strain that follows it', () => {
+    assert.equal(
+      organismName('house mouse C57BL/6J 2020 GRC', 'Mus musculus'),
+      'house mouse',
+    )
+    assert.equal(
+      organismName('Norway rat Rnor6.0', 'Rattus norvegicus'),
+      'Norway rat',
+    )
+    assert.equal(
+      organismName('human betaherpesvirus 6A (U1102)', 'Betaherpesvirus'),
+      undefined,
+    )
+    assert.equal(
+      organismName('Listeria riparia FSL 1204', 'Paenilisteria riparia'),
+      undefined,
+    )
+  })
+
   it('is absent when there is no common name at all', () => {
     assert.equal(organismName('', 'Homo sapiens'), undefined)
   })

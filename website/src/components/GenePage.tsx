@@ -28,7 +28,7 @@ export default function GenePage() {
         <p className="ui-lede">
           Look up a gene in a reference species and see it across every genome
           we host: its orthologs, each one click from JBrowse, and from there
-          the order of its neighbouring genes, its protein and its synteny.
+          the order of its neighboring genes, its protein and its synteny.
         </p>
       )}
       <GeneQueryForm
@@ -142,7 +142,7 @@ function IdentityHeader({
         <a
           href={geneUrl('/conserved-gene-order/', symbol, refTaxId)}
           className="ui-btn-secondary"
-          title="The order of the neighbouring genes across the species tree"
+          title="The order of the neighboring genes across the species tree"
         >
           Gene order
         </a>

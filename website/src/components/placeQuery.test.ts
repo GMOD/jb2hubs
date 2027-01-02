@@ -182,3 +182,17 @@ test('a search with results is a place only where a name and a symbol are left',
 test('a genome nothing is named after has no place', () => {
   assert.equal(target('unicorn BRCA1'), undefined)
 })
+
+test('a dbSNP id alone is a place in human', () => {
+  assert.deepEqual(target('rs334'), ['rs334', 'hg38', 'hg19'])
+  assert.deepEqual(target('hg19 rs334'), ['rs334', 'hg19'])
+})
+
+test('a gene target says whether the other words name a genome whole', () => {
+  const named = (text: string) => {
+    const t = placeTarget(index, parsePlaceQuery(text), false)
+    return t?.kind === 'gene' ? t.named : undefined
+  }
+  assert.equal(named('human titin'), true)
+  assert.equal(named('musculus cobra'), false)
+})

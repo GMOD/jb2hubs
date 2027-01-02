@@ -67,6 +67,22 @@ export type HeadFields = Pick<
   | 'submitterOrg'
 >
 
+// "house mouse C57BL/6J 2020 GRC" and "Norway rat Rnor6.0" name the animal in
+// words before the first code. Not a virus, whose code is part of its name
+// ("human betaherpesvirus 6A"), and not a binomial, which is no common name.
+function withoutStrain(name: string, scientificName: string) {
+  const words = name.split(/\s+/)
+  const end = words.findIndex(word => !/^[A-Za-z][a-z'-]+$/.test(word))
+  const lead = words.slice(0, Math.max(0, end))
+  const last = lead.at(-1) ?? ''
+  return /\d/.test(name) &&
+    lead.length > 1 &&
+    !/(virus|phage)$/.test(last) &&
+    !scientificName.split(' ').includes(last)
+    ? lead.join(' ')
+    : name
+}
+
 // The bare common name, or undefined when it says nothing the scientific name
 // does not. GenArk's own repeats the assembly and year, which the page states
 // outright, and for 36.8K of 52.8K accessions (2026-09-24) what is left is the
@@ -75,7 +91,7 @@ export type HeadFields = Pick<
 // Nitrospina watsonii 2023", "A.astronyxis") is not a common name either; that
 // rule hid 5.7K more of 54.9K (2026-11-20).
 export function organismName(commonName: string, scientificName: string) {
-  const bare = bareCommonName(commonName)
+  const bare = withoutStrain(bareCommonName(commonName), scientificName)
   const genus = scientificName.split(' ')[0]!
   return bare &&
     bare.toLowerCase() !== scientificName.toLowerCase() &&

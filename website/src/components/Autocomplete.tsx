@@ -6,13 +6,15 @@ import { useRef, useState } from 'react'
 import { useCombobox } from '../hooks/useCombobox.ts'
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts'
 import { LIVE_QUERY, useSWRImmutable } from '../lib/swr.ts'
-import { rankOptions } from '../utils/rankOptions.ts'
+import { optionNamed, rankOptions } from '../utils/rankOptions.ts'
 
 const MAX_SHOWN = 100
 
 interface AutocompleteOption {
   value: string
   label: string
+  // the text this option is a tidied form of
+  typed?: string
 }
 
 // What an async backend answered for one search. A rejection is shown the same
@@ -145,12 +147,22 @@ export default function Autocomplete({
       <div
         className={`autocomplete-input-wrapper${disabled ? ' disabled' : ''}`}
         // An option's mousedown prevents default below, so picking one never
-        // blurs the box; anything else that takes focus closes the list and
-        // drops the typed text, except Clear, which is part of the box.
+        // blurs the box; anything else that takes focus closes the list, except
+        // Clear, which is part of the box. Text that is an option in full is
+        // picked, before the click that left the box lands: a region typed and
+        // then "Open synteny view" opened the whole genome. Other text is
+        // dropped.
         onBlur={e => {
           if (!e.currentTarget.contains(e.relatedTarget)) {
+            const typed = showList
+              ? optionNamed(inputValue, filteredOptions)
+              : undefined
             setOpen(false)
-            close()
+            if (typed) {
+              pick(typed)
+            } else {
+              close()
+            }
           }
         }}
       >

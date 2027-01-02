@@ -18,7 +18,8 @@ import {
   showcaseExamples,
 } from './geneExamples.ts'
 import { taxonSymbols } from './geneSearch.ts'
-import { NoSuchGene, fetchGeneStructure } from './geneStructure.ts'
+import { fetchGeneStructure } from './geneStructure.ts'
+import { NoSuchGene } from './noSuchGene.ts'
 import { HUMAN } from './proteinSession.ts'
 import { PROTEIN_SPECIES, knownTaxon } from './referenceSpecies.ts'
 

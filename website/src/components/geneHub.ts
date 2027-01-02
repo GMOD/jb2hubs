@@ -6,6 +6,7 @@ import { checked } from 'hubtools/guards'
 
 import { taxonIdOf } from './genePlacements.ts'
 import { fetchOrthologReports } from './ncbiFetch.ts'
+import { NoSuchGene } from './noSuchGene.ts'
 import { loadStore } from './orthologDb.ts'
 import {
   buildOrthologResults,
@@ -76,12 +77,7 @@ export async function resolveGeneIdentity(gene: string, ref: string) {
   const taxId = await resolveRefTaxon(ref)
   const { gene: report, sharingAlias } = await resolveGeneReport(gene, taxId)
   if (!report?.gene_id) {
-    const typed = gene.trim()
-    throw new Error(
-      /^\d+$/.test(typed)
-        ? `NCBI Gene has no record ${typed}.`
-        : `No gene found for "${gene}" in taxon ${taxId}.`,
-    )
+    throw new NoSuchGene(gene.trim(), taxId)
   }
   return identityFromReport(gene, taxId, report, sharingAlias)
 }

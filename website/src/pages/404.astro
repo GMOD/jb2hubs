@@ -10,7 +10,13 @@ import Container from '../components/Container.astro'
 >
   <Container>
     <div class="notFound">
-      <p class="notFoundCode">404</p>
+      <h1 class="notFoundCode">404</h1>
+      <p
+        id="search-instead"
+        hidden
+      >
+        <a></a>
+      </p>
       <p>
         We rebuild this site periodically to pick up new assemblies, so a page
         for a very recently released genome may not exist yet.
@@ -22,6 +28,20 @@ import Container from '../components/Container.astro'
     </div>
   </Container>
 </Layout>
+
+<script>
+  // A genome's page under another version or spelling ("/ucsc/HG38/") is found
+  // by the search, which says when it holds only other versions.
+  const [, name] =
+    /^\/(?:accession|ucsc)\/([\w.-]+)/.exec(location.pathname) ?? []
+  const line = document.getElementById('search-instead')
+  const link = line?.querySelector('a')
+  if (name && line && link) {
+    link.href = `/search/?q=${encodeURIComponent(name)}`
+    link.textContent = `Search for ${name}`
+    line.hidden = false
+  }
+</script>
 
 <style>
   .notFound {

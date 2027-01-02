@@ -296,6 +296,24 @@ async function geneReport(geneId: string, signal?: AbortSignal) {
   return json.reports?.[0]?.gene ?? undefined
 }
 
+// A RefSeq transcript or protein, or an Ensembl gene, names its gene in
+// whichever species has it, so the reference taxon is not asked about.
+async function geneByStableId(query: string, signal?: AbortSignal) {
+  if (/^[NX][MRP]_\d+(\.\d+)?$/i.test(query)) {
+    const url = `${DATASETS}/gene/accession/${query.toUpperCase()}`
+    const json = checked(await ncbiJson(url, { signal }), isGeneReports, url)
+    return json.reports?.[0]?.gene ?? undefined
+  }
+  const [, ensembl] = /^(ENS[A-Z]*G\d+)(?:\.\d+)?$/i.exec(query) ?? []
+  if (ensembl) {
+    const url = `${EUTILS}/esearch.fcgi?db=gene&term=${ensembl.toUpperCase()}&retmode=json&retmax=1`
+    const json = checked(await ncbiJson(url, { signal }), isEsearch, url)
+    const id = json.esearchresult?.idlist?.[0]
+    return id ? geneReport(id, signal) : undefined
+  }
+  return undefined
+}
+
 export async function resolveGeneId(query: string, refTaxonId: number) {
   const trimmed = query.trim()
   if (/^\d+$/.test(trimmed)) {
@@ -338,6 +356,10 @@ export async function resolveGeneReport(
   const trimmed = query.trim()
   if (/^\d+$/.test(trimmed)) {
     return { gene: await geneReport(trimmed, signal), sharingAlias: [] }
+  }
+  const byId = await geneByStableId(trimmed, signal)
+  if (byId) {
+    return { gene: byId, sharingAlias: [] }
   }
   const candidates = await symbolCandidates(trimmed, refTaxonId, signal)
   if (candidates.length > 0) {

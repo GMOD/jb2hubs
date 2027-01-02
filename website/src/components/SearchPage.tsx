@@ -19,7 +19,7 @@ import PlaceLine from './PlaceLine.tsx'
 import RedX from './RedX.tsx'
 import SearchBox from './SearchBox.tsx'
 import styles from './SearchPage.module.css'
-import { parsePlaceQuery, placeTarget } from './placeQuery.ts'
+import { parsePlaceQuery, placeTarget, shapedLikeSymbol } from './placeQuery.ts'
 import {
   entryHref,
   genePageHref,
@@ -146,6 +146,12 @@ export default function SearchPage() {
     !cladePending &&
     !!rankedQuery &&
     results.length === 0
+  // "king cobra" was answered with the gene "cobra" missing from the king quail:
+  // until such a gene is found, the words are the name of a genome we lack.
+  const wordsOfName =
+    target?.kind === 'gene' &&
+    !shapedLikeSymbol(target.symbol) &&
+    !place.answer?.links.length
   // Words after a genome's name may be a gene, "mouse brca1", and are misspelled
   // only once no genome named has it.
   const spelling =
@@ -156,6 +162,15 @@ export default function SearchPage() {
           keeps(clade, cladeSets, !!curatedOnly),
         )
       : undefined
+
+  const placeLine =
+    target && target.genomes.length > 0 ? (
+      <PlaceLine
+        target={target}
+        lookup={place}
+        quiet={results.length > 0}
+      />
+    ) : null
 
   const didYouMean = spelling ? (
     <>
@@ -264,14 +279,10 @@ export default function SearchPage() {
           {statusLegend}
         </div>
       )}
-      {target && target.genomes.length > 0 && (
-        <PlaceLine
-          target={target}
-          lookup={place}
-          quiet={results.length > 0}
-        />
+      {!wordsOfName && placeLine}
+      {target && !wordsOfName && didYouMean && (
+        <p className={styles.noResults}>{didYouMean}</p>
       )}
-      {target && didYouMean && <p className={styles.noResults}>{didYouMean}</p>}
       {target?.kind === 'region' && target.genomes.length === 0 && (
         <p className={styles.noResults}>
           Which genome? Put its name first, as in{' '}
@@ -281,7 +292,7 @@ export default function SearchPage() {
           .
         </p>
       )}
-      {nothingFound && !target && (
+      {nothingFound && (!target || wordsOfName) && (
         <div className={styles.noResults}>
           No genomes match &ldquo;{rankedQuery}&rdquo;
           {clade ? ' in this clade' : ''}
@@ -292,9 +303,11 @@ export default function SearchPage() {
           />
         </div>
       )}
+      {wordsOfName && target.named && placeLine}
       {rankedQuery && results.length > 0 && (
         <div className={styles.resultCount}>
-          {results.length.toLocaleString()} results for &ldquo;{rankedQuery}
+          {results.length.toLocaleString()}{' '}
+          {results.length === 1 ? 'result' : 'results'} for &ldquo;{rankedQuery}
           &rdquo;
         </div>
       )}

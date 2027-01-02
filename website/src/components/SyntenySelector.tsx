@@ -370,6 +370,7 @@ function SyntenyPicker({ data }: Props) {
             {
               value: encodeSyntenyRegion({ assembly: species1, loc }),
               label: loc,
+              typed: search,
             },
           ],
         }

@@ -481,3 +481,43 @@ describe('entryHref', () => {
     )
   })
 })
+
+describe('a whole scientific name', () => {
+  const leopard = entry({
+    accession: 'GCF_1',
+    commonName: 'leopard',
+    scientificName: 'Panthera pardus',
+    taxonId: 9691,
+    ncbiStatus: 1,
+  })
+  const lion = entry({
+    accession: 'GCF_2',
+    commonName: 'African lion',
+    scientificName: 'Panthera leo',
+    taxonId: 9689,
+  })
+
+  it('goes before a row that matches its words apart', () => {
+    assert.deepEqual(searchGenomes([leopard, lion], ['panthera', 'leo']), {
+      entries: [lion, leopard],
+    })
+  })
+
+  it('takes in a UCSC db of the taxon under an older name', () => {
+    const ucsc = entry({
+      accession: 'ponAbe3',
+      scientificName: 'Pongo pygmaeus abelii',
+      source: 'ucsc',
+      taxonId: 9601,
+    })
+    const genark = entry({
+      accession: 'GCF_3',
+      scientificName: 'Pongo abelii',
+      taxonId: 9601,
+    })
+    assert.equal(
+      searchGenomes([genark, ucsc], ['pongo', 'abelii']).entries[0],
+      ucsc,
+    )
+  })
+})

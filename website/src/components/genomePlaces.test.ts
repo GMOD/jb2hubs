@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { findGene } from './genomePlaces.ts'
+import { findGene, findVariant } from './genomePlaces.ts'
 
 // Records as the hosted indexes hold them (hg19, hg38, dm6; 2026-12-25)
 const record = (loc: string, trackId: string, ...names: string[]) =>
@@ -83,4 +83,28 @@ test('a gene at the start of its sequence opens from base 1', async () => {
     [],
   )
   assert.equal(hit?.loc, 'chrM:1-1400')
+})
+
+test("a dbSNP id is placed on the two builds NCBI gives, at the variant's own base", async () => {
+  const original = globalThis.fetch
+  const snp = {
+    chrpos: '11:5227002',
+    chrpos_prev_assm: '11:5248232',
+    genes: [{ name: 'HBB' }],
+  }
+  globalThis.fetch = () =>
+    Promise.resolve(Response.json({ result: { 334: snp } }))
+  try {
+    assert.deepEqual(await findVariant('rs334', 'hg38'), {
+      name: 'HBB',
+      loc: 'chr11:5226952-5227052',
+      trackId: 'hg38-dbSnp155',
+      highlight: 'chr11:5227002-5227002',
+    })
+    const hg19 = await findVariant('rs334', 'hg19')
+    assert.equal(hg19?.highlight, 'chr11:5248232-5248232')
+    assert.equal(await findVariant('rs334', 'mm39'), undefined)
+  } finally {
+    globalThis.fetch = original
+  }
 })

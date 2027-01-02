@@ -126,6 +126,15 @@ The configs from before the change are on ada as
   where the other words are the whole of a genome's name, or "human herpesvirus"
   would read four indexes for nothing. 137 of the 239 UCSC configs have no name
   index, and the line says so rather than that they lack the gene.
+- A dbSNP id, `rs334` or `hg19 rs334`, is a place too: NCBI's esummary gives its
+  position on GRCh38 and GRCh37, and the launch highlights that base, since
+  dbSNP draws hundreds in the same window.
+- "king cobra" was answered `No gene named "cobra" in bCotChi1.hap2`, the king
+  quail. A word with no digit and no two capitals is now read as part of a
+  genome's name until the gene is found (`wordsOfName`, `SearchPage.tsx`).
+- A binomial typed whole puts that taxon's rows first (`taxaNamed`,
+  `searchScoring.ts`). Before 2027-01-01, 31 of the 5,102 animals, plants and
+  fungi were listed under another species: "Panthera leo" gave leopards.
 - A search that matches no genome is checked for a misspelling
   (`src/components/spelling.ts`): "sacharomyces" offers "saccharomyces", on
   `/search` and in the header's list. Until 2026-12-29 it offered to look the

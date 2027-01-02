@@ -68,8 +68,15 @@ function packLanes<T extends { start: number; end: number }>(items: T[]) {
 // width a label is an ellipsis, and the title carries the name.
 const MIN_LABELLED = 0.05
 
+// Ten labels at most: at 500 residues each, titin's 34,350 overlapped into a bar
 function tickStep(length: number) {
-  return length > 2000 ? 500 : length > 800 ? 200 : length > 300 ? 100 : 50
+  return length > 2000
+    ? ([500, 1000, 2000, 5000].find(step => length / step <= 10) ?? 10_000)
+    : length > 800
+      ? 200
+      : length > 300
+        ? 100
+        : 50
 }
 
 // Regions a service lists: InterPro's domains, and PDBe's partners and ligands,

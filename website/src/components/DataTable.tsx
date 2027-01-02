@@ -130,7 +130,7 @@ export default function DataTable({
         <SearchBox
           value={searchQuery}
           onChange={setSearchQuery}
-          placeholder="Search by common name, scientific name, NCBI assembly name, or accession..."
+          placeholder="Search by name, species, or accession..."
           label="Search assemblies"
           disabled={loading}
         />

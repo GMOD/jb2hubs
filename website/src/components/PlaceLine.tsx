@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 
 import ErrorWithRetry from './ErrorWithRetry.tsx'
 import styles from './SearchPage.module.css'
-import { genomeLabel } from './placeQuery.ts'
+import { RS_ID, genomeLabel } from './placeQuery.ts'
 
 import type { usePlaceAnswer } from '../hooks/usePlaceAnswer.ts'
 import type { PlaceTarget } from './placeQuery.ts'
@@ -61,7 +61,7 @@ export default function PlaceLine({
       {looking
         ? `Looking for ${what} in ${names}…`
         : answer?.without.length
-          ? `No gene named “${what}” in ${listed(answer.without)}.`
+          ? `No ${RS_ID.test(what) ? 'variant' : 'gene'} named “${what}” in ${listed(answer.without)}.`
           : `${names} can’t be searched by gene name.`}
     </p>
   )
