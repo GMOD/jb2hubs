@@ -13,8 +13,6 @@ const MAX_SHOWN = 100
 interface AutocompleteOption {
   value: string
   label: string
-  // the text this option is a tidied form of
-  typed?: string
 }
 
 // What an async backend answered for one search. A rejection is shown the same
@@ -31,6 +29,9 @@ interface Props {
   // ranked options to show. Its identity is the backend's, so a caller keeps it
   // stable (useCallback): a new function asks again.
   queryOptions?: (search: string) => Promise<QueryAnswer>
+  // The option some text is without asking the backend, for text that is left
+  // before the answer to it arrives
+  readText?: (text: string) => AutocompleteOption | undefined
   value: string
   onChange: (value: string) => void
   placeholder?: string
@@ -56,6 +57,7 @@ function ClearIcon() {
 export default function Autocomplete({
   options = [],
   queryOptions,
+  readText,
   value,
   onChange,
   placeholder = 'Search...',
@@ -155,7 +157,8 @@ export default function Autocomplete({
         onBlur={e => {
           if (!e.currentTarget.contains(e.relatedTarget)) {
             const typed = showList
-              ? optionNamed(inputValue, filteredOptions)
+              ? (readText?.(inputValue) ??
+                optionNamed(inputValue, filteredOptions))
               : undefined
             setOpen(false)
             if (typed) {

@@ -307,6 +307,19 @@ function SyntenyPicker({ data }: Props) {
     return many ? multiNote() : orthologNote()
   }
 
+  const readRegion = useCallback(
+    (text: string) => {
+      const loc = typedRegion(text)
+      return loc
+        ? {
+            value: encodeSyntenyRegion({ assembly: species1, loc }),
+            label: loc,
+          }
+        : undefined
+    },
+    [species1],
+  )
+
   function orthologNote(): ReactNode {
     if (region && species2) {
       const other = region.assembly === species1 ? species2 : species1
@@ -363,17 +376,9 @@ function SyntenyPicker({ data }: Props) {
   // it as the error it was rather than as "no gene by that name".
   const queryGeneOptions = useCallback(
     async (search: string) => {
-      const loc = typedRegion(search)
-      if (loc) {
-        return {
-          options: [
-            {
-              value: encodeSyntenyRegion({ assembly: species1, loc }),
-              label: loc,
-              typed: search,
-            },
-          ],
-        }
+      const typed = readRegion(search)
+      if (typed) {
+        return { options: [typed] }
       }
       const hits = taxon1 === undefined ? [] : await queryGenes(search, taxon1)
       return {
@@ -384,7 +389,7 @@ function SyntenyPicker({ data }: Props) {
         ),
       }
     },
-    [taxon1, species1],
+    [taxon1, readRegion],
   )
 
   const handlePlaceChange = (value: string) => {
@@ -601,6 +606,7 @@ function SyntenyPicker({ data }: Props) {
                   : []
             }
             queryOptions={queryGeneOptions}
+            readText={readRegion}
             value={region ? regionValue : geneValue}
             onChange={handlePlaceChange}
             placeholder={`Whole genome (or a gene or region of ${species1})…`}

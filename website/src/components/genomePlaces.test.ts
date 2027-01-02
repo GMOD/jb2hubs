@@ -91,18 +91,24 @@ test("a dbSNP id is placed on the two builds NCBI gives, at the variant's own ba
     chrpos: '11:5227002',
     chrpos_prev_assm: '11:5248232',
     genes: [{ name: 'HBB' }],
+    global_mafs: [
+      { study: 'ExAC', freq: 'A=0.004384/532' },
+      { study: '1000Genomes', freq: 'A=0.027356/137' },
+    ],
   }
+  const rare = { ...snp, global_mafs: [{ study: 'ExAC', freq: 'T=0.00002/2' }] }
   globalThis.fetch = () =>
-    Promise.resolve(Response.json({ result: { 334: snp } }))
+    Promise.resolve(Response.json({ result: { 334: snp, 335: rare } }))
   try {
     assert.deepEqual(await findVariant('rs334', 'hg38'), {
       name: 'HBB',
       loc: 'chr11:5226952-5227052',
-      trackId: 'hg38-dbSnp155',
+      trackId: 'hg38-dbSnp155Common',
       highlight: 'chr11:5227002-5227002',
     })
     const hg19 = await findVariant('rs334', 'hg19')
     assert.equal(hg19?.highlight, 'chr11:5248232-5248232')
+    assert.equal((await findVariant('rs335', 'hg38'))?.trackId, 'hg38-dbSnp155')
     assert.equal(await findVariant('rs334', 'mm39'), undefined)
   } finally {
     globalThis.fetch = original

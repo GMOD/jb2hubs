@@ -60,18 +60,15 @@ export function rankOptions<T extends RankableOption>(
   return rankBy(query, options, o => o.label, limit)
 }
 
-// The option the text is in full, by its value, its label or what it was typed
-// as, so leaving a box can pick it without guessing.
-export function optionNamed<T extends RankableOption & { typed?: string }>(
+// The option the text is in full, by its value or its label, so leaving a box can pick it without guessing.
+export function optionNamed<T extends RankableOption>(
   text: string,
   options: T[],
 ) {
   const wanted = text.trim().toLowerCase()
   return wanted
     ? options.find(o =>
-        [o.value, o.label, o.typed].some(
-          name => name?.trim().toLowerCase() === wanted,
-        ),
+        [o.value, o.label].some(name => name.trim().toLowerCase() === wanted),
       )
     : undefined
 }

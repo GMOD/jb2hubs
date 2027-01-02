@@ -184,7 +184,17 @@ const isSnp = isShape({
   chrpos: isOptional(isString),
   chrpos_prev_assm: isOptional(isString),
   genes: isOptional(isArrayOf(isShape({ name: isOptional(isString) }))),
+  global_mafs: isOptional(
+    isArrayOf(isShape({ study: isString, freq: isString })),
+  ),
 })
+
+// UCSC's Common track is the variants 1% or more of 1000 Genomes carry, a few
+// labelled bars where the whole of dbSNP is hundreds too dense to label.
+function isCommon(mafs: { study: string; freq: string }[] = []) {
+  const maf = mafs.find(m => m.study === '1000Genomes')
+  return Number(/=([\d.]+)/.exec(maf?.freq ?? '')?.[1]) >= 0.01
+}
 
 const variants = new Map<string, Promise<unknown>>()
 
@@ -209,7 +219,11 @@ export async function findVariant(
   if (snp === undefined) {
     return undefined
   }
-  const { chrpos, chrpos_prev_assm, genes } = checked(snp, isSnp, url)
+  const { chrpos, chrpos_prev_assm, genes, global_mafs } = checked(
+    snp,
+    isSnp,
+    url,
+  )
   const [, chrom, position] =
     /^(\w+):(\d+)$/.exec((db === 'hg38' ? chrpos : chrpos_prev_assm) ?? '') ??
     []
@@ -219,7 +233,7 @@ export async function findVariant(
     ? {
         name: genes?.[0]?.name ?? rs,
         loc: `${refName}:${Math.max(1, at - 50)}-${at + 50}`,
-        trackId: `${db}-dbSnp155`,
+        trackId: `${db}-dbSnp155${isCommon(global_mafs) ? 'Common' : ''}`,
         highlight: `${refName}:${at}-${at}`,
       }
     : undefined
@@ -270,7 +284,9 @@ export async function answerPlace(target: PlaceTarget): Promise<PlaceAnswer> {
       // A GenArk hub with no NCBI annotation has the index UCSC built of
       // xenoRefGene, so the match is on that track and not the default one. A
       // variant is on dbSNP's.
-      const tracks = /-(xenoRefGene|dbSnp155)$/.test(hit?.trackId ?? '')
+      const tracks = /-(xenoRefGene|dbSnp155(Common)?)$/.test(
+        hit?.trackId ?? '',
+      )
         ? [...new Set([...genome.tracks, ...(hit ? [hit.trackId] : [])])]
         : genome.tracks
       answer.links.push({

@@ -149,7 +149,8 @@ The configs from before the change are on ada as
   outlined buttons (2026-12-24). The Files row comes from the config the JBrowse
   link launches (`src/utils/genomeConfig.ts`). A gene box beside that link was
   built and taken out before it shipped: it read as a step the visitor had to
-  fill in, and JBrowse has its own search.
+  fill in, and JBrowse has its own search. A "Compare with" row of links to
+  /synteny was turned down too (2027-01-02): a reader who wants it goes there.
 - `src/pages/recently-updated/` has one server-rendered page per GenArk category
   (`[category].astro`) plus the all-categories `index.astro`, linked as tabs.
   The index page forwards the old `?category=` links to the category's page.
