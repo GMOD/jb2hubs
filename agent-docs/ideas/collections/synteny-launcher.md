@@ -15,13 +15,10 @@ jbrowse-components first are in
 ## On /synteny
 
 - **More whole-genome views.** The page links a dotplot
-  (`agent-docs/reference/SYNTENY_LAUNCH_MEASUREMENTS.md`). Two more launches
-  over the same merged config and liftOver track read well, with the axes
-  `mainSequences` picks:
-  - a `CircularView` with `assembly: [a, b]`, per-assembly `regions`, a 1 Mb
-    length filter and `autoDiagonalize`;
-  - ribbons narrowed to the main chromosomes with a 100 kb filter and no gene
-    tracks, in place of the unfiltered ones a launch with no gene opens.
+  (`agent-docs/reference/SYNTENY_LAUNCH_MEASUREMENTS.md`). A `CircularView` over
+  the same merged config and liftOver track reads well too, with
+  `assembly: [a, b]`, the per-assembly `regions` `mainSequences` picks and
+  `autoDiagonalize`.
 
 - **A "current builds" toggle** in place of the UCSC/GenArk sources toggle. 106
   of the 654 listed assemblies are UCSC builds a newer db of the same organism

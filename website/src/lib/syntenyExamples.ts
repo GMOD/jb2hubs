@@ -8,7 +8,7 @@ export interface SyntenyExample {
   gene: string
 }
 
-// Each opens on a gene, since a whole-genome ribbon view is a hairball.
+// Each opens on a gene, which is what a reader comes to compare.
 export const SYNTENY_EXAMPLES: SyntenyExample[] = [
   {
     label: 'Human ⇄ Mouse at TP53',

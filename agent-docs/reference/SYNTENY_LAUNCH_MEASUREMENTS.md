@@ -18,17 +18,22 @@ of `syntenyViewUrl`. The open proposals these numbers size are in
 Measured 2026-10-08 with puppeteer on ada against genomes.jbrowse.org and
 https://jbrowse.org/code/jb2/main, reading `JBrowseRootModel` back.
 
-| launch                                 | ready | notes                                  |
-| -------------------------------------- | ----- | -------------------------------------- |
-| two UCSC panels at a gene (hg38, mm39) | 3.4 s | merge API 2 s warm, 6.5 s cold, 2.3 MB |
-| two GenArk panels at a gene            | 1.0 s | 10 hgdownload requests for sidecars    |
-| six panels at TP53 (rat … dog)         | 3.5 s | 1.3 KB url, every panel on its gene    |
-| whole-genome ribbons, hg38 × mm39      | 2.5 s | 711 × 61 regions, a hairball           |
-| whole-genome dotplot, 100 kb floor     | 8.9 s | 24 × 21 chromosomes, clean             |
-| whole-genome circular, 1 Mb floor      | 3.0 s | 45 regions, legible                    |
-| the hg38 star at TP53, 26 lanes        | 14 s  | staging only                           |
+| launch                                 | ready | notes                                      |
+| -------------------------------------- | ----- | ------------------------------------------ |
+| two UCSC panels at a gene (hg38, mm39) | 3.4 s | merge API 2 s warm, 6.5 s cold, 2.3 MB     |
+| two GenArk panels at a gene            | 1.0 s | 10 hgdownload requests for sidecars        |
+| six panels at TP53 (rat … dog)         | 3.5 s | 1.3 KB url, every panel on its gene        |
+| whole-genome ribbons, hg38 × mm39      | 2.5 s | 711 × 61 regions, a hairball until ADR-311 |
+| whole-genome dotplot, 100 kb floor     | 8.9 s | 24 × 21 chromosomes, clean                 |
+| whole-genome circular, 1 Mb floor      | 3.0 s | 45 regions, legible                        |
+| the hg38 star at TP53, 26 lanes        | 14 s  | staging only                               |
 
 The catalog asset loads in 0.9 s and an ortholog resolves in about 1 s.
+
+- **`main` hides the alignments too short to see** (jbrowse-components ADR-311),
+  so a launch with no gene needs no length filter: on 2027-01-02, at 1300 px,
+  hg38 × mm39 drew 385 of 71,026, chicken 992, opossum 1,158 and frog 2,837.
+  Zebrafish's alignments are nearly all short, so it still draws every one.
 
 - **`minAlignmentLength` applies at launch on `main`**, so a full liftOver PIF
   draws as a few hundred chords in a `CircularView`. Released v4.3.0 reads only

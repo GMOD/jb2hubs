@@ -26,9 +26,6 @@ modules, never generic helpers.
   dependency (`multiSyntenyDrilldown.ts`, `OrthologLaunchBar.tsx`). Then
   `syntenyCandidates`/`planFromSelection` (`multiSyntenyPicker.ts`) are dead, as
   is the pre-names `PairEntry` handling in `syntenyPairIndex.ts`.
-- **Gene-centred `/synteny` examples** (`lib/syntenyExamples.ts`): two of three
-  open the whole-genome hairball. With no gene, open at `defaultPos` with
-  follow, or a dotplot (`ideas/collections/synteny-launcher.md`).
 - **`/synteny`'s primary button ignores the Desktop preference**
   (`SyntenySelector.tsx`); use `LaunchLink`.
 - **The pangenome graph launch inlines a second `VariantTrack`** over the VCF
