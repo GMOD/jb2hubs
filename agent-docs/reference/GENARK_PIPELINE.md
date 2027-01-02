@@ -84,8 +84,12 @@ opened on a window with no gene, bread wheat among them.
 window touches none, writes the nearest to `bgz/<gff>.opening.tsv` (the rule is
 `openingRegion.ts`), which the builder opens at. It moved 842 of 46,361 hubs in
 195 seconds. A sidecar holds the `defaultPos` it answered, so a hub is asked
-about again only when that or its GFF changes. A hub with no NCBI GFF keeps its
-`defaultPos`.
+about again only when that or its GFF changes.
+
+A hub with no NCBI GFF is asked about over its default gene track's bigBed in
+UCSC's bucket (`deriveBucketOpenings.ts`, kept in `.bucketOpenings.json`). The
+first pass, on 2027-01-02, took 7 minutes and moved 1,898 of 9,106 hubs. An
+unanswered read leaves the hub where it was.
 
 ### No rebuild gate, because every phase is cheap or gated on its output
 

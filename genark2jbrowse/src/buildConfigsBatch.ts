@@ -35,6 +35,7 @@ import {
   writeJsonIfChanged,
 } from 'hubtools'
 
+import { readBucketOpenings } from './bucketOpenings.ts'
 import { buildChainTracks } from './buildChainTracks.ts'
 import { buildHubConfig } from './buildConfig.ts'
 import { readGffByAccession } from './gffByAccession.ts'
@@ -67,6 +68,7 @@ const indexer = textIndexerVersion()
 // deriveGeneticCodes.sh, deriveCircularSeqids.sh and deriveOpeningRegions.ts
 const bgzDir = 'bgz'
 const gffByAccession = readGffByAccession(bgzDir)
+const bucketOpenings = readBucketOpenings()
 const commonNameByAccession = new Map<string, string>()
 for (const entry of readProcessedHubList('processedHubJson/all.json')) {
   if (entry?.accession && entry.commonName) {
@@ -153,6 +155,13 @@ function openingRegion(gffPath: string, hubFileText: string) {
   return sidecar.opening || undefined
 }
 
+function bucketOpening(accession: string, hubFileText: string) {
+  const known = bucketOpenings[accession]
+  return known?.defaultPos === defaultPosOf(hubFileText)
+    ? known.opening || undefined
+    : undefined
+}
+
 function trixIsCurrent(
   hubDir: string,
   accession: string,
@@ -214,7 +223,6 @@ async function processOne(metaPath: string) {
         derivedSidecar(gffPath, '.circular.txt', 'deriveCircularSeqids.sh'),
       ),
       annotation: readNcbiGffAnnotation(gffPath),
-      openingRegion: openingRegion(gffPath, hubFileText),
     }
   }
 
@@ -224,6 +232,9 @@ async function processOne(metaPath: string) {
     trackDbUrl: meta.hubFileLocation,
     includes,
     gff,
+    openingRegion: gffPath
+      ? openingRegion(gffPath, hubFileText)
+      : bucketOpening(accession, hubFileText),
     xenoSymbolIndex:
       !gff && fs.existsSync(path.join(hubDir, 'trix', `${accession}.ix`)),
     extension: readExtension(accession),

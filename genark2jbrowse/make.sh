@@ -83,6 +83,7 @@ build_configs() {
   fi
   log "Finding a gene to open each hub at..."
   node src/deriveOpeningRegions.ts <"$ALL_META_FILE"
+  node src/deriveBucketOpenings.ts <"$ALL_META_FILE"
   log "Building configs..."
   node src/buildConfigsBatch.ts "$@" <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
 

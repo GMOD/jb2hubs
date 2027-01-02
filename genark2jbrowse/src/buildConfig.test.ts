@@ -149,8 +149,8 @@ visibility pack
           fileName: gffName,
           geneticCodes: {},
           circularRefNames: [],
-          openingRegion,
         },
+        openingRegion,
       })
       return /"loc":"([^"]+)"/.exec(JSON.stringify(defaultSession))?.[1]
     }
