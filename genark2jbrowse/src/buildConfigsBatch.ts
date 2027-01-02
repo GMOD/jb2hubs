@@ -37,9 +37,11 @@ import {
 
 import { buildChainTracks } from './buildChainTracks.ts'
 import { buildHubConfig } from './buildConfig.ts'
+import { readGffByAccession } from './gffByAccession.ts'
 import { hubFirstSeenPath } from './hubFirstSeen.ts'
 import { mirrorHubSidecars } from './hubSidecars.ts'
 import { bucketHubLookup } from './listBucketHubs.ts'
+import { defaultPosOf, readOpeningSidecar } from './openingSidecar.ts'
 import { readHubMeta, readProcessedHubList } from './util.ts'
 
 import type { HubBuildInput } from './buildConfig.ts'
@@ -61,32 +63,15 @@ const notInBucket = new Set<string>()
 
 const indexer = textIndexerVersion()
 
-// bgz/<asmId>_genomic.gff.gz plus its .csi and the deriveGeneticCodes.sh and
-// deriveCircularSeqids.sh sidecars. all.json names the file each hub uses, so a
-// renamed assembly's orphan beside it is never picked.
+// bgz/<asmId>_genomic.gff.gz plus its .csi and the sidecars of
+// deriveGeneticCodes.sh, deriveCircularSeqids.sh and deriveOpeningRegions.ts
 const bgzDir = 'bgz'
-const bgzFiles = new Set(
-  fs.readdirSync(bgzDir).filter(f => f.endsWith('.gff.gz')),
-)
-const gffByAccession = new Map<string, string>()
+const gffByAccession = readGffByAccession(bgzDir)
 const commonNameByAccession = new Map<string, string>()
 for (const entry of readProcessedHubList('processedHubJson/all.json')) {
-  if (!entry?.accession) {
-    continue
-  }
-  if (entry.commonName) {
+  if (entry?.accession && entry.commonName) {
     commonNameByAccession.set(entry.accession, entry.commonName)
   }
-  const named = entry.ncbiGff ? path.basename(entry.ncbiGff) : undefined
-  if (named && bgzFiles.has(named)) {
-    gffByAccession.set(entry.accession, named)
-  }
-}
-if (bgzFiles.size > 0 && gffByAccession.size === 0) {
-  console.error(
-    `processedHubJson/all.json names none of the ${bgzFiles.size} GFFs in ${bgzDir}/; refusing to build every config without its NCBI GFF track`,
-  )
-  process.exit(1)
 }
 
 // When each accession's config was first built, which is the only record of
@@ -158,6 +143,16 @@ function derivedSidecar(gffPath: string, suffix: string, script: string) {
   return sidecar
 }
 
+function openingRegion(gffPath: string, hubFileText: string) {
+  const sidecar = readOpeningSidecar(gffPath)
+  if (sidecar?.defaultPos !== defaultPosOf(hubFileText)) {
+    throw new Error(
+      `${path.basename(gffPath)} has no opening region for this hub's defaultPos; deriveOpeningRegions.ts has not run over it`,
+    )
+  }
+  return sidecar.opening || undefined
+}
+
 function trixIsCurrent(
   hubDir: string,
   accession: string,
@@ -219,6 +214,7 @@ async function processOne(metaPath: string) {
         derivedSidecar(gffPath, '.circular.txt', 'deriveCircularSeqids.sh'),
       ),
       annotation: readNcbiGffAnnotation(gffPath),
+      openingRegion: openingRegion(gffPath, hubFileText),
     }
   }
 

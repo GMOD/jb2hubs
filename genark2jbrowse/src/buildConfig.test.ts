@@ -142,6 +142,22 @@ visibility pack
     assert.equal('circularRefNames' in (config.assemblies![0] as object), false)
   })
 
+  it("opens at the gene found for it, and at the hub's defaultPos without one", () => {
+    const opensAt = (openingRegion?: string) => {
+      const { defaultSession } = build({
+        gff: {
+          fileName: gffName,
+          geneticCodes: {},
+          circularRefNames: [],
+          openingRegion,
+        },
+      })
+      return /"loc":"([^"]+)"/.exec(JSON.stringify(defaultSession))?.[1]
+    }
+    assert.equal(opensAt(), 'NC_000001.11:1-1000')
+    assert.equal(opensAt('NC_000001.11:5-9'), 'NC_000001.11:5-9')
+  })
+
   it("stamps the GFF header's annotation on the track, and nothing without one", () => {
     const annotation = {
       annotationSource: 'NCBI RefSeq GCF_000001405.40-RS_2025_08',

@@ -34,6 +34,8 @@ export interface HubBuildInput {
     geneticCodes: Record<string, number>
     circularRefNames: string[]
     annotation?: NcbiGffAnnotation
+    // where the hub opens in place of a defaultPos that holds no gene
+    openingRegion?: string
   }
   // trix/<accession>.ix exists from xenoSymbolIndex.sh; a hub with no GFF
   // searches it through the same adapter entry a GFF index gets.
@@ -81,6 +83,7 @@ export function buildHubConfig({
     hubFileText,
     trackDbUrl,
     includes,
+    openingRegion: gff?.openingRegion,
   })
   const tracks = config.tracks ?? []
 

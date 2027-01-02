@@ -81,6 +81,8 @@ build_configs() {
     log "The listing failed; building from the last one"
     touch .bucket-listing-kept
   fi
+  log "Finding a gene to open each hub at..."
+  node src/deriveOpeningRegions.ts <"$ALL_META_FILE"
   log "Building configs..."
   node src/buildConfigsBatch.ts "$@" <"$ALL_META_FILE" >"$NEEDS_INDEX_FILE"
 

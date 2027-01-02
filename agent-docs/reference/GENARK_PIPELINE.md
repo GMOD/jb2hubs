@@ -75,6 +75,18 @@ are asked for one file at a time (`src/moveMouseStrainsToBucket.ts`).
 - **A listing that fails or comes back 5% short keeps the last one**, so a bad
   minute at Amazon does not rewrite 55,000 configs. `run.sh`'s summary says so.
 
+### A hub opens at a gene
+
+UCSC's `defaultPos` is 10 kb at the middle of the largest sequence, whatever
+lies there. Of 72 RefSeq animals, plants and fungi sampled on 2027-01-01, 23
+opened on a window with no gene, bread wheat among them.
+`deriveOpeningRegions.ts` asks tabix for the genes within 1 Mb and, where the
+window touches none, writes the nearest to `bgz/<gff>.opening.tsv` (the rule is
+`openingRegion.ts`), which the builder opens at. It moved 842 of 46,361 hubs in
+195 seconds. A sidecar holds the `defaultPos` it answered, so a hub is asked
+about again only when that or its GFF changes. A hub with no NCBI GFF keeps its
+`defaultPos`.
+
 ### No rebuild gate, because every phase is cheap or gated on its output
 
 genark has no `.pipeline_hash`, unlike `ucsc2jbrowse/make.sh`. A run visits

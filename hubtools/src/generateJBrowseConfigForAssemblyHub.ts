@@ -9,10 +9,13 @@ export function generateJBrowseConfigForAssemblyHub({
   hubFileText,
   trackDbUrl,
   includes,
+  openingRegion,
 }: {
   hubFileText: string
   trackDbUrl: string
   includes?: Record<string, string>
+  // opened in place of the hub's defaultPos
+  openingRegion?: string
 }) {
   if (hubFileText.includes('useOneFile on')) {
     const hub = new SingleFileHub(
@@ -22,7 +25,7 @@ export function generateJBrowseConfigForAssemblyHub({
     const { data } = genome
     const { twoBitPath, chromSizes, htmlPath, chromAliasBb } = data
     const genomeName = genome.name!
-    const defaultPos = genome.data.defaultPos
+    const defaultPos = openingRegion ?? genome.data.defaultPos
     const shortLabel = data.description
 
     if (!twoBitPath) {
