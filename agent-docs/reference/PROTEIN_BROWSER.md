@@ -987,3 +987,13 @@ model by default and its PDB entries from the structure menu.
 
 The page offers neither phage lambda (NCBI's records type cI as `OTHER` with no
 product) nor HIV-1 `pol`, which has no placed locus.
+
+## The example genes' domains are saved here
+
+InterPro answers slowly and stops for hours at a time: on 2027-01-02 it took 13
+s over NOTCH1, then refused it with a 408, and answered 404 for BRCA1 and spike,
+which reads as a protein with no domain. So the twelve genes the page offers
+first have their domains in `savedDomains.json`, which `fetchInterProRegions`
+reads before it asks InterPro. `pnpm save-example-domains` writes the file,
+refuses an empty answer, and keeps what was saved for a protein InterPro does
+not answer for. Run it when the examples change.

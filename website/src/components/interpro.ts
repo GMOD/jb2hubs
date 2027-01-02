@@ -203,7 +203,7 @@ const MAX_INTERPRO_PAGES = 10
 // Every InterPro entry matched on the accession, paged. A 204 is InterPro's
 // answer for a protein with no matches, and a protein it has never seen is a
 // 404 or 410; both are "no regions", not errors.
-export async function fetchInterProRegions(
+export async function readInterProRegions(
   uniprotId: string,
 ): Promise<ProteinRegion[]> {
   const pages: InterProPage[] = []
@@ -232,4 +232,14 @@ export async function fetchInterProRegions(
     url = page.next
   }
   return parseInterProRegions(pages)
+}
+
+// A protein's domains: those saved here for the page's example genes, which
+// need no wait and no InterPro, and InterPro's own answer for any other.
+// InterPro took 13 s over NOTCH1 on 2027-01-02, and refused it for hours.
+export async function fetchInterProRegions(
+  uniprotId: string,
+): Promise<ProteinRegion[]> {
+  const { savedDomains } = await import('./savedDomains.ts')
+  return savedDomains(uniprotId) ?? readInterProRegions(uniprotId)
 }
